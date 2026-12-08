@@ -14,10 +14,10 @@ vi.mock("@/lib/agent-engine/agent/agent-config", () => ({
   loadPublishedAgentConfig: async () => ({ agentId: CONFIG.agent_id }),
 }));
 
-import { arquivadaEm, campanhasVisiveis } from "@/lib/prospecting/arquivamento";
+import { archivedAt, visibleCampaigns } from "@/lib/prospecting/arquivamento";
 import { campaignConfigSchema, prospectingInputSchema } from "@/lib/prospecting/schema";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { activateCampaign, arquivarCampanha, desarquivarCampanha } from "@/lib/prospecting/store";
+import { activateCampaign, archiveCampaign, unarchiveCampaign } from "@/lib/prospecting/store";
 
 const ORG = "0a110000-0000-4000-8000-000000000001";
 const CAMPAIGN = "0a110000-1111-4000-8000-000000000001";
@@ -110,25 +110,25 @@ describe("the list that the screen shows", () => {
   ];
 
   it("archived leaves the main list and DOES NOT disappear: it appears in the archived filter", () => {
-    expect(campanhasVisiveis(campaigns, false).map((c) => c.name)).toEqual(["ativa", "nunca iniciada"]);
-    expect(campanhasVisiveis(campaigns, true).map((c) => c.name)).toEqual(["falhou"]);
+    expect(visibleCampaigns(campaigns, false).map((c) => c.name)).toEqual(["ativa", "nunca iniciada"]);
+    expect(visibleCampaigns(campaigns, true).map((c) => c.name)).toEqual(["falhou"]);
   });
 
   it("control: campaign without configuration (search that never started) is not archived", () => {
     const withoutConfig = campaigns.filter((c) => c.config === null);
-    expect(withoutConfig.every((c) => arquivadaEm(c.config) === null)).toBe(true);
-    expect(campanhasVisiveis(withoutConfig, false)).toHaveLength(1);
+    expect(withoutConfig.every((c) => archivedAt(c.config) === null)).toBe(true);
+    expect(visibleCampaigns(withoutConfig, false)).toHaveLength(1);
   });
 });
 
 describe("archiveCampaign: hides without deleting and stops sending", () => {
   it("campaign RUNNING when archived becomes paused (the worker only sends `running`)", async () => {
     const { pool, estado: state } = database([{ id: CAMPAIGN, status: "running", config: { ...CONFIG } }]);
-    const r = await arquivarCampanha(pool, ORG, CAMPAIGN);
+    const r = await archiveCampaign(pool, ORG, CAMPAIGN);
     expect(r).toEqual({ arquivada: true, ja_estava: false, status: "paused", arquivada_em: r.arquivada_em });
     expect(typeof r.arquivada_em).toBe("string");
     expect(state.get(CAMPAIGN)?.status).toBe("paused");
-    expect(arquivadaEm(state.get(CAMPAIGN)?.config)).toBe(r.arquivada_em);
+    expect(archivedAt(state.get(CAMPAIGN)?.config)).toBe(r.arquivada_em);
     const source = readFileSync(join(__dirname, "..", "..", "lib", "prospecting", "worker.ts"), "utf8");
     expect(source).toContain("where organization_id=$1 and status='running' and id=$2");
     expect(state.get(CAMPAIGN)?.status).not.toBe("running");
@@ -136,7 +136,7 @@ describe("archiveCampaign: hides without deleting and stops sending", () => {
 
   it("paused/failed campaign continues as it was — archiving does not invent status", async () => {
     const { pool, estado: state } = database([{ id: CAMPAIGN, status: "paused", config: { ...CONFIG } }]);
-    const r = await arquivarCampanha(pool, ORG, CAMPAIGN);
+    const r = await archiveCampaign(pool, ORG, CAMPAIGN);
     expect(r.status).toBe("paused");
     expect(state.get(CAMPAIGN)?.status).toBe("paused");
   });
@@ -144,9 +144,9 @@ describe("archiveCampaign: hides without deleting and stops sending", () => {
   it("is idempotent: archiving again does not rewrite the marker or the state", async () => {
     const { pool, estado: state, chamadas: calls } = database([{ id: CAMPAIGN, status: "running", config: { ...CONFIG } }]);
     const before = calls.length;
-    const first = await arquivarCampanha(pool, ORG, CAMPAIGN);
+    const first = await archiveCampaign(pool, ORG, CAMPAIGN);
     const beforeDoState = { ...state.get(CAMPAIGN)! };
-    const second = await arquivarCampanha(pool, ORG, CAMPAIGN);
+    const second = await archiveCampaign(pool, ORG, CAMPAIGN);
     expect(second.arquivada).toBe(true);
     expect(second.ja_estava).toBe(true);
     expect(second.arquivada_em).toBe(first.arquivada_em);
@@ -161,12 +161,12 @@ describe("archiveCampaign: hides without deleting and stops sending", () => {
 
   it("campaign from another organization (or non-existent) is 404", async () => {
     const { pool } = database([{ id: OTHER, status: "running", config: { ...CONFIG } }]);
-    await expect(arquivarCampanha(pool, ORG, CAMPAIGN)).rejects.toBeInstanceOf(ProspectingError);
+    await expect(archiveCampaign(pool, ORG, CAMPAIGN)).rejects.toBeInstanceOf(ProspectingError);
   });
 
   it("CONTROL: archiving does not delete or touch business, conversation, candidate or exit", async () => {
     const { pool, chamadas: calls } = database([{ id: CAMPAIGN, status: "running", config: { ...CONFIG } }]);
-    await arquivarCampanha(pool, ORG, CAMPAIGN);
+    await archiveCampaign(pool, ORG, CAMPAIGN);
     const writes = calls.filter((c) => /^(update|delete|insert|truncate)/i.test(c.text));
     expect(writes).toHaveLength(1);
     expect(writes[0]!.text).toMatch(/^update prospecting_campaigns/);
@@ -187,9 +187,9 @@ describe("unarchiveCampaign: returns to the list, without resuming alone", () =>
     const { pool, estado: state } = database([
       { id: CAMPAIGN, status: "paused", config: { ...CONFIG, arquivada_em: ISO } },
     ]);
-    const r = await desarquivarCampanha(pool, ORG, CAMPAIGN);
+    const r = await unarchiveCampaign(pool, ORG, CAMPAIGN);
     expect(r).toEqual({ arquivada: false, ja_estava: false, status: "paused", arquivada_em: null });
-    expect(arquivadaEm(state.get(CAMPAIGN)?.config)).toBeNull();
+    expect(archivedAt(state.get(CAMPAIGN)?.config)).toBeNull();
 
     expect(state.get(CAMPAIGN)?.config).toMatchObject({
       agent_id: CONFIG.agent_id,
@@ -200,7 +200,7 @@ describe("unarchiveCampaign: returns to the list, without resuming alone", () =>
   it("is idempotent: unarchiving what is already in the list does not write", async () => {
     const { pool, estado: state, chamadas: calls } = database([{ id: CAMPAIGN, status: "paused", config: { ...CONFIG } }]);
     const beforeDoState = { ...state.get(CAMPAIGN)! };
-    const r = await desarquivarCampanha(pool, ORG, CAMPAIGN);
+    const r = await unarchiveCampaign(pool, ORG, CAMPAIGN);
     expect(r.ja_estava).toBe(true);
     expect(r.arquivada).toBe(false);
     expect(state.get(CAMPAIGN)).toEqual(beforeDoState);
@@ -214,7 +214,7 @@ describe("unarchiveCampaign: returns to the list, without resuming alone", () =>
     const { pool, chamadas: calls } = database([
       { id: CAMPAIGN, status: "paused", config: { ...CONFIG, arquivada_em: ISO } },
     ]);
-    await desarquivarCampanha(pool, ORG, CAMPAIGN);
+    await unarchiveCampaign(pool, ORG, CAMPAIGN);
     for (const call of calls) expect(call.text).not.toMatch(/\bdelete\b|\btruncate\b/i);
   });
 });
@@ -223,11 +223,11 @@ describe("round trip: archive, leave the list, unarchive, return", () => {
   it("the failed campaign disappears from the main list and returns when unarchived, without losing the line", async () => {
     const row: Row = { id: CAMPAIGN, status: "paused", config: { ...CONFIG } };
     const { pool, estado: state } = database([row]);
-    await arquivarCampanha(pool, ORG, CAMPAIGN);
-    expect(campanhasVisiveis([state.get(CAMPAIGN)!], false)).toHaveLength(0);
-    expect(campanhasVisiveis([state.get(CAMPAIGN)!], true)).toHaveLength(1);
-    await desarquivarCampanha(pool, ORG, CAMPAIGN);
-    expect(campanhasVisiveis([state.get(CAMPAIGN)!], false)).toHaveLength(1);
+    await archiveCampaign(pool, ORG, CAMPAIGN);
+    expect(visibleCampaigns([state.get(CAMPAIGN)!], false)).toHaveLength(0);
+    expect(visibleCampaigns([state.get(CAMPAIGN)!], true)).toHaveLength(1);
+    await unarchiveCampaign(pool, ORG, CAMPAIGN);
+    expect(visibleCampaigns([state.get(CAMPAIGN)!], false)).toHaveLength(1);
   });
 });
 
@@ -273,6 +273,6 @@ describe("activateCampaign: archived draft does not start (#4430)", () => {
     await activateCampaign(pool, {} as never, ORG, CAMPAIGN, withMarcador);
     const ofCampaign = writes.filter((e) => e.text.startsWith("update prospecting_campaigns"));
     expect(ofCampaign.some((e) => e.text.includes("status='running'"))).toBe(true);
-    for (const e of ofCampaign) expect(arquivadaEm(e.params[2])).toBeNull();
+    for (const e of ofCampaign) expect(archivedAt(e.params[2])).toBeNull();
   });
 });

@@ -2,10 +2,10 @@
 import { createHash } from "node:crypto";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import { registrarFalhaDeToken, tokenFailureLimited } from "@/lib/auth/rate-limit";
+import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
 import type { Role } from "@/lib/auth/types";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface McpAuthResult {
@@ -22,7 +22,7 @@ export interface McpAuthResult {
 }
 
 /** Opção de quem valida o token: aceitar o da empresa suspensa, marcado. */
-export interface OpcoesDoToken {
+export interface TokenOptions {
   permiteOrgSuspensa?: boolean;
 }
 
@@ -108,7 +108,7 @@ export interface ResolvedApiToken {
  */
 export async function resolveApiToken(
   plaintext: string,
-  options: OpcoesDoToken = {},
+  options: TokenOptions = {},
 ): Promise<ResolvedApiToken> {
   if (!plaintext.startsWith("dsk_")) {
     throw new ApiTokenError("malformed", "Invalid token format.");
@@ -139,7 +139,7 @@ export async function resolveApiToken(
   // Token vivo de empresa parada: a integração não opera enquanto a conta está
 
   const orgOfToken = Array.isArray(data.organizations) ? data.organizations[0] : data.organizations;
-  const orgSuspended = !ehOperante(orgOfToken?.status);
+  const orgSuspended = !isOperating(orgOfToken?.status);
   if (orgSuspended && !options.permiteOrgSuspensa) {
     throw new ApiTokenError("org_suspended", "Organization suspended.");
   }
@@ -168,12 +168,12 @@ const LIMIT_OF_TOKEN_MSG =
 
 export async function validateBearerToken(
   authHeader: string | null,
-  options: OpcoesDoToken = {},
+  options: TokenOptions = {},
 ): Promise<McpAuthResult> {
   const plaintext = extractBearer(authHeader);
   if (!plaintext) {
 
-    await registrarFalhaDeToken(null);
+    await recordTokenFailure(null);
     throw new McpAuthError(-32001, 401, "Missing or malformed Authorization header.");
   }
 
@@ -195,7 +195,7 @@ export async function validateBearerToken(
       }
       if (err.reason !== "lookup_failed") {
 
-        await registrarFalhaDeToken(plaintext, {
+        await recordTokenFailure(plaintext, {
           contaNoIp: err.reason === "malformed" || err.reason === "not_found",
         });
       }

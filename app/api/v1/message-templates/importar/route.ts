@@ -7,16 +7,16 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import {
-  TETO_DE_ITENS_DO_BLUEPRINT,
-  lerBlueprintDeRespostasRapidas,
-  type MotivoDeRecusa,
+  BLUEPRINT_ITEM_CAP,
+  readQuickReplyBlueprint,
+  type RejectionReason,
 } from "@/lib/templates/blueprint";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ interface ApplyResult {
 }
 
 /** Each refusal reason has its own message: "invalid" teaches nobody anything. */
-function messageForReason(reason: MotivoDeRecusa): string {
+function messageForReason(reason: RejectionReason): string {
   switch (reason) {
     case "formato":
       return "This file isn't a {marca} blueprint.";
@@ -59,11 +59,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     resource: "message_templates",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // The ceiling applies to the BYTES read, with or without `content-length`: a ceiling
   // checked only after the whole read would be decoration.
-  const body = await lerCorpoComTeto(req, MAX_SIZE, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 2 MB."),
@@ -78,10 +78,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
-  const parsed = lerBlueprintDeRespostasRapidas(raw);
+  const parsed = readQuickReplyBlueprint(raw);
   if (!parsed.ok) {
     // The brand is resolved only when the refusal cites it (format):
-    const brand = parsed.motivo === "formato" ? (await marcaDaSaida(authz.org.orgId)).nome : "";
+    const brand = parsed.motivo === "formato" ? (await outputBranding(authz.org.orgId)).nome : "";
     const refusal = t(messageForReason(parsed.motivo)).replace("{marca}", brand);
     return fail("validation_failed", refusal, 422, {
       requestId,
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // What was left out FOR HAVING NO TEXT: the loss has to be in the trail,
       // not only in the response body the screen may not show.
       sem_texto: withoutText,
-      teto: TETO_DE_ITENS_DO_BLUEPRINT,
+      teto: BLUEPRINT_ITEM_CAP,
     },
   });
 

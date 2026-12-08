@@ -29,7 +29,7 @@ function ofObject(error: object): string | null {
 }
 
 
-export function mensagemDeErro(error: unknown, limit?: number): string {
+export function errorMessage(error: unknown, limit?: number): string {
   let text: string;
   if (error instanceof Error) {
     const code = asCode((error as { code?: unknown }).code);

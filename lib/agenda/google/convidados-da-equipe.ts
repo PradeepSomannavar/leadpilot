@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { normalizarConvidadosDaEquipe } from "@/lib/agenda/convidados-da-equipe";
+import { normalizeTeamGuests } from "@/lib/agenda/convidados-da-equipe";
 
-export interface ConvidadoDaEquipe {
+export interface TeamGuest {
   user_id: string;
   email: string;
   nome: string | null;
@@ -16,12 +16,12 @@ function userName(metadata: unknown): string | null {
   return typeof raw === "string" && raw.trim() ? raw.trim() : null;
 }
 
-export async function emailsDosConvidadosDaEquipe(
+export async function teamGuestEmails(
   db: SupabaseClient,
   org: string,
   ids: readonly string[] | null | undefined,
-): Promise<ConvidadoDaEquipe[]> {
-  const requests = normalizarConvidadosDaEquipe(ids);
+): Promise<TeamGuest[]> {
+  const requests = normalizeTeamGuests(ids);
   if (!requests.length || typeof db.from !== "function") return [];
   try {
     const { data: members, error: membersError } = await db
@@ -49,7 +49,7 @@ export async function emailsDosConvidadosDaEquipe(
       if (!byAccount.has(key) && VALID_EMAIL.test(email)) byAccount.set(key, email);
     }
 
-    const output: ConvidadoDaEquipe[] = [];
+    const output: TeamGuest[] = [];
     for (const id of requests) {
       if (!fromOrganization.has(id)) continue;
       const account = byAccount.get(id);
@@ -66,13 +66,13 @@ export async function emailsDosConvidadosDaEquipe(
   }
 }
 
-export async function emailsDeQuemSaiuDoEvento(
+export async function removedAttendeeEmails(
   db: SupabaseClient,
   org: string,
   published: readonly string[],
   listed: readonly string[],
 ): Promise<string[]> {
-  const ids = normalizarConvidadosDaEquipe(published);
+  const ids = normalizeTeamGuests(published);
   if (!ids.length || typeof db.from !== "function") return [];
   const { data: links, error } = await db
     .from("user_organizations")
@@ -80,7 +80,7 @@ export async function emailsDeQuemSaiuDoEvento(
     .eq("organization_id", org)
     .in("user_id", ids);
   if (error) throw new Error("Failed to check who left the event.");
-  const remain = new Set(normalizarConvidadosDaEquipe(listed));
+  const remain = new Set(normalizeTeamGuests(listed));
   const left = ((links ?? []) as Array<{ user_id: string; revoked_at: string | null }>)
     .filter((v) => v.revoked_at !== null || !remain.has(String(v.user_id).toLowerCase()))
     .map((v) => String(v.user_id).toLowerCase());

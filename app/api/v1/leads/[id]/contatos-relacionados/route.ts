@@ -5,10 +5,10 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { loadAuthUser } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
@@ -16,8 +16,8 @@ import { logger } from "@/lib/logger";
 export const dynamic = "force-dynamic";
 
 /** The VOCABULARY OF THIS LINK, in one place. */
-export const ALVO_DE_CONTATO = "contact" as const;
-export const VINCULO_DE_CONTATO = "related" as const;
+export const CONTACT_TARGET = "contact" as const;
+export const CONTACT_RELATIONSHIP = "related" as const;
 
 interface RouteCtx {
   params: Promise<{ id: string }>;
@@ -34,7 +34,7 @@ interface ContactRow {
 }
 
 /** What the screen receives per person: the anchor, name, role and LGPD status. */
-export interface ContatoRelacionado {
+export interface RelatedContact {
   contact_id: string;
   nome: string | null;
   papel: string | null;
@@ -69,7 +69,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
     // The lead comes through the caller's RLS — it proves the organization, never the body.
   const { data: lead, error: leadErr } = await supabase
@@ -88,8 +88,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .select("target_id, metadata")
     .eq("lead_id", leadId)
     .eq("organization_id", orgId)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
         // Explicit ordering: otherwise list order and which role wins during
         // deduplication would depend on the table's physical order.
     .order("created_at", { ascending: true });
@@ -128,7 +128,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     for (const v of newRows) byId.set(v.id, v);
   }
 
-  const result: ContatoRelacionado[] = [];
+  const result: RelatedContact[] = [];
   const seen = new Set<string>();
   for (const link of linkRows) {
     let contact = byId.get(link.target_id) ?? null;
@@ -145,7 +145,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const anonymized = contact.is_anonymized === true;
     result.push({
       contact_id: contact.id,
-      nome: nomeDoContato(contact),
+      nome: contactName(contact),
       papel: roleFromMetadata(link.metadata),
       anonimizado: anonymized,
             // The LGPD cascade already redacted the anonymized person's number; the route won't
@@ -232,7 +232,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // The support guard doesn't replace the role — both apply.
   const authz = await requireRole("agent", { requestId, resource: "crm_lead_links" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = ParticipantBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -282,9 +282,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     {
       organization_id: lead.organization_id,
       lead_id: leadId,
-      target_kind: ALVO_DE_CONTATO,
+      target_kind: CONTACT_TARGET,
       target_id: contactId,
-      link_kind: VINCULO_DE_CONTATO,
+      link_kind: CONTACT_RELATIONSHIP,
             // `metadata` is NOT NULL with default `{}`: a blank role is an empty object,
             // never null.
       metadata: role ? { papel: role } : {},
@@ -318,7 +318,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const authz = await requireRole("agent", { requestId, resource: "crm_lead_links" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = LinkTarget.safeParse({
     contact_id: req.nextUrl.searchParams.get("contact_id"),
@@ -345,8 +345,8 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .delete()
     .eq("lead_id", leadId)
     .eq("organization_id", lead.organization_id)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
     .eq("target_id", contactId)
     .select("target_id");
   if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });

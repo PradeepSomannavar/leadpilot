@@ -18,10 +18,10 @@ import {
   handleRouteError,
   ok,
   requestIdOf,
-  seModuloB2bDesligado,
+  ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const moduleDisabledResponse = await seModuloB2bDesligado(requestId);
+  const moduleDisabledResponse = await ifB2bModuleDisabled(requestId);
   if (moduleDisabledResponse) return moduleDisabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "imports" });
   if (!authz.ok) return authz.response;
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const moduleDisabledResponse = await seModuloB2bDesligado(requestId);
+  const moduleDisabledResponse = await ifB2bModuleDisabled(requestId);
   if (moduleDisabledResponse) return moduleDisabledResponse;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   // 64 KB of headroom for the multipart envelope and the `mapping` field.
-  const requestBody = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  const requestBody = await readSizeLimitedBody(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: "File too large.",

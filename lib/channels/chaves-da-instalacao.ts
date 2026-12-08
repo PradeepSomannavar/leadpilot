@@ -1,12 +1,12 @@
 
-export interface ChaveDeCanal {
+export interface ChannelKey {
   readonly chave: string;
   readonly rotulo: string;
   readonly explicacao: string;
   readonly comoTrocar?: string;
 }
 
-export const CHAVES_DE_CANAL_DA_INSTALACAO: readonly ChaveDeCanal[] = [
+export const INSTALLATION_CHANNEL_KEYS: readonly ChannelKey[] = [
   {
     chave: "WAHA_API_KEY",
     rotulo: "WhatsApp access password",

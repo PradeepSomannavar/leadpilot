@@ -5,8 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
-  type AlvoDeConversa,
-  useConversaNovaComEscolhaDeCanal,
+  type ConversationTarget,
+  useNewConversationWithChannelChoice,
 } from "@/components/channels/SeletorDeCanalParaConversa";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +29,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { normalizePhoneBR, phoneForDisplay, samePhone } from "@/lib/channels/phone-variants";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
-import { assumirConversaAoAbrir } from "@/lib/inbox/assumir-conversa-ao-abrir";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
+import { takeOverConversationOnOpen } from "@/lib/inbox/assumir-conversa-ao-abrir";
 import { ChatCircle, UserCircle, Users } from "@/lib/ui/icons";
 import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useContactList } from "@/hooks/contacts/useContactList";
@@ -45,7 +45,7 @@ function BodyOfPanel({
   aoCancelar: onCancel,
 }: {
   abrindo: boolean;
-  aoConfirmar: (dataLocal: { alvo: AlvoDeConversa; mensagem: string }) => void;
+  aoConfirmar: (dataLocal: { alvo: ConversationTarget; mensagem: string }) => void;
   aoCancelar: () => void;
 }) {
   const t = useT();
@@ -83,7 +83,7 @@ function BodyOfPanel({
   const templates = useMessageTemplates();
   const listOfTemplates = templates.data ?? [];
 
-  const targetLocal: AlvoDeConversa | null = targetContact
+  const targetLocal: ConversationTarget | null = targetContact
     ? { contact_id: targetContact.id }
     : phone
       ? { phone_number: phone, ...(nameLocal.trim() ? { name: nameLocal.trim() } : {}) }
@@ -114,7 +114,7 @@ function BodyOfPanel({
             >
               <UserCircle size={16} weight="regular" aria-hidden className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">
-                {t("Existing contact")}: {rotuloParaAEquipe(targetContact, t)}
+                {t("Existing contact")}: {labelForTeam(targetContact, t)}
               </span>
             </div>
           ) : phone ? (
@@ -139,7 +139,7 @@ function BodyOfPanel({
                   onClick={() => setContactChosen(c)}
                 >
                   <Users size={16} weight="regular" aria-hidden className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{rotuloParaAEquipe(c, t)}</span>
+                  <span className="min-w-0 flex-1 truncate">{labelForTeam(c, t)}</span>
                   {c.phone_number && (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {phoneForDisplay(c.phone_number)}
@@ -228,7 +228,7 @@ function BodyOfPanel({
   );
 }
 
-export function IniciarConversaDialog({
+export function StartConversationDialog({
   open,
   onOpenChange,
 }: {
@@ -241,9 +241,9 @@ export function IniciarConversaDialog({
   const { user } = useAuth();
   const firstMessage = useRef("");
 
-  const { iniciarConversa: startConversation, abrindo: openingLocal, seletor: selector } = useConversaNovaComEscolhaDeCanal({
+  const { iniciarConversa: startConversation, abrindo: openingLocal, seletor: selector } = useNewConversationWithChannelChoice({
     aoAbrir: async (conversationId) => {
-      const claimed = await assumirConversaAoAbrir(conversationId, { userId: user.id, t });
+      const claimed = await takeOverConversationOnOpen(conversationId, { userId: user.id, t });
 
       const text = firstMessage.current.trim();
       if (text && claimed) {
@@ -288,7 +288,7 @@ export function IniciarConversaDialog({
   );
 }
 
-export function BotaoIniciarConversa() {
+export function StartConversationButton() {
   const t = useT();
   const canStart = usePermission("inbox.claim");
   const [openLocal, setOpen] = useState(false);
@@ -308,7 +308,7 @@ export function BotaoIniciarConversa() {
           {t("Start conversation")}
         </Button>
       </div>
-      <IniciarConversaDialog open={openLocal} onOpenChange={setOpen} />
+      <StartConversationDialog open={openLocal} onOpenChange={setOpen} />
     </>
   );
 }

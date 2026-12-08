@@ -1,9 +1,9 @@
 import {
-  codigoDaPlataforma,
-  FRASES_DA_PLATAFORMA,
-  recusaDoEnvioDeModelo,
+  platformCode,
+  PLATFORM_PHRASES,
+  templateSendRejection,
 } from "@/lib/channels/erro-da-plataforma";
-import { FRASES_DE_FALHA, fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES, channelFailurePhrase } from "@/lib/channels/frases-de-falha";
 import type { Message } from "@/lib/types/messaging";
 
 
@@ -19,16 +19,16 @@ const SIGNAL_OF_TEXT_RAW =
   /https?:\/\/|[Ff]etch failed|\bE[A-Z_]{4,}\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[A-Za-z][\w.-]*:\d{2,5}\b|^[a-z0-9]+_[a-z0-9_]+|\n\s+at\s/;
 
 
-export function motivoDaFalhaDaMensagem(
+export function messageFailureReason(
   message: Pick<Message, "error_message" | "error_code">,
   t: (text: string) => string,
 ): string {
   const code = message.error_code ?? "";
   if (Object.hasOwn(PHRASES_OF_CONVERSATION, code)) return t(PHRASES_OF_CONVERSATION[code] as string);
-  const rejection = recusaDoEnvioDeModelo(message.error_message);
-  const ofPlatform = codigoDaPlataforma(message.error_code, message.error_message) ?? rejection?.codigo ?? null;
-  if (ofPlatform !== null && Object.hasOwn(FRASES_DA_PLATAFORMA, ofPlatform)) {
-    return t(FRASES_DA_PLATAFORMA[ofPlatform] as string);
+  const rejection = templateSendRejection(message.error_message);
+  const ofPlatform = platformCode(message.error_code, message.error_message) ?? rejection?.codigo ?? null;
+  if (ofPlatform !== null && Object.hasOwn(PLATFORM_PHRASES, ofPlatform)) {
+    return t(PLATFORM_PHRASES[ofPlatform] as string);
   }
   const stored = message.error_message?.trim() ?? "";
 
@@ -46,9 +46,9 @@ export function motivoDaFalhaDaMensagem(
         : textOfProvider
     ).slice(0, 300);
   }
-  if (fraseDaFalhaDeCanal(code)) {
+  if (channelFailurePhrase(code)) {
 
-    return t(FRASES_DE_FALHA[code] as string);
+    return t(FAILURE_PHRASES[code] as string);
   }
   if (stored && !SIGNAL_OF_TEXT_RAW.test(stored)) return stored.slice(0, 300);
   return t("This message couldn't be sent.");

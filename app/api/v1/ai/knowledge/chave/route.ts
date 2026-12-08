@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { montarEstadoDaChave } from "@/lib/ai/embeddings/estado";
+import { buildKeyState } from "@/lib/ai/embeddings/estado";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function GET(): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { org: activeOrg } = authz;
 
-  const state = await montarEstadoDaChave(await createClient(), activeOrg.orgId);
+  const state = await buildKeyState(await createClient(), activeOrg.orgId);
 
   return ok(
     {

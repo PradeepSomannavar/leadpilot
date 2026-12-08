@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: "contact_field_proposals" | "lead_field_proposals") => {
@@ -28,13 +28,13 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/contacts/proposta-de-dado", () => ({
-  vencePropostasDeDado: async (db: unknown, org: string) => {
+  expireDataProposals: async (db: unknown, org: string) => {
     h.vencidasNoContato.push(org);
     return { vencidas: 0, itensDeCaixa: 0 };
   },
 }));
 vi.mock("@/lib/leads/proposta-de-campos-por-documento", () => ({
-  vencePropostasDeCampo: async (db: unknown, org: string) => {
+  expireFieldProposals: async (db: unknown, org: string) => {
     h.vencidasNoCard.push(org);
     return { vencidas: 1 };
   },

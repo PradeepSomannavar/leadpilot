@@ -2,7 +2,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { trocarIdioma } from "@/app/actions/settings/trocarIdioma";
+import { changeLanguage } from "@/app/actions/settings/trocarIdioma";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,17 +11,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/hooks/i18n/useT";
-import { useAplicarIdioma, useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useApplyLanguage, useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { type Idioma } from "@/lib/i18n/idiomas";
-import { IDIOMAS_VISIVEIS, idiomaVisivelPorCodigo } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES, visibleLanguageByCode } from "@/lib/i18n/registro";
 import { Check } from "@/lib/ui/icons";
 
 
-export function SeletorDeIdioma() {
+export function LanguagePicker() {
   const t = useT();
   const language = useIdioma();
-  const inEffect = idiomaVisivelPorCodigo(language);
-  const apply = useAplicarIdioma();
+  const inEffect = visibleLanguageByCode(language);
+  const apply = useApplyLanguage();
   const [saving, startTransition] = useTransition();
 
   const choose = (newLocal: Idioma) => {
@@ -29,7 +29,7 @@ export function SeletorDeIdioma() {
     const previous = language;
     apply(newLocal);
     startTransition(async () => {
-      const r = await trocarIdioma(newLocal);
+      const r = await changeLanguage(newLocal);
       if (!r.ok) {
         apply(previous);
         toast.error(t("Couldn't change the language. Try again."));
@@ -55,7 +55,7 @@ export function SeletorDeIdioma() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[180px]">
-        {IDIOMAS_VISIVEIS.map(({ codigo: code, nomeNativo: nameNative }) => (
+        {VISIBLE_LANGUAGES.map(({ codigo: code, nomeNativo: nameNative }) => (
           <DropdownMenuItem
             key={code}
             onClick={() => choose(code)}

@@ -6,7 +6,7 @@ import type { LeadContextMessage } from "../edge/crm/get-lead-context";
 import { trimTranscriptToBudget } from "./compaction";
 
 
-export interface TesteHistoryMessage {
+export interface TestHistoryMessage {
   direction: "inbound" | "outbound";
   body: string;
 }
@@ -21,7 +21,7 @@ export async function testAgentVersion(
     runId: string;
     sampleMessage: string;
 
-    history?: TesteHistoryMessage[];
+    history?: TestHistoryMessage[];
     sampleContact?: { name?: string; phone?: string };
 
     sampleTags?: string[];

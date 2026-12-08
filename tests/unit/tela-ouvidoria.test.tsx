@@ -24,9 +24,9 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => bancos.escrita }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit, isServiceRoleConfigured: () => true }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: mocks.moduloLigado }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mocks.moduloLigado }));
 vi.mock("@/app/actions/settings/definir-ouvidoria", () => ({
-  definirOuvidoriaDaEmpresa: mocks.definirOuvidoria,
+  setCompanyOmbudsman: mocks.definirOuvidoria,
 }));
 vi.mock("next/navigation", () => ({
   redirect: (href: string) => {
@@ -38,12 +38,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
 
-import { listarManifestacoesDaOuvidoria } from "@/app/actions/ouvidoria/listar-manifestacoes";
-import { mudarStatusDaManifestacao } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
+import { listOmbudsmanReports } from "@/app/actions/ouvidoria/listar-manifestacoes";
+import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
 import ManifestacaoPage from "@/app/app/ouvidoria/[id]/page";
-import OuvidoriaPage from "@/app/app/ouvidoria/page";
+import OmbudsmanPage from "@/app/app/ouvidoria/page";
 import { createClient } from "@/lib/supabase/server";
-import { OUTRA_ORG, ORG_ID, USER_ID, makeDb, type DbOpts } from "@/tests/helpers/stages-db-double";
+import { OTHER_ORG, ORG_ID, USER_ID, makeDb, type DbOpts } from "@/tests/helpers/stages-db-double";
 
 const MAN = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -59,7 +59,7 @@ const MAN = {
 
 const MAN_B = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  organization_id: OUTRA_ORG,
+  organization_id: OTHER_ORG,
   protocolo: "OUV-20261028-BBBB2222",
   canal: "telefone",
   texto: "Relato sigiloso da empresa B.",
@@ -124,7 +124,7 @@ describe("the ombudsman's door: who enters", () => {
     mocks.loadAuthUser.mockResolvedValue(null);
     const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({
+    await expect(listOmbudsmanReports({})).resolves.toEqual({
       ok: false,
       error: "unauthenticated",
     });
@@ -136,7 +136,7 @@ describe("the ombudsman's door: who enters", () => {
     followUp();
     prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({
+    await expect(listOmbudsmanReports({})).resolves.toEqual({
       ok: false,
       error: "forbidden_role",
     });
@@ -151,7 +151,7 @@ describe("the ombudsman's door: who enters", () => {
 
     for (const role of ["agent", "manager", "viewer"] as const) {
       session(role);
-      await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({
+      await expect(listOmbudsmanReports({})).resolves.toEqual({
         ok: false,
         error: "forbidden_role",
       });
@@ -162,7 +162,7 @@ describe("the ombudsman's door: who enters", () => {
   it("organization admin sees their own company's list", async () => {
     const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const result = await listarManifestacoesDaOuvidoria({});
+    const result = await listOmbudsmanReports({});
 
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.pagina.manifestacoes.map((m) => m.protocolo)).toEqual([MAN.protocolo]);
@@ -175,9 +175,9 @@ describe("installation module (ADR-0002)", () => {
     mocks.moduloLigado.mockResolvedValue(false);
     const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({ ok: false, error: "not_found" });
+    await expect(listOmbudsmanReports({})).resolves.toEqual({ ok: false, error: "not_found" });
     await expect(
-      mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" }),
+      changeReportStatus({ id: MAN.id, status: "em_analise" }),
     ).resolves.toEqual({ ok: false, error: "not_found" });
     expect(mocks.moduloLigado).toHaveBeenCalledWith(expect.anything(), "ouvidoria");
     expect(createClient).not.toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe("installation module (ADR-0002)", () => {
     mocks.moduloLigado.mockResolvedValue(false);
     prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    await expect(OuvidoriaPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("notFound");
+    await expect(OmbudsmanPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("notFound");
     await expect(ManifestacaoPage({ params: Promise.resolve({ id: MAN.id }) })).rejects.toThrow("notFound");
   });
 
@@ -197,7 +197,7 @@ describe("installation module (ADR-0002)", () => {
     session("manager");
     prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({ ok: false, error: "forbidden_role" });
+    await expect(listOmbudsmanReports({})).resolves.toEqual({ ok: false, error: "forbidden_role" });
     expect(mocks.moduloLigado).not.toHaveBeenCalled();
   });
 });
@@ -208,7 +208,7 @@ describe("the list only shows the organization of the session", () => {
 
     const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN, MAN_B] } });
 
-    const result = await listarManifestacoesDaOuvidoria({});
+    const result = await listOmbudsmanReports({});
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -220,7 +220,7 @@ describe("the list only shows the organization of the session", () => {
   it("status filter does not open the port to the other tenant", async () => {
     prepareBancos({ leitura: { manifestacoes: [MAN, MAN_B] } });
 
-    const result = await listarManifestacoesDaOuvidoria({ status: "recebida" });
+    const result = await listOmbudsmanReports({ status: "recebida" });
 
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.pagina.manifestacoes.map((m) => m.id)).toEqual([MAN.id]);
@@ -237,12 +237,12 @@ describe("filter by status and page", () => {
   it("valid status filters; unknown status falls on ALL (not on empty page)", async () => {
     prepareBancos({ leitura: { manifestacoes: rows } });
 
-    const completed = await listarManifestacoesDaOuvidoria({ status: "concluida" });
+    const completed = await listOmbudsmanReports({ status: "concluida" });
     expect(completed.ok).toBe(true);
     if (completed.ok) expect(completed.pagina.manifestacoes.map((m) => m.status)).toEqual(["concluida"]);
 
 
-    const invalido = await listarManifestacoesDaOuvidoria({ status: "aberta" });
+    const invalido = await listOmbudsmanReports({ status: "aberta" });
     expect(invalido.ok).toBe(true);
     if (invalido.ok) expect(invalido.pagina.total).toBe(3);
   });
@@ -251,7 +251,7 @@ describe("filter by status and page", () => {
     prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     for (const page of ["0", "-3", "abc", "2x"]) {
-      const result = await listarManifestacoesDaOuvidoria({ pagina: page });
+      const result = await listOmbudsmanReports({ pagina: page });
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.pagina.pagina).toBe(1);
     }
@@ -262,7 +262,7 @@ describe("filter by status and page", () => {
         readError: () => ({ code: "PGRST103", message: "Requested range not satisfiable" }),
       },
     });
-    const beyondEnd = await listarManifestacoesDaOuvidoria({ pagina: "9" });
+    const beyondEnd = await listOmbudsmanReports({ pagina: "9" });
     expect(beyondEnd.ok).toBe(true);
     if (beyondEnd.ok) {
       expect(beyondEnd.pagina.manifestacoes).toEqual([]);
@@ -276,7 +276,7 @@ describe("status change", () => {
   it("⭐ received → em_analise records with organization, id and status of origin, and AUDITA", async () => {
     const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" });
+    const result = await changeReportStatus({ id: MAN.id, status: "em_analise" });
 
     expect(result).toEqual({ ok: true, de: "recebida", para: "em_analise" });
     expect(bWrite.escritas).toHaveLength(1);
@@ -307,7 +307,7 @@ describe("status change", () => {
       leitura: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "recebida" });
+    const result = await changeReportStatus({ id: MAN.id, status: "recebida" });
 
     expect(result).toEqual({ ok: false, error: "motivo_obrigatorio" });
     expect(bWrite.escritas).toHaveLength(0);
@@ -320,7 +320,7 @@ describe("status change", () => {
     });
     const reason = "A pessoa respondeu que o problema voltou.";
 
-    const result = await mudarStatusDaManifestacao({
+    const result = await changeReportStatus({
       id: MAN.id,
       status: "recebida",
       motivo: reason,
@@ -341,7 +341,7 @@ describe("status change", () => {
       leitura: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
 
-    const result = await mudarStatusDaManifestacao({
+    const result = await changeReportStatus({
       id: MAN.id,
       status: "recebida",
       motivo: "ok",
@@ -354,7 +354,7 @@ describe("status change", () => {
   it("skipping analysis (received → completed) is declined", async () => {
     const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "concluida" });
+    const result = await changeReportStatus({ id: MAN.id, status: "concluida" });
 
     expect(result).toEqual({ ok: false, error: "salto_de_etapa" });
     expect(bWrite.escritas).toHaveLength(0);
@@ -364,7 +364,7 @@ describe("status change", () => {
   it("status equal to current is not transition", async () => {
     const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "recebida" });
+    const result = await changeReportStatus({ id: MAN.id, status: "recebida" });
 
     expect(result).toEqual({ ok: false, error: "mesmo_status" });
     expect(bWrite.escritas).toHaveLength(0);
@@ -376,7 +376,7 @@ describe("status change", () => {
       escrita: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "concluida" });
+    const result = await changeReportStatus({ id: MAN.id, status: "concluida" });
 
     expect(result).toEqual({ ok: false, error: "conflito" });
     expect(mocks.audit).not.toHaveBeenCalled();
@@ -385,7 +385,7 @@ describe("status change", () => {
   it("⭐ manifestation of another organization: not_found, no writing and no audit", async () => {
     const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN_B] } });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN_B.id, status: "em_analise" });
+    const result = await changeReportStatus({ id: MAN_B.id, status: "em_analise" });
 
     expect(result).toEqual({ ok: false, error: "not_found" });
     expect(bWrite.escritas).toHaveLength(0);
@@ -396,7 +396,7 @@ describe("status change", () => {
     followUp();
     const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" });
+    const result = await changeReportStatus({ id: MAN.id, status: "em_analise" });
 
     expect(result).toEqual({ ok: false, error: "forbidden_role" });
     expect(bWrite.escritas).toHaveLength(0);
@@ -409,7 +409,7 @@ describe("status change", () => {
     for (const role of ["agent", "manager", "viewer"] as const) {
       session(role);
       await expect(
-        mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" }),
+        changeReportStatus({ id: MAN.id, status: "em_analise" }),
       ).resolves.toEqual({ ok: false, error: "forbidden_role" });
     }
     expect(mocks.audit).not.toHaveBeenCalled();
@@ -418,10 +418,10 @@ describe("status change", () => {
   it("request with extra field is rejected before any reading", async () => {
     const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const result = await mudarStatusDaManifestacao({
+    const result = await changeReportStatus({
       id: MAN.id,
       status: "em_analise",
-      organization_id: OUTRA_ORG,
+      organization_id: OTHER_ORG,
     } as never);
 
     expect(result).toEqual({ ok: false, error: "validation_failed" });
@@ -436,7 +436,7 @@ describe("the ombudsman screen", () => {
 
     for (const role of ["agent", "manager", "viewer"] as const) {
       session(role);
-      await expect(OuvidoriaPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+      await expect(OmbudsmanPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
         "redirect:/app",
       );
     }
@@ -456,7 +456,7 @@ describe("the ombudsman screen", () => {
   it("admin sees protocol, channel and status — and RELATO is not in the list", async () => {
     prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
+    render(await OmbudsmanPage({ searchParams: Promise.resolve({}) }));
 
     expect(screen.getByText(MAN.protocolo)).toBeInTheDocument();
     expect(screen.getByText("Received")).toBeInTheDocument();
@@ -475,7 +475,7 @@ describe("the ombudsman screen", () => {
     });
 
     render(
-      await OuvidoriaPage({ searchParams: Promise.resolve({ status: "concluida" }) }),
+      await OmbudsmanPage({ searchParams: Promise.resolve({ status: "concluida" }) }),
     );
 
     expect(screen.getByText("OUV-20261028-EEEE5555")).toBeInTheDocument();
@@ -498,13 +498,13 @@ describe("the ombudsman screen", () => {
 
   it("the key to receive manifestations shows the status recorded in the company", async () => {
     prepareBancos({ leitura: { manifestacoes: [], organizationSettings: { ouvidoria: { ativa: true } } } });
-    render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
+    render(await OmbudsmanPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("switch", { name: "Receive submissions in this company" })).toBeChecked();
   });
 
   it("without the key recorded, receiving manifestations appears turned off", async () => {
     prepareBancos({ leitura: { manifestacoes: [] } });
-    render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
+    render(await OmbudsmanPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("switch", { name: "Receive submissions in this company" })).not.toBeChecked();
   });
 

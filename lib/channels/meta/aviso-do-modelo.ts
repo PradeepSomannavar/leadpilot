@@ -2,27 +2,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export const KIND_DO_AVISO_DO_MODELO = "channel_template_review_direct";
+export const TEMPLATE_NOTICE_KIND = "channel_template_review_direct";
 
-export type SeveridadeDoAviso = "info" | "warn" | "critical";
+export type NoticeSeverity = "info" | "warn" | "critical";
 
-export interface StatusDoModelo {
+export interface TemplateStatus {
   templateName: string;
   templateLanguage: string;
   event: string;
   reason: string | null;
 }
 
-export interface AvisoDoModelo {
-  kind: typeof KIND_DO_AVISO_DO_MODELO;
-  severity: SeveridadeDoAviso;
+export interface TemplateNotice {
+  kind: typeof TEMPLATE_NOTICE_KIND;
+  severity: NoticeSeverity;
   title: string;
   body: string;
 }
 
 interface Outcome {
   rotulo: string;
-  severity: SeveridadeDoAviso;
+  severity: NoticeSeverity;
   frase: string;
 }
 
@@ -82,14 +82,14 @@ const REASONS: Record<string, string> = {
 
 const STR = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
-export function motivoLegivel(reason: string | null): string | null {
+export function readableReason(reason: string | null): string | null {
   const raw = STR(reason);
   if (!raw) return null;
   if (raw.toUpperCase() === "NONE") return null;
   return REASONS[raw.trim().toUpperCase()] ?? null;
 }
 
-export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | null {
+export function templateStatusNotice(status: TemplateStatus): TemplateNotice | null {
   const outcome = OUTCOMES[status.event?.toUpperCase() ?? ""];
   if (!outcome) return null;
 
@@ -97,7 +97,7 @@ export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | n
   const language = STR(status.templateLanguage);
   if (!name || !language) return null;
 
-  const reasonLocal = status.event.toUpperCase() === "REJECTED" ? motivoLegivel(status.reason) : null;
+  const reasonLocal = status.event.toUpperCase() === "REJECTED" ? readableReason(status.reason) : null;
   const bodyLocal = [
     outcome.frase,
     reasonLocal ?? (status.event.toUpperCase() === "REJECTED" ? "Meta didn't detail the reason." : null),
@@ -107,30 +107,30 @@ export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | n
     .join(" ");
 
   return {
-    kind: KIND_DO_AVISO_DO_MODELO,
+    kind: TEMPLATE_NOTICE_KIND,
     severity: outcome.severity,
     title: `Modelo "${name}" (${language}): ${outcome.rotulo}`,
     body: bodyLocal,
   };
 }
 
-export type DesfechoDoAviso = "aviso" | "aviso_repetido" | "sem_aviso" | "aviso_falhou";
+export type NoticeOutcome = "aviso" | "aviso_repetido" | "sem_aviso" | "aviso_falhou";
 
-export function desfechoDoAviso(outcomeLocal: DesfechoDoAviso): string {
+export function noticeOutcome(outcomeLocal: NoticeOutcome): string {
   return outcomeLocal === "sem_aviso" ? "modelo" : `modelo:${outcomeLocal}`;
 }
 
-export interface AlvoDoAviso {
+export interface NoticeTarget {
   organizationId: string;
   channelSessionId: string;
 }
 
-export async function avisarStatusDoModelo(
+export async function notifyTemplateStatus(
   admin: SupabaseClient,
-  target: AlvoDoAviso,
-  status: StatusDoModelo,
-): Promise<DesfechoDoAviso> {
-  const notice = avisoDoStatusDoModelo(status);
+  target: NoticeTarget,
+  status: TemplateStatus,
+): Promise<NoticeOutcome> {
+  const notice = templateStatusNotice(status);
   if (!notice) return "sem_aviso";
 
   try {

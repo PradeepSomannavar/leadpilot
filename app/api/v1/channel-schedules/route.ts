@@ -13,17 +13,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /** A maintenance window does not become a plan: beyond 24h is something else. */
-export const DURACAO_MAXIMA_MS = 24 * 60 * 60 * 1000;
+export const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
 /** The window's time-range validation, shared by create and EDIT. */
-export function validarJanela(startAt: Date, endAt: Date): string | null {
+export function validateWindow(startAt: Date, endAt: Date): string | null {
   if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
     return "Invalid time: use the ISO format with a timezone.";
   }
   if (endAt.getTime() <= startAt.getTime()) {
     return "The window ends before it starts: choose an end after the start.";
   }
-  if (endAt.getTime() - startAt.getTime() > DURACAO_MAXIMA_MS) {
+  if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
     return "A maintenance window can't last more than 24h: for a long pause, pause manually in Connections and undo it when you're back.";
   }
   if (startAt.getTime() <= Date.now()) {
@@ -40,7 +40,7 @@ const createSchema = z
   })
   .strict();
 
-export type AgendaLinha = {
+export type ScheduleRow = {
   id: string;
   organization_id: string;
   channel_session_id: string | null;
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const startAt = new Date(parsed.data.starts_at);
   const endAt = new Date(parsed.data.ends_at);
-  const recusa = validarJanela(startAt, endAt);
+  const recusa = validateWindow(startAt, endAt);
   if (recusa) return fail("validation_failed", recusa, 422, { requestId });
 
   const db = createAdminClient();
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // The scheduler is recorded ON THE ROW (`created_by`) and in the audit trail, like every mutation.
-  const agenda = data as AgendaLinha;
+  const agenda = data as ScheduleRow;
   void audit({
     action: "channel.schedule_created",
     actorUserId: auth.user.id,
@@ -154,7 +154,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
       // The timezone comes from the DATABASE, not the browser: the screen builds the instant using it
       // (lib/agenda/fuso), and the server stores an absolute timestamp.
       fuso: (org.data as { timezone: string } | null)?.timezone ?? "America/Sao_Paulo",
-      agendas: (agenda.data ?? []) as AgendaLinha[],
+      agendas: (agenda.data ?? []) as ScheduleRow[],
     },
     { requestId },
   );

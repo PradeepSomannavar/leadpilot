@@ -1,55 +1,55 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { lancarFalhaDeIngestao } from "@/lib/waha/falha-transitoria";
+import { throwIngestionFailure } from "@/lib/waha/falha-transitoria";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { descartarSessaoQueNuncaPareou } from "@/lib/channels/descartar-sem-parear";
-import { sincronizarSaudeDaConexao } from "@/lib/channels/health";
-import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
-import { gravarReacaoDeMensagem } from "@/lib/channels/reacao";
-import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
-import { ORIGEM_DO_WHATSAPP_OPERADOR } from "@/lib/channels/origem-do-negocio";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { discardNeverPairedSession } from "@/lib/channels/descartar-sem-parear";
+import { synchronizeConnectionHealth } from "@/lib/channels/health";
+import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
+import { saveMessageReaction } from "@/lib/channels/reacao";
+import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
+import { OPERATOR_WHATSAPP_SOURCE } from "@/lib/channels/origem-do-negocio";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 import {
-  MOTIVO_COMANDO_OFF,
-  pausarIaDuravelmente,
-  pausarIaPorAtendimentoManual,
-  type FalhaDaPausa,
+  CONTROL_OFF_REASON,
+  pauseAiDurably,
+  pauseAiForManualCustomerService,
+  type PauseFailure,
 } from "@/lib/escalacao/atendimento-manual";
-import { agenteAceitaComandoDeCelular, lerComandoDeControle } from "@/lib/escalacao/comando-de-canal";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { agentAcceptsMobileCommand, readControlCommand } from "@/lib/escalacao/comando-de-canal";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import { getWahaClient } from "@/lib/waha/client";
-import { acelerarPipelineDeEventos } from "@/lib/dev/kick-local-pipeline";
+import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { estamparAtribuicaoDoContato, metadataDoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
-import { ancoraCtwaDaMensagem } from "@/lib/leads/prova-meta-lead-submitted";
-import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
-import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";
-import type { RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
-import { PREVIA_DA_APAGADA_PELO_CONTATO } from "@/lib/messaging/texto-retido";
-import { corpoDaLocalizacao, lerLocalizacao, type Localizacao } from "@/lib/messaging/localizacao";
-import { semAssinatura } from "@/lib/messaging/assinatura";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
+import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
+import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
+import type { GroupSender } from "@/lib/messaging/remetente-de-grupo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
+import { locationBody, readLocation, type Location } from "@/lib/messaging/localizacao";
+import { withoutSignature } from "@/lib/messaging/assinatura";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
-import { fraseDaFalhaDeCanal } from "@/lib/channels/frases-de-falha";
-import { emitirFalhaDeEntrega, telefoneDoEmbed, type EmbedDoContato } from "@/lib/messaging/falha-de-entrega";
+import { channelFailurePhrase } from "@/lib/channels/frases-de-falha";
+import { emitDeliveryFailure, embedPhone, type ContactEmbed } from "@/lib/messaging/falha-de-entrega";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";
 import { logger } from "@/lib/logger";
-import { numeroJaAquecido } from "@/lib/ai/pacing-knobs";
-import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
+import { isNumberWarmedUp } from "@/lib/ai/pacing-knobs";
+import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
 import {
-  ehNumeroInternoDeAviso,
-  registrarMensagemIgnorada,
-  type ChatIdentidade,
+  isInternalNoticeNumber,
+  recordIgnoredMessage,
+  type NoticeChatIdentity,
 } from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 
 export type Admin = ReturnType<typeof createAdminClient>;
 
-function notifyPauseNotStored(failure: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failure: PauseFailure): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
     organizationId: failure.organizationId,
@@ -113,7 +113,7 @@ async function ehEcoDeEnvioNosso(
       continue;
     }
     const stored = (l.body ?? "").trim();
-    if (bodyLocal.length > 0 && (stored === bodyLocal || stored === semAssinatura(bodyLocal).trim())) return true;
+    if (bodyLocal.length > 0 && (stored === bodyLocal || stored === withoutSignature(bodyLocal).trim())) return true;
   }
   return false;
 }
@@ -206,7 +206,7 @@ export function verifyHmacSha512(
 }
 
 export function previewFromMessage(p: WahaPayload): string {
-  return previaDaMensagem(bodyOf(p), resolveMessageType(p));
+  return messagePreview(bodyOf(p), resolveMessageType(p));
 }
 
 export function mediaUrlOf(p: WahaPayload): string | null {
@@ -218,10 +218,10 @@ export function mediaMimeOf(p: WahaPayload): string | null {
 }
 
 export function mediaFilenameOf(p: WahaPayload): string | null {
-  return nomeDeArquivoLimpo(p.media?.filename);
+  return cleanFilename(p.media?.filename);
 }
 
-export function dataDoTimestamp(timestamp: number | null | undefined, nowLocal: string): string {
+export function dateFromTimestamp(timestamp: number | null | undefined, nowLocal: string): string {
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp <= 0) {
     return nowLocal;
   }
@@ -269,7 +269,7 @@ const NOWEB_MESSAGE_KEY_TYPE: Record<string, string> = {
 
 export function resolveMessageType(p: WahaPayload): string {
   if (p.type) return mapWahaMessageType(p.type);
-  if (localizacaoDoPayload(p)) return "location";
+  if (payloadLocation(p)) return "location";
   const msg = p._data?.message;
   if (msg && typeof msg === "object") {
     for (const [key, mapped] of Object.entries(NOWEB_MESSAGE_KEY_TYPE)) {
@@ -291,8 +291,8 @@ export function notifyNameOf(p: WahaPayload): string | null {
   return p._data?.notifyName ?? p._data?.pushName ?? null;
 }
 
-export function localizacaoDoPayload(p: WahaPayload): Localizacao | null {
-  const direct = lerLocalizacao(p.location);
+export function payloadLocation(p: WahaPayload): Location | null {
+  const direct = readLocation(p.location);
   if (direct) return direct;
   const msg = p._data?.message;
   if (!msg || typeof msg !== "object") return null;
@@ -300,7 +300,7 @@ export function localizacaoDoPayload(p: WahaPayload): Localizacao | null {
   const pin = m.locationMessage ?? m.liveLocationMessage;
   if (!pin || typeof pin !== "object") return null;
   const o = pin as Record<string, unknown>;
-  return lerLocalizacao({
+  return readLocation({
     latitude: o.degreesLatitude,
     longitude: o.degreesLongitude,
     name: o.name,
@@ -309,8 +309,8 @@ export function localizacaoDoPayload(p: WahaPayload): Localizacao | null {
 }
 
 export function bodyOf(p: WahaPayload): string | null {
-  const pinLocal = localizacaoDoPayload(p);
-  if (pinLocal) return corpoDaLocalizacao(pinLocal);
+  const pinLocal = payloadLocation(p);
+  if (pinLocal) return locationBody(pinLocal);
   if (p.body) return p.body;
   const msg = p._data?.message;
   if (!msg || typeof msg !== "object") return null;
@@ -323,12 +323,12 @@ export function bodyOf(p: WahaPayload): string | null {
   return null;
 }
 
-export function telefoneAlternativoDe(p: WahaPayload): string | null {
+export function alternatePhoneFrom(p: WahaPayload): string | null {
   return phoneOfJid(p._data?.key?.remoteJidAlt ?? p._data?.key?.participantAlt ?? null);
 }
 
-export function identidadeDoRemetente(p: WahaPayload, parsed: ChatIdentity): ChatIdentidade {
-  return parsed.kind === "lid" ? { ...parsed, phone: telefoneAlternativoDe(p) } : parsed;
+export function senderIdentity(p: WahaPayload, parsed: ChatIdentity): NoticeChatIdentity {
+  return parsed.kind === "lid" ? { ...parsed, phone: alternatePhoneFrom(p) } : parsed;
 }
 
 function phoneOfJid(rawLocal: string | null | undefined): string | null {
@@ -352,7 +352,7 @@ function firstText(...valuesLocal: unknown[]): string | null {
 const LID_OF_SENDER = /^\d{5,40}$/;
 const PHONE_OF_SENDER = /^\+\d{8,15}$/;
 
-export function remetenteDoGrupo(p: WahaPayload): RemetenteDeGrupo | null {
+export function groupSender(p: WahaPayload): GroupSender | null {
   const authorRaw = firstText(p.participant, p.author, p._data?.key?.participant);
   const { lid, phone } = identityOfParticipant(authorRaw, firstText(p._data?.key?.participantAlt));
   const nameLocal = notifyNameOf(p)?.trim().slice(0, 200) || null;
@@ -377,11 +377,11 @@ function identityOfParticipant(
   return { lid: lid ?? null, phone: phoneLocal ?? null };
 }
 
-export function mencoesDoGrupo(p: WahaPayload): RemetenteDeGrupo[] {
+export function groupMentions(p: WahaPayload): GroupSender[] {
   const context = contextOfBaileys(p);
   const list = context?.mentionedJid;
   if (!Array.isArray(list)) return [];
-  const mentions: RemetenteDeGrupo[] = [];
+  const mentions: GroupSender[] = [];
   const seenItems = new Set<string>();
   for (const item of list) {
     if (typeof item !== "string") continue;
@@ -414,7 +414,7 @@ async function ingestMessageOfGroup(
   if (!p.id) return;
   const now = new Date().toISOString();
   try {
-    await gravarMensagemDeGrupo(criarIngestDeGrupoDb(admin as unknown as SupabaseClient), {
+    await recordGroupMessage(createGroupIngestDb(admin as unknown as SupabaseClient), {
       organizationId: session.organization_id,
       channelSessionId: session.id,
       groupChatId,
@@ -425,9 +425,9 @@ async function ingestMessageOfGroup(
       mediaUrl: mediaUrlOf(p),
       mediaMime: mediaMimeOf(p),
       temMidia: p.hasMedia === true,
-      sentAt: dataDoTimestamp(p.timestamp, now),
-      remetente: direction === "inbound" ? remetenteDoGrupo(p) : null,
-      mencoes: mencoesDoGrupo(p),
+      sentAt: dateFromTimestamp(p.timestamp, now),
+      remetente: direction === "inbound" ? groupSender(p) : null,
+      mencoes: groupMentions(p),
       rawType: p.type ?? null,
     });
   } catch (err) {
@@ -462,7 +462,7 @@ async function upsertContact(
     p_notify: notifyName,
   } as never);
   if (error) {
-    lancarFalhaDeIngestao("fn_upsert_wa_contact", error);
+    throwIngestionFailure("fn_upsert_wa_contact", error);
   }
   return (data as string) ?? null;
 }
@@ -479,7 +479,7 @@ async function upsertConversation(
     p_session: sessionId,
   } as never);
   if (error) {
-    lancarFalhaDeIngestao("fn_upsert_wa_conversation", error);
+    throwIngestionFailure("fn_upsert_wa_conversation", error);
   }
   return (data as string) ?? null;
 }
@@ -492,7 +492,7 @@ async function markConversation(
   preview: string,
   at: string,
 ): Promise<void> {
-  await marcarConversaComMensagem(admin as unknown as SupabaseClient, {
+  await markConversationWithMessage(admin as unknown as SupabaseClient, {
     organizationId,
     conversationId: convId,
     direction,
@@ -529,7 +529,7 @@ function textNotEmpty(v: unknown): string | null {
   return typeof v === "string" && v !== "" ? v : null;
 }
 
-export function ehReacao(p: WahaPayload): boolean {
+export function isReaction(p: WahaPayload): boolean {
   return p.type === "reaction" || objectSimple(p.reaction) !== null;
 }
 
@@ -596,11 +596,11 @@ async function resolveMessageQuoted(
   return (bySuffix as { id: string } | null)?.id ?? null;
 }
 
-export function externalIdDeEntrada(p: WahaPayload): string | null {
+export function inboundExternalId(p: WahaPayload): string | null {
   return p.id ?? null;
 }
 
-export function externalIdDeSaida(p: WahaPayload): string | null {
+export function outboundExternalId(p: WahaPayload): string | null {
   return p.id ? bareWaMessageId(p.id) : null;
 }
 
@@ -610,7 +610,7 @@ async function handleInbound(
   p: WahaPayload,
   requestId: string,
 ): Promise<void> {
-  if (ehReacao(p)) return;
+  if (isReaction(p)) return;
   const chatId = p.from ?? "";
   const parsed = parseChatId(chatId);
   if (parsed.kind === "group") {
@@ -625,10 +625,10 @@ async function handleInbound(
     return;
   }
 
-  if (await consumirRespostaDoSuporteNoWhatsApp(admin, {
+  if (await consumeSupportReplyOnWhatsApp(admin, {
     organizationId: session.organization_id,
     channelSessionId: session.id,
-    identidade: identidadeDoRemetente(p, parsed),
+    identidade: senderIdentity(p, parsed),
     direction: "inbound",
     texto: text,
     externalId: p.id,
@@ -642,12 +642,12 @@ async function handleInbound(
     parsed,
     chatId,
     notifyNameOf(p),
-    telefoneAlternativoDe(p),
+    alternatePhoneFrom(p),
   );
   if (!contactId) return;
 
-  const assignment = extrairAtribuicaoWaha(p._data?.message);
-  if (assignment) await estamparAtribuicaoDoContato(admin, session.organization_id, contactId, assignment);
+  const assignment = extractWahaAttribution(p._data?.message);
+  if (assignment) await stampContactAttribution(admin, session.organization_id, contactId, assignment);
 
   const conversationId = await upsertConversation(admin, session.organization_id, contactId, session.id);
   if (!conversationId) return;
@@ -666,7 +666,7 @@ async function handleInbound(
       conversation_id: conversationId,
       channel_session_id: session.id,
       contact_id: contactId,
-      external_id: externalIdDeEntrada(p),
+      external_id: inboundExternalId(p),
       type: resolveMessageType(p),
       direction: "inbound",
       status: "delivered",
@@ -675,16 +675,16 @@ async function handleInbound(
       media_url: mediaUrlOf(p),
       media_mime: mediaMimeOf(p),
       sent_via: "external_device",
-      sent_at: dataDoTimestamp(p.timestamp, now),
+      sent_at: dateFromTimestamp(p.timestamp, now),
       delivered_at: now,
       reply_to_message_id: quotedId,
       metadata: {
         raw_type: p.type,
         ack_name: p.ackName,
-        ...(localizacaoDoPayload(p) ? { location: localizacaoDoPayload(p) } : {}),
+        ...(payloadLocation(p) ? { location: payloadLocation(p) } : {}),
         ...(citation?.texto && !quotedId ? { reply_to_body: citation.texto } : {}),
-        ...metadataDoAnuncio(assignment),
-        ...ancoraCtwaDaMensagem(assignment),
+        ...adMetadata(assignment),
+        ...messageCtwaAnchor(assignment),
         ...(nameOfFile ? { media_filename: nameOfFile } : {}),
       },
     })
@@ -692,7 +692,7 @@ async function handleInbound(
     .maybeSingle();
 
   if (insertErr && insertErr.code !== "23505") {
-    lancarFalhaDeIngestao("messages.insert inbound", insertErr);
+    throwIngestionFailure("messages.insert inbound", insertErr);
   }
   if (insertErr?.code === "23505") {
     logger.info("waha.ingest: inbound ja ingerido, dedup por external_id", {
@@ -704,7 +704,7 @@ async function handleInbound(
     const existing = await messageIngestedByExternalId(admin, session.organization_id, p.id);
     if (existing) {
       try {
-        await acelerarPipelineDeEventos(admin, {
+        await accelerateEventPipeline(admin, {
           organizationId: session.organization_id,
           contactId: existing.contact_id,
           messageId: existing.id,
@@ -721,7 +721,7 @@ async function handleInbound(
     return;
   }
 
-  await markConversation(admin, session.organization_id, conversationId, "inbound", previewFromMessage(p), dataDoTimestamp(p.timestamp, now));
+  await markConversation(admin, session.organization_id, conversationId, "inbound", previewFromMessage(p), dateFromTimestamp(p.timestamp, now));
 
   await audit({
     action: "message.received",
@@ -731,7 +731,7 @@ async function handleInbound(
     metadata: { conversation_id: conversationId, type: p.type, external_id: p.id },
   });
 
-  await aplicarEfeitosPosEntrada(admin, {
+  await applyPostInboundEffects(admin, {
     organizationId: session.organization_id,
     contactId,
     conversationId,
@@ -808,12 +808,12 @@ async function createLeadOfConversationByMobile(
       return;
     }
 
-    const leadBirth = await garantirLeadDaConversa(admin, {
+    const leadBirth = await ensureConversationLead(admin, {
       organizationId: session.organization_id,
       contactId,
       conversationId,
       nomeDoContato: null,
-      origem: ORIGEM_DO_WHATSAPP_OPERADOR,
+      origem: OPERATOR_WHATSAPP_SOURCE,
     });
     logger.info(
       leadBirth.criado
@@ -848,26 +848,26 @@ async function handleOutboundFromUserPhone(
   p: WahaPayload,
   requestId: string,
 ): Promise<void> {
-  if (ehReacao(p)) return;
+  if (isReaction(p)) return;
   const chatId = p.to ?? chatIdFromWaMessageId(p.id ?? "") ?? p.from ?? "";
   const parsed = parseChatId(chatId);
   const group = groupOfSending(p, chatId);
   if (!p.id) return;
-  if (!p.body && !localizacaoDoPayload(p) && !mediaUrlOf(p) && !p.hasMedia) return;
+  if (!p.body && !payloadLocation(p) && !mediaUrlOf(p) && !p.hasMedia) return;
   if (!group && !isAddressable(parsed)) {
     await notifyChatNotRecognized(admin, session.organization_id, session.id, chatId, "outbound");
     return;
   }
 
-  if (!group && (await ehNumeroInternoDeAviso(admin, session.organization_id, identidadeDoRemetente(p, parsed)))) {
-    await registrarMensagemIgnorada(admin, session.organization_id, {
+  if (!group && (await isInternalNoticeNumber(admin, session.organization_id, senderIdentity(p, parsed)))) {
+    await recordIgnoredMessage(admin, session.organization_id, {
       direction: "outbound",
       sessionId: session.id,
     });
     return;
   }
 
-  const bare = externalIdDeSaida(p);
+  const bare = outboundExternalId(p);
   const idCandidates = bare === p.id ? [p.id] : [p.id, bare];
   const { data: alreadyRegistered } = await admin
     .from("messages")
@@ -889,7 +889,7 @@ async function handleOutboundFromUserPhone(
     parsed,
     chatId,
     null,
-    telefoneAlternativoDe(p),
+    alternatePhoneFrom(p),
   );
   if (!contactId) return;
   const conversationId = await upsertConversation(admin, session.organization_id, contactId, session.id);
@@ -900,7 +900,7 @@ async function handleOutboundFromUserPhone(
     ? await resolveMessageQuoted(admin, session.organization_id, conversationId, citationLocal.id, chatId)
     : null;
 
-  const command = lerComandoDeControle(bodyOf(p));
+  const command = readControlCommand(bodyOf(p));
 
   const now = new Date().toISOString();
   const nameOfFileLocal = mediaFilenameOf(p);
@@ -920,12 +920,12 @@ async function handleOutboundFromUserPhone(
       media_url: mediaUrlOf(p),
       media_mime: mediaMimeOf(p),
       sent_via: "external_device",
-      sent_at: dataDoTimestamp(p.timestamp, now),
+      sent_at: dateFromTimestamp(p.timestamp, now),
       reply_to_message_id: quotedIdLocal,
       metadata: {
         raw_type: p.type,
         fromMe: true,
-        ...(localizacaoDoPayload(p) ? { location: localizacaoDoPayload(p) } : {}),
+        ...(payloadLocation(p) ? { location: payloadLocation(p) } : {}),
         ...(citationLocal?.texto && !quotedIdLocal ? { reply_to_body: citationLocal.texto } : {}),
         ...(nameOfFileLocal ? { media_filename: nameOfFileLocal } : {}),
       },
@@ -933,7 +933,7 @@ async function handleOutboundFromUserPhone(
     .select("id")
     .maybeSingle();
   if (insertErr && insertErr.code !== "23505") {
-    lancarFalhaDeIngestao("messages.insert outbound", insertErr);
+    throwIngestionFailure("messages.insert outbound", insertErr);
   }
   if (insertErr?.code === "23505") {
     logger.info("waha.ingest: outbound ja ingerido, dedup por external_id", {
@@ -974,18 +974,18 @@ async function handleOutboundFromUserPhone(
   let commandApplied: typeof command = null;
   if (!ehEco) {
     let revoke = true;
-    const accepts = await agenteAceitaComandoDeCelular(admin, session.organization_id, conversationId);
+    const accepts = await agentAcceptsMobileCommand(admin, session.organization_id, conversationId);
     commandApplied = accepts ? command : null;
     if (commandApplied === "off") {
-      await pausarIaDuravelmente(admin, {
+      await pauseAiDurably(admin, {
         organizationId: session.organization_id,
         conversationId,
         canal: "waha",
-        motivo: MOTIVO_COMANDO_OFF,
+        motivo: CONTROL_OFF_REASON,
         avisar: notifyPauseNotStored,
       });
     } else if (commandApplied === "on") {
-      const returning = await devolverAtendimentoAoAgente(
+      const returning = await returnCustomerServiceToAgent(
         {
           supabase: admin,
           organizationId: session.organization_id,
@@ -1004,7 +1004,7 @@ async function handleOutboundFromUserPhone(
         });
       }
     } else {
-      await pausarIaPorAtendimentoManual(admin, {
+      await pauseAiForManualCustomerService(admin, {
         organizationId: session.organization_id,
         conversationId,
         canal: "waha",
@@ -1108,7 +1108,7 @@ async function markAckOfError(
   candidates: string[],
   now: string,
 ): Promise<void> {
-  const phrase = fraseDaFalhaDeCanal("ack_error");
+  const phrase = channelFailurePhrase("ack_error");
   const { data, error } = await admin
     .from("messages")
     .update({
@@ -1131,17 +1131,17 @@ async function markAckOfError(
     conversation_id: string | null;
     contact_id: string | null;
     sent_via: string | null;
-    contacts: EmbedDoContato;
+    contacts: ContactEmbed;
   }>;
   for (const rowLocal of rows) {
-    await emitirFalhaDeEntrega(admin, {
+    await emitDeliveryFailure(admin, {
       organizationId: session.organization_id,
       source: "waha-ack-webhook",
       falha: {
         message_id: rowLocal.id,
         conversation_id: rowLocal.conversation_id,
         contact_id: rowLocal.contact_id,
-        contact: telefoneDoEmbed(rowLocal.contacts),
+        contact: embedPhone(rowLocal.contacts),
         sent_via: rowLocal.sent_via,
         erro: { codigo: "ack_error", titulo: phrase },
       },
@@ -1162,7 +1162,7 @@ async function warmingFinished(admin: Admin, session: Session): Promise<boolean>
     });
     return false;
   }
-  return numeroJaAquecido(data);
+  return isNumberWarmedUp(data);
 }
 
 interface SessionStatusRow extends Session {
@@ -1197,7 +1197,7 @@ async function handleSessionStatus(
     "no name";
 
   if (number === null && status === "FAILED") {
-    const outcome = await descartarSessaoQueNuncaPareou(admin, {
+    const outcome = await discardNeverPairedSession(admin, {
       id: session.id,
       organization_id: session.organization_id,
       status,
@@ -1230,7 +1230,7 @@ async function handleSessionStatus(
     await updateLocal;
   }
 
-  await sincronizarSaudeDaConexao(
+  await synchronizeConnectionHealth(
     admin,
     { id: session.id, organization_id: session.organization_id, status, phone_number: number },
     { reachable: true, status, detail: null },
@@ -1320,7 +1320,7 @@ async function handleMessageRevoked(
     if (rowLocal3.direction === "inbound") {
       const { error: errorOfPreview } = await admin
         .from("conversations")
-        .update({ last_message_preview: PREVIA_DA_APAGADA_PELO_CONTATO })
+        .update({ last_message_preview: CONTACT_DELETED_MESSAGE_PREVIEW })
         .eq("id", rowLocal3.conversation_id)
         .eq("organization_id", session.organization_id)
         .lte("last_message_at", rowLocal3.sent_at);
@@ -1356,7 +1356,7 @@ async function handleReaction(admin: Admin, session: Session, p: WahaPayload): P
 
   const chat = p.to ?? chatIdFromWaMessageId(externalId) ?? p.from ?? "";
   const tail = bareWaMessageId(targetId);
-  const outcomeLocal = await gravarReacaoDeMensagem(admin as unknown as SupabaseClient, {
+  const outcomeLocal = await saveMessageReaction(admin as unknown as SupabaseClient, {
     organizationId: session.organization_id,
     channelSessionId: session.id,
     externalId,
@@ -1366,13 +1366,13 @@ async function handleReaction(admin: Admin, session: Session, p: WahaPayload): P
     emoji: typeof core?.text === "string" ? core.text.trim() : null,
     author: authorLocal2,
     direction: p.fromMe === true ? "outbound" : "inbound",
-    sentAt: dataDoTimestamp(p.timestamp, new Date().toISOString()),
+    sentAt: dateFromTimestamp(p.timestamp, new Date().toISOString()),
     sentVia: "external_device",
     canal: "waha",
   });
 
   if (outcomeLocal.status === "falha") {
-    lancarFalhaDeIngestao("messages.insert reaction", {
+    throwIngestionFailure("messages.insert reaction", {
       code: outcomeLocal.codigo ?? undefined,
       message: outcomeLocal.motivo,
     });

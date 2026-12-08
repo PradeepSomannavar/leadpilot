@@ -1,14 +1,14 @@
 import { Card } from "@/components/ui/card";
-import type { DadosDoPainel } from "@/lib/cobranca/painel";
-import { formatadorDeData } from "@/lib/cobranca/fuso";
-import { ROTULO_DO_ESTADO } from "@/lib/cobranca/rotulos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import type { DashboardData } from "@/lib/cobranca/painel";
+import { dateFormatter } from "@/lib/cobranca/fuso";
+import { STATE_LABEL } from "@/lib/cobranca/rotulos";
+import { translate } from "@/lib/i18n/dicionario";
 import { formatCents } from "@/lib/money";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function PainelDaAssinatura({ dados: dataLocal, idioma: language }: { dados: DadosDoPainel; idioma: Idioma }) {
-  const t = (text: string) => traduzir(text, language);
-  const data = formatadorDeData(language, dataLocal.fuso, { dateStyle: "short" });
+export function SubscriptionPanel({ dados: dataLocal, idioma: language }: { dados: DashboardData; idioma: Idioma }) {
+  const t = (text: string) => translate(text, language);
+  const data = dateFormatter(language, dataLocal.fuso, { dateStyle: "short" });
   const usd = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
   const ofLimit = (usedItems: string, limit: string | null) =>
     limit === null
@@ -71,22 +71,22 @@ export function PainelDaAssinatura({ dados: dataLocal, idioma: language }: { dad
 }
 
 function statusOfSubscription(
-  a: NonNullable<DadosDoPainel["assinatura"]>,
+  a: NonNullable<DashboardData["assinatura"]>,
   t: (textLocal: string) => string,
   dayLocal: (v: string | null) => string,
 ): string {
   if (a.pagamento_inicial_pendente) return t("Awaiting the first payment. Access will be granted after confirmation.");
   switch (a.estado) {
     case "trial":
-      if (!a.trial_ate) return t(ROTULO_DO_ESTADO.trial);
+      if (!a.trial_ate) return t(STATE_LABEL.trial);
       return `${t("Free trial until")} ${dayLocal(a.trial_ate)}${a.assinaturas_vivas > 0 ? ` · ${t("1st charge scheduled")}` : ""}`;
     case "ativa":
-      return a.cancela_no_fim && a.proximo_vencimento ? `${t("Canceled, access until")} ${dayLocal(a.proximo_vencimento)}` : t(ROTULO_DO_ESTADO.ativa);
+      return a.cancela_no_fim && a.proximo_vencimento ? `${t("Canceled, access until")} ${dayLocal(a.proximo_vencimento)}` : t(STATE_LABEL.ativa);
     case "em_atraso":
-      return a.vencida_desde ? `${t("Overdue since")} ${dayLocal(a.vencida_desde)}` : t(ROTULO_DO_ESTADO.em_atraso);
+      return a.vencida_desde ? `${t("Overdue since")} ${dayLocal(a.vencida_desde)}` : t(STATE_LABEL.em_atraso);
     case "cancelada":
       return a.proximo_vencimento && Date.parse(a.proximo_vencimento) > Date.now()
         ? `${t("Canceled, access until")} ${dayLocal(a.proximo_vencimento)}`
-        : t(ROTULO_DO_ESTADO.cancelada);
+        : t(STATE_LABEL.cancelada);
   }
 }

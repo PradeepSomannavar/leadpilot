@@ -5,15 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 import ts from "typescript";
 
 import {
-  comHandoffSeOrcamentoAcabar,
+  withHandoffOnBudgetExhaustion,
   HANDOFF_REASON_ORCAMENTO,
-  RESUMO_DO_HANDOFF_POR_ORCAMENTO,
-  TITULO_DO_HANDOFF_POR_ORCAMENTO,
+  BUDGET_HANDOFF_SUMMARY,
+  BUDGET_HANDOFF_TITLE,
 } from "@/lib/agent-engine/agent/inbound-turn";
-import type { DesfechoDoAviso } from "@/lib/agent-engine/agent/aviso-de-escalacao";
-import { corpoDoBloqueio } from "@/lib/agent-engine/edge/llm/orcamento";
+import type { NoticeOutcome } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { blockBody } from "@/lib/agent-engine/edge/llm/orcamento";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
+import { buildHandoffBriefing } from "@/lib/escalacao/briefing-da-passagem";
 
 const ROOT = process.cwd();
 const INBOUND = join(ROOT, "lib/agent-engine/agent/inbound-turn.ts");
@@ -43,7 +43,7 @@ function logFalse() {
 }
 
 function noticeSpy() {
-  return vi.fn(async (): Promise<DesfechoDoAviso> => ({ avisado: true }));
+  return vi.fn(async (): Promise<NoticeOutcome> => ({ avisado: true }));
 }
 
 function context(pool: unknown, log: unknown, warnLead = noticeSpy()) {
@@ -53,7 +53,7 @@ function context(pool: unknown, log: unknown, warnLead = noticeSpy()) {
     leadId: LEAD,
     conversationId: CONVERSATION,
     briefingDoCheckpoint: async () =>
-      montarBriefingDaPassagem({
+      buildHandoffBriefing({
         checkpoint: {
           commitments: ["enviar orçamento"],
           objections: [],
@@ -76,7 +76,7 @@ describe("the budget escort", () => {
     const { pool, chamadas: callsLocal } = poolFalse();
     const log = logFalse();
 
-    const returned = await comHandoffSeOrcamentoAcabar(context(pool, log), async () => "turno ok");
+    const returned = await withHandoffOnBudgetExhaustion(context(pool, log), async () => "turno ok");
 
     expect(returned).toBe("turno ok");
     expect(callsLocal, "handoff disparado num turno que deu certo").toEqual([]);
@@ -87,7 +87,7 @@ describe("the budget escort", () => {
     const other = new Error("provider down");
 
     await expect(
-      comHandoffSeOrcamentoAcabar(context(pool, logFalse()), async () => {
+      withHandoffOnBudgetExhaustion(context(pool, logFalse()), async () => {
         throw other;
       }),
     ).rejects.toBe(other);
@@ -103,7 +103,7 @@ describe("the budget escort", () => {
     const error = new LlmBudgetExceededError();
 
     await expect(
-      comHandoffSeOrcamentoAcabar(context(pool, logFalse()), async () => {
+      withHandoffOnBudgetExhaustion(context(pool, logFalse()), async () => {
         throw error;
       }),
     ).rejects.toBe(error);
@@ -130,7 +130,7 @@ describe("the budget escort", () => {
 
     const inbox = callsLocal.find((c) => c.sql.includes("agent_inbox_items"));
     expect(inbox, "handoff sem item na Central é passagem que ninguém vê").toBeDefined();
-    expect(inbox?.params).toContain(TITULO_DO_HANDOFF_POR_ORCAMENTO);
+    expect(inbox?.params).toContain(BUDGET_HANDOFF_TITLE);
 
 
     const handoff = callsLocal.find((c) => c.sql.includes("insert into passagens_de_atendimento"));
@@ -145,18 +145,18 @@ describe("the budget escort", () => {
       throw new LlmBudgetExceededError();
     });
 
-    await expect(comHandoffSeOrcamentoAcabar(context(pool, logFalse()), call)).rejects.toThrow();
+    await expect(withHandoffOnBudgetExhaustion(context(pool, logFalse()), call)).rejects.toThrow();
 
     expect(call).toHaveBeenCalledTimes(1);
 
     const handoff = callsLocal.find((c) => c.sql.includes("insert into passagens_de_atendimento"));
-    const body = String(handoff?.params?.find((p) => typeof p === "string" && p.includes(RESUMO_DO_HANDOFF_POR_ORCAMENTO)) ?? "");
-    expect(body).toContain(RESUMO_DO_HANDOFF_POR_ORCAMENTO);
+    const body = String(handoff?.params?.find((p) => typeof p === "string" && p.includes(BUDGET_HANDOFF_SUMMARY)) ?? "");
+    expect(body).toContain(BUDGET_HANDOFF_SUMMARY);
     expect(body, "o humano assume sem o contexto acumulado da conversa").toContain(
       SUMMARY_DO_CHECKPOINT,
     );
     expect(
-      RESUMO_DO_HANDOFF_POR_ORCAMENTO,
+      BUDGET_HANDOFF_SUMMARY,
       "o resumo precisa dizer que o lead NÃO pediu humano — senão quem assume responde a um pedido que não houve",
     ).toContain("the lead did NOT ask for human support");
   });
@@ -171,7 +171,7 @@ describe("the budget escort", () => {
     });
 
     await expect(
-      comHandoffSeOrcamentoAcabar(context(pool, logFalse(), warn), async () => {
+      withHandoffOnBudgetExhaustion(context(pool, logFalse(), warn), async () => {
         throw new LlmBudgetExceededError();
       }),
     ).rejects.toThrow();
@@ -189,7 +189,7 @@ describe("the budget escort", () => {
   it("warning that it has not arrived turns into a LINE in the Central item", async () => {
     const { pool, chamadas: callsLocal } = poolFalse();
     const warn = vi.fn(
-      async (): Promise<DesfechoDoAviso> => ({
+      async (): Promise<NoticeOutcome> => ({
         avisado: false,
         porque: "messaging_window_closed",
         motivoCodigo: "fora_da_janela",
@@ -197,7 +197,7 @@ describe("the budget escort", () => {
     );
 
     await expect(
-      comHandoffSeOrcamentoAcabar(context(pool, logFalse(), warn), async () => {
+      withHandoffOnBudgetExhaustion(context(pool, logFalse(), warn), async () => {
         throw new LlmBudgetExceededError();
       }),
     ).rejects.toThrow();
@@ -222,7 +222,7 @@ describe("the budget escort", () => {
     });
 
     await expect(
-      comHandoffSeOrcamentoAcabar(context(pool, logFalse(), warn as never), async () => {
+      withHandoffOnBudgetExhaustion(context(pool, logFalse(), warn as never), async () => {
         throw new LlmBudgetExceededError();
       }),
     ).rejects.toThrow();
@@ -237,7 +237,7 @@ describe("the budget escort", () => {
     const { pool } = poolFalse({ falhaEm: "set force_human = true" });
 
     await expect(
-      comHandoffSeOrcamentoAcabar(context(pool, logFalse()), async () => {
+      withHandoffOnBudgetExhaustion(context(pool, logFalse()), async () => {
         throw new LlmBudgetExceededError();
       }),
     ).rejects.toThrow("banco fora");
@@ -253,7 +253,7 @@ function callsDoCore(text: string) {
       const ancestors: ts.Node[] = [];
       for (let p = node.parent; p; p = p.parent) ancestors.push(p);
       const owner = ancestors.find(ts.isFunctionDeclaration)?.name?.text;
-      const escoltado = ancestors.some(p => ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === "comHandoffSeOrcamentoAcabar");
+      const escoltado = ancestors.some(p => ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === "withHandoffOnBudgetExhaustion");
       const preview = owner === "runAgentPreview" && node.arguments.length === 6 &&
         node.arguments[1]?.kind === ts.SyntaxKind.NullKeyword && node.arguments[5]?.getText(ast) === "preview";
       callsLocal.push({ tipo: owner === "runAgentTurn" && escoltado ? "operacional" : preview ? "preview" : "sem_escolta", texto: node.getText(ast) });
@@ -329,7 +329,7 @@ describe("the call site — AST separates the non-job preview from the escorted 
 describe("the queue treats a business veto as a veto, not as an incident", () => {
   const sourceWorker = readFileSync(WORKER, "utf8").replace(/\s+/gu, " ");
   const sourceLayout = readFileSync(LAYOUT, "utf8").replace(/\s+/gu, " ");
-  const DELEGATION = "await disporJobAposFalha(pool, job, workerId, err, terminal, log);";
+const DELEGATION = "await handleJobAfterFailure(pool, job, workerId, err, terminal, log);";
   const ROUTING =
     'else if (terminal) { const reason = error instanceof Error ? error.message : String(error); ' +
     'await cancelJob(pool, job.id, workerId, (reason.split("\\n", 1)[0] ?? "").slice(0, 300), claimOfJob(job)?.acquired_at); } ' +
@@ -337,7 +337,7 @@ describe("the queue treats a business veto as a veto, not as an incident", () =>
 
   it("terminal error goes to cancelJob; the rest remains in failJob", () => {
     expect(sourceWorker.length, "guarda de vacuidade: arquivo do worker vazio").toBeGreaterThan(1000);
-    expect(sourceWorker).toContain('import { disporJobAposFalha } from "./dispor-job-apos-falha";');
+    expect(sourceWorker).toContain('import { handleJobAfterFailure } from "./dispor-job-apos-falha";');
     expect(sourceWorker).toContain(DELEGATION);
     expect(
       sourceLayout,
@@ -445,13 +445,13 @@ describe("budget texts name buttons that exist", () => {
 
   it("the body of the Central item sends the customer to the button that exists", () => {
     expect(
-      corpoDoBloqueio(15_000, 10_000),
+      blockBody(15_000, 10_000),
       "a IA parou e o texto manda procurar um botão que não está na tela",
     ).toContain(labelButtonOfReturns());
   });
 
   it("the summary delivered to the human who also assumes", () => {
-    expect(RESUMO_DO_HANDOFF_POR_ORCAMENTO).toContain(labelButtonOfReturns());
+    expect(BUDGET_HANDOFF_SUMMARY).toContain(labelButtonOfReturns());
   });
 
   it("negative control: the detector detects the renamed label", () => {
@@ -469,6 +469,6 @@ describe("budget texts name buttons that exist", () => {
     const incidentsRenomeadas = [...bodyRenamed.matchAll(/t\("([^"]+)"\)/g)];
     const newValue = incidentsRenomeadas[incidentsRenomeadas.length - 1]?.[1];
     expect(newValue).toBe("Voltar para a IA");
-    expect(corpoDoBloqueio(15_000, 10_000)).not.toContain(newValue as string);
+    expect(blockBody(15_000, 10_000)).not.toContain(newValue as string);
   });
 });

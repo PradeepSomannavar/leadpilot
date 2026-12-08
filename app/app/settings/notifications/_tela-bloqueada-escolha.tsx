@@ -4,14 +4,14 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import {
-  definirConteudoNaTelaBloqueada,
-  type ErroTelaBloqueada,
+  setLockScreenContent,
+  type LockScreenError,
 } from "@/app/actions/settings/definirConteudoNaTelaBloqueada";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { CONTEUDOS_NA_TELA_BLOQUEADA, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { LOCK_SCREEN_CONTENT_OPTIONS, type LockScreenContent } from "@/lib/schemas/settings";
 
-const OPCOES: Record<ConteudoNaTelaBloqueada, { titulo: string; explicacao: string }> = {
+const OPCOES: Record<LockScreenContent, { titulo: string; explicacao: string }> = {
   oculto: {
     titulo: "Hide everything",
     explicacao: "The alert only says something arrived. Neither the customer's name nor the message appears.",
@@ -26,7 +26,7 @@ const OPCOES: Record<ConteudoNaTelaBloqueada, { titulo: string; explicacao: stri
   },
 };
 
-const ERROS: Record<ErroTelaBloqueada, string> = {
+const ERROS: Record<LockScreenError, string> = {
   invalido: "Invalid option.",
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
@@ -36,22 +36,22 @@ const ERROS: Record<ErroTelaBloqueada, string> = {
   falha: "I couldn't save that change right now.",
 };
 
-export function EscolhaDaTelaBloqueada({
+export function LockScreenChoice({
   valorInicial,
   podeEditar,
 }: {
-  valorInicial: ConteudoNaTelaBloqueada;
+  valorInicial: LockScreenContent;
   podeEditar: boolean;
 }) {
   const t = useT();
   const [valor, setValor] = React.useState(valorInicial);
   const [salvando, startTransition] = React.useTransition();
 
-  function escolher(novo: ConteudoNaTelaBloqueada) {
+  function escolher(novo: LockScreenContent) {
     const anterior = valor;
     setValor(novo);
     startTransition(async () => {
-      const r = await definirConteudoNaTelaBloqueada(novo);
+      const r = await setLockScreenContent(novo);
       if (r.ok) {
         toast.success(t("Saved"));
       } else {
@@ -71,7 +71,7 @@ export function EscolhaDaTelaBloqueada({
       </p>
       <fieldset className="space-y-3" disabled={!podeEditar || salvando}>
         <legend className="sr-only">{t("What alerts show outside the app")}</legend>
-        {CONTEUDOS_NA_TELA_BLOQUEADA.map((opcao) => (
+        {LOCK_SCREEN_CONTENT_OPTIONS.map((opcao) => (
           <label key={opcao} className="flex cursor-pointer items-start gap-3 text-sm">
             <input
               type="radio"

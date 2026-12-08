@@ -9,17 +9,17 @@ import { ApiErrorCodes } from "@/lib/api/errors";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  MotivoObrigatorio,
-  dentroDoPrazoDeUmMes,
-  montarAvisoArt12,
-  prazoDeUmMes,
-  sendAvisoArt12,
+  RequiredReason,
+  withinOneMonthDeadline,
+  buildArt12Notice,
+  oneMonthDeadline,
+  sendArt12Notice,
 } from "@/lib/lgpd/avisos-do-artigo-12";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
-import { diaDoPrazo } from "@/lib/lgpd/sla";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { perfilDaOrganizacao, PAIS_PADRAO } from "@/lib/legal/perfil-do-pais";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { deadlineDay } from "@/lib/lgpd/sla";
+import { outputBranding } from "@/lib/branding/saida";
+import { organizationProfile, DEFAULT_COUNTRY } from "@/lib/legal/perfil-do-pais";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -69,14 +69,14 @@ export async function POST(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const orgId = authz.org.orgId;
   const admin = createAdminClient();
 
   // The art. 12.º notice applies only to organizations OUTSIDE Brazil
   // (product decision of 2026-10-16):
-  const profile = await perfilDaOrganizacao(admin, orgId);
-  if (profile.codigo === PAIS_PADRAO) {
+  const profile = await organizationProfile(admin, orgId);
+  if (profile.codigo === DEFAULT_COUNTRY) {
     return fail(
       ApiErrorCodes.lgpd_art12_so_fora_do_brasil,
       t("The Art. 12 notice is only for organizations outside Brazil."),
@@ -169,27 +169,27 @@ export async function POST(
 
   const receivedAt = new Date(requestRow.received_at);
   const now = new Date();
-  const deadline = prazoDeUmMes(receivedAt);
+  const deadline = oneMonthDeadline(receivedAt);
   // The country guard at the top of this route already read the profile: that
   // SINGLE read determines the notice's language and applicable law.
-  const branding = await marcaDaSaida(orgId, { semMemo: true });
+  const branding = await outputBranding(orgId, { semMemo: true });
 
   try {
-    await sendAvisoArt12(
+    await sendArt12Notice(
       {
         desfecho: kind === "refusal" ? "recusa" : "prorrogacao",
         requestId: requestRow.id,
         marca: branding,
         perfil: profile,
         motivo: reason,
-        novaData: prazoDeUmMes(now),
+        novaData: oneMonthDeadline(now),
         prazoDeUmMes: deadline,
         recebidoEm: receivedAt,
       },
       dataSubjectEmail,
     );
   } catch (err) {
-    if (err instanceof MotivoObrigatorio) {
+    if (err instanceof RequiredReason) {
       return fail("motivo_obrigatorio", t("Invalid parameters."), 422, { requestId });
     }
     if (err instanceof EmailNotConfigured) {
@@ -207,14 +207,14 @@ export async function POST(
     reason,
     sent_at: now.toISOString(),
     prazo_de_um_mes: deadline.toISOString(),
-    dentro_do_prazo: dentroDoPrazoDeUmMes(receivedAt, now),
+    dentro_do_prazo: withinOneMonthDeadline(receivedAt, now),
     avisados: [...notifiedOutcomes, kind],
   };
 
   // An extension moves the response deadline (n.º 5), but never EARLIER than
   // the row already promised — a later due date is not shortened.
-  const newDueDay = diaDoPrazo(prazoDeUmMes(now));
-  const currentDueDay = diaDoPrazo(requestRow.due_at);
+  const newDueDay = deadlineDay(oneMonthDeadline(now));
+  const currentDueDay = deadlineDay(requestRow.due_at);
   const extendsDeadline =
     kind === "extension" &&
     newDueDay !== null &&

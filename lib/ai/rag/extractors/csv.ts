@@ -1,6 +1,6 @@
 /** CSV text extractor for the RAG ingestion pipeline. */
 
-import { decodificarCsv, parseCsv } from "@/lib/contacts/csv";
+import { decodeCsv, parseCsv } from "@/lib/contacts/csv";
 
 export class CsvExtractError extends Error {
   constructor(
@@ -13,11 +13,11 @@ export class CsvExtractError extends Error {
 }
 
 
-export const CSV_MAX_LINHAS_DE_DADOS = 2000;
+export const CSV_MAX_DATA_ROWS = 2000;
 
 
 export function extractCsvText(buffer: Buffer): string {
-  const decoded = decodificarCsv(buffer);
+  const decoded = decodeCsv(buffer);
   if ("erro" in decoded) {
     throw new CsvExtractError(decoded.erro);
   }
@@ -31,9 +31,9 @@ export function extractCsvText(buffer: Buffer): string {
   if (data.length === 0) {
     throw new CsvExtractError("the spreadsheet only has a header, with no data rows at all");
   }
-  if (data.length > CSV_MAX_LINHAS_DE_DADOS) {
+  if (data.length > CSV_MAX_DATA_ROWS) {
     throw new CsvExtractError(
-      `the spreadsheet has ${data.length} rows of data — the limit for knowledge material is ${CSV_MAX_LINHAS_DE_DADOS}. Split it into smaller files or use the product catalog.`,
+      `the spreadsheet has ${data.length} rows of data — the limit for knowledge material is ${CSV_MAX_DATA_ROWS}. Split it into smaller files or use the product catalog.`,
     );
   }
 

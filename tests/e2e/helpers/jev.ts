@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const SECRET_OF_DRENO = process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo";
@@ -15,7 +15,7 @@ interface CredsOfJev {
   nascimento?: { webhook_token: string; session_name: string };
 }
 
-export function credsDoJev(): { orgId: string; webhookToken: string; sessao: string } {
+export function jevCredentials(): { orgId: string; webhookToken: string; sessao: string } {
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfJev;
   if (!c.nascimento?.webhook_token) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-nascimento-do-lead.ts"], { stdio: "inherit" });
@@ -24,8 +24,8 @@ export function credsDoJev(): { orgId: string; webhookToken: string; sessao: str
   return { orgId: c.org_id, webhookToken: c.nascimento!.webhook_token, sessao: c.nascimento!.session_name };
 }
 
-export async function limparOJev(orgId: string): Promise<void> {
-  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+export async function resetJev(orgId: string): Promise<void> {
+  const { url, serviceRole } = testSupabaseCredentials();
   const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
   const erased = await admin
     .from("ai_provider_credentials")
@@ -43,30 +43,30 @@ export async function limparOJev(orgId: string): Promise<void> {
   if (recorded.error) throw new Error(`limpar settings.jev: ${recorded.error.message}`);
 }
 
-export async function abrirOCartao(page: Page): Promise<Locator> {
+export async function openCard(page: Page): Promise<Locator> {
   await page.goto("/app/ai/providers");
   const card = page.getByTestId("cartao-do-jev");
   await expect(card).toBeVisible({ timeout: 30_000 });
   return card;
 }
 
-export async function esperarEstado(page: Page, states: string[], timeout = 30_000): Promise<string> {
+export async function waitForState(page: Page, states: string[], timeout = 30_000): Promise<string> {
   let current = "";
   await expect(async () => {
-    const card = await abrirOCartao(page);
+    const card = await openCard(page);
     current = (await card.getAttribute("data-estado")) ?? "";
     expect(states, `o cartão está em "${current}"`).toContain(current);
   }).toPass({ timeout, intervals: [1_000, 2_000, 3_000] });
   return current;
 }
 
-export async function esperarNoCartao(page: Page, states: string[], timeout = 30_000): Promise<string> {
+export async function waitOnCard(page: Page, states: string[], timeout = 30_000): Promise<string> {
   const card = page.getByTestId("cartao-do-jev");
   await expect(card).toHaveAttribute("data-estado", new RegExp(`^(${states.join("|")})$`), { timeout });
   return (await card.getAttribute("data-estado")) ?? "";
 }
 
-export async function clicarEEsperarAMudanca(page: Page, button: Locator): Promise<void> {
+export async function clickAndWaitForChange(page: Page, button: Locator): Promise<void> {
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/v1/ai/jev") && r.request().method() === "PATCH"),
     button.click(),
@@ -74,40 +74,40 @@ export async function clicarEEsperarAMudanca(page: Page, button: Locator): Promi
   expect(response.status(), "a mudança do Jev foi recusada pelo servidor").toBe(200);
 }
 
-export async function ligarOJev(page: Page): Promise<string> {
-  const card = await abrirOCartao(page);
+export async function enableJev(page: Page): Promise<string> {
+  const card = await openCard(page);
   await expect(card).toHaveAttribute("data-estado", "pronto");
   const call = card.getByRole("button", { name: "Turn on Jev" });
   await expect(call).toBeDisabled();
   await card.locator("#jev-aceite").check();
-  await clicarEEsperarAMudanca(page, call);
+  await clickAndWaitForChange(page, call);
 
-  const state = await esperarNoCartao(page, ["observando", "decidindo", "sozinho"]);
+  const state = await waitOnCard(page, ["observando", "decidindo", "sozinho"]);
   if (state !== "observando") return state;
   await expect(card.getByTestId("jev-concordancia")).toBeVisible();
   await card.getByTestId("jev-tarefa-clima").getByRole("button", { name: "Let Jev decide" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toHaveAttribute("data-tarefa", "clima");
   await expect(dialog).toContainText("You can go back to only observing whenever you want.");
-  await clicarEEsperarAMudanca(page, dialog.getByRole("button", { name: "Let Jev decide" }));
-  return esperarNoCartao(page, ["decidindo"]);
+  await clickAndWaitForChange(page, dialog.getByRole("button", { name: "Let Jev decide" }));
+  return waitOnCard(page, ["decidindo"]);
 }
 
-export async function mensagensMedidas(page: Page): Promise<number> {
-  const card = await abrirOCartao(page);
+export async function measuredMessages(page: Page): Promise<number> {
+  const card = await openCard(page);
   const text = await card.getByTestId("jev-numeros").locator("dd").first().innerText();
   const n = Number(text.replace(/\D/g, ""));
   expect(Number.isInteger(n), `"Respostas do Jev" ilegível: ${text}`).toBe(true);
   return n;
 }
 
-export async function mandarMensagemDoCliente(
+export async function sendCustomerMessage(
   page: Page,
   text: string,
   suffix: string,
   order = 1,
 ): Promise<void> {
-  const { webhookToken, sessao: session } = credsDoJev();
+  const { webhookToken, sessao: session } = jevCredentials();
   const r = await page.request.post(`/api/v1/webhooks/waha/${webhookToken}`, {
     data: {
       event: "message",
@@ -125,7 +125,7 @@ export async function mandarMensagemDoCliente(
   expect(r.status(), "o webhook precisa ACEITAR — 4xx aqui e o resto mede o vazio").toBe(200);
 }
 
-export async function drenar(page: Page): Promise<number> {
+export async function drain(page: Page): Promise<number> {
   const r = await page.request.post("/api/v1/cron/event-log-drain", {
     headers: { authorization: `Bearer ${SECRET_OF_DRENO}` },
   });
@@ -133,14 +133,14 @@ export async function drenar(page: Page): Promise<number> {
   return ((await r.json()) as { data: { scanned: number } }).data.scanned;
 }
 
-export async function escoarAFila(page: Page): Promise<void> {
+export async function drainQueue(page: Page): Promise<void> {
   for (let returns = 0; returns < 20; returns++) {
-    if ((await drenar(page)) === 0) return;
+    if ((await drain(page)) === 0) return;
   }
   throw new Error("a fila não escoou em 20 drenos — a prova do Jev desligado mediria o vazio");
 }
 
-export async function esperarMedicaoEmExecucoes(page: Page, template: RegExp): Promise<void> {
+export async function waitForRunMeasurement(page: Page, template: RegExp): Promise<void> {
   await expect(async () => {
     await page.goto("/app/ai/runs?provider=typesafe");
     await expect(page.getByTestId("execucoes-de-ia")).toBeVisible({ timeout: 15_000 });

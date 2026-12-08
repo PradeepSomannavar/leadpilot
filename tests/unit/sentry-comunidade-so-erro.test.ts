@@ -4,9 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  INTEGRACAO_DE_SESSAO,
-  INTEGRACAO_DE_TRACING,
-  integracoesDoCliente,
+  SESSION_INTEGRATION,
+  TRACING_INTEGRATION,
+  clientIntegrations,
   isCommunityDsn,
   resolveSentryDsn,
 } from "@/lib/sentry/dsn";
@@ -14,39 +14,39 @@ import {
 const PATTERN_FALSE = [
   { name: "InboundFilters" },
   { name: "Breadcrumbs" },
-  { name: INTEGRACAO_DE_SESSAO },
-  { name: INTEGRACAO_DE_TRACING },
+  { name: SESSION_INTEGRATION },
+  { name: TRACING_INTEGRATION },
   { name: "GlobalHandlers" },
 ] as const;
 
 describe("integracoesDoCliente", () => {
   it("in the community DSN the release health session will NOT", () => {
-    const output = integracoesDoCliente(PATTERN_FALSE, true).map((i) => i.name);
-    expect(output).not.toContain(INTEGRACAO_DE_SESSAO);
+    const output = clientIntegrations(PATTERN_FALSE, true).map((i) => i.name);
+    expect(output).not.toContain(SESSION_INTEGRATION);
   });
 
   it("in the community DSN tracing/Web Vitals (source of the PerformanceObserver crash) will NOT", () => {
-    const output = integracoesDoCliente(PATTERN_FALSE, true).map((i) => i.name);
-    expect(output).not.toContain(INTEGRACAO_DE_TRACING);
+    const output = clientIntegrations(PATTERN_FALSE, true).map((i) => i.name);
+    expect(output).not.toContain(TRACING_INTEGRATION);
   });
 
   it("in the community DSN the REST continues — it's not turning off telemetry, it's choosing what", () => {
 
 
-    const output = integracoesDoCliente(PATTERN_FALSE, true).map((i) => i.name);
+    const output = clientIntegrations(PATTERN_FALSE, true).map((i) => i.name);
     expect(output).toEqual(["InboundFilters", "Breadcrumbs", "GlobalHandlers"]);
   });
 
   it("EVERYTHING goes into the operator's own Sentry, including the session", () => {
 
 
-    const output = integracoesDoCliente(PATTERN_FALSE, false).map((i) => i.name);
+    const output = clientIntegrations(PATTERN_FALSE, false).map((i) => i.name);
     expect(output).toEqual(PATTERN_FALSE.map((i) => i.name));
   });
 
   it("does not mutate the array it received — the SDK reuses the list of defaults", () => {
     const entry = [...PATTERN_FALSE];
-    integracoesDoCliente(entry, true);
+    clientIntegrations(entry, true);
     expect(entry).toHaveLength(PATTERN_FALSE.length);
   });
 });
@@ -81,7 +81,7 @@ describe("the name of the integration matches the installed SDK", () => {
       source,
       "não achei o módulo da integração de sessão do @sentry/browser — ENSINE ESTE TESTE",
     ).toBeTruthy();
-    expect(source).toContain(`name: "${INTEGRACAO_DE_SESSAO}"`);
+    expect(source).toContain(`name: "${SESSION_INTEGRATION}"`);
   });
 
   it("the installed @sentry/browser still calls the tracing integration like this", () => {
@@ -113,7 +113,7 @@ describe("the name of the integration matches the installed SDK", () => {
       source,
       "não achei o módulo de tracing do @sentry/browser — ENSINE ESTE TESTE",
     ).toBeTruthy();
-    expect(source).toContain(`= "${INTEGRACAO_DE_TRACING}"`);
+    expect(source).toContain(`= "${TRACING_INTEGRATION}"`);
   });
 });
 
@@ -132,11 +132,11 @@ describe("client init honors policy", () => {
         "duas sessões por navegação de cada instalação — que é o defeito medido em " +
         "2026-08-10, com o ingest respondendo 429 a tudo.",
     ).toBe(true);
-    expect(excerpt).toContain("integracoesDoCliente(");
+    expect(excerpt).toContain("clientIntegrations(");
   });
 
   it("decides using the same question that governs sampling", () => {
-    expect(source).toContain("integracoesDoCliente(padraoDoSdk, community)");
+    expect(source).toContain("clientIntegrations(padraoDoSdk, community)");
     expect(source).toContain("isCommunityDsn(sentryDsn)");
   });
 });

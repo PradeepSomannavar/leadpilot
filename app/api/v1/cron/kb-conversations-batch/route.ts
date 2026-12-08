@@ -6,8 +6,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ingestConversationsBatch } from "@/lib/ai/rag/ingest/conversations";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ interface AgentRow {
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .from("ai_agents")
     .select("id, organization_id, organizations:organization_id!inner(status)")
     .eq("is_active", true)
-    .eq("organizations.status", STATUS_OPERANTE);
+    .eq("organizations.status", OPERATING_STATUS);
 
   if (agentErr) {
     console.error("[kb-conversations-cron] agent list failed", agentErr.message);
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const seenOrgs = new Set<string>();
   const unique: AgentRow[] = [];
   for (const a of agents) {
-    if (seenOrgs.has(a.organization_id) || !ehOperante(statusDaOrgEmbutida(a.organizations))) continue;
+    if (seenOrgs.has(a.organization_id) || !isOperating(embeddedOrgStatus(a.organizations))) continue;
     seenOrgs.add(a.organization_id);
     unique.push(a);
   }

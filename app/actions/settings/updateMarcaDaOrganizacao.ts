@@ -1,21 +1,21 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
-import { normalizarHex } from "@/lib/branding/rampa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { normalizeHex } from "@/lib/branding/rampa";
 import {
-  marcaDaOrganizacaoSchema,
-  type MarcaDaOrganizacaoInput,
+  organizationBrandingSchema,
+  type OrganizationBrandingInput,
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type UpdateMarcaDaOrganizacaoResult =
+export type UpdateOrganizationBrandingResult =
   | { ok: true }
   | {
       ok: false;
@@ -31,10 +31,10 @@ export type UpdateMarcaDaOrganizacaoResult =
     };
 
 /** Changes the name and color the ORGANIZATION displays in the product. */
-export async function updateMarcaDaOrganizacao(
-  input: MarcaDaOrganizacaoInput,
-): Promise<UpdateMarcaDaOrganizacaoResult> {
-  const parsed = marcaDaOrganizacaoSchema.safeParse(input);
+export async function updateOrganizationBranding(
+  input: OrganizationBrandingInput,
+): Promise<UpdateOrganizationBrandingResult> {
+  const parsed = organizationBrandingSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }
@@ -44,18 +44,18 @@ export async function updateMarcaDaOrganizacao(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
   // AFTER the role check, intentionally: users without the role receive
   // `forbidden_role`, the truthful response.
-  if (await mfaEmDivida()) {
+  if (await isMfaOutstanding()) {
     return { ok: false, error: "mfa_required" };
   }
 
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Empty fields mean "revert to the installation value"; the function interprets
@@ -72,12 +72,12 @@ export async function updateMarcaDaOrganizacao(
         app_name: parsed.data.app_name,
         // Normalize because the function validates with `^#[0-9a-f]{6}$`:
         accent_hex:
-          parsed.data.accent_hex === null ? null : normalizarHex(parsed.data.accent_hex),
+          parsed.data.accent_hex === null ? null : normalizeHex(parsed.data.accent_hex),
         // The paired color (#2482): same normalization, same SQL function regex.
         accent_dark_hex:
           parsed.data.accent_dark_hex === null
             ? null
-            : normalizarHex(parsed.data.accent_dark_hex),
+            : normalizeHex(parsed.data.accent_dark_hex),
         // The automation sender (#3287, slice 1). Free text: the SQL function
         // does not validate these (only `accent_hex`), so shape validation came from …
         email_from_name: parsed.data.email_from_name,

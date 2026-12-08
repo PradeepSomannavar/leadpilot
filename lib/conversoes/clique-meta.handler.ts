@@ -1,7 +1,7 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { ativacaoLeadMeta, leadNasceuAposAtivacao } from "./ativacao-lead-meta";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
+import { metaLeadActivation, leadCreatedAfterActivation } from "./ativacao-lead-meta";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const KEY = "conversoes.clique_meta";
@@ -56,7 +56,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     if (click.status === "sent") return result("skipped", "ja_enviada");
     if (
       !click.activation_at_capture ||
-      !leadNasceuAposAtivacao(click.activation_at_capture, click.captured_at)
+      !leadCreatedAfterActivation(click.activation_at_capture, click.captured_at)
     )
       return result("skipped", "lead_submitted_desativado_no_clique");
     if (click.event_id !== `${click.id}:LeadSubmitted`)
@@ -71,8 +71,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       if (error) return "indisponivel";
       const current = (org as { meta_lead_birth_enabled_at?: unknown } | null)
         ?.meta_lead_birth_enabled_at;
-      return ativacaoLeadMeta(current) !== null &&
-        ativacaoLeadMeta(current) === ativacaoLeadMeta(click.activation_at_capture)
+      return metaLeadActivation(current) !== null &&
+        metaLeadActivation(current) === metaLeadActivation(click.activation_at_capture)
         ? "liberado"
         : "desativado";
     };
@@ -127,7 +127,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     if (contactError) return retry("leitura_do_contato");
     if (!contact) return await complete("skipped", "contato_excluido", null);
 
-    const credential = await lerCredencial(admin, row.organization_id, "meta_ads", {
+    const credential = await readCredential(admin, row.organization_id, "meta_ads", {
       exigirAcaoDeVenda: false,
     });
     if (!credential.ok) {
@@ -137,7 +137,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       }
       return await complete("skipped", credential.motivo, null);
     }
-    const transport = transporteDe("meta_ads");
+    const transport = transportFor("meta_ads");
     if (!transport) return await complete("skipped", "plataforma_sem_transporte", null);
 
     const stillActive = await checkActivation();
@@ -178,7 +178,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
 }
 
-export const conversaoDeCliqueMetaHandler: EventHandler = {
+export const metaClickConversionHandler: EventHandler = {
   key: KEY,
   naOrgParada: "pula",
   events: ["message.received", "ad_conversion.click_retry_requested"],

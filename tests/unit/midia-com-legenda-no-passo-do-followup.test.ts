@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { corpoDoEnvio } from "@/lib/agent-engine/edge/crm/send-message";
+import { sendBody } from "@/lib/agent-engine/edge/crm/send-message";
 import { actionConfigSchema } from "@/lib/followup/graph-schema";
-import { classificarMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
+import { classifyMediaWithCaption } from "@/lib/messaging/media/midia-com-legenda";
 
 describe("classifyMidiaComLegenda — image, video, audio and document", () => {
   it("accepts what Inbox accepts as an image", () => {
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.jpg")).toEqual({
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.jpg")).toEqual({
       ok: true,
       type: "image",
       mime: "image/jpeg",
     });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.jpeg")).toMatchObject({ type: "image" });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.PNG")).toMatchObject({ type: "image", mime: "image/png" });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.webp")).toMatchObject({ type: "image" });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.gif")).toMatchObject({ type: "image" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.jpeg")).toMatchObject({ type: "image" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.PNG")).toMatchObject({ type: "image", mime: "image/png" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.webp")).toMatchObject({ type: "image" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.gif")).toMatchObject({ type: "image" });
   });
 
   it("accepts PDF — and classifies it as `document`, which is the type the handler expects", () => {
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/contrato.pdf")).toEqual({
+    expect(classifyMediaWithCaption("https://cdn.exemplo/contrato.pdf")).toEqual({
       ok: true,
       type: "document",
       mime: "application/pdf",
@@ -28,12 +28,12 @@ describe("classifyMidiaComLegenda — image, video, audio and document", () => {
   it("the declared MIME wins the extension", () => {
 
 
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.jpg", "application/pdf")).toEqual({
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.jpg", "application/pdf")).toEqual({
       ok: true,
       type: "document",
       mime: "application/pdf",
     });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.pdf", "image/png")).toMatchObject({ type: "image" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.pdf", "image/png")).toMatchObject({ type: "image" });
   });
 
   it("accepts document that is NOT PDF — spreadsheet, docx, zip and csv come out as `document`", () => {
@@ -43,7 +43,7 @@ describe("classifyMidiaComLegenda — image, video, audio and document", () => {
       "https://cdn.exemplo/pacote.zip",
       "https://cdn.exemplo/dados.csv",
     ]) {
-      expect(classificarMidiaComLegenda(url), url).toMatchObject({ ok: true, type: "document" });
+      expect(classifyMediaWithCaption(url), url).toMatchObject({ ok: true, type: "document" });
     }
   });
 
@@ -56,13 +56,13 @@ describe("classifyMidiaComLegenda — image, video, audio and document", () => {
       "nao-e-url",
       "https://cdn.exemplo/",
     ]) {
-      expect(classificarMidiaComLegenda(url).ok, url).toBe(false);
+      expect(classifyMediaWithCaption(url).ok, url).toBe(false);
     }
   });
 
   it("query string and anchor do not hide the extension", () => {
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/oferta.png?v=3")).toMatchObject({ type: "image" });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/oferta.pdf#pagina=2")).toMatchObject({ type: "document" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/oferta.png?v=3")).toMatchObject({ type: "image" });
+    expect(classifyMediaWithCaption("https://cdn.exemplo/oferta.pdf#pagina=2")).toMatchObject({ type: "document" });
   });
 });
 
@@ -107,7 +107,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
 
   it("image url: `type: image` + `media_url` + mime, and the caption in the body", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         { ...base, body: "legenda", media: { url: "https://cdn.exemplo/a.png", mime: "image/png", type: "image" } },
         "k",
       ),
@@ -123,7 +123,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
 
   it("PDF url: `type: document` — the type is decided, it is not always `image`", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         { ...base, body: "segue", media: { url: "https://cdn.exemplo/a.pdf", mime: "application/pdf", type: "document" } },
         "k",
       ),
@@ -131,7 +131,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
   });
 
   it("private audio of the presentation keeps the type and does not become an image", () => {
-    const body = corpoDoEnvio({ ...base, body: "", media: {
+    const body = sendBody({ ...base, body: "", media: {
       kind: "audio", storagePath: "org/conversa/catalogo-apresentacao.ogg", mime: "audio/ogg;codecs=opus",
     } }, "audio-k");
     expect(body).toEqual({
@@ -143,7 +143,7 @@ describe("sendbody — the step media arrives at the handler as MEDIA, not as te
 
   it("the OLD Storage path (catalogue photo) remains identical", () => {
     expect(
-      corpoDoEnvio({ ...base, body: "legenda", media: { storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
+      sendBody({ ...base, body: "legenda", media: { storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
     ).toMatchObject({ type: "image", media_storage_path: "p.jpg", media_mime: "image/jpeg" });
   });
 });

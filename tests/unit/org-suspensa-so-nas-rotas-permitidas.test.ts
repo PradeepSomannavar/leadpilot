@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const MCP_ROUTE = "app/api/mcp/route.ts";
 const MCP_PRIVACY = "lib/mcp/tools/privacidade.ts";
@@ -20,7 +20,7 @@ const andKey = (name: ts.PropertyName): boolean =>
   (ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === "permiteOrgSuspensa";
 
 
-export function usosDaPermissao(source: string, file: string): number[] {
+export function permissionUses(source: string, file: string): number[] {
   const sf = tree(source, file);
   const rows: number[] = [];
   const visitar = (n: ts.Node): void => {
@@ -34,7 +34,7 @@ export function usosDaPermissao(source: string, file: string): number[] {
 }
 
 
-export function requireRoleSemPermissao(source: string, file: string): number[] {
+export function requireRoleWithoutPermission(source: string, file: string): number[] {
   const sf = tree(source, file);
   const rows: number[] = [];
   const visitar = (n: ts.Node): void => {
@@ -51,8 +51,8 @@ export function requireRoleSemPermissao(source: string, file: string): number[] 
   return rows;
 }
 
-const SOURCES = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"]).map((abs) => ({
-  arquivo: caminhoRelativo(abs),
+const SOURCES = sourceFiles(["app", "lib", "workers", "components", "hooks"]).map((abs) => ({
+  arquivo: relativePath(abs),
   fonte: readFileSync(abs, "utf8"),
 }));
 const allowed = (file: string) => PREFIXOS_ALLOWED.some((p) => file.startsWith(p));
@@ -66,7 +66,7 @@ describe("org suspended only on permitted routes (the CLASS)", () => {
 
   it("permitOrgSuspensa does not appear outside of LGPD and billing", () => {
     const out = SOURCES.filter((f) => f.arquivo !== DEFINITION && !allowed(f.arquivo))
-      .flatMap((f) => usosDaPermissao(f.fonte, f.arquivo).map((l) => `${f.arquivo}:${l}`));
+      .flatMap((f) => permissionUses(f.fonte, f.arquivo).map((l) => `${f.arquivo}:${l}`));
     expect(out, "org parada passaria por uma rota que custa ou sai para fora").toEqual([]);
   });
 
@@ -74,28 +74,28 @@ describe("org suspended only on permitted routes (the CLASS)", () => {
     for (const file of [MCP_ROUTE, MCP_PRIVACY]) {
       const f = SOURCES.find((x) => x.arquivo === file);
       expect(f, `não achei ${file}`).toBeDefined();
-      expect(usosDaPermissao(f!.fonte, file), `${file} não passa permiteOrgSuspensa`).toHaveLength(1);
+      expect(permissionUses(f!.fonte, file), `${file} não passa permiteOrgSuspensa`).toHaveLength(1);
     }
   });
 
   it("every requireRole of app/api/v1/lgpd/** releases the suspended org", () => {
-    const presas = LGPD.flatMap((f) => requireRoleSemPermissao(f.fonte, f.arquivo).map((l) => `${f.arquivo}:${l}`));
+    const presas = LGPD.flatMap((f) => requireRoleWithoutPermission(f.fonte, f.arquivo).map((l) => `${f.arquivo}:${l}`));
     expect(presas, "LGPD nunca é bloqueada (spec §1.3)").toEqual([]);
   });
 });
 
 describe("controles do instrumento", () => {
   it("accuses the key out of place and the LGPD requireRole without it", () => {
-    expect(usosDaPermissao(`requireRole("admin", { permiteOrgSuspensa: true });`, "x.ts")).toEqual([1]);
-    expect(requireRoleSemPermissao(`requireRole("admin", { requestId });`, "x.ts")).toEqual([1]);
-    expect(requireRoleSemPermissao(`requireRole("admin", { permiteOrgSuspensa: false });`, "x.ts")).toEqual([1]);
+    expect(permissionUses(`requireRole("admin", { permiteOrgSuspensa: true });`, "x.ts")).toEqual([1]);
+    expect(requireRoleWithoutPermission(`requireRole("admin", { requestId });`, "x.ts")).toEqual([1]);
+    expect(requireRoleWithoutPermission(`requireRole("admin", { permiteOrgSuspensa: false });`, "x.ts")).toEqual([1]);
   });
   it("the key in quotes is the same key, in both directions", () => {
-    expect(usosDaPermissao(`requireRole("admin", { "permiteOrgSuspensa": true });`, "x.ts")).toEqual([1]);
-    expect(requireRoleSemPermissao(`requireRole("admin", { 'permiteOrgSuspensa': true });`, "x.ts")).toEqual([]);
+    expect(permissionUses(`requireRole("admin", { "permiteOrgSuspensa": true });`, "x.ts")).toEqual([1]);
+    expect(requireRoleWithoutPermission(`requireRole("admin", { 'permiteOrgSuspensa': true });`, "x.ts")).toEqual([]);
   });
   it("Don't confuse comments with code", () => {
-    expect(usosDaPermissao(`// requireRole(x, { permiteOrgSuspensa: true })\nexport const a = 1;`, "x.ts")).toEqual([]);
-    expect(requireRoleSemPermissao(`requireRole("admin", { permiteOrgSuspensa: true });`, "x.ts")).toEqual([]);
+    expect(permissionUses(`// requireRole(x, { permiteOrgSuspensa: true })\nexport const a = 1;`, "x.ts")).toEqual([]);
+    expect(requireRoleWithoutPermission(`requireRole("admin", { permiteOrgSuspensa: true });`, "x.ts")).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { destinoDaCapacidade } from "@/lib/extensions/capacidades";
+import { capabilityDestination } from "@/lib/extensions/capacidades";
 import {
   ExtensionServiceError,
   extensionFailure,
@@ -42,7 +42,7 @@ export async function POST(
     }
     // The destination comes from the MAP, never a literal. This still hardcoded `/app/tasks`
     // after ADR-0003 introduced six destinations:
-    const href = destinoDaCapacidade(input.capability);
+    const href = capabilityDestination(input.capability);
     if (!href) {
       throw new ExtensionServiceError(
         "extension_card_unavailable",

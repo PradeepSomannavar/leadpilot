@@ -1,10 +1,10 @@
 
-export const AVISO_ESCRITA =
+export const WRITE_NOTICE =
   "This database user can write. Create a read-only user (SELECT only) for the assistant.";
-export const AVISO_LEITURA_AMPLA =
+export const BROAD_READ_NOTICE =
   "This user reads the whole database. Allow only the tables and views the assistant should see.";
-export const AVISO_ROLE = "I couldn't check this user's roles. Confirm that it only reads.";
-export const AVISO_SEM_CONFERIR = "I couldn't check this user's privileges. Confirm that it only reads.";
+export const ROLE_NOTICE = "I couldn't check this user's roles. Confirm that it only reads.";
+export const UNCHECKED_NOTICE = "I couldn't check this user's privileges. Confirm that it only reads.";
 
 const CAP_OF_NOTICE = 500;
 
@@ -29,8 +29,8 @@ function privilegesOf(list: string): string[] {
     .filter((p) => p.length > 0);
 }
 
-export function interpretarGrants(rows: readonly string[], database: string): string | null {
-  if (rows.length === 0) return AVISO_SEM_CONFERIR;
+export function interpretGrants(rows: readonly string[], database: string): string | null {
+  if (rows.length === 0) return UNCHECKED_NOTICE;
 
   let write = false;
   let readBroad = false;
@@ -63,10 +63,10 @@ export function interpretarGrants(rows: readonly string[], database: string): st
   }
 
   const notices: string[] = [];
-  if (write) notices.push(AVISO_ESCRITA);
-  if (readBroad) notices.push(AVISO_LEITURA_AMPLA);
-  if (role) notices.push(AVISO_ROLE);
-  if (withoutCheck) notices.push(AVISO_SEM_CONFERIR);
+  if (write) notices.push(WRITE_NOTICE);
+  if (readBroad) notices.push(BROAD_READ_NOTICE);
+  if (role) notices.push(ROLE_NOTICE);
+  if (withoutCheck) notices.push(UNCHECKED_NOTICE);
   if (notices.length === 0) return null;
   return notices.join(" ").slice(0, CAP_OF_NOTICE);
 }

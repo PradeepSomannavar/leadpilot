@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { extractChangelogRange, extractChangelogSection, markdownParaTextoSimples } from "./changelog";
+import { extractChangelogRange, extractChangelogSection, markdownToPlainText } from "./changelog";
 
 const CHANGELOG = `# Changelog
 
@@ -143,7 +143,7 @@ describe("Markdown to plain text", () => {
 
   it("Cleans bold and backticks from real attention blocks without losing content", () => {
     const section = extractChangelogSection(realChangelog, "1.0.0");
-    const clean = markdownParaTextoSimples(section!.requiresAttention!);
+    const clean = markdownToPlainText(section!.requiresAttention!);
     expect(clean).not.toMatch(/[*`#]/);
     expect(clean).toContain("Node 22 is required for development.");
     expect(clean).toContain("global WebSocket");
@@ -152,7 +152,7 @@ describe("Markdown to plain text", () => {
 
   it("Cleans headings and backticks from actual multisection/list bodies", () => {
     const section = extractChangelogSection(realChangelog, "1.0.0");
-    const cleanLocal = markdownParaTextoSimples(section!.body);
+    const cleanLocal = markdownToPlainText(section!.body);
     expect(cleanLocal).not.toMatch(/[*`#]/);
     expect(cleanLocal).toContain("Platform");
     expect(cleanLocal).toContain("fn_user_org_ids()");
@@ -160,19 +160,19 @@ describe("Markdown to plain text", () => {
   });
 
   it("Preserves text without markup", () => {
-    expect(markdownParaTextoSimples("texto normal, sem markdown.")).toBe(
+    expect(markdownToPlainText("texto normal, sem markdown.")).toBe(
       "texto normal, sem markdown.",
     );
   });
 
   it("Does not confuse identifier underscores with italics in fn_user_org_ids", () => {
-    expect(markdownParaTextoSimples("resolvida por `fn_user_org_ids()`.")).toBe(
+    expect(markdownToPlainText("resolvida por `fn_user_org_ids()`.")).toBe(
       "resolvida por fn_user_org_ids().",
     );
   });
 
   it("Still converts genuine space-delimited underscore italics", () => {
-    expect(markdownParaTextoSimples("isso é _importante_ para todos")).toBe(
+    expect(markdownToPlainText("isso é _importante_ para todos")).toBe(
       "isso é importante para todos",
     );
   });

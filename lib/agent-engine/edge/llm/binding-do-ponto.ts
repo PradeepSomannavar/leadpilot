@@ -2,29 +2,29 @@
 import type pg from 'pg';
 
 import {
-  decidirBinding,
-  escolherModeloEconomico,
-  PONTOS_DE_TIER_ECONOMICO,
-  type AgentePublicado,
-  type DecisaoDeBinding,
-  type LinhaDeBinding,
-  type ModeloDoCatalogoEconomico,
+  decideBinding,
+  chooseEconomyModel,
+  ECONOMY_TIER_POINTS,
+  type PublishedAgent,
+  type BindingDecision,
+  type BindingRow,
+  type EconomyCatalogModel,
 } from '../../../ai/pontos/resolver';
-import { temPrecoNoMotor } from './pricing';
+import { hasEnginePrice } from './pricing';
 
 /**
  * O catálogo é da INSTALAÇÃO (sem `organization_id`) e só muda por migration
  * ou pelo cron diário de sincronização — relê-lo a cada classificação seria …
  */
 const CATALOG_TTL_MS = 10 * 60_000;
-let inMemoryCatalog: { lidoEm: number; linhas: ModeloDoCatalogoEconomico[] } | null = null;
+let inMemoryCatalog: { lidoEm: number; linhas: EconomyCatalogModel[] } | null = null;
 
 
 const FAILURE_TTL_MS = 30 * 60_000;
 const failedEconomicalModels = new Map<string, number>();
 const failureKey = (org: string, provider: string, model: string) => `${org}|${provider}|${model}`;
 
-export function marcarEconomicoQueFalhou(org: string, provider: string, model: string, now: number): void {
+export function markFailedEconomyModel(org: string, provider: string, model: string, now: number): void {
   failedEconomicalModels.set(failureKey(org, provider, model), now + FAILURE_TTL_MS);
 }
 
@@ -37,16 +37,16 @@ function isEconomicalCoolingDown(org: string, provider: string, model: string, n
 }
 
 
-export function esquecerCatalogoEconomico(): void {
+export function clearEconomyCatalog(): void {
   inMemoryCatalog = null;
   failedEconomicalModels.clear();
 }
 
-async function economicalCatalog(db: pg.Pool, now: number): Promise<ModeloDoCatalogoEconomico[]> {
+async function economicalCatalog(db: pg.Pool, now: number): Promise<EconomyCatalogModel[]> {
   if (inMemoryCatalog !== null && now - inMemoryCatalog.lidoEm < CATALOG_TTL_MS) {
     return inMemoryCatalog.linhas;
   }
-  const { rows } = await db.query<ModeloDoCatalogoEconomico>(
+  const { rows } = await db.query<EconomyCatalogModel>(
     `select provider, model_id, input_price_per_million_cents, output_price_per_million_cents,
             supports_tools, supports_embedding
        from ai_models
@@ -57,12 +57,12 @@ async function economicalCatalog(db: pg.Pool, now: number): Promise<ModeloDoCata
 }
 
 
-export async function carregarBinding(
+export async function loadBinding(
   db: pg.Pool,
   organizationId: string,
   purpose: string,
-): Promise<LinhaDeBinding | null> {
-  const { rows } = await db.query<LinhaDeBinding>(
+): Promise<BindingRow | null> {
+  const { rows } = await db.query<BindingRow>(
     `select purpose, provider, credential_id, model_id, base_url, is_enabled
        from ai_purpose_bindings
       where organization_id = $1 and purpose = $2 and is_enabled
@@ -73,14 +73,14 @@ export async function carregarBinding(
 }
 
 
-export async function bindingOuNulo(
+export async function bindingOrNull(
   db: pg.Pool,
   organizationId: string,
   purpose: string,
   log?: { warn: (msg: string, meta?: Record<string, unknown>) => void },
-): Promise<LinhaDeBinding | null> {
+): Promise<BindingRow | null> {
   try {
-    return await carregarBinding(db, organizationId, purpose);
+    return await loadBinding(db, organizationId, purpose);
   } catch (err) {
 
 
@@ -93,29 +93,29 @@ export async function bindingOuNulo(
   }
 }
 
-export interface EntradaDoSeam {
+export interface SeamInput {
   organizationId: string;
   purpose: string;
 
   modeloDoCallSite: string | undefined;
 
-  overrideDoAgente: AgentePublicado | null;
+  overrideDoAgente: PublishedAgent | null;
   padraoDaOrganizacao: { provider: string; defaultModel: string | null };
 
   modelosHabilitados?: readonly string[];
 }
 
 
-export async function decidirParaOSeam(
+export async function decideForSeam(
   db: pg.Pool,
-  input: EntradaDoSeam,
+  input: SeamInput,
   deps: { log?: { warn: (msg: string, meta?: Record<string, unknown>) => void } } = {},
-): Promise<DecisaoDeBinding> {
-  const binding = await bindingOuNulo(db, input.organizationId, input.purpose, deps.log);
+): Promise<BindingDecision> {
+  const binding = await bindingOrNull(db, input.organizationId, input.purpose, deps.log);
 
 
-  let catalog: ModeloDoCatalogoEconomico[] | null = null;
-  if (PONTOS_DE_TIER_ECONOMICO.has(input.purpose)) {
+  let catalog: EconomyCatalogModel[] | null = null;
+  if (ECONOMY_TIER_POINTS.has(input.purpose)) {
     try {
       catalog = await economicalCatalog(db, Date.now());
     } catch (err) {
@@ -129,7 +129,7 @@ export async function decidirParaOSeam(
     }
   }
 
-  return decidirBinding({
+  return decideBinding({
     pontoId: input.purpose,
     binding,
     agentePublicado: input.overrideDoAgente,
@@ -140,12 +140,12 @@ export async function decidirParaOSeam(
     ...(catalog !== null
       ? {
           economicoDoProvedor: (provider: string, currentModel: string | null) => {
-            const selected = escolherModeloEconomico(
+            const selected = chooseEconomyModel(
               catalog ?? [],
               provider,
               currentModel,
               input.modelosHabilitados ?? [],
-              temPrecoNoMotor,
+              hasEnginePrice,
             );
             return selected !== null &&
               isEconomicalCoolingDown(input.organizationId, provider, selected, Date.now())

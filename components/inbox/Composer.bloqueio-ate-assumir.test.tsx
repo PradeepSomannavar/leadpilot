@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { composerBloqueadoAteAssumir } from "@/lib/inbox/bloqueio-ate-assumir";
+import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";
 
 type Translator = (text: string) => string;
 
@@ -36,7 +36,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
-  useRascunhoAssistido: () => ({ sugestao: { id: "d1", status: "pending" }, invalidar: () => {} }),
+  useAssistedDraft: () => ({ sugestao: { id: "d1", status: "pending" }, invalidar: () => {} }),
 }));
 vi.mock("@/components/inbox/composer/DraftReplyButton", () => ({
   DraftReplyButton: () => null,
@@ -46,14 +46,14 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
-vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: vi.fn(() => null) }));
+vi.mock("@/lib/inbox/clipboard-image", () => ({ clipboardImage: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
-  embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
-  podarMencoes: vi.fn((_text: string, m: unknown) => m),
+  embedMentions: vi.fn((body: string) => body),
+  pruneMentionsAfterEdit: vi.fn((_before: string, _after: string, m: unknown) => m),
+  pruneMentions: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));
@@ -67,8 +67,8 @@ vi.mock("@/components/inbox/composer/TemplateMenu", () => ({
   TemplateMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/MentionMenu", () => ({
-  resolverMencao: () => null,
-  opcoesDeMencao: () => [],
+  resolveMention: () => null,
+  mentionOptions: () => [],
   MentionMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/AttachMenu", () => ({ AttachMenu: () => null }));
@@ -90,7 +90,7 @@ function renderComposer(entry: {
   ligada: boolean | undefined;
   donoDaConversa: string | null;
 }) {
-  const waitingClaim = composerBloqueadoAteAssumir({
+  const waitingClaim = composerLockedUntilTakeover({
     ligada: entry.ligada,
     donoDaConversa: entry.donoDaConversa,
     atendenteId: ATTENDANT,
@@ -114,36 +114,36 @@ beforeEach(() => {
 describe("The isolated rule: ORGANIZATION option × conversation owner", () => {
   it("Enabled + unowned conversation: blocks", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: null, atendenteId: ATTENDANT }),
+      composerLockedUntilTakeover({ ligada: true, donoDaConversa: null, atendenteId: ATTENDANT }),
     ).toBe(true);
   });
 
   it("Enabled + owned by ANOTHER attendant: blocks", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: OTHER, atendenteId: ATTENDANT }),
+      composerLockedUntilTakeover({ ligada: true, donoDaConversa: OTHER, atendenteId: ATTENDANT }),
     ).toBe(true);
   });
 
   it("Enabled + owned by the current attendant: allows, as produced by takeover", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: ATTENDANT, atendenteId: ATTENDANT }),
+      composerLockedUntilTakeover({ ligada: true, donoDaConversa: ATTENDANT, atendenteId: ATTENDANT }),
     ).toBe(false);
   });
 
   it("DISABLED by default: allows in both states", () => {
     for (const owner of [null, OTHER, ATTENDANT]) {
       expect(
-        composerBloqueadoAteAssumir({ ligada: false, donoDaConversa: owner, atendenteId: ATTENDANT }),
+        composerLockedUntilTakeover({ ligada: false, donoDaConversa: owner, atendenteId: ATTENDANT }),
       ).toBe(false);
     }
     expect(
-      composerBloqueadoAteAssumir({ ligada: undefined, donoDaConversa: null, atendenteId: ATTENDANT }),
+      composerLockedUntilTakeover({ ligada: undefined, donoDaConversa: null, atendenteId: ATTENDANT }),
     ).toBe(false);
   });
 
   it("Without an identified attendant, allows — falls back to existing behavior", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: null, atendenteId: null }),
+      composerLockedUntilTakeover({ ligada: true, donoDaConversa: null, atendenteId: null }),
     ).toBe(false);
   });
 });
@@ -260,7 +260,7 @@ describe("The queued conversation after the first send (#4148)", () => {
       <Composer
         conversationId="conv-1"
         contactName="Rafael Melgaço"
-        aguardandoAssumir={composerBloqueadoAteAssumir({
+        aguardandoAssumir={composerLockedUntilTakeover({
           ligada: false,
           donoDaConversa: ATTENDANT,
           atendenteId: ATTENDANT,

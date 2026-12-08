@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { agentNames } from "@/lib/users/nome-do-atendente";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import type { RoutingMode } from "@/lib/schemas/routing";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 export interface ChannelRoutingSettings {
   channels: Array<{
@@ -16,7 +16,7 @@ export interface ChannelRoutingSettings {
 }
 export async function loadChannelRoutingSettings(db: SupabaseClient, org: string): Promise<ChannelRoutingSettings> {
   const results = await Promise.all([
-    db.from("channel_sessions").select("id, display_name, phone_number").eq("organization_id", org).is("archived_at", null).in("provider", [...PROVIDERS_DE_MENSAGEM]).order("created_at"),
+    db.from("channel_sessions").select("id, display_name, phone_number").eq("organization_id", org).is("archived_at", null).in("provider", [...MESSAGE_PROVIDERS]).order("created_at"),
     db.from("user_organizations").select("user_id").eq("organization_id", org).is("revoked_at", null).in("role", ["agent", "manager", "admin"]),
     db.from("channel_routing_policies").select("id, channel_session_id, distribution_mode, default_assignee_user_id, ai_wait_minutes").eq("organization_id", org),
     db.from("channel_routing_responsibles").select("policy_id, user_id").eq("organization_id", org),
@@ -27,7 +27,7 @@ export async function loadChannelRoutingSettings(db: SupabaseClient, org: string
   const policies = results[2].data ?? [];
   const responsibles = results[3].data ?? [];
   const ids = members.map((m) => String(m.user_id));
-  const names = await nomesDosAtendentes(org, ids);
+  const names = await agentNames(org, ids);
   return {
     channels: channels.map((c) => {
       const policy = policies.find((p) => p.channel_session_id === c.id);
@@ -39,6 +39,6 @@ export async function loadChannelRoutingSettings(db: SupabaseClient, org: string
         distribution_mode, default_assignee_user_id,
         ai_wait_minutes: (policy as { ai_wait_minutes?: number | null } | undefined)?.ai_wait_minutes ?? null };
     }),
-    members: ids.map((id) => ({ id, name: rotuloDoMembro({ full_name: names.get(id), user_id: id }) })),
+    members: ids.map((id) => ({ id, name: memberLabel({ full_name: names.get(id), user_id: id }) })),
   };
 }

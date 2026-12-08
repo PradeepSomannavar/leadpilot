@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -35,7 +35,7 @@ function seedBase(): void {
 }
 
 function internalSecret(): string {
-  const s = carregarEnvLocal().INTERNAL_SECRET?.trim();
+  const s = loadEnvLocal().INTERNAL_SECRET?.trim();
   if (!s) throw new Error("INTERNAL_SECRET ausente no ambiente (.env.e2e / .env.local)");
   return s;
 }

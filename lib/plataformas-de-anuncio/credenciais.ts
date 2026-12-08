@@ -3,33 +3,33 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { lerIdentidadeDaMeta } from "./meta/identidade";
-import type { CredencialDeConversao, PlataformaDeAnuncio } from "./types";
+import { readMetaIdentity } from "./meta/identidade";
+import type { ConversionCredential, AdPlatform } from "./types";
 
 /**
  * Por que cada ausência tem um nome próprio: elas pedem coisas diferentes de
  * quem lê a tela. "Nunca conectou" é um convite a conectar;
  */
-export type MotivoSemCredencial =
+export type NoCredentialReason =
   | "leitura_indisponivel"
   | "sem_conexao"
   | "conexao_desabilitada"
   | "credencial_incompleta"
   | "cifra_indisponivel";
 
-export type LeituraDeCredencial =
-  { ok: true; credencial: CredencialDeConversao } | { ok: false; motivo: MotivoSemCredencial };
+export type CredentialRead =
+  { ok: true; credencial: ConversionCredential } | { ok: false; motivo: NoCredentialReason };
 
-export async function lerCredencial(
+export async function readCredential(
   admin: SupabaseClient,
   organizationId: string,
-  platform: PlataformaDeAnuncio,
+  platform: AdPlatform,
   /**
    * A compra usa `google_conversion_action_id`; um envio de ETAPA leva a ação
    * da própria regra (0436) e não precisa dela.
    */
   options: { exigirAcaoDeVenda?: boolean } = {},
-): Promise<LeituraDeCredencial> {
+): Promise<CredentialRead> {
   const requireActionOfSale = options.exigirAcaoDeVenda ?? true;
   const { data, error } = await admin
     .from("ad_platform_connections")
@@ -117,7 +117,7 @@ export async function lerCredencial(
       testEventCode: row.test_event_code,
       // Página / WABA da organização (#2098) — só aqui, no ramo Meta, porque é
       // a única plataforma que cobra essa identidade em `user_data`.
-      meta: await lerIdentidadeDaMeta(admin, organizationId),
+      meta: await readMetaIdentity(admin, organizationId),
     },
   };
 }

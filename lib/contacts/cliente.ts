@@ -1,1 +1,1 @@
-export const TAG_DE_CLIENTE = "cliente";
+export const CUSTOMER_TAG = "cliente";

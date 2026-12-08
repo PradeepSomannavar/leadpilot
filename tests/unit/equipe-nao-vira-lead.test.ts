@@ -4,17 +4,17 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
-  origemDeCampanhaDaConversa: vi.fn(async () => null),
-  marcaDaOrigem: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
+  conversationCampaignOrigin: vi.fn(async () => null),
+  originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({
-  lerClientePelaAgenda: vi.fn(async () => false),
+  readCustomerFromAddressBook: vi.fn(async () => false),
 }));
 
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 
 const ORG = "org-1";
 
@@ -96,7 +96,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("#3534 · team contact does not become a card", () => {
   it("team tag in the list → NO card is created, reason 'team_contact'", async () => {
     const c = newScene({ tags: ["socio"] });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "contato_da_equipe" });
     expect(c.nascimentos).toBe(0);
@@ -104,22 +104,22 @@ describe("#3534 · team contact does not become a card", () => {
 
   it("the refusal does NOT touch the contact: the conversation continues in the Inbox and the AI continues to respond", async () => {
     const c = newScene({ tags: ["socio"] });
-    await garantirLeadDaConversa(adminFake(c), DATA);
+    await ensureConversationLead(adminFake(c), DATA);
 
     expect(c.contactWrites).toHaveLength(0);
   });
 
   it("the internal list continues to win with its reason (the two coexist)", async () => {
     const c = newScene({ tags: ["interno", "socio"] });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "contato_interno" });
   });
 
   it("regressions: tag outside the two lists is born card; without the team list, 'socio' is born", async () => {
     const out = newScene({ tags: ["vip"] });
-    expect(await garantirLeadDaConversa(adminFake(out), DATA)).toMatchObject({ criado: true });
+    expect(await ensureConversationLead(adminFake(out), DATA)).toMatchObject({ criado: true });
 
     const withoutList = newScene({ tags: ["socio"], settings: { crm: { internal_contact_tags: [] } } });
-    expect(await garantirLeadDaConversa(adminFake(withoutList), DATA)).toMatchObject({ criado: true });
+    expect(await ensureConversationLead(adminFake(withoutList), DATA)).toMatchObject({ criado: true });
   });
 });

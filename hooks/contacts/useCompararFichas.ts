@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { LinkExibivel } from "@/lib/leads/links-de-contato";
 
-export interface FichaParaComparar {
+export interface RecordForComparison {
   id: string;
   nome: string | null;
   name: string | null;
@@ -30,10 +30,10 @@ export interface FichaParaComparar {
 }
 
 interface CompareResponse {
-  data: { contatos: FichaParaComparar[] };
+  data: { contatos: RecordForComparison[] };
 }
 
-export function useCompararFichas(ids: [string, string] | null) {
+export function useCompareRecords(ids: [string, string] | null) {
   return useQuery({
     queryKey: ["contacts", "compare", ids?.[0] ?? null, ids?.[1] ?? null],
     enabled: ids !== null,

@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  citavelNoArgumento,
-  CLASSES_DE_SITE,
-  derivarClasse,
-  montarChecklist,
+  canCiteInPitch,
+  SITE_CLASSES,
+  deriveClass,
+  buildChecklist,
   type SiteEnrichment,
 } from "@/lib/prospecting/site-classify";
-import { auditarSite, LIMITE_TENTATIVAS } from "@/lib/prospecting/site-fetch";
-import { normalizarVeredito, siteEfetivo } from "@/lib/prospecting/site-efetivo";
+import { auditSite, ATTEMPT_LIMIT as LIMITE_TENTATIVAS } from "@/lib/prospecting/site-fetch";
+import { normalizeVerdict, effectiveSite } from "@/lib/prospecting/site-efetivo";
 import {
-  montarDadosDeAbordagem,
-  montarEstrategia,
-  pontuarCandidato,
+  buildOutreachData,
+  buildStrategy,
+  scoreCandidate,
 } from "@/lib/prospecting/estrategia-site";
-import { previaPorGerar } from "@/lib/prospecting/previa";
+import { pendingPreview } from "@/lib/prospecting/previa";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
 
 const NOW = "2026-10-30T12:00:00.000Z";
@@ -93,17 +93,17 @@ const DATA = {
 
 describe("#3723 · measurement failure does not become a verdict (403, timeout)", () => {
   it("403 without anti-robot challenge is MEASUREMENT BARRED, not 'site responds with error'", async () => {
-    const v = await auditarSite("https://vitta.test/", NOW, respondeWith(403), CHECKER_RELEASED, 0);
+    const v = await auditSite("https://vitta.test/", NOW, respondeWith(403), CHECKER_RELEASED, 0);
 
     expect(v.classe).toBe("nao-medido");
     expect(v.problemas).toEqual(["medicao-bloqueada"]);
     expect(v.problemas).not.toContain("http-403");
-    expect(citavelNoArgumento(v)).toBe(false);
+    expect(canCiteInPitch(v)).toBe(false);
   });
 
   it("401/403/406/429/451/503 never saw a bad site, even with unsuccessful attempts", async () => {
     for (const status of [401, 403, 406, 429, 451, 503]) {
-      const v = await auditarSite(
+      const v = await auditSite(
         "https://vitta.test/",
         NOW,
         respondeWith(status),
@@ -111,7 +111,7 @@ describe("#3723 · measurement failure does not become a verdict (403, timeout)"
         LIMITE_TENTATIVAS - 1,
       );
       expect(v.classe, `status ${status}`).toBe("nao-medido");
-      expect(citavelNoArgumento(v), `status ${status}`).toBe(false);
+      expect(canCiteInPitch(v), `status ${status}`).toBe(false);
     }
   });
 
@@ -120,11 +120,11 @@ describe("#3723 · measurement failure does not become a verdict (403, timeout)"
       throw new Error("fetch failed");
     }) as typeof fetch;
 
-    const first = await auditarSite("https://lento.test/", NOW, fetchThatNeverResponde, CHECKER_RELEASED);
+    const first = await auditSite("https://lento.test/", NOW, fetchThatNeverResponde, CHECKER_RELEASED);
     expect(first.classe).toBe("nao-medido");
     expect(first.provisorio).toBe(true);
 
-    const frozen = await auditarSite(
+    const frozen = await auditSite(
       "https://lento.test/",
       NOW,
       fetchThatNeverResponde,
@@ -133,14 +133,14 @@ describe("#3723 · measurement failure does not become a verdict (403, timeout)"
     );
     expect(frozen.classe).toBe("nao-medido");
     expect(frozen.provisorio).toBe(false);
-    expect(citavelNoArgumento(frozen)).toBe(false);
+    expect(canCiteInPitch(frozen)).toBe(false);
   }, 20_000);
 
   it("only the non-existent domain (NXDOMAIN) continues to be proof of 'does not open'", async () => {
     const checkerNxdomain = async () => {
       throw new Error("unsafe_url:dns_nxdomain");
     };
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://dominio-morto.test/",
       NOW,
       pageWith(PAGE_WITH_WHATSAPP),
@@ -148,26 +148,26 @@ describe("#3723 · measurement failure does not become a verdict (403, timeout)"
     );
     expect(v.classe).toBe("fora-do-ar");
     expect(v.problemas).toEqual(["dns-morto"]);
-    expect(citavelNoArgumento(v)).toBe(true);
+    expect(canCiteInPitch(v)).toBe(true);
   });
 });
 
 describe("#3723 · checklist never mentions what the website itself shows", () => {
   it("WhatsApp link is contact number: no phone number missing", () => {
-    const checklist = montarChecklist(PAGE_WITH_WHATSAPP);
+    const checklist = buildChecklist(PAGE_WITH_WHATSAPP);
     expect(checklist.tem).toContain("whatsapp");
     expect(checklist.tem).toContain("tel");
     expect(checklist.falta).not.toContain("tel");
   });
 
   it("short title is title: only empty or generic becomes missing", () => {
-    expect(montarChecklist("<html><head><title>Vitta</title></head></html>").falta).not.toContain("titulo");
-    expect(montarChecklist("<html><head><title>home</title></head></html>").falta).toContain("titulo");
-    expect(montarChecklist("<html><head></head></html>").falta).toContain("titulo");
+    expect(buildChecklist("<html><head><title>Vitta</title></head></html>").falta).not.toContain("titulo");
+    expect(buildChecklist("<html><head><title>home</title></head></html>").falta).toContain("titulo");
+    expect(buildChecklist("<html><head></head></html>").falta).toContain("titulo");
   });
 
   it("website with 200 and only checklist items marked as missing continues website-ok", async () => {
-    const v = await auditarSite("https://vitta.test/", NOW, pageWith(PAGE_WITH_WHATSAPP), CHECKER_RELEASED);
+    const v = await auditSite("https://vitta.test/", NOW, pageWith(PAGE_WITH_WHATSAPP), CHECKER_RELEASED);
     expect(v.classe).toBe("site-ok");
     expect(v.problemas.some((p) => p.startsWith("falta-"))).toBe(false);
   });
@@ -176,7 +176,7 @@ describe("#3723 · checklist never mentions what the website itself shows", () =
 
     const wix = `<html><head><title>Clínica Vitta</title></head><body>
       <script src="https://static.parastorage.com/a.js"></script><div id="root"></div></body></html>`;
-    const v = await auditarSite("https://vitta.wixsite.com/site/", NOW, pageWith(wix), CHECKER_RELEASED);
+    const v = await auditSite("https://vitta.wixsite.com/site/", NOW, pageWith(wix), CHECKER_RELEASED);
 
     expect(v.checklist.inconclusivo).toBe(true);
     expect(v.checklist.falta).toEqual([]);
@@ -187,7 +187,7 @@ describe("#3723 · checklist never mentions what the website itself shows", () =
 
 describe("#3723 · the strategy does not mention what was not measured", () => {
   it("the hook 'Concrete faults on the site' no longer exists", () => {
-    const e = montarEstrategia({
+    const e = buildStrategy({
       classe: "site-ok",
       problemas: [],
       checklist: { tem: ["whatsapp"], falta: ["tel", "titulo", "fotos"] },
@@ -206,7 +206,7 @@ describe("#3723 · the strategy does not mention what was not measured", () => {
 
   it("not measured does not generate repair angle or Audit field for the agent", () => {
     const site = { ...RECORDED_CASE_C, classe: "nao-medido" as const, problemas: ["medicao-instavel"] };
-    const e = montarEstrategia({
+    const e = buildStrategy({
       classe: site.classe,
       problemas: site.problemas,
       checklist: site.checklist,
@@ -221,44 +221,44 @@ describe("#3723 · the strategy does not mention what was not measured", () => {
     });
     expect(e.cenario).toBe("Website not measured");
     expect(e.ganchos).toEqual([]);
-    expect(montarDadosDeAbordagem(DATA, site)["Audit"]).toBeUndefined();
+    expect(buildOutreachData(DATA, site)["Audit"]).toBeUndefined();
   });
 
   it("the score treats unmeasured as neutral, not as 'site down'", () => {
-    const notMeasured = pontuarCandidato(4.9, 120, "nao-medido", "site");
-    const outDoAr = pontuarCandidato(4.9, 120, "fora-do-ar", "site");
+    const notMeasured = scoreCandidate(4.9, 120, "nao-medido", "site");
+    const outDoAr = scoreCandidate(4.9, 120, "fora-do-ar", "site");
     expect(notMeasured.valor).toBeLessThan(outDoAr.valor);
     expect(notMeasured.motivo).not.toContain("website with problems");
 
-    expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("website not measured");
+    expect(scoreCandidate(null, null, "nao-medido").motivo).toBe("website not measured");
   });
 });
 
 describe("#3723 · ALREADY RECORDED verdicts stop lying when read (without migration)", () => {
   it("case A: `falta-tel`/`falta-titulo` on a website with WhatsApp becomes a website-ok and disappears from the argument", () => {
-    const read = normalizarVeredito(RECORDED_CASE);
+    const read = normalizeVerdict(RECORDED_CASE);
 
     expect(read.classe).toBe("site-ok");
     expect(read.problemas).toEqual([]);
     expect(read.checklist.falta).toEqual([]);
     expect(read.checklist.tem).toContain("tel");
-    expect(montarDadosDeAbordagem(DATA, read)["Audit"]).toBe(
+    expect(buildOutreachData(DATA, read)["Audit"]).toBe(
       "Site em ordem (verificado em 30/10/2026)",
     );
   });
 
   it("case C: `fora-do-ar` frozen by timeout becomes unmeasured and stops being quoted", () => {
-    const read = normalizarVeredito(RECORDED_CASE_C);
+    const read = normalizeVerdict(RECORDED_CASE_C);
 
     expect(read.classe).toBe("nao-medido");
     expect(read.problemas).toEqual(["medicao-instavel"]);
-    expect(citavelNoArgumento(read)).toBe(false);
-    expect(montarDadosDeAbordagem(DATA, read)["Audit"]).toBeUndefined();
+    expect(canCiteInPitch(read)).toBe(false);
+    expect(buildOutreachData(DATA, read)["Audit"]).toBeUndefined();
   });
 
   it("definitive unmeasured wins preview like the other verdicts (the text just doesn't mention the website)", () => {
     expect(
-      previaPorGerar(
+      pendingPreview(
         { data: { ...DATA, site: RECORDED_CASE_C }, status: "new", selected: true },
         NOW,
       ),
@@ -266,7 +266,7 @@ describe("#3723 · ALREADY RECORDED verdicts stop lying when read (without migra
   });
 
   it("case B: verdict recorded with http-403 becomes unmeasured", () => {
-    const read = normalizarVeredito({
+    const read = normalizeVerdict({
       ...RECORDED_CASE,
       classe: "site-ruim",
       problemas: ["http-403"],
@@ -284,14 +284,14 @@ describe("#3723 · ALREADY RECORDED verdicts stop lying when read (without migra
       problemas: ["sem-https", "nao-mobile"],
       checklist: { tem: ["whatsapp", "tel", "titulo"], falta: ["fotos"] },
     };
-    expect(normalizarVeredito(honest)).toBe(honest);
-    expect(siteEfetivo({ website: honest.final_url, site: honest }, NOW)).toBe(honest);
+    expect(normalizeVerdict(honest)).toBe(honest);
+    expect(effectiveSite({ website: honest.final_url, site: honest }, NOW)).toBe(honest);
   });
 });
 
 describe("#3723 · vocabulary and schema come with the new class", () => {
   it("`nao-medido` is a first-line class and passes through the public schema", () => {
-    expect(CLASSES_DE_SITE).toContain("nao-medido");
+    expect(SITE_CLASSES).toContain("nao-medido");
     const parsed = prospectEnrichmentSchema.safeParse({
       name: "X",
       category: null,
@@ -322,7 +322,7 @@ describe("#3723 · vocabulary and schema come with the new class", () => {
 
   it("deriveClass does not promote doubt in the verdict", () => {
     const base = { agregador: false, semSite: false, urlFinal: "https://x.com", problemas: [] as string[] };
-    expect(derivarClasse({ ...base, erro: { tipo: "transitoria" } })).toBe("nao-medido");
-    expect(derivarClasse({ ...base, problemas: ["falta-tel"] })).toBe("site-ok");
+    expect(deriveClass({ ...base, erro: { tipo: "transitoria" } })).toBe("nao-medido");
+    expect(deriveClass({ ...base, problemas: ["falta-tel"] })).toBe("site-ok");
   });
 });

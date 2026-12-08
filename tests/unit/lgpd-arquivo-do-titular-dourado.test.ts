@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
 async function fileHowWorkerRise(data: ExportPayload, country: string): Promise<Buffer> {
   const pieces: Buffer[] = [];
-  for await (const piece of partesDoArquivoDoTitular(data, country)) pieces.push(Buffer.from(piece, "utf-8"));
+  for await (const piece of dataSubjectFileParts(data, country)) pieces.push(Buffer.from(piece, "utf-8"));
   return Buffer.concat(pieces);
 }
 
@@ -227,7 +227,7 @@ describe("holder's data.json: stuck, byte by byte, to output before #2651", () =
   it("the mirror above is still the worker wrapper (source conference)", () => {
     const worker = readFileSync(join(__dirname, "..", "..", "workers/lgpd-export-worker.ts"), "utf8");
     expect(worker).toMatch(
-      /for await \(const pedaco of partesDoArquivoDoTitular\(data, perfil\.codigo\)\) \{\s*yield Buffer\.from\(pedaco, "utf-8"\);\s*\}/,
+      /for await \(const pedaco of dataSubjectFileParts\(data, perfil\.codigo\)\) \{\s*yield Buffer\.from\(pedaco, "utf-8"\);\s*\}/,
     );
   });
 });

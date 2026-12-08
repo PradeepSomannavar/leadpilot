@@ -1,12 +1,12 @@
 import type { Queryable } from "../queue/queue";
 import {
-  lerJanelaDeAtendimento,
-  msAteAJanelaAbrir,
-  type JanelaDeAtendimento,
+  readCustomerServiceWindow,
+  msUntilWindowOpens,
+  type CustomerServiceWindow,
 } from "./janela-de-atendimento";
 
 
-export interface JanelaDeFollowup {
+export interface FollowUpWindow {
   start: string;
   end: string;
   weekdays: number[];
@@ -17,10 +17,10 @@ interface FollowupComJanela {
 }
 
 
-export function lerJanelaDeFollowup(
+export function readFollowUpWindow(
   followup: unknown,
   timezone: string,
-): JanelaDeAtendimento | null {
+): CustomerServiceWindow | null {
   if (typeof followup !== "object" || followup === null) return null;
   const janela = (followup as FollowupComJanela).send_window;
   if (typeof janela !== "object" || janela === null) return null;
@@ -33,7 +33,7 @@ export function lerJanelaDeFollowup(
 
 
 
-  return lerJanelaDeAtendimento({
+  return readCustomerServiceWindow({
     filters: {
       business_hours: { timezone, start, end, weekdays },
     },
@@ -41,19 +41,19 @@ export function lerJanelaDeFollowup(
 }
 
 
-export function proximaAberturaDoFollowup(
+export function nextFollowUpOpening(
   followup: unknown,
   timezone: string,
   agora: Date,
 ): Date | null {
-  const janela = lerJanelaDeFollowup(followup, timezone);
+  const janela = readFollowUpWindow(followup, timezone);
   if (janela === null) return null;
-  const wait = msAteAJanelaAbrir(janela, agora);
+  const wait = msUntilWindowOpens(janela, agora);
   return wait === null ? null : new Date(agora.getTime() + wait);
 }
 
 
-export async function followupPublicadoDoEnrollment(
+export async function enrollmentPublishedFollowUp(
   db: Queryable,
   organizationId: string,
   enrollmentId: string,

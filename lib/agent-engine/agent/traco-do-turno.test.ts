@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  criarColetorDeFerramentas,
-  envolverFerramentasComTraco,
-  montarTracoDoTurno,
-  LIMITE_DE_FERRAMENTAS,
-  LIMITE_DO_ERRO,
-  type EntradaDoTraco,
+  createToolTraceCollector,
+  wrapToolsWithTracing,
+  buildTurnTrace,
+  TOOL_LIMIT,
+  ERROR_LIMIT,
+  type TraceInput,
 } from "./traco-do-turno";
 import type { ToolSet } from "../edge/llm/run-model-call";
 
@@ -24,7 +24,7 @@ function tool(execute: (input: unknown, options: unknown) => unknown) {
 
 describe("criarColetorDeFerramentas", () => {
   it("stores call state, error and rounded duration", () => {
-    const collector = criarColetorDeFerramentas();
+    const collector = createToolTraceCollector();
     collector.registrar({ nome: "search_knowledge", estado: "ok", erro: null, duracao_ms: 12.4 });
 
     expect(collector.listar()).toEqual([
@@ -34,14 +34,14 @@ describe("criarColetorDeFerramentas", () => {
   });
 
   it("truncates error text at the cap instead of storing the entire stack", () => {
-    const collectorLocal = criarColetorDeFerramentas({ limiteDoErro: 10 });
+    const collectorLocal = createToolTraceCollector({ limiteDoErro: 10 });
     collectorLocal.registrar({ nome: "x", estado: "falhou", erro: "a".repeat(50), duracao_ms: 1 });
 
     expect(collectorLocal.listar()[0]?.erro).toBe("a".repeat(10));
   });
 
   it("reports truncation when the turn exceeds the call cap", () => {
-    const collectorLocal2 = criarColetorDeFerramentas({ limite: 2 });
+    const collectorLocal2 = createToolTraceCollector({ limite: 2 });
     for (let i = 0; i < 5; i++) {
       collectorLocal2.registrar({ nome: `t${i}`, estado: "ok", erro: null, duracao_ms: 1 });
     }
@@ -51,7 +51,7 @@ describe("criarColetorDeFerramentas", () => {
   });
 
   it("returns a copy; trace readers cannot modify collected turn data", () => {
-    const collectorLocal3 = criarColetorDeFerramentas();
+    const collectorLocal3 = createToolTraceCollector();
     collectorLocal3.registrar({ nome: "x", estado: "ok", erro: null, duracao_ms: 1 });
     collectorLocal3.listar().push({ nome: "injetada", estado: "ok", erro: null, duracao_ms: 1 });
 
@@ -63,14 +63,14 @@ describe("envolverFerramentasComTraco", () => {
   it("no collector returns the SAME object; traceless turns incur no cost", () => {
     const tools = { get_lead_context: tool(() => ({ ok: true })) } as unknown as ToolSet;
 
-    expect(envolverFerramentasComTraco(tools, undefined)).toBe(tools);
+    expect(wrapToolsWithTracing(tools, undefined)).toBe(tools);
   });
 
   it("records successful calls and returns the SAME result", async () => {
     const result = { ok: true, dados: 42 };
     const tools = { get_lead_context: tool(() => result) } as unknown as ToolSet;
-    const collectorLocal4 = criarColetorDeFerramentas();
-    const involved = envolverFerramentasComTraco(tools, collectorLocal4, clockOfFake());
+    const collectorLocal4 = createToolTraceCollector();
+    const involved = wrapToolsWithTracing(tools, collectorLocal4, clockOfFake());
 
     const returned = await (involved.get_lead_context as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
@@ -84,8 +84,8 @@ describe("envolverFerramentasComTraco", () => {
     const tools = {
       send_message: tool(() => ({ ok: false, error: { code: "x", message: "sem canal" } })),
     } as unknown as ToolSet;
-    const collectorLocal5 = criarColetorDeFerramentas();
-    const involvedLocal = envolverFerramentasComTraco(tools, collectorLocal5, clockOfFake());
+    const collectorLocal5 = createToolTraceCollector();
+    const involvedLocal = wrapToolsWithTracing(tools, collectorLocal5, clockOfFake());
 
     await (involvedLocal.send_message as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
@@ -103,8 +103,8 @@ describe("envolverFerramentasComTraco", () => {
         error: { code: "circuit_breaker_same_tool", message: "desativada neste turno" },
       })),
     } as unknown as ToolSet;
-    const collectorLocal6 = criarColetorDeFerramentas();
-    const involvedLocal2 = envolverFerramentasComTraco(tools, collectorLocal6, clockOfFake());
+    const collectorLocal6 = createToolTraceCollector();
+    const involvedLocal2 = wrapToolsWithTracing(tools, collectorLocal6, clockOfFake());
 
     await (involvedLocal2.search_knowledge as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
@@ -118,8 +118,8 @@ describe("envolverFerramentasComTraco", () => {
         throw errorLocal;
       }),
     } as unknown as ToolSet;
-    const collectorLocal7 = criarColetorDeFerramentas();
-    const involvedLocal3 = envolverFerramentasComTraco(tools, collectorLocal7, clockOfFake());
+    const collectorLocal7 = createToolTraceCollector();
+    const involvedLocal3 = wrapToolsWithTracing(tools, collectorLocal7, clockOfFake());
 
     await expect(
       (involvedLocal3.get_lead_context as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {}),
@@ -134,8 +134,8 @@ describe("envolverFerramentasComTraco", () => {
   it("passes tools without execute unchanged; nothing to observe", () => {
     const def = { description: "sem execute", parameters: {} };
     const tools = { estatica: def } as unknown as ToolSet;
-    const collectorLocal8 = criarColetorDeFerramentas();
-    const involvedLocal4 = envolverFerramentasComTraco(tools, collectorLocal8, clockOfFake());
+    const collectorLocal8 = createToolTraceCollector();
+    const involvedLocal4 = wrapToolsWithTracing(tools, collectorLocal8, clockOfFake());
 
     expect(involvedLocal4.estatica).toBe(def);
   });
@@ -145,8 +145,8 @@ describe("envolverFerramentasComTraco", () => {
       a: tool(() => ({ ok: true })),
       b: tool(() => ({ ok: true })),
     } as unknown as ToolSet;
-    const collectorLocal9 = criarColetorDeFerramentas();
-    const involvedLocal5 = envolverFerramentasComTraco(tools, collectorLocal9, clockOfFake());
+    const collectorLocal9 = createToolTraceCollector();
+    const involvedLocal5 = wrapToolsWithTracing(tools, collectorLocal9, clockOfFake());
 
     await (involvedLocal5.a as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
@@ -155,7 +155,7 @@ describe("envolverFerramentasComTraco", () => {
 });
 
 describe("montarTracoDoTurno", () => {
-  const base: EntradaDoTraco = {
+  const base: TraceInput = {
     organizationId: "org-1",
     jobId: "job-1",
     previewRunId: null,
@@ -177,7 +177,7 @@ describe("montarTracoDoTurno", () => {
   };
 
   it("copies input to the database row using column names", () => {
-    const row = montarTracoDoTurno(base);
+    const row = buildTurnTrace(base);
 
     expect(row).toMatchObject({
       organization_id: "org-1",
@@ -192,13 +192,13 @@ describe("montarTracoDoTurno", () => {
   });
 
   it("truncates turn error at the cap; entire stacks do not help readers", () => {
-    const rowLocal = montarTracoDoTurno({ ...base, errorMessage: "e".repeat(LIMITE_DO_ERRO + 50) });
+    const rowLocal = buildTurnTrace({ ...base, errorMessage: "e".repeat(ERROR_LIMIT + 50) });
 
-    expect(rowLocal.error_message).toHaveLength(LIMITE_DO_ERRO);
+    expect(rowLocal.error_message).toHaveLength(ERROR_LIMIT);
   });
 
   it("never records negative messages_sent or duration", () => {
-    const rowLocal2 = montarTracoDoTurno({
+    const rowLocal2 = buildTurnTrace({
       ...base,
       messagesSent: -3,
       ferramentas: [{ nome: "x", estado: "ok", erro: null, duracao_ms: -8 }],
@@ -209,21 +209,21 @@ describe("montarTracoDoTurno", () => {
   });
 
   it("caps the tool list and raises the truncation flag", () => {
-    const toolsLocal = Array.from({ length: LIMITE_DE_FERRAMENTAS + 3 }, (_, i) => ({
+    const toolsLocal = Array.from({ length: TOOL_LIMIT + 3 }, (_, i) => ({
       nome: `t${i}`,
       estado: "ok" as const,
       erro: null,
       duracao_ms: 1,
     }));
 
-    const rowLocal3 = montarTracoDoTurno({ ...base, ferramentas: toolsLocal });
+    const rowLocal3 = buildTurnTrace({ ...base, ferramentas: toolsLocal });
 
-    expect(rowLocal3.ferramentas).toHaveLength(LIMITE_DE_FERRAMENTAS);
+    expect(rowLocal3.ferramentas).toHaveLength(TOOL_LIMIT);
     expect(rowLocal3.ferramentas_truncadas).toBe(true);
   });
 
   it("COLLECTOR truncation reaches the row: list is already cut, flag is not", () => {
-    const rowLocal4 = montarTracoDoTurno({
+    const rowLocal4 = buildTurnTrace({
       ...base,
       ferramentas: [{ nome: "x", estado: "ok", erro: null, duracao_ms: 1 }],
       ferramentasTruncadas: true,
@@ -233,7 +233,7 @@ describe("montarTracoDoTurno", () => {
   });
 
   it("preview has its own key: without a job, run id identifies the row", () => {
-    const rowLocal5 = montarTracoDoTurno({
+    const rowLocal5 = buildTurnTrace({
       ...base,
       jobId: null,
       previewRunId: "run-9",
@@ -246,7 +246,7 @@ describe("montarTracoDoTurno", () => {
   });
 
   it("empty id becomes NULL; scenario preview has no UUID", () => {
-    const rowLocal6 = montarTracoDoTurno({ ...base, conversationId: "", contactId: "", agentId: "" });
+    const rowLocal6 = buildTurnTrace({ ...base, conversationId: "", contactId: "", agentId: "" });
 
     expect(rowLocal6.conversation_id).toBeNull();
     expect(rowLocal6.contact_id).toBeNull();
@@ -261,8 +261,8 @@ describe("records encerra_turno in the trace", () => {
     const tools = {
       send_message: tool(() => ({ ok: true, status: "enviada" })),
     } as unknown as ToolSet;
-    const collectorLocal10 = criarColetorDeFerramentas();
-    const involvedLocal6 = envolverFerramentasComTraco(tools, collectorLocal10, clockOfFake());
+    const collectorLocal10 = createToolTraceCollector();
+    const involvedLocal6 = wrapToolsWithTracing(tools, collectorLocal10, clockOfFake());
 
     await (involvedLocal6.send_message as Executavel).execute({ body: "oi", encerra_turno: true }, {});
 
@@ -275,8 +275,8 @@ describe("records encerra_turno in the trace", () => {
     const tools = {
       send_message: tool(() => ({ ok: true, status: "enviada" })),
     } as unknown as ToolSet;
-    const collectorLocal11 = criarColetorDeFerramentas();
-    const involvedLocal7 = envolverFerramentasComTraco(tools, collectorLocal11, clockOfFake());
+    const collectorLocal11 = createToolTraceCollector();
+    const involvedLocal7 = wrapToolsWithTracing(tools, collectorLocal11, clockOfFake());
 
     await (involvedLocal7.send_message as Executavel).execute({ body: "oi" }, {});
     await (involvedLocal7.send_message as Executavel).execute({ body: "oi", encerra_turno: false }, {});
@@ -290,8 +290,8 @@ describe("records encerra_turno in the trace", () => {
         throw new Error("canal caiu");
       }),
     } as unknown as ToolSet;
-    const collectorLocal12 = criarColetorDeFerramentas();
-    const involvedLocal8 = envolverFerramentasComTraco(tools, collectorLocal12, clockOfFake());
+    const collectorLocal12 = createToolTraceCollector();
+    const involvedLocal8 = wrapToolsWithTracing(tools, collectorLocal12, clockOfFake());
 
     await expect(
       (involvedLocal8.send_message as Executavel).execute({ body: "oi", encerra_turno: true }, {}),
@@ -300,7 +300,7 @@ describe("records encerra_turno in the trace", () => {
   });
 
   it("montarTracoDoTurno preserves the key without inventing it", () => {
-    const rowLocal7 = montarTracoDoTurno({
+    const rowLocal7 = buildTurnTrace({
       organizationId: "org-1",
       jobId: "job-1",
       previewRunId: null,

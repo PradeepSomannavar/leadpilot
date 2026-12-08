@@ -1,11 +1,11 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
 
-import { selecionarCercas } from "./vitest.cercas";
+import { selectGuards } from "./vitest.cercas";
 
 
 
-const CERCAS = selecionarCercas(__dirname);
+const CERCAS = selectGuards(__dirname);
 
 export default defineConfig({
 

@@ -1,5 +1,5 @@
-import { BUCKET_DA_APRESENTACAO } from "@/lib/catalogo/apresentacao";
-import { BUCKET_DAS_FOTOS, mimeDaFoto } from "@/lib/catalogo/fotos";
+import { PRESENTATION_BUCKET } from "@/lib/catalogo/apresentacao";
+import { PHOTO_BUCKET, photoMime } from "@/lib/catalogo/fotos";
 import type { CatalogPresentationPlan } from "@/lib/catalogo/plano-de-apresentacao";
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
 import { formatCents } from "@/lib/money";
@@ -12,7 +12,7 @@ interface PreparedCatalogPresentationPayloadBase {
 }
 
 export interface PreparedCatalogPresentationMedia {
-  bucket: typeof BUCKET_DA_APRESENTACAO | typeof BUCKET_DAS_FOTOS;
+  bucket: typeof PRESENTATION_BUCKET | typeof PHOTO_BUCKET;
   storage_path: string;
   mime: string;
 }
@@ -144,9 +144,9 @@ export function prepareCatalogPresentationPayloads(
 
       const mediaKind = message.kind;
       const storagePath = message.storage_path;
-      const mime = mediaKind === "audio" ? message.mime : mimeDaFoto(storagePath);
+      const mime = mediaKind === "audio" ? message.mime : photoMime(storagePath);
       const bucket: PreparedCatalogPresentationMedia["bucket"] =
-        mediaKind === "audio" ? BUCKET_DA_APRESENTACAO : BUCKET_DAS_FOTOS;
+        mediaKind === "audio" ? PRESENTATION_BUCKET : PHOTO_BUCKET;
 
       if (!storagePath || storagePath.trim() !== storagePath) {
         return {

@@ -1,26 +1,26 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 
-import { apresentacaoOferecidaNoTurno } from "./apresentacao-ligada";
+import { presentationOfferedInTurn } from "./apresentacao-ligada";
 
-vi.mock("@/lib/organizacao/capacidades", () => ({ capacidadesDaOrganizacao: vi.fn() }));
+vi.mock("@/lib/organizacao/capacidades", () => ({ organizationCapabilities: vi.fn() }));
 
 const ORG = "11000000-0000-4000-8000-000000000001";
 const admin = {} as SupabaseClient;
 const log = { warn: vi.fn() };
 const query = vi.fn();
-const offered = () => apresentacaoOferecidaNoTurno(admin, { query } as never, ORG, log);
+const offered = () => presentationOfferedInTurn(admin, { query } as never, ORG, log);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(capacidadesDaOrganizacao).mockResolvedValue(["apresentacao_do_catalogo"]);
+  vi.mocked(organizationCapabilities).mockResolvedValue(["apresentacao_do_catalogo"]);
 });
 
 describe("apresentacaoOferecidaNoTurno", () => {
   it("capability disabled: not offered and table not queried", async () => {
-    vi.mocked(capacidadesDaOrganizacao).mockResolvedValue([]);
+    vi.mocked(organizationCapabilities).mockResolvedValue([]);
     expect(await offered()).toBe(false);
     expect(query).not.toHaveBeenCalled();
   });

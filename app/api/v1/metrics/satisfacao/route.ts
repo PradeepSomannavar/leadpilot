@@ -4,8 +4,8 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { fecharPedidosVencidos, resumoDaSatisfacao } from "@/lib/atendimento/satisfacao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { closeExpiredRequests, satisfactionSummary } from "@/lib/atendimento/satisfacao";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const url = new URL(req.url);
   const parsed = querySchema.safeParse({
@@ -37,8 +37,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   try {
-    const fechados = await fecharPedidosVencidos(admin, authz.org.orgId);
-    const summary = await resumoDaSatisfacao(admin, {
+    const fechados = await closeExpiredRequests(admin, authz.org.orgId);
+    const summary = await satisfactionSummary(admin, {
       organizationId: authz.org.orgId,
       de: parsed.data.de ?? null,
       ate: parsed.data.ate ?? null,

@@ -1,7 +1,7 @@
 
 
 /** Teto de cada string resumida. Curto de propósito: identificador cabe, PII não. */
-export const LIMITE_DA_STRING = 48;
+export const STRING_LIMIT = 48;
 
 
 const LIMIT_OF_CHILDREN = 12;
@@ -19,7 +19,7 @@ function summaryOfValue(value: unknown): unknown {
   if (value === null) return null;
   if (typeof value === "number" || typeof value === "boolean") return value;
   if (typeof value === "string") {
-    if (value.length > LIMITE_DA_STRING) return { tipo: "texto", caracteres: value.length };
+    if (value.length > STRING_LIMIT) return { tipo: "texto", caracteres: value.length };
     if (LOOKS_OF_NUMBER_PERSONAL.test(value) && value.replace(/\D/g, "").length >= 7) {
       // CPF, CNPJ, telefone, cartão, código de barras: forma sim, número não.
       return { tipo: "numero_como_texto", digitos: value.replace(/\D/g, "").length };
@@ -46,7 +46,7 @@ function summaryOfValue(value: unknown): unknown {
 }
 
 
-export function resumirArgumentosDaEscrita(
+export function summarizeWriteArguments(
   args: Record<string, unknown>,
 ): Record<string, unknown> {
   const summary: Record<string, unknown> = {};

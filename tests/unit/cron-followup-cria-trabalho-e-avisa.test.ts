@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { esquecerRetrato, RECURSOS_DO_CRON } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES } from "@/lib/cron/piso-ocioso";
 
 const state = vi.hoisted(() => ({
 
@@ -38,7 +38,7 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({
   }),
 }));
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/followup/engine", () => ({
@@ -58,8 +58,8 @@ vi.mock("@/lib/followup/silence-sweep", () => ({
     skipped_cooldown: 0,
   }),
 }));
-vi.mock("@/lib/followup/enviar-texto-fixo", () => ({ enviarTextoFixoPendente: async () => 0 }));
-vi.mock("@/lib/followup/atendimento", () => ({ encerrarRoteirosVencidos: async () => 0 }));
+vi.mock("@/lib/followup/enviar-texto-fixo", () => ({ sendPendingFixedText: async () => 0 }));
+vi.mock("@/lib/followup/atendimento", () => ({ closeExpiredScripts: async () => 0 }));
 
 import { GET } from "@/app/api/v1/cron/followup-flow-worker/route";
 
@@ -67,8 +67,8 @@ const beat = () =>
   GET(new NextRequest("http://local/api/v1/cron/followup-flow-worker", { headers: { authorization: "Bearer t" } }));
 
 beforeEach(() => {
-  esquecerRetrato();
-  state.retrato = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, false])) as Record<string, boolean>;
+  forgetSnapshot();
+  state.retrato = Object.fromEntries(CRON_RESOURCES.map((r) => [r, false])) as Record<string, boolean>;
   state.leituras = 0;
   state.ticks = 0;
   state.enrolled = 0;

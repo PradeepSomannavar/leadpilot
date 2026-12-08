@@ -80,7 +80,7 @@ const READINGS_LEGITIMAS: ReadonlyArray<{
 }> = [
   {
     arquivo: "lib/channels/bot/connect.ts",
-    funcao: "roboLigadoEmOutraConexao",
+    funcao: "botConnectedElsewhere",
     filtros: ["provider", "telegram_bot_id", "archived_at"],
     motivo:
       "Pergunta feita ANTES do setWebhook: 'este robô já atende por OUTRA conexão " +

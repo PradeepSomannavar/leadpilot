@@ -6,10 +6,10 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { apiClient } from "@/lib/api/client";
 import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
 import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "@/lib/automation/gatilhos-de-tempo";
-import { OPERADORES_SEM_VALOR, rotuloDoCampoAlterado } from "@/lib/automation/conditions";
-import { CAMPOS_DE_ETIQUETA_GOOGLE_ADS, ROTULOS_DE_ETIQUETA_GOOGLE_ADS } from "@/lib/automation/etiquetas-google-ads";
-import type { DadosDaCaixa, ExtrasDaTela, TipoDeCaixa } from "@/lib/automation/desenho-da-regra";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { VALUELESS_OPERATORS, changedFieldLabel } from "@/lib/automation/conditions";
+import { GOOGLE_ADS_LABEL_FIELDS, GOOGLE_ADS_LABEL_FIELD_NAMES } from "@/lib/automation/etiquetas-google-ads";
+import type { BoxData, ScreenExtras, BoxKind } from "@/lib/automation/desenho-da-regra";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 import { useAgentsList } from "@/hooks/ai/useAgents";
@@ -17,21 +17,21 @@ import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 import { useSectors } from "@/hooks/team/useSectors";
-import type { PlanoDeTarefas } from "@/lib/tarefas/plano";
+import type { TaskPlan } from "@/lib/tarefas/plano";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
-import { valorDaCondicaoNaTela } from "@/app/app/webhooks/_components/CondicaoDoContato";
-import { CONDICOES_DO_CONTATO } from "@/lib/automation/conditions";
+import { displayedConditionValue } from "@/app/app/webhooks/_components/CondicaoDoContato";
+import { CONTACT_CONDITIONS } from "@/lib/automation/conditions";
 import { ACTION_LABELS, TRIGGER_LABELS, type ActionType, type TriggerEvent } from "@/app/app/webhooks/_components/labels";
 
-import { VISUAL_DAS_CONDICOES, VISUAL_DO_GATILHO, visualDaAcao } from "./visual";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual } from "./visual";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —
  * `etapa` ("Quando", "Se", "Então · Ação 2") e `eventoDaRegra`, que a caixa de …
  */
-export type DadosNaTela = DadosDaCaixa & ExtrasDaTela;
-export type NoDaAutomacao = Node<DadosNaTela, TipoDeCaixa>;
+export type DisplayData = BoxData & ScreenExtras;
+export type AutomationNode = Node<DisplayData, BoxKind>;
 
 const cfg = (c: Record<string, unknown>, k: string) => (typeof c[k] === "string" ? (c[k] as string) : "");
 
@@ -49,12 +49,12 @@ function DescricaoDoMover({ config }: { config: Record<string, unknown> }) {
 
 // Exportada para o teste do modo novo (#3804): a frase da caixa é o que o
 // operador lê no editor, e é barato provar que ela não volta a "Escolha o atendente".
-export function DescricaoDoAtendente({ config }: { config: Record<string, unknown> }) {
+export function AttendantDescription({ config }: { config: Record<string, unknown> }) {
   const t = useT();
   const { data: membros } = useAssignableMembers(true);
   const nomeDe = (userId: unknown) => {
     const membro = membros?.find((m) => m.user_id === userId);
-    return membro ? rotuloDoMembro(membro, t) : null;
+    return membro ? memberLabel(membro, t) : null;
   };
   // #2041 — no rodízio, a caixa mostra a fila na ordem em vez de uma pessoa só.
   if (config.modo === "rodizio") {
@@ -111,7 +111,7 @@ function DescricaoDoPlano({ config }: { config: Record<string, unknown> }) {
   const { data } = useQuery({
     queryKey: ["settings", "task-plans"],
     queryFn: async () =>
-      (await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>("/api/v1/settings/task-plans")).data,
+      (await apiClient.get<{ data: { planos: TaskPlan[] } }>("/api/v1/settings/task-plans")).data,
   });
   const plano = data?.planos.find((p) => p.id === config.plano_id);
   return <>{plano ? plano.nome : t("Choose the task plan")}</>;
@@ -123,7 +123,7 @@ function DescricaoDaDataDoAtendimento({ config }: { config: Record<string, unkno
   const { data: funis } = usePipelines();
   const funil = funis?.data?.find((p) => p.id === config.pipeline_id);
   const campo = funil
-    ? camposDoFunil(funil.settings ?? null).find((c) => c.key === cfg(config, "campo"))
+    ? pipelineFields(funil.settings ?? null).find((c) => c.key === cfg(config, "campo"))
     : undefined;
   if (!funil) return <>{t("Choose the pipeline and the date field")}</>;
   if (!campo) return <>{t("Choose the date field")}</>;
@@ -142,14 +142,14 @@ function DescricaoDoSetor({ config }: { config: Record<string, unknown> }) {
 }
 
 /** A configuração automática também fica legível na caixa da ação salva. */
-export function DescricaoDasEtiquetas({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
+export function TagDescription({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
   const t = useT();
   const tags = Array.isArray(config.tags) ? (config.tags as unknown[]).map(String) : [];
   const campos = tipo === "add_tag" && Array.isArray(config.google_ads_fields)
-    ? CAMPOS_DE_ETIQUETA_GOOGLE_ADS.filter((campo) => (config.google_ads_fields as unknown[]).includes(campo))
+    ? GOOGLE_ADS_LABEL_FIELDS.filter((campo) => (config.google_ads_fields as unknown[]).includes(campo))
     : [];
   const partes = [...tags];
-  if (campos.length) partes.push(`Google Ads: ${campos.map((campo) => t(ROTULOS_DE_ETIQUETA_GOOGLE_ADS[campo])).join(", ")}`);
+  if (campos.length) partes.push(`Google Ads: ${campos.map((campo) => t(GOOGLE_ADS_LABEL_FIELD_NAMES[campo])).join(", ")}`);
   return <>{partes.length ? partes.join(", ") : t("Write at least one tag")}</>;
 }
 
@@ -159,7 +159,7 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
     case "create_or_move_lead":
       return <DescricaoDoMover config={config} />;
     case "assign_owner":
-      return <DescricaoDoAtendente config={config} />;
+      return <AttendantDescription config={config} />;
     case "send_ai_message":
       return <DescricaoDaMensagemPelaIa config={config} />;
     case "start_message_flow":
@@ -180,7 +180,7 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
       return <>{t("Team WhatsApp")}</>;
     case "add_tag":
     case "remove_tag":
-      return <DescricaoDasEtiquetas tipo={tipo} config={config} />;
+      return <TagDescription tipo={tipo} config={config} />;
     case "call_webhook":
       return <>{cfg(config, "url").trim() || t("Enter the address")}</>;
     case "create_task": {
@@ -198,7 +198,7 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
   return <>{tipo}</>;
 }
 
-function DescricaoDoGatilho({ dados }: { dados: Extract<DadosDaCaixa, { kind: "gatilho" }> }) {
+function DescricaoDoGatilho({ dados }: { dados: Extract<BoxData, { kind: "gatilho" }> }) {
   const t = useT();
   const { data: fontes } = useWebhookSources();
   const { data: funis } = usePipelines();
@@ -211,7 +211,7 @@ function DescricaoDoGatilho({ dados }: { dados: Extract<DadosDaCaixa, { kind: "g
     detalhe = dados.tela.fonte ? (fonte ? fonte.name : t("Source removed")) : t("Any source");
   } else if (evento === GATILHO_DE_DATA_DO_FUNIL) {
     const funil = funis?.data?.find((p) => p.id === dados.tela.data.pipeline_id);
-    const campo = funil ? camposDoFunil(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
+    const campo = funil ? pipelineFields(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
     detalhe = campo ? `${campo.label} · N = ${dados.tela.data.dias}` : t("Choose the pipeline and the date field");
   } else if (evento === GATILHO_SILENCIO || evento === GATILHO_ETAPA_PARADA) {
     detalhe = `N = ${dados.tela.tempo.dias}`;
@@ -219,21 +219,21 @@ function DescricaoDoGatilho({ dados }: { dados: Extract<DadosDaCaixa, { kind: "g
   return <>{detalhe ? `${rotulo} · ${detalhe}` : rotulo}</>;
 }
 
-function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa, { kind: "condicoes" }>; evento: string }) {
+function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<BoxData, { kind: "condicoes" }>; evento: string }) {
   const t = useT();
   const { data: funis } = usePipelines();
   const padrao = funis?.data?.find((p) => p.is_default) ?? funis?.data?.[0] ?? null;
   const { data: quadro } = usePipelineStages(padrao?.id ?? null);
   // `is_empty`/`is_not_empty` não pedem valor: contá-los por `value.trim()`
   // dizia "nenhuma condição completa" para uma caixa que TEM condição — e a …
-  const completas = dados.linhas.filter((l) => l.field.trim() && (OPERADORES_SEM_VALOR.has(l.op) || l.value.trim()));
+  const completas = dados.linhas.filter((l) => l.field.trim() && (VALUELESS_OPERATORS.has(l.op) || l.value.trim()));
   // O grupo do topo não é desenhável: a caixa diz o que é, em vez de mentir.
   if (dados.grupoPreservado) return <>{t("Group of conditions that this canvas does not edit")}</>;
   if (completas.length === 0) return <>{t("No complete condition: runs on every event")}</>;
   // As condições do contato (#3814) valem em qualquer gatilho:
   const campos: CuratedField[] = [
     ...(CURATED_FIELDS[evento as TriggerEvent] ?? []),
-    ...CONDICOES_DO_CONTATO,
+    ...CONTACT_CONDITIONS,
   ];
   const primeira = completas[0]!;
   const campo = campos.find((c) => c.value === primeira.field);
@@ -242,14 +242,14 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
     campo?.kind === "stage"
       ? (quadro?.data?.stages.find((s) => s.id === primeira.value)?.name ?? primeira.value)
       : campo?.kind === "sim_nao"
-        ? valorDaCondicaoNaTela(primeira.value, t)
+        ? displayedConditionValue(primeira.value, t)
         : primeira.op === "campo_alterado"
-          ? t(rotuloDoCampoAlterado(primeira.value))
+          ? t(changedFieldLabel(primeira.value))
           : primeira.value;
   // `esta vazio`/`esta preenchido` não pedem valor: a frase termina no operador,
   // sem o trecho do valor — montá-lo dizia « Nome do lead está vazio “” » (#2727).
   const alvo = `${campo ? t(campo.label) : primeira.field} ${op}`;
-  const frase = OPERADORES_SEM_VALOR.has(primeira.op) ? alvo : `${alvo} “${valor}”`;
+  const frase = VALUELESS_OPERATORS.has(primeira.op) ? alvo : `${alvo} “${valor}”`;
   return <>{completas.length > 1 ? `${frase} (+${completas.length - 1})` : frase}</>;
 }
 
@@ -259,12 +259,12 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
  * O cartão de uma caixa do designer: o MESMO desenho do cartão do construtor de
  * follow-up (`NodeCard`), com a etapa da fila em cima do título.
  */
-export function CaixaDaAutomacao({ id, data, selected }: NodeProps<NoDaAutomacao>) {
+export function AutomationBox({ id, data, selected }: NodeProps<AutomationNode>) {
   const t = useT();
   const problemas = data.problemas ?? [];
   const temProblema = problemas.length > 0;
   const visual =
-    data.kind === "gatilho" ? VISUAL_DO_GATILHO : data.kind === "condicoes" ? VISUAL_DAS_CONDICOES : visualDaAcao(data.acao.type);
+    data.kind === "gatilho" ? TRIGGER_VISUAL : data.kind === "condicoes" ? CONDITIONS_VISUAL : actionVisual(data.acao.type);
   const Icone = visual.icon;
   const titulo =
     data.kind === "gatilho"

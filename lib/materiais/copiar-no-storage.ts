@@ -1,20 +1,20 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 
-import { BUCKET_DA_CONVERSA, BUCKET_DOS_MATERIAIS } from './materiais';
+import { CONVERSATION_BUCKET, MATERIALS_BUCKET } from './materiais';
 
 
-export type CopiarMaterial = (source: string, destination: string) => Promise<boolean>;
+export type CopyMaterial = (source: string, destination: string) => Promise<boolean>;
 
 interface Log {
   warn(msg: string, fields?: Record<string, unknown>): void;
 }
 
-export function copiarMaterialNoStorage(log: Log): CopiarMaterial {
+export function copyMaterialInStorage(log: Log): CopyMaterial {
   return async (source, destination) => {
     const { error } = await createAdminClient()
-      .storage.from(BUCKET_DOS_MATERIAIS)
-      .copy(source, destination, { destinationBucket: BUCKET_DA_CONVERSA });
+      .storage.from(MATERIALS_BUCKET)
+      .copy(source, destination, { destinationBucket: CONVERSATION_BUCKET });
     if (!error) return true;
 
     if (/already exists/i.test(error.message) || (error as { statusCode?: string }).statusCode === '409') {

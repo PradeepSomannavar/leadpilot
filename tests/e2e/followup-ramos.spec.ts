@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-import { zoomAte } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/canvas-do-fluxo";
 
 const CREDS_PATH = ".e2e-creds.json";
 const ARTIFACTS_DIR = "evidence/followup-vivo";
@@ -116,7 +116,7 @@ test.describe("condition with several rules — one marble per rule", () => {
       throw new Error("ids de nó ausentes");
     }
 
-    await zoomAte(page, 0.85);
+    await zoomTo(page, 0.85);
     await page.waitForTimeout(300);
 
     const canvas = await page.getByTestId("flow-canvas").boundingBox();

@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { janelaDoDiaNoFuso, listaAgendamentos } from "./consulta";
+import { dayWindowInTimeZone, listAppointments } from "./consulta";
 
 const LIVE_STATUSES = new Set(["pending", "confirmed"]);
 
-export interface ReservaDoPainel {
+export interface DashboardBooking {
   id: string;
   inicio: string;
   fim: string;
@@ -15,7 +15,7 @@ export interface ReservaDoPainel {
   pessoas: number;
 }
 
-export interface LinhaDoPainelDoDia {
+export interface DailyDashboardRow {
   turmaId: string;
   turma: string | null;
   inicio: string;
@@ -27,7 +27,7 @@ export interface LinhaDoPainelDoDia {
   percentual: number | null;
 }
 
-export interface TotaisDoPainelDoDia {
+export interface DailyDashboardTotals {
   turmas: number;
   reservas: number;
   pessoasEsperadas: number;
@@ -36,11 +36,11 @@ export interface TotaisDoPainelDoDia {
   percentual: number | null;
 }
 
-export interface PainelDoDia {
+export interface DailyDashboard {
   dia: string;
   fuso: string;
-  linhas: LinhaDoPainelDoDia[];
-  totais: TotaisDoPainelDoDia;
+  linhas: DailyDashboardRow[];
+  totais: DailyDashboardTotals;
   vazio: boolean;
   truncado: boolean;
 }
@@ -50,19 +50,19 @@ function percentageOf(confirmed: number, reservations: number): number | null {
   return Math.round((confirmed * 100) / reservations);
 }
 
-export function resumirPainelDoDia(
+export function summarizeDailyDashboard(
   day: string,
   timezone: string,
-  reservations: readonly ReservaDoPainel[],
-): PainelDoDia {
-  const window = janelaDoDiaNoFuso(day, timezone) ?? {
+  reservations: readonly DashboardBooking[],
+): DailyDashboard {
+  const window = dayWindowInTimeZone(day, timezone) ?? {
     de: `${day}T00:00:00.000Z`,
     ate: `${day}T23:59:59.999Z`,
   };
   const from = Date.parse(window.de);
   const until = Date.parse(window.ate);
 
-  const byClass = new Map<string, LinhaDoPainelDoDia>();
+  const byClass = new Map<string, DailyDashboardRow>();
 
   for (const reservation of reservations) {
     if (!reservation.turmaId) continue;
@@ -96,7 +96,7 @@ export function resumirPainelDoDia(
     .map((row) => ({ ...row, percentual: percentageOf(row.confirmadas, row.reservas) }))
     .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio) || a.turmaId.localeCompare(b.turmaId));
 
-  const totals = rows.reduce<TotaisDoPainelDoDia>(
+  const totals = rows.reduce<DailyDashboardTotals>(
     (acc, row) => ({
       turmas: acc.turmas + 1,
       reservas: acc.reservas + row.reservas,
@@ -118,23 +118,23 @@ export function resumirPainelDoDia(
   };
 }
 
-export async function lerPainelDoDia(
+export async function readDailyDashboard(
   supabase: SupabaseClient,
   organizationId: string,
   day: string,
   timezone: string,
-): Promise<PainelDoDia> {
-  const window = janelaDoDiaNoFuso(day, timezone);
-  if (!window) return resumirPainelDoDia(day, timezone, []);
+): Promise<DailyDashboard> {
+  const window = dayWindowInTimeZone(day, timezone);
+  if (!window) return summarizeDailyDashboard(day, timezone, []);
 
-  const result = await listaAgendamentos(supabase, organizationId, {
+  const result = await listAppointments(supabase, organizationId, {
     de: window.de,
     ate: window.ate,
     limite: 500,
   });
   if (!result.ok) throw new Error(result.motivoParaOperador);
 
-  const reservations: ReservaDoPainel[] = [];
+  const reservations: DashboardBooking[] = [];
   for (const appointment of result.agendamentos) {
     if (!appointment.servico) continue;
     reservations.push({
@@ -149,5 +149,5 @@ export async function lerPainelDoDia(
     });
   }
 
-  return { ...resumirPainelDoDia(day, timezone, reservations), truncado: Boolean(result.proximo) };
+  return { ...summarizeDailyDashboard(day, timezone, reservations), truncado: Boolean(result.proximo) };
 }

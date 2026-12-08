@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { ligarPeloTelefone } from "@/hooks/leads/useParticipantesDoNegocio";
+import { callByPhone } from "@/hooks/leads/useParticipantesDoNegocio";
 import { ApiError } from "@/lib/api/types";
 import type { apiClient } from "@/lib/api/client";
 
@@ -19,7 +19,7 @@ describe("ligarPeloTelefone", () => {
   it("⭐ new number: create the contact with the number entered and connect it with the paper", async () => {
     const { post, chamadas: calls } = api(async () => ({ data: { contact: { id: "c-novo" } } }));
 
-    const r = await ligarPeloTelefone(
+    const r = await callByPhone(
       LEAD,
       { telefone: "(11) 98765-4321", nome: "Ana Compras", papel: "Comprador" },
       { post },
@@ -38,7 +38,7 @@ describe("ligarPeloTelefone", () => {
       throw new ApiError(409, "contact_exists", { contact_id: "c-existente" }, "req-1");
     });
 
-    const r = await ligarPeloTelefone(LEAD, { telefone: "1133224455" }, { post });
+    const r = await callByPhone(LEAD, { telefone: "1133224455" }, { post });
 
     expect(r).toEqual({ contact_id: "c-existente", jaExistia: true });
     expect(calls.mock.calls[1]).toEqual([
@@ -49,7 +49,7 @@ describe("ligarPeloTelefone", () => {
 
   it("without a name, the registration only receives the number (not an empty name)", async () => {
     const { post, chamadas: calls } = api(async () => ({ data: { contact: { id: "c-novo" } } }));
-    await ligarPeloTelefone(LEAD, { telefone: "11987654321", nome: null }, { post });
+    await callByPhone(LEAD, { telefone: "11987654321", nome: null }, { post });
     expect(calls.mock.calls[0]).toEqual(["/api/v1/contacts", { phone_number: "11987654321" }]);
   });
 
@@ -59,7 +59,7 @@ describe("ligarPeloTelefone", () => {
       throw error;
     });
 
-    await expect(ligarPeloTelefone(LEAD, { telefone: "123" }, { post })).rejects.toBe(error);
+    await expect(callByPhone(LEAD, { telefone: "123" }, { post })).rejects.toBe(error);
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
@@ -69,7 +69,7 @@ describe("ligarPeloTelefone", () => {
       throw error;
     });
 
-    await expect(ligarPeloTelefone(LEAD, { telefone: "11987654321" }, { post })).rejects.toBe(error);
+    await expect(callByPhone(LEAD, { telefone: "11987654321" }, { post })).rejects.toBe(error);
     expect(calls).toHaveBeenCalledTimes(1);
   });
 });

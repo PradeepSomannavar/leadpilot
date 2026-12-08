@@ -4,10 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 
-export type EstadoDaChaveDeCasos = "ligada" | "desligada" | "indefinida";
+export type CaseSwitchState = "ligada" | "desligada" | "indefinida";
 
-export interface LiberacaoDeCasos {
-  estado: EstadoDaChaveDeCasos;
+export interface CaseAvailability {
+  estado: CaseSwitchState;
 
   rascunhoLigado: boolean;
 
@@ -16,7 +16,7 @@ export interface LiberacaoDeCasos {
   agentes: number;
 }
 
-export const LIBERACAO_INDEFINIDA: LiberacaoDeCasos = {
+export const UNKNOWN_CASE_AVAILABILITY: CaseAvailability = {
   estado: "indefinida",
   rascunhoLigado: false,
   agenteUnicoId: null,
@@ -36,10 +36,10 @@ interface VersionRow {
 }
 
 
-export async function lerLiberacaoDeCasos(
+export async function readCaseAvailability(
   client: SupabaseClient,
   organizationId: string,
-): Promise<LiberacaoDeCasos> {
+): Promise<CaseAvailability> {
   const { data: agents, error: agentsError } = await client
     .from("ai_agents")
     .select("id, published_version_id")
@@ -50,7 +50,7 @@ export async function lerLiberacaoDeCasos(
       organization_id: organizationId,
       detail: agentsError.message.slice(0, 200),
     });
-    return LIBERACAO_INDEFINIDA;
+    return UNKNOWN_CASE_AVAILABILITY;
   }
   const liveItems = (agents ?? []) as AgentRow[];
 
@@ -64,7 +64,7 @@ export async function lerLiberacaoDeCasos(
       organization_id: organizationId,
       detail: versionsError.message.slice(0, 200),
     });
-    return LIBERACAO_INDEFINIDA;
+    return UNKNOWN_CASE_AVAILABILITY;
   }
   const all = (versions ?? []) as VersionRow[];
   const byId = new Map(all.map((v) => [v.id, v]));
@@ -92,10 +92,10 @@ export async function lerLiberacaoDeCasos(
   };
 }
 
-export type MotivoDoVazioDeCasos = "sem_agente" | "chave_desligada" | "falta_publicar";
+export type EmptyCasesReason = "sem_agente" | "chave_desligada" | "falta_publicar";
 
-export interface AvisoDeVazioDeCasos {
-  motivo: MotivoDoVazioDeCasos;
+export interface EmptyCasesNotice {
+  motivo: EmptyCasesReason;
 
   href: string | null;
   alvo: "agente" | "lista";
@@ -103,7 +103,7 @@ export interface AvisoDeVazioDeCasos {
   podeEditar: boolean;
 }
 
-export interface PermissoesDoLeitor {
+export interface ReaderPermissions {
 
   podeVerAgente: boolean;
 
@@ -111,10 +111,10 @@ export interface PermissoesDoLeitor {
 }
 
 
-export function avisoDeVazioDeCasos(
-  release: LiberacaoDeCasos,
-  permissions: PermissoesDoLeitor,
-): AvisoDeVazioDeCasos | null {
+export function emptyCasesNotice(
+  release: CaseAvailability,
+  permissions: ReaderPermissions,
+): EmptyCasesNotice | null {
   if (release.estado !== "desligada") return null;
 
   const target: "agente" | "lista" = release.agenteUnicoId !== null ? "agente" : "lista";
@@ -126,7 +126,7 @@ export function avisoDeVazioDeCasos(
       : "/app/ai/agents"
     : null;
 
-  const reason: MotivoDoVazioDeCasos =
+  const reason: EmptyCasesReason =
     release.agentes === 0 ? "sem_agente" : release.rascunhoLigado ? "falta_publicar" : "chave_desligada";
 
   return { motivo: reason, href, alvo: target, podeEditar: permissions.podeEditar };

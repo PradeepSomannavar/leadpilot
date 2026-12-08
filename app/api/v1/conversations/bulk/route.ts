@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { bulkConversationActionSchema, validateRequest } from "@/lib/schemas";
 import type { BulkConversationActionInput } from "@/lib/schemas";
 
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
  * How many conversations one call accepts. Issue #2484 asks for a "per-call
  * ceiling (e.g. 100)";
  */
-export const TETO_DO_LOTE = 100;
+export const BATCH_CAP = 100;
 
 /** One report row: what happened to ONE id. */
 interface ItemResult {
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // exists so a `viewer` gets one refusal instead of N refused items:
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let input: BulkConversationActionInput;
   try {
@@ -131,10 +131,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw error;
   }
 
-  if (input.ids.length > TETO_DO_LOTE) {
+  if (input.ids.length > BATCH_CAP) {
     return fail(
       "bulk_too_large",
-      `${t("Maximum")} ${TETO_DO_LOTE} ${t("conversas por chamada.")}`,
+      `${t("Maximum")} ${BATCH_CAP} ${t("conversas por chamada.")}`,
       422,
       { requestId },
     );
@@ -169,7 +169,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   return ok(
     {
       acao: input.action,
-      teto: TETO_DO_LOTE,
+      teto: BATCH_CAP,
       total: results.length,
       feitos: completed,
       recusados: results.length - completed,

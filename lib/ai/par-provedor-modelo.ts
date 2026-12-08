@@ -1,13 +1,13 @@
 
 import { logger } from "@/lib/logger";
-import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "./pontos/provedores";
+import { PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "./pontos/provedores";
 
 
 const ADDRESS_VENDOR: Readonly<Record<string, string>> = {
-  [PROVEDOR_POR_ASSINATURA]: "openai",
+  [SUBSCRIPTION_PROVIDER]: "openai",
 };
 
-export type ResultadoDoPar =
+export type PairResult =
   | { valido: true }
   | { valido: false; motivo: string };
 
@@ -16,7 +16,7 @@ const AGGREGATORS: ReadonlySet<string> = new Set(["openrouter", "requesty", "cus
 
 
 const DIRECT_PROVIDERS: ReadonlySet<string> = new Set(
-  IDS_DE_PROVEDOR.filter((id) => !AGGREGATORS.has(id)),
+  PROVIDER_IDS.filter((id) => !AGGREGATORS.has(id)),
 );
 
 
@@ -29,7 +29,7 @@ const FAMILIES: ReadonlyArray<{ re: RegExp; provedor: string }> = [
 ];
 
 
-export function provedorNaturalDoModelo(modelId: string): string | null {
+export function nativeModelProvider(modelId: string): string | null {
   const id = String(modelId ?? "").trim();
   if (id === "") return null;
   const name = partAfterRoute(id);
@@ -55,7 +55,7 @@ function familyProvider(name: string): string | null {
 }
 
 
-export function validarParProvedorModelo(provider: unknown, modelId: unknown): ResultadoDoPar {
+export function validateProviderModelPair(provider: unknown, modelId: unknown): PairResult {
   const rawAddress = String(provider ?? "").trim().toLowerCase();
   const providerLocal = ADDRESS_VENDOR[rawAddress] ?? rawAddress;
   const model = String(modelId ?? "").trim();
@@ -102,37 +102,37 @@ function wrongPair(model: string, modelProvider: string, callProvider: string): 
 
 
 
-export const PROVEDOR_DE_COMPATIBILIDADE = "anthropic";
+export const COMPATIBILITY_PROVIDER = "anthropic";
 
 
-export const MODELOS_DE_COMPATIBILIDADE: Readonly<Record<string, string>> = {
+export const COMPATIBILITY_MODELS: Readonly<Record<string, string>> = {
   anthropic: "claude-sonnet-5",
 };
 
 
-export type OrigemDoParEfetivo =
+export type EffectivePairSource =
   | "informado"
   | "padrao_da_organizacao"
   | "compatibilidade_do_provedor"
   | "catalogo_do_provedor";
 
 
-export interface LlmDaOrganizacao {
+export interface OrganizationLlm {
   provider?: unknown;
   default_model?: unknown;
 }
 
-export interface PedidoDoParEfetivo {
+export interface EffectivePairRequest {
 
   modeloInformado?: string | null | undefined;
 
-  llmDaOrganizacao?: LlmDaOrganizacao | null | undefined;
+  llmDaOrganizacao?: OrganizationLlm | null | undefined;
 
   lerModeloDoCatalogo?: ((provider: string) => Promise<string | null>) | undefined;
 }
 
-export type ResultadoDoParEfetivo =
-  | { ok: true; provider: string; model: string; origem: OrigemDoParEfetivo }
+export type EffectivePairResult =
+  | { ok: true; provider: string; model: string; origem: EffectivePairSource }
   | { ok: false; provider: string; model: string; motivo: string };
 
 
@@ -159,20 +159,20 @@ function defaultPair(provider: string, recorded: string): { provider: string; mo
 }
 
 
-export async function resolverParEfetivo(
-  request: PedidoDoParEfetivo,
-): Promise<ResultadoDoParEfetivo> {
+export async function resolveEffectivePair(
+  request: EffectivePairRequest,
+): Promise<EffectivePairResult> {
   const reported = String(request.modeloInformado ?? "").trim();
   const fromOrganization = String(request.llmDaOrganizacao?.provider ?? "")
     .trim()
     .toLowerCase();
   const recorded = String(request.llmDaOrganizacao?.default_model ?? "").trim();
-  const addressProvider = fromOrganization === "" ? PROVEDOR_DE_COMPATIBILIDADE : fromOrganization;
+  const addressProvider = fromOrganization === "" ? COMPATIBILITY_PROVIDER : fromOrganization;
 
 
   if (reported !== "") {
     const pair = idPair(reported, addressProvider);
-    const review = validarParProvedorModelo(pair.provider, pair.model);
+    const review = validateProviderModelPair(pair.provider, pair.model);
     if (!review.valido) {
       return { ok: false, provider: pair.provider, model: pair.model, motivo: review.motivo };
     }
@@ -182,16 +182,16 @@ export async function resolverParEfetivo(
 
   if (recorded !== "") {
     const pair = defaultPair(addressProvider, recorded);
-    if (validarParProvedorModelo(pair.provider, pair.model).valido) {
+    if (validateProviderModelPair(pair.provider, pair.model).valido) {
       return { ok: true, provider: pair.provider, model: pair.model, origem: "padrao_da_organizacao" };
     }
   }
 
 
-  const compatibility = MODELOS_DE_COMPATIBILIDADE[addressProvider];
+  const compatibility = COMPATIBILITY_MODELS[addressProvider];
   if (
     compatibility !== undefined &&
-    validarParProvedorModelo(addressProvider, compatibility).valido
+    validateProviderModelPair(addressProvider, compatibility).valido
   ) {
     return {
       ok: true,
@@ -205,7 +205,7 @@ export async function resolverParEfetivo(
   const fromCatalog = (await request.lerModeloDoCatalogo?.(addressProvider)) ?? "";
   if (String(fromCatalog).trim() !== "") {
     const pair = defaultPair(addressProvider, String(fromCatalog).trim());
-    if (validarParProvedorModelo(pair.provider, pair.model).valido) {
+    if (validateProviderModelPair(pair.provider, pair.model).valido) {
       return { ok: true, provider: pair.provider, model: pair.model, origem: "catalogo_do_provedor" };
     }
   }
@@ -220,7 +220,7 @@ export async function resolverParEfetivo(
 }
 
 
-export class ParProvedorModeloInvalidoError extends Error {
+export class InvalidProviderModelPairError extends Error {
   readonly code = "par_provedor_modelo_invalido";
   override readonly name = "ParProvedorModeloInvalidoError";
   constructor(
@@ -240,7 +240,7 @@ interface Logger {
   warn(msg: string, fields?: Record<string, unknown>): void;
 }
 
-export interface RegistroDaResolucao {
+export interface ResolutionRecord {
   organization_id?: string | undefined;
 
   purpose: string;
@@ -253,7 +253,7 @@ export interface RegistroDaResolucao {
 }
 
 
-export function logarResolucaoDeModelo(log: Logger, record: RegistroDaResolucao): void {
+export function logModelResolution(log: Logger, record: ResolutionRecord): void {
   const fields: Record<string, unknown> = {
     purpose: record.purpose,
     provider: record.provider,
@@ -267,4 +267,4 @@ export function logarResolucaoDeModelo(log: Logger, record: RegistroDaResolucao)
 }
 
 
-export const logadorPadrao: Logger = logger;
+export const defaultLogger: Logger = logger;

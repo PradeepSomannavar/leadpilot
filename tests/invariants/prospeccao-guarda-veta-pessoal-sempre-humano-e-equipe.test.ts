@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { assertProspectingDelivery, vetoDoContatoAntesDaVaga } from "@/lib/prospecting/guard";
+import { assertProspectingDelivery, contactVetoBeforeSlot } from "@/lib/prospecting/guard";
 import { ProspectingError } from "@/lib/prospecting/provider";
 
 const pool = new pg.Pool({
@@ -156,7 +156,7 @@ describe("the reading BEFORE the vacancy reads the same marks as the baseline be
       [ctx.candidateId],
     );
     expect(
-      await vetoDoContatoAntesDaVaga(customerAboutPostgres(), ctx.organizationId, rows[0]!.contact_id),
+      await contactVetoBeforeSlot(customerAboutPostgres(), ctx.organizationId, rows[0]!.contact_id),
     ).toBe(motivo);
   });
 });

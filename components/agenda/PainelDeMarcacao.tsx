@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 
@@ -10,17 +10,17 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN, duracaoEscolhidaValida } from "@/lib/agenda/duracao-escolhida";
-import { dataDeParede, instanteDe } from "@/lib/agenda/fuso";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN, isSelectedDurationValid } from "@/lib/agenda/duracao-escolhida";
+import { wallDate, instantFor } from "@/lib/agenda/fuso";
 import { ApiError } from "@/lib/api/types";
 import { CaretLeft, CaretRight, CheckCircle, Clock, MapPin, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-import { AvatarDaPessoa } from "./AvatarDaPessoa";
-import type { HorarioLivre, Pessoa } from "./tipos";
+import { PersonAvatar } from "./AvatarDaPessoa";
+import type { AvailableSlot, Person } from "./tipos";
 
 /** O painel de marcar — os três tempos. */
-export type TempoDaMarcacao = "escolhendo-dia" | "escolhendo-horario" | "confirmando" | "marcado";
+export type BookingTime = "escolhendo-dia" | "escolhendo-horario" | "confirmando" | "marcado";
 
 /** O bloco de "não há jornada publicada" — na pessoa certa. */
 function AvisoDeJornadaNaoPublicada({ quemLeEhODono }: { quemLeEhODono: boolean }) {
@@ -42,7 +42,7 @@ function AvisoDeJornadaNaoPublicada({ quemLeEhODono }: { quemLeEhODono: boolean 
   );
 }
 
-export function PainelDeMarcacao({
+export function BookingPanel({
   ancora,
   agora,
   responsavel,
@@ -70,7 +70,7 @@ export function PainelDeMarcacao({
 }: {
   ancora: Date;
   agora: Date;
-  responsavel: Pessoa;
+  responsavel: Person;
   tipo?: string;
   /** Identidade do tipo para a decisão de abertura (o nome não é único). */
   tipoId?: string;
@@ -88,7 +88,7 @@ export function PainelDeMarcacao({
   /** ⚠️ SEM DEFAULT, pela mesma razão do `local` acima — e aqui o custo é maior: */
   fuso?: string;
   /** `yyyy-MM-dd` → horários livres. Dia ausente = sem horário, nasce apagado. */
-  horariosPorDia: Record<string, HorarioLivre[]>;
+  horariosPorDia: Record<string, AvailableSlot[]>;
   /**
    * `false` = a pessoa NUNCA publicou jornada. Não é o mesmo que "não há vaga",
    * e a rota devolve os dois separados de propósito:
@@ -122,7 +122,7 @@ export function PainelDeMarcacao({
    * O horário JÁ ESCOLHIDO — quem abriu o painel clicando num bloco da grade
    * não deve ser obrigado a escolher de novo o que acabou de apontar.
    */
-  horarioInicial?: HorarioLivre;
+  horarioInicial?: AvailableSlot;
   /** O ENCAIXE — "Outro horário", digitado, fora da grade publicada. */
   permiteEncaixe?: boolean;
   /**
@@ -132,15 +132,15 @@ export function PainelDeMarcacao({
   onConfirmar?: (instante: string, duracaoMin: number) => void | Promise<unknown>;
   className?: string;
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   // `horarioInicial` vem do PR #382 (a grade interativa): quem clica num
   // horário na grade chega aqui com ele já escolhido.
   const [dia, setDia] = React.useState<Date | null>(
     horarioInicial ? new Date(horarioInicial.instante) : null,
   );
-  const [horario, setHorario] = React.useState<HorarioLivre | null>(horarioInicial ?? null);
-  const [marcado, setMarcado] = React.useState<HorarioLivre | null>(null);
+  const [horario, setHorario] = React.useState<AvailableSlot | null>(horarioInicial ?? null);
+  const [marcado, setMarcado] = React.useState<AvailableSlot | null>(null);
   const [mes, setMes] = React.useState(() =>
     startOfMonth(horarioInicial ? new Date(horarioInicial.instante) : ancora),
   );
@@ -154,7 +154,7 @@ export function PainelDeMarcacao({
    */
   const [duracaoTexto, setDuracaoTexto] = React.useState(() => String(duracaoMin));
   const duracaoDigitada = Number(duracaoTexto.trim());
-  const duracaoOk = duracaoEscolhidaValida(duracaoDigitada);
+  const duracaoOk = isSelectedDurationValid(duracaoDigitada);
   /** O que foi confirmado — o resumo não pode dizer "30" de um bloco de 90. */
   const [duracaoConfirmada, setDuracaoConfirmada] = React.useState<number | null>(null);
 
@@ -174,7 +174,7 @@ export function PainelDeMarcacao({
     setDuracaoTexto(texto);
     setHorario(null);
     const valor = Number(texto.trim());
-    if (duracaoEscolhidaValida(valor)) onDuracaoMudar?.(valor);
+    if (isSelectedDurationValid(valor)) onDuracaoMudar?.(valor);
   };
   // O que a pessoa DIGITOU sobrevive a "Voltar", à troca de dia e à recusa do
   // servidor: quem ouviu "ocupado" quer corrigir dez minutos, não redigitar.
@@ -200,7 +200,7 @@ export function PainelDeMarcacao({
    */
   /** A data de parede no fuso que o painel EXIBE. */
   const parede = (iso: string): Date =>
-    fuso ? dataDeParede(new Date(iso), fuso) : new Date(iso);
+    fuso ? wallDate(new Date(iso), fuso) : new Date(iso);
 
   const instanteInicial = horarioInicial?.instante;
   React.useEffect(() => {
@@ -212,7 +212,7 @@ export function PainelDeMarcacao({
     setMarcado(null);
   }, [instanteInicial]);
 
-  const tempo: TempoDaMarcacao = marcado
+  const tempo: BookingTime = marcado
     ? "marcado"
     : horario
       ? "confirmando"
@@ -240,7 +240,7 @@ export function PainelDeMarcacao({
    */
   const dadosDoMesEmTela = mesCarregado === undefined || (mesCarregado !== null && isSameMonth(mesCarregado, mes));
   /** Um horário no PASSADO não é agendável — mesmo que ainda esteja na lista. */
-  const agendavel = (h: HorarioLivre): boolean => new Date(h.instante).getTime() > agora.getTime();
+  const agendavel = (h: AvailableSlot): boolean => new Date(h.instante).getTime() > agora.getTime();
   /** Tem horário publicado E ainda agendável — a única fonte de `data-disponivel`. */
   const temHorario = (d: Date): boolean =>
     dadosDoMesEmTela &&
@@ -360,7 +360,7 @@ export function PainelDeMarcacao({
    */
   const usarHoraDoEncaixe = () => {
     if (!dia || !fuso || !partesDaHora) return;
-    const instante = instanteDe(
+    const instante = instantFor(
       {
         ano: dia.getFullYear(),
         mes: dia.getMonth() + 1,
@@ -541,7 +541,7 @@ export function PainelDeMarcacao({
         className="shrink-0 border-b border-border bg-surface-elevated/50 p-4 lg:w-[280px] lg:border-b-0 lg:border-r"
       >
         <div className="flex items-center gap-2">
-          <AvatarDaPessoa pessoa={responsavel} tamanho="sm" />
+          <PersonAvatar pessoa={responsavel} tamanho="sm" />
           <span className="truncate text-sm font-semibold">{responsavel.nome}</span>
         </div>
         <h3 className="mt-3 break-words text-base font-semibold leading-tight">{t("Schedule")} {tipo}</h3>
@@ -583,8 +583,8 @@ export function PainelDeMarcacao({
               data-testid="duracao-do-atendimento"
               type="number"
               inputMode="numeric"
-              min={DURACAO_MINIMA_MIN}
-              max={DURACAO_MAXIMA_MIN}
+              min={MIN_DURATION_MIN}
+              max={MAX_DURATION_MIN}
               step={5}
               value={duracaoTexto}
               onChange={(e) => mudarDuracao(e.target.value)}

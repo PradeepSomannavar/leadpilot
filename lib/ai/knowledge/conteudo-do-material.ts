@@ -1,17 +1,17 @@
 
 
-import { ErroDeExtracao, extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
-import { canonizarTipoDeFonte, type TipoDeFonteId } from "@/lib/ai/rag/tipos-de-fonte";
+import { ExtractionError, extractFileText } from "@/lib/ai/rag/ingest/documento";
+import { canonicalizeSourceType, type SourceTypeId } from "@/lib/ai/rag/tipos-de-fonte";
 import type { createClient } from "@/lib/supabase/server";
 
 /** O cliente com sessão (RLS) — o mesmo tipo que a rota e a página já usam. */
 type ClientWithSession = Awaited<ReturnType<typeof createClient>>;
 
 
-export const TETO = 200;
+export const CONTENT_LIMIT = 200;
 
 
-export type OrigemDoConteudo =
+export type ContentSource =
 
   | "faq"
   /** Texto do arquivo guardado (ou do texto colado, que vira arquivo). */
@@ -19,11 +19,11 @@ export type OrigemDoConteudo =
   /** Trechos já indexados — material automático, ou arquivo que não pôde ser lido. */
   | "indice";
 
-export interface ConteudoLegivel {
+export interface ReadableContent {
   nome: string;
 
-  tipo: TipoDeFonteId;
-  origem: OrigemDoConteudo;
+  tipo: SourceTypeId;
+  origem: ContentSource;
 
   itens: { question: string; answer: string }[] | null;
 
@@ -36,8 +36,8 @@ export interface ConteudoLegivel {
   motivo: string | null;
 }
 
-export type LeituraDoMaterial =
-  | { ok: true; material: ConteudoLegivel }
+export type MaterialRead =
+  | { ok: true; material: ReadableContent }
   /** Não existe nesta organização, ou é de outra. A tela decide 404/não encontrado. */
   | { ok: false; falha: "nao_encontrado" }
   /** O banco falhou: é 500, e não "não existe". */
@@ -47,7 +47,7 @@ export type LeituraDoMaterial =
 const WITHOUT_CONTENT =
   "This material hasn't been prepared yet — there's no stored text for it and nothing has been indexed yet.";
 
-export interface FonteDoMaterial {
+export interface MaterialSource {
   id: string;
   name: string;
   source_type: string | null;
@@ -56,46 +56,46 @@ export interface FonteDoMaterial {
   chunks_count: number | null;
 }
 
-export interface ParDeFaq {
+export interface FaqPair {
   question: string;
   answer: string;
 }
 
 
-export interface LeitorDoAcervo {
+export interface KnowledgeCollectionReader {
   fonte(p: {
     orgId: string;
     sourceId: string;
   }): Promise<
-    { ok: true; fonte: FonteDoMaterial } | { ok: false; falha: "nao_encontrado" | "leitura" }
+    { ok: true; fonte: MaterialSource } | { ok: false; falha: "nao_encontrado" | "leitura" }
   >;
-  paresDeFaq(p: { orgId: string; sourceId: string }): Promise<{ itens: ParDeFaq[]; total: number }>;
+  paresDeFaq(p: { orgId: string; sourceId: string }): Promise<{ itens: FaqPair[]; total: number }>;
   trechos(p: { orgId: string; sourceId: string }, activeVersion: string | null): Promise<string[]>;
 }
 
 
-export interface ConsultaSql {
+export interface SqlQuery {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
 }
 
 
-async function query<T>(db: ConsultaSql, sql: string, params: unknown[]): Promise<T[]> {
+async function query<T>(db: SqlQuery, sql: string, params: unknown[]): Promise<T[]> {
   const { rows } = await db.query(sql, params);
   return rows as T[];
 }
 
 
-export async function lerMaterial(
-  reader: LeitorDoAcervo,
+export async function readMaterial(
+  reader: KnowledgeCollectionReader,
   p: { orgId: string; sourceId: string },
-  options?: { extrair?: typeof extrairTextoDoArquivo },
-): Promise<LeituraDoMaterial> {
+  options?: { extrair?: typeof extractFileText },
+): Promise<MaterialRead> {
   const read = await reader.fonte(p);
   if (!read.ok) return read;
 
   const source = read.fonte;
   const name = source.name;
-  const type = canonizarTipoDeFonte(source.source_type ?? "") ?? "faq";
+  const type = canonicalizeSourceType(source.source_type ?? "") ?? "faq";
   const activeVersion = source.active_kb_version_id;
   const blobPath =
     typeof source.source_metadata?.blob_path === "string" ? source.source_metadata.blob_path : null;
@@ -103,13 +103,13 @@ export async function lerMaterial(
     typeof source.source_metadata?.ext === "string" ? source.source_metadata.ext : undefined;
 
   const close = (partial: {
-    origem: OrigemDoConteudo;
-    itens?: ConteudoLegivel["itens"];
+    origem: ContentSource;
+    itens?: ReadableContent["itens"];
     conteudo?: string | null;
     total: number;
     truncado?: boolean;
     motivo?: string | null;
-  }): LeituraDoMaterial => ({
+  }): MaterialRead => ({
     ok: true,
     material: {
       nome: name,
@@ -142,13 +142,13 @@ export async function lerMaterial(
   let failureReason: string | null = null;
   if (blobPath) {
     try {
-      const extract = options?.extrair ?? extrairTextoDoArquivo;
+      const extract = options?.extrair ?? extractFileText;
       const { texto: text } = await extract(blobPath, ext);
       return close({ origem: "arquivo", conteudo: text, total: 1 });
     } catch (err) {
 
       failureReason =
-        err instanceof ErroDeExtracao
+        err instanceof ExtractionError
           ? err.message
           : "Couldn't read this material's stored file.";
       console.error(
@@ -181,7 +181,7 @@ export async function lerMaterial(
 }
 
 
-export function leitorDeSessao(supabase: ClientWithSession): LeitorDoAcervo {
+export function sessionReader(supabase: ClientWithSession): KnowledgeCollectionReader {
   return {
     async fonte(p) {
       const { data, error } = await supabase
@@ -196,7 +196,7 @@ export function leitorDeSessao(supabase: ClientWithSession): LeitorDoAcervo {
         return { ok: false, falha: "leitura" };
       }
       if (!data) return { ok: false, falha: "nao_encontrado" };
-      return { ok: true, fonte: data as unknown as FonteDoMaterial };
+      return { ok: true, fonte: data as unknown as MaterialSource };
     },
     async paresDeFaq(p) {
       const { data, error, count } = await supabase
@@ -205,13 +205,13 @@ export function leitorDeSessao(supabase: ClientWithSession): LeitorDoAcervo {
         .eq("organization_id", p.orgId)
         .eq("knowledge_source_id", p.sourceId)
         .order("position", { ascending: true })
-        .limit(TETO);
+        .limit(CONTENT_LIMIT);
 
       if (error) {
         console.error("[conhecimento-conteudo] leitura dos pares falhou:", error.message);
         return { itens: [], total: 0 };
       }
-      const items = (data ?? []) as unknown as ParDeFaq[];
+      const items = (data ?? []) as unknown as FaqPair[];
       return { itens: items, total: count ?? items.length };
     },
     async trechos(p, activeVersion) {
@@ -224,7 +224,7 @@ export function leitorDeSessao(supabase: ClientWithSession): LeitorDoAcervo {
         .eq("knowledge_source_id", p.sourceId)
         .eq("kb_version_id", activeVersion)
         .order("position", { ascending: true })
-        .limit(TETO);
+        .limit(CONTENT_LIMIT);
 
       if (error) {
         console.error("[conhecimento-conteudo] leitura dos trechos falhou:", error.message);
@@ -239,11 +239,11 @@ export function leitorDeSessao(supabase: ClientWithSession): LeitorDoAcervo {
  * Adaptador do TURNO: `pg.Pool` (ou qualquer `Queryable`) com admin — o turno
  * não tem sessão. MESMAS perguntas, mesmo escopo de organização.
  */
-export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
+export function poolReader(db: SqlQuery): KnowledgeCollectionReader {
   return {
     async fonte(p) {
       try {
-        const rows = await query<FonteDoMaterial>(
+        const rows = await query<MaterialSource>(
           db,
           `select id, name, source_type, source_metadata, active_kb_version_id, chunks_count
              from ai_knowledge_sources
@@ -264,14 +264,14 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
     },
     async paresDeFaq(p) {
       try {
-        const rows = await query<ParDeFaq>(
+        const rows = await query<FaqPair>(
           db,
           `select question, answer
              from ai_faq_items
             where organization_id = $1 and knowledge_source_id::text = $2
             order by position, id
             limit $3`,
-          [p.orgId, p.sourceId, TETO],
+          [p.orgId, p.sourceId, CONTENT_LIMIT],
         );
         const count = await query<{ total: number | string }>(
           db,
@@ -300,7 +300,7 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
             where organization_id = $1 and knowledge_source_id::text = $2 and kb_version_id = $3
             order by position, id
             limit $4`,
-          [p.orgId, p.sourceId, activeVersion, TETO],
+          [p.orgId, p.sourceId, activeVersion, CONTENT_LIMIT],
         );
         return rows.map((t) => t.content);
       } catch (err) {
@@ -315,9 +315,9 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
 }
 
 
-export async function lerConteudoDoMaterial(
+export async function readMaterialContent(
   supabase: ClientWithSession,
   p: { orgId: string; sourceId: string },
-): Promise<LeituraDoMaterial> {
-  return lerMaterial(leitorDeSessao(supabase), p);
+): Promise<MaterialRead> {
+  return readMaterial(sessionReader(supabase), p);
 }

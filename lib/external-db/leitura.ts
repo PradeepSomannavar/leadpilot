@@ -1,51 +1,51 @@
 
 import type pg from "pg";
 
-import { consultar } from "./conexao";
+import { query } from "./conexao";
 import {
-  LeituraInvalidaError,
-  LIMITE_PADRAO,
-  SINTAXE_POSTGRES,
-  montarConsultaCom,
-  serializarLinha,
-  type ConsultaMontada,
+  InvalidReadError,
+  DEFAULT_LIMIT,
+  POSTGRES_SYNTAX,
+  buildQueryWith,
+  serializeRow,
+  type BuiltQuery,
 } from "./montagem";
-import type { PedidoDeLeitura } from "./types";
+import type { ReadRequest } from "./types";
 
-export { LeituraInvalidaError, LIMITE_PADRAO };
-export type { ConsultaMontada };
+export { InvalidReadError, DEFAULT_LIMIT };
+export type { BuiltQuery };
 
 
-export function quotarIdentificador(nome: string): string {
-  return SINTAXE_POSTGRES.quotar(nome);
+export function quoteIdentifier(nome: string): string {
+  return POSTGRES_SYNTAX.quotar(nome);
 }
 
-export function montarConsulta(
-  pedido: PedidoDeLeitura,
+export function buildQuery(
+  pedido: ReadRequest,
   allowed: ReadonlySet<string>,
   options: { limiteMax?: number } = {},
-): ConsultaMontada {
-  return montarConsultaCom(SINTAXE_POSTGRES, pedido, allowed, options);
+): BuiltQuery {
+  return buildQueryWith(POSTGRES_SYNTAX, pedido, allowed, options);
 }
 
-export interface ResultadoDeLeitura {
+export interface ReadResult {
   colunas: string[];
   linhas: Record<string, unknown>[];
   limite: number;
   offset: number;
 }
 
-export async function lerTabela(
+export async function readTable(
   pool: pg.Pool,
-  pedido: PedidoDeLeitura,
+  pedido: ReadRequest,
   allowedLocal: ReadonlySet<string>,
   optionsLocal: { limiteMax?: number } = {},
-): Promise<ResultadoDeLeitura> {
-  const { text, values, limite: limit, offset } = montarConsulta(pedido, allowedLocal, optionsLocal);
-  const resultado = await consultar<Record<string, unknown>>(pool, text, values);
+): Promise<ReadResult> {
+  const { text, values, limite: limit, offset } = buildQuery(pedido, allowedLocal, optionsLocal);
+  const resultado = await query<Record<string, unknown>>(pool, text, values);
   return {
     colunas: resultado.fields.map((f) => f.name),
-    linhas: resultado.rows.map((l) => serializarLinha(l, "\\x")),
+    linhas: resultado.rows.map((l) => serializeRow(l, "\\x")),
     limite: limit,
     offset,
   };

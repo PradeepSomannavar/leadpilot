@@ -1,8 +1,8 @@
 
-import { PONTO_POR_ID } from "./registro";
+import { POINT_BY_ID } from "./registro";
 
 
-export interface CapacidadeDoModelo {
+export interface ModelCapability {
   model_id: string;
   supports_tools: boolean;
   supports_vision: boolean;
@@ -10,18 +10,18 @@ export interface CapacidadeDoModelo {
   conhecido: boolean;
 }
 
-export type ResultadoDaValidacao =
+export type ValidationResult =
   | { ok: true; avisos: string[] }
   | { ok: false; codigo: string; mensagem: string };
 
 
-export function validarBinding(input: {
+export function validateBinding(input: {
   pontoId: string;
 
   provider: string;
-  modelo: CapacidadeDoModelo;
-}): ResultadoDaValidacao {
-  const point = PONTO_POR_ID.get(input.pontoId);
+  modelo: ModelCapability;
+}): ValidationResult {
+  const point = POINT_BY_ID.get(input.pontoId);
   if (point === undefined) {
     return {
       ok: false,

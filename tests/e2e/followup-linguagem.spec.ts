@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
-import { VALORES_DE_WIRE_NA_TELA_PROIBIDOS } from "../support/enums-do-grafo";
+import { FORBIDDEN_UI_WIRE_VALUES } from "../support/enums-do-grafo";
 
 const DEADLINE_UNDER_LOAD = 60_000;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -55,11 +55,11 @@ test.describe("follow-up builder — the screen does not speak in code (W2-LANGU
     const c = creds();
 
     expect(
-      VALORES_DE_WIRE_NA_TELA_PROIBIDOS.length,
+      FORBIDDEN_UI_WIRE_VALUES.length,
       "a derivação do schema devolveu lista vazia — instrumento quebrado",
     ).toBeGreaterThan(8);
-    expect(VALORES_DE_WIRE_NA_TELA_PROIBIDOS).toContain("lead_stage");
-    expect(VALORES_DE_WIRE_NA_TELA_PROIBIDOS).toContain("eq");
+    expect(FORBIDDEN_UI_WIRE_VALUES).toContain("lead_stage");
+    expect(FORBIDDEN_UI_WIRE_VALUES).toContain("eq");
 
     await login(page, c.users.manager!.email, c.password);
 
@@ -95,7 +95,7 @@ test.describe("follow-up builder — the screen does not speak in code (W2-LANGU
         await expect(panel).toBeVisible({ timeout: DEADLINE_UNDER_LOAD });
 
         const { texto: text, valoresDeCampo: valuesOfField } = await thatPanelShows(panel);
-        for (const value of VALORES_DE_WIRE_NA_TELA_PROIBIDOS) {
+        for (const value of FORBIDDEN_UI_WIRE_VALUES) {
           if (appearsHowWord(text, value)) vazamentos.push(`${type}: mostra o valor de wire "${value}"`);
         }
         for (const written of valuesOfField) {

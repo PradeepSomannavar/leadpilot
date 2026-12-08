@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { camposCpfParaGravar, hashCpf } from "@/lib/contacts/cpf";
+import { cpfFieldsToWrite, hashCpf } from "@/lib/contacts/cpf";
 
 const SUPABASE = join(process.cwd(), "supabase");
 const MIGRATIONS = join(SUPABASE, "migrations");
@@ -92,7 +92,7 @@ describe("migration 0597 creates the RPCs that the code calls (repo triple)", ()
 
 describe("the code writes BOTH fields or NONE (#2522)", () => {
   it("with cipher available returns hash AND ciphertext — both, together", async () => {
-    const fields = await camposCpfParaGravar(
+    const fields = await cpfFieldsToWrite(
       supabaseWith({ data: new Uint8Array([9, 9, 9]), error: null }),
       "529.982.247-25",
     );
@@ -101,7 +101,7 @@ describe("the code writes BOTH fields or NONE (#2522)", () => {
   });
 
   it("no cipher returns `{}` — never cpf_hash alone, which is what CHECK refuses", async () => {
-    const byError = await camposCpfParaGravar(
+    const byError = await cpfFieldsToWrite(
       supabaseWith({ error: { message: "PGRST202 — function not found" } }),
       "529.982.247-25",
     );
@@ -110,19 +110,19 @@ describe("the code writes BOTH fields or NONE (#2522)", () => {
     expect(byError).not.toHaveProperty("cpf_encrypted");
 
 
-    const withoutKey = await camposCpfParaGravar(supabaseWith({ data: null, error: null }), "529.982.247-25");
+    const withoutKey = await cpfFieldsToWrite(supabaseWith({ data: null, error: null }), "529.982.247-25");
     expect(withoutKey).toEqual({});
   });
 
-  it("the THREE call sites go through `camposCpfParaGravar` and none writes hash alone", () => {
+  it("the THREE call sites go through `cpfFieldsToWrite` and none writes hash alone", () => {
     const callWebsites = [
       "app/api/v1/contacts/import/route.ts",
       "app/api/v1/contacts/_handler.ts",
     ];
     for (const path of callWebsites) {
       const source = readFileSync(join(process.cwd(), path), "utf8");
-      expect(source, `${path}: sem chamada a camposCpfParaGravar`).toContain(
-        "camposCpfParaGravar(",
+      expect(source, `${path}: sem chamada a cpfFieldsToWrite`).toContain(
+        "cpfFieldsToWrite(",
       );
       expect(
         source,
@@ -131,6 +131,6 @@ describe("the code writes BOTH fields or NONE (#2522)", () => {
     }
 
     const handler = readFileSync(join(process.cwd(), "app/api/v1/contacts/_handler.ts"), "utf8");
-    expect(handler.match(/camposCpfParaGravar\(/g)).toHaveLength(2);
+    expect(handler.match(/cpfFieldsToWrite\(/g)).toHaveLength(2);
   });
 });

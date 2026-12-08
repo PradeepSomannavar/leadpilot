@@ -3,10 +3,10 @@ import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BasesDoAgente } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
-import type { MaterialDoAcervo } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
+import { AgentKnowledgeBases } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
+import type { CollectionMaterial } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
 
-function material(parcial: Partial<MaterialDoAcervo> & { id: string }): MaterialDoAcervo {
+function material(parcial: Partial<CollectionMaterial> & { id: string }): CollectionMaterial {
   return {
     name: parcial.id,
     source_type: "text",
@@ -24,9 +24,9 @@ const ARCHIVED = material({
 });
 
 
-function Bench({ materiais, iniciais: initials }: { materiais: MaterialDoAcervo[]; iniciais: string[] }) {
+function Bench({ materiais, iniciais: initials }: { materiais: CollectionMaterial[]; iniciais: string[] }) {
   const [value, setValue] = useState(initials);
-  return <BasesDoAgente materiais={materiais} value={value} onChange={setValue} />;
+  return <AgentKnowledgeBases materiais={materiais} value={value} onChange={setValue} />;
 }
 
 describe("archived material marked on the agent", () => {

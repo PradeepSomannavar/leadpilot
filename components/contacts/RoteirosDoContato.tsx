@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { useEscolherNegocioDoRoteiro } from "@/hooks/contacts/useEscolherNegocioDoRoteiro";
-import { useRoteirosDoContato } from "@/hooks/contacts/useRoteirosDoContato";
+import { useChooseScriptDeal } from "@/hooks/contacts/useEscolherNegocioDoRoteiro";
+import { useContactScripts } from "@/hooks/contacts/useRoteirosDoContato";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
-import type { NegocioNaTela } from "@/lib/followup/negocio-do-roteiro";
+import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
+import type { ScreenDeal } from "@/lib/followup/negocio-do-roteiro";
 import { ListChecks } from "@/lib/ui/icons";
 
 interface Props {
@@ -26,11 +26,11 @@ function ChoiceOfDeal({
 }: {
   contactId: string;
   enrollmentId: string;
-  negocio: NegocioNaTela;
+  negocio: ScreenDeal;
 }) {
   const t = useT();
   const [chosen, setChosen] = useState("");
-  const choose = useEscolherNegocioDoRoteiro(contactId);
+  const choose = useChooseScriptDeal(contactId);
 
   if (deal.vinculo !== null) {
     return (
@@ -87,11 +87,11 @@ function ChoiceOfDeal({
   );
 }
 
-export function RoteirosDoContato({ contactId, variante: variantLocal = "ficha" }: Props) {
+export function ContactScripts({ contactId, variante: variantLocal = "ficha" }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
   const enabled = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
-  const { data, isLoading } = useRoteirosDoContato(contactId, enabled);
+  const { data, isLoading } = useContactScripts(contactId, enabled);
 
   if (!enabled) return null;
   if (isLoading) return <Skeleton className="h-16 w-full" />;
@@ -108,7 +108,7 @@ export function RoteirosDoContato({ contactId, variante: variantLocal = "ficha" 
         <section key={script.enrollment_id} className="space-y-2" data-testid={`roteiro-${script.enrollment_id}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">{script.nome}</p>
-            <Badge variant={tomDoStatus(script.status)}>{rotuloDoStatus(script.status, t)}</Badge>
+            <Badge variant={statusTone(script.status)}>{statusLabel(script.status, t)}</Badge>
           </div>
           {script.negocio !== undefined && (
             <ChoiceOfDeal

@@ -9,15 +9,15 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { cifrarSenha } from "@/lib/external-db/credenciais";
-import { validarHostDeBanco } from "@/lib/external-db/guardas";
-import { criarConexaoSchema } from "@/lib/external-db/schemas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { encryptPassword } from "@/lib/external-db/credenciais";
+import { validateDatabaseHost } from "@/lib/external-db/guardas";
+import { createConnectionSchema } from "@/lib/external-db/schemas";
+import { translate } from "@/lib/i18n/dicionario";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { seModuloDesligado } from "../_falha";
+import { ifModuleDisabled } from "../_falha";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ const TABLE_COLUMNS =
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
@@ -57,11 +57,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = criarConexaoSchema.safeParse(rawBody);
+  const parsed = createConnectionSchema.safeParse(rawBody);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const input = parsed.data;
 
-  const target = await validarHostDeBanco(input.host);
+  const target = await validateDatabaseHost(input.host);
   if (!target.ok) {
     const dns = target.motivo === "dns_falhou" || target.motivo === "dns_vazio";
     return fail(
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       port: input.port,
       database_name: input.database_name,
       username: input.username,
-      ...cifrarSenha(input.password),
+      ...encryptPassword(input.password),
       ssl_mode: input.ssl_mode,
       enabled: input.enabled,
       source_mode: "list",

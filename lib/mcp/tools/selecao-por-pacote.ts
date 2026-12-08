@@ -1,14 +1,14 @@
 /** A regra de quais capacidades um pacote liga e desliga. */
-import { entraPorPacote, type ToolBundle, type ToolRisk } from "./pacotes";
+import { isIncludedByPackage, type ToolBundle, type ToolRisk } from "./pacotes";
 
 /**
  * Teto de capacidades por agente. Não é burrice de produto: 60 tools num
  * prompt degradam a escolha do modelo (erra a tool, gasta contexto, alucina …
  */
-export const TETO_TOOLS_POR_AGENTE = 27;
+export const TOOLS_PER_AGENT_CAP = 27;
 
 /** O mínimo que a regra precisa saber de uma capacidade. */
-export interface CapacidadeSelecionavel {
+export interface SelectableCapability {
   name: string;
   risco: ToolRisk;
   pacotes: ReadonlyArray<ToolBundle>;
@@ -19,42 +19,42 @@ export interface CapacidadeSelecionavel {
   marcavel?: boolean;
 }
 
-export type EstadoPacote = "ligado" | "parcial" | "desligado";
+export type PackageState = "ligado" | "parcial" | "desligado";
 
 function ofPackage(
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
-): CapacidadeSelecionavel[] {
+): SelectableCapability[] {
   return catalog.filter((c) => c.pacotes.includes(packageValue) && c.marcavel !== false);
 }
 
 /** As que o toggle do pacote liga sozinho — tudo que não é `critico`. */
-export function capacidadesAutomaticasDoPacote(
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+export function automaticPackageCapabilities(
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
 ): string[] {
   return ofPackage(catalog, packageValue)
-    .filter((c) => entraPorPacote(c.risco))
+    .filter((c) => isIncludedByPackage(c.risco))
     .map((c) => c.name);
 }
 
 /** As que exigem marcação individual do humano — as `critico` do pacote. */
-export function capacidadesCriticasDoPacote(
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+export function criticalPackageCapabilities(
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
 ): string[] {
   return ofPackage(catalog, packageValue)
-    .filter((c) => !entraPorPacote(c.risco))
+    .filter((c) => !isIncludedByPackage(c.risco))
     .map((c) => c.name);
 }
 
 /** "ligado" só quando TODAS as automáticas do pacote estão marcadas. */
-export function estadoDoPacote(
+export function packageState(
   selected: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
-): EstadoPacote {
-  const automatic = capacidadesAutomaticasDoPacote(catalog, packageValue);
+): PackageState {
+  const automatic = automaticPackageCapabilities(catalog, packageValue);
   if (automatic.length === 0) return "desligado";
 
   const booked = automatic.filter((n) => selected.includes(n));
@@ -63,13 +63,13 @@ export function estadoDoPacote(
 }
 
 /** Liga o pacote: acrescenta as automáticas que faltam, preserva o resto. */
-export function ligarPacote(
+export function enablePackage(
   selected: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
 ): string[] {
   const current = new Set(selected);
-  for (const name of capacidadesAutomaticasDoPacote(catalog, packageValue)) {
+  for (const name of automaticPackageCapabilities(catalog, packageValue)) {
     current.add(name);
   }
   // Id que NÃO é do catálogo compilado sobrevive ao pacote. Hoje é a escolha de
@@ -82,16 +82,16 @@ export function ligarPacote(
 }
 
 /** Desliga o pacote — inclusive as `critico` dele. */
-export function desligarPacote(
+export function disablePackage(
   selected: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
   allThePackages: ReadonlyArray<ToolBundle>,
 ): string[] {
   const survive = new Set<string>();
   for (const other of allThePackages) {
     if (other === packageValue) continue;
-    if (estadoDoPacote(selected, catalog, other) !== "ligado") continue;
+    if (packageState(selected, catalog, other) !== "ligado") continue;
     for (const capacity of ofPackage(catalog, other)) survive.add(capacity.name);
   }
 
@@ -100,26 +100,26 @@ export function desligarPacote(
 }
 
 /** Quantas vagas ligar este pacote REALMENTE exige — contando as críticas dele. */
-export function vagasExigidasPeloPacote(
+export function requiredPackageSlots(
   selected: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CapacidadeSelecionavel>,
+  catalog: ReadonlyArray<SelectableCapability>,
   packageValue: ToolBundle,
 ): number {
-  const after = new Set(ligarPacote(selected, catalog, packageValue));
-  for (const name of capacidadesCriticasDoPacote(catalog, packageValue)) after.add(name);
+  const after = new Set(enablePackage(selected, catalog, packageValue));
+  for (const name of criticalPackageCapabilities(catalog, packageValue)) after.add(name);
   return after.size;
 }
 
-export function vagasRestantes(selected: ReadonlyArray<string>): number {
-  return TETO_TOOLS_POR_AGENTE - selected.length;
+export function remainingSlots(selected: ReadonlyArray<string>): number {
+  return TOOLS_PER_AGENT_CAP - selected.length;
 }
 
-export function excedeuTeto(selected: ReadonlyArray<string>): boolean {
-  return selected.length > TETO_TOOLS_POR_AGENTE;
+export function exceedsCap(selected: ReadonlyArray<string>): boolean {
+  return selected.length > TOOLS_PER_AGENT_CAP;
 }
 
 /** O texto que o humano lê embaixo do nome da jornada. */
-export function textoDaContagem(
+export function countText(
   totalOfPackage: number,
   enabled: number,
   t: (text: string) => string = (text) => text,

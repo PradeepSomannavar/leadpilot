@@ -9,14 +9,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type {
-  FunilComDatas,
-  ItemDeDataDoNegocio,
-  JanelaDeDias,
+  PipelineWithDates,
+  DealDateItem,
+  DayWindow,
 } from "@/lib/agenda/datas-dos-negocios";
-import { escolhaPadraoDaCamada, type EscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
+import { defaultLayerChoice, type LayerChoice } from "@/lib/agenda/preferencia-da-camada";
 import { cn } from "@/lib/utils";
 
 /** The calendar's "Deal dates" layer (#3221). */
@@ -30,19 +30,19 @@ type SelectionError = (typeof ERRORS_THAT_CLEAR_SELECTION)[number];
 
 interface Props {
   /** Pipelines with date fields, discovered on the server. Hide the layer if none are available. */
-  funis: FunilComDatas[];
+  funis: PipelineWithDates[];
   /** Date range displayed in the grid, as `YYYY-MM-DD` in the organization's time zone. */
-  janela: JanelaDeDias;
+  janela: DayWindow;
   /**
    * The user's saved selection (#4436), read from their `raw_user_meta_data`
    * on the server and already validated against `funis`, excluding unavailable pipelines.
    */
-  escolhaInicial?: EscolhaDaCamada;
+  escolhaInicial?: LayerChoice;
   /**
    * Persist the entire selection on each change. The calendar passes the
    * action that writes to the user's metadata.
    */
-  aoEscolher?: (openingSelection: EscolhaDaCamada) => void;
+  aoEscolher?: (openingSelection: LayerChoice) => void;
 }
 
 /** Convert `YYYY-MM-DD` to a local calendar `Date` at noon. */
@@ -53,12 +53,12 @@ function localDate(key: string): Date {
   return new Date(year!, month! - 1, day!, 12, 0, 0);
 }
 
-export function CamadaDatasDosNegocios({ funis: pipelines, janela: dateRange, escolhaInicial: initialSelection, aoEscolher: onSelectionChange }: Props) {
+export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaInicial: initialSelection, aoEscolher: onSelectionChange }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
 
   /** Open with the saved selection (#4436) rather than the default. */
-  const openingSelection = initialSelection ?? escolhaPadraoDaCamada();
+  const openingSelection = initialSelection ?? defaultLayerChoice();
   const [enabled, setEnabled] = React.useState(openingSelection.ligada);
   const [selectedPipelineId, setSelectedPipelineId] = React.useState<string | null>(openingSelection.funilId);
   const [selectedField, setSelectedField] = React.useState<string | null>(openingSelection.campo);
@@ -68,7 +68,7 @@ export function CamadaDatasDosNegocios({ funis: pipelines, janela: dateRange, es
   /** Tag each response with the key of the query that produced it. */
   const [response, setResponse] = React.useState<{
     chave: string;
-    itens: ItemDeDataDoNegocio[];
+    itens: DealDateItem[];
     truncado: boolean;
   } | null>(null);
   /** Tag failures too: each failure only applies to the query that produced it. */
@@ -122,7 +122,7 @@ export function CamadaDatasDosNegocios({ funis: pipelines, janela: dateRange, es
     })
       .then(async (result) => {
         const body = (await result.json()) as {
-          data?: { itens: ItemDeDataDoNegocio[]; truncado: boolean };
+          data?: { itens: DealDateItem[]; truncado: boolean };
           error?: { code?: string };
         };
         if (!result.ok || !body.data) {
@@ -177,7 +177,7 @@ export function CamadaDatasDosNegocios({ funis: pipelines, janela: dateRange, es
   const loading = queryKey !== null && items === null && error === null;
 
   const fields = pipeline?.campos ?? [];
-  const itemsByDay = new Map<string, ItemDeDataDoNegocio[]>();
+  const itemsByDay = new Map<string, DealDateItem[]>();
   for (const item of items ?? []) {
     const dayItems = itemsByDay.get(item.dia);
     if (dayItems) dayItems.push(item);

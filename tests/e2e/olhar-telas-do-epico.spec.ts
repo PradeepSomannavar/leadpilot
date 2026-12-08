@@ -1,7 +1,7 @@
 import { test, expect } from "./helpers/test";
 import fs from "node:fs";
 import path from "node:path";
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   expect(fs.existsSync(CREDS_PATH), "rode scripts/seed-e2e-credentials.ts").toBe(true);
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 test.describe("the screens of the epic open to a person", () => {

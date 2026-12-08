@@ -19,10 +19,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
-import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
+import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
-import { EcoDoValor } from "./EcoDoValor";
+import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
+import { ValueEcho } from "./EcoDoValor";
 
 interface FormShape {
   title: string;
@@ -52,7 +52,7 @@ function monthsAsText(months: number | null | undefined): string {
 export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const currencyOfValue = lead.currency ?? org?.currency ?? MOEDA_PADRAO;
+  const currencyOfValue = lead.currency ?? org?.currency ?? DEFAULT_CURRENCY;
   const edit = useEditLead(pipelineId);
 
   const form = useForm<FormShape>({
@@ -84,7 +84,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
     const reais = values.valueReais.trim();
     let valueCents: number | null = null;
     if (reais.length > 0) {
-      valueCents = parseReaisToCents(reais, currencyOfValue);
+      valueCents = parseCurrencyToCents(reais, currencyOfValue);
       if (valueCents === null) {
         form.setError("valueReais", { message: t("Invalid value") });
         return;
@@ -93,7 +93,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
 
     const deletedAMonthlyFee =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
-    const read = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
       deletedAMonthlyFee ? "" : values.recorrenciaMeses,
       currencyOfValue,
@@ -162,14 +162,14 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(currencyOfValue)})</Label>
+              <Label htmlFor="valueReais">{t("Value")} ({currencySymbol(currencyOfValue)})</Label>
               <Input
                 id="valueReais"
                 inputMode="decimal"
                 placeholder="0,00"
                 {...form.register("valueReais")}
               />
-              <EcoDoValor control={form.control} moeda={currencyOfValue} />
+              <ValueEcho control={form.control} moeda={currencyOfValue} />
               {form.formState.errors.valueReais && (
                 <p className="text-xs text-error-fg">
                   {form.formState.errors.valueReais.message}
@@ -189,7 +189,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
-                {t("Recurring value (monthly)")} ({simboloDaMoeda(currencyOfValue)})
+                {t("Recurring value (monthly)")} ({currencySymbol(currencyOfValue)})
               </Label>
               <Input
                 id="valorRecorrenteReais"
@@ -197,7 +197,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
                 placeholder="0,00"
                 {...form.register("valorRecorrenteReais")}
               />
-              <EcoDoValor
+              <ValueEcho
                 control={form.control}
                 moeda={currencyOfValue}
                 campo="valorRecorrenteReais"

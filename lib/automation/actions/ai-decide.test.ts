@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decidirAcao: vi.fn() }));
+vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decideAction: vi.fn() }));
 
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/atendimento/origem-automacao", () => ({ originFromAutomationEvent
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import { getAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
-import { decidirAcao } from "@/lib/agent-engine/agent/decisao-de-acao";
+import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
 import { createAutomationRuleSchema } from "@/lib/schemas/webhooks";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
@@ -26,7 +26,7 @@ import "@/lib/automation/actions/add-tag";
 import "@/lib/automation/actions/ai-decide";
 import "@/lib/automation/actions/create-or-move-lead";
 
-const decide = vi.mocked(decidirAcao);
+const decide = vi.mocked(decideAction);
 const move = vi.mocked(moveLeadHandler);
 
 const ORG = "11111111-1111-4111-8111-111111111111";

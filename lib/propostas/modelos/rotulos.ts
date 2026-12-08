@@ -1,5 +1,5 @@
 
-export const ROTULO_DO_MODELO: Record<string, string> = {
+export const TEMPLATE_LABEL: Record<string, string> = {
   site_institucional: "Site institucional",
   landing_page: "Landing page",
   ecommerce: "E-commerce",

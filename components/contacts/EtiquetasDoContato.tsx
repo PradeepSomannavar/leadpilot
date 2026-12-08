@@ -1,21 +1,21 @@
 "use client";
 import { Fragment, useMemo, useState } from "react";
 
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { DialogoDeNovaEtiqueta } from "@/components/tags/DialogoDeNovaEtiqueta";
-import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
-import { useCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { NewTagDialog } from "@/components/tags/DialogoDeNovaEtiqueta";
+import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
+import { useTagColors } from "@/components/tags/CoresDasEtiquetas";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
-import { TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 import {
-  chaveDeComparacaoDeEtiqueta,
-  etiquetaExistentePara,
-  etiquetaParaGravar,
-  etiquetasConhecidas,
-  sugestoesDeEtiqueta,
+  tagComparisonKey,
+  existingTagFor,
+  tagToWrite,
+  knownTags,
+  tagSuggestions,
 } from "@/lib/contacts/etiquetas";
-import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
 import { Plus, X } from "@/lib/ui/icons";
 
@@ -40,7 +40,7 @@ interface ChoiceOfColor {
   corInicial: string | null;
 }
 
-export function EtiquetasDoContato({
+export function ContactTags({
   value,
   onChange,
   vocabulario: vocabulary,
@@ -55,35 +55,35 @@ export function EtiquetasDoContato({
 }: Props) {
   const t = useT();
   const [draft, setDraft] = useState("");
-  const colors = useCoresDasEtiquetas();
+  const colors = useTagColors();
   const [choiceOfColor, setChoiceOfColor] = useState<ChoiceOfColor | null>(null);
 
   const known = useMemo(
     () =>
-      etiquetasConhecidas({
+      knownTags({
         vocabulario: [...(vocabulary ?? []), ...(found ?? [])],
         canonicalTags,
       }),
     [vocabulary, found, canonicalTags],
   );
   const suggestions = useMemo(
-    () => sugestoesDeEtiqueta({ conhecidas: known, selecionadas: value, digitado: draft }),
+    () => tagSuggestions({ conhecidas: known, selecionadas: value, digitado: draft }),
     [known, value, draft],
   );
 
   const typed = draft.trim() !== "";
-  const existing = etiquetaExistentePara(known, draft);
+  const existing = existingTagFor(known, draft);
   const alreadySelected = value.some(
-    (v) => chaveDeComparacaoDeEtiqueta(v) === chaveDeComparacaoDeEtiqueta(draft),
+    (v) => tagComparisonKey(v) === tagComparisonKey(draft),
   );
   const textNew = typed && !existing && !alreadySelected;
   const inLimit = value.length >= MAXIMUM_OF_TAGS;
 
-  const colorOf = (tag: string): string | null => colors[chaveDaEtiqueta(tag)] ?? null;
+  const colorOf = (tag: string): string | null => colors[tagKey(tag)] ?? null;
 
   function targetOfTyped(textLocal: string): string | null {
     if (disabled || inLimit) return null;
-    return etiquetaParaGravar({ conhecidas: known, selecionadas: value, digitado: textLocal });
+    return tagToWrite({ conhecidas: known, selecionadas: value, digitado: textLocal });
   }
 
   function setDraftLocal(textLocal2: string) {
@@ -94,8 +94,8 @@ export function EtiquetasDoContato({
 
   function add(tag: string): string | null {
     if (disabled || inLimit) return null;
-    const k = chaveDeComparacaoDeEtiqueta(tag);
-    if (k === "" || value.some((v) => chaveDeComparacaoDeEtiqueta(v) === k)) return null;
+    const k = tagComparisonKey(tag);
+    if (k === "" || value.some((v) => tagComparisonKey(v) === k)) return null;
     onChange([...value, tag]);
     setDraftLocal("");
     return tag;
@@ -139,7 +139,7 @@ export function EtiquetasDoContato({
         ) : (
           value.map((tag) => (
             <Fragment key={tag}>
-              <ChipDeEtiqueta tag={tag}>
+              <TagChip tag={tag}>
                 <button
                   type="button"
                   onClick={() => remove(tag)}
@@ -149,9 +149,9 @@ export function EtiquetasDoContato({
                 >
                   <X size={10} weight="bold" aria-hidden />
                 </button>
-              </ChipDeEtiqueta>
+              </TagChip>
               {onSetColor ? (
-                <SeletorDeCorDaEtiqueta
+                <TagColorPicker
                   cor={colorOf(tag)}
                   onChange={(toneLocal) => onSetColor(tag, toneLocal)}
                   tag={tag}
@@ -176,7 +176,7 @@ export function EtiquetasDoContato({
           if (e.key === "Escape") setDraftLocal("");
         }}
         placeholder={t("Type to search tags…")}
-        maxLength={TAMANHO_MAXIMO_DA_TAG}
+        maxLength={MAX_TAG_SIZE}
         disabled={disabled || inLimit}
         autoComplete="off"
         aria-label={t("Add tag")}
@@ -195,14 +195,14 @@ export function EtiquetasDoContato({
           className="flex flex-wrap gap-1"
         >
           {suggestions.map((tag) => (
-            <ChipDeEtiqueta
+            <TagChip
               key={tag}
               tag={tag}
               role="button"
               tabIndex={0}
               aria-label={`${t("Add tag")}: ${tag}`}
               aria-disabled={disabled || inLimit}
-              data-testid={`sugestao-${chaveDeComparacaoDeEtiqueta(tag)}`}
+              data-testid={`sugestao-${tagComparisonKey(tag)}`}
               onClick={() => chooseSuggestion(tag)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -216,7 +216,7 @@ export function EtiquetasDoContato({
               )}
             >
               <Plus size={10} weight="bold" aria-hidden />
-            </ChipDeEtiqueta>
+            </TagChip>
           ))}
           {textNew && (
             <button
@@ -234,7 +234,7 @@ export function EtiquetasDoContato({
       )}
 
       {choiceOfColor ? (
-        <DialogoDeNovaEtiqueta
+        <NewTagDialog
           tag={choiceOfColor.tag}
           corInicial={choiceOfColor.corInicial}
           onFechar={() => setChoiceOfColor(null)}

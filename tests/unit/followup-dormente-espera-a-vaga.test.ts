@@ -3,15 +3,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  INTERVALO_DA_VAGA_OCUPADA_MS,
-  LIMITE_DA_VAGA_OCUPADA_MS,
-  MOTIVO_DA_VAGA_OCUPADA_DEMAIS,
-  VagaDoContatoOcupadaError,
-  erroDoPatch,
+  OCCUPIED_SLOT_INTERVAL_MS,
+  OCCUPIED_SLOT_LIMIT_MS,
+  SLOT_OCCUPIED_TOO_LONG_REASON,
+  ContactSlotOccupiedError,
+  patchError,
   runFollowupTick,
   type AdminClient,
 } from "@/lib/followup/engine";
-import { descreveEvento } from "@/lib/followup/eventos-legiveis";
+import { describeEvent } from "@/lib/followup/eventos-legiveis";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 
@@ -139,7 +139,7 @@ function store(opts: {
 
 
       if (patch.status !== undefined && STATUS_THAT_OCCUPY_SLOT.has(patch.status)) {
-        if (slot !== null && slot !== id) throw erroDoPatch(REFUSAL_DO_INDEX);
+        if (slot !== null && slot !== id) throw patchError(REFUSAL_DO_INDEX);
         slot = id;
       }
       Object.assign(enrollments.find((e) => e.id === id)!, patch);
@@ -187,7 +187,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
     const e = l.inscricao();
     expect(e.status).toBe("dormente");
     expect(e.next_eval_at).toBe(
-      new Date(NOW.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + OCCUPIED_SLOT_INTERVAL_MS).toISOString(),
     );
     expect(e.attempts).toBe(0);
     expect(e.last_error).toBeNull();
@@ -199,7 +199,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
     expect(esperas).toHaveLength(1);
     expect(esperas[0]!.payload.desde).toBe(NOW.toISOString());
     expect(esperas[0]!.payload.reavaliar_em).toBe(
-      new Date(NOW.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + OCCUPIED_SLOT_INTERVAL_MS).toISOString(),
     );
   });
 
@@ -219,7 +219,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
     await l.tick();
     const first = l.eventosDoTipo("waiting_for_taken_slot")[0]!;
 
-    l.passarPara(INTERVALO_DA_VAGA_OCUPADA_MS);
+    l.passarPara(OCCUPIED_SLOT_INTERVAL_MS);
     await l.tick();
 
     const esperas = l.eventosDoTipo("waiting_for_taken_slot");
@@ -227,7 +227,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
     expect(esperas[0]!.payload.desde).toBe(first.payload.desde);
     expect(l.inscricao().status).toBe("dormente");
     expect(l.inscricao().next_eval_at).toBe(
-      new Date(NOW.getTime() + 2 * INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + 2 * OCCUPIED_SLOT_INTERVAL_MS).toISOString(),
     );
     expect(l.avisos).not.toHaveBeenCalled();
   });
@@ -239,7 +239,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
 
 
     l.liberarVaga();
-    l.passarPara(INTERVALO_DA_VAGA_OCUPADA_MS);
+    l.passarPara(OCCUPIED_SLOT_INTERVAL_MS);
     await l.tick();
 
     const e = l.inscricao();
@@ -262,7 +262,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
     expect(firstLocal!.current_node_id).toBe("fim");
     expect(second!.status).toBe("dormente");
     expect(second!.next_eval_at).toBe(
-      new Date(NOW.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + OCCUPIED_SLOT_INTERVAL_MS).toISOString(),
     );
 
     for (const e of l.inscricoes) {
@@ -283,7 +283,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
 
     const e = l.inscricao();
     expect(e.status).toBe("cancelled");
-    expect(e.cancel_reason).toBe(MOTIVO_DA_VAGA_OCUPADA_DEMAIS);
+    expect(e.cancel_reason).toBe(SLOT_OCCUPIED_TOO_LONG_REASON);
     expect(e.next_eval_at).toBeNull();
     expect(e.completed_at).toBe(NOW.toISOString());
 
@@ -303,7 +303,7 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
   it("the border of the limit is the limit: a minute before, it still postpones", async () => {
     const almost = store({ status: "dormente" });
     almost.semearEspera(
-      new Date(NOW.getTime() - (LIMITE_DA_VAGA_OCUPADA_MS - 60_000)).toISOString(),
+      new Date(NOW.getTime() - (OCCUPIED_SLOT_LIMIT_MS - 60_000)).toISOString(),
     );
     await almost.tick();
 
@@ -313,12 +313,12 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
 
     const inLimit = store({ status: "dormente" });
     inLimit.semearEspera(
-      new Date(NOW.getTime() - LIMITE_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() - OCCUPIED_SLOT_LIMIT_MS).toISOString(),
     );
     await inLimit.tick();
 
     expect(inLimit.inscricao().status).toBe("cancelled");
-    expect(inLimit.inscricao().cancel_reason).toBe(MOTIVO_DA_VAGA_OCUPADA_DEMAIS);
+    expect(inLimit.inscricao().cancel_reason).toBe(SLOT_OCCUPIED_TOO_LONG_REASON);
     expect(inLimit.avisos).toHaveBeenCalledTimes(1);
   });
 
@@ -336,18 +336,18 @@ describe("the sleeper wakes up and finds another flow in contact", () => {
 
 describe("only the refusal of the vacancy index becomes the typed error", () => {
   it("23505 em idx_followup_enrollments_one_live → VagaDoContatoOcupadaError", () => {
-    expect(erroDoPatch(REFUSAL_DO_INDEX)).toBeInstanceOf(VagaDoContatoOcupadaError);
+    expect(patchError(REFUSAL_DO_INDEX)).toBeInstanceOf(ContactSlotOccupiedError);
   });
 
   it("23505 OTHER index continues common error", () => {
-    const e = erroDoPatch({ code: "23505", message: 'duplicate key value violates unique constraint "outro_indice"' });
-    expect(e).not.toBeInstanceOf(VagaDoContatoOcupadaError);
+    const e = patchError({ code: "23505", message: 'duplicate key value violates unique constraint "outro_indice"' });
+    expect(e).not.toBeInstanceOf(ContactSlotOccupiedError);
     expect(e.message).toContain("outro_indice");
   });
 
   it("error without code remains common error, with the original message", () => {
-    const e = erroDoPatch({ message: "connection reset" });
-    expect(e).not.toBeInstanceOf(VagaDoContatoOcupadaError);
+    const e = patchError({ message: "connection reset" });
+    expect(e).not.toBeInstanceOf(ContactSlotOccupiedError);
     expect(e.message).toBe("connection reset");
   });
 });
@@ -355,7 +355,7 @@ describe("only the refusal of the vacancy index becomes the typed error", () => 
 describe("the accompaniment track tells you what's going on", () => {
 
   it("wait says try again every hour, for up to 7 days", () => {
-    const r = descreveEvento(
+    const r = describeEvent(
       { id: "e1", node_id: "espera", event_type: "waiting_for_taken_slot", payload: {}, created_at: NOW.toISOString() },
       {},
       "pt-BR",
@@ -365,7 +365,7 @@ describe("the accompaniment track tells you what's going on", () => {
   });
 
   it("the withdrawal says that the other follow-up occupied the contact for 7 days", () => {
-    const r = descreveEvento(
+    const r = describeEvent(
       { id: "e1", node_id: "espera", event_type: "gave_up_taken_slot", payload: {}, created_at: NOW.toISOString() },
       {},
       "pt-BR",

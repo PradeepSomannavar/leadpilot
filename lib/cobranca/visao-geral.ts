@@ -1,17 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { modoDoProvedor } from "@/lib/cobranca/provedores";
-import { baseDeTesteDaCobranca } from "@/lib/cobranca/provedores/base-de-teste";
-import { urlDoWebhookDaCobranca } from "@/lib/cobranca/url";
-import type { Modo, ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
-import { emailConfigurado } from "@/lib/email/roteador";
+import { installationProvider } from "@/lib/cobranca/configuracao";
+import { providerMode } from "@/lib/cobranca/provedores";
+import { billingTestBase } from "@/lib/cobranca/provedores/base-de-teste";
+import { billingWebhookUrl } from "@/lib/cobranca/url";
+import type { Mode, BillingProvider } from "@/lib/cobranca/vocabulario";
+import { emailConfigured } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
-import { estadoParaTela } from "@/lib/instalacao/config";
+import { screenState } from "@/lib/instalacao/config";
 
-export interface DadosDaVisaoGeral {
-  provedor: ProvedorDeCobranca | null;
-  modo: Modo | null;
+export interface OverviewData {
+  provedor: BillingProvider | null;
+  modo: Mode | null;
   chaveLast4: string | null;
   urlDoWebhook: string | null;
   ultimoAvisoEm: string | null;
@@ -28,7 +28,7 @@ export interface DadosDaVisaoGeral {
   };
 }
 
-export interface PassoDoChecklist {
+export interface ChecklistStep {
   id: "chave" | "plano" | "aviso" | "compra" | "email" | "publicar";
   feito: boolean;
   titulo: string;
@@ -36,15 +36,15 @@ export interface PassoDoChecklist {
   href: string | null;
 }
 
-const KEY_OF_PROVIDER: Record<ProvedorDeCobranca, string> = { stripe: "STRIPE_SECRET_KEY", asaas: "ASAAS_API_KEY" };
+const KEY_OF_PROVIDER: Record<BillingProvider, string> = { stripe: "STRIPE_SECRET_KEY", asaas: "ASAAS_API_KEY" };
 
-export async function lerVisaoGeral(admin: SupabaseClient): Promise<DadosDaVisaoGeral> {
-  const provider = await provedorDaInstalacao();
+export async function readOverview(admin: SupabaseClient): Promise<OverviewData> {
+  const provider = await installationProvider();
   const keyOfCatalog = provider === null ? null : KEY_OF_PROVIDER[provider];
   const since24h = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const [mode, key, notice, set, rows, noticesWithError, rejectedItems, planOfRegistration, emailReady] = await Promise.all([
-    provider === null ? null : modoDoProvedor(provider),
-    keyOfCatalog === null ? null : estadoParaTela(keyOfCatalog, true),
+    provider === null ? null : providerMode(provider),
+    keyOfCatalog === null ? null : screenState(keyOfCatalog, true),
     provider === null
       ? { data: null, error: null }
       : admin
@@ -70,7 +70,7 @@ export async function lerVisaoGeral(admin: SupabaseClient): Promise<DadosDaVisao
       .eq("valid_signature", false)
       .gte("received_at", since24h),
     admin.from("cobranca_planos").select("id").eq("padrao_no_cadastro", true).is("arquivado_em", null).limit(1).maybeSingle(),
-    emailConfigurado(),
+    emailConfigured(),
   ]);
   if (notice.error || set.error || rows.error || noticesWithError.error || rejectedItems.error || planOfRegistration.error) {
     throw new Error("billing: unreadable overview");
@@ -84,7 +84,7 @@ export async function lerVisaoGeral(admin: SupabaseClient): Promise<DadosDaVisao
     provedor: provider,
     modo: mode,
     chaveLast4: key?.last4 ?? null,
-    urlDoWebhook: urlDoWebhookDaCobranca(env.NEXT_PUBLIC_APP_URL ?? "", provider ?? "stripe", baseDeTesteDaCobranca() !== null),
+    urlDoWebhook: billingWebhookUrl(env.NEXT_PUBLIC_APP_URL ?? "", provider ?? "stripe", billingTestBase() !== null),
     ultimoAvisoEm: (notice.data as { received_at: string } | null)?.received_at ?? null,
     ultimaLeituraEm: reread.at(-1) ?? null,
     compraConcluida: subscriptions.some(
@@ -102,7 +102,7 @@ export async function lerVisaoGeral(admin: SupabaseClient): Promise<DadosDaVisao
   };
 }
 
-export function montarChecklist(d: DadosDaVisaoGeral): PassoDoChecklist[] {
+export function buildChecklist(d: OverviewData): ChecklistStep[] {
   const asaas = d.provedor === "asaas";
   return [
     {
@@ -163,6 +163,6 @@ export function montarChecklist(d: DadosDaVisaoGeral): PassoDoChecklist[] {
   ];
 }
 
-export function leituraAtrasada(last: string | null, nowLocal: Date, hours: number): boolean {
+export function delayedReading(last: string | null, nowLocal: Date, hours: number): boolean {
   return last !== null && nowLocal.getTime() - Date.parse(last) > hours * 3_600_000;
 }

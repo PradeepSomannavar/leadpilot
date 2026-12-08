@@ -1,49 +1,49 @@
 
 import type { Queryable } from '../queue/queue';
 import {
-  destinoDoMaterialNoConversa,
-  materialCompativelComCanal,
-  materialPertenceAOrganizacao,
-  motivoIncompativelComCanal,
-  nomeDoMaterialParaOCliente,
-  tamanhoLegivel,
-  TAMANHO_MAXIMO_DO_MATERIAL,
-  tipoDeMaterial,
-  type TipoDeMaterial,
+  conversationMaterialDestination,
+  isMaterialCompatibleWithChannel,
+  materialBelongsToOrganization,
+  incompatibleChannelReason,
+  customerFacingMaterialName,
+  readableSize,
+  MAX_MATERIAL_SIZE,
+  materialType,
+  type MaterialType,
 } from '@/lib/materiais/materiais';
-import type { CopiarMaterial } from '@/lib/materiais/copiar-no-storage';
-import { instanteDoBanco } from '@/lib/tempo/agora';
+import type { CopyMaterial } from '@/lib/materiais/copiar-no-storage';
+import { databaseInstant } from '@/lib/tempo/agora';
 
 
-export const MAXIMO_DE_MATERIAIS_NA_DESCRICAO = 20;
+export const MAX_MATERIALS_IN_DESCRIPTION = 20;
 
 
 const MAXIMUM_OF_WHEN_SEND = 140;
 
 
-export interface MaterialOferecivel {
+export interface OfferableMaterial {
   id: string;
   nome: string;
 
   quandoEnviar: string;
   mime: string;
-  type: TipoDeMaterial;
+  type: MaterialType;
 }
 
 
-export interface AnexoDeMaterial {
+export interface MaterialAttachment {
 
   storagePath: string;
   mime: string;
-  type: TipoDeMaterial;
+  type: MaterialType;
 
   filename?: string;
 }
 
-export type MaterialPreparado =
+export type PreparedMaterial =
   | {
       ok: true;
-      anexo: AnexoDeMaterial;
+      anexo: MaterialAttachment;
       material: { id: string; nome: string };
 
       legenda: string;
@@ -61,10 +61,10 @@ interface LinhaDoMaterial {
 }
 
 
-export async function listarMateriaisDoAgente(
+export async function listAgentMaterials(
   db: Queryable,
   input: { tenantId: string; agentId: string; canal?: string | null },
-): Promise<MaterialOferecivel[]> {
+): Promise<OfferableMaterial[]> {
   const { rows } = await db.query<{
     id: string;
     nome: string;
@@ -82,17 +82,17 @@ export async function listarMateriaisDoAgente(
     [input.tenantId, input.agentId],
   );
 
-  const offerable: MaterialOferecivel[] = [];
+  const offerable: OfferableMaterial[] = [];
   for (const row of rows) {
 
 
     if (!row.ativo) continue;
     // Caminho que não é desta organização nunca é oferecido: a cópia é service
     // role e não teria RLS para barrar o arquivo alheio.
-    if (!materialPertenceAOrganizacao(row.storage_path, input.tenantId)) continue;
-    const typeLocal = tipoDeMaterial(row.storage_path, row.mime);
+    if (!materialBelongsToOrganization(row.storage_path, input.tenantId)) continue;
+    const typeLocal = materialType(row.storage_path, row.mime);
     if (!typeLocal.ok) continue;
-    if (!materialCompativelComCanal(typeLocal.type, typeLocal.mime, input.canal)) continue;
+    if (!isMaterialCompatibleWithChannel(typeLocal.type, typeLocal.mime, input.canal)) continue;
     offerable.push({
       id: row.id,
       nome: row.nome,
@@ -101,7 +101,7 @@ export async function listarMateriaisDoAgente(
       type: typeLocal.type,
     });
   }
-  return offerable.slice(0, MAXIMO_DE_MATERIAIS_NA_DESCRICAO);
+  return offerable.slice(0, MAX_MATERIALS_IN_DESCRIPTION);
 }
 
 
@@ -111,7 +111,7 @@ function inRow(text: string, limit: number): string {
 }
 
 
-export function descreverMateriais(materials: readonly MaterialOferecivel[]): string {
+export function describeMaterials(materials: readonly OfferableMaterial[]): string {
   if (materials.length === 0) {
     return (
       `
@@ -133,7 +133,7 @@ ${rowsLocal.join('\n')}`
 }
 
 
-export async function canalDaConversa(
+export async function conversationChannel(
   db: Queryable,
   input: { tenantId: string; conversationId: string },
 ): Promise<string | null> {
@@ -146,7 +146,7 @@ export async function canalDaConversa(
 }
 
 
-export async function historicoDoMaterial(
+export async function materialHistory(
   db: Queryable,
   input: { tenantId: string; conversationId: string; materialId: string },
 ): Promise<{ nasUltimas24h: number; ultimo: Date | null }> {
@@ -166,7 +166,7 @@ export async function historicoDoMaterial(
   const rowLocal = rows[0];
 
 
-  const lastIso = instanteDoBanco(rowLocal?.ultimo ?? null);
+  const lastIso = databaseInstant(rowLocal?.ultimo ?? null);
   return {
     nasUltimas24h: Number(rowLocal?.nas_ultimas_24h ?? 0),
     ultimo: lastIso === null ? null : new Date(lastIso),
@@ -174,9 +174,9 @@ export async function historicoDoMaterial(
 }
 
 
-export async function prepararMaterialDaEmpresa(
+export async function prepareCompanyMaterial(
   db: Queryable,
-  copy: CopiarMaterial,
+  copy: CopyMaterial,
   input: {
     tenantId: string;
 
@@ -187,7 +187,7 @@ export async function prepararMaterialDaEmpresa(
 
     clientePediu?: boolean;
   },
-): Promise<MaterialPreparado> {
+): Promise<PreparedMaterial> {
   const { rows } = await db.query<LinhaDoMaterial>(
     `select m.id, m.nome, m.legenda, m.mime, m.storage_path, m.tamanho, m.ativo
        from crm_materiais m
@@ -215,7 +215,7 @@ export async function prepararMaterialDaEmpresa(
 
   // Defesa em profundidade: a linha é gravável pelo PostgREST e a cópia é por
   // service role. Caminho de outra organização nunca é copiado nem assinado.
-  if (!materialPertenceAOrganizacao(material.storage_path, input.tenantId)) {
+  if (!materialBelongsToOrganization(material.storage_path, input.tenantId)) {
     return {
       ok: false,
       code: 'material_fora_da_organizacao',
@@ -224,15 +224,15 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  const typeLocal2 = tipoDeMaterial(material.storage_path, material.mime);
+  const typeLocal2 = materialType(material.storage_path, material.mime);
   if (!typeLocal2.ok) {
     return { ok: false, code: 'material_tipo_recusado', message: typeLocal2.motivo };
   }
-  if (!materialCompativelComCanal(typeLocal2.type, typeLocal2.mime, input.canal)) {
+  if (!isMaterialCompatibleWithChannel(typeLocal2.type, typeLocal2.mime, input.canal)) {
     return {
       ok: false,
       code: 'material_incompativel_com_canal',
-      message: motivoIncompativelComCanal(String(input.canal)),
+      message: incompatibleChannelReason(String(input.canal)),
     };
   }
 
@@ -245,18 +245,18 @@ export async function prepararMaterialDaEmpresa(
         "this material's file is empty or has no recorded size — it isn't sent. Tell the team; reply without promising the material.",
     };
   }
-  if (size > TAMANHO_MAXIMO_DO_MATERIAL) {
+  if (size > MAX_MATERIAL_SIZE) {
     return {
       ok: false,
       code: 'material_grande_demais',
       message:
-        `this material's file is ${tamanhoLegivel(size)}, above the limit of ${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)} — it isn't sent. Tell the team; reply without promising the material.`,
+        `this material's file is ${readableSize(size)}, above the limit of ${readableSize(MAX_MATERIAL_SIZE)} — it isn't sent. Tell the team; reply without promising the material.`,
     };
   }
 
 
 
-  const history = await historicoDoMaterial(db, {
+  const history = await materialHistory(db, {
     tenantId: input.tenantId,
     conversationId: input.conversationId,
     materialId: material.id,
@@ -280,7 +280,7 @@ export async function prepararMaterialDaEmpresa(
 
 
 
-  const destination = destinoDoMaterialNoConversa(
+  const destination = conversationMaterialDestination(
     input.tenantId,
     input.conversationId,
     material.storage_path,
@@ -294,7 +294,7 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  const filename = nomeDoMaterialParaOCliente(material.nome, material.storage_path);
+  const filename = customerFacingMaterialName(material.nome, material.storage_path);
   return {
     ok: true,
     anexo: {

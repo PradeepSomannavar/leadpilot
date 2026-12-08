@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { criarTravaDeDuplicata } from "@/lib/agent-engine/agent/near-dup";
+import { createDuplicateGuard } from "@/lib/agent-engine/agent/near-dup";
 
 const SOURCE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
 const bodySend = (() => {
@@ -51,7 +51,7 @@ describe("duplicate memory only grows with REAL sending and is seeded by history
   it("the turn sows the memory with what has already come out since the last inbound (covers follow-up)", () => {
 
 
-    expect(SOURCE).toContain("corposEnviadosDesdeUltimaInbound(");
+    expect(SOURCE).toContain("bodiesSentSinceLastInbound(");
     expect(SOURCE).toMatch(/dupTrava\.semear\(jaDito\)/);
   });
 });
@@ -84,7 +84,7 @@ describe("flight reservation closes the race of parallel tool calls", () => {
     expect(endRamSuppression).toBeLessThan(ri);
     expect(bodySend.slice(endRamSuppression, ri)).not.toMatch(/\bawait\b/);
     expect(ri).toBeLessThan(bodySend.indexOf("runBeforeSend(", gi));
-    expect(ri).toBeLessThan(bodySend.indexOf("respostaFicouObsoleta", gi));
+    expect(ri).toBeLessThan(bodySend.indexOf("hasReplyBecomeStale", gi));
   });
 
   it("every non-accepted attempt releases the reservation (explicit returns + finally)", () => {
@@ -128,8 +128,8 @@ describe("pre-chain window under try/catch: frees buffer and re-throws error int
   it("the two pre-chain queries are AFTER the reservation and BEFORE the catch that releases", () => {
     const { fonte: source } = window;
     const iReserve = source.indexOf("dupTrava.reservar(body);");
-    const iObs = source.indexOf("await respostaFicouObsoleta(");
-    const iFotos = source.indexOf("await prepararFotosDoProduto(");
+    const iObs = source.indexOf("await hasReplyBecomeStale(");
+    const iFotos = source.indexOf("await prepareProductPhotos(");
     const iCatch = source.indexOf("} catch (err) {");
     expect(iReserve).toBeGreaterThan(-1);
     expect(iObs).toBeGreaterThan(iReserve);
@@ -151,7 +151,7 @@ describe("pre-chain window under try/catch: frees buffer and re-throws error int
   });
 
   it("Once the orphan reserve is released, the equivalent attempt is NOT suppressed (real crash)", () => {
-    const t = criarTravaDeDuplicata();
+    const t = createDuplicateGuard();
     const body = "Olá! Sua entrega sai amanhã de manhã, tudo certo?";
     t.reservar(body);
     expect(t.checar(body)).not.toBeNull();

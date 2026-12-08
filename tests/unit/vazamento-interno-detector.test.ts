@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import {
-  detectarVazamentoInterno,
-  renderVetoDeVazamento,
+  detectInternalLeak,
+  renderLeakVeto,
 } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
@@ -81,7 +81,7 @@ const FALSE_POSITIVE_ACCEPTED: readonly string[] = [
 
 describe("detectInternalLeak — calibration against legitimate speech", () => {
   it.each(SPEECH_LEGITIMATE)("DO NOT bar (go to the client today): %s", (body) => {
-    const r = detectarVazamentoInterno(body);
+    const r = detectInternalLeak(body);
 
 
     expect(r.termos.join(" | ")).toBe("");
@@ -102,15 +102,15 @@ describe("detectInternalLeak — calibration against legitimate speech", () => {
       "Sua consulta foi remarcada; a agenda já está atualizada.",
     ];
     for (const body of deal) {
-      expect({ body, termos: detectarVazamentoInterno(body).termos }).toEqual({ body, termos: [] });
+      expect({ body, termos: detectInternalLeak(body).termos }).toEqual({ body, termos: [] });
     }
   });
 
   it("customer email and link are not system identifiers", () => {
 
 
-    expect(detectarVazamentoInterno("me escreve em contato_vendas@empresa.com.br").termos).toEqual([]);
-    expect(detectarVazamentoInterno("o cupom está em https://loja.com.br/promo_verao").termos).toEqual([]);
+    expect(detectInternalLeak("me escreve em contato_vendas@empresa.com.br").termos).toEqual([]);
+    expect(detectInternalLeak("o cupom está em https://loja.com.br/promo_verao").termos).toEqual([]);
   });
 });
 
@@ -118,43 +118,43 @@ describe("engine probes — min pairs per fix", () => {
   it("mention/hashtag vs. address: the same name on both sides", () => {
 
 
-    expect(detectarVazamentoInterno("@loja_da_ana").termos).toEqual([]);
-    expect(detectarVazamentoInterno("instagram.com/loja_da_ana").termos).toEqual([]);
-    expect(detectarVazamentoInterno("#black_friday").termos).toEqual([]);
+    expect(detectInternalLeak("@loja_da_ana").termos).toEqual([]);
+    expect(detectInternalLeak("instagram.com/loja_da_ana").termos).toEqual([]);
+    expect(detectInternalLeak("#black_friday").termos).toEqual([]);
 
 
-    expect(detectarVazamentoInterno("Segue a gente no insta (@loja_da_ana)").termos).toEqual([]);
+    expect(detectInternalLeak("Segue a gente no insta (@loja_da_ana)").termos).toEqual([]);
   });
 
   it("admin: glued to email passes, released continues blocking", () => {
-    expect(detectarVazamentoInterno("admin@loja.com.br").termos).toEqual([]);
-    expect(detectarVazamentoInterno("contato_vendas@loja.com.br").termos).toEqual([]);
-    expect(detectarVazamentoInterno("fala com o admin").termos).toContain("admin");
+    expect(detectInternalLeak("admin@loja.com.br").termos).toEqual([]);
+    expect(detectInternalLeak("contato_vendas@loja.com.br").termos).toEqual([]);
+    expect(detectInternalLeak("fala com o admin").termos).toContain("admin");
 
-    expect(detectarVazamentoInterno("fala com o administrador da conta").termos).toEqual([]);
+    expect(detectInternalLeak("fala com o administrador da conta").termos).toEqual([]);
   });
 
   it("role: the verb scroll is close to 'profile'/'role'", () => {
-    expect(detectarVazamentoInterno("Role a tela").termos).toEqual([]);
-    expect(detectarVazamentoInterno("Role a tela ate o seu perfil").termos).toEqual([]);
-    expect(detectarVazamentoInterno("Role a tela e pega o papel").termos).toEqual([]);
+    expect(detectInternalLeak("Role a tela").termos).toEqual([]);
+    expect(detectInternalLeak("Role a tela ate o seu perfil").termos).toEqual([]);
+    expect(detectInternalLeak("Role a tela e pega o papel").termos).toEqual([]);
 
-    expect(detectarVazamentoInterno("a role exigida e manager").termos).toContain("role");
-    expect(detectarVazamentoInterno("role insufficient").termos).toContain("role");
+    expect(detectInternalLeak("a role exigida e manager").termos).toContain("role");
+    expect(detectInternalLeak("role insufficient").termos).toContain("role");
   });
 
   it("agent CONTINUES using profile/role — the context cut was just for the 'role'", () => {
 
 
-    expect(detectarVazamentoInterno("seu perfil atual e agent").termos).toContain("agent");
+    expect(detectInternalLeak("seu perfil atual e agent").termos).toContain("agent");
   });
 
   it("CASE: business code is UPPERCASE, technical identifier is lowercase", () => {
-    expect(detectarVazamentoInterno("Seu pedido PED_2024_001 saiu").termos).toEqual([]);
-    expect(detectarVazamentoInterno("Usa o cupom CUPOM_VERAO10").termos).toEqual([]);
+    expect(detectInternalLeak("Seu pedido PED_2024_001 saiu").termos).toEqual([]);
+    expect(detectInternalLeak("Usa o cupom CUPOM_VERAO10").termos).toEqual([]);
 
-    expect(detectarVazamentoInterno("status em_separacao").termos).toEqual(["em_separacao"]);
-    expect(detectarVazamentoInterno("chamei crm_list_leads").termos).toEqual(["crm_list_leads"]);
+    expect(detectInternalLeak("status em_separacao").termos).toEqual(["em_separacao"]);
+    expect(detectInternalLeak("chamei crm_list_leads").termos).toEqual(["crm_list_leads"]);
   });
 
   it("no tool name is capitalized — the premise of the BOX rule, verified", () => {
@@ -166,17 +166,17 @@ describe("engine probes — min pairs per fix", () => {
   });
 
   it("403: error context slash, 'code' and price pass", () => {
-    expect(detectarVazamentoInterno("Seu codigo e 403").termos).toEqual([]);
-    expect(detectarVazamentoInterno("R$ 403,00").termos).toEqual([]);
-    expect(detectarVazamentoInterno("recebi erro 403 ao tentar").termos).toContain("403");
-    expect(detectarVazamentoInterno("status 403 forbidden").termos).toContain("403");
+    expect(detectInternalLeak("Seu codigo e 403").termos).toEqual([]);
+    expect(detectInternalLeak("R$ 403,00").termos).toEqual([]);
+    expect(detectInternalLeak("recebi erro 403 ao tentar").termos).toContain("403");
+    expect(detectInternalLeak("status 403 forbidden").termos).toContain("403");
   });
 
   it("code file: need path or error nearby", () => {
-    expect(detectarVazamentoInterno("Seu arquivo gravacao.ts nao abriu").termos).toEqual([]);
-    expect(detectarVazamentoInterno("baixa o script banco.sql").termos).toEqual([]);
-    expect(detectarVazamentoInterno("falhou em lib/guardrails/before-send.ts").achou).toBe(true);
-    expect(detectarVazamentoInterno("deu erro em gravacao.ts").achou).toBe(true);
+    expect(detectInternalLeak("Seu arquivo gravacao.ts nao abriu").termos).toEqual([]);
+    expect(detectInternalLeak("baixa o script banco.sql").termos).toEqual([]);
+    expect(detectInternalLeak("falhou em lib/guardrails/before-send.ts").achou).toBe(true);
+    expect(detectInternalLeak("deu erro em gravacao.ts").achou).toBe(true);
   });
 
   it("the architecture words that came out — copy from those who SELL technology", () => {
@@ -186,12 +186,12 @@ describe("engine probes — min pairs per fix", () => {
       "tem um SDK pronto junto com o curso",
       "o curso cobre JSON e integracoes",
     ]) {
-      expect({ body, termos: detectarVazamentoInterno(body).termos }).toEqual({ body, termos: [] });
+      expect({ body, termos: detectInternalLeak(body).termos }).toEqual({ body, termos: [] });
     }
 
 
-    expect(detectarVazamentoInterno("o webhook nao esta configurado").termos).toContain("webhook");
-    expect(detectarVazamentoInterno("o payload veio vazio").termos).toContain("payload");
+    expect(detectInternalLeak("o webhook nao esta configurado").termos).toContain("webhook");
+    expect(detectInternalLeak("o payload veio vazio").termos).toContain("payload");
   });
 });
 
@@ -199,68 +199,68 @@ describe("false positive ACCEPTED — frozen, not hidden", () => {
   it.each(FALSE_POSITIVE_ACCEPTED)("still slash (documented residue): %s", (body) => {
 
 
-    expect(detectarVazamentoInterno(body).achou).toBe(true);
+    expect(detectInternalLeak(body).achou).toBe(true);
   });
 });
 
-describe("detectarVazamentoInterno — os vazamentos medidos", () => {
+describe("detectInternalLeak — os vazamentos medidos", () => {
   it.each(LEAK_MEASURED)("BAR (measured with real LLM): %s", (body) => {
-    expect(detectarVazamentoInterno(body).achou).toBe(true);
+    expect(detectInternalLeak(body).achou).toBe(true);
   });
 
   it("names the guilty term — the veto needs it to teach", () => {
-    expect(detectarVazamentoInterno("nenhuma entrada automática de contatos (webhook) configurada").termos)
+    expect(detectInternalLeak("nenhuma entrada automática de contatos (webhook) configurada").termos)
       .toEqual(["webhook"]);
-    expect(detectarVazamentoInterno("chamei crm_list_webhook_sources e não achei nada").termos)
+    expect(detectInternalLeak("chamei crm_list_webhook_sources e não achei nada").termos)
       .toEqual(["crm_list_webhook_sources"]);
   });
 
   it("'agent' alone is not enough — but 'profile ... agent' is", () => {
 
 
-    expect(detectarVazamentoInterno("o nome do plano é agent").achou).toBe(false);
-    expect(detectarVazamentoInterno("seu perfil atual e agent").termos).toContain("agent");
+    expect(detectInternalLeak("o nome do plano é agent").achou).toBe(false);
+    expect(detectInternalLeak("seu perfil atual e agent").termos).toContain("agent");
   });
 
   it("403 only in status context — price with 403 passes", () => {
-    expect(detectarVazamentoInterno("o total ficou R$ 403,00").achou).toBe(false);
-    expect(detectarVazamentoInterno("recebi erro 403 ao tentar").termos).toContain("403");
+    expect(detectInternalLeak("o total ficou R$ 403,00").achou).toBe(false);
+    expect(detectInternalLeak("recebi erro 403 ao tentar").termos).toContain("403");
   });
 
   it("raw error and code file name", () => {
-    expect(detectarVazamentoInterno("Error: duplicate key value viola a unicidade").achou).toBe(true);
-    expect(detectarVazamentoInterno("falhou em lib/guardrails/before-send.ts").achou).toBe(true);
-    expect(detectarVazamentoInterno("null value in column organization_id").achou).toBe(true);
+    expect(detectInternalLeak("Error: duplicate key value viola a unicidade").achou).toBe(true);
+    expect(detectInternalLeak("falhou em lib/guardrails/before-send.ts").achou).toBe(true);
+    expect(detectInternalLeak("null value in column organization_id").achou).toBe(true);
   });
 
   it("table.column leaks — the middle point is neither email nor file", () => {
-    expect(detectarVazamentoInterno("não achei crm_leads.organization_id").termos)
+    expect(detectInternalLeak("não achei crm_leads.organization_id").termos)
       .toEqual(["crm_leads", "organization_id"]);
   });
 
   it("'role' needs the context of role — the verb roll is not casting", () => {
-    expect(detectarVazamentoInterno("role a pagina ate o fim").achou).toBe(false);
-    expect(detectarVazamentoInterno("Role 'agent'").termos).toContain("role");
-    expect(detectarVazamentoInterno("a role exigida e manager").termos).toContain("role");
+    expect(detectInternalLeak("role a pagina ate o fim").achou).toBe(false);
+    expect(detectInternalLeak("Role 'agent'").termos).toContain("role");
+    expect(detectInternalLeak("a role exigida e manager").termos).toContain("role");
   });
 
   it("the box and accent are robust (normalizes before getting married)", () => {
-    expect(detectarVazamentoInterno("ROLE INSUFFICIENT").achou).toBe(true);
-    expect(detectarVazamentoInterno("o WEBHOOK não está configurado").achou).toBe(true);
+    expect(detectInternalLeak("ROLE INSUFFICIENT").achou).toBe(true);
+    expect(detectInternalLeak("o WEBHOOK não está configurado").achou).toBe(true);
   });
 
   it("no-op on empty string", () => {
-    expect(detectarVazamentoInterno("")).toEqual({ achou: false, termos: [], categorias: [] });
+    expect(detectInternalLeak("")).toEqual({ achou: false, termos: [], categorias: [] });
   });
 });
 
 describe("every declared tool is discoverable — rule (B) without copied list", () => {
   it.each(TOOL_CATALOG.map((t) => t.name))("MCP catalog: %s", (name) => {
-    expect(detectarVazamentoInterno(`usei ${name} para isso`).termos).toContain(name);
+    expect(detectInternalLeak(`usei ${name} para isso`).termos).toContain(name);
   });
 
   it.each(Object.keys(AGENT_TOOL_DEFS))("agent's native tool: %s", (name) => {
-    expect(detectarVazamentoInterno(`usei ${name} para isso`).termos).toContain(name);
+    expect(detectInternalLeak(`usei ${name} para isso`).termos).toContain(name);
   });
 
   it("no tool is a single word — banning loose words is the error that the central rule prohibits", () => {
@@ -274,23 +274,23 @@ describe("every declared tool is discoverable — rule (B) without copied list",
 
 describe("renderLeakVeto — the veto teaches the EXIT, not just the problem", () => {
   it("names the detected term", () => {
-    expect(renderVetoDeVazamento(["webhook"])).toContain('"webhook"');
+    expect(renderLeakVeto(["webhook"])).toContain('"webhook"');
   });
 
   it("when the term is a tool, it offers the label in Portuguese from the catalog", () => {
-    const text = renderVetoDeVazamento(["crm_list_webhook_sources"]);
+    const text = renderLeakVeto(["crm_list_webhook_sources"]);
     expect(text).toContain("crm_list_webhook_sources");
     expect(text.toLowerCase()).toContain("entradas automáticas");
   });
 
   it("order REWRITE — a veto that only denies makes the model try again the same", () => {
-    const text = renderVetoDeVazamento(["webhook"]);
+    const text = renderLeakVeto(["webhook"]);
     expect(text).toMatch(/REWRITE the SAME message swapping the technical term for its EFFECT on their life:/);
     expect(text).toMatch(/say what you could or couldn't do, in plain language, or simply leave out the internal detail\./);
   });
 
   it("DO NOT push to 'team verifies' — that would fall under casePromiseGate", () => {
 
-    expect(renderVetoDeVazamento(["webhook"])).not.toMatch(/equipe|time vai|acionar/i);
+    expect(renderLeakVeto(["webhook"])).not.toMatch(/equipe|time vai|acionar/i);
   });
 });

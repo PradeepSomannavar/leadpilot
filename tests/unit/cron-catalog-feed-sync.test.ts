@@ -43,27 +43,27 @@ function chain(table: string) {
 
 const customerFalse = { from: (table: string) => chain(table) };
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/feed-remoto", () => ({ buscarFeedDaUrl: vi.fn() }));
+vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalogo/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
+  isModuleEnabled: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
 }));
 
 vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
   const original = await importOriginal<typeof PisoOcioso>();
   return {
     ...original,
-    recursoOcioso: vi.fn(async () => {
+    idleResource: vi.fn(async () => {
       state.ordem.push("portao");
       return state.portaoOcioso;
     }),
   };
 });
 
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
+import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
 
 const order = () => new NextRequest("http://localhost/api/v1/cron/catalog-feed-sync", { method: "GET" });
 const dataOf = async (response: Response) => ((await response.json()) as { data: Record<string, unknown> }).data;
@@ -76,10 +76,10 @@ beforeEach(() => {
   state.produtos = [];
   state.portaoOcioso = true;
   state.moduloLigado = true;
-  PisoOcioso.esquecerRetrato();
+  PisoOcioso.forgetSnapshot();
 });
 
-afterEach(() => PisoOcioso.esquecerRetrato());
+afterEach(() => PisoOcioso.forgetSnapshot());
 
 describe("GET /api/v1/cron/catalog-feed-sync — the gate", () => {
   it("idle resource: leaves early and does NOT read anything at the bank", async () => {
@@ -144,7 +144,7 @@ describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
         ativo: true,
       },
     ];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({
       ok: true,
       texto: JSON.stringify([
         { id: "SKU-1", nome: "Fone", preco: "1.200,00" },
@@ -167,7 +167,7 @@ describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
       { organization_id: ORG_ID, url: "https://ruim.example/feed.json", formato: "json", mapeamento: {} },
       { organization_id: "33333333-3333-4333-8333-333333333333", url: "https://boa.example/feed.json", formato: "json", mapeamento: {} },
     ];
-    vi.mocked(buscarFeedDaUrl).mockImplementation(async (url: string) => {
+    vi.mocked(fetchFeedFromUrl).mockImplementation(async (url: string) => {
       if (url.includes("ruim")) return { ok: false, motivo: "a origem respondeu 500" };
       return { ok: true, texto: JSON.stringify([{ id: "SKU-2", nome: "Carregador", preco: 89.9 }]) };
     });
@@ -195,14 +195,14 @@ describe("catalog-feed-sync — module `catalogo_por_feed` off", () => {
   it("syncFonts DOES NOT read font, DO NOT search URL and DO NOT write — even with active font registered", async () => {
     state.moduloLigado = false;
     state.fontes = [sourceRegistered];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: "[]" });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: "[]" });
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     const result = await syncSources(customerFalse as never);
 
     expect(result).toBeNull();
     expect(state.ordem).not.toContain("leitura:fontes");
-    expect(vi.mocked(buscarFeedDaUrl)).not.toHaveBeenCalled();
+    expect(vi.mocked(fetchFeedFromUrl)).not.toHaveBeenCalled();
     expect(state.escritas).toEqual([]);
   });
 
@@ -216,20 +216,20 @@ describe("catalog-feed-sync — module `catalogo_por_feed` off", () => {
 
     expect(response.status).toBe(200);
     expect((await dataOf(response)).pulado).toBe("modulo_desligado");
-    expect(vi.mocked(buscarFeedDaUrl)).not.toHaveBeenCalled();
+    expect(vi.mocked(fetchFeedFromUrl)).not.toHaveBeenCalled();
     expect(state.escritas).toEqual([]);
   });
 
   it("positive control: ON, the same source is read and the feed is fetched", async () => {
     state.fontes = [sourceRegistered];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     const result = await syncSources(customerFalse as never);
 
     expect(result).toHaveLength(1);
     expect(state.ordem).toContain("leitura:fontes");
-    expect(vi.mocked(buscarFeedDaUrl)).toHaveBeenCalledWith(sourceRegistered.url);
+    expect(vi.mocked(fetchFeedFromUrl)).toHaveBeenCalledWith(sourceRegistered.url);
   });
 });
 
@@ -245,8 +245,8 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
 
   it("the failure remains at the source, with the account and the reason — and does not issue a warning before the limit", async () => {
     state.fontes = [source(0)];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     await syncSources(customerFalse as never);
 
@@ -257,8 +257,8 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
 
   it("the 3rd failure in a row opens a warning in the Central, from the source organization", async () => {
     state.fontes = [source(2)];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes: syncSources, LIMITE_DE_FALHAS: LIMIT_OF_FAILURES } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
+    const { syncSources: syncSources, FAILURE_LIMIT: LIMIT_OF_FAILURES } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
     expect(LIMIT_OF_FAILURES).toBe(3);
 
     await syncSources(customerFalse as never);
@@ -270,8 +270,8 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
 
   it("the 4th failure does not trigger another warning (one per sequence, not one per beat)", async () => {
     state.fontes = [source(3)];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     await syncSources(customerFalse as never);
 
@@ -280,8 +280,8 @@ describe("catalog-feed-sync — repeated failure does not mute", () => {
 
   it("The first successful reading resets the count and resolves the warning", async () => {
     state.fontes = [{ ...source(4), url: "https://boa.example/feed.json" }];
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     await syncSources(customerFalse as never);
 
@@ -308,14 +308,14 @@ describe("catalog-feed-sync — proportional ceiling is round FAIL", () => {
       ativo: true,
     }));
 
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({
       ok: true,
       texto: JSON.stringify([
         { id: "SKU-0", nome: "Item 0", preco: "1.000,00" },
         { id: "SKU-1", nome: "Item 1", preco: "1.000,00" },
       ]),
     });
-    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { syncSources: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
     const [result] = (await syncSources(customerFalse as never))!;
 

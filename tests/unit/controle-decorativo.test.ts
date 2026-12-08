@@ -46,7 +46,7 @@ function propsConnectedInProduct(): Set<string> {
   return connected;
 }
 
-export function ehMudo(tagButton: string, previous: string): boolean {
+export function isSilent(tagButton: string, previous: string): boolean {
   if (/\bonClick\b|\basChild\b|type="submit"/.test(tagButton)) return false;
   if (/\bdisabled\b/.test(tagButton) && /\btitle=/.test(tagButton)) return false;
   if (/<[A-Za-z]*Trigger\b[^>]*\basChild\b[^>]*>\s*$/.test(previous.trimEnd())) return false;
@@ -62,7 +62,7 @@ function buttonsMudos(): Array<{ onde: string }> {
     for (const m of source.matchAll(/<Button\b(?:[^>]|\n)*?>/g)) {
       const n = source.slice(0, m.index ?? 0).split("\n").length;
       const previous = rows.slice(Math.max(0, n - 3), n - 1).join("\n");
-      if (ehMudo(m[0], previous)) out.push({ onde: `${rel}:${n}` });
+      if (isSilent(m[0], previous)) out.push({ onde: `${rel}:${n}` });
     }
   }
   return out;
@@ -100,16 +100,16 @@ describe("no buttons turn gray due to lack of wiring", () => {
   });
 
   it("the mute button probe distinguishes the four legitimate forms", () => {
-    expect(ehMudo('<Button size="sm">Ver</Button>', "")).toBe(true);
-    expect(ehMudo('<Button onClick={x}>Ver</Button>', "")).toBe(false);
-    expect(ehMudo('<Button asChild><Link href="/x">Ver</Link></Button>', "")).toBe(false);
-    expect(ehMudo('<Button type="submit">Salvar</Button>', "")).toBe(false);
+    expect(isSilent('<Button size="sm">Ver</Button>', "")).toBe(true);
+    expect(isSilent('<Button onClick={x}>Ver</Button>', "")).toBe(false);
+    expect(isSilent('<Button asChild><Link href="/x">Ver</Link></Button>', "")).toBe(false);
+    expect(isSilent('<Button type="submit">Salvar</Button>', "")).toBe(false);
 
 
-    expect(ehMudo('<Button disabled title="ainda não implementado">X</Button>', "")).toBe(false);
+    expect(isSilent('<Button disabled title="ainda não implementado">X</Button>', "")).toBe(false);
 
 
-    expect(ehMudo('<Button size="sm">Mover…</Button>', "<DropdownMenuTrigger asChild>")).toBe(false);
+    expect(isSilent('<Button size="sm">Mover…</Button>', "<DropdownMenuTrigger asChild>")).toBe(false);
   });
 
   it("every callback that deletes a button is passed through some screen of the product", () => {

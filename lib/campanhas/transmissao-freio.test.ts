@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import {
-  ErroDaTransmissao,
-  type DestinatarioDaTransmissao,
-  type EstadoDaTransmissao,
-  type OpsDeTransmissao,
+  BroadcastError,
+  type BroadcastRecipient,
+  type BroadcastState,
+  type BroadcastOps,
 } from "@/lib/channels/transmissao";
 
 const world = vi.hoisted(() => ({
-  ops: null as OpsDeTransmissao | null,
+  ops: null as BroadcastOps | null,
   enviadosHojeNoNumero: 0,
   contados: [] as number[],
   lotes: new Map<string, number>(),
@@ -40,31 +40,31 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
 }));
 vi.mock("@/lib/channels/transmissao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  transmissaoDaConexao: async () => world.ops,
+  connectionBroadcast: async () => world.ops,
 }));
 vi.mock("@/lib/campanhas/modelo-da-conexao", () => ({
-  definicaoDaCampanha: async () => ({ name: "aviso", language: "es" }),
-  contratoDe: () => ({ slots: [] }),
+  campaignDefinition: async () => ({ name: "aviso", language: "es" }),
+  contractFor: () => ({ slots: [] }),
 }));
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { cancelarAcao, type CampanhaCarregada } from "./acoes";
-import { hashDoEndereco } from "./exclusoes";
-import { aplicarRespostaNaCampanha } from "./resposta";
+import { cancelAction, type LoadedCampaign } from "./acoes";
+import { addressHash } from "./exclusoes";
+import { applyReplyToCampaign } from "./resposta";
 import {
-  DETALHE_ACIMA_DO_TETO_DA_CAMPANHA,
-  DETALHE_ACIMA_DO_TETO_DO_NUMERO,
-  DETALHE_CANCELAMENTO_RECUSADO,
-  DETALHE_CANCELAMENTO_SEM_CONEXAO,
-  DETALHE_ENVIO_EM_VOO,
-  DETALHE_ENVIO_PODE_CONTINUAR,
-  DETALHE_RASCUNHO_NAO_APAGADO,
-  encerrarTransmissao,
-  paginasDoRelatorio,
-  rodarCampanhaEmTransmissao,
-  tetoDaTransmissao,
-  type CampanhaDaTransmissao,
+  CAMPAIGN_LIMIT_EXCEEDED_DETAIL,
+  NUMBER_LIMIT_EXCEEDED_DETAIL,
+  CANCELLATION_REJECTED_DETAIL,
+  CANCELLATION_NO_CONNECTION_DETAIL,
+  SEND_IN_FLIGHT_DETAIL,
+  SEND_CAN_CONTINUE_DETAIL,
+  DRAFT_NOT_DELETED_DETAIL,
+  endBroadcast,
+  reportPages,
+  runCampaignAsBroadcast,
+  broadcastLimit,
+  type BroadcastCampaign,
 } from "./transmissao";
 
 type Row = Record<string, unknown>;
@@ -164,7 +164,7 @@ function campaignRow(over: Row = {}): Row {
   return { id: "c1", organization_id: ORG, status: "running", provider_broadcast_id: null, failure_code: null, ...over };
 }
 
-const CAMPAIGN: CampanhaDaTransmissao = {
+const CAMPAIGN: BroadcastCampaign = {
   id: "c1",
   organization_id: ORG,
   channel_session_id: "s1",
@@ -178,7 +178,7 @@ const CAMPAIGN: CampanhaDaTransmissao = {
 };
 
 
-function provider(over: Partial<OpsDeTransmissao> = {}) {
+function provider(over: Partial<BroadcastOps> = {}) {
   const calls = {
     criar: 0,
     adicionados: [] as string[],
@@ -186,7 +186,7 @@ function provider(over: Partial<OpsDeTransmissao> = {}) {
     cancelar: [] as string[],
     descartar: [] as string[],
   };
-  const ops: OpsDeTransmissao = {
+  const ops: BroadcastOps = {
     criar: async () => (calls.criar++, { id: "b1" }),
     adicionar: async (_id, phones) => (calls.adicionados.push(...phones), { adicionados: phones.length, pulados: 0 }),
     enviar: async () => (calls.enviar++, { estado: "sending" }),
@@ -213,7 +213,7 @@ function worldWith(numberLimit: number | null, recipients: Row[], campaign: Row 
   };
 }
 
-const item = (phone: string, x: Partial<DestinatarioDaTransmissao> = {}): DestinatarioDaTransmissao => ({
+const item = (phone: string, x: Partial<BroadcastRecipient> = {}): BroadcastRecipient => ({
   telefone: phone.replace(/\D/g, ""),
   status: "delivered",
   idDaMensagem: null,
@@ -249,10 +249,10 @@ describe("number and campaign limits cover the entire list", () => {
     const t = worldWith(2, three());
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_acima_do_teto:3>2");
     expect(t.campaigns[0]).toMatchObject({ status: "paused", failure_code: "transmissao_acima_do_teto" });
-    expect(t.campaigns[0]!.failure_detail).toBe(DETALHE_ACIMA_DO_TETO_DO_NUMERO);
+    expect(t.campaigns[0]!.failure_detail).toBe(NUMBER_LIMIT_EXCEEDED_DETAIL);
     expect(calls.criar).toBe(0);
     expect(calls.adicionados).toEqual([]);
     expect(world.contados).toEqual([]);
@@ -264,16 +264,16 @@ describe("number and campaign limits cover the entire list", () => {
     const t = worldWith(10, three());
     world.enviadosHojeNoNumero = 8;
     world.ops = provider().ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_acima_do_teto:3>2");
   });
 
   it("campaign maximum also applies even though only the API offers it", async () => {
     const t = worldWith(300, three());
     world.ops = provider().ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 2 }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 2 }, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_acima_do_teto:3>2");
-    expect(t.campaigns[0]!.failure_detail).toBe(DETALHE_ACIMA_DO_TETO_DA_CAMPANHA);
+    expect(t.campaigns[0]!.failure_detail).toBe(CAMPAIGN_LIMIT_EXCEEDED_DETAIL);
   });
 
   it("fitting lists send in full and count once as bulk sends", async () => {
@@ -281,7 +281,7 @@ describe("number and campaign limits cover the entire list", () => {
     world.enviadosHojeNoNumero = 7;
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r).toMatchObject({ enviadas: 3, detalhe: "transmissao:sending:3" });
     expect(calls.adicionados).toHaveLength(3);
     expect(world.contados).toEqual([3]);
@@ -297,16 +297,16 @@ describe("number and campaign limits cover the entire list", () => {
       enviadasHojeNaCampanha: 0,
       enviadasNaHoraNaCampanha: 0,
     };
-    expect(tetoDaTransmissao({ ...base, limiteDoNumero: null })).toEqual({ cabe: true });
-    expect(tetoDaTransmissao({ ...base, limiteDoNumero: 5 })).toEqual({ cabe: true });
-    expect(tetoDaTransmissao({ ...base, limiteDoNumero: 4 })).toEqual({ cabe: false, de: "numero", livre: 4 });
-    expect(tetoDaTransmissao({ ...base, limiteDoNumero: 3, enviadosHojeNoNumero: 9 })).toEqual({
+    expect(broadcastLimit({ ...base, limiteDoNumero: null })).toEqual({ cabe: true });
+    expect(broadcastLimit({ ...base, limiteDoNumero: 5 })).toEqual({ cabe: true });
+    expect(broadcastLimit({ ...base, limiteDoNumero: 4 })).toEqual({ cabe: false, de: "numero", livre: 4 });
+    expect(broadcastLimit({ ...base, limiteDoNumero: 3, enviadosHojeNoNumero: 9 })).toEqual({
       cabe: false,
       de: "numero",
       livre: 0,
     });
     expect(
-      tetoDaTransmissao({ ...base, limiteDoNumero: 100, tetoDiarioDaCampanha: 50, tetoHorarioDaCampanha: 4 }),
+      broadcastLimit({ ...base, limiteDoNumero: 100, tetoDiarioDaCampanha: 50, tetoHorarioDaCampanha: 4 }),
     ).toEqual({ cabe: false, de: "campanha", livre: 4 });
   });
 });
@@ -319,7 +319,7 @@ describe("what holds the list before sending", () => {
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
     world.erroNaListaDeExclusao = { message: "banco fora" };
-    await expect(rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW)).rejects.toThrow(/exclusion list/);
+    await expect(runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW)).rejects.toThrow(/exclusion list/);
     expect(calls.criar).toBe(0);
     expect(calls.enviar).toBe(0);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "pending", "pending"]);
@@ -334,7 +334,7 @@ describe("what holds the list before sending", () => {
       },
     });
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("parada_antes_de_mandar:cancelled");
     expect(calls.enviar).toBe(0);
     expect(world.contados).toEqual([]);
@@ -350,7 +350,7 @@ describe("what holds the list before sending", () => {
       },
     });
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("parada_antes_de_mandar:paused");
     expect(calls.enviar).toBe(0);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "pending", "pending"]);
@@ -363,10 +363,10 @@ describe("what holds the list before sending", () => {
 function providerWithDraft() {
   const drafts = new Map<string, Set<string>>();
   const sent: Array<{ id: string; para: string[] }> = [];
-  const states = new Map<string, EstadoDaTransmissao>();
+  const states = new Map<string, BroadcastState>();
   let created = 0;
   const only = (phone: string) => phone.replace(/\D/g, "");
-  const ops: OpsDeTransmissao = {
+  const ops: BroadcastOps = {
     criar: async () => {
       const id = `b${++created}`;
       drafts.set(id, new Set());
@@ -409,7 +409,7 @@ async function pauseWithThePhonesIncreasing(t: ReturnType<typeof worldWith>, p: 
       return r;
     },
   };
-  const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+  const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
   expect(r.detalhe).toBe("parada_antes_de_mandar:paused");
   expect(p.rascunhos.get("b1")?.size).toBe(3);
   expect(t.campaigns[0]!.provider_broadcast_id).toBe("b1");
@@ -420,7 +420,7 @@ async function pauseWithThePhonesIncreasing(t: ReturnType<typeof worldWith>, p: 
 async function resume(t: ReturnType<typeof worldWith>) {
   t.campaigns[0]!.status = "running";
   const run = () =>
-    rodarCampanhaEmTransmissao(
+    runCampaignAsBroadcast(
       fakeAdmin(t),
       { ...CAMPAIGN, provider_broadcast_id: (t.campaigns[0]!.provider_broadcast_id as string | null) ?? null },
       NOW,
@@ -439,7 +439,7 @@ describe("recipients leaving the list after phone upload", () => {
 
     const r1 = t.campaign_recipients[0]!;
     (r1.contacts as Row).is_blocked = true;
-    await aplicarRespostaNaCampanha(
+    await applyReplyToCampaign(
       fakeAdmin({
         contacts: [{ id: r1.contact_id, organization_id: ORG, is_personal: false, is_blocked: true }],
         organizations: [{ id: ORG, settings: {} }],
@@ -463,7 +463,7 @@ describe("recipients leaving the list after phone upload", () => {
     const t = worldWith(10, three());
     const p = providerWithDraft();
     await pauseWithThePhonesIncreasing(t, p);
-    t.campaign_suppressions = [{ organization_id: ORG, recipient_address_hash: hashDoEndereco("+595981000001") }];
+    t.campaign_suppressions = [{ organization_id: ORG, recipient_address_hash: addressHash("+595981000001") }];
     await resume(t);
     expect(p.enviados.map((e) => e.id)).toEqual(["b2"]);
     expect(p.enviados[0]!.para.sort()).toEqual(ONLY_THE_OTHERS);
@@ -476,10 +476,10 @@ describe("recipients leaving the list after phone upload", () => {
     world.ops = {
       ...p.ops,
       enviar: async () => {
-        throw new ErroDaTransmissao(503, "http_503", "503 fora do ar");
+        throw new BroadcastError(503, "http_503", "503 fora do ar");
       },
     };
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_http_503");
     expect(p.enviados).toEqual([]);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "pending", "pending"]);
@@ -499,7 +499,7 @@ describe("recipients leaving the list after phone upload", () => {
     for (const d of t.campaign_recipients) d.status = "sending";
     (t.campaign_recipients[0]!.contacts as Row).is_blocked = true;
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r).toMatchObject({ detalhe: "rascunho_refeito", pulados: 1 });
     expect(p.enviados).toEqual([]);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["opted_out", "pending", "pending"]);
@@ -541,7 +541,7 @@ describe("recipients leaving the list after phone upload", () => {
       },
     };
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toBe("rascunho_refeito");
     expect(p.enviados).toEqual([]);
   });
@@ -553,7 +553,7 @@ describe("recipients leaving the list after phone upload", () => {
       await pauseWithThePhonesIncreasing(t, p);
       world.ops = { ...p.ops, destinatarios: async () => ({ itens: [], temMais: false, lidos: 0, total }) };
       t.campaigns[0]!.status = "running";
-      const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+      const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
       expect(r.detalhe).toBe("rascunho_refeito");
       expect(p.enviados).toEqual([]);
     }
@@ -563,7 +563,7 @@ describe("recipients leaving the list after phone upload", () => {
     const t = worldWith(10, three(), campaignRow({ provider_broadcast_id: "b1" }));
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toBe("transmissao:sending:3");
     expect(calls.descartar).toEqual([]);
     expect(calls.enviar).toBe(1);
@@ -585,7 +585,7 @@ describe("recipients leaving the list after phone upload", () => {
       },
     };
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toBe("rascunho_refeito");
     expect(p.enviados).toEqual([]);
     expect(p.rascunhos.has("b1")).toBe(false);
@@ -608,7 +608,7 @@ describe("recipients leaving the list after phone upload", () => {
           return r;
         },
       };
-      const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+      const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
       return { t, p, r };
     };
     const rebuiltWithoutSend = ({ t, p, r }: Awaited<ReturnType<typeof runWith>>) => {
@@ -646,7 +646,7 @@ describe("recipients leaving the list after phone upload", () => {
 
     it("added to suppression list: same behavior", async () => {
       const f = await runWith((t) => {
-        t.campaign_suppressions = [{ organization_id: ORG, recipient_address_hash: hashDoEndereco("+595981000002") }];
+        t.campaign_suppressions = [{ organization_id: ORG, recipient_address_hash: addressHash("+595981000002") }];
       });
       rebuiltWithoutSend(f);
       expect(f.t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "skipped", "pending"]);
@@ -665,7 +665,7 @@ describe("recipients leaving the list after phone upload", () => {
         },
       };
       t.campaigns[0]!.status = "running";
-      const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+      const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
       expect(r.detalhe).toBe("rascunho_refeito");
       expect(p.enviados).toEqual([]);
     });
@@ -682,7 +682,7 @@ describe("recipients leaving the list after phone upload", () => {
           return r;
         },
       };
-      await expect(rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW)).rejects.toThrow(/exclusion list/);
+      await expect(runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW)).rejects.toThrow(/exclusion list/);
       expect(p.enviados).toEqual([]);
       expect(t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "pending", "pending"]);
     });
@@ -699,7 +699,7 @@ describe("recipients leaving the list after phone upload", () => {
         destinatarios: async (id, page) => ({ ...(await recipients(id, page)), total }),
       };
       t.campaigns[0]!.status = "running";
-      const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+      const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
       expect(r.detalhe).toBe("rascunho_refeito");
       expect(p.enviados).toEqual([]);
     }
@@ -718,7 +718,7 @@ describe("recipients leaving the list after phone upload", () => {
           : { itens: all.slice(2), temMais: false, lidos: 1, total: 3 },
     };
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toBe("transmissao:sending:3");
     expect(p.enviados.map((e) => e.id)).toEqual(["b1"]);
   });
@@ -730,11 +730,11 @@ describe("recipients leaving the list after phone upload", () => {
     world.ops = {
       ...p.ops,
       destinatarios: async () => {
-        throw new ErroDaTransmissao(500, "http_500", "500 erro");
+        throw new BroadcastError(500, "http_500", "500 erro");
       },
     };
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_http_500");
     expect(p.enviados).toEqual([]);
     expect(t.campaigns[0]).toMatchObject({ status: "paused", provider_broadcast_id: "b1" });
@@ -757,7 +757,7 @@ describe("recipients leaving the list after phone upload", () => {
       },
     };
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toMatch(/^transmissao:sending:/);
     expect(t.campaigns[0]!.provider_broadcast_id).toBe("b1");
   });
@@ -772,7 +772,7 @@ describe("opt-out while the list is `sending`", () => {
       organizations: [{ id: ORG, settings: {} }],
       campaign_recipients: [{ ...recipient("r1", "+595981000001", "sending"), contact_id: "ct-r1" }] as Row[],
     };
-    const r = await aplicarRespostaNaCampanha(fakeAdmin(t), { organizationId: ORG, contactId: "ct-r1", recebidoEm: NOW });
+    const r = await applyReplyToCampaign(fakeAdmin(t), { organizationId: ORG, contactId: "ct-r1", recebidoEm: NOW });
     expect(r.optOut).toBe(1);
     expect(t.campaign_recipients[0]!.status).toBe("opted_out");
   });
@@ -787,11 +787,11 @@ describe("400 sending a broadcast already sent by another round", () => {
     const { ops } = provider({
       ler: async () => ({ estado: readLocal++ === 0 ? "draft" : "sending" }),
       enviar: async () => {
-        throw new ErroDaTransmissao(400, "http_400", "400 Broadcast is not in draft");
+        throw new BroadcastError(400, "http_400", "400 Broadcast is not in draft");
       },
     });
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toMatch(/^transmissao:sending:/);
     expect(t.campaigns[0]).toMatchObject({ status: "running", failure_code: null });
   });
@@ -809,15 +809,15 @@ describe("truncated report", () => {
       destinatarios: async () => ({ itens: [item("+595981000001")], temMais: true, lidos: 1, total: 2 }),
     });
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toMatch(/:relatorio_incompleto$/);
     expect(t.campaign_recipients[1]!.status).toBe("sending");
     expect(t.campaigns[0]!.status).toBe("running");
   });
 
   it("page limit follows list size", () => {
-    expect(paginasDoRelatorio(0)).toBe(10);
-    expect(paginasDoRelatorio(25_000)).toBe(260);
+    expect(reportPages(0)).toBe(10);
+    expect(reportPages(25_000)).toBe(260);
   });
 });
 
@@ -838,7 +838,7 @@ describe("platform rejected everyone", () => {
       }),
     });
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.detalhe).toMatch(/:tudo_falhou$/);
     expect(t.campaigns[0]).toMatchObject({ status: "failed", failure_code: "transmissao_tudo_falhou" });
   });
@@ -856,7 +856,7 @@ describe("platform rejected everyone", () => {
       }),
     });
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, provider_broadcast_id: "b1" }, NOW);
     expect(r.concluidas).toBe(1);
     expect(t.campaigns[0]!.status).toBe("completed");
   });
@@ -865,25 +865,25 @@ describe("platform rejected everyone", () => {
 
 
 describe("cancelling broadcast campaigns", () => {
-  const loaded = (over: Partial<CampanhaCarregada> = {}) =>
-    ({ id: "c1", organization_id: ORG, channel_session_id: "s1", status: "running", provider_broadcast_id: "b1", ...over }) as CampanhaCarregada;
+  const loaded = (over: Partial<LoadedCampaign> = {}) =>
+    ({ id: "c1", organization_id: ORG, channel_session_id: "s1", status: "running", provider_broadcast_id: "b1", ...over }) as LoadedCampaign;
 
   it("provider rejects cancellation: campaign reports it and closes in-flight recipients", async () => {
     const t = worldWith(null, three().map((d) => ({ ...d, status: "sending" })), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
     world.ops = provider({
       ler: async () => ({ estado: "sending" }),
       cancelar: async () => {
-        throw new ErroDaTransmissao(500, "http_500", "500 erro");
+        throw new BroadcastError(500, "http_500", "500 erro");
       },
     }).ops;
-    const closed = await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+    const closed = await endBroadcast(fakeAdmin(t), loaded(), NOW);
     expect(closed).toBe(3);
-    expect(t.campaigns[0]).toMatchObject({ failure_code: "transmissao_cancelamento_recusado", failure_detail: DETALHE_CANCELAMENTO_RECUSADO });
+    expect(t.campaigns[0]).toMatchObject({ failure_code: "transmissao_cancelamento_recusado", failure_detail: CANCELLATION_REJECTED_DETAIL });
   });
 
   describe("only provider-confirmed completion counts as stopped", () => {
 
-    const reading = (...states: EstadoDaTransmissao[]) => {
+    const reading = (...states: BroadcastState[]) => {
       let i = 0;
       return { ler: async () => ({ estado: states[Math.min(i++, states.length - 1)]! }) };
     };
@@ -894,12 +894,12 @@ describe("cancelling broadcast campaigns", () => {
       const t = cancelled();
       const { ops, chamadas: calls } = provider(reading(state));
       world.ops = ops;
-      expect(await encerrarTransmissao(fakeAdmin(t), loaded(), NOW)).toBe(3);
+      expect(await endBroadcast(fakeAdmin(t), loaded(), NOW)).toBe(3);
       expect(calls.cancelar).toEqual(["b1"]);
       expect(calls.descartar).toEqual([]);
       expect(t.campaigns[0]).toMatchObject({
         failure_code: "transmissao_envio_pode_continuar",
-        failure_detail: DETALHE_ENVIO_PODE_CONTINUAR,
+        failure_detail: SEND_CAN_CONTINUE_DETAIL,
       });
     });
 
@@ -907,7 +907,7 @@ describe("cancelling broadcast campaigns", () => {
       const t = cancelled();
       const { ops, chamadas: calls } = provider(reading("sending", "cancelled"));
       world.ops = ops;
-      await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+      await endBroadcast(fakeAdmin(t), loaded(), NOW);
       expect(calls.cancelar).toEqual(["b1"]);
       expect(t.campaigns[0]!.failure_code).toBeNull();
     });
@@ -916,7 +916,7 @@ describe("cancelling broadcast campaigns", () => {
       const t = cancelled();
       const { ops, chamadas: calls } = provider(reading(state));
       world.ops = ops;
-      await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+      await endBroadcast(fakeAdmin(t), loaded(), NOW);
       expect(calls.cancelar).toEqual([]);
       expect(calls.descartar).toEqual([]);
       expect(t.campaigns[0]!.failure_code).toBeNull();
@@ -926,14 +926,14 @@ describe("cancelling broadcast campaigns", () => {
       const t = cancelled();
       const { ops, chamadas: calls } = provider({ ...reading("draft", "cancelled"), descartar: async () => false });
       world.ops = ops;
-      await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+      await endBroadcast(fakeAdmin(t), loaded(), NOW);
       expect(calls.cancelar).toEqual(["b1"]);
       expect(t.campaigns[0]!.failure_code).toBeNull();
     });
 
     it("final snapshot follows stopping, and deleted drafts need no report", async () => {
       const order: string[] = [];
-      const steps = (state: EstadoDaTransmissao) =>
+      const steps = (state: BroadcastState) =>
         provider({
           ler: async () => ({ estado: state }),
           cancelar: async () => void order.push("cancelar"),
@@ -943,12 +943,12 @@ describe("cancelling broadcast campaigns", () => {
           },
         }).ops;
       world.ops = steps("sending");
-      await encerrarTransmissao(fakeAdmin(cancelled()), loaded(), NOW);
+      await endBroadcast(fakeAdmin(cancelled()), loaded(), NOW);
       expect(order).toEqual(["cancelar", "relatorio"]);
 
       order.length = 0;
       world.ops = steps("draft");
-      await encerrarTransmissao(fakeAdmin(cancelled()), loaded(), NOW);
+      await endBroadcast(fakeAdmin(cancelled()), loaded(), NOW);
       expect(order).toEqual([]);
     });
 
@@ -962,19 +962,19 @@ describe("cancelling broadcast campaigns", () => {
         },
       });
       world.ops = ops;
-      const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+      const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
       expect(r.detalhe).toBe("parada_antes_de_mandar:cancelled");
       expect(calls.cancelar).toEqual(["b1"]);
       expect(t.campaigns[0]).toMatchObject({
         failure_code: "transmissao_envio_pode_continuar",
-        failure_detail: DETALHE_ENVIO_PODE_CONTINUAR,
+        failure_detail: SEND_CAN_CONTINUE_DETAIL,
       });
     });
   });
 
   describe("one message contains everything requiring inspection", () => {
     it("every unconfirmed-stop message mentions both sending and the draft", () => {
-      for (const sentence of [DETALHE_CANCELAMENTO_RECUSADO, DETALHE_CANCELAMENTO_SEM_CONEXAO, DETALHE_ENVIO_PODE_CONTINUAR]) {
+      for (const sentence of [CANCELLATION_REJECTED_DETAIL, CANCELLATION_NO_CONNECTION_DETAIL, SEND_CAN_CONTINUE_DETAIL]) {
         expect(sentence).toMatch(/Canceled in the CRM, but .* and sending may continue\./);
         expect(sentence).toMatch(/Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there\./);
       }
@@ -985,16 +985,16 @@ describe("cancelling broadcast campaigns", () => {
       const t = worldWith(null, three(), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
       world.ops = provider({
         ler: async () => {
-          throw new ErroDaTransmissao(503, "http_503", "503 fora do ar");
+          throw new BroadcastError(503, "http_503", "503 fora do ar");
         },
         cancelar: async () => {
-          throw new ErroDaTransmissao(503, "http_503", "503 fora do ar");
+          throw new BroadcastError(503, "http_503", "503 fora do ar");
         },
       }).ops;
-      await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+      await endBroadcast(fakeAdmin(t), loaded(), NOW);
       expect(t.campaigns[0]).toMatchObject({
         failure_code: "transmissao_cancelamento_recusado",
-        failure_detail: DETALHE_CANCELAMENTO_RECUSADO,
+        failure_detail: CANCELLATION_REJECTED_DETAIL,
       });
     });
 
@@ -1002,28 +1002,28 @@ describe("cancelling broadcast campaigns", () => {
       const t = worldWith(null, three(), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
       const { ops, chamadas: calls } = provider({
         descartar: async () => {
-          throw new ErroDaTransmissao(500, "http_500", "500 erro");
+          throw new BroadcastError(500, "http_500", "500 erro");
         },
       });
       world.ops = ops;
-      await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+      await endBroadcast(fakeAdmin(t), loaded(), NOW);
       expect(calls.cancelar).toEqual([]);
-      expect(t.campaigns[0]!.failure_detail).toBe(DETALHE_RASCUNHO_NAO_APAGADO);
+      expect(t.campaigns[0]!.failure_detail).toBe(DRAFT_NOT_DELETED_DETAIL);
     });
   });
 
   it("number cannot reach the provider: closes in-flight recipients and warns", async () => {
     const t = worldWith(null, three().map((d) => ({ ...d, status: "sending" })), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
     world.ops = null;
-    const closed = await encerrarTransmissao(fakeAdmin(t), loaded(), NOW);
+    const closed = await endBroadcast(fakeAdmin(t), loaded(), NOW);
     expect(closed).toBe(3);
     expect(t.campaign_recipients.every((d) => d.status === "cancelled")).toBe(true);
-    expect(t.campaigns[0]!.failure_detail).toBe(DETALHE_CANCELAMENTO_SEM_CONEXAO);
+    expect(t.campaigns[0]!.failure_detail).toBe(CANCELLATION_NO_CONNECTION_DETAIL);
   });
 
   it("without a created broadcast, ordinary campaign `sending` rows remain untouched", async () => {
     const t = worldWith(null, [recipient("r1", "+595981000001", "sending")], campaignRow({ status: "cancelled" }));
-    expect(await encerrarTransmissao(fakeAdmin(t), loaded({ provider_broadcast_id: null }), NOW)).toBe(0);
+    expect(await endBroadcast(fakeAdmin(t), loaded({ provider_broadcast_id: null }), NOW)).toBe(0);
     expect(t.campaign_recipients[0]!.status).toBe("sending");
   });
 
@@ -1031,36 +1031,36 @@ describe("cancelling broadcast campaigns", () => {
     const inDraft = worldWith(null, three(), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
     const draft = provider();
     world.ops = draft.ops;
-    await encerrarTransmissao(fakeAdmin(inDraft), loaded(), NOW);
+    await endBroadcast(fakeAdmin(inDraft), loaded(), NOW);
     expect(draft.chamadas.descartar).toEqual(["b1"]);
 
     const sending = worldWith(null, three(), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
     const sendingLocal = provider({ ler: async () => ({ estado: "sending" }) });
     world.ops = sendingLocal.ops;
-    await encerrarTransmissao(fakeAdmin(sending), loaded(), NOW);
+    await endBroadcast(fakeAdmin(sending), loaded(), NOW);
     expect(sendingLocal.chamadas.descartar).toEqual([]);
   });
 
   it("draft not deleted: informs the person who cancelled", async () => {
-    const refusals: Array<[Partial<OpsDeTransmissao>, string, string]> = [
+    const refusals: Array<[Partial<BroadcastOps>, string, string]> = [
       [
         {
           descartar: async () => {
-            throw new ErroDaTransmissao(500, "http_500", "500 erro");
+            throw new BroadcastError(500, "http_500", "500 erro");
           },
         },
         "transmissao_rascunho_nao_apagado",
-        DETALHE_RASCUNHO_NAO_APAGADO,
+        DRAFT_NOT_DELETED_DETAIL,
       ],
-      [{ descartar: async () => false }, "transmissao_envio_pode_continuar", DETALHE_ENVIO_PODE_CONTINUAR],
+      [{ descartar: async () => false }, "transmissao_envio_pode_continuar", SEND_CAN_CONTINUE_DETAIL],
       [
         {
           ler: async () => {
-            throw new ErroDaTransmissao(503, "http_503", "503 fora do ar");
+            throw new BroadcastError(503, "http_503", "503 fora do ar");
           },
         },
         "transmissao_envio_pode_continuar",
-        DETALHE_ENVIO_PODE_CONTINUAR,
+        SEND_CAN_CONTINUE_DETAIL,
       ],
     ];
     const log = vi.spyOn(logger, "warn");
@@ -1068,7 +1068,7 @@ describe("cancelling broadcast campaigns", () => {
       log.mockClear();
       const t = worldWith(null, three(), campaignRow({ status: "cancelled", provider_broadcast_id: "b1" }));
       world.ops = provider(refusal).ops;
-      expect(await encerrarTransmissao(fakeAdmin(t), loaded(), NOW)).toBe(3);
+      expect(await endBroadcast(fakeAdmin(t), loaded(), NOW)).toBe(3);
       expect(t.campaigns[0]).toMatchObject({ failure_code: code, failure_detail: sentence });
       expect(log).toHaveBeenCalledWith(
         "[campanha] parada da transmissão cancelada não confirmada",
@@ -1079,7 +1079,7 @@ describe("cancelling broadcast campaigns", () => {
   });
 
   it("cancelled during phone upload: round deletes the draft and warns on failure", async () => {
-    const run = async (over: Partial<OpsDeTransmissao>) => {
+    const run = async (over: Partial<BroadcastOps>) => {
       const t = worldWith(10, three());
       const { ops, chamadas: calls } = provider({
         ...over,
@@ -1089,7 +1089,7 @@ describe("cancelling broadcast campaigns", () => {
         },
       });
       world.ops = ops;
-      const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+      const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
       expect(r.detalhe).toBe("parada_antes_de_mandar:cancelled");
       expect(calls.enviar).toBe(0);
       expect(t.campaign_recipients.every((d) => d.status === "cancelled")).toBe(true);
@@ -1102,19 +1102,19 @@ describe("cancelling broadcast campaigns", () => {
 
     const refused = await run({
       descartar: async () => {
-        throw new ErroDaTransmissao(500, "http_500", "500 erro");
+        throw new BroadcastError(500, "http_500", "500 erro");
       },
     });
     expect(refused.t.campaigns[0]).toMatchObject({
       failure_code: "transmissao_rascunho_nao_apagado",
-      failure_detail: DETALHE_RASCUNHO_NAO_APAGADO,
+      failure_detail: DRAFT_NOT_DELETED_DETAIL,
     });
   });
 
   it("action counts in-flight recipients rather than reporting zero cancellations", async () => {
     const t = worldWith(null, three().map((d) => ({ ...d, status: "sending" })), campaignRow({ provider_broadcast_id: "b1" }));
     world.ops = provider().ops;
-    const r = await cancelarAcao(fakeAdmin(t), loaded(), NOW);
+    const r = await cancelAction(fakeAdmin(t), loaded(), NOW);
     expect(r).toMatchObject({ ok: true, cancelados: 3 });
   });
 });
@@ -1127,7 +1127,7 @@ describe("broadcast ID cannot be stored", () => {
     world.erroNoUpdateDaCampanha = { code: "57014", message: "statement timeout" };
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_id_nao_gravado");
     expect(calls.descartar).toEqual(["b1"]);
     expect(t.campaigns[0]).toMatchObject({ status: "paused", failure_code: "transmissao_id_nao_gravado" });
@@ -1140,7 +1140,7 @@ describe("provider-skipped recipients", () => {
   it("counts with a neutral name: duplicates and non-WhatsApp numbers both mean `skipped`", async () => {
     const t = worldWith(null, three());
     world.ops = provider({ adicionar: async (_id, tel) => ({ adicionados: tel.length - 1, pulados: 1 }) }).ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("transmissao:sending:3:pulados_pelo_provedor_1");
   });
 });
@@ -1159,13 +1159,13 @@ describe("`sending` without a broadcast ID is not a broadcast reservation", () =
     const t = withR1SendingViaRunOfAlways();
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_envio_em_voo");
     expect(calls.criar).toBe(0);
     expect(calls.adicionados).toEqual([]);
     expect(calls.enviar).toBe(0);
     expect(t.campaigns[0]).toMatchObject({ status: "paused", failure_code: "transmissao_envio_em_voo" });
-    expect(t.campaigns[0]!.failure_detail).toBe(DETALHE_ENVIO_EM_VOO);
+    expect(t.campaigns[0]!.failure_detail).toBe(SEND_IN_FLIGHT_DETAIL);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["sending", "pending", "pending"]);
   });
 
@@ -1173,10 +1173,10 @@ describe("`sending` without a broadcast ID is not a broadcast reservation", () =
     const t = withR1SendingViaRunOfAlways();
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     t.campaign_recipients[0]!.status = "sent";
     t.campaigns[0]!.status = "running";
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("transmissao:sending:2");
     expect(calls.adicionados).toEqual(["+595981000002", "+595981000003"]);
   });
@@ -1194,7 +1194,7 @@ describe("`sending` without a broadcast ID is not a broadcast reservation", () =
         return admin.from(table);
       },
     };
-    const r = await rodarCampanhaEmTransmissao(withARace as never, CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(withARace as never, CAMPAIGN, NOW);
     expect(r.detalhe).toBe("transmissao:sending:2");
     expect(calls.adicionados).toEqual(["+595981000002", "+595981000003"]);
   });
@@ -1204,7 +1204,7 @@ describe("`sending` without a broadcast ID is not a broadcast reservation", () =
     t.campaigns[0]!.provider_broadcast_id = "b9";
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(r.detalhe).toBe("ja_entregue");
     expect(calls.criar).toBe(0);
     expect(t.campaigns[0]!.status).toBe("running");
@@ -1213,7 +1213,7 @@ describe("`sending` without a broadcast ID is not a broadcast reservation", () =
 
 describe("broadcast volume enters number pacing once", () => {
   const all = ["+595981000001", "+595981000002", "+595981000003"];
-  const report = (x: Partial<DestinatarioDaTransmissao> = {}) =>
+  const report = (x: Partial<BroadcastRecipient> = {}) =>
     provider({
       ler: async () => ({ estado: "sending" }),
       destinatarios: async () => ({
@@ -1231,21 +1231,21 @@ describe("broadcast volume enters number pacing once", () => {
     const t = worldWith(10, three());
     world.ops = provider().ops;
     world.livroFalha = true;
-    const first = await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    const first = await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     expect(first.enviadas).toBe(3);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["sending", "sending", "sending"]);
     expect(world.contados).toEqual([]);
 
     world.livroFalha = false;
     world.ops = report();
-    await rodarCampanhaEmTransmissao(fakeAdmin(t), WITH_ID, NOW);
+    await runCampaignAsBroadcast(fakeAdmin(t), WITH_ID, NOW);
     expect(world.contados).toEqual([3]);
   });
 
   it("round fails between sending and accounting: monitoring counts at provider send time", async () => {
     const t = alreadyDelivered();
     world.ops = report({ enviadoEm: "2026-11-02T13:50:00.000Z" });
-    await rodarCampanhaEmTransmissao(fakeAdmin(t), WITH_ID, NOW);
+    await runCampaignAsBroadcast(fakeAdmin(t), WITH_ID, NOW);
     expect(world.contados).toEqual([3]);
     expect(world.datasDoLivro).toEqual([new Date("2026-11-02T13:50:00.000Z")]);
   });
@@ -1253,10 +1253,10 @@ describe("broadcast volume enters number pacing once", () => {
   it("counted at send time, never counted again on each monitoring round", async () => {
     const t = worldWith(10, three());
     world.ops = provider().ops;
-    await rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPAIGN, NOW);
+    await runCampaignAsBroadcast(fakeAdmin(t), CAMPAIGN, NOW);
     world.ops = report();
-    await rodarCampanhaEmTransmissao(fakeAdmin(t), WITH_ID, NOW);
-    await rodarCampanhaEmTransmissao(fakeAdmin(t), WITH_ID, NOW);
+    await runCampaignAsBroadcast(fakeAdmin(t), WITH_ID, NOW);
+    await runCampaignAsBroadcast(fakeAdmin(t), WITH_ID, NOW);
     expect(world.contados).toEqual([3]);
     expect([...world.lotes.keys()]).toEqual(["c1:b1"]);
   });
@@ -1265,7 +1265,7 @@ describe("broadcast volume enters number pacing once", () => {
     const t = alreadyDelivered();
     world.ops = report();
     world.livroFalha = true;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), WITH_ID, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), WITH_ID, NOW);
     expect(r.detalhe).toMatch(/^transmissao:sending:/);
     expect(t.campaign_recipients[0]!.status).toBe("sent");
   });
@@ -1281,34 +1281,34 @@ describe("campaign maximum subtracts prior sends", () => {
     const t = worldWith(null, [...sentLocal(3, TODAY_EARLY), ...three()]);
     const { ops, chamadas: calls } = provider();
     world.ops = ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 5 }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 5 }, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_acima_do_teto:3>2");
-    expect(t.campaigns[0]!.failure_detail).toBe(DETALHE_ACIMA_DO_TETO_DA_CAMPANHA);
+    expect(t.campaigns[0]!.failure_detail).toBe(CAMPAIGN_LIMIT_EXCEEDED_DETAIL);
     expect(calls.criar).toBe(0);
   });
 
   it("hourly limit excludes early sends but includes those from half an hour ago", async () => {
     const early = worldWith(null, [...sentLocal(3, TODAY_EARLY), ...three()]);
     world.ops = provider().ops;
-    expect((await rodarCampanhaEmTransmissao(fakeAdmin(early), { ...CAMPAIGN, teto_horario: 3 }, NOW)).enviadas).toBe(3);
+    expect((await runCampaignAsBroadcast(fakeAdmin(early), { ...CAMPAIGN, teto_horario: 3 }, NOW)).enviadas).toBe(3);
 
     const recent = worldWith(null, [...sentLocal(1, HALF_AN_HOUR_AGO), ...three()]);
     world.ops = provider().ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(recent), { ...CAMPAIGN, teto_horario: 3 }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(recent), { ...CAMPAIGN, teto_horario: 3 }, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_acima_do_teto:3>2");
   });
 
   it("yesterday does not count toward today's daily maximum", async () => {
     const t = worldWith(null, [...sentLocal(3, "2026-11-01T20:00:00.000Z"), ...three()]);
     world.ops = provider().ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 5 }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 5 }, NOW);
     expect(r.enviadas).toBe(3);
   });
 
   it("above 1,000 sends, accounting does not stop at PostgREST's row limit", async () => {
     const t = worldWith(null, [...sentLocal(1_200, TODAY_EARLY), ...three()]);
     world.ops = provider().ops;
-    const r = await rodarCampanhaEmTransmissao(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 1_202 }, NOW);
+    const r = await runCampaignAsBroadcast(fakeAdmin(t), { ...CAMPAIGN, teto_diario: 1_202 }, NOW);
     expect(r.detalhe).toBe("pausada:transmissao_acima_do_teto:3>2");
   });
 
@@ -1322,9 +1322,9 @@ describe("campaign maximum subtracts prior sends", () => {
       enviadasHojeNaCampanha: 0,
       enviadasNaHoraNaCampanha: 0,
     };
-    expect(tetoDaTransmissao(base)).toEqual({ cabe: true });
-    expect(tetoDaTransmissao({ ...base, enviadasHojeNaCampanha: 6 })).toEqual({ cabe: false, de: "campanha", livre: 4 });
-    expect(tetoDaTransmissao({ ...base, enviadasNaHoraNaCampanha: 4 })).toEqual({ cabe: false, de: "campanha", livre: 4 });
-    expect(tetoDaTransmissao({ ...base, enviadasHojeNaCampanha: 99 })).toEqual({ cabe: false, de: "campanha", livre: 0 });
+    expect(broadcastLimit(base)).toEqual({ cabe: true });
+    expect(broadcastLimit({ ...base, enviadasHojeNaCampanha: 6 })).toEqual({ cabe: false, de: "campanha", livre: 4 });
+    expect(broadcastLimit({ ...base, enviadasNaHoraNaCampanha: 4 })).toEqual({ cabe: false, de: "campanha", livre: 4 });
+    expect(broadcastLimit({ ...base, enviadasHojeNaCampanha: 99 })).toEqual({ cabe: false, de: "campanha", livre: 0 });
   });
 });

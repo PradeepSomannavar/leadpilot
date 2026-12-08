@@ -7,17 +7,17 @@ import {
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
 
-export interface InstalacaoDeModelo {
+export interface TemplateInstallation {
   model_id: string;
   stage_id?: string;
   name?: string;
 }
 
-export function useInstalarModelo() {
+export function useInstallTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ["followup", "flows", "from-model"],
-    mutationFn: async (entry: InstalacaoDeModelo) => {
+    mutationFn: async (entry: TemplateInstallation) => {
       const res = await apiClient.post<{ data: FollowupFlowPointerRow }>(
         "/api/v1/ai/followup-flows/from-model",
         entry,

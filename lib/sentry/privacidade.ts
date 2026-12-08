@@ -18,7 +18,7 @@ const COLLECTION_RESTRICTED = {
   stackFrameVariables: false,
 };
 
-export const opcoesDePrivacidade = {
+export const privacyOptions = {
   dataCollection: COLLECTION_RESTRICTED,
   ...sentryScrubHooks,
 };

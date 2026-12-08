@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  copyDaPromessaSemDono,
+  unownedPromiseCopy,
   kindLabel,
   KIND_LABEL,
   SEVERITY_LABEL,
-  type PromessaSemDono,
+  type UnownedPromise,
 } from "./agent-inbox-copy";
 
 describe("agent-inbox-copy — plain-language runtime notification labels", () => {
@@ -42,7 +42,7 @@ describe("agent-inbox-copy — plain-language runtime notification labels", () =
 });
 
 describe("copyDaPromessaSemDono — the notification only claims established facts", () => {
-  const REASONS: PromessaSemDono[] = [
+  const REASONS: UnownedPromise[] = [
     "operador_sem_ferramentas",
     "operador_nao_agiu",
     "operador_nao_rodou",
@@ -50,7 +50,7 @@ describe("copyDaPromessaSemDono — the notification only claims established fac
 
   it("NO text claims fulfillment, in either title or body", () => {
     for (const because of REASONS) {
-      const { title, body } = copyDaPromessaSemDono(1, because);
+      const { title, body } = unownedPromiseCopy(1, because);
       const text = `${title} ${body}`.toLowerCase();
       for (const forbidden of ["cumpriu", "cumprida", "cumprido", "cumprimento", "fulfilled", "fulfillment"]) {
         expect(text, `o motivo ${because} voltou a afirmar cumprimento ("${forbidden}")`).not.toContain(
@@ -68,25 +68,25 @@ describe("copyDaPromessaSemDono — the notification only claims established fac
   });
 
   it("without a selected capability, directs to the assistant screen", () => {
-    const { body } = copyDaPromessaSemDono(1, "operador_sem_ferramentas");
+    const { body } = unownedPromiseCopy(1, "operador_sem_ferramentas");
     expect(body).toContain("It doesn't have any capability marked yet to record this in the system, so nothing was scheduled or noted.");
     expect(body).toContain("on the assistant's screen, mark what it can do");
   });
 
   it("with a capability but no action, asks for a decision, NOT configuration", () => {
-    const { body } = copyDaPromessaSemDono(1, "operador_nao_agiu");
+    const { body } = unownedPromiseCopy(1, "operador_nao_agiu");
     expect(body).not.toContain("mark what it can do");
     expect(body).toContain("Open the conversation, check what was agreed, and decide who'll do it.");
   });
 
   it("plural: the title counts promises", () => {
-    expect(copyDaPromessaSemDono(3, "operador_nao_agiu").title).toContain("3 promises");
-    expect(copyDaPromessaSemDono(1, "operador_nao_agiu").title).not.toContain("1 promises");
+    expect(unownedPromiseCopy(3, "operador_nao_agiu").title).toContain("3 promises");
+    expect(unownedPromiseCopy(1, "operador_nao_agiu").title).not.toContain("1 promises");
   });
 
   it("no text carries internal vocabulary", () => {
     for (const because of REASONS) {
-      const { title, body } = copyDaPromessaSemDono(2, because);
+      const { title, body } = unownedPromiseCopy(2, because);
       const text = `${title} ${body}`;
       for (const jargon of ["operador_", "operator", "mcp", "tool", "payload", "job"]) {
         expect(text.toLowerCase(), `jargão "${jargon}" no texto de ${because}`).not.toContain(jargon);
@@ -97,7 +97,7 @@ describe("copyDaPromessaSemDono — the notification only claims established fac
 
 describe("copyDaPromessaSemDono — in the reader language", () => {
   it("renders the stored title and body in English", () => {
-    const { title, body } = copyDaPromessaSemDono(1, "operador_nao_agiu", "en");
+    const { title, body } = unownedPromiseCopy(1, "operador_nao_agiu", "en");
     expect(title).toBe("The assistant promised something to the client and no one was left in charge");
     expect(body).toContain("Open the conversation, check what was agreed, and decide who'll do it.");
   });

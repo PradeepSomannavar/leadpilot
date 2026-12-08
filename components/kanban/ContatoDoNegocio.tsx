@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
-import { dadosDoCardParaContato } from "@/lib/leads/dados-do-card-para-contato";
+import { cardDataForContact } from "@/lib/leads/dados-do-card-para-contato";
 import type { Lead } from "@/lib/types/leads";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,30 +16,30 @@ import { useContact } from "@/hooks/contacts/useContact";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useT } from "@/hooks/i18n/useT";
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { boardKey } from "@/hooks/kanban/useBoard";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import {
-  chaveDosContatosRelacionados,
-  useContatosRelacionados,
+  relatedContactsKey,
+  useRelatedContacts,
 } from "@/hooks/leads/useContatosRelacionados";
 import { ApiError } from "@/lib/api/types";
 import {
-  useAdicionarParticipante,
-  useAdicionarPeloTelefone,
-  useRemoverParticipante,
+  useAddParticipant,
+  useAddByPhone,
+  useRemoveParticipant,
 } from "@/hooks/leads/useParticipantesDoNegocio";
-import type { ContatoRelacionado } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import type { RelatedContact } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
 import {
-  aplicarLinks,
+  applyLinks,
   EXEMPLO_DE_LINK,
-  lerLinks,
-  normalizarLink,
+  readLinks,
+  normalizeLink,
   TIPOS_DE_LINK,
-  tiposInvalidos,
-  type LinksDoContato,
-  type TipoDeLink,
+  invalidTypes,
+  type ContactLinks,
+  type LinkType,
 } from "@/lib/leads/links-de-contato";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
 
 interface Props {
@@ -50,7 +50,7 @@ interface Props {
   podeCriarContato?: boolean;
 }
 
-export function ContatoDoNegocio({
+export function DealContact({
   contactId,
   pipelineId,
   leadId,
@@ -90,13 +90,13 @@ export function ContatoDoNegocio({
               onOpenChange={setCreating}
               leadId={lead.id}
               nomeInicial={lead.title}
-              dadosIniciais={dadosDoCardParaContato(lead)}
+              dadosIniciais={cardDataForContact(lead)}
               referenciaDoCard={lead.description}
               permitirIniciarConversa={false}
               onCriado={(c) => {
                 setLink(c.id);
-                void qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
-                void qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(lead.id) });
+                void qc.invalidateQueries({ queryKey: boardKey(pipelineId) });
+                void qc.invalidateQueries({ queryKey: relatedContactsKey(lead.id) });
               }}
             />
           )}
@@ -168,7 +168,7 @@ function SelectorOfLink({
     setError(null);
     try {
       await edit.mutateAsync({ leadId, patch: { contact_id: contact.id } });
-      await qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
+      await qc.invalidateQueries({ queryKey: relatedContactsKey(leadId) });
       toast.success(t("Contact linked to the deal."));
       onLinkedLocal(contact.id);
     } catch (err) {
@@ -195,7 +195,7 @@ function SelectorOfLink({
       )}
       <ul className="space-y-1">
         {contacts.map((contactLocal) => {
-          const name = nomeDoContato(contactLocal) ?? "";
+          const name = contactName(contactLocal) ?? "";
           return (
             <li key={contactLocal.id} className="flex items-center gap-2 text-xs">
               <span className="min-w-0 truncate">{name || "—"}</span>
@@ -314,7 +314,7 @@ function FooterOfLink({
 
 function PeopleRelated({ leadId }: { leadId: string | null }) {
   const t = useT();
-  const { data, isLoading, isError } = useContatosRelacionados(leadId);
+  const { data, isLoading, isError } = useRelatedContacts(leadId);
   if (!leadId) return null;
   if (isError) {
     return (
@@ -387,7 +387,7 @@ function FormOfPhone({ leadId, onFechar: onClose }: { leadId: string; onFechar: 
   const [phone, setPhone] = useState("");
   const [nameLocal, setName] = useState("");
   const [roleLocal, setRole] = useState("");
-  const enable = useAdicionarPeloTelefone(leadId);
+  const enable = useAddByPhone(leadId);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -468,9 +468,9 @@ function FormOfPhone({ leadId, onFechar: onClose }: { leadId: string; onFechar: 
   );
 }
 
-function RemoveParticipant({ leadId, pessoa: personLocal }: { leadId: string; pessoa: ContatoRelacionado }) {
+function RemoveParticipant({ leadId, pessoa: personLocal }: { leadId: string; pessoa: RelatedContact }) {
   const t = useT();
-  const remove = useRemoverParticipante(leadId);
+  const remove = useRemoveParticipant(leadId);
   const targetLocal = personLocal.nome ?? "";
   return (
     <Button
@@ -515,7 +515,7 @@ function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string;
   const t = useT();
   const [searchLocal2, setSearchLocal] = useState("");
   const [roleLocal2, setRoleLocal] = useState("");
-  const add = useAdicionarParticipante(leadId);
+  const add = useAddParticipant(leadId);
   const termLocal = searchLocal2.trim();
   const { data, isLoading } = useContactList({ search: termLocal || undefined, limit: 5 });
   const contactsLocal = data?.pages[0]?.data ?? [];
@@ -565,7 +565,7 @@ function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string;
       <ul className="space-y-1">
         {contactsLocal.map((contactLocal3) => (
           <li key={contactLocal3.id} className="flex items-center gap-2 text-xs">
-            <span className="min-w-0 truncate">{nomeDoContato(contactLocal3) ?? "—"}</span>
+            <span className="min-w-0 truncate">{contactName(contactLocal3) ?? "—"}</span>
             <Button
               type="button"
               size="sm"
@@ -594,7 +594,7 @@ function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string;
 
 function DataOfContact({ contato: contactLocal4 }: { contato: Contact }) {
   const t = useT();
-  const nameLocal2 = nomeDoContato(contactLocal4);
+  const nameLocal2 = contactName(contactLocal4);
   const digits = (contactLocal4.phone_number ?? "").replace(/\D/g, "");
 
   return (
@@ -649,11 +649,11 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
   const t = useT();
   const qc = useQueryClient();
   const update = useUpdateContact(contactLocal5.id);
-  const [values, setValues] = useState<LinksDoContato>(() => lerLinks(contactLocal5.custom_fields));
+  const [values, setValues] = useState<ContactLinks>(() => readLinks(contactLocal5.custom_fields));
   const [attemptedSave, setAttemptedSave] = useState(false);
-  const invalidItems = new Set<TipoDeLink>(tiposInvalidos(values));
+  const invalidItems = new Set<LinkType>(invalidTypes(values));
 
-  function set(typeLocal: TipoDeLink, valueLocal: string) {
+  function set(typeLocal: LinkType, valueLocal: string) {
     setValues((current) => ({ ...current, [typeLocal]: valueLocal }));
   }
 
@@ -666,9 +666,9 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
     }
     try {
       await update.mutateAsync({
-        custom_fields: aplicarLinks(contactLocal5.custom_fields, values),
+        custom_fields: applyLinks(contactLocal5.custom_fields, values),
       });
-      await qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
+      await qc.invalidateQueries({ queryKey: boardKey(pipelineId) });
       toast.success(t("Links saved."));
     } catch {
       // `useUpdateContact` já mostra o erro da API; aqui só não deixar a
@@ -680,7 +680,7 @@ function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact;
     <form onSubmit={saveLocal} className="space-y-3" data-testid="formulario-de-links">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {TIPOS_DE_LINK.map(({ id, rotulo: label }) => {
-          const href = normalizarLink(values[id]);
+          const href = normalizeLink(values[id]);
           const errorLocal3 = attemptedSave && invalidItems.has(id);
           return (
             <div key={id} className="space-y-1">

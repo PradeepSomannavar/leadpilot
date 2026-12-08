@@ -1,19 +1,19 @@
 "use server";
 
 /** Saves Google Ads conversion rules by stage (migration 0436). */
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { eventoDaEtapa, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
+import { stageEvent, CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 
-export type SalvarRegrasResult =
+export type SaveRulesResult =
   | { ok: true }
   | {
       ok: false;
@@ -34,7 +34,7 @@ const ruleSchema = z
     enabled: z.boolean(),
     label: z.string().trim().max(100),
     google_action_id: z.string().trim().max(32).regex(/^\d*$/, "digits only"),
-    category: z.enum(VALORES_DE_CATEGORIA),
+    category: z.enum(CATEGORY_VALUES),
     included_in_conversions: z.boolean(),
     channel: z.enum(["todos", "whatsapp", "outros"]),
   })
@@ -49,11 +49,11 @@ const entradaSchema = z
     message: "Repeated stage.",
   });
 
-export type RegraDeConversaoInput = z.input<typeof ruleSchema>;
+export type ConversionRuleInput = z.input<typeof ruleSchema>;
 
-export async function salvarRegrasDeConversaoGoogle(
-  input: RegraDeConversaoInput[],
-): Promise<SalvarRegrasResult> {
+export async function saveGoogleConversionRules(
+  input: ConversionRuleInput[],
+): Promise<SaveRulesResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
@@ -64,10 +64,10 @@ export async function salvarRegrasDeConversaoGoogle(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const orgId = activeOrg.orgId;
@@ -114,7 +114,7 @@ export async function salvarRegrasDeConversaoGoogle(
       return {
         organization_id: orgId,
         stage_id: r.stage_id,
-        event_name: before?.event_name ?? eventoDaEtapa(r.stage_id),
+        event_name: before?.event_name ?? stageEvent(r.stage_id),
         label: r.label || before?.label || "Pipeline stage",
         google_action_id: r.google_action_id || before?.google_action_id || "0",
         category: r.category,
@@ -152,7 +152,7 @@ export async function salvarRegrasDeConversaoGoogle(
     resourceType: "google_ads_conversion_rules",
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       ligadas: enabledRules.length,

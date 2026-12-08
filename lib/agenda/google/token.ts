@@ -1,13 +1,13 @@
 
-import { ENDERECO_DE_TOKEN, lerRespostaDeToken, type LeituraDeToken } from "./oauth";
-import type { AppDoGoogleConfigurado } from "./config";
+import { TOKEN_URL, readTokenResponse, type TokenRead } from "./oauth";
+import type { ConfiguredGoogleApp } from "./config";
 
 const DEADLINE_MS = 10_000;
 
-async function requestToken(body: URLSearchParams, now: Date): Promise<LeituraDeToken> {
+async function requestToken(body: URLSearchParams, now: Date): Promise<TokenRead> {
   let response: Response;
   try {
-    response = await fetch(ENDERECO_DE_TOKEN, {
+    response = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: body.toString(),
@@ -32,14 +32,14 @@ async function requestToken(body: URLSearchParams, now: Date): Promise<LeituraDe
     };
   }
 
-  return lerRespostaDeToken(raw, { agora: now, status: refusalStatus });
+  return readTokenResponse(raw, { agora: now, status: refusalStatus });
 }
 
-export async function trocarCodigoPorToken(
-  app: AppDoGoogleConfigurado,
+export async function exchangeCodeForToken(
+  app: ConfiguredGoogleApp,
   code: string,
   options: { agora: Date },
-): Promise<LeituraDeToken> {
+): Promise<TokenRead> {
   return requestToken(
     new URLSearchParams({
       code,
@@ -52,11 +52,11 @@ export async function trocarCodigoPorToken(
   );
 }
 
-export async function renovarToken(
-  app: AppDoGoogleConfigurado,
+export async function refreshToken(
+  app: ConfiguredGoogleApp,
   refreshToken: string,
   options: { agora: Date },
-): Promise<LeituraDeToken> {
+): Promise<TokenRead> {
   return requestToken(
     new URLSearchParams({
       refresh_token: refreshToken,

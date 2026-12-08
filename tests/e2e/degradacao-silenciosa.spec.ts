@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -22,7 +22,7 @@ function loadCreds(): Creds {
 }
 
 function envLocal(): Record<string, string> {
-  return carregarEnvLocal();
+  return loadEnvLocal();
 }
 
 const NOTICE =

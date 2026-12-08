@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Logger } from "../../obs/logger";
-import { costCents, precoDoModelo, type TokenUsage } from "./pricing";
+import { costCents, modelPrice, type TokenUsage } from "./pricing";
 import {
-  _esquecerPrecosDoCatalogoParaTestes,
-  candidatosDeId,
-  custoComPrecoDaInstalacao,
-  custoDoModeloForaDoMotor,
-  precoDaInstalacao,
+  _clearCatalogPricesForTests,
+  candidateIds,
+  costWithInstallationPrice,
+  modelCostOutsideEngine,
+  installationPrice,
 } from "./pricing-do-catalogo";
 
 
@@ -63,11 +63,11 @@ function logSpy(): Logger & { warn: ReturnType<typeof vi.fn> } {
   };
 }
 
-beforeEach(() => _esquecerPrecosDoCatalogoParaTestes());
+beforeEach(() => _clearCatalogPricesForTests());
 
 describe("#3013 premise: the engine static table does not know gpt-oss", () => {
   it("the custom provider id remains outside the static table", () => {
-    expect(precoDoModelo("openai/gpt-oss-120b")).toBeUndefined();
+    expect(modelPrice("openai/gpt-oss-120b")).toBeUndefined();
     expect(costCents("openai/gpt-oss-120b", USAGE, "1h")).toBeNull();
   });
 
@@ -84,7 +84,7 @@ describe("🔴 #3013 — custom provider cost through the INSTALLATION catalog",
   it("with a database price row, the call stops recording null cost", async () => {
     const { db } = fakeDatabase([GPT_OSS_ROW]);
 
-    const cost = await custoDoModeloForaDoMotor(db, {
+    const cost = await modelCostOutsideEngine(db, {
       model: "openai/gpt-oss-120b",
       provider: "custom",
       usage: USAGE,
@@ -101,7 +101,7 @@ describe("🔴 #3013 — custom provider cost through the INSTALLATION catalog",
 
   it("reads the two rates separately: swapping input and output fails", async () => {
     const { db } = fakeDatabase([GPT_OSS_ROW]);
-    const price = await precoDaInstalacao(db, "openai/gpt-oss-120b", "custom");
+    const price = await installationPrice(db, "openai/gpt-oss-120b", "custom");
 
     expect(price).toEqual({
       entradaCentsPorMilhao: 15,
@@ -110,23 +110,23 @@ describe("🔴 #3013 — custom provider cost through the INSTALLATION catalog",
     });
 
 
-    expect(custoComPrecoDaInstalacao(price!, ONE_MILLION)).toBeCloseTo(15, 12);
+    expect(costWithInstallationPrice(price!, ONE_MILLION)).toBeCloseTo(15, 12);
     expect(
-      custoComPrecoDaInstalacao(price!, { ...ONE_MILLION, inputTokens: 0, outputTokens: 1_000_000 }),
+      costWithInstallationPrice(price!, { ...ONE_MILLION, inputTokens: 0, outputTokens: 1_000_000 }),
     ).toBeCloseTo(60, 12);
   });
 
   it("an ai_pricing row without a catalog also resolves: the table measured by the owner", async () => {
     const { db } = fakeDatabase([{ ...GPT_OSS_ROW, provider: null, origem: "tabela_de_preco" }]);
 
-    const price = await precoDaInstalacao(db, "openai/gpt-oss-120b", "custom");
+    const price = await installationPrice(db, "openai/gpt-oss-120b", "custom");
     expect(price).toMatchObject({
       entradaCentsPorMilhao: 15,
       saidaCentsPorMilhao: 60,
       origem: "tabela_de_preco",
     });
     expect(
-      await custoDoModeloForaDoMotor(db, {
+      await modelCostOutsideEngine(db, {
         model: "openai/gpt-oss-120b",
         provider: "custom",
         usage: USAGE,
@@ -140,7 +140,7 @@ describe("🔴 #3013 — custom provider cost through the INSTALLATION catalog",
       { ...GPT_OSS_ROW, provider: null, entrada: 99, saida: 999, origem: "tabela_de_preco" },
     ]);
 
-    expect(await precoDaInstalacao(db, "openai/gpt-oss-120b", "custom")).toMatchObject({
+    expect(await installationPrice(db, "openai/gpt-oss-120b", "custom")).toMatchObject({
       entradaCentsPorMilhao: 15,
       saidaCentsPorMilhao: 60,
       origem: "catalogo",
@@ -152,16 +152,16 @@ describe("🔴 #3013 — custom provider cost through the INSTALLATION catalog",
       { ...GPT_OSS_ROW, provider: "openrouter", entrada: 15, saida: 60 },
       { ...GPT_OSS_ROW, provider: "requesty", entrada: 10, saida: 50 },
     ]);
-    expect(await precoDaInstalacao(two.db, "openai/gpt-oss-120b", "requesty")).toMatchObject({
+    expect(await installationPrice(two.db, "openai/gpt-oss-120b", "requesty")).toMatchObject({
       entradaCentsPorMilhao: 10,
     });
 
 
 
-    const withoutOwner = await precoDaInstalacao(two.db, "openai/gpt-oss-120b", "custom");
+    const withoutOwner = await installationPrice(two.db, "openai/gpt-oss-120b", "custom");
     expect(withoutOwner).toMatchObject({ entradaCentsPorMilhao: 15 });
-    _esquecerPrecosDoCatalogoParaTestes();
-    expect(await precoDaInstalacao(two.db, "openai/gpt-oss-120b", "custom")).toEqual(withoutOwner);
+    _clearCatalogPricesForTests();
+    expect(await installationPrice(two.db, "openai/gpt-oss-120b", "custom")).toEqual(withoutOwner);
   });
 });
 
@@ -169,7 +169,7 @@ describe("negative control: an id without a price still has no invented price", 
   it("an id absent from all tables returns null, not a number", async () => {
     const { db } = fakeDatabase([GPT_OSS_ROW]);
 
-    const cost = await custoDoModeloForaDoMotor(db, {
+    const cost = await modelCostOutsideEngine(db, {
       model: "provedor-x/modelo-que-nao-existe",
       provider: "custom",
       usage: USAGE,
@@ -185,7 +185,7 @@ describe("negative control: an id without a price still has no invented price", 
 
 
     expect(
-      await custoDoModeloForaDoMotor(db, {
+      await modelCostOutsideEngine(db, {
         model: "openai/gpt-oss-120b",
         provider: "custom",
         usage: USAGE,
@@ -196,7 +196,7 @@ describe("negative control: an id without a price still has no invented price", 
   it("0/0 is REALLY free and stays 0, not unknown", async () => {
     const { db } = fakeDatabase([{ ...GPT_OSS_ROW, entrada: 0, saida: 0 }]);
     expect(
-      await custoDoModeloForaDoMotor(db, {
+      await modelCostOutsideEngine(db, {
         model: "openai/gpt-oss-120b",
         provider: "custom",
         usage: USAGE,
@@ -208,7 +208,7 @@ describe("negative control: an id without a price still has no invented price", 
     const query = vi.fn(async () => {
       throw new Error('relation "ai_models" does not exist');
     });
-    const cost = await custoDoModeloForaDoMotor({ query } as never, {
+    const cost = await modelCostOutsideEngine({ query } as never, {
       model: "openai/gpt-oss-120b",
       provider: "custom",
       usage: USAGE,
@@ -226,7 +226,7 @@ describe("negative control: an id without a price still has no invented price", 
     const log = logSpy();
     const input = { model: "openai/gpt-oss-120b", provider: "custom", usage: USAGE, log };
 
-    expect(await custoDoModeloForaDoMotor({ query } as never, input)).toBeNull();
+    expect(await modelCostOutsideEngine({ query } as never, input)).toBeNull();
     expect(log.warn).toHaveBeenCalledTimes(1);
     expect(log.warn.mock.calls[0]![0]).toContain("leitura do preço do catálogo falhou");
     expect(log.warn.mock.calls[0]![1]).toMatchObject({
@@ -238,13 +238,13 @@ describe("negative control: an id without a price still has no invented price", 
 
 
     fail = false;
-    expect(await custoDoModeloForaDoMotor({ query } as never, input)).not.toBeNull();
+    expect(await modelCostOutsideEngine({ query } as never, input)).not.toBeNull();
     expect(query).toHaveBeenCalledTimes(2);
   });
 
   it("the query takes ONE parameter: SQL only references $1 and Postgres rejects extra binds", async () => {
     const { db, consultas: queries } = fakeDatabase([GPT_OSS_ROW]);
-    await precoDaInstalacao(db, "openai/gpt-oss-120b", "custom");
+    await installationPrice(db, "openai/gpt-oss-120b", "custom");
     expect(queries).toHaveLength(1);
     expect(queries[0]).toHaveLength(1);
   });
@@ -256,7 +256,7 @@ describe("the null is no longer SILENT: warns once per (provider, model)", () =>
     const log = logSpy();
 
     for (let i = 0; i < 3; i++) {
-      await custoDoModeloForaDoMotor(db, {
+      await modelCostOutsideEngine(db, {
         model: "provedor-x/desconhecido",
         provider: "custom",
         usage: USAGE,
@@ -274,7 +274,7 @@ describe("the null is no longer SILENT: warns once per (provider, model)", () =>
   it("with a resolved price, no warning", async () => {
     const { db } = fakeDatabase([GPT_OSS_ROW]);
     const log = logSpy();
-    await custoDoModeloForaDoMotor(db, {
+    await modelCostOutsideEngine(db, {
       model: "openai/gpt-oss-120b",
       provider: "custom",
       usage: USAGE,
@@ -294,17 +294,17 @@ describe("engine id tolerances apply to the database query", () => {
     };
 
 
-    expect(await precoDaInstalacao(db, "openai/gpt-oss-120b-20250805", "custom")).toEqual(expected);
-    _esquecerPrecosDoCatalogoParaTestes();
+    expect(await installationPrice(db, "openai/gpt-oss-120b-20250805", "custom")).toEqual(expected);
+    _clearCatalogPricesForTests();
 
     const withoutPrefix = fakeDatabase([{ ...GPT_OSS_ROW, id: "gpt-oss-120b" } as FakeRow]);
-    expect(await precoDaInstalacao(withoutPrefix.db, "openai/gpt-oss-120b", "custom")).toEqual(
+    expect(await installationPrice(withoutPrefix.db, "openai/gpt-oss-120b", "custom")).toEqual(
       expected,
     );
   });
 
   it("candidate order starts with the EXACT id", () => {
-    expect(candidatosDeId("openai/gpt-oss-120b-20250805")).toEqual([
+    expect(candidateIds("openai/gpt-oss-120b-20250805")).toEqual([
       "openai/gpt-oss-120b-20250805",
       "openai/gpt-oss-120b",
       "gpt-oss-120b-20250805",
@@ -313,14 +313,14 @@ describe("engine id tolerances apply to the database query", () => {
   });
 
   it("variants replacing DOTS with hyphens come LAST without losing existing variants", () => {
-    expect(candidatosDeId("anthropic/claude-haiku-5.5")).toEqual([
+    expect(candidateIds("anthropic/claude-haiku-5.5")).toEqual([
       "anthropic/claude-haiku-5.5",
       "claude-haiku-5.5",
       "claude-haiku-5-5",
       "anthropic/claude-haiku-5-5",
     ]);
 
-    expect(candidatosDeId("anthropic/claude-haiku-4.5-20251001")).toEqual([
+    expect(candidateIds("anthropic/claude-haiku-4.5-20251001")).toEqual([
       "anthropic/claude-haiku-4.5-20251001",
       "anthropic/claude-haiku-4.5",
       "claude-haiku-4.5-20251001",
@@ -340,9 +340,9 @@ describe("engine id tolerances apply to the database query", () => {
       saida: 50,
       origem: "catalogo",
     };
-    expect(candidatosDeId("anthropic/claude-haiku-5.5")).toContain("claude-haiku-5-5");
+    expect(candidateIds("anthropic/claude-haiku-5.5")).toContain("claude-haiku-5-5");
     const { db } = fakeDatabase([haikuRow]);
-    expect(await precoDaInstalacao(db, "anthropic/claude-haiku-5.5", "openrouter")).toEqual({
+    expect(await installationPrice(db, "anthropic/claude-haiku-5.5", "openrouter")).toEqual({
       entradaCentsPorMilhao: 10,
       saidaCentsPorMilhao: 50,
       origem: "catalogo",
@@ -354,7 +354,7 @@ describe("engine id tolerances apply to the database query", () => {
       { ...GPT_OSS_ROW, entrada: 15, saida: 60 },
       { ...GPT_OSS_ROW, id: "gpt-oss-120b", provider: "requesty", entrada: 10, saida: 50 },
     ]);
-    expect(await precoDaInstalacao(db, "openai/gpt-oss-120b", "custom")).toMatchObject({
+    expect(await installationPrice(db, "openai/gpt-oss-120b", "custom")).toMatchObject({
       entradaCentsPorMilhao: 15,
     });
   });
@@ -364,12 +364,12 @@ describe("one database trip per (provider, model) within TTL", () => {
   it("the first call queries and subsequent calls use the memo", async () => {
     const { db, consultas: queries } = fakeDatabase([GPT_OSS_ROW]);
 
-    await custoDoModeloForaDoMotor(db, {
+    await modelCostOutsideEngine(db, {
       model: "openai/gpt-oss-120b",
       provider: "custom",
       usage: USAGE,
     });
-    await custoDoModeloForaDoMotor(db, {
+    await modelCostOutsideEngine(db, {
       model: "openai/gpt-oss-120b",
       provider: "custom",
       usage: USAGE,
@@ -381,12 +381,12 @@ describe("one database trip per (provider, model) within TTL", () => {
   it("missing prices are memoized too: no query per turn for an unpriced model", async () => {
     const { db, consultas: queries } = fakeDatabase([]);
 
-    await custoDoModeloForaDoMotor(db, {
+    await modelCostOutsideEngine(db, {
       model: "provedor-x/desconhecido",
       provider: "custom",
       usage: USAGE,
     });
-    await custoDoModeloForaDoMotor(db, {
+    await modelCostOutsideEngine(db, {
       model: "provedor-x/desconhecido",
       provider: "custom",
       usage: USAGE,
@@ -397,15 +397,15 @@ describe("one database trip per (provider, model) within TTL", () => {
 
   it("a different provider means another key: the memo does not mix prices", async () => {
     const { db, consultas: queries } = fakeDatabase([GPT_OSS_ROW]);
-    await precoDaInstalacao(db, "openai/gpt-oss-120b", "custom");
-    await precoDaInstalacao(db, "openai/gpt-oss-120b", "openrouter");
+    await installationPrice(db, "openai/gpt-oss-120b", "custom");
+    await installationPrice(db, "openai/gpt-oss-120b", "openrouter");
     expect(queries).toHaveLength(2);
   });
 });
 
 describe("catalog prices do not change costs for models already in the static table", () => {
   it("the static-table number remains what the engine charges", () => {
-    expect(precoDoModelo("claude-haiku-5-5")).toBeDefined();
+    expect(modelPrice("claude-haiku-5-5")).toBeDefined();
     expect(costCents("claude-haiku-5-5", ONE_MILLION, "1h")).toBeCloseTo(10, 12);
   });
 });

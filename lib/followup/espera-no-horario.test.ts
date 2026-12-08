@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "./engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "./engine";
 import {
-  horarioDaEsperaValido,
-  janelaDaEspera,
-  primeiroInstanteNoHorario,
-  type HorarioDaEspera,
+  isWaitScheduleValid,
+  waitWindow,
+  firstInstantInSchedule,
+  type WaitSchedule,
 } from "./espera-no-horario";
 import { flowGraphSchema, waitConfigSchema, type FlowEdge, type FlowGraph, type FlowNode } from "./graph-schema";
 import { processNode, type EnrollmentRow, type LeadFacts } from "./node-handlers";
@@ -13,7 +13,7 @@ import { validateFlowForPublish } from "./validate-publish";
 
 const SP = "America/Sao_Paulo";
 
-const COMMERCIAL: HorarioDaEspera = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
+const COMMERCIAL: WaitSchedule = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
 const H = 3_600_000;
 
 
@@ -28,58 +28,58 @@ function local(instant: Date, timeZoneLocal: string): string {
 }
 
 describe("primeiroInstanteNoHorario — calendar calculation", () => {
-  const window = janelaDaEspera(COMMERCIAL, SP);
+  const window = waitWindow(COMMERCIAL, SP);
 
   it("in-hours instants remain unchanged", () => {
     const tuesday15h = new Date("2026-10-27T18:00:00.000Z"); // ter 15:00 em SP
-    expect(primeiroInstanteNoHorario(tuesday15h, window)).toEqual(tuesday15h);
+    expect(firstInstantInSchedule(tuesday15h, window)).toEqual(tuesday15h);
   });
 
   it("evenings move to next day 9h", () => {
     const tuesday2230 = new Date("2026-10-28T01:30:00.000Z"); // ter 22:30 em SP
-    expect(primeiroInstanteNoHorario(tuesday2230, window).toISOString()).toBe("2026-10-28T12:00:00.000Z"); // qua 09:00
+    expect(firstInstantInSchedule(tuesday2230, window).toISOString()).toBe("2026-10-28T12:00:00.000Z"); // qua 09:00
   });
 
   it("early mornings move to same day 9h", () => {
     const wednesday0615 = new Date("2026-10-28T09:15:00.000Z"); // qua 06:15 em SP
-    expect(primeiroInstanteNoHorario(wednesday0615, window).toISOString()).toBe("2026-10-28T12:00:00.000Z");
+    expect(firstInstantInSchedule(wednesday0615, window).toISOString()).toBe("2026-10-28T12:00:00.000Z");
   });
 
   it("Friday evenings skip closed weekends to Monday 9h", () => {
     const friday21h = new Date("2026-10-31T00:00:00.000Z"); // sex 21:00 em SP
-    expect(primeiroInstanteNoHorario(friday21h, window).toISOString()).toBe("2026-11-02T12:00:00.000Z");
+    expect(firstInstantInSchedule(friday21h, window).toISOString()).toBe("2026-11-02T12:00:00.000Z");
   });
 
   it("closed Sundays move to Monday 9h", () => {
     const sunday10h = new Date("2026-11-01T13:00:00.000Z");
-    expect(primeiroInstanteNoHorario(sunday10h, window).toISOString()).toBe("2026-11-02T12:00:00.000Z");
+    expect(firstInstantInSchedule(sunday10h, window).toISOString()).toBe("2026-11-02T12:00:00.000Z");
   });
 
   it("end is exclusive: exactly 18:00 is closed", () => {
     const wednesday18h = new Date("2026-10-28T21:00:00.000Z");
-    expect(primeiroInstanteNoHorario(wednesday18h, window).toISOString()).toBe("2026-10-29T12:00:00.000Z");
+    expect(firstInstantInSchedule(wednesday18h, window).toISOString()).toBe("2026-10-29T12:00:00.000Z");
   });
 
   it("absent hours preserve original instant", () => {
     const any = new Date("2026-11-01T05:00:00.000Z");
-    expect(primeiroInstanteNoHorario(any, janelaDaEspera(undefined, SP))).toEqual(any);
+    expect(firstInstantInSchedule(any, waitWindow(undefined, SP))).toEqual(any);
   });
 
   it("unusable hours fail OPEN without changing instant", () => {
     const malformed = { start: "18:00", end: "09:00", weekdays: [1] };
     const withoutDay = { start: "09:00", end: "18:00", weekdays: [] };
-    expect(janelaDaEspera(malformed, SP)).toBeNull();
-    expect(janelaDaEspera(withoutDay, SP)).toBeNull();
-    expect(horarioDaEsperaValido(malformed)).toBe(false);
-    expect(horarioDaEsperaValido(withoutDay)).toBe(false);
-    expect(horarioDaEsperaValido({ start: "9h", end: "18:00", weekdays: [1] })).toBe(false);
-    expect(horarioDaEsperaValido(COMMERCIAL)).toBe(true);
+    expect(waitWindow(malformed, SP)).toBeNull();
+    expect(waitWindow(withoutDay, SP)).toBeNull();
+    expect(isWaitScheduleValid(malformed)).toBe(false);
+    expect(isWaitScheduleValid(withoutDay)).toBe(false);
+    expect(isWaitScheduleValid({ start: "9h", end: "18:00", weekdays: [1] })).toBe(false);
+    expect(isWaitScheduleValid(COMMERCIAL)).toBe(true);
   });
 
   it("invalid time zones use product default", () => {
     const friday21hLocal = new Date("2026-10-31T00:00:00.000Z");
-    expect(primeiroInstanteNoHorario(friday21hLocal, janelaDaEspera(COMMERCIAL, "Marte/Olimpo"))).toEqual(
-      primeiroInstanteNoHorario(friday21hLocal, janelaDaEspera(COMMERCIAL, SP)),
+    expect(firstInstantInSchedule(friday21hLocal, waitWindow(COMMERCIAL, "Marte/Olimpo"))).toEqual(
+      firstInstantInSchedule(friday21hLocal, waitWindow(COMMERCIAL, SP)),
     );
   });
 
@@ -88,7 +88,7 @@ describe("primeiroInstanteNoHorario — calendar calculation", () => {
 
     const saturday2h = new Date("2026-10-31T06:00:00.000Z");
     expect(local(saturday2h, timeZoneLocal2)).toMatch(/^Sat,? 02:00$/);
-    const endLocal = primeiroInstanteNoHorario(new Date(saturday2h.getTime() + 24 * H), janelaDaEspera(COMMERCIAL, timeZoneLocal2));
+    const endLocal = firstInstantInSchedule(new Date(saturday2h.getTime() + 24 * H), waitWindow(COMMERCIAL, timeZoneLocal2));
     expect(local(endLocal, timeZoneLocal2)).toMatch(/^Mon,? 09:00$/);
   });
 });
@@ -213,7 +213,7 @@ describe("engine supplies organization time zone to scheduled waits", () => {
   it("scheduled waits read organization time zone and store Monday 09:00 opening", async () => {
     const { db, patches, fusosPedidos: timeZonesRequestsLocal } = build(true);
     const deps: TickDeps = { db, clock: () => saturday2hLocal2, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollmentLocal());
+    await advanceActiveEnrollment(deps, enrollmentLocal());
     expect(timeZonesRequestsLocal).toEqual(["org-1"]);
     expect(patches.at(-1)?.next_eval_at).toBe("2026-11-02T12:00:00.000Z");
   });
@@ -221,7 +221,7 @@ describe("engine supplies organization time zone to scheduled waits", () => {
   it("control: absent hours/date rules avoid time-zone reads", async () => {
     const { db, patches, fusosPedidos: timeZonesRequestsLocal2 } = build(false);
     const deps: TickDeps = { db, clock: () => saturday2hLocal2, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollmentLocal());
+    await advanceActiveEnrollment(deps, enrollmentLocal());
     expect(timeZonesRequestsLocal2).toEqual([]);
     expect(patches.at(-1)?.next_eval_at).toBe(new Date(saturday2hLocal2.getTime() + 24 * H).toISOString());
   });
@@ -239,7 +239,7 @@ describe("schema — drafts accept what publishing must validate", () => {
     expect(waitConfigSchema.safeParse({ mode: "fixed", duration_ms: H, ate_o_horario: { start: "18:00", end: "09:00", weekdays: [] } }).success).toBe(true);
   });
 
-  const graphLocal = (time: HorarioDaEspera) =>
+  const graphLocal = (time: WaitSchedule) =>
     flowGraphSchema.parse({
       nodes: [
         { id: "inicio", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },

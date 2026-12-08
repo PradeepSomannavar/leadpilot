@@ -31,7 +31,7 @@ const GLOBAL_BROWSER = new Set([
 ]);
 
 
-export function arquivosVigiados(): string[] {
+export function watchedFiles(): string[] {
   const output: string[] = [];
   const descend = (dir: string): void => {
     for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
@@ -45,9 +45,9 @@ export function arquivosVigiados(): string[] {
   return output.sort();
 }
 
-export function fontesDoRepositorio(): Map<string, string> {
+export function repoSources(): Map<string, string> {
   const map = new Map<string, string>();
-  for (const rel of arquivosVigiados()) map.set(rel, readFileSync(join(ROOT, rel), "utf8"));
+  for (const rel of watchedFiles()) map.set(rel, readFileSync(join(ROOT, rel), "utf8"));
   return map;
 }
 
@@ -172,7 +172,7 @@ function globalAchieved(inValue: ts.Node, search: Search, file: string, visitado
   return achados;
 }
 
-export function inicializadoresQueLeemONavegador(
+export function initializersThatReadBrowserState(
   source: string,
   nameDoFile: string,
   sources: Map<string, string>,
@@ -201,12 +201,12 @@ export function inicializadoresQueLeemONavegador(
 }
 
 describe("useState initializer does not read browser", () => {
-  const sources = fontesDoRepositorio();
+  const sources = repoSources();
 
   it("VACUUM GUARD: Scan reaches actual repository", () => {
 
 
-    expect(arquivosVigiados().length).toBeGreaterThan(1000);
+    expect(watchedFiles().length).toBeGreaterThan(1000);
     expect(sources.has("app/app/settings/notifications/_client.tsx")).toBe(true);
     expect(sources.has("lib/notifications/prefs.ts")).toBe(true);
   });
@@ -215,7 +215,7 @@ describe("useState initializer does not read browser", () => {
     const violations: string[] = [];
     for (const [rel, source] of sources) {
       if (!source.includes("useState")) continue;
-      for (const row of inicializadoresQueLeemONavegador(source, rel, sources)) {
+      for (const row of initializersThatReadBrowserState(source, rel, sources)) {
         violations.push(`${rel}:${row}`);
       }
     }
@@ -232,18 +232,18 @@ describe("useState initializer does not read browser", () => {
     const source = [
       '"use client";',
       'import { useState } from "react";',
-      'import { lerPrefs } from "@/lib/notifications/prefs";',
+      'import { readPrefs } from "@/lib/notifications/prefs";',
       "export function C() {",
-      "  const [prefs] = useState(() => lerPrefs());",
+      "  const [prefs] = useState(() => readPrefs());",
       "  return prefs.message.in_app;",
       "}",
     ].join("\n");
-    expect(inicializadoresQueLeemONavegador(source, "app/fixture.tsx", sources)).toEqual([5]);
+    expect(initializersThatReadBrowserState(source, "app/fixture.tsx", sources)).toEqual([5]);
   });
 
   it("NEGATIVE CONTROL: correct repository pattern passes", () => {
     const rel = "hooks/ai/useDebugToggle.ts";
-    expect(inicializadoresQueLeemONavegador(sources.get(rel)!, rel, sources)).toEqual([]);
+    expect(initializersThatReadBrowserState(sources.get(rel)!, rel, sources)).toEqual([]);
   });
 
   it("LOCAL POSITIVE CONTROL: an auxiliary function from the same file also fails", () => {
@@ -257,7 +257,7 @@ describe("useState initializer does not read browser", () => {
       "  return v;",
       "}",
     ].join("\n");
-    expect(inicializadoresQueLeemONavegador(source, "app/fixture.tsx", sources)).toEqual([6]);
+    expect(initializersThatReadBrowserState(source, "app/fixture.tsx", sources)).toEqual([6]);
   });
 
   it("Clock NEGATIVE CONTROL: `new Date()` is NOT of this class", () => {
@@ -270,6 +270,6 @@ describe("useState initializer does not read browser", () => {
       "  return agora.toISOString();",
       "}",
     ].join("\n");
-    expect(inicializadoresQueLeemONavegador(source, "app/fixture.tsx", sources)).toEqual([]);
+    expect(initializersThatReadBrowserState(source, "app/fixture.tsx", sources)).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 
 import { apiClient } from "@/lib/api/client";
-import { PlanosDeTarefa } from "@/app/app/tasks/planos/_client";
+import { TaskPlans } from "@/app/app/tasks/planos/_client";
 
 function plan(id: string, name: string) {
   return {
@@ -34,7 +34,7 @@ function build() {
   const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={customer}>
-      <PlanosDeTarefa />
+      <TaskPlans />
     </QueryClientProvider>,
   );
 }

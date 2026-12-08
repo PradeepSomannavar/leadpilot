@@ -11,10 +11,10 @@ vi.mock("@/app/actions/onboarding/skipWhatsapp", () => ({
 }));
 
 vi.mock("@/components/connections/CanalOficialClient", () => ({
-  CanalOficialClient: () => <div data-testid="dublê-oficial" />,
+  OfficialChannelClient: () => <div data-testid="dublê-oficial" />,
 }));
 vi.mock("@/components/connections/CanalParceiroClient", () => ({
-  CanalParceiroClient: () => <div data-testid="dublê-parceiro" />,
+  PartnerChannelClient: () => <div data-testid="dublê-parceiro" />,
 }));
 
 import { ConnectWhatsappClient } from "@/app/onboarding/connect-whatsapp/_client";

@@ -40,9 +40,9 @@ function chain(): Record<string, unknown> {
 }
 
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   loadAuthUser: async () => ({ id: "user-1" }),
-  orgAtivaSemPortao: async () => orgActive,
+  activeOrganizationWithoutGate: async () => orgActive,
 }));
 
 

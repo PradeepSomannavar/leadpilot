@@ -1,9 +1,9 @@
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, expect, test, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "app-no-celular-20261020");
 mkdirSync(EVIDENCE, { recursive: true });
@@ -33,9 +33,9 @@ test.beforeAll(async ({ browser }, testInfo) => {
     baseURL: testInfo.project.use.baseURL,
     storageState: undefined,
   });
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   const page = await context.newPage();
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
   await context.storageState({ path: session });
   await context.close();
 });

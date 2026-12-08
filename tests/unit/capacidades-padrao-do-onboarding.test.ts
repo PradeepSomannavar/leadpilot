@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  capacidadesPadraoDoOnboarding,
-  catalogoComHandler,
-  PACOTE_PADRAO_DO_ONBOARDING,
+  defaultOnboardingCapabilities,
+  catalogWithHandler,
+  DEFAULT_ONBOARDING_PACKAGE,
 } from "@/lib/ai/agents/capacidades-padrao";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { TETO_TOOLS_POR_AGENTE, estadoDoPacote } from "@/lib/mcp/tools/selecao-por-pacote";
+import { TOOLS_PER_AGENT_CAP, packageState } from "@/lib/mcp/tools/selecao-por-pacote";
 
-const IDS = capacidadesPadraoDoOnboarding();
-const CATALOG = catalogoComHandler();
+const IDS = defaultOnboardingCapabilities();
+const CATALOG = catalogWithHandler();
 const byName = new Map(TOOL_CATALOG.map((c) => [c.name, c]));
 
 describe("standard onboarding capabilities", () => {
@@ -21,7 +21,7 @@ describe("standard onboarding capabilities", () => {
   });
 
   it("fits ceiling by agent", () => {
-    expect(IDS.length).toBeLessThanOrEqual(TETO_TOOLS_POR_AGENTE);
+    expect(IDS.length).toBeLessThanOrEqual(TOOLS_PER_AGENT_CAP);
   });
 
   it("they all exist in the catalog — no invented id", () => {
@@ -46,12 +46,12 @@ describe("standard onboarding capabilities", () => {
   });
 
   it("connect the WHOLE package — half a package is a list that no one explains", () => {
-    expect(estadoDoPacote(IDS, CATALOG, PACOTE_PADRAO_DO_ONBOARDING)).toBe("ligado");
+    expect(packageState(IDS, CATALOG, DEFAULT_ONBOARDING_PACKAGE)).toBe("ligado");
   });
 
   it("accompanies the catalog instead of freezing a copy", () => {
     const doPackage = CATALOG.filter(
-      (c) => c.pacotes.includes(PACOTE_PADRAO_DO_ONBOARDING) && c.risco !== "critico",
+      (c) => c.pacotes.includes(DEFAULT_ONBOARDING_PACKAGE) && c.risco !== "critico",
     ).map((c) => c.name);
     expect([...IDS].sort()).toEqual([...doPackage].sort());
   });

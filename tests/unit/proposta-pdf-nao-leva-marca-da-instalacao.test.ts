@@ -14,17 +14,17 @@ describe("PDF de propostas não leva marca da instalação/revendedor", () => {
     expect(src).not.toMatch(/branding\/instalacao/);
   });
 
-  it("pdf-da-proposta.ts monta a marca do PDF via marcaDaOrganizacaoParaPdf, não via marcaDaSaida", () => {
+  it("pdf-da-proposta.ts monta a marca do PDF via marcaDaOrganizacaoParaPdf, não via outputBranding", () => {
     const src = readFileSync("lib/propostas/pdf-da-proposta.ts", "utf-8");
-    expect(src).toMatch(/marcaDaOrganizacaoParaPdf/);
-    expect(src).not.toMatch(/marcaDaSaida/);
+    expect(src).toMatch(/organizationBrandForPdf/);
+    expect(src).not.toMatch(/outputBranding/);
     expect(src).not.toMatch(/branding\/saida/);
     expect(src).not.toMatch(/branding\/instalacao/);
   });
 
-  it("send/route.ts não importa marcaDaSaida: a marca do PDF vem da função compartilhada", () => {
+  it("send/route.ts não importa outputBranding: a marca do PDF vem da função compartilhada", () => {
     const src = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf-8");
-    expect(src).not.toMatch(/marcaDaSaida/);
+    expect(src).not.toMatch(/outputBranding/);
     expect(src).not.toMatch(/branding\/saida/);
   });
 });

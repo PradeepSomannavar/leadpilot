@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { aguardarGradeHidratada } from "./helpers/agenda-semana-integra";
+import { waitForHydratedGrid } from "./helpers/agenda-semana-integra";
 
 test.use({ timezoneId: "America/Sao_Paulo" });
 
@@ -45,7 +45,7 @@ test("in the living agenda, the gate passes — and at no discernible cost", asy
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
 
-  await aguardarGradeHidratada(page);
+  await waitForHydratedGrid(page);
 });
 
 test("without application JavaScript, the gate FAILS instead of measuring the server's HTML", async ({
@@ -64,5 +64,5 @@ test("without application JavaScript, the gate FAILS instead of measuring the se
       "ausência de grade, não por ausência de hidratação, e não mediria o portão",
   ).toBeAttached({ timeout: 25_000 });
 
-  await expect(aguardarGradeHidratada(page, 4_000)).rejects.toThrow(/não hidratou/i);
+  await expect(waitForHydratedGrid(page, 4_000)).rejects.toThrow(/não hidratou/i);
 });

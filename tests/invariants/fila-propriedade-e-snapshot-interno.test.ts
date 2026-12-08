@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { claimJobs, completeJob } from "@/lib/agent-engine/queue/queue";
 import { tickCron } from "@/lib/agent-engine/cron/scheduler";
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 
 const connectionString = `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`;
 const pool = new pg.Pool({ connectionString, max: 2 });

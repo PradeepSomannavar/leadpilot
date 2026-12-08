@@ -56,7 +56,7 @@ const ROW_FULL = {
   verify_token_encrypted: "\\xTOKEN_CIFRADO",
 };
 
-import { invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { invalidateMetaApp } from "@/lib/channels/meta/app";
 import { GET, POST } from "@/app/api/v1/webhooks/meta/[token]/route";
 
 const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
@@ -103,14 +103,14 @@ beforeEach(() => {
   errorOfReading = null;
   decifrado = {};
   ingeridos.length = 0;
-  invalidarAppDaMeta();
+  invalidateMetaApp();
   vi.stubEnv("META_APP_SECRET", "");
   vi.stubEnv("META_WEBHOOK_VERIFY_TOKEN", "");
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  invalidarAppDaMeta();
+  invalidateMetaApp();
 });
 
 describe("the handshake (GET) accepts the BANK's verify token", () => {

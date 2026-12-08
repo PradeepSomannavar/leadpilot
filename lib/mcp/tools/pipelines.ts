@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { listPipelinesHandler } from "@/app/api/v1/pipelines/_handler";
-import { carregarPrevisao } from "@/lib/leads/previsao";
+import { loadForecast } from "@/lib/leads/previsao";
 import type { McpToolDefinition } from "../types";
 
 const listInputShape = {
@@ -57,7 +57,7 @@ export const crmGetPipelineForecast: McpToolDefinition<typeof forecastInputShape
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) =>
-    carregarPrevisao(ctx.supabase, {
+    loadForecast(ctx.supabase, {
       organizationId: ctx.organizationId,
       pipelineId: input.pipeline_id,
       requestId: ctx.requestId,

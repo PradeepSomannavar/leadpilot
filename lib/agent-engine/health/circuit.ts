@@ -3,8 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type pg from 'pg';
 
-import { traduzir } from '@/lib/i18n/dicionario';
-import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
+import { translate } from '@/lib/i18n/dicionario';
+import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
 
 import type { Logger } from '../obs/logger';
 import { enforceHolds } from '../edge/crm/session-watchdog';
@@ -133,13 +133,13 @@ function pct(fraction: number): string {
 }
 
 
-export const TITULO_DO_GO_LIVE = 'New number awaiting release (go-live)';
+export const GO_LIVE_TITLE = 'New number awaiting release (go-live)';
 
-export const CORPO_DO_GO_LIVE =
+export const GO_LIVE_BODY =
   'Automatic follow-ups from this number are paused until you release it. They wait in the queue, nothing is lost, and they resume spaced out over the following hours. Replying to whoever wrote to you keeps working normally. Mark this item as resolved when the number is ready to send.';
 
-export function textoDoGoLive(language: Idioma): { title: string; body: string } {
-  return { title: traduzir(TITULO_DO_GO_LIVE, language), body: traduzir(CORPO_DO_GO_LIVE, language) };
+export function goLiveText(language: Idioma): { title: string; body: string } {
+  return { title: translate(GO_LIVE_TITLE, language), body: translate(GO_LIVE_BODY, language) };
 }
 
 /** Texto do diagnóstico do inbox_item de saúde degradada (pt-br; SÓ taxas/contagens — PII jamais). */
@@ -232,7 +232,7 @@ async function evaluateSession(
         'select locale from organizations where id = $1',
         [tenantId],
       );
-      return normalizarIdioma(org.rows[0]?.locale ?? null);
+      return normalizeLanguage(org.rows[0]?.locale ?? null);
     };
 
     const engageHold = async (reason: HoldReason): Promise<void> => {
@@ -245,7 +245,7 @@ async function evaluateSession(
       delta.held = 1;
       const item =
         reason === 'go_live'
-          ? textoDoGoLive(await orgLanguage())
+          ? goLiveText(await orgLanguage())
           : {
               title: 'Number health degraded — outbound on automatic hold',
               body: diagnosisBody(reason, rates, k),
@@ -296,7 +296,7 @@ async function evaluateSession(
       } else {
 
 
-        const item = textoDoGoLive(await orgLanguage());
+        const item = goLiveText(await orgLanguage());
         await client.query(
           `update agent_inbox_items set severity = 'warn', title = $3, body = $4
            where organization_id = $1 and ref_kind = $5 and ref_id = $2 and status = 'open' and severity = 'info'`,

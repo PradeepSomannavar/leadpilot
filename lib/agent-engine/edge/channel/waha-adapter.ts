@@ -10,7 +10,7 @@ import type {
   ChannelSessionHealth,
 } from '../../channel-adapter';
 
-import { sinalizarDigitando } from '@/lib/messaging/presenca';
+import { signalTyping } from '@/lib/messaging/presenca';
 
 import { CrmTransportError, type CrmEdgeConfig } from '../crm/mcp-client';
 import { sendTurnMessage, SendToolError } from '../crm/send-message';
@@ -58,7 +58,7 @@ export class WahaChannelAdapter implements ChannelAdapter {
 
 
   async signalTyping(input: { tenantId: string; conversationId: string }): Promise<void> {
-    await sinalizarDigitando(this.crmCfg.supabase, {
+    await signalTyping(this.crmCfg.supabase, {
       organizationId: input.tenantId,
       conversationId: input.conversationId,
     });

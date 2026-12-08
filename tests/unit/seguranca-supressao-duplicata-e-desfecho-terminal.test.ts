@@ -11,8 +11,8 @@ const memory = read("lib/agent-engine/agent/memoria-envio.ts");
 
 describe("fixed follow-up has no near-dup gate (decision maintained and documented)", () => {
   it("the module does not import the pure ruler nor the window memory", () => {
-    expect(followUp).not.toContain("encontraDuplicado");
-    expect(followUp).not.toContain("corposEnviadosDesdeUltimaInbound");
+    expect(followUp).not.toContain("findDuplicate");
+    expect(followUp).not.toContain("bodiesSentSinceLastInbound");
     expect(followUp).not.toContain("from './near-dup'");
     expect(followUp).not.toContain("from './memoria-envio'");
   });
@@ -30,8 +30,8 @@ describe("fixed follow-up has no near-dup gate (decision maintained and document
     expect(iHandoff).toBeGreaterThan(-1);
     expect(iDispatch).toBeGreaterThan(iHandoff);
     const pathFixed = followUp.slice(iHandoff, iDispatch);
-    expect(pathFixed).not.toContain("encontraDuplicado");
-    expect(pathFixed).not.toContain("corposEnviadosDesdeUltimaInbound");
+    expect(pathFixed).not.toContain("findDuplicate");
+    expect(pathFixed).not.toContain("bodiesSentSinceLastInbound");
 
     expect(pathFixed).toContain("{{volta}}");
     expect(pathFixed).toContain("SEM gate near-dup AQUI (#2996, item 2");
@@ -42,7 +42,7 @@ describe("fixed follow-up has no near-dup gate (decision maintained and document
 
     expect(followUp).toContain("runAgentTurn");
     expect(inbound).toContain("dupTrava.checar(body)");
-    expect(inbound).toContain("corposEnviadosDesdeUltimaInbound(");
+    expect(inbound).toContain("bodiesSentSinceLastInbound(");
   });
 });
 
@@ -65,7 +65,7 @@ describe("never delivered and never shipped outside of the contract, both ways",
   it("the suppression window is limited: outbound since the last inbound, with a ceiling", () => {
 
 
-    expect(memory).toContain("export async function corposEnviadosDesdeUltimaInbound(");
+    expect(memory).toContain("export async function bodiesSentSinceLastInbound(");
     expect(memory).toContain("direction = 'inbound'");
     expect(memory).toContain("direction = 'outbound'");
     expect(memory).toContain("limit $4");

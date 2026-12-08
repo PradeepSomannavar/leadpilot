@@ -20,7 +20,7 @@
     { "id": "vigia", "lane": "servidor", "col": 2, "type": "worker", "label": "cron channel-health → checkHealth (WORKING com o defeito no detalhe)" },
     { "id": "motivo", "lane": "banco", "col": 3, "type": "database", "label": "channel_sessions.status_reason — numero_nao_recebe_mensagens / envio_restrito_<código>" },
     { "id": "aviso", "lane": "banco", "col": 3, "type": "database", "label": "agent_inbox_items channel_number_alert (episódio em channel_session_health)" },
-    { "id": "cartao", "lane": "operador", "col": 4, "type": "frontend", "label": "Conexões: selo Atenção + DefeitoDoNumero" },
+    { "id": "cartao", "lane": "operador", "col": 4, "type": "frontend", "label": "Conexões: selo Atenção + NumberDefect" },
     { "id": "central", "lane": "operador", "col": 4, "type": "frontend", "label": "Central de avisos — fecha sozinho quando a sonda volta limpa" },
     { "id": "envio", "lane": "provedor", "col": 1, "type": "external", "label": "POST …/messages — 429 rate_limited (Retry-After) ou platformError 131056" },
     { "id": "handler", "lane": "servidor", "col": 2, "type": "route", "label": "messages/_handler — queued + queued_reason throttled" },

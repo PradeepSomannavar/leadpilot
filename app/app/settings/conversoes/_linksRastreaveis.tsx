@@ -3,21 +3,21 @@
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { salvarLinkRastreavel } from "@/app/actions/settings/linksRastreaveis";
+import { saveTrackableLink } from "@/app/actions/settings/linksRastreaveis";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copyToClipboard } from "@/lib/clipboard";
 import { randomId } from "@/lib/random-id";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  mensagemComRef,
-  SUFIXO_GOOGLE,
+  messageWithRef,
+  GOOGLE_SUFFIX,
   type LinkInput,
-  type LinkRastreavel,
-  type MetricasLink,
+  type TrackableLink,
+  type LinkMetrics,
 } from "@/lib/plataformas-de-anuncio/rastreio/contrato";
 
 const subscribe = () => () => {};
@@ -32,17 +32,17 @@ const initial: LinkInput = {
 const escapeAttr = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-export function LinksRastreaveis({
+export function TrackableLinks({
   links,
   metricas,
   idioma,
 }: {
-  links: LinkRastreavel[];
-  metricas: MetricasLink[] | null;
+  links: TrackableLink[];
+  metricas: LinkMetrics[] | null;
   idioma: Idioma;
 }) {
-  const t = (v: string) => traduzir(v, idioma);
-  const telefoneExemplo = useTelefoneExemplo();
+  const t = (v: string) => translate(v, idioma);
+  const telefoneExemplo = useExamplePhone();
   const router = useRouter();
   const [form, setForm] = useState<LinkInput>(initial);
   const [pending, start] = useTransition();
@@ -186,7 +186,7 @@ export function LinksRastreaveis({
           e.preventDefault();
           start(async () => {
             try {
-              const result = await salvarLinkRastreavel(form);
+              const result = await saveTrackableLink(form);
               if (!result.ok) {
                 toast.error(t(result.error));
                 return;
@@ -276,7 +276,7 @@ export function LinksRastreaveis({
         </label>
         <p className="text-sm break-words">
           {t("Message preview")}:{" "}
-          {mensagemComRef(form.message_template).replace("{token}", "ABC234")}
+          {messageWithRef(form.message_template).replace("{token}", "ABC234")}
         </p>
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>
@@ -331,8 +331,8 @@ export function LinksRastreaveis({
             {verification}
           </p>
           <h3 className="font-medium">{t("Google Ads final URL suffix")}</h3>
-          <code className="block text-xs break-all">{SUFIXO_GOOGLE}</code>
-          <Button variant="outline" onClick={() => copy(SUFIXO_GOOGLE)}>
+          <code className="block text-xs break-all">{GOOGLE_SUFFIX}</code>
+          <Button variant="outline" onClick={() => copy(GOOGLE_SUFFIX)}>
             {t("Copy suffix")}
           </Button>
           <p className="text-sm">

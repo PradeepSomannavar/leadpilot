@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { renderizar } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campanhas/renderizador";
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
-import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { resolveVariables } from "@/lib/variaveis/resolvedor";
 
 
 function context(
@@ -96,13 +96,13 @@ describe("(c) each screen keeps its existing policy", () => {
   it("follow-up (`remover` policy) deletes empty-field lines", () => {
     const text =
       "Oi {{primeiro_nome}}!\n{{#lead.title}}Sobre: {{lead.title}}{{/lead.title}}\nAté logo.";
-    expect(renderizarTextoDeFollowup(text, { contact: { name: "Ana" } })).toBe(
+    expect(renderFollowupText(text, { contact: { name: "Ana" } })).toBe(
       "Oi Ana!\nAté logo.",
     );
   });
 
   it("Inbox (`literal` policy) KEEPS the line: drafts show the token", () => {
-    const resolved = resolverVariaveis(
+    const resolved = resolveVariables(
       "Apólice: {{#seguro_apolice}}{{seguro_apolice}}{{/seguro_apolice}}",
       { lead: { custom_fields: {} } },
       { fonte: "inbox", quandoVazio: "literal" },
@@ -111,7 +111,7 @@ describe("(c) each screen keeps its existing policy", () => {
   });
 
   it("campaign (`pular` policy) KEEPS the line and flags the recipient", () => {
-    const resolved = renderizar(
+    const resolved = render(
       "Apólice: {{#seguro_apolice}}{{lead.seguro_apolice}}{{/seguro_apolice}}",
       { nome: "Ana", lead: {} },
     );

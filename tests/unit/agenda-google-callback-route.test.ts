@@ -4,8 +4,8 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { emitirEstado } from "@/lib/agenda/google/estado";
-import { assinarVinculo, NOME_DO_VINCULO } from "@/lib/agenda/google/vinculo";
+import { issueState } from "@/lib/agenda/google/estado";
+import { signBinding, NOME_DO_VINCULO } from "@/lib/agenda/google/vinculo";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: vi.fn(() => true) }));
 
@@ -28,7 +28,7 @@ let lastNonce = "";
 
 function stateValido(authSessionId?: string): string {
   lastNonce = `nonce-de-teste-${noncesRecorded.length}-${Math.random().toString(36).slice(2)}`;
-  return emitirEstado(
+  return issueState(
     { organizationId: ORG, userId: ANA, authSessionId },
     { segredo: SECRET, agora: new Date(), nonce: lastNonce },
   );
@@ -42,9 +42,9 @@ function order(
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
   const req = new NextRequest(u);
   if (bond === "casa" && lastNonce) {
-    req.cookies.set(NOME_DO_VINCULO, assinarVinculo(lastNonce, SECRET));
+    req.cookies.set(NOME_DO_VINCULO, signBinding(lastNonce, SECRET));
   } else if (bond === "de-outro") {
-    req.cookies.set(NOME_DO_VINCULO, assinarVinculo("nonce-de-outra-pessoa", SECRET));
+    req.cookies.set(NOME_DO_VINCULO, signBinding("nonce-de-outra-pessoa", SECRET));
   }
   return req;
 }

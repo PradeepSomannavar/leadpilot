@@ -8,19 +8,19 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { carregarCampanha } from "@/lib/campanhas/acoes";
-import { ehEditavel, ehTerminal } from "@/lib/campanhas/maquina-de-estados";
-import { gravarPool, lerPoolExtra } from "@/lib/campanhas/pool-de-numeros";
+import { loadCampaign } from "@/lib/campanhas/acoes";
+import { isEditable, isTerminal } from "@/lib/campanhas/maquina-de-estados";
+import { writePool, readExtraPool } from "@/lib/campanhas/pool-de-numeros";
 import {
-  decidirConteudo,
-  decidirVelocidade,
-  fraseDaRecusa,
-  lerModoDoCanal,
+  decideContent,
+  decideSpeed,
+  rejectionPhrase,
+  readChannelMode,
 } from "@/lib/campanhas/conteudo-do-canal";
-import { variaveisDaCampanhaSchema } from "@/lib/campanhas/modelo";
-import { editarCampanhaSchema } from "@/lib/campanhas/schemas";
-import { ehVelocidadeDaCampanha } from "@/lib/campanhas/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { campaignVariablesSchema } from "@/lib/campanhas/modelo";
+import { editCampaignSchema } from "@/lib/campanhas/schemas";
+import { isCampaignSpeed } from "@/lib/campanhas/tipos";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -43,7 +43,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
@@ -57,7 +57,7 @@ export async function GET(
 
   // The pool comes with it: the screen needs it to show how many numbers the
   // campaign uses, and a second request would be an unnecessary round trip.
-  const extras = await lerPoolExtra(createAdminClient(), authz.org.orgId, id);
+  const extras = await readExtraPool(createAdminClient(), authz.org.orgId, id);
   return ok({ ...(data as object), channel_session_ids: extras }, { requestId });
 }
 
@@ -71,10 +71,10 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
-  const parsed = editarCampanhaSchema.safeParse(await req.json().catch(() => null));
+  const parsed = editCampaignSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -86,7 +86,7 @@ export async function PATCH(
   // ADMIN client for writes (see the comment in `campaigns/route.ts`): the role
   // `authenticated` has only SELECT.
   const supabase = createAdminClient();
-  const loaded = await carregarCampanha(supabase, authz.org.orgId, id);
+  const loaded = await loadCampaign(supabase, authz.org.orgId, id);
   if (!loaded.ok) {
     return fail(loaded.codigo, t(loaded.mensagem), loaded.status, { requestId });
   }
@@ -108,7 +108,7 @@ export async function PATCH(
       value !== undefined && !(PACING_FIELDS as readonly string[]).includes(field),
   );
 
-  if (ehTerminal(campaign.status)) {
+  if (isTerminal(campaign.status)) {
     return fail(
       "campanha_nao_editavel",
       t("A completed or canceled campaign can't change anymore. Duplicate it to send again."),
@@ -116,7 +116,7 @@ export async function PATCH(
       { requestId },
     );
   }
-  if (changesContent && !ehEditavel(campaign.status)) {
+  if (changesContent && !isEditable(campaign.status)) {
     return fail(
       "campanha_nao_editavel",
       t("Only a draft can have its text and audience changed. You can adjust the pace at any time."),
@@ -177,7 +177,7 @@ export async function PATCH(
   ).some((field) => entrada[field] !== undefined);
   if (touchesContent) {
     const targetChannel = entrada.channel_session_id ?? campaign.channel_session_id;
-    const channel = await lerModoDoCanal(supabase, authz.org.orgId, targetChannel);
+    const channel = await readChannelMode(supabase, authz.org.orgId, targetChannel);
     if (!channel.existe) {
       return fail(
         "campanha_canal_indisponivel",
@@ -189,11 +189,11 @@ export async function PATCH(
     const switchedNumber = targetChannel !== campaign.channel_session_id;
     const previous = <T,>(next: T | undefined, old: T): T | null =>
       next !== undefined ? next : switchedNumber ? null : old;
-    const previousVariables = variaveisDaCampanhaSchema.safeParse(campaign.provider_template_variables ?? {});
-    const decisao = await decidirConteudo(supabase, {
+    const previousVariables = campaignVariablesSchema.safeParse(campaign.provider_template_variables ?? {});
+    const decisao = await decideContent(supabase, {
       organizationId: authz.org.orgId,
       channelSessionId: targetChannel,
-      extras: entrada.channel_session_ids ?? (await lerPoolExtra(supabase, authz.org.orgId, id)),
+      extras: entrada.channel_session_ids ?? (await readExtraPool(supabase, authz.org.orgId, id)),
       modoDoCanal: channel.modo,
       pedido: {
         message_mode: entrada.message_mode,
@@ -233,13 +233,13 @@ export async function PATCH(
   if (entrada.velocidade !== undefined || touchesContent) {
     const targetChannel =
       (change.channel_session_id as string | null | undefined) ?? campaign.channel_session_id;
-    const channel = await lerModoDoCanal(supabase, authz.org.orgId, targetChannel);
-    const variables = variaveisDaCampanhaSchema.safeParse(
+    const channel = await readChannelMode(supabase, authz.org.orgId, targetChannel);
+    const variables = campaignVariablesSchema.safeParse(
       change.provider_template_variables ?? campaign.provider_template_variables ?? {},
     );
-    const speed = decidirVelocidade({
+    const speed = decideSpeed({
       pedida: entrada.velocidade,
-      atual: ehVelocidadeDaCampanha(campaign.velocidade) ? campaign.velocidade : "gradual",
+      atual: isCampaignSpeed(campaign.velocidade) ? campaign.velocidade : "gradual",
       modo: (() => {
         const modo = change.message_mode ?? campaign.message_mode;
         return modo === "template" ? "template" : modo === "email" ? "email" : "text";
@@ -248,7 +248,7 @@ export async function PATCH(
       variaveis: variables.success ? variables.data : {},
     });
     if (!speed.ok) {
-      return fail(speed.codigo, fraseDaRecusa(speed, t), speed.status, { requestId });
+      return fail(speed.codigo, rejectionPhrase(speed, t), speed.status, { requestId });
     }
     // The list has already been delivered to the provider: changing the speed now would leave recipients
     // on it without anyone tracking the report. Cancel to stop it.
@@ -284,7 +284,7 @@ export async function PATCH(
   }
 
   if (entrada.channel_session_ids !== undefined) {
-    const r = await gravarPool(supabase, {
+    const r = await writePool(supabase, {
       organizationId: authz.org.orgId,
       campanhaId: id,
       principal: (data as unknown as { channel_session_id: string }).channel_session_id,
@@ -302,5 +302,5 @@ export async function PATCH(
 
   // Editing a draft is NOT audited: nothing has gone out, and auditing every keystroke would fill the
   // log with events that have no consequence. State changes are what get audited.
-  return ok({ ...(data as object), channel_session_ids: await lerPoolExtra(supabase, authz.org.orgId, id) }, { requestId });
+  return ok({ ...(data as object), channel_session_ids: await readExtraPool(supabase, authz.org.orgId, id) }, { requestId });
 }

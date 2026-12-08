@@ -6,10 +6,10 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import { lerManifestacao } from "@/lib/ouvidoria/leitura";
-import { STATUS_DA_OUVIDORIA, type StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
-import { conferirTransicao, type RecusaDaTransicao } from "@/lib/ouvidoria/transicao";
+import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
+import { readReport } from "@/lib/ouvidoria/leitura";
+import { OMBUDSMAN_STATUSES, type OmbudsmanStatus } from "@/lib/ouvidoria/registro";
+import { checkTransition, type TransitionRejection } from "@/lib/ouvidoria/transicao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,15 +19,15 @@ import { createClient } from "@/lib/supabase/server";
  */
 const requestSchema = z.strictObject({
   id: z.uuid(),
-  status: z.enum(STATUS_DA_OUVIDORIA),
+  status: z.enum(OMBUDSMAN_STATUSES),
   /** Only used (and required) when reopening — see `lib/ouvidoria/transicao.ts`. */
   motivo: z.string().optional(),
 });
 
-export type PedidoDeMudancaDeStatus = z.infer<typeof requestSchema>;
+export type StatusChangeRequest = z.infer<typeof requestSchema>;
 
-export type ResultadoDaMudancaDeStatus =
-  | { ok: true; de: StatusDaOuvidoria; para: StatusDaOuvidoria }
+export type ChangeStatusResult =
+  | { ok: true; de: OmbudsmanStatus; para: OmbudsmanStatus }
   | {
       ok: false;
       error:
@@ -39,28 +39,28 @@ export type ResultadoDaMudancaDeStatus =
         | "erro_ao_ler"
         | "conflito"
         | "erro_ao_gravar"
-        | RecusaDaTransicao;
+        | TransitionRejection;
     };
 
-export async function mudarStatusDaManifestacao(
-  input: PedidoDeMudancaDeStatus,
-): Promise<ResultadoDaMudancaDeStatus> {
+export async function changeReportStatus(
+  input: StatusChangeRequest,
+): Promise<ChangeStatusResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
 
-  const access = await acessoDaOuvidoria();
+  const access = await ombudsmanAccess();
   if (!access.ok) return access;
 
   // Step 3: the CURRENT status, read through slice 1 (session + RLS).
   const session = await createClient();
-  const current = await lerManifestacao({ supabase: session, organizationId: access.org.orgId }, parsed.data.id);
+  const current = await readReport({ supabase: session, organizationId: access.org.orgId }, parsed.data.id);
   if (!current.ok) {
     return { ok: false, error: current.erro === "erro_ao_ler" ? "erro_ao_ler" : "not_found" };
   }
 
   // Step 4: the transition rule.
-  const transition = conferirTransicao(current.manifestacao.status, parsed.data.status, parsed.data.motivo);
+  const transition = checkTransition(current.manifestacao.status, parsed.data.status, parsed.data.motivo);
   if (!transition.ok) return { ok: false, error: transition.erro };
 
   // Step 5: write through the service role, using compare-and-set on the status we read.

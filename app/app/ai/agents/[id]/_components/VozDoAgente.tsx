@@ -30,7 +30,7 @@ interface Props {
 const INHERIT = "__herda__";
 
 /** "This agent's voice" card on the AGENT screen (issue #4228). */
-export function VozDoAgente({ agentId, inicial: initialValue, disabled }: Props) {
+export function AgentVoice({ agentId, inicial: initialValue, disabled }: Props) {
   const t = useT();
   const initialAgentVoice = typeof initialValue === "string" ? initialValue.trim() : "";
   const [agentVoice, setAgentVoice] = useState(initialAgentVoice);

@@ -4,26 +4,26 @@
 
 import { execFileSync } from "node:child_process";
 
-export const MARCADOR = "<!-- vigia:colisao-de-migration -->";
-export const ROTULO = "colisao-de-migration";
+export const MARKER = "<!-- vigia:colisao-de-migration -->";
+export const LABEL = "colisao-de-migration";
 
 
-export function identidade(path: string): { nnnn: string; ts: string; nome: string } | null {
+export function identity(path: string): { nnnn: string; ts: string; nome: string } | null {
   const name = path.split("/").pop() ?? "";
   const m = name.match(/^(\d{14})_(\d{4})_.+\.sql$/);
   return m ? { ts: m[1]!, nnnn: m[2]!, nome: name } : null;
 }
 
-export type Colisao = { nnnn?: string; ts?: string; meu: string; tomadoPor: string };
+export type Collision = { nnnn?: string; ts?: string; meu: string; tomadoPor: string };
 
 
 
 
 
-export function colisoes(ofPr: string[], inBase: string[]): Colisao[] {
-  const mine = ofPr.map(identidade).filter((x): x is NonNullable<typeof x> => x !== null);
-  const theirs = inBase.map(identidade).filter((x): x is NonNullable<typeof x> => x !== null);
-  const findings: Colisao[] = [];
+export function collisions(ofPr: string[], inBase: string[]): Collision[] {
+  const mine = ofPr.map(identity).filter((x): x is NonNullable<typeof x> => x !== null);
+  const theirs = inBase.map(identity).filter((x): x is NonNullable<typeof x> => x !== null);
+  const findings: Collision[] = [];
   for (const mineLocal of mine) {
     for (const other of theirs) {
       if (other.nome === mineLocal.nome) continue;
@@ -35,29 +35,29 @@ export function colisoes(ofPr: string[], inBase: string[]): Colisao[] {
 }
 
 
-export function proximoLivre(inBaseLocal: string[]): string {
+export function nextAvailable(inBaseLocal: string[]): string {
   const largest = inBaseLocal
-    .map(identidade)
+    .map(identity)
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .reduce((acc, x) => Math.max(acc, Number(x.nnnn)), 0);
   return String(largest + 1).padStart(4, "0");
 }
 
-export function corpoDoAviso(findingsLocal: Colisao[], inBaseLocal2: string[]): string {
+export function noticeBody(findingsLocal: Collision[], inBaseLocal2: string[]): string {
   const rows = findingsLocal.map((c) =>
     c.nnnn
       ? `- **${c.nnnn}** — o seu \`${c.meu}\` disputa o número com \`${c.tomadoPor}\`, que já está na \`main\`.`
       : `- **${c.ts}** — o seu \`${c.meu}\` tem o mesmo timestamp de \`${c.tomadoPor}\`. O Supabase usa o timestamp como identidade da migration.`,
   );
   return [
-    MARCADOR,
+    MARKER,
     "## O número da sua migration foi tomado",
     "",
     "Isto **não é um erro seu**: o número estava livre quando você escolheu. Outro PR entrou depois e ficou com ele — não há reserva, quem mescla primeiro leva.",
     "",
     ...rows,
     "",
-    `Para consertar: renumere o arquivo — **o \`NNNN\` e o \`TIMESTAMP\` juntos, no mesmo commit**. O próximo número livre agora é **${proximoLivre(inBaseLocal2)}**, mas confirme com quem estiver alocando números na rodada antes de escolher: há outros PRs de schema em voo.`,
+    `Para consertar: renumere o arquivo — **o \`NNNN\` e o \`TIMESTAMP\` juntos, no mesmo commit**. O próximo número livre agora é **${nextAvailable(inBaseLocal2)}**, mas confirme com quem estiver alocando números na rodada antes de escolher: há outros PRs de schema em voo.`,
     "",
     "<sub>Eu **não** meço ordem semântica: duas migrations podem não disputar número e mesmo assim depender da ordem entre si. Isso continua sendo leitura humana.</sub>",
   ].join("\n");
@@ -67,9 +67,9 @@ export function corpoDoAviso(findingsLocal: Colisao[], inBaseLocal2: string[]): 
 
 
 
-export function corpoResolvido(): string {
+export function resolvedBody(): string {
   return [
-    MARCADOR,
+    MARKER,
     "## Resolved — your migration number is available",
     "",
     "A previous check warned that this PR's migration number was taken. The current check against `main` found no number or timestamp conflicts in this PR. Thanks for renumbering.",
@@ -82,13 +82,13 @@ export function corpoResolvido(): string {
  * A decisão idempotente: um comentário por PR, editado, nunca repetido.
  * `corpo === null` = sem colisão agora.
  */
-export function acao(
+export function action(
   previous: { id: number; body: string } | null,
   bodyLocal: string | null,
 ): { tipo: "criar" | "editar" | "nada"; id?: number; corpo?: string } {
   if (bodyLocal === null) {
     if (!previous) return { tipo: "nada" };
-    const resolved = corpoResolvido();
+    const resolved = resolvedBody();
     if (previous.body.trim() === resolved.trim()) return { tipo: "nada" };
     return { tipo: "editar", id: previous.id, corpo: resolved };
   }
@@ -101,7 +101,7 @@ export function acao(
 
 
 
-export function juntaPaginas<T>(output: string): T[] {
+export function joinPages<T>(output: string): T[] {
   const items: T[] = [];
   for (const chunk of output.split("\n")) {
     const row = chunk.trim();
@@ -132,13 +132,13 @@ function main(): void {
   // ABORTA — e abortaria DEPOIS de já ter comentado. Criar é idempotente.
   if (write) {
     try {
-      gh(["label", "create", ROTULO, "--color", "B60205", "--description", "o número da migration deste PR foi tomado depois", "--force"]);
+      gh(["label", "create", LABEL, "--color", "B60205", "--description", "o número da migration deste PR foi tomado depois", "--force"]);
     } catch {
       // já existe, ou sem permissão para criar: o `--add-label` abaixo dirá.
     }
   }
 
-  const open = juntaPaginas<{ number: number }>(
+  const open = joinPages<{ number: number }>(
     gh(["pr", "list", "--state", "open", "--limit", "200", "--json", "number"]),
   );
   let notified = 0;
@@ -152,13 +152,13 @@ function main(): void {
         .filter((f) => /^supabase\/migrations\/[^/]+\.sql$/.test(f));
       if (files.length === 0) continue;
 
-      const findingsLocal2 = colisoes(files, inBaseLocal3);
-      const comments = juntaPaginas<{ id: number; body: string }>(
+      const findingsLocal2 = collisions(files, inBaseLocal3);
+      const comments = joinPages<{ id: number; body: string }>(
         gh(["api", "--paginate", `repos/${repo}/issues/${number}/comments`, "--jq", "[.[]|{id,body}]"]),
       );
-      const previousLocal = comments.find((c) => c.body.includes(MARCADOR)) ?? null;
-      const bodyLocal2 = findingsLocal2.length > 0 ? corpoDoAviso(findingsLocal2, inBaseLocal3) : null;
-      const decision = acao(previousLocal, bodyLocal2);
+      const previousLocal = comments.find((c) => c.body.includes(MARKER)) ?? null;
+      const bodyLocal2 = findingsLocal2.length > 0 ? noticeBody(findingsLocal2, inBaseLocal3) : null;
+      const decision = action(previousLocal, bodyLocal2);
 
       console.log(`#${number}: ${files.length} migration(ões), ${findingsLocal2.length} colisão(ões) → ${decision.tipo}`);
       if (!write) continue;
@@ -172,8 +172,8 @@ function main(): void {
       }
 
 
-      if (findingsLocal2.length > 0) gh(["pr", "edit", String(number), "--add-label", ROTULO]);
-      else if (previousLocal) gh(["pr", "edit", String(number), "--remove-label", ROTULO]);
+      if (findingsLocal2.length > 0) gh(["pr", "edit", String(number), "--add-label", LABEL]);
+      else if (previousLocal) gh(["pr", "edit", String(number), "--remove-label", LABEL]);
     } catch (errorLocal) {
       failures.push(`#${number}: ${(errorLocal as Error).message.split("\n")[0]}`);
     }

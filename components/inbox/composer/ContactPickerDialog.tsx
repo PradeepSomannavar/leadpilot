@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 
 import { useEffect, useState } from "react";
 
@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { parseDialablePhone, phoneToWhatsappId } from "@/lib/messaging/contact-card";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { MagnifyingGlass, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/lib/types/contacts";
@@ -39,7 +39,7 @@ interface Props {
 }
 
 function displayName(c: Contact, t: (text: string) => string = (textLocal) => textLocal): string {
-  return rotuloDoContato(c, t);
+  return contactLabel(c, t);
 }
 
 export function ContactPickerDialog({
@@ -50,7 +50,7 @@ export function ContactPickerDialog({
   onPick,
 }: Props) {
   const t = useT();
-  const phoneExample = useTelefoneExemplo();
+  const phoneExample = useExamplePhone();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [manualName, setManualName] = useState("");

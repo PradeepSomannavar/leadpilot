@@ -1,9 +1,9 @@
 
-import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 import type { ToolRisk } from "@/lib/mcp/tools/pacotes";
 
 
-export interface LinhaDeUso {
+export interface UsageRow {
   tool_name: string;
   total: number;
   falhas: number;
@@ -12,14 +12,14 @@ export interface LinhaDeUso {
 }
 
 
-export interface CapacidadeConhecida {
+export interface KnownCapability {
   name: string;
   rotulo: string;
   o_que_toca: string;
   risco: ToolRisk;
 }
 
-export type SinalDeUso =
+export type UsageSignal =
   | "fora_da_configuracao"
   | "so_falha"
   | "falhando"
@@ -28,19 +28,19 @@ export type SinalDeUso =
   | "so_em_teste"
   | "saudavel";
 
-export interface CapacidadeComUso extends CapacidadeConhecida {
+export interface CapabilityWithUsage extends KnownCapability {
   ligada: boolean;
   total: number;
   falhas: number;
   em_teste: number;
   ultima_vez: string | null;
-  sinal: SinalDeUso;
+  sinal: UsageSignal;
 
   recomendacao: string;
 }
 
 
-const SEVERITY: Record<SinalDeUso, number> = {
+const SEVERITY: Record<UsageSignal, number> = {
   so_falha: 0,
   falhando: 1,
   fora_da_configuracao: 2,
@@ -53,9 +53,9 @@ const SEVERITY: Record<SinalDeUso, number> = {
 
 function classify(
   enabled: boolean,
-  usage: LinhaDeUso | undefined,
+  usage: UsageRow | undefined,
   recentConfiguration: boolean,
-): SinalDeUso {
+): UsageSignal {
   const total = usage?.total ?? 0;
   const failures = usage?.falhas ?? 0;
   const inTest = usage?.em_teste ?? 0;
@@ -71,7 +71,7 @@ function classify(
 }
 
 function recommend(
-  signal: SinalDeUso,
+  signal: UsageSignal,
   usage: { total: number; falhas: number; em_teste: number },
   windowInDays: number,
 ): string {
@@ -100,11 +100,11 @@ function recommend(
   }
 }
 
-export interface MontarUsoInput {
+export interface BuildUsageInput {
 
   ligadas: ReadonlyArray<string>;
-  catalogo: ReadonlyArray<CapacidadeConhecida>;
-  linhas: ReadonlyArray<LinhaDeUso>;
+  catalogo: ReadonlyArray<KnownCapability>;
+  linhas: ReadonlyArray<UsageRow>;
   janelaEmDias: number;
 
   configuradaEm?: string | null;
@@ -113,7 +113,7 @@ export interface MontarUsoInput {
 }
 
 
-export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[] {
+export function buildCapabilityUsage(input: BuildUsageInput): CapabilityWithUsage[] {
   const { ligadas: enabledItems, catalogo: catalog, linhas: rows, janelaEmDias: windowInDays, configuradaEm: configuredAt } = input;
 
   const now = input.agora ?? Date.now();
@@ -127,7 +127,7 @@ export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[
   const names = new Set<string>([...enabledItems, ...rows.map((l) => l.tool_name)]);
   const byName = new Map(catalog.map((c) => [c.name, c]));
 
-  const result: CapacidadeComUso[] = [];
+  const result: CapabilityWithUsage[] = [];
   for (const name of names) {
     const usage = usageByName.get(name);
     const enabled = enabledSet.has(name);
@@ -138,7 +138,7 @@ export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[
     const inTest = usage?.em_teste ?? 0;
 
 
-    const covered = COBERTA_PELA_NATIVA[name];
+    const covered = COVERED_BY_NATIVE_TOOL[name];
     const recommendation =
       covered !== undefined && signal === "nunca_usada"
         ? covered.nota
@@ -170,7 +170,7 @@ export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[
 }
 
 
-export interface LinhaDeTermo {
+export interface TermRow {
   tool_name: string;
   termo: string;
   total: number;
@@ -179,7 +179,7 @@ export interface LinhaDeTermo {
 }
 
 
-export interface TermoSemResultado {
+export interface TermWithoutResults {
   tool_name: string;
   termo: string;
   total: number;
@@ -190,9 +190,9 @@ export interface TermoSemResultado {
 }
 
 
-export function termosSemResultado(
-  rows: ReadonlyArray<LinhaDeTermo>,
-): TermoSemResultado[] {
+export function termsWithoutResults(
+  rows: ReadonlyArray<TermRow>,
+): TermWithoutResults[] {
   return rows
     .filter((l) => l.falhas > 0)
     .map((l) => ({
@@ -212,7 +212,7 @@ export function termosSemResultado(
 }
 
 
-export function resumirUso(capabilities: ReadonlyArray<CapacidadeComUso>): {
+export function summarizeUsage(capabilities: ReadonlyArray<CapabilityWithUsage>): {
   usos: number;
   falhas: number;
   precisam_de_atencao: number;

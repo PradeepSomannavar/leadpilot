@@ -4,8 +4,8 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 import { expect, test, type Page } from "./helpers/test";
 
 const WAIT = 60_000;
@@ -19,9 +19,9 @@ const NOMEDOMODELO = `aviso_equipe_e2e_${suffix}`;
 const CORPODOMODELO = "🔔 Aviso da equipe\n\n{{1}}\n\nAbra o CRM para ver o detalhe.";
 const NUMERODAEQUIPE = `+55319000${suffix.slice(-5)}`;
 
-type credentials = CredsE2E & { org_id: string };
+type credentials = E2eCredentials & { org_id: string };
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -32,7 +32,7 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 test.describe("notify the team via the official number", () => {
-  let credentialsLocal1 = lerCreds() as credentials;
+  let credentialsLocal1 = readCredentials() as credentials;
 
   test.beforeAll(async () => {
     await admin.from("config_aviso_de_caso").delete().eq("organization_id", credentialsLocal1.org_id);
@@ -84,7 +84,7 @@ test.describe("notify the team via the official number", () => {
     page,
   }) => {
     test.setTimeout(300_000);
-    credentialsLocal1 = { ...credentialsLocal1, ...(await loginComoAdmin(page, credentialsLocal1)) };
+    credentialsLocal1 = { ...credentialsLocal1, ...(await loginAsAdmin(page, credentialsLocal1)) };
     await page.goto("/app/ai/cases/avisos");
     await expect(page.getByRole("heading", { name: "WhatsApp alert" })).toBeVisible({ timeout: WAIT });
 

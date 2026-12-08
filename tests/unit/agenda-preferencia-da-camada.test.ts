@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   CHAVE_DA_CAMADA,
-  lerEscolhaDaCamada,
-  escolhaPadraoDaCamada,
+  readLayerChoice,
+  defaultLayerChoice,
 } from "@/lib/agenda/preferencia-da-camada";
-import { escolhaDaCamadaSchema } from "@/lib/schemas/agenda";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import { layerSelectionSchema } from "@/lib/schemas/agenda";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -31,15 +31,15 @@ function metadataWith(raw: unknown): Record<string, unknown> {
 
 describe("readLayerChoice — tolerant reading of the saved choice", () => {
   it("with nothing saved: the default is off, without funnel and without field", () => {
-    expect(lerEscolhaDaCamada(undefined, PIPELINES)).toEqual({
+    expect(readLayerChoice(undefined, PIPELINES)).toEqual({
       ligada: false,
       funilId: null,
       campo: null,
       campoFim: null,
     });
-    expect(lerEscolhaDaCamada(metadataWith(undefined), PIPELINES)).toEqual(escolhaPadraoDaCamada());
+    expect(readLayerChoice(metadataWith(undefined), PIPELINES)).toEqual(defaultLayerChoice());
 
-    expect(lerEscolhaDaCamada(null, PIPELINES)).toEqual(escolhaPadraoDaCamada());
+    expect(readLayerChoice(null, PIPELINES)).toEqual(defaultLayerChoice());
   });
 
   it("valid choice returns as it was recorded — connected, funnel, field and end-field", () => {
@@ -49,16 +49,16 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
       campo: "data_inicio",
       campoFim: "data_fim",
     };
-    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES)).toEqual(choice);
+    expect(readLayerChoice(metadataWith(choice), PIPELINES)).toEqual(choice);
   });
 
   it("crooked metadata DOES NOT launch: string, array, number and key in unexpected format fall into pattern", () => {
-    for (const lixo of ["ligada", 42, ["p-viagens"], true, { ...escolhaPadraoDaCamada() }]) {
-      expect(() => lerEscolhaDaCamada(lixo, PIPELINES)).not.toThrow();
-      expect(lerEscolhaDaCamada(lixo, PIPELINES)).toEqual(escolhaPadraoDaCamada());
+    for (const lixo of ["ligada", 42, ["p-viagens"], true, { ...defaultLayerChoice() }]) {
+      expect(() => readLayerChoice(lixo, PIPELINES)).not.toThrow();
+      expect(readLayerChoice(lixo, PIPELINES)).toEqual(defaultLayerChoice());
     }
     for (const lixo of ["{}", 7, [], null]) {
-      expect(lerEscolhaDaCamada(metadataWith(lixo), PIPELINES)).toEqual(escolhaPadraoDaCamada());
+      expect(readLayerChoice(metadataWith(lixo), PIPELINES)).toEqual(defaultLayerChoice());
     }
   });
 
@@ -69,7 +69,7 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
       campo: "data_inicio",
       campoFim: "data_fim",
     };
-    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES)).toEqual({
+    expect(readLayerChoice(metadataWith(choice), PIPELINES)).toEqual({
 
       ligada: true,
       funilId: null,
@@ -85,7 +85,7 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
       campo: "campo_apagado",
       campoFim: "data_fim",
     };
-    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES)).toEqual({
+    expect(readLayerChoice(metadataWith(choice), PIPELINES)).toEqual({
       ligada: true,
       funilId: "p-viagens",
       campo: null,
@@ -101,11 +101,11 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
       campo: "revisao",
       campoFim: null,
     };
-    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES).campo).toBeNull();
+    expect(readLayerChoice(metadataWith(choice), PIPELINES).campo).toBeNull();
   });
 
   it("second field equal to the first, or that disappeared, falls alone — the main field remains", () => {
-    const igual = lerEscolhaDaCamada(
+    const igual = readLayerChoice(
       metadataWith({
         ligada: true,
         funilId: "p-viagens",
@@ -121,7 +121,7 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
       campoFim: null,
     });
 
-    const vanished = lerEscolhaDaCamada(
+    const vanished = readLayerChoice(
       metadataWith({ ligada: true, funilId: "p-viagens", campo: "data_inicio", campoFim: "sumiu" }),
       PIPELINES,
     );
@@ -132,13 +132,13 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
   it("Invalid id is not a funnel: no matching by prefix or index", () => {
     for (const pipelineId of ["p-viage", "0", "1", " ", "p-VIAGENS"]) {
       const choice = { ligada: true, funilId: pipelineId, campo: null, campoFim: null };
-      expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES).funilId).toBeNull();
+      expect(readLayerChoice(metadataWith(choice), PIPELINES).funilId).toBeNull();
     }
   });
 
   it("without any funnel, the saved choice does not create one: everything is standard except `ligada`", () => {
     expect(
-      lerEscolhaDaCamada(
+      readLayerChoice(
         metadataWith({ ligada: true, funilId: "p-viagens", campo: "data_inicio" }),
         [],
       ),
@@ -147,7 +147,7 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
 
   it("end-field without main field does not exist: falls, without touching `ligada`", () => {
     expect(
-      lerEscolhaDaCamada(
+      readLayerChoice(
         metadataWith({ ligada: false, funilId: "p-viagens", campo: null, campoFim: "data_fim" }),
         PIPELINES,
       ),
@@ -157,7 +157,7 @@ describe("readLayerChoice — tolerant reading of the saved choice", () => {
   it("`ligada` which is not boolean becomes the product default (off)", () => {
     for (const enabled of ["true", 1, null, {}, "sim"]) {
       expect(
-        lerEscolhaDaCamada(
+        readLayerChoice(
           metadataWith({ ligada: enabled, funilId: "p-viagens", campo: "data_inicio" }),
           PIPELINES,
         ).ligada,
@@ -174,26 +174,26 @@ describe("choseFromLayerSchema — what the action accepts", () => {
       campo: "data_inicio",
       campoFim: null,
     };
-    expect(escolhaDaCamadaSchema.safeParse(complete).success).toBe(true);
-    expect(escolhaDaCamadaSchema.safeParse(escolhaPadraoDaCamada()).success).toBe(true);
+    expect(layerSelectionSchema.safeParse(complete).success).toBe(true);
+    expect(layerSelectionSchema.safeParse(defaultLayerChoice()).success).toBe(true);
   });
 
   it("wrong type refusal, funnelId that is not an id and field key outside the funnel ruler", () => {
-    expect(escolhaDaCamadaSchema.safeParse({ ligada: "true" }).success).toBe(false);
+    expect(layerSelectionSchema.safeParse({ ligada: "true" }).success).toBe(false);
 
 
     expect(
-      escolhaDaCamadaSchema.safeParse({ ligada: true, funilId: "", campo: null, campoFim: null })
+      layerSelectionSchema.safeParse({ ligada: true, funilId: "", campo: null, campoFim: null })
         .success,
     ).toBe(false);
     expect(
-      escolhaDaCamadaSchema.safeParse({
+      layerSelectionSchema.safeParse({
         ligada: true,
         funilId: "3f1c2a9e-7b1d-4a55-9c2f-6e8b0d1a2c34",
         campo: "data inicio",
         campoFim: null,
       }).success,
     ).toBe(false);
-    expect(escolhaDaCamadaSchema.safeParse(null).success).toBe(false);
+    expect(layerSelectionSchema.safeParse(null).success).toBe(false);
   });
 });

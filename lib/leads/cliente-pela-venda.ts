@@ -2,10 +2,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { formatValorDoNegocio } from "@/lib/money";
+import { formatDealValue } from "@/lib/money";
 
 
-export interface VendaAnterior {
+export interface PreviousSale {
   leadId: string;
   pipelineId: string;
 
@@ -16,7 +16,7 @@ export interface VendaAnterior {
   moeda: string | null;
 }
 
-export interface DecisaoPelaVenda {
+export interface SaleBasedDecision {
 
   cliente: boolean;
 
@@ -27,7 +27,7 @@ export interface DecisaoPelaVenda {
   motivo: string | null;
 }
 
-const WITHOUT_SALE: DecisaoPelaVenda = {
+const WITHOUT_SALE: SaleBasedDecision = {
   cliente: false,
   posVenda: false,
   diasDesdeAVenda: null,
@@ -37,7 +37,7 @@ const WITHOUT_SALE: DecisaoPelaVenda = {
 const ONE_DAY_MS = 86_400_000;
 
 
-export function diasDesde(closedIn: string | null, now: Date = new Date()): number | null {
+export function daysSince(closedIn: string | null, now: Date = new Date()): number | null {
   if (!closedIn) return null;
   const when = new Date(closedIn).getTime();
   if (!Number.isFinite(when)) return null;
@@ -52,12 +52,12 @@ function textOfTime(days: number | null): string | null {
 }
 
 
-export function motivoDaVolta(sale: VendaAnterior, days: number | null): string {
+export function motivoDaVolta(sale: PreviousSale, days: number | null): string {
   const parts: string[] = [];
   if (sale.pipelineNome) parts.push(sale.pipelineNome);
   const value =
     typeof sale.valorCents === "number"
-      ? formatValorDoNegocio(sale.valorCents, sale.moeda || "BRL")
+      ? formatDealValue(sale.valorCents, sale.moeda || "BRL")
       : null;
   if (value) parts.push(value);
 
@@ -67,19 +67,19 @@ export function motivoDaVolta(sale: VendaAnterior, days: number | null): string 
 }
 
 
-export function decidirPelaVenda(entry: {
+export function decideBasedOnSale(entry: {
 
   pelaVenda: boolean;
 
   posVendaDias: number;
-  venda: VendaAnterior | null;
+  venda: PreviousSale | null;
 
   agora?: Date;
-}): DecisaoPelaVenda {
+}): SaleBasedDecision {
   const { pelaVenda: bySale, posVendaDias: postSaleDays, venda: sale } = entry;
   if (!bySale || !sale) return WITHOUT_SALE;
 
-  const days = diasDesde(sale.fechadaEm, entry.agora ?? new Date());
+  const days = daysSince(sale.fechadaEm, entry.agora ?? new Date());
   const reason = motivoDaVolta(sale, days);
 
   if (postSaleDays > 0 && days !== null && days <= postSaleDays) {
@@ -89,11 +89,11 @@ export function decidirPelaVenda(entry: {
 }
 
 
-export async function lerVendaAnterior(
+export async function readPreviousSale(
   db: SupabaseClient,
   organizationId: string,
   contactId: string,
-): Promise<VendaAnterior | null> {
+): Promise<PreviousSale | null> {
   const { data, error } = await db
     .from("crm_leads")
     .select("id,pipeline_id,closed_at,updated_at,value_cents,currency")

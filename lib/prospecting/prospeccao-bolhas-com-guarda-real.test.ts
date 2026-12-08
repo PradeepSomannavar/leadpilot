@@ -51,7 +51,7 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
 });
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: mocks.generate,
+  generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
 vi.mock("@/lib/atendimento/origem", () => ({
@@ -59,9 +59,9 @@ vi.mock("@/lib/atendimento/origem", () => ({
   beginServiceAtOrigin: vi.fn(),
 }));
 vi.mock("@/lib/atendimento/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: mocks.authorize }));
+vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: mocks.authorize }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: mocks.preflight,
+  decideChannelPreGoLiveViaSupabase: mocks.preflight,
 }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
   loadChannelKnobs: mocks.knobs,
@@ -69,11 +69,11 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
-  janelaDeEnvioAberta: mocks.open,
-  janelaDeProspeccaoAberta: () => true,
-  proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
+  isSendWindowOpen: mocks.open,
+  isProspectingWindowOpen: () => true,
+  nextProspectingOpening: () => new Date(Date.now() + 3600000),
   decidePacing: () => ({ allow: true, waitMs: 0 }),
-  proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
+  nextWindowOpening: () => new Date(Date.now() + 3600000),
   warmupCapFor: (
     _age: number,
     steps: Array<{ minAgeDays: number; cap: number | null }>,
@@ -86,13 +86,13 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
-  idsDeOrgsParadas: mocks.paradas,
+  inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
   validateConfig: vi.fn().mockResolvedValue(undefined),
-  prepararCandidatoNoEnvio: mocks.prepare,
+  prepareCandidateAtSend: mocks.prepare,
 }));
 
 import {

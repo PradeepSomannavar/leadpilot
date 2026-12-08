@@ -1,28 +1,28 @@
 /** O HOST DA GRAPH DO EIXO DE ANÚNCIO — um lugar só, dentro da SUA fronteira. */
 import { isIPv4, isIPv6 } from "node:net";
 
-import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
+import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
 
 /** O host real da Meta para o eixo de anúncio. */
-export const HOST_PADRAO_DA_GRAPH_DE_ANUNCIO = "https://graph.facebook.com";
+export const DEFAULT_ADS_GRAPH_HOST = "https://graph.facebook.com";
 
 /** A variável deste eixo. Nome próprio, e a razão está no cabeçalho. */
 const KEY = "META_ADS_GRAPH_BASE_URL";
 
 /** A base com a versão — `https://graph.facebook.com/v22.0`. */
-export function baseDaGraphDeAnuncio(): string {
-  return `${hostDaGraphDeAnuncio()}/${VERSAO_PADRAO_DA_GRAPH}`;
+export function adsGraphBase(): string {
+  return `${adsGraphHost()}/${DEFAULT_GRAPH_VERSION}`;
 }
 
 /** Só o host, para quem monta a URL com `new URL` e não quer caminho dentro. */
-export function hostDaGraphDeAnuncio(): string {
+export function adsGraphHost(): string {
   const ofVariable = process.env[KEY]?.trim();
-  if (!ofVariable) return HOST_PADRAO_DA_GRAPH_DE_ANUNCIO;
-  return hostAceito(ofVariable) ?? refusal(ofVariable);
+  if (!ofVariable) return DEFAULT_ADS_GRAPH_HOST;
+  return acceptedHost(ofVariable) ?? refusal(ofVariable);
 }
 
 /** O que a variável aponta, ou `null` quando não é base aceitável. */
-export function hostAceito(value: string | undefined): string | null {
+export function acceptedHost(value: string | undefined): string | null {
   const trimmed = value?.trim();
   if (!trimmed) return null;
   let url: URL;
@@ -94,5 +94,5 @@ function refusal(value: string): string {
     `[ads.meta] ${KEY} recusado (${JSON.stringify(value)}): use uma base absoluta ` +
       `http:// ou https://. Falando com o host real desta vez.`,
   );
-  return HOST_PADRAO_DA_GRAPH_DE_ANUNCIO;
+  return DEFAULT_ADS_GRAPH_HOST;
 }

@@ -13,13 +13,13 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAction } from "@/lib/automation/actions";
-import { buildContext, statusDoRun } from "@/lib/automation/engine";
+import { buildContext, runStatus } from "@/lib/automation/engine";
 import { MOTIVO_PARADA_NO_ASSISTIDO, REF_DO_AVISO_DE_PARADA } from "@/lib/automation/parada-no-assistido";
-import { falhaDeExecucaoParaRecibo, resultadosParaRecibo } from "@/lib/automation/resultado-para-recibo";
+import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/resultado-para-recibo";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const { runId } = await ctx.params;
@@ -176,7 +176,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         try {
           result = await executor.execute({ ...base(index), puloCongeladoPelaAgenda: calendarSkip }, action.config ?? {});
         } catch (err) {
-          result = falhaDeExecucaoParaRecibo(action.type, err);
+          result = executionFailureForReceipt(action.type, err);
         }
       }
       results.push({ ...result, detail: { ...result.detail, dispatched_from_run_id: runId } });
@@ -189,8 +189,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         rule_id: rule.id,
         event_id: event.id,
         contact_id: run.contact_id ?? null,
-        status: statusDoRun(results),
-        actions_result: resultadosParaRecibo(results),
+        status: runStatus(results),
+        actions_result: resultsForReceipt(results),
       })
       .select("*")
       .single();

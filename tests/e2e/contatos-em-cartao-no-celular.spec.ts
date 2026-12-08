@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, type Locator } from "./helpers/test";
 
-import { admin, creds, expect, insere, login, type Creds } from "./qa-l12-comum";
+import { admin, creds, expect, insertQaRecord, login, type Creds } from "./qa-l12-comum";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "contatos-em-cartao-no-celular-20261021");
 
@@ -32,7 +32,7 @@ test.describe("contacts on card on cell phone", () => {
   test.beforeAll(async () => {
     c = creds();
     contacts.push(
-      await insere("contacts", {
+      await insertQaRecord("contacts", {
         organization_id: c.org_id,
         name: ANA,
         email: `ana.cartao.${BRAND}@um-dominio-bem-comprido-de-teste.com.br`,
@@ -40,7 +40,7 @@ test.describe("contacts on card on cell phone", () => {
         tags: [`etiqueta-bem-comprida-${BRAND}`, `outra-etiqueta-longa-${BRAND}`],
       }),
     );
-    contacts.push(await insere("contacts", { organization_id: c.org_id, name: BRUNO, tags: [] }));
+    contacts.push(await insertQaRecord("contacts", { organization_id: c.org_id, name: BRUNO, tags: [] }));
   });
 
   test.afterAll(async () => {

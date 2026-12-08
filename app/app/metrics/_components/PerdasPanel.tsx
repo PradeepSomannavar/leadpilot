@@ -5,10 +5,10 @@
  * onde o negócio saiu, em quantidade e em valor POR MOEDA.
  */
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
-import { SEM_CATEGORIA, SEM_ETAPA, SEM_MOEDA, SEM_MOTIVO } from "@/lib/metrics/perdas";
-import { usePerdasMetrics } from "@/hooks/metrics/usePerdasMetrics";
-import { formatValorDoNegocio } from "@/lib/money";
+import { lossReasonLabel } from "@/lib/schemas/leads";
+import { UNCATEGORIZED, NO_STAGE, NO_CURRENCY, NO_REASON } from "@/lib/metrics/perdas";
+import { useLossMetrics } from "@/hooks/metrics/usePerdasMetrics";
+import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -21,11 +21,11 @@ import {
 
 function formataMoeda(moeda: string, cents: number): string {
   if (!/^[A-Z]{3}$/.test(moeda)) return "—";
-  return formatValorDoNegocio(cents, moeda);
+  return formatDealValue(cents, moeda);
 }
 
 /** Os rótulos que o SERVIDOR põe no lugar da ausência: texto do produto, traduzível. */
-const SENTINELAS = new Set<string>([SEM_MOTIVO, SEM_CATEGORIA, SEM_ETAPA, SEM_MOEDA]);
+const SENTINELAS = new Set<string>([NO_REASON, UNCATEGORIZED, NO_STAGE, NO_CURRENCY]);
 
 function Bloco({
   titulo,
@@ -69,9 +69,9 @@ function Bloco({
   );
 }
 
-export function PerdasPanel() {
+export function LossesPanel() {
   const t = useT();
-  const { data, isLoading, isError } = usePerdasMetrics();
+  const { data, isLoading, isError } = useLossMetrics();
   if (isLoading) return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
   if (isError || !data)
     return <p className="text-sm text-destructive">{t("Error loading the loss report.")}</p>;
@@ -93,7 +93,7 @@ export function PerdasPanel() {
           linhas={relatorio.porMotivo}
           coluna="Reason"
           rotulo={(motivo) => {
-            const canonico = rotuloDoMotivoDePerda(motivo);
+            const canonico = lossReasonLabel(motivo);
             return canonico === motivo ? motivo : t(canonico);
           }}
         />
@@ -113,7 +113,7 @@ export function PerdasPanel() {
             <TableBody>
               {relatorio.porMoeda.map((m) => (
                 <TableRow key={m.moeda}>
-                  <TableCell>{m.moeda === SEM_MOEDA ? t(SEM_MOEDA) : m.moeda}</TableCell>
+                  <TableCell>{m.moeda === NO_CURRENCY ? t(NO_CURRENCY) : m.moeda}</TableCell>
                   <TableCell className="text-right tabular-nums">{m.quantidade}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formataMoeda(m.moeda, m.valor_cents)}

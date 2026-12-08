@@ -12,7 +12,7 @@ describe("in-memory counter", () => {
   });
 
   it("does not accumulate a key per expired window", async () => {
-    const { checkRateLimit, __chavesEmMemoriaParaTeste: __inMemoryKeysForTesting } = await import("./rate-limit");
+    const { checkRateLimit, __inMemoryKeysForTests: __inMemoryKeysForTesting } = await import("./rate-limit");
     const WINDOW = 60;
 
 
@@ -28,7 +28,7 @@ describe("in-memory counter", () => {
   it("does NOT delete a live window, which would bypass the cap", async () => {
 
 
-    const { checkRateLimit, __chavesEmMemoriaParaTeste: __inMemoryKeysForTesting } = await import("./rate-limit");
+    const { checkRateLimit, __inMemoryKeysForTests: __inMemoryKeysForTesting } = await import("./rate-limit");
 
     const verdict: boolean[] = [];
     for (let i = 0; i < 4; i++) {
@@ -55,7 +55,7 @@ describe("in-memory counter", () => {
   });
 
   it("keys from different buckets coexist in the SAME window", async () => {
-    const { checkRateLimit, __chavesEmMemoriaParaTeste: __inMemoryKeysForTesting } = await import("./rate-limit");
+    const { checkRateLimit, __inMemoryKeysForTests: __inMemoryKeysForTesting } = await import("./rate-limit");
 
     await checkRateLimit("auth:login:ip:aaa", 5, 300);
     await checkRateLimit("auth:login:ip:bbb", 5, 300);

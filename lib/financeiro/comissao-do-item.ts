@@ -1,9 +1,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { percentualDaComissao } from "./comanda";
+import { commissionPercentage } from "./comanda";
 
-export async function percentualDoItem(
+export async function itemPercentage(
   supabase: SupabaseClient,
   organizationId: string,
   target: { attendantUserId: string | null; eventTypeId: string | null },
@@ -16,5 +16,5 @@ export async function percentualDoItem(
     .eq("organization_id", organizationId)
     .eq("is_active", true);
 
-  return percentualDaComissao(data ?? [], target);
+  return commissionPercentage(data ?? [], target);
 }

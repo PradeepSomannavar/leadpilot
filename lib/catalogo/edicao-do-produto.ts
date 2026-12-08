@@ -1,9 +1,9 @@
-import { precoParaCentavos, type Produto } from "@/lib/schemas/produtos";
+import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
 
 
 
-export interface RascunhoDaEdicao {
+export interface EditDraft {
   codigo: string;
   nome: string;
   descricao: string;
@@ -20,14 +20,14 @@ export interface RascunhoDaEdicao {
 const CRM_ORIGINS = new Set(["manual", "planilha"]);
 
 
-export function sincronizadoDeOrigem(origin: string): boolean {
+export function syncedFromSource(origin: string): boolean {
   const value = origin.trim().toLowerCase();
   if (value === "") return false;
   return !CRM_ORIGINS.has(value);
 }
 
 
-export function centavosParaTexto(cents: number | null): string {
+export function centsToText(cents: number | null): string {
   if (cents === null) return "";
   const integer = Math.floor(cents / 100)
     .toString()
@@ -37,7 +37,7 @@ export function centavosParaTexto(cents: number | null): string {
 }
 
 
-export function rascunhoDaEdicao(product: Produto): RascunhoDaEdicao {
+export function editDraft(product: Product): EditDraft {
   return {
     codigo: product.codigo,
     nome: product.nome,
@@ -45,14 +45,14 @@ export function rascunhoDaEdicao(product: Produto): RascunhoDaEdicao {
     marca: product.marca ?? "",
     categoria: product.categoria ?? "",
     capacidade: product.capacidade ?? "",
-    preco: centavosParaTexto(product.preco_cents),
-    custo: centavosParaTexto(product.custo_cents),
+    preco: centsToText(product.preco_cents),
+    custo: centsToText(product.custo_cents),
     quantidade: String(product.quantidade),
     controla_estoque: product.controla_estoque,
   };
 }
 
-export interface ResultadoDaEdicao {
+export interface EditResult {
 
   corpo: Record<string, unknown>;
 
@@ -62,16 +62,16 @@ export interface ResultadoDaEdicao {
 type Translator = (text: string) => string;
 
 
-export function corpoDaEdicao(
-  draft: RascunhoDaEdicao,
-  product: Produto,
+export function editBody(
+  draft: EditDraft,
+  product: Product,
   t: Translator,
-): ResultadoDaEdicao {
+): EditResult {
 
 
-  const price = precoParaCentavos(draft.preco);
+  const price = priceToCents(draft.preco);
   if (price === null) return { corpo: {}, erro: t("Invalid price. Write it like this: 5,499.00") };
-  const cost = draft.custo.trim() === "" ? null : precoParaCentavos(draft.custo);
+  const cost = draft.custo.trim() === "" ? null : priceToCents(draft.custo);
   if (draft.custo.trim() !== "" && cost === null) {
     return { corpo: {}, erro: t("Invalid cost.") };
   }

@@ -11,7 +11,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
-import { podeEncerrar, resolveVoiceCall } from "@/lib/wacalls/calls";
+import { canEnd, resolveVoiceCall } from "@/lib/wacalls/calls";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,7 @@ export async function POST(
 
   // Exchanging SDP is OPENING THIS CALL'S AUDIO to a browser. The same rule
   // of who can hang up applies, and for a stronger reason:
-  if (!podeEncerrar(call, user.id)) {
+  if (!canEnd(call, user.id)) {
     return fail(
       "voice_call_not_yours",
       "This call belongs to someone else.",

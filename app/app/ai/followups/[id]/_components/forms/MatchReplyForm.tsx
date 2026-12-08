@@ -15,8 +15,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { matchReplyConfigSchema, type IfExists, type MatchReplyBranch, type ReplySaveTo } from "@/lib/followup/graph-schema";
-import { ESPERA_PELA_RESPOSTA, SE_INFORMACAO_JA_EXISTIR } from "@/lib/followup/vocabulario";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { WAIT_FOR_RESPONSE, IF_INFORMATION_ALREADY_EXISTS } from "@/lib/followup/vocabulario";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 
@@ -43,7 +43,7 @@ export function MatchReplyForm({
   const [ifExists, setIfExists] = useState<IfExists>(config.if_exists ?? "overwrite");
   const [error, setError] = useState<string | null>(null);
   const pipelines = usePipelines();
-  const fields = (pipelines.data?.data ?? []).flatMap((p) => camposDoFunil(p.settings));
+  const fields = (pipelines.data?.data ?? []).flatMap((p) => pipelineFields(p.settings));
   const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
 
   const commit = (next: {
@@ -140,11 +140,11 @@ export function MatchReplyForm({
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="match-reply-grace">{t(ESPERA_PELA_RESPOSTA.rotulo)}</Label>
+        <Label htmlFor="match-reply-grace">{t(WAIT_FOR_RESPONSE.rotulo)}</Label>
         <Input
           id="match-reply-grace"
           type="number"
-          min={ESPERA_PELA_RESPOSTA.minimoMinutos}
+          min={WAIT_FOR_RESPONSE.minimoMinutos}
           value={graceMin}
           onChange={(e) => {
             const v = Number(e.target.value);
@@ -152,7 +152,7 @@ export function MatchReplyForm({
             commit({ branches, graceMin: v, saveTo, ifExists });
           }}
         />
-        <p className="text-xs text-text-muted">{ESPERA_PELA_RESPOSTA.ajuda(t)}</p>
+        <p className="text-xs text-text-muted">{WAIT_FOR_RESPONSE.ajuda(t)}</p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="match-reply-save">{t("Save the reply to")}</Label>
@@ -203,7 +203,7 @@ export function MatchReplyForm({
         )}
         {saveTo && (
           <div className="space-y-2">
-            <Label htmlFor="match-reply-if-exists">{t(SE_INFORMACAO_JA_EXISTIR.rotulo)}</Label>
+            <Label htmlFor="match-reply-if-exists">{t(IF_INFORMATION_ALREADY_EXISTS.rotulo)}</Label>
             <Select
               value={ifExists}
               onValueChange={(v) => {
@@ -216,12 +216,12 @@ export function MatchReplyForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="skip">{t(SE_INFORMACAO_JA_EXISTIR.skip)}</SelectItem>
-                <SelectItem value="overwrite">{t(SE_INFORMACAO_JA_EXISTIR.overwrite)}</SelectItem>
-                <SelectItem value="confirm">{t(SE_INFORMACAO_JA_EXISTIR.confirm)}</SelectItem>
+                <SelectItem value="skip">{t(IF_INFORMATION_ALREADY_EXISTS.skip)}</SelectItem>
+                <SelectItem value="overwrite">{t(IF_INFORMATION_ALREADY_EXISTS.overwrite)}</SelectItem>
+                <SelectItem value="confirm">{t(IF_INFORMATION_ALREADY_EXISTS.confirm)}</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-text-muted">{t(SE_INFORMACAO_JA_EXISTIR.ajuda)}</p>
+            <p className="text-xs text-text-muted">{t(IF_INFORMATION_ALREADY_EXISTS.ajuda)}</p>
           </div>
         )}
         <p className="text-xs text-text-muted">

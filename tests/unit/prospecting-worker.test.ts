@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: mocks.send }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: mocks.generate,
+  generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
 vi.mock("@/lib/atendimento/origem", () => ({
@@ -27,15 +27,15 @@ vi.mock("@/lib/atendimento/origem", () => ({
   beginServiceAtOrigin: vi.fn(),
 }));
 vi.mock("@/lib/atendimento/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: mocks.authorize }));
+vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: mocks.authorize }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: mocks.preflight,
+  decideChannelPreGoLiveViaSupabase: mocks.preflight,
 }));
 vi.mock("@/lib/prospecting/guard", () => ({
   assertProspectingDelivery: mocks.guard,
   assertProspectingContinuation: mocks.continuation,
 
-  vetoDoContatoAntesDaVaga: vi.fn().mockResolvedValue(null),
+  contactVetoBeforeSlot: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
   loadChannelKnobs: mocks.knobs,
@@ -43,11 +43,11 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
-  janelaDeEnvioAberta: mocks.open,
-  janelaDeProspeccaoAberta: mocks.prospeccaoAberta,
+  isSendWindowOpen: mocks.open,
+  isProspectingWindowOpen: mocks.prospeccaoAberta,
   decidePacing: mocks.pacing,
-  proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
-  proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
+  nextWindowOpening: () => new Date(Date.now() + 3600000),
+  nextProspectingOpening: () => new Date(Date.now() + 3600000),
   warmupCapFor: (age: number, steps: Array<{ minAgeDays: number; cap: number | null }>) => {
     let cap: number | null = steps[0]?.cap ?? null;
     for (const d of steps) if (age >= d.minAgeDays) cap = d.cap;
@@ -59,21 +59,21 @@ vi.mock("@/lib/env", () => ({ env: {} }));
 
 vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
-  idsDeOrgsParadas: mocks.paradas,
+  inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
   validateConfig: vi.fn().mockResolvedValue(undefined),
-  prepararCandidatoNoEnvio: mocks.prepare,
+  prepareCandidateAtSend: mocks.prepare,
 }));
 
 
-vi.mock("@/lib/prospecting/preparo", () => ({ prepararCandidatos: mocks.preparo }));
+vi.mock("@/lib/prospecting/preparo", () => ({ prepareCandidates: mocks.preparo }));
 import { sendNextCandidate, tickProspecting } from "@/lib/prospecting/worker";
-import { rodapeDeSaida } from "@/lib/prospecting/rodape-de-saida";
+import { optOutFooter } from "@/lib/prospecting/rodape-de-saida";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 const id = "10000000-0000-4000-8000-000000000001";
@@ -376,7 +376,7 @@ describe("cold approach follows Agent Response Style (issue #2665)", () => {
         bodyLocal.length,
         `bolha acima do teto configurado (${MAX}): ${bodyLocal}`,
       ).toBeLessThanOrEqual(MAX);
-    expect(corpos[0]!.length).toBeLessThanOrEqual(MAX + rodapeDeSaida(null).length + 2);
+    expect(corpos[0]!.length).toBeLessThanOrEqual(MAX + optOutFooter(null).length + 2);
 
 
     const added = corpos.join(" ");
@@ -672,7 +672,7 @@ describe("prospecting tick × organization that stops mid-send", () => {
     db.query.mock.calls.some(([sql]) => String(sql).includes(excerpt));
 
   it("OrgNaoOperanteError in sending DOES NOT pause the campaign or burn the candidate: he returns to the queue", async () => {
-    const { db, rodar: run } = tickWithSendThatFailure(new OrgNaoOperanteError(id, "suspended"));
+    const { db, rodar: run } = tickWithSendThatFailure(new InactiveOrgError(id, "suspended"));
     await run();
     expect(mocks.send).toHaveBeenCalledTimes(1);
     expect(recorded(db, "status='paused'")).toBe(false);

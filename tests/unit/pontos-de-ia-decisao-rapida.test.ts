@@ -3,20 +3,20 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { PONTOS_DE_IA } from "@/lib/ai/pontos/registro";
+import { AI_POINTS } from "@/lib/ai/pontos/registro";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const CALL = /ponto:\s*["']([a-z_]+)["']/g;
 
 
 function callers(): Map<string, { arquivo: string; fonte: string }[]> {
   const map = new Map<string, { arquivo: string; fonte: string }[]>();
-  for (const abs of arquivosDeCodigo(["lib/ai/decisao"])) {
+  for (const abs of sourceFiles(["lib/ai/decisao"])) {
     const source = readFileSync(abs, "utf8");
     for (const m of source.matchAll(CALL)) {
       const list = map.get(m[1]!) ?? [];
-      list.push({ arquivo: caminhoRelativo(abs), fonte: source });
+      list.push({ arquivo: relativePath(abs), fonte: source });
       map.set(m[1]!, list);
     }
   }
@@ -34,7 +34,7 @@ function pointsOfCalls(source: string): Array<string | null> {
           ? inValue.expression.name.text
           : null
       : null;
-    if (ts.isCallExpression(inValue) && name === "decidirNoPonto") {
+    if (ts.isCallExpression(inValue) && name === "decideAtPoint") {
       const entry = inValue.arguments[0];
       if (entry === undefined || !ts.isObjectLiteralExpression(entry)) {
         achadas.push("?");
@@ -53,7 +53,7 @@ function pointsOfCalls(source: string): Array<string | null> {
   return achadas;
 }
 
-const tagged = PONTOS_DE_IA.filter((p) => p.decisaoRapida !== undefined);
+const tagged = AI_POINTS.filter((p) => p.decisaoRapida !== undefined);
 const byPoint = callers();
 
 describe("quick decision: registration × Jev's caller", () => {
@@ -82,8 +82,8 @@ describe("quick decision: registration × Jev's caller", () => {
   });
 
   it("each caller's module has people using it outside of lib/ai/decision", () => {
-    const out = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"])
-      .map(caminhoRelativo)
+    const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
+      .map(relativePath)
       .filter((c) => !c.startsWith("lib/ai/decisao/"))
       .map((c) => readFileSync(c, "utf8"));
     const withoutConsumer = tagged.flatMap((p) =>
@@ -97,18 +97,18 @@ describe("quick decision: registration × Jev's caller", () => {
   });
 
   it("the fence reads the point of each call on the tree (synthetic sabotage)", () => {
-    expect(pointsOfCalls(`decidirNoPonto({ ponto: "sentiment_classify", perguntas })`)).toEqual(["sentiment_classify"]);
-    expect(pointsOfCalls(`decidirNoPonto({ organizationId, perguntas }, deps)`)).toEqual([null]);
-    expect(pointsOfCalls(`decidirNoPonto({ ponto: qual, perguntas })`)).toEqual(["?"]);
-    expect(pointsOfCalls(`decidirNoPonto(entrada)`)).toEqual(["?"]);
-    expect(pointsOfCalls(`seam.decidirNoPonto({ ponto: "intent_router" })`)).toEqual(["intent_router"]);
-    expect(pointsOfCalls(`decidirNoPonto({ ...base, perguntas })`)).toEqual(["?"]);
+    expect(pointsOfCalls(`decideAtPoint({ ponto: "sentiment_classify", perguntas })`)).toEqual(["sentiment_classify"]);
+    expect(pointsOfCalls(`decideAtPoint({ organizationId, perguntas }, deps)`)).toEqual([null]);
+    expect(pointsOfCalls(`decideAtPoint({ ponto: qual, perguntas })`)).toEqual(["?"]);
+    expect(pointsOfCalls(`decideAtPoint(entrada)`)).toEqual(["?"]);
+    expect(pointsOfCalls(`seam.decideAtPoint({ ponto: "intent_router" })`)).toEqual(["intent_router"]);
+    expect(pointsOfCalls(`decideAtPoint({ ...base, perguntas })`)).toEqual(["?"]);
 
-    expect(pointsOfCalls(`// decidirNoPonto({ ponto: "x" })\nconst y = 1;`)).toEqual([]);
+    expect(pointsOfCalls(`// decideAtPoint({ ponto: "x" })\nconst y = 1;`)).toEqual([]);
   });
 
-  const raizes = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"])
-    .map(caminhoRelativo)
+  const raizes = sourceFiles(["app", "lib", "workers", "components", "hooks"])
+    .map(relativePath)
     .filter((c) => c !== "lib/ai/decisao/ponto.ts")
     .map((c) => ({ arquivo: c, chamadas: pointsOfCalls(readFileSync(c, "utf8")) }))
     .filter((c) => c.chamadas.length > 0);
@@ -125,8 +125,8 @@ describe("quick decision: registration × Jev's caller", () => {
   it("the module that calls without a period has people using it outside of lib/ai/decisao", () => {
     const withoutPoint = raizes.filter((r) => r.chamadas.includes(null)).map((r) => r.arquivo);
     expect(withoutPoint, "a chamada sem ponto dos pedidos do cliente (controle positivo)").toContain("lib/ai/decisao/pedidos.ts");
-    const out = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks"])
-      .map(caminhoRelativo)
+    const out = sourceFiles(["app", "lib", "workers", "components", "hooks"])
+      .map(relativePath)
       .filter((c) => !c.startsWith("lib/ai/decisao/"))
       .map((c) => readFileSync(c, "utf8"));
     const withoutConsumer = withoutPoint

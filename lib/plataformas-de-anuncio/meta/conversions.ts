@@ -1,22 +1,22 @@
 /** O transporte de conversões da plataforma de anúncios da Meta. */
 import { createHash } from "node:crypto";
 
-import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
+import { DEFAULT_GRAPH_VERSION } from "@/lib/graph-version";
 import { logger } from "@/lib/logger";
 
-import { baseDaGraphDeAnuncio } from "./graph-base";
+import { adsGraphBase } from "./graph-base";
 import type {
-  ConversaoOffline,
-  CredencialDeConversao,
-  ResultadoDeEnvio,
-  TransporteDeConversao,
+  OfflineConversion,
+  ConversionCredential,
+  SendResult,
+  ConversionTransport,
 } from "../types";
 
 /**
  * Fixada no código, e não em env nova (item 9 do DoD pede env em dois lugares e
  * este eixo não deve herdar a variável do canal de mensagem — são credenciais e …
  */
-const VERSION_OF_API = VERSAO_PADRAO_DA_GRAPH;
+const VERSION_OF_API = DEFAULT_GRAPH_VERSION;
 
 /** O teto da plataforma. Evento mais velho que isto é recusado. */
 const AGE_MAXIMUM_MS = 7 * 24 * 60 * 60 * 1000;
@@ -32,7 +32,7 @@ function hash(value: string): string {
  * Um 4xx pode ser das duas naturezas, e a diferença decide retry vs. avisar o
  * humano. O código 190 (e a família 102/463) é token — humano.
  */
-function classifica4xx(code: number | null, message: string): ResultadoDeEnvio {
+function classifica4xx(code: number | null, message: string): SendResult {
   if (code === 613 || code === 80004) {
     return { tipo: "transitorio", detalhe: `limite de chamadas (${code}): ${message}` };
   }
@@ -40,9 +40,9 @@ function classifica4xx(code: number | null, message: string): ResultadoDeEnvio {
 }
 
 async function send(
-  credential: CredencialDeConversao,
-  conversion: ConversaoOffline,
-): Promise<ResultadoDeEnvio> {
+  credential: ConversionCredential,
+  conversion: OfflineConversion,
+): Promise<SendResult> {
   // Dois formatos e só dois: a compra, que exige valor (regra 1), e o evento de
   // ETAPA, que sai com o nome padrão escolhido na regra e sem valor — o negócio …
   const isPurchase = conversion.evento === "Purchase";
@@ -128,7 +128,7 @@ async function send(
   if (credential.testEventCode) body.test_event_code = credential.testEventCode;
 
   const url =
-    `${baseDaGraphDeAnuncio()}/${encodeURIComponent(credential.datasetId)}/events`;
+    `${adsGraphBase()}/${encodeURIComponent(credential.datasetId)}/events`;
 
   let response: Response;
   try {
@@ -200,10 +200,10 @@ async function send(
   return classifica4xx(code, message);
 }
 
-export const transporteMeta: TransporteDeConversao = {
+export const metaTransport: ConversionTransport = {
   plataforma: "meta_ads",
   enviar: send,
 };
 
 /** Exportados para o teste poder vigiar as regras sem falar com a rede. */
-export const INTERNOS = { hash, classifica4xx, IDADE_MAXIMA_MS: AGE_MAXIMUM_MS, VERSAO_DA_API: VERSION_OF_API } as const;
+export const INTERNALS = { hash, classifica4xx, IDADE_MAXIMA_MS: AGE_MAXIMUM_MS, VERSAO_DA_API: VERSION_OF_API } as const;

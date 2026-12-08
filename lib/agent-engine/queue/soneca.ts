@@ -2,16 +2,16 @@
 import { setTimeout as esperar } from 'node:timers/promises';
 
 
-export type DormirCru = (ms: number, options: { signal?: AbortSignal }) => Promise<unknown>;
+export type RawSleep = (ms: number, options: { signal?: AbortSignal }) => Promise<unknown>;
 
-export interface OpcoesDaSoneca {
+export interface SleepOptions {
 
-  dormirCru?: DormirCru;
+  dormirCru?: RawSleep;
 
   signal?: AbortSignal;
 }
 
-export interface SonecaDaFila {
+export interface QueueSleep {
 
   acordar: () => void;
 
@@ -20,8 +20,8 @@ export interface SonecaDaFila {
   dormir: (ms: number) => Promise<void>;
 }
 
-export function criarSonecaDaFila(options: OpcoesDaSoneca = {}): SonecaDaFila {
-  const rawSleep: DormirCru = options.dormirCru ?? ((ms, o) => esperar(ms, undefined, o));
+export function createQueueSleep(options: SleepOptions = {}): QueueSleep {
+  const rawSleep: RawSleep = options.dormirCru ?? ((ms, o) => esperar(ms, undefined, o));
   const { signal } = options;
 
   let generation = 0;

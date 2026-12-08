@@ -10,7 +10,7 @@ vi.mock("@/lib/waha/client", async (original) => ({
 }));
 
 import { getAdapter } from "@/lib/channels";
-import { sinalizarDigitando } from "@/lib/messaging/presenca";
+import { signalTyping } from "@/lib/messaging/presenca";
 
 interface RowOfConversation {
   contact_id?: string | null;
@@ -105,7 +105,7 @@ describe("signalTyping — plug with extra telephone (Spec 31 B1)", () => {
     extrasOfRecord = [{ phone_number: "+5531988887777" }];
     latestReceived = [{ external_id: "false_5531988887777@c.us_3EB0XYZ" }];
 
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(setPresence).toHaveBeenCalledWith("sessao-do-sitio", "5531988887777@c.us", "typing");
     expect(filters.contact_phones).toContainEqual(["organization_id", "org-1"]);
@@ -117,7 +117,7 @@ describe("signalTyping — plug with extra telephone (Spec 31 B1)", () => {
     extrasOfRecord = [{ phone_number: "+5531900001111" }];
     latestReceived = [{ external_id: "false_5531988887777@c.us_3EB0XYZ" }];
 
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(setPresence).toHaveBeenCalledWith("sessao-do-sitio", "5527999998888@c.us", "typing");
   });
@@ -125,42 +125,42 @@ describe("signalTyping — plug with extra telephone (Spec 31 B1)", () => {
 
 describe("sinalizarDigitando", () => {
   it("lights up 'typing' in the session number and contact address", async () => {
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(setPresence).toHaveBeenCalledTimes(1);
     expect(setPresence).toHaveBeenCalledWith("sessao-do-sitio", "5527999998888@c.us", "typing");
   });
 
   it("conversation reading is scoped by organization_id", async () => {
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
     expect(filters.conversations).toContainEqual(["organization_id", "org-1"]);
     expect(filters.conversations).toContainEqual(["id", "conv-1"]);
   });
 
   it("session that is not WORKING does not receive presence call", async () => {
     row!.channel_sessions!.status = "SCAN_QR_CODE";
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
     expect(setPresence).not.toHaveBeenCalled();
   });
 
   it("non-existent conversation does not call the channel and does not launch", async () => {
     row = null;
     await expect(
-      sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "sumiu" }),
+      signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "sumiu" }),
     ).resolves.toBeUndefined();
     expect(setPresence).not.toHaveBeenCalled();
   });
 
   it("contact without possible address does not become a call to the channel", async () => {
     row!.contacts = { phone_number: null, wa_identity: null, wa_lid: null };
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
     expect(setPresence).not.toHaveBeenCalled();
   });
 
   it("transport not configured (VPS without the container) is no-op, not error", async () => {
     customerTransport = null;
     await expect(
-      sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" }),
+      signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" }),
     ).resolves.toBeUndefined();
   });
 
@@ -174,7 +174,7 @@ describe("sinalizarDigitando", () => {
     };
     expect(getAdapter("zernio").signalTyping).toBeUndefined();
     await expect(
-      sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" }),
+      signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" }),
     ).resolves.toBeUndefined();
     expect(setPresence).not.toHaveBeenCalled();
     expect(filters.messages).toBeUndefined();
@@ -196,7 +196,7 @@ describe("flagTyping — the message you are responding to", () => {
     row!.channel_sessions = { ...SESSION_OFFICIAL };
     const sign = vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(sign).toHaveBeenCalledTimes(1);
     expect(sign).toHaveBeenCalledWith({
@@ -211,7 +211,7 @@ describe("flagTyping — the message you are responding to", () => {
     row!.channel_sessions = { ...SESSION_OFFICIAL };
     vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(filters.messages).toContainEqual(["organization_id", "org-1"]);
     expect(filters.messages).toContainEqual(["conversation_id", "conv-1"]);
@@ -222,7 +222,7 @@ describe("flagTyping — the message you are responding to", () => {
     row!.channel_sessions = { ...SESSION_OFFICIAL };
     vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(modificadores.messages?.[0]).toEqual(["not", "type", "in", "(reaction,system)"]);
     expect(modificadores.messages?.[1]).toEqual(["order", "sent_at", { ascending: false, nullsFirst: false }]);
@@ -234,7 +234,7 @@ describe("flagTyping — the message you are responding to", () => {
     lastCustomer = undefined;
     const sign = vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    await signalTyping(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(sign).toHaveBeenCalledWith(expect.objectContaining({ inboundExternalId: null }));
   });

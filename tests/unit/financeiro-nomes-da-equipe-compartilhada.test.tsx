@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get } }));
 
-import { Faturamento } from "@/app/app/faturamento/_client";
-import { CatalogoFinanceiro } from "@/app/app/settings/tenant/financeiro/_client";
+import { Invoicing } from "@/app/app/faturamento/_client";
+import { FinanceCatalog } from "@/app/app/settings/tenant/financeiro/_client";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 
 
@@ -79,7 +79,7 @@ beforeEach(() => {
 describe("financial names in the contract shared with the service", () => {
   it("Commission shows full_name in options and rules, with a single ruler for those without a name (#3023)", async () => {
     const view = await serviceInSameCache();
-    view.rerender(<CatalogoFinanceiro podeEditar comissaoDisponivel />);
+    view.rerender(<FinanceCatalog podeEditar comissaoDisponivel />);
     const people = await screen.findByRole("combobox", { name: "Person" });
     expect(await within(people).findByRole("option", { name: "Técnica Azul" })).toHaveValue(
       "pessoa-azul",
@@ -102,7 +102,7 @@ describe("financial names in the contract shared with the service", () => {
 
   it("Billing names the person by their full_name; null and unknown follow «No responsible»", async () => {
     const view = await serviceInSameCache();
-    view.rerender(<Faturamento podeLancar={false} moedaDaOrg="BRL" />);
+    view.rerender(<Invoicing podeLancar={false} moedaDaOrg="BRL" />);
     const name = await screen.findByRole("cell", { name: /^Técnica Azul$/ });
     const table = name.closest("table")!;
 

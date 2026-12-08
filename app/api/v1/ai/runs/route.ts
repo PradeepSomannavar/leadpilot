@@ -4,19 +4,19 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
-import { CONFERENCIA_DE_CAMPO, PEDIDOS_DO_CLIENTE, rotuloDaChamadaDoJev } from "@/lib/ai/decisao/tarefas";
+import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
+import { FIELD_CHECK, CUSTOMER_REQUESTS, jevCallLabel } from "@/lib/ai/decisao/tarefas";
 import {
-  JEV_FALHOU_AO_LADO,
-  JEV_FALHOU_E_A_IA_COBRIU,
-  JEV_FALHOU_SEM_RESERVA,
-  O_QUE_FAZER_DO_JEV,
+  JEV_FAILED_IN_PARALLEL,
+  JEV_FAILED_AI_TOOK_OVER,
+  JEV_FAILED_WITHOUT_FALLBACK,
+  JEV_NEXT_STEPS,
 } from "@/lib/ai/decisao/textos";
-import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
-import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
-import { EXPLICACAO_DA_ORIGEM, type OrigemDaEscolha } from "@/lib/ai/pontos/resolver";
+import { providerLabel } from "@/lib/ai/pontos/provedores";
+import { POINT_BY_ID } from "@/lib/ai/pontos/registro";
+import { SOURCE_EXPLANATION, type ChoiceSource } from "@/lib/ai/pontos/resolver";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ const WHAT_TO_DO: Record<string, string> = {
   erro_desconhecido:
     "We couldn't classify this failure. The provider's original message is below.",
   // Jev's failures (`jev_*`), written next to its own client.
-  ...O_QUE_FAZER_DO_JEV,
+  ...JEV_NEXT_STEPS,
 };
 
 interface ExecutionRow {
@@ -74,7 +74,7 @@ const queryFilters = z.object({
 export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_runs" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   // Zod on the query string, as the sibling usage route already does. `Math.min(Number(…))`
@@ -99,8 +99,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (status) q = q.eq("status", status);
   // "Only Jev" includes the rows of the backup that covered it: they're what the card
   // counts in "Times your usual AI covered for Jev", and the card's link brings …
-  if (provider === PROVEDOR_DO_JEV) {
-    q = q.or(`provider.eq.${PROVEDOR_DO_JEV},origem_da_escolha.eq.reserva_do_jev`);
+  if (provider === JEV_PROVIDER) {
+    q = q.or(`provider.eq.${JEV_PROVIDER},origem_da_escolha.eq.reserva_do_jev`);
   } else if (provider) {
     q = q.eq("provider", provider);
   }
@@ -109,16 +109,16 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (error) return fail("query_failed", error.message, 500);
 
   const executions = ((data ?? []) as ExecutionRow[]).map((l) => {
-    const point = PONTO_POR_ID.get(l.purpose);
+    const point = POINT_BY_ID.get(l.purpose);
     // Jev's calls without a point (the requests, the field check) have their own reason.
-    const callWithoutPoint = [PEDIDOS_DO_CLIENTE, CONFERENCIA_DE_CAMPO].find((c) => c.purpose === l.purpose);
+    const callWithoutPoint = [CUSTOMER_REQUESTS, FIELD_CHECK].find((c) => c.purpose === l.purpose);
     return {
       ...l,
       // The point's human name. Without it the screen would show `flywheel_judge`, and
       // the operator has no reason to know what that is.
-      pontoRotulo: point?.rotulo ?? rotuloDaChamadaDoJev(l.purpose) ?? l.purpose,
+      pontoRotulo: point?.rotulo ?? jevCallLabel(l.purpose) ?? l.purpose,
       // "typesafe" in the column, "Jev (TypeSafe AI)" on the screen.
-      provedorRotulo: rotuloDoProvedor(l.provider) ?? l.provider,
+      provedorRotulo: providerLabel(l.provider) ?? l.provider,
       // The consequence of that point failing, which is what links a log row
       // to something the person has already seen happen in their business.
       consequencia:
@@ -138,13 +138,13 @@ export async function GET(req: NextRequest): Promise<Response> {
             ? callWithoutPoint.porQueNaFalha
             : callWithoutPoint.porQue
           : l.status === "erro" && l.origem_da_escolha === "jev"
-          ? JEV_FALHOU_SEM_RESERVA
+          ? JEV_FAILED_WITHOUT_FALLBACK
           : l.status === "erro" && l.origem_da_escolha === "jev_observacao"
-            ? JEV_FALHOU_AO_LADO
+            ? JEV_FAILED_IN_PARALLEL
             : l.status === "erro" && l.origem_da_escolha === "reserva_do_jev"
-              ? JEV_FALHOU_E_A_IA_COBRIU
+              ? JEV_FAILED_AI_TOOK_OVER
             : l.origem_da_escolha
-              ? (EXPLICACAO_DA_ORIGEM[l.origem_da_escolha as OrigemDaEscolha] ?? null)
+              ? (SOURCE_EXPLANATION[l.origem_da_escolha as ChoiceSource] ?? null)
               : null,
     };
   });

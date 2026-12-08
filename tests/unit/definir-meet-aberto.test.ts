@@ -28,7 +28,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ rpc: (nameLocal: string, args: Record<string, unknown>) => rpc(nameLocal, args) }),
 }));
 
-const { definirMeetAberto: setMeetOpen } = await import("@/app/actions/settings/definirMeetAberto");
+const { setOpenMeet: setMeetOpen } = await import("@/app/actions/settings/definirMeetAberto");
 
 const CALLED = { ligado: true, mudou: true };
 

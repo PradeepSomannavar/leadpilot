@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compararSkill, diffLinhas } from "./comparativo";
+import { compareSkill, diffLines } from "./comparativo";
 
 describe("compararSkill — differences between org copy and new catalog version", () => {
   it("identical bodies → no change (empty mudou_em)", () => {
@@ -9,7 +9,7 @@ describe("compararSkill — differences between org copy and new catalog version
       body: "Linha um\nLinha dois",
       matcher: { any_keywords: ["frete"] },
     };
-    const r = compararSkill(version, version);
+    const r = compareSkill(version, version);
     expect(r.mudou_em).toEqual([]);
     expect(r.descricao_mudou).toBe(false);
     expect(r.matcher_mudou).toBe(false);
@@ -18,7 +18,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("description differs → mudou_em contains descricao", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "Objeção de frete.", body: "X", matcher: { any_keywords: ["frete"] } },
       { description: "Objeção de frete v2.", body: "X", matcher: { any_keywords: ["frete"] } },
     );
@@ -27,7 +27,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("keyword added/removed → matcher_mudou with exact names", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "D", body: "X", matcher: { any_keywords: ["frete", "entrega"] } },
       { description: "D", body: "X", matcher: { any_keywords: ["frete", "prazo"] } },
     );
@@ -39,7 +39,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("procedure gains a line → corpo_mudou counts added/removed lines", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "D", body: "Linha um\nLinha dois", matcher: { any_keywords: ["frete"] } },
       { description: "D", body: "Linha um\nLinha dois\nLinha tres", matcher: { any_keywords: ["frete"] } },
     );
@@ -51,7 +51,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("everything differs → mudou_em with all three fields and named summary", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       {
         description: "Antiga",
         body: "Procedimento antigo",
@@ -68,7 +68,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("two lines added and one removed in the body middle", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "D", body: "a\nb\nc", matcher: { any_keywords: ["x"] } },
       { description: "D", body: "a\nb2\nc\nz", matcher: { any_keywords: ["x"] } },
     );
@@ -78,7 +78,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("matcher `{}` (column default) does not throw; only the keyword-bearing side counts", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "D", body: "X", matcher: {} },
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
     );
@@ -88,7 +88,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("new catalog activation tag (any_tags) → matcher_mudou and tags_adicionadas", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
       { description: "D", body: "X", matcher: { any_keywords: ["frete"], any_tags: ["odonto"] } },
     );
@@ -100,7 +100,7 @@ describe("compararSkill — differences between org copy and new catalog version
   });
 
   it("any_tags absent on both sides remains equal (legacy-skill tolerance)", () => {
-    const r = compararSkill(
+    const r = compareSkill(
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
     );
@@ -112,15 +112,15 @@ describe("compararSkill — differences between org copy and new catalog version
 
 describe("diffLinhas — procedure line LCS", () => {
   it("equal bodies → 0/0", () => {
-    expect(diffLinhas("a\nb", "a\nb")).toEqual({ adicionadas: 0, removidas: 0 });
+    expect(diffLines("a\nb", "a\nb")).toEqual({ adicionadas: 0, removidas: 0 });
   });
 
   it("empty versus full body counts everything as added", () => {
-    expect(diffLinhas("", "a\nb\nc")).toEqual({ adicionadas: 3, removidas: 0 });
+    expect(diffLines("", "a\nb\nc")).toEqual({ adicionadas: 3, removidas: 0 });
   });
 
   it("reordering lines changes the procedure (order matters) and counts in the diff", () => {
 
-    expect(diffLinhas("a\nb\nc", "c\nb\na")).toEqual({ adicionadas: 2, removidas: 2 });
+    expect(diffLines("a\nb\nc", "c\nb\na")).toEqual({ adicionadas: 2, removidas: 2 });
   });
 });

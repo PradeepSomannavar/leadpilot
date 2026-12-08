@@ -6,26 +6,26 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
-import { chaveDaRequisicao, comIdempotencia, type DesfechoIdempotente } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency, type IdempotentOutcome } from "@/lib/api/idempotency";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { roleAtLeast } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { assumirConversaAposEnvio } from "@/lib/inbox/assumir-conversa-apos-envio";
-import { JANELA_SEGUNDOS, TETO_DE_ESCRITA, TETO_POR_ORGANIZACAO } from "@/lib/mcp/rate-limit";
+import { translate } from "@/lib/i18n/dicionario";
+import { takeOverConversationAfterSend } from "@/lib/inbox/assumir-conversa-apos-envio";
+import { WINDOW_SECONDS, WRITE_CAP, MAX_PER_ORGANIZATION } from "@/lib/mcp/rate-limit";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import {
-  depsDoRitmo,
-  registrarEnvioPorToken,
-  segurarEnvioPorToken,
-  type EnvioSegurado,
+  paceDeps,
+  recordSendByToken,
+  holdSendByToken,
+  type HeldSend,
 } from "@/lib/messaging/ritmo-do-envio-por-token";
 import {
-  sendMessagePorTelefoneSchema,
+  sendMessageByPhoneSchema,
   validateRequest,
   type SendMessageInput,
-  type SendMessagePorTelefoneInput,
+  type SendMessageByPhoneInput,
 } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Message } from "@/lib/types/messaging";
@@ -121,9 +121,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The body accepts ONE OF TWO identifiers (#4513): `conversation_id`, as
   // always, or `phone_number` — what the DeskVoice connector sends.
-  let parsedInput: SendMessagePorTelefoneInput;
+  let parsedInput: SendMessageByPhoneInput;
   try {
-    parsedInput = await validateRequest(sendMessagePorTelefoneSchema, req);
+    parsedInput = await validateRequest(sendMessageByPhoneSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const t = (text: string) => traduzir(text, idioma ?? "en");
+  const t = (text: string) => translate(text, idioma ?? "en");
 
   /**
    * Choosing "`conversation_id` wins" would be a choice, and a choice here is
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Idempotency-Key, when present, must be a UUID — same rule as
   // `message-templates` and the contract (spec 01 §7.3).
-  const key = chaveDaRequisicao(req);
+  const key = requestKey(req);
   if (key !== null && !z.string().uuid().safeParse(key).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -236,21 +236,21 @@ export async function POST(req: NextRequest): Promise<Response> {
     // per-token and organization-aggregate ceiling (`lib/mcp/rate-limit.ts`, #1491). …
     if (authz.via === "token") {
       const tokenId = actor.type === "ai_agent" ? (actor.api_token_id ?? actor.id) : actor.id;
-      const ceiling = await checkRateLimit(`messages:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
+      const ceiling = await checkRateLimit(`messages:tok:${tokenId}`, WRITE_CAP, WINDOW_SECONDS);
       if (!ceiling.allowed) {
-        throw new ApiError(429, "rate_limited", { retry_after_seconds: JANELA_SEGUNDOS }, requestId, "Too many requests.");
+        throw new ApiError(429, "rate_limited", { retry_after_seconds: WINDOW_SECONDS }, requestId, "Too many requests.");
       }
 
       const orgCeiling = await checkRateLimit(
         `messages:org:${organizationId}`,
-        TETO_POR_ORGANIZACAO,
-        JANELA_SEGUNDOS,
+        MAX_PER_ORGANIZATION,
+        WINDOW_SECONDS,
       );
       if (!orgCeiling.allowed) {
         throw new ApiError(
           429,
           "rate_limited",
-          { retry_after_seconds: JANELA_SEGUNDOS },
+          { retry_after_seconds: WINDOW_SECONDS },
           requestId,
           "Too many requests for organization.",
         );
@@ -275,9 +275,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // Number anti-ban brake (spacing + daily ceiling), token only:
     // see the header of `lib/messaging/ritmo-do-envio-por-token.ts`.
-    const pacing = authz.via === "token" ? await depsDoRitmo(createAdminClient()) : null;
-    const securedSend: EnvioSegurado = pacing
-      ? await segurarEnvioPorToken(pacing, {
+    const pacing = authz.via === "token" ? await paceDeps(createAdminClient()) : null;
+    const securedSend: HeldSend = pacing
+      ? await holdSendByToken(pacing, {
           organizationId,
           conversationId: normalizedInput.conversation_id,
           requestId,
@@ -299,7 +299,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
     // A human inbox reply assumes a free conversation — ONLY when the
     // company enabled "the conversation stays with whoever answered" (settings.routing …
-    await assumirConversaAposEnvio({
+    await takeOverConversationAfterSend({
       supabase,
       organizationId,
       actor,
@@ -308,17 +308,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       conversationId: message.conversation_id,
       status: message.status,
     });
-    if (pacing) await registrarEnvioPorToken(pacing, organizationId, securedSend, message.status);
+    if (pacing) await recordSendByToken(pacing, organizationId, securedSend, message.status);
     return message;
   };
 
   try {
     // Without a key, the usual path: send with no receipt — this is the case
     // that prevents the degenerate fix of "always require a key", which …
-    const outcome: DesfechoIdempotente<Message> =
+    const outcome: IdempotentOutcome<Message> =
       key === null
         ? { tipo: "executou", resposta: await send(), status: 201 }
-        : await comIdempotencia({
+        : await withIdempotency({
             db: supabase,
             organizationId,
             endpoint: ENDPOINT,

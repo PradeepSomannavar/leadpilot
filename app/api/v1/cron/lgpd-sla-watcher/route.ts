@@ -6,10 +6,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { triggerSlaAlarm } from "@/lib/lgpd/sla-alarm";
-import { marcaDaSaida, type MarcaDeSaida } from "@/lib/branding/saida";
+import { outputBranding, type OutputBranding } from "@/lib/branding/saida";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 import type { AlarmThreshold } from "@/lib/lgpd/sla-alarm";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const startedAt = Date.now();
 
   // Auth — Bearer INTERNAL_CRON_SECRET or INTERNAL_SECRET (fail-closed)
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -76,11 +76,11 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // One organization can have many overdue requests in the same batch (the cap
   // is 500), and its mark is the same for all of them.
-  const markByOrg = new Map<string, MarcaDeSaida>();
-  const markFor = async (orgId: string): Promise<MarcaDeSaida> => {
+  const markByOrg = new Map<string, OutputBranding>();
+  const markFor = async (orgId: string): Promise<OutputBranding> => {
     const cached = markByOrg.get(orgId);
     if (cached) return cached;
-    const resolved = await marcaDaSaida(orgId, { semMemo: true });
+    const resolved = await outputBranding(orgId, { semMemo: true });
     markByOrg.set(orgId, resolved);
     return resolved;
   };

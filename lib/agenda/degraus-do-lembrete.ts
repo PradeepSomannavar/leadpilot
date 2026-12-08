@@ -1,29 +1,29 @@
 
-export function estaNaHora(now: Date, starts: Date, noticeMin: number): boolean {
+export function isDue(now: Date, starts: Date, noticeMin: number): boolean {
   if (starts.getTime() <= now.getTime()) return false;
   return starts.getTime() - noticeMin * 60_000 <= now.getTime();
 }
 
-export function vencidoNaMarcacao(starts: Date, stepMin: number, bookedAt: Date | null | undefined): boolean {
+export function overdueAtBooking(starts: Date, stepMin: number, bookedAt: Date | null | undefined): boolean {
   if (!bookedAt) return false;
   return starts.getTime() - stepMin * 60_000 <= bookedAt.getTime();
 }
 
 
-export const ESPERA_PELO_LINK_ATE_MIN = 15;
+export const LINK_WAIT_LIMIT_MIN = 15;
 
-export type EstadoDoLink = "nao_e_meet" | "pronto" | "pendente" | "indisponivel";
+export type LinkState = "nao_e_meet" | "pronto" | "pendente" | "indisponivel";
 
-export interface LinkDaReuniao {
-  estado: EstadoDoLink;
+export interface MeetingLink {
+  estado: LinkState;
   url: string | null;
 }
 
-export function linkDaReuniao(row: {
+export function meetingLink(row: {
   location_kind?: string | null;
   meeting_state?: string | null;
   meeting_url?: string | null;
-}): LinkDaReuniao {
+}): MeetingLink {
   const url = typeof row.meeting_url === "string" && /^https:\/\//i.test(row.meeting_url.trim())
     ? row.meeting_url.trim()
     : null;
@@ -37,29 +37,29 @@ export function linkDaReuniao(row: {
   return { estado: "indisponivel", url: null };
 }
 
-export function esperaPeloLink(link: LinkDaReuniao, starts: Date, now: Date): boolean {
+export function waitForLink(link: MeetingLink, starts: Date, now: Date): boolean {
   if (link.estado !== "pendente") return false;
-  return starts.getTime() - now.getTime() > ESPERA_PELO_LINK_ATE_MIN * 60_000;
+  return starts.getTime() - now.getTime() > LINK_WAIT_LIMIT_MIN * 60_000;
 }
 
 
-export interface LembreteJaReivindicado {
+export interface AlreadyClaimedReminder {
   degrau: number;
   inicio: string;
   status: string;
   enviadoEm: string | null;
 }
 
-export function degrauDoDonoAgora(input: {
+export function ownerReminderStepNow(input: {
   agora: Date;
   comeca: Date;
   degraus: number[];
   marcadoEm: Date | null;
-  jaReivindicados: LembreteJaReivindicado[];
+  jaReivindicados: AlreadyClaimedReminder[];
 }): number | null {
   const expired = [...new Set(input.degraus)]
     .filter((d) => Number.isFinite(d) && d > 0)
-    .filter((d) => estaNaHora(input.agora, input.comeca, d) && !vencidoNaMarcacao(input.comeca, d, input.marcadoEm))
+    .filter((d) => isDue(input.agora, input.comeca, d) && !overdueAtBooking(input.comeca, d, input.marcadoEm))
     .sort((a, b) => a - b);
   const step = expired[0];
   if (step === undefined) return null;

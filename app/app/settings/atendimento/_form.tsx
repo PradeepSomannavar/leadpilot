@@ -10,15 +10,15 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import type { VisibilityMode } from "@/lib/auth/types";
 import {
-  PRAZO_MAX_MINUTOS,
-  PRAZO_MAX_MINUTOS_DEVOLUCAO,
-  PRAZO_MIN_MINUTOS,
+  MAX_DEADLINE_MINUTES,
+  MAX_RETURN_DEADLINE_MINUTES,
+  MIN_DEADLINE_MINUTES,
 } from "@/lib/escalacao/devolucao-automatica";
-import { PRAZO_PADRAO_DO_SILENCIO_MINUTOS } from "@/lib/escalacao/atendimento-manual";
+import { DEFAULT_SILENCE_DURATION_MINUTES } from "@/lib/escalacao/atendimento-manual";
 import { ROUTING_MODES, VISIBILITY_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface AtendimentoConfig {
+export interface CustomerServiceConfig {
   mode: RoutingMode;
   max_retries: number;
   backoff_seconds: number;
@@ -35,7 +35,7 @@ export interface AtendimentoConfig {
  * A cópia dos modos de distribuição. Exportada porque a tela por número
  * (`_channels-form.tsx`, issue #2331) precisa dos MESMOS rótulos:
  */
-export const MODO_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
+export const MODE_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
   manual: {
     titulo: "Everyone picks what they want",
     corpo:
@@ -121,17 +121,17 @@ function Escolha({
   );
 }
 
-export function AtendimentoForm({
+export function CustomerServiceForm({
   initial,
   setoresLigado = false,
 }: {
-  initial: AtendimentoConfig;
+  initial: CustomerServiceConfig;
   /** Módulo opcional `setores` (doc 213): desligado, o modo do setor não é oferecido. */
   setoresLigado?: boolean;
 }) {
   const t = useT();
-  const [form, setForm] = useState<AtendimentoConfig>(initial);
-  const [salvo, setSalvo] = useState<AtendimentoConfig>(initial);
+  const [form, setForm] = useState<CustomerServiceConfig>(initial);
+  const [salvo, setSalvo] = useState<CustomerServiceConfig>(initial);
   const [isPending, startTransition] = useTransition();
 
   const sujo = JSON.stringify(form) !== JSON.stringify(salvo);
@@ -173,8 +173,8 @@ export function AtendimentoForm({
               nome="modo"
               valor={m}
               atual={form.mode}
-              titulo={t(MODO_COPY[m].titulo)}
-              corpo={t(MODO_COPY[m].corpo)}
+              titulo={t(MODE_COPY[m].titulo)}
+              corpo={t(MODE_COPY[m].corpo)}
               disabled={isPending}
               onPick={(v) => setForm((f) => ({ ...f, mode: v as RoutingMode }))}
             />
@@ -308,10 +308,10 @@ export function AtendimentoForm({
             <Input
               id="handoff_return_after_minutes"
               type="number"
-              min={PRAZO_MIN_MINUTOS}
+              min={MIN_DEADLINE_MINUTES}
               // Teto LARGO (#3313), e só deste campo: o silêncio do celular logo
               // abaixo continua com o teto de 24 h.
-              max={PRAZO_MAX_MINUTOS_DEVOLUCAO}
+              max={MAX_RETURN_DEADLINE_MINUTES}
               value={form.handoff_return_after_minutes ?? 60}
               disabled={isPending}
               onChange={(e) =>
@@ -345,9 +345,9 @@ export function AtendimentoForm({
           <Input
             id="manual_reply_silence_minutes"
             type="number"
-            min={PRAZO_MIN_MINUTOS}
-            max={PRAZO_MAX_MINUTOS}
-            value={form.manual_reply_silence_minutes ?? PRAZO_PADRAO_DO_SILENCIO_MINUTOS}
+            min={MIN_DEADLINE_MINUTES}
+            max={MAX_DEADLINE_MINUTES}
+            value={form.manual_reply_silence_minutes ?? DEFAULT_SILENCE_DURATION_MINUTES}
             disabled={isPending}
             onChange={(e) =>
               setForm((f) => ({ ...f, manual_reply_silence_minutes: Number(e.target.value) }))

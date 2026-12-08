@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { AjudaConteudo } from "@/app/app/ajuda/_client";
-import { ajudaDoPapel, AJUDA_POR_PAPEL } from "@/lib/ajuda/papel";
-import { PAPEIS_HUMANOS, ROLE_RANK, type Role } from "@/lib/auth/types";
+import { HelpContent } from "@/app/app/ajuda/_client";
+import { roleHelp, HELP_BY_ROLE } from "@/lib/ajuda/papel";
+import { HUMAN_ROLES, ROLE_RANK, type Role } from "@/lib/auth/types";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 
 const authRef: {
@@ -28,14 +28,14 @@ const inCatalog = (href: string): NavMetadata | undefined =>
 
 describe("the help tells the scope of each role", () => {
   it("covers the four human roles and never the machine role", () => {
-    expect(Object.keys(AJUDA_POR_PAPEL).sort()).toEqual([...PAPEIS_HUMANOS].sort());
-    expect(ajudaDoPapel("ai_operator")).toBeNull();
-    expect(ajudaDoPapel(null)).toBeNull();
-    expect(ajudaDoPapel("papel-que-nao-existe")).toBeNull();
+    expect(Object.keys(HELP_BY_ROLE).sort()).toEqual([...HUMAN_ROLES].sort());
+    expect(roleHelp("ai_operator")).toBeNull();
+    expect(roleHelp(null)).toBeNull();
+    expect(roleHelp("papel-que-nao-existe")).toBeNull();
   });
 
   it("all power is a screen that that paper REALLY reaches", () => {
-    for (const help of Object.values(AJUDA_POR_PAPEL)) {
+    for (const help of Object.values(HELP_BY_ROLE)) {
       for (const item of help.poderes) {
         const destination = inCatalog(item.href);
         expect(destination, `${help.papel}: ${item.href} fora do catálogo`).toBeTruthy();
@@ -46,7 +46,7 @@ describe("the help tells the scope of each role", () => {
   });
 
   it("every limit is a screen that that paper DOES NOT reach", () => {
-    for (const help of Object.values(AJUDA_POR_PAPEL)) {
+    for (const help of Object.values(HELP_BY_ROLE)) {
       for (const item of help.limites) {
         const destination = inCatalog(item.href);
         expect(destination, `${help.papel}: ${item.href} fora do catálogo`).toBeTruthy();
@@ -60,7 +60,7 @@ describe("the help tells the scope of each role", () => {
 
 describe("the block appears on the screen with the role of whoever is looking", () => {
   it("the manager sees the agent and the steps, and does not see the channels", () => {
-    render(<AjudaConteudo />);
+    render(<HelpContent />);
     expect(screen.getByTestId("ajuda-do-papel")).toBeInTheDocument();
     expect(screen.getByTestId("ajuda-papel--app-ai-agents")).toBeInTheDocument();
     expect(screen.getByTestId("ajuda-papel--app-settings-tenant-pipelines")).toBeInTheDocument();
@@ -75,20 +75,20 @@ describe("the block appears on the screen with the role of whoever is looking", 
       preset: "completa",
       destinos: ["/app/ajuda", "/app/kanban"],
     };
-    render(<AjudaConteudo />);
+    render(<HelpContent />);
     expect(screen.getByTestId("ajuda-do-papel")).toBeInTheDocument();
     expect(screen.getByTestId("ajuda-papel--app-kanban")).toBeInTheDocument();
     expect(screen.queryByTestId("ajuda-papel--app-contacts")).toBeNull();
   });
 
   it("the screen does not show the repository file path", () => {
-    render(<AjudaConteudo />);
+    render(<HelpContent />);
     expect(screen.getByTestId("ajuda-do-papel").textContent).not.toMatch(/catalogo\.ts|Fonte/);
   });
 
   it("read-only does not receive configuration shortcut", () => {
     authRef.activeOrg = { orgId: "org-a", name: "Org", role: "viewer" };
-    render(<AjudaConteudo />);
+    render(<HelpContent />);
     expect(screen.getByTestId("ajuda-papel--app-inbox")).toBeInTheDocument();
     expect(screen.queryByTestId("ajuda-papel--app-ai-agents")).toBeNull();
     expect(screen.getByTestId("ajuda-limite--app-ai-agents")).toBeInTheDocument();
@@ -96,19 +96,19 @@ describe("the block appears on the screen with the role of whoever is looking", 
 
   it("the agent sees the AI cases and does not see the agent configuration", () => {
     authRef.activeOrg = { orgId: "org-a", name: "Org", role: "agent" };
-    render(<AjudaConteudo />);
+    render(<HelpContent />);
     expect(screen.getByTestId("ajuda-papel--app-ai-cases")).toBeInTheDocument();
     expect(screen.queryByTestId("ajuda-papel--app-ai-agents")).toBeNull();
   });
 
   it("without resolved paper — or with machine paper — the block does not render", () => {
     authRef.activeOrg = null;
-    const withoutBond = render(<AjudaConteudo />);
+    const withoutBond = render(<HelpContent />);
     expect(screen.queryByTestId("ajuda-do-papel")).toBeNull();
     withoutBond.unmount();
 
     authRef.activeOrg = { orgId: "org-a", name: "Org", role: "ai_operator" as Role };
-    render(<AjudaConteudo />);
+    render(<HelpContent />);
     expect(screen.queryByTestId("ajuda-do-papel")).toBeNull();
   });
 });

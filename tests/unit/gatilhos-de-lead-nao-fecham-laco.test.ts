@@ -43,7 +43,7 @@ import { runAutomationForEvent } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
   createAutomationRuleSchema,
-  GATILHOS_DO_TRIGGER_DE_LEAD,
+  LEAD_TRIGGER_EVENTS,
   updateAutomationRuleSchema,
 } from "@/lib/schemas/webhooks";
 
@@ -61,7 +61,7 @@ function rule(trigger_event: string, actions: unknown[]) {
 }
 
 describe("schema: trigger triggers refuse actions that rewrite the lead", () => {
-  for (const trigger of GATILHOS_DO_TRIGGER_DE_LEAD) {
+  for (const trigger of LEAD_TRIGGER_EVENTS) {
     for (const action of [ASSIGN, MOVE]) {
       if (trigger === "lead.won" && action === MOVE) continue;
       it(`${trigger} + ${action.type} is refused`, () => {
@@ -77,7 +77,7 @@ describe("schema: trigger triggers refuse actions that rewrite the lead", () => 
       "sem abrir a porta, a regra 'ganhou → pós-venda' é impossível de configurar e a #2769 não acontece",
     ).toBe(true);
 
-    for (const trigger of GATILHOS_DO_TRIGGER_DE_LEAD) {
+    for (const trigger of LEAD_TRIGGER_EVENTS) {
       if (trigger !== "lead.won") {
         expect(
           createAutomationRuleSchema.safeParse(rule(trigger, [MOVE])).success,

@@ -6,13 +6,13 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MOEDAS_SERVIDAS } from "@/lib/money";
+import { SUPPORTED_CURRENCIES } from "@/lib/money";
 import { tenantSchema } from "@/lib/schemas/settings";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -94,7 +94,7 @@ describe("the organization's currency", () => {
   });
 
   it("accepts every currency on the list served", () => {
-    for (const moeda of MOEDAS_SERVIDAS) {
+    for (const moeda of SUPPORTED_CURRENCIES) {
       expect(tenantSchema.safeParse(entry({ currency: moeda })).success).toBe(true);
     }
   });
@@ -104,9 +104,9 @@ describe("the organization's currency", () => {
       fs.readFileSync("app/app/settings/tenant/_form.tsx", "utf-8"),
     );
 
-    expect(source).toContain("MOEDAS_SERVIDAS");
+    expect(source).toContain("SUPPORTED_CURRENCIES");
 
-    for (const moeda of MOEDAS_SERVIDAS) {
+    for (const moeda of SUPPORTED_CURRENCIES) {
       expect(source).not.toContain(`"${moeda}"`);
     }
   });

@@ -2,17 +2,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CHANNEL_PROVIDER_META } from "./capabilities";
 
-export interface ChaveDaDefinicao {
+export interface DefinitionKey {
   organizationId: string;
   name: string;
   language: string;
   channelSessionId?: string | null;
 }
 
-export async function linhaDoEspelho<T>(
+export async function mirrorRow<T>(
   db: SupabaseClient,
   columns: string,
-  key: ChaveDaDefinicao,
+  key: DefinitionKey,
 ): Promise<{ data: T | null; error: { message: string } | null }> {
   const base = () =>
     db
@@ -51,14 +51,14 @@ export async function linhaDoEspelho<T>(
   return { data: (withoutConnection.data as T | null) ?? null, error: withoutConnection.error };
 }
 
-export interface ConsultaSql {
+export interface SqlQuery {
   query<R>(sql: string, params: unknown[]): Promise<{ rows: R[] }>;
 }
 
-export async function definicaoNaConexao<R>(
-  db: ConsultaSql,
+export async function connectionDefinition<R>(
+  db: SqlQuery,
   columnsLocal: readonly string[],
-  keyLocal: ChaveDaDefinicao & { channelSessionId: string },
+  keyLocal: DefinitionKey & { channelSessionId: string },
 ): Promise<R | null> {
   const list = columnsLocal.map((c) => `t.${c}`).join(", ");
   const { rows } = await db.query<R>(
@@ -82,7 +82,7 @@ export async function definicaoNaConexao<R>(
   return rows[0] ?? null;
 }
 
-export async function modelosDaConexao<T extends { name: string; language: string }>(
+export async function connectionTemplates<T extends { name: string; language: string }>(
   db: SupabaseClient,
   columnsLocal2: string,
   keyLocal2: { organizationId: string; channelSessionId: string },

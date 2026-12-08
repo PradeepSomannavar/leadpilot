@@ -6,11 +6,11 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { conferirModeloDaCampanha } from "@/lib/campanhas/modelo-da-conexao";
-import { preverAudiencia, type ModeloPreparado } from "@/lib/campanhas/preparacao";
-import { previaSchema } from "@/lib/campanhas/schemas";
-import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { verifyCampaignTemplate } from "@/lib/campanhas/modelo-da-conexao";
+import { previewAudience, type PreparedTemplate } from "@/lib/campanhas/preparacao";
+import { previewSchema } from "@/lib/campanhas/schemas";
+import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +24,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
-  const parsed = previaSchema.safeParse(await req.json().catch(() => null));
+  const parsed = previewSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Choose at least one audience criterion."), 422, {
       requestId,
@@ -40,10 +40,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     // With a template, who is excluded for "missing data" is decided by the VARIABLE MAP
     // — the same check used for saving and preparing.
-    let template: ModeloPreparado | undefined;
+    let template: PreparedTemplate | undefined;
     if (parsed.data.modelo) {
       const m = parsed.data.modelo;
-      const check = await conferirModeloDaCampanha(
+      const check = await verifyCampaignTemplate(
         admin,
         {
           organizationId: authz.org.orgId,
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         template = { definicao: check.definicao, contrato: check.contrato, variaveis: m.variables };
       }
     }
-    const summary = await preverAudiencia(admin, {
+    const summary = await previewAudience(admin, {
       organizationId: authz.org.orgId,
       filtro: parsed.data.audience_filter,
       // For email, the body is the email body: variables (`{{nome}}`) come from here,
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         ...summary,
         // The reason goes with the sentence: the screen says "12 asked not to
         // receive", not "12 opt_out".
-        legenda: TEXTO_DA_EXCLUSAO,
+        legenda: EXCLUSION_TEXT,
       },
       { requestId },
     );

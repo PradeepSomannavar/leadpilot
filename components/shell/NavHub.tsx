@@ -1,23 +1,23 @@
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import type { Role } from "@/lib/auth/types";
-import { permissaoDaCapacidade } from "@/lib/extensions/capacidades";
-import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
+import { capabilityPermission } from "@/lib/extensions/capacidades";
+import { readablePorts } from "@/lib/extensions/portas-legiveis";
 import { localize, type ExtensionManifest } from "@/lib/extensions/manifest";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { hubSections, type NavGroupId } from "@/lib/navigation/registry";
 import { BookOpen, Lightbulb, ListChecks, Warning } from "@/lib/ui/icons";
 
 interface NavHubProps {
   interfaceSettings?: InterfaceSettings;
-  modulosLigados: readonly ModuloOpcional[];
-  capacidadesLigadas?: readonly CapacidadeDaOrganizacao[];
+  modulosLigados: readonly OptionalModule[];
+  capacidadesLigadas?: readonly OrganizationCapability[];
   group: NavGroupId;
   isPlatformAdmin: boolean;
   role: Role | null;
@@ -61,8 +61,8 @@ export function NavHub({
   return (
     <div className="flex h-full flex-col gap-8 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir(title, locale)}</h1>
-        {subtitle && <p className="text-sm text-muted-foreground">{traduzir(subtitle, locale)}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight">{translate(title, locale)}</h1>
+        {subtitle && <p className="text-sm text-muted-foreground">{translate(subtitle, locale)}</p>}
       </header>
 
       {sections.map(({ section, items }) => (
@@ -75,7 +75,7 @@ export function NavHub({
             id={`hub-${group}-${slug(section)}`}
             className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
           >
-            {traduzir(section, locale)}
+            {translate(section, locale)}
           </h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
@@ -90,9 +90,9 @@ export function NavHub({
                       className="mt-0.5 shrink-0 text-muted-foreground"
                     />
                     <div>
-                      <h3 className="text-sm font-semibold">{traduzir(item.label, locale)}</h3>
+                      <h3 className="text-sm font-semibold">{translate(item.label, locale)}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {traduzir(item.description, locale)}
+                        {translate(item.description, locale)}
                       </p>
                     </div>
                   </Card>
@@ -111,10 +111,10 @@ export function NavHub({
                 id="hub-crm-orientacoes-instaladas"
                 className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
               >
-                {traduzir("Installed guides", locale)}
+                {translate("Installed guides", locale)}
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                {traduzir(
+                {translate(
                   "Guides added after installation, with no access to CRM data.",
                   locale,
                 )}
@@ -124,7 +124,7 @@ export function NavHub({
               href="/app/extensions"
               className="text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden"
             >
-              {traduzir("Manage extensions", locale)}
+              {translate("Manage extensions", locale)}
             </Link>
           </div>
 
@@ -138,10 +138,10 @@ export function NavHub({
               />
               <div>
                 <h3 className="text-sm font-semibold">
-                  {traduzir("Couldn't check the installed guides", locale)}
+                  {translate("Couldn't check the installed guides", locale)}
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {traduzir(
+                  {translate(
                     "Open Extensions to try again and see the state recorded on the server.",
                     locale,
                   )}
@@ -186,13 +186,13 @@ export function NavHub({
                           (guide.configuration.show_description &&
                             localize(contribution.description, locale).fallback) ? (
                             <p className="mt-1 text-[11px] text-warning-fg">
-                              {traduzir("Text available in Portuguese.", locale)}
+                              {translate("Text available in Portuguese.", locale)}
                             </p>
                           ) : null}
                           <p className="mt-2 text-[11px] text-text-subtle">
-                            {portasLegiveis(
-                              [permissaoDaCapacidade(contribution.action.capability)],
-                              (textLocal2) => traduzir(textLocal2, locale),
+                            {readablePorts(
+                              [capabilityPermission(contribution.action.capability)],
+                              (textLocal2) => translate(textLocal2, locale),
                             )}
                           </p>
                         </div>

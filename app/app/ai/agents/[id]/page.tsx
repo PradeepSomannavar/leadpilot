@@ -5,24 +5,24 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { LegacyRecovery } from "./_components/LegacyRecovery";
 import { AgentOperation } from "./_components/AgentOperation";
-import type { MaterialDoAcervo } from "./_components/BasesDoAgente";
+import type { CollectionMaterial } from "./_components/BasesDoAgente";
 import { AgentTabs } from "./_components/AgentTabs";
 import { AgentEditorClient } from "./_client";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
-import { coberturaDoFunil, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
-import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { skillsDisponiveis } from "@/lib/ai/skills/skills-do-agente";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
+import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
+import type { CoverageByPipeline } from "./_components/FunisDoAgente";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { chooseDisplayVersions } from "@/lib/ai/agents/versoes-da-tela";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,7 @@ const CREDENTIAL_COLUMNS =
  * Credentials screen.
  */
 function installationProviders(): string[] {
-  const a = lerAmbiente();
+  const a = readEnvironment();
   return Object.entries(a.chavesDeProvedor)
     .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
@@ -119,8 +119,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     ]);
 
   const versions = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
-  const pipelines = (pipelineResult.data ?? []) as unknown as FunilDaResposta[];
-  const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
+  const pipelines = (pipelineResult.data ?? []) as unknown as PipelineResponseItem[];
+  const materiaisVivos = (acervoRes.data ?? []) as unknown as CollectionMaterial[];
 
   // How much of each pipeline the assistant can navigate (spec 17 step 4).
   const { data: stageResult } = await supabase
@@ -128,13 +128,13 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_archived", false);
-  const stagesByPipeline = new Map<string, EtapaDoMapa[]>();
-  for (const e of (stageResult ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
+  const stagesByPipeline = new Map<string, MappingStage[]>();
+  for (const e of (stageResult ?? []) as Array<MappingStage & { pipeline_id: string }>) {
     stagesByPipeline.set(e.pipeline_id, [...(stagesByPipeline.get(e.pipeline_id) ?? []), e]);
   }
-  const coverage: CoberturaPorFunil = {};
+  const coverage: CoverageByPipeline = {};
   for (const f of pipelines) {
-    const c = coberturaDoFunil(stagesByPipeline.get(f.id) ?? []);
+    const c = pipelineCoverage(stagesByPipeline.get(f.id) ?? []);
     coverage[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
   }
   const credentials = (credentialsRes.data ?? []) as CredentialRow[];
@@ -160,7 +160,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
 
   // The rule lives in `lib/ai/agents/versoes-da-tela.ts` (pure and tested): draft
   // CURRENT > published > latest existing version.
-  const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
+  const { draft, published, base, draftObsoleto } = chooseDisplayVersions(
     versions,
     agent.published_version_id ?? null,
   );
@@ -178,7 +178,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .in("id", checkedIdsOutsideList)
     : null;
   const checkedArchivedMaterials = (checkedArchivedResult?.data ??
-    []) as unknown as MaterialDoAcervo[];
+    []) as unknown as CollectionMaterial[];
   const materiais = [...materiaisVivos, ...checkedArchivedMaterials];
 
   return (
@@ -202,16 +202,16 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         versions={versions}
         credentials={credentials}
         provedoresDaInstalacao={installationProviders()}
-        provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
+        provedoresOferecidos={await offeredProviderIds(createAdminClient())}
         channelSessions={channelSessions}
         funis={pipelines}
         cobertura={coverage}
         materiais={materiais}
-        skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
+        skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
         routerMembership={routerMembership}
         readOnly={readOnly}
-        organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
-        mcpPorAgente={await moduloLigado(createAdminClient(), "mcp_por_agente")}
+        organizationTimezone={isUsableTimeZone(activeOrg.timezone)}
+        mcpPorAgente={await isModuleEnabled(createAdminClient(), "mcp_por_agente")}
       />
     </div>
   );

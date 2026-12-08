@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listarEventos, JANELA_INICIAL_DIAS } from "@/lib/agenda/google/eventos-remotos";
-import { classificarErroDoGoogle } from "@/lib/agenda/google/erros";
+import { listEvents, INITIAL_WINDOW_DAYS } from "@/lib/agenda/google/eventos-remotos";
+import { classifyGoogleError } from "@/lib/agenda/google/erros";
 
 const NOW = new Date("2026-08-26T12:00:00.000Z");
 
@@ -20,7 +20,7 @@ describe("listarEventos", () => {
       .mockResolvedValueOnce(page({ items: [{ id: "b" }], nextPageToken: "p3" }))
       .mockResolvedValueOnce(page({ items: [{ id: "c" }], nextSyncToken: "TOKEN" }));
 
-    const r = await listarEventos("ya29.t", "ana@clinica.com.br", { agora: NOW });
+    const r = await listEvents("ya29.t", "ana@clinica.com.br", { agora: NOW });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -35,7 +35,7 @@ describe("listarEventos", () => {
       .mockResolvedValueOnce(page({ items: [{ id: "a" }], nextPageToken: "p2", nextSyncToken: "CEDO_DEMAIS" }))
       .mockResolvedValueOnce(page({ items: [{ id: "b" }], nextSyncToken: "CERTO" }));
 
-    const r = await listarEventos("t", "c", { agora: NOW });
+    const r = await listEvents("t", "c", { agora: NOW });
     expect(r.ok && r.pagina.syncToken).toBe("CERTO");
   });
 
@@ -44,14 +44,14 @@ describe("listarEventos", () => {
 
     vi.mocked(fetch).mockResolvedValue(page({ items: [], nextSyncToken: "T" }));
 
-    await listarEventos("t", "c", { agora: NOW });
+    await listEvents("t", "c", { agora: NOW });
     const first = urlOfCall(0);
     expect(first).toContain("timeMin=");
     expect(first).toContain("timeMax=");
     expect(first).not.toContain("syncToken=");
 
     vi.mocked(fetch).mockClear();
-    await listarEventos("t", "c", { agora: NOW, syncToken: "T-ANTERIOR" });
+    await listEvents("t", "c", { agora: NOW, syncToken: "T-ANTERIOR" });
     const incremental = urlOfCall(0);
     expect(incremental).toContain("syncToken=T-ANTERIOR");
     expect(incremental).not.toContain("timeMin=");
@@ -61,17 +61,17 @@ describe("listarEventos", () => {
 
 
     vi.mocked(fetch).mockResolvedValue(page({ items: [] }));
-    await listarEventos("t", "c", { agora: NOW });
+    await listEvents("t", "c", { agora: NOW });
     expect(urlOfCall(0)).toContain("singleEvents=true");
   });
 
   it("the first sync window is the one declared, not a guess", async () => {
     vi.mocked(fetch).mockResolvedValue(page({ items: [] }));
-    await listarEventos("t", "c", { agora: NOW });
+    await listEvents("t", "c", { agora: NOW });
     const url = new URL(urlOfCall(0));
     const end = new Date(url.searchParams.get("timeMax") ?? "");
     const days = Math.round((end.getTime() - NOW.getTime()) / 86_400_000);
-    expect(days).toBe(JANELA_INICIAL_DIAS);
+    expect(days).toBe(INITIAL_WINDOW_DAYS);
   });
 
   it("`410 fullSyncRequired` comes back RAW and sortable as resync", async () => {
@@ -82,17 +82,17 @@ describe("listarEventos", () => {
     };
     vi.mocked(fetch).mockResolvedValue(page(bodyRaw, 410));
 
-    const r = await listarEventos("t", "c", { agora: NOW, syncToken: "MORTO" });
+    const r = await listEvents("t", "c", { agora: NOW, syncToken: "MORTO" });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(classificarErroDoGoogle(r.erro, "sincronizar").desfecho).toBe("ressincronizar");
+    expect(classifyGoogleError(r.erro, "sincronizar").desfecho).toBe("ressincronizar");
   });
 
   it("reading CUT by ceiling does not save token — and says it was cut", async () => {
 
 
     vi.mocked(fetch).mockResolvedValue(page({ items: [{ id: "x" }], nextPageToken: "sempre" }));
-    const r = await listarEventos("t", "c", { agora: NOW });
+    const r = await listEvents("t", "c", { agora: NOW });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.pagina.truncada).toBe(true);
@@ -102,6 +102,6 @@ describe("listarEventos", () => {
 
   it("fallen net and unreadable body do not launch", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
-    await expect(listarEventos("t", "c", { agora: NOW })).resolves.toMatchObject({ ok: false });
+    await expect(listEvents("t", "c", { agora: NOW })).resolves.toMatchObject({ ok: false });
   });
 });

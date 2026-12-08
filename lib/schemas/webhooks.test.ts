@@ -5,13 +5,13 @@ import {
   createAutomationRuleSchema,
   updateAutomationRuleSchema,
   conditionSchema,
-  condicoesQueSoExistemNoNegocioAlterado,
-  MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO,
+  conditionsExclusiveToDealUpdated,
+  CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE,
 } from "./webhooks";
 import {
   conditionsSchema,
-  RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO,
-  validarCondicaoDoCampoAlterado,
+  CHANGED_FIELD_CONDITION_REJECTIONS,
+  validateChangedFieldCondition,
 } from "@/lib/automation/conditions";
 
 const UUID = "11111111-1111-4111-8111-111111111111";
@@ -399,33 +399,33 @@ describe("#1749: changed-field condition and deal-updated trigger", () => {
     ]) {
       const r = ruleLocal2("lead.created", conditions);
       expect(r.success).toBe(false);
-      expect(r.error?.issues.map((i) => i.message)).toContain(MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO);
+      expect(r.error?.issues.map((i) => i.message)).toContain(CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE);
     }
   });
 
   it("Merged PATCH rejects changing the trigger with an existing incompatible condition", () => {
     const storedItems = { all: [changed("expected_close_date")] };
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", storedItems)).toHaveLength(1);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", [changed("title")])).toHaveLength(1);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.updated", storedItems)).toEqual([]);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", [{ field: "lead.title", op: "eq", value: "x" }])).toEqual([]);
-    expect(condicoesQueSoExistemNoNegocioAlterado("lead.created", undefined)).toEqual([]);
+    expect(conditionsExclusiveToDealUpdated("lead.created", storedItems)).toHaveLength(1);
+    expect(conditionsExclusiveToDealUpdated("lead.created", [changed("title")])).toHaveLength(1);
+    expect(conditionsExclusiveToDealUpdated("lead.updated", storedItems)).toEqual([]);
+    expect(conditionsExclusiveToDealUpdated("lead.created", [{ field: "lead.title", op: "eq", value: "x" }])).toEqual([]);
+    expect(conditionsExclusiveToDealUpdated("lead.created", undefined)).toEqual([]);
   });
 
   it("Value must be a closed-list deal field, never free text", () => {
-    expect(validarCondicaoDoCampoAlterado(changed("expected_close_date"))).toBeNull();
-    expect(validarCondicaoDoCampoAlterado(changed("custom_fields"))).toBeNull();
-    expect(validarCondicaoDoCampoAlterado(changed("data_prevista"))).toBe(
-      RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campoDesconhecido,
+    expect(validateChangedFieldCondition(changed("expected_close_date"))).toBeNull();
+    expect(validateChangedFieldCondition(changed("custom_fields"))).toBeNull();
+    expect(validateChangedFieldCondition(changed("data_prevista"))).toBe(
+      CHANGED_FIELD_CONDITION_REJECTIONS.campoDesconhecido,
     );
-    expect(validarCondicaoDoCampoAlterado(changed("updated_at"))).toBe(
-      RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campoDesconhecido,
+    expect(validateChangedFieldCondition(changed("updated_at"))).toBe(
+      CHANGED_FIELD_CONDITION_REJECTIONS.campoDesconhecido,
     );
-    expect(validarCondicaoDoCampoAlterado(changed("  "))).toBe(RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.semCampo);
-    expect(validarCondicaoDoCampoAlterado({ field: "lead.title", op: "campo_alterado", value: "title" })).toBe(
-      RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campo,
+    expect(validateChangedFieldCondition(changed("  "))).toBe(CHANGED_FIELD_CONDITION_REJECTIONS.semCampo);
+    expect(validateChangedFieldCondition({ field: "lead.title", op: "campo_alterado", value: "title" })).toBe(
+      CHANGED_FIELD_CONDITION_REJECTIONS.campo,
     );
-    expect(validarCondicaoDoCampoAlterado({ field: "lead.title", op: "eq", value: "x" })).toBeNull();
+    expect(validateChangedFieldCondition({ field: "lead.title", op: "eq", value: "x" })).toBeNull();
     expect(conditionSchema.safeParse(changed("data_prevista")).success).toBe(false);
   });
 });

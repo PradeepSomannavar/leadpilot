@@ -1,21 +1,21 @@
 import type pg from "pg";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./introspeccao", () => ({ listarTabelas: vi.fn(), descreverTabela: vi.fn() }));
+vi.mock("./introspeccao", () => ({ listTables: vi.fn(), describeTable: vi.fn() }));
 vi.mock("./leitura", async () => {
   const real = (await vi.importActual("./leitura")) as Record<string, unknown>;
-  return { ...real, lerTabela: vi.fn() };
+  return { ...real, readTable: vi.fn() };
 });
 
-import { criarDialetoDeLeitura, criarDialetoPostgres, FonteNaoLiberadaError } from "./dialeto";
-import type { Fonte, RegraDeFontes } from "./fontes";
-import { descreverTabela, listarTabelas } from "./introspeccao";
-import { LeituraInvalidaError, lerTabela, montarConsulta } from "./leitura";
-import type { PedidoDeLeitura, TabelaExterna } from "./types";
+import { createReadDialect, createPostgresDialect, SourceNotAllowedError } from "./dialeto";
+import type { Source, SourceRule } from "./fontes";
+import { describeTable, listTables } from "./introspeccao";
+import { InvalidReadError, readTable, buildQuery } from "./leitura";
+import type { ReadRequest, ExternalTable } from "./types";
 
 const POOL = {} as pg.Pool;
 
-const CUSTOMERS: TabelaExterna = {
+const CUSTOMERS: ExternalTable = {
   schema: "public",
   nome: "clientes",
   tipo: "tabela",
@@ -27,13 +27,13 @@ const CUSTOMERS: TabelaExterna = {
   chavePrimaria: ["id"],
   estimativaLinhas: 10,
 };
-const WP_USERS: TabelaExterna = { ...CUSTOMERS, nome: "wp_users", colunas: [{ nome: "user_pass", tipo: "text", nulavel: true, posicao: 1 }] };
+const WP_USERS: ExternalTable = { ...CUSTOMERS, nome: "wp_users", colunas: [{ nome: "user_pass", tipo: "text", nulavel: true, posicao: 1 }] };
 
-const source = (table: string, columns: string[] | null = null): Fonte => ({ schema: "public", tabela: table, colunas: columns, descricao: "" });
-const list = (...sources: Fonte[]): RegraDeFontes => ({ modo: "list", fontes: sources });
-const EVERYTHING: RegraDeFontes = { modo: "all", fontes: [] };
+const source = (table: string, columns: string[] | null = null): Source => ({ schema: "public", tabela: table, colunas: columns, descricao: "" });
+const list = (...sources: Source[]): SourceRule => ({ modo: "list", fontes: sources });
+const EVERYTHING: SourceRule = { modo: "all", fontes: [] };
 
-const request = (over: Partial<PedidoDeLeitura> = {}): PedidoDeLeitura => ({
+const request = (over: Partial<ReadRequest> = {}): ReadRequest => ({
   schema: "public",
   tabela: "clientes",
   colunas: [],
@@ -44,71 +44,71 @@ const request = (over: Partial<PedidoDeLeitura> = {}): PedidoDeLeitura => ({
 });
 
 beforeEach(() => {
-  vi.mocked(listarTabelas).mockReset().mockResolvedValue([CUSTOMERS, WP_USERS]);
-  vi.mocked(descreverTabela).mockReset().mockImplementation(async (_p, _s, tableLocal) => (tableLocal === "clientes" ? CUSTOMERS : tableLocal === "wp_users" ? WP_USERS : null));
-  vi.mocked(lerTabela).mockReset().mockResolvedValue({ colunas: ["id"], linhas: [], limite: 20, offset: 0 });
+  vi.mocked(listTables).mockReset().mockResolvedValue([CUSTOMERS, WP_USERS]);
+  vi.mocked(describeTable).mockReset().mockImplementation(async (_p, _s, tableLocal) => (tableLocal === "clientes" ? CUSTOMERS : tableLocal === "wp_users" ? WP_USERS : null));
+  vi.mocked(readTable).mockReset().mockResolvedValue({ colunas: ["id"], linhas: [], limite: 20, offset: 0 });
 });
 
 describe("PostgreSQL dialect with allowed sources", () => {
   it("listarTabelas returns allowed sources; catalogoCompleto ignores lists for administrators", async () => {
-    const d = criarDialetoPostgres(POOL, list(source("clientes")));
+    const d = createPostgresDialect(POOL, list(source("clientes")));
     expect((await d.listarTabelas()).map((t) => t.nome)).toEqual(["clientes"]);
     expect((await d.catalogoCompleto()).map((t) => t.nome)).toEqual(["clientes", "wp_users"]);
   });
 
   it("unlisted tables return null columns without querying the source", async () => {
-    const d = criarDialetoPostgres(POOL, list(source("clientes")));
+    const d = createPostgresDialect(POOL, list(source("clientes")));
     expect(await d.colunasDaTabela("public", "wp_users")).toBeNull();
-    expect(descreverTabela).not.toHaveBeenCalled();
+    expect(describeTable).not.toHaveBeenCalled();
   });
 
   it("restricted columns return only allowed columns", async () => {
-    const d = criarDialetoPostgres(POOL, list(source("clientes", ["nome"])));
+    const d = createPostgresDialect(POOL, list(source("clientes", ["nome"])));
     expect(await d.colunasDaTabela("public", "clientes")).toEqual(new Set(["nome"]));
   });
 
   it("all mode retains existing behavior: every column and table", async () => {
-    const d = criarDialetoPostgres(POOL, EVERYTHING);
+    const d = createPostgresDialect(POOL, EVERYTHING);
     expect(await d.colunasDaTabela("public", "wp_users")).toEqual(new Set(["user_pass"]));
   });
 
   it("rejects filtering and sorting on HIDDEN columns using the real builder", async () => {
-    const d = criarDialetoPostgres(POOL, list(source("clientes", ["id", "nome"])));
+    const d = createPostgresDialect(POOL, list(source("clientes", ["id", "nome"])));
     const allowed = (await d.colunasDaTabela("public", "clientes"))!;
     expect(() =>
-      montarConsulta(request({ filtros: [{ coluna: "cpf", operador: "eq", valor: "123" }] }), allowed),
-    ).toThrow(LeituraInvalidaError);
-    expect(() => montarConsulta(request({ ordem: { coluna: "cpf" } }), allowed)).toThrow(LeituraInvalidaError);
-    expect(() => montarConsulta(request({ colunas: ["cpf"] }), allowed)).toThrow(LeituraInvalidaError);
+      buildQuery(request({ filtros: [{ coluna: "cpf", operador: "eq", valor: "123" }] }), allowed),
+    ).toThrow(InvalidReadError);
+    expect(() => buildQuery(request({ ordem: { coluna: "cpf" } }), allowed)).toThrow(InvalidReadError);
+    expect(() => buildQuery(request({ colunas: ["cpf"] }), allowed)).toThrow(InvalidReadError);
   });
 
   describe("lerTabela", () => {
     it("list mode expands empty projection into EXPLICIT allowed columns, never *", async () => {
-      const d = criarDialetoPostgres(POOL, list(source("clientes", ["id", "nome"])));
+      const d = createPostgresDialect(POOL, list(source("clientes", ["id", "nome"])));
       const allowedLocal = (await d.colunasDaTabela("public", "clientes"))!;
       await d.lerTabela(request({ colunas: [] }), allowedLocal, { limiteMax: 50 });
-      const call = vi.mocked(lerTabela).mock.calls[0]!;
+      const call = vi.mocked(readTable).mock.calls[0]!;
       expect(call[1].colunas).toEqual(["id", "nome"]);
       expect(call[3]).toEqual({ limiteMax: 50 });
     });
 
     it("all mode retains empty projection as before", async () => {
-      const d = criarDialetoPostgres(POOL, EVERYTHING);
+      const d = createPostgresDialect(POOL, EVERYTHING);
       const allowedLocal2 = (await d.colunasDaTabela("public", "clientes"))!;
       await d.lerTabela(request({ colunas: [] }), allowedLocal2);
-      expect(vi.mocked(lerTabela).mock.calls[0]![1].colunas).toEqual([]);
+      expect(vi.mocked(readTable).mock.calls[0]![1].colunas).toEqual([]);
     });
 
     it("unlisted tables raise FonteNaoLiberadaError without touching source database", async () => {
-      const d = criarDialetoPostgres(POOL, list(source("clientes")));
-      await expect(d.lerTabela(request({ tabela: "wp_users" }), new Set(["user_pass"]))).rejects.toBeInstanceOf(FonteNaoLiberadaError);
-      expect(lerTabela).not.toHaveBeenCalled();
+      const d = createPostgresDialect(POOL, list(source("clientes")));
+      await expect(d.lerTabela(request({ tabela: "wp_users" }), new Set(["user_pass"]))).rejects.toBeInstanceOf(SourceNotAllowedError);
+      expect(readTable).not.toHaveBeenCalled();
     });
 
     it("sources without visible columns reject instead of becoming *", async () => {
-      const d = criarDialetoPostgres(POOL, list(source("clientes", ["coluna_que_sumiu"])));
-      await expect(d.lerTabela(request(), new Set())).rejects.toBeInstanceOf(FonteNaoLiberadaError);
-      expect(lerTabela).not.toHaveBeenCalled();
+      const d = createPostgresDialect(POOL, list(source("clientes", ["coluna_que_sumiu"])));
+      await expect(d.lerTabela(request(), new Set())).rejects.toBeInstanceOf(SourceNotAllowedError);
+      expect(readTable).not.toHaveBeenCalled();
     });
   });
 });
@@ -120,7 +120,7 @@ describe("criarDialetoDeLeitura across engines", () => {
       descreverTabela: vi.fn(async (_schema: string, tableLocal2: string) =>
         tableLocal2 === "clientes" ? CUSTOMERS : tableLocal2 === "wp_users" ? WP_USERS : null,
       ),
-      lerTabela: vi.fn(async (_request: PedidoDeLeitura, ..._rest: unknown[]) => ({ colunas: ["id"], linhas: [], limite: 20, offset: 0 })),
+      lerTabela: vi.fn(async (_request: ReadRequest, ..._rest: unknown[]) => ({ colunas: ["id"], linhas: [], limite: 20, offset: 0 })),
       schemaDasReceitas: vi.fn(() => "public"),
       executarReceita: vi.fn(async () => ({ colunas: ["id"], linhas: [], limite: 20, offset: 0, truncado: false })),
     };
@@ -128,14 +128,14 @@ describe("criarDialetoDeLeitura across engines", () => {
 
   it("list mode: unselected sources return null columns without descreverTabela", async () => {
     const op = operations();
-    const d = criarDialetoDeLeitura(op, list(source("clientes")));
+    const d = createReadDialect(op, list(source("clientes")));
     await expect(d.colunasDaTabela("public", "wp_users")).resolves.toBeNull();
     expect(op.descreverTabela).not.toHaveBeenCalled();
   });
 
   it("list mode expands empty lerTabela projection into explicit columns, never *", async () => {
     const op = operations();
-    const d = criarDialetoDeLeitura(op, list(source("clientes", ["id", "nome"])));
+    const d = createReadDialect(op, list(source("clientes", ["id", "nome"])));
     const allowedLocal3 = (await d.colunasDaTabela("public", "clientes"))!;
     await d.lerTabela(request({ colunas: [] }), allowedLocal3);
     expect(op.lerTabela).toHaveBeenCalledTimes(1);
@@ -144,7 +144,7 @@ describe("criarDialetoDeLeitura across engines", () => {
 
   it("all mode forwards original requests directly to op.lerTabela", async () => {
     const op = operations();
-    const d = criarDialetoDeLeitura(op, EVERYTHING);
+    const d = createReadDialect(op, EVERYTHING);
     const p = request({ colunas: [] });
     await d.lerTabela(p, new Set());
     expect(op.lerTabela).toHaveBeenCalledTimes(1);
@@ -153,13 +153,13 @@ describe("criarDialetoDeLeitura across engines", () => {
 
   it("recipes using unallowed tables raise FonteNaoLiberadaError without touching engine", async () => {
     const op = operations();
-    const d = criarDialetoDeLeitura(op, list(source("clientes")));
+    const d = createReadDialect(op, list(source("clientes")));
     await expect(
       d.executarReceita(
         { sql: "select * from wp_users", valores: [], tabelas: ["wp_users"], colunasPorTabela: {} },
         { limiteMax: 5 },
       ),
-    ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+    ).rejects.toBeInstanceOf(SourceNotAllowedError);
     expect(op.executarReceita).not.toHaveBeenCalled();
   });
 
@@ -173,7 +173,7 @@ describe("criarDialetoDeLeitura across engines", () => {
 
     it("J1(a) list mode with selected source in correct schema calls engine", async () => {
       const op = operations();
-      const d = criarDialetoDeLeitura(op, list(source("clientes")));
+      const d = createReadDialect(op, list(source("clientes")));
 
 
       await d.executarReceita(
@@ -190,16 +190,16 @@ describe("criarDialetoDeLeitura across engines", () => {
 
     it("J1(b) unselected recipe table yields fonte_nao_liberada without engine access", async () => {
       const op = operations();
-      const d = criarDialetoDeLeitura(op, list(source("clientes")));
+      const d = createReadDialect(op, list(source("clientes")));
       await expect(
         d.executarReceita(queryValid, { limiteMax: 5 }),
-      ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+      ).rejects.toBeInstanceOf(SourceNotAllowedError);
       expect(op.executarReceita).not.toHaveBeenCalled();
     });
 
     it("J1(c) source selected in ANOTHER schema yields fonte_nao_liberada", async () => {
       const op = operations();
-      const d = criarDialetoDeLeitura(op, list({ schema: "outro_schema", tabela: "clientes", colunas: null, descricao: "" }));
+      const d = createReadDialect(op, list({ schema: "outro_schema", tabela: "clientes", colunas: null, descricao: "" }));
 
 
       await expect(
@@ -212,7 +212,7 @@ describe("criarDialetoDeLeitura across engines", () => {
           },
           { limiteMax: 5 },
         ),
-      ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+      ).rejects.toBeInstanceOf(SourceNotAllowedError);
       expect(op.executarReceita).not.toHaveBeenCalled();
     });
 
@@ -220,7 +220,7 @@ describe("criarDialetoDeLeitura across engines", () => {
 
       const op = operations();
       vi.mocked(op.descreverTabela).mockResolvedValueOnce(CUSTOMERS);
-      const d = criarDialetoDeLeitura(
+      const d = createReadDialect(
         op,
         list(source("clientes", ["ID", "post_title"])),
       );
@@ -234,25 +234,25 @@ describe("criarDialetoDeLeitura across engines", () => {
           },
           { limiteMax: 5 },
         ),
-      ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+      ).rejects.toBeInstanceOf(SourceNotAllowedError);
       expect(op.executarReceita).not.toHaveBeenCalled();
     });
 
     it("J3 INSERT queries fail validation and NEVER call engine", async () => {
       const op = operations();
-      const d = criarDialetoDeLeitura(op, EVERYTHING);
+      const d = createReadDialect(op, EVERYTHING);
       await expect(
         d.executarReceita(
           { sql: "insert into wp_posts (post_title) values ('x')", valores: [], tabelas: ["wp_posts"], colunasPorTabela: {} },
           { limiteMax: 5 },
         ),
-      ).rejects.toBeInstanceOf(LeituraInvalidaError);
+      ).rejects.toBeInstanceOf(InvalidReadError);
       expect(op.executarReceita).not.toHaveBeenCalled();
     });
 
     it("J3 tables outside recipe allowlist fail validation without engine access", async () => {
       const op = operations();
-      const d = criarDialetoDeLeitura(op, EVERYTHING);
+      const d = createReadDialect(op, EVERYTHING);
       await expect(
         d.executarReceita(
           {
@@ -263,7 +263,7 @@ describe("criarDialetoDeLeitura across engines", () => {
           },
           { limiteMax: 5 },
         ),
-      ).rejects.toBeInstanceOf(LeituraInvalidaError);
+      ).rejects.toBeInstanceOf(InvalidReadError);
       expect(op.executarReceita).not.toHaveBeenCalled();
     });
   });

@@ -3,29 +3,29 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  DETALHE_CREDENCIAL_RECUSADA,
-  STATUS_QUE_AVISAM,
-  avisoDaConexao,
-  resolverSaudeDaConexaoRemovida,
-  sincronizarSaudeDaConexao,
+  REJECTED_CREDENTIAL_DETAIL,
+  NOTICE_STATUSES,
+  connectionNotice,
+  resolveRemovedConnectionHealth,
+  synchronizeConnectionHealth,
 } from "@/lib/channels/health";
 
 const live = { reachable: true, status: "WORKING", detail: null };
 
 describe("when to notify", () => {
   it("WORKING does not warn anything — it is the normal state", () => {
-    expect(avisoDaConexao(live, "Sales")).toBeNull();
+    expect(connectionNotice(live, "Sales")).toBeNull();
   });
 
   it("STARTING does not warn - otherwise the system screams at every restart", () => {
 
 
-    expect(avisoDaConexao({ reachable: true, status: "STARTING", detail: null }, "V")).toBeNull();
+    expect(connectionNotice({ reachable: true, status: "STARTING", detail: null }, "V")).toBeNull();
   });
 
   it("SCAN_QR_CODE asks for the QR, and says WHICH connection is down", () => {
 
-    const a = avisoDaConexao({ reachable: true, status: "SCAN_QR_CODE", detail: null }, "Sales");
+    const a = connectionNotice({ reachable: true, status: "SCAN_QR_CODE", detail: null }, "Sales");
     expect(a?.kind).toBe("qr_rescan");
     expect(a?.severity).toBe("critical");
     expect(a?.title).toContain("Sales");
@@ -34,7 +34,7 @@ describe("when to notify", () => {
 
   it("FAILED and STOPPED are critical — nothing goes in or out", () => {
     for (const s of ["FAILED", "STOPPED"]) {
-      const a = avisoDaConexao({ reachable: true, status: s, detail: null }, "Sales");
+      const a = connectionNotice({ reachable: true, status: s, detail: null }, "Sales");
       expect(a?.severity, s).toBe("critical");
       expect(a?.kind, s).toBe("channel_number_alert");
       expect(a?.title, s).toContain("Sales");
@@ -42,13 +42,13 @@ describe("when to notify", () => {
   });
 
   it("STOPPED joins the list — stopped and broken feel the same", () => {
-    expect([...STATUS_QUE_AVISAM]).toContain("STOPPED");
+    expect([...NOTICE_STATUSES]).toContain("STOPPED");
   });
 
   it("I couldn't ask NO it becomes 'fell' - the action is different", () => {
 
 
-    const a = avisoDaConexao({ reachable: false, status: null, detail: "ECONNREFUSED" }, "Sales");
+    const a = connectionNotice({ reachable: false, status: null, detail: "ECONNREFUSED" }, "Sales");
     expect(a?.severity).toBe("warn");
     expect(a?.title).not.toMatch(/QR/);
     expect(a?.body).toBe("ECONNREFUSED");
@@ -56,15 +56,15 @@ describe("when to notify", () => {
   });
 
   it("REFUSED credential is critical, and says that the QR does not resolve", () => {
-    const a = avisoDaConexao(
-      { reachable: false, status: null, detail: DETALHE_CREDENCIAL_RECUSADA },
+    const a = connectionNotice(
+      { reachable: false, status: null, detail: REJECTED_CREDENTIAL_DETAIL },
       "Sales",
     );
     expect(a?.severity).toBe("critical");
     expect(a?.episodio).toBe("CREDENCIAL_RECUSADA");
     expect(a?.title).toContain("Sales");
     expect(a?.body).toMatch(/Scanning the QR won't fix it:/i);
-    const oscillation = avisoDaConexao(
+    const oscillation = connectionNotice(
       { reachable: false, status: null, detail: "ECONNREFUSED" },
       "Sales",
     );
@@ -72,7 +72,7 @@ describe("when to notify", () => {
   });
 
   it("unknown status does not become a warning — the vocabulary is from transport", () => {
-    expect(avisoDaConexao({ reachable: true, status: "ALGO_NOVO", detail: null }, "V")).toBeNull();
+    expect(connectionNotice({ reachable: true, status: "ALGO_NOVO", detail: null }, "V")).toBeNull();
   });
 });
 
@@ -128,32 +128,32 @@ beforeEach(() => {
 
 describe("warn once, and close when you return", () => {
   it("open the warning when it falls", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, session, fell, "Sales")).toBe("avisado");
+    expect(await synchronizeConnectionHealth(admin, session, fell, "Sales")).toBe("avisado");
     const ins = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
     expect(ins?.payload).toMatchObject({ kind: "channel_number_alert", severity: "critical" });
   });
 
   it("mark the notice with the SESSION — without it, you won’t be able to close the deal later", async () => {
-    await sincronizarSaudeDaConexao(admin, session, fell, "Sales");
+    await synchronizeConnectionHealth(admin, session, fell, "Sales");
     const ins = ops.find((o) => o.op === "insert");
     expect(ins?.payload).toMatchObject({ ref_kind: "channel_session", ref_id: "sess-1" });
   });
 
   it("DO NOT repeat in the same episode — 12 warnings per hour make the Center useless", async () => {
     escalado = "FAILED";
-    expect(await sincronizarSaudeDaConexao(admin, session, fell, "Sales")).toBe("ja_avisado");
+    expect(await synchronizeConnectionHealth(admin, session, fell, "Sales")).toBe("ja_avisado");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 
   it("but let me know again if the episode CHANGES — what to do has changed", async () => {
 
     escalado = "SCAN_QR_CODE";
-    expect(await sincronizarSaudeDaConexao(admin, session, fell, "Sales")).toBe("avisado");
+    expect(await synchronizeConnectionHealth(admin, session, fell, "Sales")).toBe("avisado");
   });
 
   it("closes the warning when the connection returns", async () => {
     escalado = "FAILED";
-    expect(await sincronizarSaudeDaConexao(admin, session, live, "Sales")).toBe("resolvido");
+    expect(await synchronizeConnectionHealth(admin, session, live, "Sales")).toBe("resolvido");
     const up = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(up?.payload).toMatchObject({ status: "resolved" });
   });
@@ -162,20 +162,20 @@ describe("warn once, and close when you return", () => {
 
 
     escalado = "FAILED";
-    await sincronizarSaudeDaConexao(admin, session, live, "Sales");
+    await synchronizeConnectionHealth(admin, session, live, "Sales");
     const up = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(Object.fromEntries(up!.filtros)).toMatchObject({ ref_id: "sess-1", status: "open" });
   });
 
   it("returns to normal without an open episode does nothing", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, session, live, "Sales")).toBe("sem_mudanca");
+    expect(await synchronizeConnectionHealth(admin, session, live, "Sales")).toBe("sem_mudanca");
     expect(ops.some((o) => o.op === "insert" || o.op === "update")).toBe(false);
   });
 
   it("record the episode via UPSERT — the health line may not exist yet", async () => {
 
 
-    await sincronizarSaudeDaConexao(admin, session, fell, "Sales");
+    await synchronizeConnectionHealth(admin, session, fell, "Sales");
     const g = ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert");
     expect(g, "não gravou o episódio por upsert").toBeTruthy();
     expect(g?.payload).toMatchObject({ escalated_status: "FAILED" });
@@ -183,7 +183,7 @@ describe("warn once, and close when you return", () => {
 
   it("and clears the episode when resolved — otherwise I would never report it again", async () => {
     escalado = "FAILED";
-    await sincronizarSaudeDaConexao(admin, session, live, "Sales");
+    await synchronizeConnectionHealth(admin, session, live, "Sales");
     const g = ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert");
     expect(g?.payload).toMatchObject({ escalated_status: null });
   });
@@ -217,7 +217,7 @@ describe("the links that disappear without noise", () => {
 
 
     expect(cron).toMatch(/checkHealth\(\{[\s\S]{0,120}?organizationId: s\.organization_id/);
-    expect(cron).toMatch(/await sincronizarSaudeDaConexao\(/);
+    expect(cron).toMatch(/await synchronizeConnectionHealth\(/);
   });
 
   it("the watchman is SCHEDULED — route without cron never runs", () => {
@@ -251,7 +251,7 @@ describe("the removed connection closes the episode itself (#1023)", () => {
     open = ["i1"];
     escalado = "PUSH:FAILED";
 
-    expect(await resolverSaudeDaConexaoRemovida(admin, session)).toBe("resolvido");
+    expect(await resolveRemovedConnectionHealth(admin, session)).toBe("resolvido");
 
     const item = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(item?.payload).toMatchObject({ status: "resolved" });
@@ -262,7 +262,7 @@ describe("the removed connection closes the episode itself (#1023)", () => {
 
   it("close ONLY this connection — the other may remain down", async () => {
     open = ["i1"];
-    await resolverSaudeDaConexaoRemovida(admin, session);
+    await resolveRemovedConnectionHealth(admin, session);
     const item = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(Object.fromEntries(item!.filtros)).toMatchObject({
       ref_id: "sess-1",
@@ -276,7 +276,7 @@ describe("the removed connection closes the episode itself (#1023)", () => {
     open = [];
     escalado = null;
 
-    expect(await resolverSaudeDaConexaoRemovida(admin, session)).toBe("sem_mudanca");
+    expect(await resolveRemovedConnectionHealth(admin, session)).toBe("sem_mudanca");
     expect(ops.some((o) => o.op !== "select")).toBe(false);
   });
 
@@ -284,7 +284,7 @@ describe("the removed connection closes the episode itself (#1023)", () => {
     open = ["i1"];
     escalado = "FAILED";
 
-    await resolverSaudeDaConexaoRemovida(admin, session);
+    await resolveRemovedConnectionHealth(admin, session);
     expect(ops.some((o) => o.tabela === "channel_session_health" && o.op === "upsert")).toBe(false);
     expect(ops.some((o) => o.tabela === "channel_session_health" && o.op === "update")).toBe(true);
   });

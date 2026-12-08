@@ -1,10 +1,10 @@
 export const ROTA_DA_LISTA_DE_PESSOAS = "/api/v1/agenda/pessoas";
 
-export const PAPEL_MINIMO_DA_LISTA = "agent";
+export const MIN_PEOPLE_LIST_ROLE = "agent";
 
-export const CAMPOS_DA_LISTA = ["user_id", "role", "full_name", "display_label"] as const;
+export const PEOPLE_LIST_FIELDS = ["user_id", "role", "full_name", "display_label"] as const;
 
-export function motivoDaFalhaNaLista(status?: number): string {
+export function peopleListFailureReason(status?: number): string {
   if (status === 401) {
     return "Your session expired: sign in again to see the team's calendar.";
   }

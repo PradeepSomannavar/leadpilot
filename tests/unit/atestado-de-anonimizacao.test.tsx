@@ -2,15 +2,15 @@ import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import {
-  VERSAO_DO_ATESTADO,
-  codigoCurto,
-  codigoDeAutenticidade,
-  evidenciaDoPedido,
-  linhaCanonica,
-  textoDaDeclaracao,
-  type DadosDoAtestado,
+  CERTIFICATE_VERSION,
+  shortCode,
+  authenticityCode,
+  requestEvidence,
+  canonicalRow,
+  declarationText,
+  type CertificateData,
 } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { AtestadoDeAnonimizacaoPdf } from "@/lib/lgpd/atestado-renderer";
+import { AnonymizationCertificatePdf } from "@/lib/lgpd/atestado-renderer";
 
 function texts(inValue: ReactNode): string[] {
   if (inValue === null || inValue === undefined || typeof inValue === "boolean") return [];
@@ -32,7 +32,7 @@ const PII_OF_TITULAR = [
   "529.982.247-25",
 ] as const;
 
-function date(over: Partial<DadosDoAtestado> = {}): DadosDoAtestado {
+function date(over: Partial<CertificateData> = {}): CertificateData {
   return {
     request_id: "11111111-2222-3333-4444-555555555555",
     organization_id: "org-1",
@@ -53,11 +53,11 @@ function date(over: Partial<DadosDoAtestado> = {}): DadosDoAtestado {
 
 
 function role(
-  d: DadosDoAtestado,
+  d: CertificateData,
   code = "A1B2-C3D4-E5F6-7890",
   algoritmo: "hmac-sha256" | "sha256" = "hmac-sha256",
 ): string {
-  return texts(AtestadoDeAnonimizacaoPdf({ dados: d, codigo: code, algoritmo })).join(" ").replace(/\s+/g, " ");
+  return texts(AnonymizationCertificatePdf({ dados: d, codigo: code, algoritmo })).join(" ").replace(/\s+/g, " ");
 }
 
 describe("the paper states what the claim needs to prove", () => {
@@ -80,13 +80,13 @@ describe("the paper states what the claim needs to prove", () => {
     expect(p).toContain("approval on the dashboard");
 
     expect(p).toContain("A1B2-C3D4-E5F6-7890");
-    expect(p).toContain(VERSAO_DO_ATESTADO);
+    expect(p).toContain(CERTIFICATE_VERSION);
   });
 
   it("the date and time appear in the ORGANIZATION’s time zone — in the field and in the declaration", () => {
     const d = date({ fuso: "Europe/Lisbon" });
     const p = role(d);
-    const declaration = textoDaDeclaracao(d);
+    const declaration = declarationText(d);
 
     expect(p).toContain("10/22/2026, 16:04:05 (Europe/Lisbon)");
     expect(declaration).toContain("on 10/22/2026, 16:04:05 (Europe/Lisbon)");
@@ -95,7 +95,7 @@ describe("the paper states what the claim needs to prove", () => {
       expect(impresso).not.toMatch(/\d{2}:\d{2}:\d{2}(\.\d+)?Z/);
     }
 
-    expect(linhaCanonica(d)).toContain("2026-10-22T15:04:05.000Z");
+    expect(canonicalRow(d)).toContain("2026-10-22T15:04:05.000Z");
   });
 
   it("Invalid zone in the registration drops to UTC — and it says UTC, not the name of the zone", () => {
@@ -120,7 +120,7 @@ describe("the paper states what the claim needs to prove", () => {
   it("DOES NOT cite any law — not even the right of access (item 2 of the CR)", () => {
     const d = date();
     const p = role(d);
-    const declaration = textoDaDeclaracao(d);
+    const declaration = declarationText(d);
 
     for (const text of [p, declaration]) {
       expect(text).not.toMatch(/LGPD|RGPD|GDPR/);
@@ -134,7 +134,7 @@ describe("the paper states what the claim needs to prove", () => {
   });
 
   it("the statement is of FACT — no article, and the bond is the protocol", () => {
-    const t = textoDaDeclaracao(date());
+    const t = declarationText(date());
     expect(t).toContain("11111111-2222-3333-4444-555555555555");
     expect(t).toContain("were ANONYMIZED in this organization's systems,");
     expect(t).toContain("203.0.113.7");
@@ -144,7 +144,7 @@ describe("the paper states what the claim needs to prove", () => {
   });
 
   it("automatic execution: paper does NOT invent responsible", () => {
-    const automatic = evidenciaDoPedido(undefined, "2026-10-22T15:04:05.000Z");
+    const automatic = requestEvidence(undefined, "2026-10-22T15:04:05.000Z");
     expect(automatic.origem).toBe("automatica");
     expect(automatic.executor).toBeNull();
 
@@ -169,9 +169,9 @@ describe("the paper states what the claim needs to prove", () => {
 
 describe("the authenticity code ties the document to the installation", () => {
   it("is deterministic and changes if ONE field changes", () => {
-    const a = codigoDeAutenticidade(date(), "chave-de-assinatura-longa");
-    const b = codigoDeAutenticidade(date(), "chave-de-assinatura-longa");
-    const changed = codigoDeAutenticidade(
+    const a = authenticityCode(date(), "chave-de-assinatura-longa");
+    const b = authenticityCode(date(), "chave-de-assinatura-longa");
+    const changed = authenticityCode(
       date({ organization_name: "Loja Exemplo LTDA ME" }),
       "chave-de-assinatura-longa",
     );
@@ -184,14 +184,14 @@ describe("the authenticity code ties the document to the installation", () => {
 
   it("keyless installation degrades to SHA-256 — and says it has degraded", () => {
     for (const key of [null, "", "curta"]) {
-      const r = codigoDeAutenticidade(date(), key);
+      const r = authenticityCode(date(), key);
       expect(r.algoritmo).toBe("sha256");
       expect(r.codigo).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 
   it("the canonical line does NOT carry the identity of the holder (item 1 of the CR)", () => {
-    const row = linhaCanonica(date());
+    const row = canonicalRow(date());
 
     for (const prohibited of PII_OF_TITULAR) {
       expect(row, `a linha canônica voltou a assinar ${JSON.stringify(prohibited)}`).not.toContain(prohibited);
@@ -205,8 +205,8 @@ describe("the authenticity code ties the document to the installation", () => {
   });
 
   it("the canonical line marks the missing with `-`: missing and empty do not generate the same code", () => {
-    const complete = linhaCanonica(date());
-    const withoutEmail = linhaCanonica(
+    const complete = canonicalRow(date());
+    const withoutEmail = canonicalRow(
       date({
         evidencia: {
           ...date().evidencia,
@@ -214,7 +214,7 @@ describe("the authenticity code ties the document to the installation", () => {
         },
       }),
     );
-    const emailEmpty = linhaCanonica(
+    const emailEmpty = canonicalRow(
       date({
         evidencia: {
           ...date().evidencia,
@@ -223,19 +223,19 @@ describe("the authenticity code ties the document to the installation", () => {
       }),
     );
 
-    expect(complete.split("|")[0]).toBe(VERSAO_DO_ATESTADO);
+    expect(complete.split("|")[0]).toBe(CERTIFICATE_VERSION);
     expect(withoutEmail.split("|")).toContain("-");
     expect(emailEmpty).not.toBe(withoutEmail);
   });
 
   it("the citable code is the 16 hex cut into four blocks", () => {
-    expect(codigoCurto("a1b2c3d4e5f6789012345678abcdef01")).toBe("A1B2-C3D4-E5F6-7890");
+    expect(shortCode("a1b2c3d4e5f6789012345678abcdef01")).toBe("A1B2-C3D4-E5F6-7890");
   });
 });
 
 describe("the evidence comes from what the request held — nothing is guessed", () => {
   it("evidence of human act: who, from where, when", () => {
-    const e = evidenciaDoPedido(
+    const e = requestEvidence(
       {
         origem: "aprovacao_manual",
         executor: { user_id: "u9", nome: "Ana Lima", email: "ana@loja", papel: "owner" },
@@ -265,7 +265,7 @@ describe("the evidence comes from what the request held — nothing is guessed",
       7,
       null,
     ]) {
-      const e = evidenciaDoPedido(adulterada, "2026-10-22T13:00:00.000Z");
+      const e = requestEvidence(adulterada, "2026-10-22T13:00:00.000Z");
       expect(e.origem, `aceitou evidência inválida: ${JSON.stringify(adulterada)}`).toBe("automatica");
       expect(e.em).toBe("2026-10-22T13:00:00.000Z");
     }

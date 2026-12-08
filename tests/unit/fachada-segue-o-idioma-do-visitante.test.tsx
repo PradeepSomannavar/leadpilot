@@ -17,12 +17,12 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }));
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: vi.fn(async () => ({
+  outputBranding: vi.fn(async () => ({
     nome: "Vendas Turbo", logoUrl: null, accent: "#2f6f4e", accentFg: "#ffffff", origens: { nome: "banco", cor: "banco" },
   })),
 }));
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 async function fachada(): Promise<string> {
 
@@ -60,7 +60,7 @@ describe("the shell of the access screens follows the visitor's language", () =>
 
   it("shell and pages resolve language by the same function", () => {
     for (const file of ["app/(public)/layout.tsx", "app/(public)/signup/page.tsx", "app/(public)/login/page.tsx"]) {
-      expect(readFileSync(file, "utf8"), file).toMatch(/await idiomaDoVisitante\(/);
+      expect(readFileSync(file, "utf8"), file).toMatch(/await visitorLanguage\(/);
     }
   });
 });

@@ -3,17 +3,17 @@ import { randomUUID } from "node:crypto";
 import { chromium } from "@playwright/test";
 import pg from "pg";
 
-import { BASE, CREDS, EVIDENCE, carimbar, login, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CREDS, EVIDENCE, stamp, login, shotPage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const SUFFIX = carimbar([
+const SUFFIX = stamp([
   "lib/ai/agent-inbox-copy.ts",
   "lib/agent-engine/db/repository.ts",
   "app/api/v1/pipelines/[id]/board/route.ts",
   "app/app/ai/inbox/_components/AgentInboxList.tsx",
 ]);
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const ORG = CREDS.org_id as string;
 const PIPELINE = (CREDS as { crm_vivo: { pipeline_id: string } }).crm_vivo.pipeline_id;

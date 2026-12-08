@@ -4,9 +4,9 @@ import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import { audit } from "@/lib/audit";
 import { campaignConfigSchema, prospectingInputSchema } from "@/lib/prospecting/schema";
 import {
-  contarEnvioAutomatico,
-  desfazerContagem,
-  enviarComSaidaConfiguravel,
+  countAutomatedSend,
+  undoCount,
+  sendWithConfigurableOptOut,
 } from "@/lib/prospecting/saida-configuravel";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -39,7 +39,7 @@ describe("Count automatic sends", () => {
         },
       ],
     });
-    const r = await contarEnvioAutomatico({ query } as never, "org-a", "conv-1");
+    const r = await countAutomatedSend({ query } as never, "org-a", "conv-1");
     expect(r).toMatchObject({
       candidatoId: "cand-1",
       campanhaId: "camp-1",
@@ -67,7 +67,7 @@ describe("Count automatic sends", () => {
         },
       ],
     });
-    const r = await contarEnvioAutomatico({ query } as never, "org-a", "conv-2");
+    const r = await countAutomatedSend({ query } as never, "org-a", "conv-2");
     expect(r!.levaASaida).toBe(false);
     expect(r!.reservadaEm).toBeNull();
     expect(r!.numeroDaMensagem).toBe(2);
@@ -76,7 +76,7 @@ describe("Count automatic sends", () => {
 
   it("Returns null without a candidate", async () => {
     const { query } = dbFake({});
-    const r = await contarEnvioAutomatico({ query } as never, "org-a", "conv-1");
+    const r = await countAutomatedSend({ query } as never, "org-a", "conv-1");
     expect(r).toBeNull();
   });
 });
@@ -84,7 +84,7 @@ describe("Count automatic sends", () => {
 describe("Undo count", () => {
   it("Passes reservadaEm as the third parameter", async () => {
     const { query, sqls } = dbFake({});
-    await desfazerContagem({ query } as never, "org-a", "cand-x", "2026-10-21T13:00:00Z");
+    await undoCount({ query } as never, "org-a", "cand-x", "2026-10-21T13:00:00Z");
     const last = sqls[sqls.length - 1];
     expect(last).toBeDefined();
     expect(last!.sql).toContain("organization_id = $1");
@@ -126,7 +126,7 @@ describe("Send with configurable exit", () => {
     };
     const send = sendingFake(resultSending);
     const notify = vi.fn();
-    const r = await enviarComSaidaConfiguravel(
+    const r = await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notify },
       "Oi, tudo bem?",
       send,
@@ -164,7 +164,7 @@ describe("Send with configurable exit", () => {
     const resultSendingLocal: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
     const sendLocal = sendingFake(resultSendingLocal);
     const notifyLocal = vi.fn();
-    const r = await enviarComSaidaConfiguravel(
+    const r = await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar: notifyLocal },
       "só cumprimento",
       sendLocal,
@@ -190,7 +190,7 @@ describe("Send with configurable exit", () => {
       ],
     });
     const sendLocal2 = sendingFake({ kind: "queued", idempotencyKey: "k", messageId: "m" });
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: vi.fn() },
       "texto",
       sendLocal2,
@@ -215,7 +215,7 @@ describe("Send with configurable exit", () => {
         },
       ],
     });
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: vi.fn() },
       "texto",
       sendingFake({ kind: "already_sent", idempotencyKey: "k", messageId: "m" }),
@@ -232,7 +232,7 @@ describe("Send with configurable exit", () => {
   ] as const)("An already stored message %s the footer neither counts nor changes its decision", async (_, stored, carries) => {
     const { query } = dbFake({ "send_ledger": [{ body: stored, locale: "pt-BR" }] });
     const sendLocal3 = sendingFake({ kind: "sent", idempotencyKey: "k", messageId: "m" });
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar: vi.fn() },
       "Olá de novo",
       sendLocal3,
@@ -261,7 +261,7 @@ describe("Send with configurable exit", () => {
     const resultSendingLocal2: ChannelSendResult = { kind: "failed", idempotencyKey: "k", messageId: null };
     const sendLocal4 = sendingFake(resultSendingLocal2);
     const notifyLocal2 = vi.fn();
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notifyLocal2 },
       "texto",
       sendLocal4,
@@ -301,7 +301,7 @@ describe("Send with configurable exit", () => {
       });
     }
     const notifyLocal3 = vi.fn();
-    await enviarComSaidaConfiguravel(
+    await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notifyLocal3 },
       "texto",
       sendingFake({ kind: "queued", idempotencyKey: "k", messageId: "m" }),
@@ -336,7 +336,7 @@ describe("Send with configurable exit", () => {
     });
     const notifyLocal4 = vi.fn();
     await expect(
-      enviarComSaidaConfiguravel(
+      sendWithConfigurableOptOut(
         { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar: notifyLocal4 },
         "texto",
         sendLocal5,
@@ -354,7 +354,7 @@ describe("Send with configurable exit", () => {
     const resultSendingLocal3: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
     const sendLocal6 = sendingFake(resultSendingLocal3);
     const notifyLocal5 = vi.fn();
-    const r = await enviarComSaidaConfiguravel(
+    const r = await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: null, via: "inbound_turn", mensagem: MSG, avisar: notifyLocal5 },
       "texto puro",
       sendLocal6,
@@ -371,7 +371,7 @@ describe("Send with configurable exit", () => {
     const resultSendingLocal4: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
     const sendLocal7 = sendingFake(resultSendingLocal4);
     const notifyLocal6 = vi.fn();
-    const r = await enviarComSaidaConfiguravel(
+    const r = await sendWithConfigurableOptOut(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notifyLocal6 },
       "texto puro",
       sendLocal7,

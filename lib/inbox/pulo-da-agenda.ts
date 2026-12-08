@@ -2,34 +2,34 @@ import { MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 import type { Message } from "@/lib/types/messaging";
 
 
-export const CHAVE_DO_PULO = "pulo_da_agenda";
+export const JUMP_KEY = "pulo_da_agenda";
 
-export interface PuloDaAgenda {
+export interface CalendarJump {
 
   appointment_id: string | null;
 
-  motivo: MotivoMedido | null;
+  motivo: MeasuredReason | null;
 
   titulo: string | null;
 }
 
-export const MOTIVOS_MEDIDOS = ["agendado", "em_atendimento", "presenca_pendente"] as const;
-export type MotivoMedido = (typeof MOTIVOS_MEDIDOS)[number];
+export const MEASURED_REASONS = ["agendado", "em_atendimento", "presenca_pendente"] as const;
+export type MeasuredReason = (typeof MEASURED_REASONS)[number];
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-function reasonKnown(value: string | null): MotivoMedido | null {
-  return value && (MOTIVOS_MEDIDOS as readonly string[]).includes(value) ? (value as MotivoMedido) : null;
+function reasonKnown(value: string | null): MeasuredReason | null {
+  return value && (MEASURED_REASONS as readonly string[]).includes(value) ? (value as MeasuredReason) : null;
 }
 
 
-export function puloDaAgendaDaMensagem(
+export function calendarJumpFromMessage(
   message: Pick<Message, "status" | "error_code" | "metadata">,
-): PuloDaAgenda | null {
+): CalendarJump | null {
   if (message.status !== "failed" || message.error_code !== MOTIVO_DO_PULO) return null;
-  const raw = (message.metadata ?? {})[CHAVE_DO_PULO];
+  const raw = (message.metadata ?? {})[JUMP_KEY];
   const snapshot =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
@@ -40,12 +40,12 @@ export function puloDaAgendaDaMensagem(
 }
 
 
-export function hrefDoCompromisso(skip: PuloDaAgenda): string | null {
+export function appointmentHref(skip: CalendarJump): string | null {
   return skip.appointment_id ? `/app/agenda?compromisso=${skip.appointment_id}` : null;
 }
 
 
-export function retratoDoPulo(skip: {
+export function jumpSnapshot(skip: {
   appointment_id: string | null;
   motivo: string;
   titulo: string | null;

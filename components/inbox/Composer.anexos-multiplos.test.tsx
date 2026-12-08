@@ -21,21 +21,21 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: deps.uploadMutateAsync, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
-  useRascunhoAssistido: () => ({ sugestao: undefined, invalidar: () => {} }),
+  useAssistedDraft: () => ({ sugestao: undefined, invalidar: () => {} }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [] }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
-vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: vi.fn(() => null) }));
+vi.mock("@/lib/inbox/clipboard-image", () => ({ clipboardImage: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
-  embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
-  podarMencoes: vi.fn((_text: string, m: unknown) => m),
+  embedMentions: vi.fn((body: string) => body),
+  pruneMentionsAfterEdit: vi.fn((_before: string, _after: string, m: unknown) => m),
+  pruneMentions: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));
@@ -71,8 +71,8 @@ vi.mock("@/components/inbox/composer/TemplateMenu", () => ({
   TemplateMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/MentionMenu", () => ({
-  resolverMencao: () => null,
-  opcoesDeMencao: () => [],
+  resolveMention: () => null,
+  mentionOptions: () => [],
   MentionMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/ContactPickerDialog", () => ({
@@ -80,7 +80,7 @@ vi.mock("@/components/inbox/composer/ContactPickerDialog", () => ({
 }));
 vi.mock("@/components/inbox/composer/AudioRecorder", () => ({ AudioRecorder: () => null }));
 vi.mock("@/components/inbox/composer/EmojiButton", () => ({ EmojiButton: () => null }));
-vi.mock("@/components/inbox/composer/BarraDeRecursos", () => ({ BarraDeRecursos: () => null }));
+vi.mock("@/components/inbox/composer/BarraDeRecursos", () => ({ ToolsBar: () => null }));
 
 import { Composer } from "./Composer";
 

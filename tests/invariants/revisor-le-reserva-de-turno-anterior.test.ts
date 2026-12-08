@@ -16,8 +16,8 @@ import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadEnv } from "@/lib/agent-engine/env";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import {
-  lerReservasConfirmadasDoContato,
-  MAXIMO_DE_RESERVAS_NA_REVISAO,
+  readContactConfirmedBookings,
+  MAX_BOOKINGS_IN_REVIEW,
 } from "@/lib/ai/runtime/recibos-de-agendamento";
 
 const pool = new pg.Pool({
@@ -105,7 +105,7 @@ describe("reading reservations, with lines of truth", () => {
     await reserve(a.org, await newContact(a.org), type);
     await reserve(b.org, b.contact, typeOfB);
 
-    const { evidencias, parcial } = await lerReservasConfirmadasDoContato(
+    const { evidencias, parcial } = await readContactConfirmedBookings(
       pool,
       { organizationId: a.org, contactId: a.contact },
       NOW,
@@ -127,7 +127,7 @@ describe("reading reservations, with lines of truth", () => {
     const a = await replyFixture(pool);
     const b = await replyFixture(pool);
     await reserve(b.org, b.contact, await typeOfService(b.org));
-    const r = await lerReservasConfirmadasDoContato(
+    const r = await readContactConfirmedBookings(
       pool,
       { organizationId: a.org, contactId: b.contact },
       NOW,
@@ -142,7 +142,7 @@ describe("reading reservations, with lines of truth", () => {
       service_confirmed_by_user_id: GOV_AGENT_A,
       service_confirmed_at: "2029-12-01T12:00:00+00:00",
     });
-    const r = await lerReservasConfirmadasDoContato(
+    const r = await readContactConfirmedBookings(
       pool,
       { organizationId: f.org, contactId: f.contact },
       NOW,
@@ -153,7 +153,7 @@ describe("reading reservations, with lines of truth", () => {
   it("with more reserves than the ceiling, take the closest ones and let them know", async () => {
     const f = await replyFixture(pool);
     const type = await typeOfService(f.org);
-    const total = MAXIMO_DE_RESERVAS_NA_REVISAO + 1;
+    const total = MAX_BOOKINGS_IN_REVIEW + 1;
     for (let i = total; i >= 1; i--) {
       const day = String(i).padStart(2, "0");
       await reserve(f.org, f.contact, type, {
@@ -161,13 +161,13 @@ describe("reading reservations, with lines of truth", () => {
         ends_at: `2030-03-${day}T13:30:00+00:00`,
       });
     }
-    const r = await lerReservasConfirmadasDoContato(
+    const r = await readContactConfirmedBookings(
       pool,
       { organizationId: f.org, contactId: f.contact },
       NOW,
     );
     expect(r.parcial).toBe(true);
-    expect(r.evidencias).toHaveLength(MAXIMO_DE_RESERVAS_NA_REVISAO);
+    expect(r.evidencias).toHaveLength(MAX_BOOKINGS_IN_REVIEW);
     expect(r.evidencias[0]?.starts_at.slice(0, 10)).toBe("2030-03-01");
     expect(r.evidencias.at(-1)?.starts_at.slice(0, 10)).toBe("2030-03-20");
   });

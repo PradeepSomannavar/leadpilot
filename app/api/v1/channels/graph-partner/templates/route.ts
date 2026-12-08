@@ -18,13 +18,13 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { canalGraphParceiroLigado } from "@/lib/channels/graph-parceiro/credentials";
+import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
 import { findGraphPartnerSession } from "@/lib/channels/graph-parceiro/session";
-import { acaoApagarSchema, acaoEditarSchema, executarGestao } from "@/lib/channels/gestao-de-modelos";
+import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/gestao-de-modelos";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { hashContract } from "@/lib/channels/meta/contract-hash";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -47,8 +47,8 @@ const bodySchema = z.discriminatedUnion("acao", [
   }),
   // Edit and delete through the screen (see lib/channels/gestao-de-modelos.ts). Both
   // require name + language: this pair identifies the VARIANT on the platform.
-  acaoEditarSchema,
-  acaoApagarSchema,
+  editActionSchema,
+  deleteActionSchema,
 ]);
 
 interface Contexto {
@@ -65,12 +65,12 @@ async function contexto(
   requestId: string,
   role: "agent" | "admin",
 ): Promise<{ ok: true; ctx: Contexto } | { ok: false; res: Response }> {
-  if (!canalGraphParceiroLigado()) {
+  if (!graphPartnerChannelEnabled()) {
     return { ok: false, res: fail("not_found", "not found", 404, { requestId }) };
   }
   const authz = await requireRole(role, { requestId, resource: "channels_graph_partner_templates" });
   if (!authz.ok) return { ok: false, res: authz.response };
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const admin = createAdminClient();
@@ -167,7 +167,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const r = await contexto(requestId, "admin");
   if (!r.ok) return r.res;
-  const t = (text: string) => traduzir(text, r.ctx.idioma);
+  const t = (text: string) => translate(text, r.ctx.idioma);
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   try {
     if (body.acao === "editar" || body.acao === "apagar") {
-      const management = await executarGestao(
+      const management = await executeManagement(
         adapter.templates,
         createAdminClient(),
         { orgId: r.ctx.orgId, sessionId: r.ctx.sessionId, sessionRef: r.ctx.sessionRef },

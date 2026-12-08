@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { DbErrorLike } from "@/lib/channels/archived";
-import { PROVIDERS_DE_MENSAGEM, capabilitiesOf } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS, capabilitiesOf } from "@/lib/channels/capabilities";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 
 type Answer = { data: Record<string, unknown>[] | null; error: DbErrorLike | null };
@@ -41,7 +41,7 @@ function fakeDb(answer: Answer) {
 }
 
 
-const ROWS = PROVIDERS_DE_MENSAGEM.map((provider, i) => ({
+const ROWS = MESSAGE_PROVIDERS.map((provider, i) => ({
   id: `00000000-0000-4000-8000-00000000000${i}`,
   display_name: `Canal ${i}`,
   status: "WORKING",
@@ -56,7 +56,7 @@ describe("listSelectableChannels — the ability to send free text", () => {
     const channels = await listSelectableChannels(db, "org-1");
 
     expect(channels).toHaveLength(ROWS.length);
-    for (const [i, provider] of PROVIDERS_DE_MENSAGEM.entries()) {
+    for (const [i, provider] of MESSAGE_PROVIDERS.entries()) {
       expect(channels[i]?.aceitaMensagemLivre).toBe(capabilitiesOf(provider).freeformOutsideWindow);
     }
 

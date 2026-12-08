@@ -1,5 +1,5 @@
 
-export const CHAVES_DO_CLIMA = {
+export const MOOD_KEYS = {
 
   nota: "sentiment_score",
 
@@ -12,4 +12,4 @@ export const CHAVES_DO_CLIMA = {
   limiar: "sentiment_threshold",
 } as const;
 
-export type MotorDoClima = "jev" | "llm";
+export type MoodEngine = "jev" | "llm";

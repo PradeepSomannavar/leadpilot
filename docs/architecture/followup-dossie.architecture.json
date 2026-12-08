@@ -66,7 +66,7 @@
       "lane": "humano",
       "col": 4,
       "type": "frontend",
-      "label": "PlanoDeTempoBloco",
+      "label": "TimePlanBlock",
       "sublabel": "quanto a IA escolheu, por quê, e se bateu no limite"
     },
     {
@@ -202,7 +202,7 @@
       "lane": "humano",
       "col": 6,
       "type": "frontend",
-      "label": "DetalheDoCompromisso · /app/agenda?compromisso=id",
+      "label": "AppointmentDetail · /app/agenda?compromisso=id",
       "sublabel": "presença humana · revisão do rascunho · conflito pede revisão explícita · idioma da interface + fuso do compromisso"
     },
     {
@@ -267,7 +267,7 @@
       "id": "e5",
       "from": "get",
       "to": "legiveis",
-      "label": "resumoDoNo projeta o grafo SEM o prompt_hint (a leitura é viewer)"
+      "label": "nodeSummary projeta o grafo SEM o prompt_hint (a leitura é viewer)"
     },
     {
       "id": "e6",
@@ -279,7 +279,7 @@
       "id": "e7",
       "from": "dossie",
       "to": "timeline",
-      "label": "descreveEvento(evento, nós)"
+      "label": "describeEvent(evento, nós)"
     },
     {
       "id": "e8",
@@ -309,13 +309,13 @@
       "id": "e12",
       "from": "pause",
       "to": "intervencao",
-      "label": "pausaEnrollment / retomaEnrollment"
+      "label": "pauseEnrollment / resumeEnrollment"
     },
     {
       "id": "e13",
       "from": "snooze",
       "to": "intervencao",
-      "label": "adiaEnrollment / pulaPassoDoEnrollment"
+      "label": "adiaEnrollment / skipEnrollmentStep"
     },
     {
       "id": "e14",
@@ -333,7 +333,7 @@
       "id": "e16",
       "from": "intervencao",
       "to": "atividade",
-      "label": "resolveAlvoDoRetorno(contato→negócio) e emite com ator user"
+      "label": "resolveCallbackTarget(contato→negócio) e emite com ator user"
     },
     {
       "id": "e17",
@@ -399,13 +399,13 @@
       "id": "e27",
       "from": "legiveis",
       "to": "timeline",
-      "label": "descreveEvento também roda no client — a mesma tradução dos dois lados, nunca duas"
+      "label": "describeEvent também roda no client — a mesma tradução dos dois lados, nunca duas"
     },
     {
       "id": "e28",
       "from": "planoler",
       "to": "plano",
-      "label": "descreveEspera monta as três frases (escolhido · limite · motivo)"
+      "label": "describeWait monta as três frases (escolhido · limite · motivo)"
     },
     {
       "id": "e29",
@@ -417,7 +417,7 @@
       "id": "e30",
       "from": "legiveis",
       "to": "fila",
-      "label": "rotuloDoStatus/tomDoStatus: a fila e o dossiê nomeiam o MESMO status no mesmo lugar"
+      "label": "statusLabel/statusTone: a fila e o dossiê nomeiam o MESMO status no mesmo lugar"
     },
     {
       "id": "e31",

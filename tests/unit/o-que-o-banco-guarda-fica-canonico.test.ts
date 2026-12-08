@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..");
 
 
-const EMISSORES = new Set(["emitLeadActivity", "registrarTrocaDeComando"]);
+const EMISSORES = new Set(["emitLeadActivity", "recordControlChange"]);
 
 
 const FIELDS_PERSISTIDOS = new Set(["reason", "motivo"]);
@@ -22,7 +22,7 @@ function nameOfCall(inValue: ts.CallExpression): string {
 
 
 function isCallOfTranslation(inValue: ts.Node): boolean {
-  return ts.isCallExpression(inValue) && ["t", "_t", "traduzir"].includes(nameOfCall(inValue));
+  return ts.isCallExpression(inValue) && ["t", "_t", "translate", "translateText"].includes(nameOfCall(inValue));
 }
 
 function contemTranslation(inValue: ts.Node): boolean {
@@ -107,14 +107,14 @@ describe("the reason for the timeline is recorded in the canonical vocabulary", 
   it("the scan actually reaches the emitters (it is not a blind probe)", () => {
     expect(
       emissoresSeen,
-      "a varredura não encontrou chamadas a emitLeadActivity/registrarTrocaDeComando",
+      "a varredura não encontrou chamadas a emitLeadActivity/recordControlChange",
     ).toBeGreaterThan(20);
   });
 
   it("the scan sees the defect when it exists (positive control)", () => {
     const withDefect = `
       await emitLeadActivity(db, { leadId: "x", reason: t("Ganho"), payload: {} });
-      await registrarTrocaDeComando({ tipo: "conversation_claimed", motivo: traduzir("Assumiu", idioma) });
+      await recordControlChange({ tipo: "conversation_claimed", motivo: translate("Assumiu", idioma) });
       await emitLeadActivity(db, { leadId: "y", reason: \`Perdido — \${motivo}\` });
     `;
     const find = scan([{ rel: "sintetico.ts", texto: withDefect }]);

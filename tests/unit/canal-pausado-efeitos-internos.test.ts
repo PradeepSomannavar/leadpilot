@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 
 
 const channel = { desativado: true, leituraFalha: false };
@@ -53,13 +53,13 @@ const sendPushWhoVeConversation = vi.fn(async (orgLocal: string, convLocal: stri
   gone: 0,
 }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushDaOrg: (org: string, payload: unknown) => sendPushOfOrg(org, payload),
-  enviarPushAQuemVeAConversa: (org: string, conv: string, payload: unknown) =>
+  sendOrgPush: (org: string, payload: unknown) => sendPushOfOrg(org, payload),
+  sendPushToConversationViewers: (org: string, conv: string, payload: unknown) =>
     sendPushWhoVeConversation(org, conv, payload),
-  enviarPushAoUsuario: async () => ({ sent: 0, gone: 0 }),
+  sendPushToUser: async () => ({ sent: 0, gone: 0 }),
 }));
-vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
+vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 
 
 const applyReactivityEvent = vi.fn(async (dbLocal: unknown, clockLocal: unknown, rowLocal: unknown) => ({
@@ -73,10 +73,10 @@ vi.mock("@/lib/followup/reactivity", () => ({
   createSupabaseReactivityClient: () => ({}),
 }));
 vi.mock("@/lib/followup/aplicar-inbound", () => ({
-  aplicarTextoNosFollowups: (admin: unknown, opts: unknown) =>
+  applyTextToFollowups: (admin: unknown, opts: unknown) =>
     applyTextInFollowups(admin, opts),
-  avancarFollowupsAtivosDoContato: async () => undefined,
-  textoDoPayloadInbound: () => "oi",
+  advanceActiveContactFollowups: async () => undefined,
+  inboundPayloadText: () => "oi",
 }));
 
 
@@ -87,9 +87,9 @@ const appliesTriggerOfReturn = vi.fn(async (depsLocal: unknown, rowLocal: unknow
   skipped_grupo: 0, skipped_bloqueado: 0,
 }));
 vi.mock("@/lib/followup/gatilho-retorno", () => ({
-  EVENTO_DE_RETORNO: "message.received",
-  aplicaGatilhoDeRetorno: (deps: unknown, row: unknown) => appliesTriggerOfReturn(deps, row),
-  createSupabaseGatilhoRetornoDb: () => ({}),
+  RETURN_EVENT: "message.received",
+  applyReturnTrigger: (deps: unknown, row: unknown) => appliesTriggerOfReturn(deps, row),
+  createSupabaseReturnTriggerDb: () => ({}),
 }));
 vi.mock("@/lib/followup/agent-followup-gate", () => ({
   createSupabaseFollowupGateDb: () => ({}),
@@ -109,7 +109,7 @@ vi.mock("@/lib/automation/actions/register-all", () => ({}));
 
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
-import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
+import { followupReturnTriggerHandler } from "@/lib/followup/gatilho-retorno.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 
 function event(over: Partial<EventRow> = {}): EventRow {
@@ -157,15 +157,15 @@ describe("ruler —EventchannelDisabled", () => {
     channel.desativado = state.desativado;
     channel.leituraFalha = state.leituraFalha;
     await expect(
-      canalDoEventoDesativado(adminDublho(), "org-1", { channel_session_id: "canal-1" }),
+      eventChannelDisabled(adminDublho(), "org-1", { channel_session_id: "canal-1" }),
     ).resolves.toBe(expected);
   });
 
   it("event without channel in payload does not pay any way (lead.*, handoff)", async () => {
     const from = vi.fn();
     const db = { from } as never;
-    await expect(canalDoEventoDesativado(db, "org-1", { lead_id: "lead-1" })).resolves.toBe(false);
-    await expect(canalDoEventoDesativado(db, "org-1", null)).resolves.toBe(false);
+    await expect(eventChannelDisabled(db, "org-1", { lead_id: "lead-1" })).resolves.toBe(false);
+    await expect(eventChannelDisabled(db, "org-1", null)).resolves.toBe(false);
     expect(from).not.toHaveBeenCalled();
   });
 });
@@ -218,14 +218,14 @@ describe("consumer 2 — follow-up flow", () => {
 
 describe("consumer 3 — return trigger", () => {
   it("channel paused → skipped, the contact is not subscribed to the return", async () => {
-    const r = await followupGatilhoRetornoHandler.handle(event());
+    const r = await followupReturnTriggerHandler.handle(event());
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });
     expect(appliesTriggerOfReturn).not.toHaveBeenCalled();
   });
 
   it("channel on → the trigger arms", async () => {
     channel.desativado = false;
-    const r = await followupGatilhoRetornoHandler.handle(event());
+    const r = await followupReturnTriggerHandler.handle(event());
     expect(appliesTriggerOfReturn).toHaveBeenCalledTimes(1);
     expect(r.status).toBe("ok");
   });

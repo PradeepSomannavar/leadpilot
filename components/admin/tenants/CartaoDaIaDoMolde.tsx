@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
  * "IA COPIADA DO MOLDE" — o efeito do gatilho `fn_molde_de_ia_na_org_nova`
  * (migration 9096), lido da auditoria DESTA empresa (`ai.molde_de_ia_aplicado`).
  */
-export interface IaDoMolde {
+export interface TemplateAi {
   /** `null` = o molde já foi excluído; a linha da auditoria continua dizendo que houve cópia. */
   readonly nomeDoMolde: string | null;
   readonly funcoes: number;
@@ -19,7 +19,7 @@ export interface IaDoMolde {
 const EMPRESA = "{empresa}";
 const N = "{n}";
 
-export function CartaoDaIaDoMolde({ ia }: { ia: IaDoMolde }) {
+export function AiTemplateCard({ ia }: { ia: TemplateAi }) {
   const t = useT();
   return (
     <Card className="space-y-2 p-5" data-testid="ia-do-molde">

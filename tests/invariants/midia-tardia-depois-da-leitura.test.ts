@@ -36,7 +36,7 @@ const TRANSCRIPTION = "oi, o quarto estava sujo e ninguém apareceu para limpar"
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
-  midiaDerivavelPendente: typeof MidiaDerivavel.midiaDerivavelPendente;
+  midiaDerivavelPendente: typeof MidiaDerivavel.pendingDerivableMedia;
   regua: typeof TurnoJaRespondido;
   queue: typeof Queue;
   drainTick: typeof Drain.drainTick;
@@ -257,7 +257,7 @@ beforeAll(async () => {
     createInboundTurnHandler: (await import("@/lib/agent-engine/agent/inbound-turn"))
       .createInboundTurnHandler,
     midiaDerivavelPendente: (await import("@/lib/agent-engine/edge/crm/midia-derivavel"))
-      .midiaDerivavelPendente,
+      .pendingDerivableMedia,
     regua: await import("@/lib/agent-engine/agent/turno-ja-respondido"),
     queue: await import("@/lib/agent-engine/queue/queue"),
     drainTick: (await import("@/lib/agent-engine/edge/crm/drain")).drainTick,
@@ -406,7 +406,7 @@ describe("#3845 — media arriving after the last context reading", () => {
 
 
     expect(
-      await m.regua.ultimaInboundJaRespondida(pool, {
+      await m.regua.hasRepliedToLastInbound(pool, {
         organizationId: ORG,
         contactId: CONTACT,
         conversationId: CONV,

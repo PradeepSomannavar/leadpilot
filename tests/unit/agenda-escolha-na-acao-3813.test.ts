@@ -13,7 +13,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...a: unknown[]) => sendMessageHandler(...a),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: (...a: unknown[]) => spaceSend(...a),
+  spaceOutSend: (...a: unknown[]) => spaceSend(...a),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
@@ -27,30 +27,30 @@ vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
 
 vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof ProtecaoFollowup>()),
-  protecaoAgendaSupabase: (...a: unknown[]) => protectionCalendarSupabase(...a),
+  calendarProtectionSupabase: (...a: unknown[]) => protectionCalendarSupabase(...a),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
-  reportarEnvio: (...a: unknown[]) => reportSend(...a),
+  reportSend: (...a: unknown[]) => reportSend(...a),
 }));
 vi.mock("@/lib/automation/janela-do-canal", () => ({
-  adiarAteAJanelaAbrir: vi.fn(async () => null),
-  knobsDoCanal: vi.fn(async () => null),
+  deferUntilWindowOpens: vi.fn(async () => null),
+  channelKnobs: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: vi.fn(async () => ({ ok: true, texto: "Oi, vi seu formulário." })),
+  generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi, vi seu formulário." })),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
-  dadosDoFormularioDoContexto: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
+  formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: vi.fn(async () => ({ permite: true })),
+  decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: vi.fn(async () => {}) }));
+vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({ triggerHandoff: vi.fn(async () => {}) }));
 vi.mock("@/lib/escalacao/assunto-comercial", () => ({
-  comercialExigeHumanoViaSupabase: vi.fn(async () => ({ exige: false })),
-  restricaoComercialBarra: vi.fn(() => false),
+  commercialRequiresHumanViaSupabase: vi.fn(async () => ({ exige: false })),
+  blocksDueToCommercialRestriction: vi.fn(() => false),
 }));
 
 import { getAction } from "@/lib/automation/actions";

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { resultadoParaRecibo } from "@/lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
 import type { ActionResultDetail } from "@/lib/automation/types";
 import { sql } from "./gov-helpers";
 
@@ -59,7 +59,7 @@ describe("9018 — historical error fields, without deleting the receipt", () =>
     expect(snapshots[1]).toEqual(snapshots[0]);
     for (const [i, run] of snapshots[0].entries()) {
       expect(run).toMatchObject({ id: RUNS[i], organization_id: ORGS[i], rule_id: RULES[i], status: "failed", error: "internal_error", mesma_data: true });
-      expect(run.actions_result).toEqual(actions.map(resultadoParaRecibo));
+      expect(run.actions_result).toEqual(actions.map(resultForReceipt));
       expect(run.actions_result[0].detail).toMatchObject({ delivery_id: "entrega-9018", attempt: 2, posicao: 7, error_type: "TypeError", reason: "http_503" });
       expect(run.actions_result[4].error).toBe("http_503");
       expect(run.actions_result[4].detail.error_code).toBe("http_503");

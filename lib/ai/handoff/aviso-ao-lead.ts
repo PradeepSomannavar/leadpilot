@@ -4,21 +4,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import {
-  motivoDoAviso,
-  textoDoAviso,
-  type MotivoDoAviso as MotivoDaFrase,
+  noticeReason,
+  noticeText,
+  type NoticeReason as MotivoDaFrase,
 } from "@/lib/escalacao/aviso-ao-lead";
-import { comecaComPalavraDeSaida } from "@/lib/opt-out/deteccao";
-import { lerFraseDoAvisoConfigurada } from "@/lib/escalacao/frase-do-aviso-configurada";
-import { carregarRosterDeAtendimento, podeAssumirAgora } from "@/lib/escalacao/atendentes";
+import { startsWithOptOutWord } from "@/lib/opt-out/deteccao";
+import { readConfiguredNoticePhrase } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalacao/atendentes";
 
 
 import type {
-  DesfechoDoAvisoAoCliente,
-  MotivoDoAviso as MotivoDoAvisoDaPassagem,
-  OrigemDaPassagem,
+  CustomerNoticeOutcome,
+  NoticeReason as MotivoDoAvisoDaPassagem,
+  HandoffSource,
 } from "@/lib/escalacao/passagem";
-import type { QuemPodeAssumir } from "@/lib/escalacao/disponibilidade";
+import type { EligibleAgent } from "@/lib/escalacao/disponibilidade";
 import { logger } from "@/lib/logger";
 
 
@@ -27,7 +27,7 @@ const NOTIFICATION_ACTOR = "handoff-orchestrator";
 
 const NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-export interface AvisoDoCrmInput {
+export interface CrmNoticeInput {
   serviceBoundary?: ServiceBoundary;
   organizationId: string;
   conversationId: string;
@@ -36,14 +36,14 @@ export interface AvisoDoCrmInput {
 
   reason: string;
 
-  origem?: OrigemDaPassagem;
+  origem?: HandoffSource;
 }
 
 
 const DELIVERED_STATUS = new Set(["sent", "delivered", "read"]);
 
 
-export type DesfechoDoAvisoDoCrm = DesfechoDoAvisoAoCliente;
+export type CrmNoticeOutcome = CustomerNoticeOutcome;
 
 
 const ERROR_CODE: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
@@ -54,10 +54,10 @@ const ERROR_CODE: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
 };
 
 
-export async function avisarLeadDoCrm(
+export async function notifyCrmLead(
   admin: SupabaseClient,
-  input: AvisoDoCrmInput,
-): Promise<DesfechoDoAvisoDoCrm> {
+  input: CrmNoticeInput,
+): Promise<CrmNoticeOutcome> {
   try {
     // ═══ DUAS GUARDAS ANTES DE QUALQUER TEXTO ═══
     const { data: utterances, error: speechError } = await admin
@@ -118,7 +118,7 @@ export async function avisarLeadDoCrm(
     } catch {
       language = null;
     }
-    const body = textoDoAviso(
+    const body = noticeText(
       await phraseReason(admin, input),
       await eligibleAssignees(admin, input.organizationId),
       input.contactId,
@@ -171,7 +171,7 @@ export async function avisarLeadDoCrm(
 
 async function agentPhrase(
   admin: SupabaseClient,
-  input: AvisoDoCrmInput,
+  input: CrmNoticeInput,
 ): Promise<string | null> {
   try {
     const { data: conversation } = await admin
@@ -188,7 +188,7 @@ async function agentPhrase(
       .eq("organization_id", input.organizationId)
       .eq("id", agentId)
       .maybeSingle();
-    return lerFraseDoAvisoConfigurada((agent as { config?: unknown } | null)?.config);
+    return readConfiguredNoticePhrase((agent as { config?: unknown } | null)?.config);
   } catch {
     return null;
   }
@@ -197,9 +197,9 @@ async function agentPhrase(
 
 async function phraseReason(
   admin: SupabaseClient,
-  input: AvisoDoCrmInput,
+  input: CrmNoticeInput,
 ): Promise<MotivoDaFrase> {
-  const recorded = motivoDoAviso(input.reason);
+  const recorded = noticeReason(input.reason);
   if (recorded !== "outro") return recorded;
   try {
     const { data } = await admin
@@ -212,7 +212,7 @@ async function phraseReason(
       .limit(1)
       .maybeSingle();
     const last = (data as { body?: string | null } | null)?.body ?? null;
-    return comecaComPalavraDeSaida(last) ? "suspeita_de_opt_out" : recorded;
+    return startsWithOptOutWord(last) ? "suspeita_de_opt_out" : recorded;
   } catch {
     return recorded;
   }
@@ -222,13 +222,13 @@ async function phraseReason(
 async function eligibleAssignees(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<QuemPodeAssumir | null> {
+): Promise<EligibleAgent | null> {
   try {
     const now = new Date();
-    const roster = await carregarRosterDeAtendimento(admin, organizationId, now);
+    const roster = await loadCustomerServiceRoster(admin, organizationId, now);
     return {
       total: roster.length,
-      disponiveis: roster.filter((a) => podeAssumirAgora(a, now)).length,
+      disponiveis: roster.filter((a) => canTakeOverNow(a, now)).length,
     };
   } catch (err) {
     logger.warn("[handoff-orchestrator] disponibilidade não lida — aviso sem prazo", {

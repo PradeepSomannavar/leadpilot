@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { hrefDeVoltar } from "@/lib/leads/pagina-do-negocio";
-import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
+import { backHref } from "@/lib/leads/pagina-do-negocio";
+import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 import type { Lead } from "@/lib/types/leads";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { PaginaDoNegocio } from "./_pagina";
+import { DealPage } from "./_pagina";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export default async function LeadPage({
 
   // The same projection as sibling routes (board, move, clone): everything returned
   // here becomes a client-component prop, meaning it goes to the browser.
-  const row = ocultarProvaMetaNaResposta(
+  const row = hideMetaProofInResponse(
     lead as unknown as Record<string, unknown>,
   ) as unknown as Lead;
   const { data: pipeline } = await supabase
@@ -126,11 +126,11 @@ export default async function LeadPage({
   };
 
   return (
-    <PaginaDoNegocio
+    <DealPage
       lead={deal}
       pipeline={pipeline as unknown as Pipeline}
       etapas={(stages ?? []) as unknown as Stage[]}
-      voltarHref={hrefDeVoltar(back, row.pipeline_id)}
+      voltarHref={backHref(back, row.pipeline_id)}
     />
   );
 }

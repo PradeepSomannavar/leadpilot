@@ -1,5 +1,5 @@
 
-export const CAMPOS_DO_ENDERECO = [
+export const ADDRESS_FIELDS = [
   "zip_code",
   "street",
   "number",
@@ -9,11 +9,11 @@ export const CAMPOS_DO_ENDERECO = [
   "state",
 ] as const;
 
-export type CampoDoEndereco = (typeof CAMPOS_DO_ENDERECO)[number];
+export type AddressField = (typeof ADDRESS_FIELDS)[number];
 
-export type EnderecoDoContato = Record<CampoDoEndereco, string>;
+export type ContactAddress = Record<AddressField, string>;
 
-export const ENDERECO_VAZIO: EnderecoDoContato = {
+export const EMPTY_ADDRESS: ContactAddress = {
   zip_code: "",
   street: "",
   number: "",
@@ -23,18 +23,18 @@ export const ENDERECO_VAZIO: EnderecoDoContato = {
   state: "",
 };
 
-export function normalizarCep(raw: string | null | undefined): string | null {
+export function normalizeCep(raw: string | null | undefined): string | null {
   const digits = (raw ?? "").replace(/\D/g, "");
   return digits.length === 8 ? digits : null;
 }
 
-export function formatarCep(digitsLocal: string): string {
+export function formatCep(digitsLocal: string): string {
   const cleanItems = digitsLocal.replace(/\D/g, "");
   if (cleanItems.length !== 8) return digitsLocal;
   return `${cleanItems.slice(0, 5)}-${cleanItems.slice(5)}`;
 }
 
-export interface CepConsultado {
+export interface CepLookup {
   cep?: string | null;
   street?: string | null;
   district?: string | null;
@@ -42,10 +42,10 @@ export interface CepConsultado {
   state?: string | null;
 }
 
-export function enderecoDoCep(response: CepConsultado): Partial<EnderecoDoContato> {
-  const fields: Partial<EnderecoDoContato> = {};
-  const cep = normalizarCep(response.cep);
-  if (cep) fields.zip_code = formatarCep(cep);
+export function addressFromCep(response: CepLookup): Partial<ContactAddress> {
+  const fields: Partial<ContactAddress> = {};
+  const cep = normalizeCep(response.cep);
+  if (cep) fields.zip_code = formatCep(cep);
   const street = response.street?.trim();
   if (street) fields.street = street;
   const district = response.district?.trim();
@@ -57,14 +57,14 @@ export function enderecoDoCep(response: CepConsultado): Partial<EnderecoDoContat
   return fields;
 }
 
-export function comEnderecoDoCep(
-  current: EnderecoDoContato,
-  responseLocal: CepConsultado,
-): EnderecoDoContato {
-  return { ...current, ...enderecoDoCep(responseLocal) };
+export function withCepAddress(
+  current: ContactAddress,
+  responseLocal: CepLookup,
+): ContactAddress {
+  return { ...current, ...addressFromCep(responseLocal) };
 }
 
-export function temEndereco(address: Partial<EnderecoDoContato> | null | undefined): boolean {
+export function hasAddress(address: Partial<ContactAddress> | null | undefined): boolean {
   if (!address) return false;
-  return CAMPOS_DO_ENDERECO.some((field) => Boolean(address[field]?.trim()));
+  return ADDRESS_FIELDS.some((field) => Boolean(address[field]?.trim()));
 }

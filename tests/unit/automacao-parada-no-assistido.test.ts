@@ -7,11 +7,11 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 import { registerAction } from "@/lib/automation/actions";
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import {
-  ACOES_QUE_FALAM_COM_O_CLIENTE,
-  acaoFicaParada,
-  escritaComMarca,
-  marcaDoAssistido,
-  marcaHerdadaDoEvento,
+  CUSTOMER_FACING_ACTIONS,
+  doesActionPause,
+  writeWithMarker,
+  assistedModeMarker,
+  markerInheritedFromEvent,
   MOTIVO_PARADA_NO_ASSISTIDO,
 } from "@/lib/automation/parada-no-assistido";
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -27,7 +27,7 @@ let windowClosed = false;
 
 
 
-for (const typeLocal of ["add_tag", "ai_decide", ...ACOES_QUE_FALAM_COM_O_CLIENTE]) {
+for (const typeLocal of ["add_tag", "ai_decide", ...CUSTOMER_FACING_ACTIONS]) {
   registerAction({
     type: typeLocal,
     ...(typeLocal === "send_whatsapp_message" || typeLocal === "ai_decide"
@@ -44,7 +44,7 @@ type Row = Record<string, unknown>;
 const inserts: Array<{ tabela: string; linha: Row }> = [];
 
 type Action = { type: string; config: Record<string, unknown> };
-const RULE_PADRAO: Action[] = ["add_tag", ...ACOES_QUE_FALAM_COM_O_CLIENTE].map((type) => ({ type, config: {} }));
+const RULE_PADRAO: Action[] = ["add_tag", ...CUSTOMER_FACING_ACTIONS].map((type) => ({ type, config: {} }));
 
 function database(actions: Action[] = RULE_PADRAO): SupabaseClient {
   const tables: Record<string, Row[]> = {
@@ -106,7 +106,7 @@ function cardMoved(metadata: Record<string, unknown>): EventRow {
 const IA_IN_ASSISTED = {
   actor_type: "ai_agent",
   actor_id: "ag-1",
-  ...marcaDoAssistido({ type: "ai_agent", id: "ag-1", role: "ai_operator", operation_mode: "assisted" }),
+  ...assistedModeMarker({ type: "ai_agent", id: "ag-1", role: "ai_operator", operation_mode: "assisted" }),
 };
 
 function runRecorded() {
@@ -125,8 +125,8 @@ beforeEach(() => {
 describe("AI-triggered automation in assisted mode (doc 301 = B)", () => {
   it("the sender marks the event only when the actor is the AI in the assisted", () => {
     expect(IA_IN_ASSISTED.actor_operation_mode).toBe("assisted");
-    expect(marcaDoAssistido({ type: "ai_agent", id: "ag-1", role: "ai_operator" })).toEqual({});
-    expect(marcaDoAssistido({ type: "user", id: "u-1" })).toEqual({});
+    expect(assistedModeMarker({ type: "ai_agent", id: "ag-1", role: "ai_operator" })).toEqual({});
+    expect(assistedModeMarker({ type: "user", id: "u-1" })).toEqual({});
   });
 
   it("hold the four that speak to the customer, turn the label and open the notice with run", async () => {
@@ -138,7 +138,7 @@ describe("AI-triggered automation in assisted mode (doc 301 = B)", () => {
     expect(run.status).toBe("partial");
     expect(run.actions_result.map((a) => [a.type, a.status, a.error ?? null])).toEqual([
       ["add_tag", "success", null],
-      ...ACOES_QUE_FALAM_COM_O_CLIENTE.map((t) => [t, "skipped", MOTIVO_PARADA_NO_ASSISTIDO]),
+      ...CUSTOMER_FACING_ACTIONS.map((t) => [t, "skipped", MOTIVO_PARADA_NO_ASSISTIDO]),
     ]);
     expect(notices()).toHaveLength(1);
     expect(notices()[0]).toMatchObject({
@@ -162,7 +162,7 @@ describe("AI-triggered automation in assisted mode (doc 301 = B)", () => {
     const r = await runAutomationForEvent(database(), cardMoved({ actor_type: "ai_agent", actor_id: "ag-1" }));
 
     expect(r.status).toBe("ok");
-    expect(executed).toEqual(["add_tag", ...ACOES_QUE_FALAM_COM_O_CLIENTE]);
+    expect(executed).toEqual(["add_tag", ...CUSTOMER_FACING_ACTIONS]);
     expect(runRecorded()!.status).toBe("success");
     expect(notices()).toEqual([]);
   });
@@ -178,7 +178,7 @@ describe("AI-triggered automation in assisted mode (doc 301 = B)", () => {
   it("When the mover is a PERSON, nothing changes", async () => {
     await runAutomationForEvent(database(), cardMoved({ actor_type: "user" }));
 
-    expect(executed).toEqual(["add_tag", ...ACOES_QUE_FALAM_COM_O_CLIENTE]);
+    expect(executed).toEqual(["add_tag", ...CUSTOMER_FACING_ACTIONS]);
     expect(notices()).toEqual([]);
   });
 });
@@ -230,30 +230,30 @@ describe("ai_decide in assisted mode (doc 301 = B, skeptic's finding 1)", () => 
 
   it("acaoFicaParada reads the options; pie config doesn't hold anything", () => {
     const marcado = { metadata: IA_IN_ASSISTED };
-    expect(acaoFicaParada(marcado, decisao("start_message_flow"))).toBe(true);
-    expect(acaoFicaParada(marcado, decisao("add_tag"))).toBe(false);
-    expect(acaoFicaParada(marcado, { type: "ai_decide", config: { opcoes: "x" } })).toBe(false);
-    expect(acaoFicaParada({ metadata: {} }, decisao("send_email"))).toBe(false);
+    expect(doesActionPause(marcado, decisao("start_message_flow"))).toBe(true);
+    expect(doesActionPause(marcado, decisao("add_tag"))).toBe(false);
+    expect(doesActionPause(marcado, { type: "ai_decide", config: { opcoes: "x" } })).toBe(false);
+    expect(doesActionPause({ metadata: {} }, decisao("send_email"))).toBe(false);
   });
 });
 
 describe("the brand passes on (doc 301 = B, findings 2 and the skeptic's)", () => {
   it("the rule that ran because of the unassisted AI inherits the mark, and its actor issues it", () => {
-    const herdada = marcaHerdadaDoEvento({ metadata: IA_IN_ASSISTED });
+    const herdada = markerInheritedFromEvent({ metadata: IA_IN_ASSISTED });
     expect(herdada).toEqual({ operation_mode: "assisted" });
-    expect(marcaDoAssistido({ type: "webhook_source", id: "rule-1", ...herdada })).toEqual({ actor_operation_mode: "assisted" });
-    expect(marcaHerdadaDoEvento({ metadata: { actor_type: "user" } })).toEqual({});
-    expect(marcaDoAssistido({ type: "webhook_source", id: "rule-1" })).toEqual({});
+    expect(assistedModeMarker({ type: "webhook_source", id: "rule-1", ...herdada })).toEqual({ actor_operation_mode: "assisted" });
+    expect(markerInheritedFromEvent({ metadata: { actor_type: "user" } })).toEqual({});
+    expect(assistedModeMarker({ type: "webhook_source", id: "rule-1" })).toEqual({});
   });
 
   it("the business writing has the header that the bank trigger reads — only in the assisted", () => {
     const headers: Array<[string, string]> = [];
     interface Constructor { setHeader(n: string, v: string): Constructor }
     const builder: Constructor = { setHeader: (n, v) => (headers.push([n, v]), builder) };
-    escritaComMarca(builder, { type: "ai_agent", id: "ag-1", role: "ai_operator", operation_mode: "assisted" });
-    escritaComMarca(builder, { type: "webhook_source", id: "rule-1", operation_mode: "assisted" });
-    escritaComMarca(builder, { type: "ai_agent", id: "ag-1", role: "ai_operator" });
-    escritaComMarca(builder, { type: "user", id: "u-1" });
+    writeWithMarker(builder, { type: "ai_agent", id: "ag-1", role: "ai_operator", operation_mode: "assisted" });
+    writeWithMarker(builder, { type: "webhook_source", id: "rule-1", operation_mode: "assisted" });
+    writeWithMarker(builder, { type: "ai_agent", id: "ag-1", role: "ai_operator" });
+    writeWithMarker(builder, { type: "user", id: "u-1" });
     expect(headers).toEqual([
       ["x-actor-operation-mode", "assisted"],
       ["x-actor-operation-mode", "assisted"],
@@ -287,7 +287,7 @@ describe("call_webhook in assisted mode (1.111.0 risk)", () => {
   });
 
   it("ai_decide that it can choose call_webhook is stopped", async () => {
-    expect(acaoFicaParada({ metadata: IA_IN_ASSISTED }, decisao("add_tag", "call_webhook"))).toBe(true);
+    expect(doesActionPause({ metadata: IA_IN_ASSISTED }, decisao("add_tag", "call_webhook"))).toBe(true);
     await runAutomationForEvent(database([decisao("call_webhook")]), cardMoved(IA_IN_ASSISTED));
     expect(executed).toEqual([]);
     expect(runRecorded()!.actions_result.map((a) => a.error ?? null)).toEqual([MOTIVO_PARADA_NO_ASSISTIDO]);

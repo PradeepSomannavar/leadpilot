@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
@@ -13,10 +13,10 @@ import {
   parseImportFile,
 } from "@/lib/planilha/ler-arquivo";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { importarPlanilhaCamposSchema } from "@/lib/prospecting/schema";
-import type { PreviaDaImportacao } from "@/lib/prospecting/importacao-previa";
-import { lerPlanilhaDeProspeccao, PLANILHA_MAX_LINHAS } from "@/lib/prospecting/planilha";
-import { importarPlanilha, previaDaPlanilha } from "@/lib/prospecting/store";
+import { spreadsheetImportFieldsSchema } from "@/lib/prospecting/schema";
+import type { ImportPreview } from "@/lib/prospecting/importacao-previa";
+import { readProspectingSpreadsheet, SPREADSHEET_MAX_ROWS } from "@/lib/prospecting/planilha";
+import { importSpreadsheet, spreadsheetPreview } from "@/lib/prospecting/store";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
@@ -41,14 +41,14 @@ export async function POST(req: NextRequest) {
   // The repository guard (`rotas-bearer-aplicam-teto-de-escrita`) requires a limit
   // on every route using `resolveAuthDual`. Tokens are rejected below, but apply
   // the limit first, as in the sibling routes.
-  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);
   if (limitResponse) return limitResponse;
   if (auth.via === "token")
     return fail("forbidden", "Importing a spreadsheet requires the screen.", 403, { requestId, headers });
   const org = auth.organizationId;
 
   // The extra allowance covers the multipart envelope and text fields in addition to the file.
-  const limitedBody = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  const limitedBody = await readSizeLimitedBody(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
     acimaDoTeto: "File too large (2 MB maximum).",
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
 
   const textFields: Record<string, FormDataEntryValue> = {};
   for (const [key, value] of form.entries()) if (key !== "file") textFields[key] = value;
-  const fields = importarPlanilhaCamposSchema.safeParse(textFields);
+  const fields = spreadsheetImportFieldsSchema.safeParse(textFields);
   if (!fields.success)
     return fail(
       "validation_failed",
@@ -93,19 +93,19 @@ export async function POST(req: NextRequest) {
     );
 
   const parsedFile = await parseImportFile(await file.arrayBuffer(), file.name, {
-    maxLinhas: PLANILHA_MAX_LINHAS,
+    maxLinhas: SPREADSHEET_MAX_ROWS,
   });
   if (!parsedFile.ok) return fail("validation_failed", parsedFile.error, 422, { requestId, headers });
-  const spreadsheet = lerPlanilhaDeProspeccao(parsedFile.sheet);
+  const spreadsheet = readProspectingSpreadsheet(parsedFile.sheet);
   if ("erro" in spreadsheet)
     return fail("validation_failed", spreadsheet.erro, 422, { requestId, headers });
   // CLASSIFICATION HAPPENS BEFORE ANY WRITES, both here and again inside the
   // import lock.
   const pool = getRequestPool();
   const { request_id, previa: previewOnly, ...remainingFields } = fields.data;
-  let previa: PreviaDaImportacao;
+  let previa: ImportPreview;
   try {
-    previa = await previaDaPlanilha(pool, org, spreadsheet);
+    previa = await spreadsheetPreview(pool, org, spreadsheet);
   } catch {
     return fail(
       "prospecting_unavailable",
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
     );
 
   try {
-    const result = await importarPlanilha(
+    const result = await importSpreadsheet(
       pool,
       org,
       request_id,

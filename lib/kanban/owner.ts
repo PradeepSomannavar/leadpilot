@@ -48,7 +48,7 @@ export function resolveLeadOwner(
 }
 
 
-export function fundeRespostaNoCard(card: Lead, response: Partial<Lead>): Lead {
+export function mergeResponseIntoCard(card: Lead, response: Partial<Lead>): Lead {
   const merged: Lead = { ...card, ...response };
   if ("owner_user_id" in response && response.owner_user_id !== card.owner_user_id) {
     delete merged.owner_user_name;

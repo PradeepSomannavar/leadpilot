@@ -34,7 +34,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
 }));
 
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
-  useRefetchDeSeguranca: (opcoes: unknown) => {
+  useSafetyRefetch: (opcoes: unknown) => {
     seguranca(opcoes);
     return { divergencias: 0, ultimaVerificacao: null };
   },
@@ -44,7 +44,7 @@ vi.mock("@/components/kanban/KanbanBoard", () => ({
   KanbanBoard: () => <div data-testid="quadro" />,
 }));
 vi.mock("@/components/kanban/CalendarioDoFunil", () => ({
-  CalendarioDoFunil: () => <div data-testid="calendario" />,
+  PipelineCalendar: () => <div data-testid="calendario" />,
 }));
 vi.mock("@/components/kanban/FilterBar", () => ({
   FilterBar: ({ filters, onChange }: { filters: object; onChange: (f: object) => void }) => (

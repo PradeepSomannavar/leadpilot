@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seedGov, GOV_ADMIN } from "./gov-helpers";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/ai/runtime/agent", () => ({
-  chaveDePlataforma: (provider: string) => (provider === "openai" ? "test-key-never-sent" : null),
+  platformKey: (provider: string) => (provider === "openai" ? "test-key-never-sent" : null),
 }));
 import { setupProspectingAgent } from "@/lib/prospecting/agent-setup";
 import { prospectingAgentSetupSchema } from "@/lib/prospecting/agent-setup-schema";

@@ -1,25 +1,25 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
+import { isOperating } from "@/lib/organizacao/operante";
 
-import { enviarTextoFixoPendente } from "./enviar-texto-fixo";
+import { sendPendingFixedText } from "./enviar-texto-fixo";
 import {
-  aplicarRespostaInbound,
-  avancarEnrollmentAtivo,
+  applyInboundResponse,
+  advanceActiveEnrollment,
   createSupabaseAdminClient,
   type TickDeps,
 } from "./engine";
 import type { EnrollmentRow } from "./node-handlers";
 
-export type SinalDeInboundFollowup = {
+export type FollowupInboundSignal = {
   organizationId: string;
   contactId: string;
   texto?: string | null;
 };
 
-export function textoDoPayloadInbound(payload: Record<string, unknown> | null | undefined): string {
+export function inboundPayloadText(payload: Record<string, unknown> | null | undefined): string {
   const preview = payload?.body_preview;
   if (typeof preview === "string" && preview.trim()) return preview.trim();
   const body = payload?.body;
@@ -44,7 +44,7 @@ function tickDepsOf(admin: SupabaseClient): TickDeps {
 }
 
 
-export function inboundEhDestaPergunta(enviadaEm: string, waitSince: string): boolean {
+export function isInboundForQuestion(enviadaEm: string, waitSince: string): boolean {
   return enviadaEm >= waitSince;
 }
 
@@ -90,20 +90,20 @@ async function aplicarTextoAosEnrollmentsEmEspera(
     const enrollment = row as EnrollmentRow;
     // Sem sent_at não dá pra saber se a mensagem é desta pergunta — fail-closed
     // (igual ao relógio): não avança com texto velho.
-    if (!enviadaEm || !inboundEhDestaPergunta(enviadaEm, enrollment.updated_at)) continue;
-    await aplicarRespostaInbound(deps, enrollment, textLocal);
+    if (!enviadaEm || !isInboundForQuestion(enviadaEm, enrollment.updated_at)) continue;
+    await applyInboundResponse(deps, enrollment, textLocal);
     applied++;
   }
   return applied;
 }
 
 
-export async function avancarFollowupsAtivosDoContato(
+export async function advanceActiveContactFollowups(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
 ): Promise<void> {
-  const contactIds = await idsDoContatoEGemeos(admin, organizationId, contactId);
+  const contactIds = await contactAndTwinIds(admin, organizationId, contactId);
   const deps = tickDepsOf(admin);
   for (let i = 0; i < 6; i++) {
     const now = new Date().toISOString();
@@ -117,16 +117,16 @@ export async function avancarFollowupsAtivosDoContato(
       .limit(8);
     if (liveErr) throw new Error(liveErr.message);
     for (const row of live ?? []) {
-      await avancarEnrollmentAtivo(deps, row as EnrollmentRow);
+      await advanceActiveEnrollment(deps, row as EnrollmentRow);
     }
-    const sent = await enviarTextoFixoPendente(admin, contactIds);
+    const sent = await sendPendingFixedText(admin, contactIds);
     if (!(live?.length) && !sent) break;
   }
 }
 
-export async function aplicarTextoNosFollowups(
+export async function applyTextToFollowups(
   admin: SupabaseClient,
-  signal: SinalDeInboundFollowup,
+  signal: FollowupInboundSignal,
 ): Promise<void> {
 
   const { data: org, error: orgErr } = await admin
@@ -135,7 +135,7 @@ export async function aplicarTextoNosFollowups(
     .eq("id", signal.organizationId)
     .maybeSingle();
   if (orgErr) throw new Error(orgErr.message);
-  if (!ehOperante((org as { status?: string } | null)?.status)) return;
+  if (!isOperating((org as { status?: string } | null)?.status)) return;
 
 
 
@@ -148,7 +148,7 @@ export async function aplicarTextoNosFollowups(
   if (contactErr) throw new Error(contactErr.message);
   if ((contact as { is_personal?: boolean } | null)?.is_personal === true) return;
 
-  const contactIds = await idsDoContatoEGemeos(admin, signal.organizationId, signal.contactId);
+  const contactIds = await contactAndTwinIds(admin, signal.organizationId, signal.contactId);
   const last = await lastInboundOfContact(admin, signal.organizationId, contactIds);
   const textLocal2 = (signal.texto?.trim() || last.texto).trim();
   if (!textLocal2) return;
@@ -177,9 +177,9 @@ export async function aplicarTextoNosFollowups(
       .limit(8);
     if (liveErrLocal) throw new Error(liveErrLocal.message);
     for (const row of liveLocal ?? []) {
-      await avancarEnrollmentAtivo(deps, row as EnrollmentRow);
+      await advanceActiveEnrollment(deps, row as EnrollmentRow);
     }
-    const sentLocal = await enviarTextoFixoPendente(admin, contactIds);
+    const sentLocal = await sendPendingFixedText(admin, contactIds);
     if (!appliedLocal && !(liveLocal?.length) && !sentLocal) break;
   }
 }

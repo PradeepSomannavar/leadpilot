@@ -1,20 +1,20 @@
 
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
-export interface PassoDoOnboarding {
+export interface OnboardingStep {
 
   segmento: string;
 
   rotulo: string;
 
-  existe: (ctx: ContextoDoPasso) => boolean;
+  existe: (ctx: StepContext) => boolean;
 
   cumprido: (state: OnboardingState) => boolean;
 
   pulado: (state: OnboardingState) => boolean;
 }
 
-export interface ContextoDoPasso {
+export interface StepContext {
 
   lojaLigada: boolean;
 }
@@ -28,7 +28,7 @@ function wasSkipped(value: { skipped?: boolean } | undefined): boolean {
   return Boolean(value?.skipped);
 }
 
-export const PASSOS: readonly PassoDoOnboarding[] = [
+export const STEPS: readonly OnboardingStep[] = [
   {
     segmento: "welcome",
     rotulo: "Your business",
@@ -86,19 +86,19 @@ export const PASSOS: readonly PassoDoOnboarding[] = [
 ] as const;
 
 
-export function passosVisiveis(ctx: ContextoDoPasso): PassoDoOnboarding[] {
-  return PASSOS.filter((p) => p.existe(ctx));
+export function visibleSteps(ctx: StepContext): OnboardingStep[] {
+  return STEPS.filter((p) => p.existe(ctx));
 }
 
 
-export function proximoPasso(
+export function nextStep(
   state: OnboardingState,
-  ctx: ContextoDoPasso,
-): PassoDoOnboarding | null {
-  return passosVisiveis(ctx).find((p) => !p.cumprido(state)) ?? null;
+  ctx: StepContext,
+): OnboardingStep | null {
+  return visibleSteps(ctx).find((p) => !p.cumprido(state)) ?? null;
 }
 
-export interface ItemDoResumo {
+export interface SummaryItem {
   segmento: string;
   rotulo: string;
   feito: boolean;
@@ -106,11 +106,11 @@ export interface ItemDoResumo {
 }
 
 
-export function resumoDoOnboarding(
+export function onboardingSummary(
   state: OnboardingState,
-  ctx: ContextoDoPasso,
-): ItemDoResumo[] {
-  return passosVisiveis(ctx).map((p) => ({
+  ctx: StepContext,
+): SummaryItem[] {
+  return visibleSteps(ctx).map((p) => ({
     segmento: p.segmento,
     rotulo: p.rotulo,
     feito: p.cumprido(state) && !p.pulado(state),

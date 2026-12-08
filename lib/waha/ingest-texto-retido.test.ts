@@ -6,7 +6,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
-import { PREVIA_DA_APAGADA_PELO_CONTATO } from "@/lib/messaging/texto-retido";
+import { CONTACT_DELETED_MESSAGE_PREVIEW } from "@/lib/messaging/texto-retido";
 
 const CONVERSATION = "conv-1";
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
@@ -82,7 +82,7 @@ describe("Contact deletion rewrites conversation preview", () => {
 
     const updateLocal = calls.lista.find((c) => c.tabela === "conversations");
     expect(updateLocal, "a prévia da conversa não foi atualizada no apagamento").toBeDefined();
-    expect(updateLocal!.payload).toEqual({ last_message_preview: PREVIA_DA_APAGADA_PELO_CONTATO });
+    expect(updateLocal!.payload).toEqual({ last_message_preview: CONTACT_DELETED_MESSAGE_PREVIEW });
     expect(updateLocal!.filtros).toContainEqual(["id", CONVERSATION]);
     expect(updateLocal!.filtros).toContainEqual(["organization_id", "org-1"]);
     expect(updateLocal!.filtros).toContainEqual(["last_message_at", SENT_AT]);

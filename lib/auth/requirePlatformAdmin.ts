@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { fail, type ApiError } from "@/lib/api/wrappers";
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { safeNext } from "@/lib/auth/safe-next";
-import { mfaEmDividaEstrita } from "@/lib/auth/server";
+import { isMfaOutstandingStrict } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 
 export interface PlatformAdminInfo {
@@ -43,7 +43,7 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
   }
 
   // Quem TEM fator prova nesta sessão, exigido ou não pela política — a mesma
-  // regra de `mfaEmDivida`.
+  // regra de `isMfaOutstanding`.
   const hasFactor = !!user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified");
   if (paRow.mfa_required || hasFactor) {
     const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -70,7 +70,7 @@ async function mfaChallenge(): Promise<never> {
   try {
     redirect(`/login/mfa?next=${encodeURIComponent(destination)}`);
   } catch (redirectLocal) {
-    const refusal = new EscritaDePlatformAdminNegada("mfa_required");
+    const refusal = new PlatformAdminWriteDenied("mfa_required");
     throw Object.assign(refusal, {
       digest: redirectLocal instanceof Error && "digest" in redirectLocal ? redirectLocal.digest : undefined,
     });
@@ -78,26 +78,26 @@ async function mfaChallenge(): Promise<never> {
 }
 
 
-export { EscritaDePlatformAdminNegada };
+export { PlatformAdminWriteDenied };
 
 
-export async function requirePlatformAdminEscrita(): Promise<PlatformAdminContext> {
+export async function requirePlatformAdminWrite(): Promise<PlatformAdminContext> {
   const ctx = await requirePlatformAdmin();
   if (ctx.platformAdmin.scope !== "full") {
-    throw new EscritaDePlatformAdminNegada("forbidden_scope");
+    throw new PlatformAdminWriteDenied("forbidden_scope");
   }
-  if (await mfaEmDividaEstrita()) {
-    throw new EscritaDePlatformAdminNegada("mfa_required");
+  if (await isMfaOutstandingStrict()) {
+    throw new PlatformAdminWriteDenied("mfa_required");
   }
   return ctx;
 }
 
 
-export function falhaDaEscritaDePlatformAdmin(
+export function platformAdminWriteFailure(
   err: unknown,
   requestId?: string,
   refusalMessage = "Platform admin required",
 ): NextResponse<ApiError> {
-  if (err instanceof EscritaDePlatformAdminNegada) return fail(err.code, err.message, 403, { requestId });
+  if (err instanceof PlatformAdminWriteDenied) return fail(err.code, err.message, 403, { requestId });
   return fail("forbidden", refusalMessage, 403, { requestId });
 }

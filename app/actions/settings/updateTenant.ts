@@ -1,17 +1,17 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
 import { tenantSchema, type TenantInput } from "@/lib/schemas/settings";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
-import { gravarDadosCadastrais } from "@/lib/tenants/dados-cadastrais";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { saveRegistrationData } from "@/lib/tenants/dados-cadastrais";
 
 export type UpdateTenantResult =
   | { ok: true }
@@ -28,29 +28,29 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
 /** WRITES to `organizations` use the ADMIN CLIENT — not out of laziness. */
   const supabase = createAdminClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Country validation, unique CNPJ, and the column list: the write lives in
   // `lib/tenants/dados-cadastrais.ts`, shared with platform tenant management …
-  invalidarOrg(activeOrg.orgId);
-  const saved = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
+  invalidateOrganization(activeOrg.orgId);
+  const saved = await saveRegistrationData(supabase, activeOrg.orgId, parsed.data);
   if (!saved.ok) {
     if (saved.erro === "cnpj_em_uso") {
       return { ok: false, error: "This company registration number already belongs to another organization." };
     }
     return { ok: false, error: saved.erro };
   }
-  invalidarOrg(activeOrg.orgId);
+  invalidateOrganization(activeOrg.orgId);
 
   await audit({
     action: "org.updated",

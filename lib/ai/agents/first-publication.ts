@@ -1,8 +1,8 @@
 import { listSelectableChannels, type SelectableChannel } from "@/lib/channels/selectable";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { capacidadesPadraoDoOnboarding } from "./capacidades-padrao";
-import { escolherModeloDoProvedor } from "./escolher-modelo";
-import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { defaultOnboardingCapabilities } from "./capacidades-padrao";
+import { chooseProviderModel } from "./escolher-modelo";
+import { platformKey } from "@/lib/ai/runtime/agent";
 import { publishAgentVersion } from "./publish";
 interface OnboardingAgent {
   id: string;
@@ -105,7 +105,7 @@ export async function publishFirstVersion(
 
     credentialId = (providerCredential?.id as string | undefined) ?? null;
 
-    if (!credentialId && !chaveDePlataforma(provider)) {
+    if (!credentialId && !platformKey(provider)) {
 
 
       const { data: pending } = await admin
@@ -133,8 +133,8 @@ export async function publishFirstVersion(
     .eq("provider", provider)
     .is("deprecated_at", null);
 
-  const choice = escolherModeloDoProvedor(
-    (models ?? []) as Parameters<typeof escolherModeloDoProvedor>[0],
+  const choice = chooseProviderModel(
+    (models ?? []) as Parameters<typeof chooseProviderModel>[0],
   );
   if (!choice.escolhido) {
     return { published: false, reason: "no_model", provider, motivo: choice.motivo };
@@ -155,7 +155,7 @@ export async function publishFirstVersion(
   const pipelineIds = !selection && pipeline?.id ? [pipeline.id as string] : [];
 
 
-  if (!credentialId && !chaveDePlataforma(provider)) {
+  if (!credentialId && !platformKey(provider)) {
     return {
       published: false,
       reason: "sem_chave",
@@ -178,7 +178,7 @@ export async function publishFirstVersion(
 
 
       credential_id: credentialId,
-      tool_ids: selection ? [] : capacidadesPadraoDoOnboarding(),
+      tool_ids: selection ? [] : defaultOnboardingCapabilities(),
       pipeline_ids: pipelineIds,
       channel_session_id: channel.id,
       status: "draft",

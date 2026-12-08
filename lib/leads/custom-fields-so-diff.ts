@@ -1,5 +1,5 @@
 
-export function soChavesAlteradas(
+export function onlyChangedKeys(
   loaded: Record<string, unknown> | null | undefined,
   current: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> {

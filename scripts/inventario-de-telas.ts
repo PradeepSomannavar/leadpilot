@@ -3,17 +3,17 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  conferirVacuidade,
-  lerInventario,
-  reconciliar,
-  rotasNoDisco,
+  checkNonVacuity,
+  readInventory,
+  reconcile,
+  routesOnDisk,
 } from "./inventario-de-telas.leitura";
 
 const DOC = "docs/design-system/screen-flow/03-screen-inventory.md";
 const ROOT_OF_PAGES = "app";
 
-const inventory = lerInventario(readFileSync(DOC, "utf8"));
-const routes = rotasNoDisco(ROOT_OF_PAGES, (dir) =>
+const inventory = readInventory(readFileSync(DOC, "utf8"));
+const routes = routesOnDisk(ROOT_OF_PAGES, (dir) =>
   readdirSync(dir, { withFileTypes: true }).map((e) => ({
     nome: e.name,
     diretorio: e.isDirectory(),
@@ -21,13 +21,13 @@ const routes = rotasNoDisco(ROOT_OF_PAGES, (dir) =>
 ).sort();
 
 try {
-  conferirVacuidade(inventory, routes);
+  checkNonVacuity(inventory, routes);
 } catch (errorLocal) {
   console.error(errorLocal instanceof Error ? errorLocal.message : String(errorLocal));
   process.exit(1);
 }
 
-const r = reconciliar(inventory, routes);
+const r = reconcile(inventory, routes);
 
 console.info(`Inventário: ${inventory.linhas.length} linhas numeradas em ${inventory.secoes.length} seções`);
 console.info(`Disco: ${routes.length} páginas (${join(ROOT_OF_PAGES, "**/page.tsx")})\n`);

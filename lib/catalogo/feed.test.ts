@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MINIMO_PARA_O_TETO,
-  type ProdutoDoCatalogo,
-  planejarFeed,
-  resumoDoPlano,
+  MIN_FOR_CAP,
+  type CatalogProduct,
+  planFeed,
+  planSummary,
 } from "@/lib/catalogo/feed";
 
 const PHOTOS = [
@@ -12,7 +12,7 @@ const PHOTOS = [
   "https://cdn.revenda.example/fone-2.jpg",
 ];
 
-const existing = (over: Partial<ProdutoDoCatalogo> = {}): ProdutoDoCatalogo => ({
+const existing = (over: Partial<CatalogProduct> = {}): CatalogProduct => ({
   id: "p-existente",
   id_externo: "SKU-1",
   nome: "Fone Bluetooth",
@@ -35,7 +35,7 @@ describe("planejarFeed: round plan", () => {
       { id: "SKU-2", nome: "Carregador turbo", preco: 89.9 },
     ]);
 
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feed,
       formato: "json",
       existentes: [
@@ -48,7 +48,7 @@ describe("planejarFeed: round plan", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(resumoDoPlano(result.plano)).toMatchObject({
+    expect(planSummary(result.plano)).toMatchObject({
       criar: 1,
       atualizar: 1,
       desativar: 1,
@@ -70,7 +70,7 @@ describe("planejarFeed: round plan", () => {
 
 
 
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feed,
       formato: "json",
       existentes: [
@@ -83,7 +83,7 @@ describe("planejarFeed: round plan", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(resumoDoPlano(result.plano)).toMatchObject({
+    expect(planSummary(result.plano)).toMatchObject({
       criar: 0,
       atualizar: 0,
       desativar: 0,
@@ -92,7 +92,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("repeated external ID in the feed: one enters, the other errors without duplication", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([
         { id: "SKU-7", nome: "Película", preco: 19.9 },
         { id: "sku-7 ", nome: "Película (repetida)", preco: 29.9 },
@@ -111,7 +111,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("missing external ID errors per item without aborting the round", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([
         { nome: "Item sem código", preco: 10 },
         { id: "SKU-3", nome: "Cabo USB-C", preco: 25 },
@@ -130,7 +130,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("products with feed errors are NOT disabled because they remain in the feed", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "incompreensível" }]),
       formato: "json",
       existentes: [existing()],
@@ -146,14 +146,14 @@ describe("planejarFeed: round plan", () => {
   it("compares photos IN ORDER and prices in cents", () => {
     const feed = feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00", fotos: PHOTOS }]);
 
-    const equal = planejarFeed({
+    const equal = planFeed({
       conteudo: feed,
       formato: "json",
       existentes: [existing({ fotos: PHOTOS })],
     });
     expect(equal.ok && equal.plano.atualizar).toHaveLength(0);
 
-    const inverted = planejarFeed({
+    const inverted = planFeed({
       conteudo: feed,
       formato: "json",
       existentes: [existing({ fotos: [...PHOTOS].reverse() })],
@@ -163,7 +163,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("feeds without a photo column preserve screen-uploaded photos", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00" }]),
       formato: "json",
       existentes: [existing({ fotos: PHOTOS })],
@@ -182,15 +182,15 @@ describe("planejarFeed: round plan", () => {
       "SKU-1;Fone Bluetooth;1.000,00;",
     ].join("\n");
 
-    const result = planejarFeed({ conteudo: csv, formato: "csv", existentes: [existing()] });
+    const result = planFeed({ conteudo: csv, formato: "csv", existentes: [existing()] });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(resumoDoPlano(result.plano)).toMatchObject({ criar: 1, atualizar: 0, inalterados: 1 });
+    expect(planSummary(result.plano)).toMatchObject({ criar: 1, atualizar: 0, inalterados: 1 });
   });
 
   it("unreadable feeds are rejected entirely, not treated as empty catalogs", () => {
-    const result = planejarFeed({ conteudo: "{isto não é json", formato: "json", existentes: [] });
+    const result = planFeed({ conteudo: "{isto não é json", formato: "json", existentes: [] });
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -198,7 +198,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("differently formatted equal prices remain the SAME price", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "R$ 1.000,00" }]),
       formato: "json",
       existentes: [existing()],
@@ -210,7 +210,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("valid EMPTY feeds disable nothing", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: "[]",
       formato: "json",
       existentes: [existing(), existing({ id: "p-2", id_externo: "SKU-2", nome: "Cabo" })],
@@ -223,7 +223,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("feeds with NO recognizable rows after ID-column renaming also disable nothing", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([{ codigo_novo: "SKU-1", nome: "Fone", preco: 10 }]),
       formato: "json",
       existentes: [existing()],
@@ -235,7 +235,7 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("control: with ONE recognizable item, missing products are still disabled", () => {
-    const result = planejarFeed({
+    const result = planFeed({
       conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00" }]),
       formato: "json",
       existentes: [existing(), existing({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga" })],
@@ -252,8 +252,8 @@ describe("planejarFeed: round plan", () => {
   const feedWith = (n: number) => feedOf(Array.from({ length: n }, (_, i) => ({ id: `SKU-${i}`, nome: `Item ${i}`, preco: "1.000,00" })));
 
   it("feeds disabling MORE than half (6 of 10) are rejected entirely", () => {
-    expect(MINIMO_PARA_O_TETO).toBe(10);
-    const result = planejarFeed({ conteudo: feedWith(4), formato: "json", existentes: catalog(10) });
+    expect(MIN_FOR_CAP).toBe(10);
+    const result = planFeed({ conteudo: feedWith(4), formato: "json", existentes: catalog(10) });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -262,14 +262,14 @@ describe("planejarFeed: round plan", () => {
   });
 
   it("control: EXACTLY half (5 of 10) still disables", () => {
-    const result = planejarFeed({ conteudo: feedWith(5), formato: "json", existentes: catalog(10) });
+    const result = planFeed({ conteudo: feedWith(5), formato: "json", existentes: catalog(10) });
 
     expect(result.ok && result.plano.recusa).toBe(null);
     expect(result.ok && result.plano.desativar).toHaveLength(5);
   });
 
   it("below the minimum (3 of 4 active products), the rule does not apply: disables", () => {
-    const result = planejarFeed({ conteudo: feedWith(1), formato: "json", existentes: catalog(4) });
+    const result = planFeed({ conteudo: feedWith(1), formato: "json", existentes: catalog(4) });
 
     expect(result.ok && result.plano.recusa).toBe(null);
     expect(result.ok && result.plano.desativar).toHaveLength(3);

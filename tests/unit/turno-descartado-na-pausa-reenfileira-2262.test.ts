@@ -7,7 +7,7 @@ import {
   type TickDeps,
 } from "@/lib/followup/engine";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
-import { rechecksOciososDaAcao, type EnrollmentEventRef, type EnrollmentRow } from "@/lib/followup/node-handlers";
+import { idleActionRechecks, type EnrollmentEventRef, type EnrollmentRow } from "@/lib/followup/node-handlers";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";
@@ -155,8 +155,8 @@ describe("#2262 — shift dropped during pause is not requeued on resume", () =>
   });
 
   it("the trail also ZEROES the dead-man's budget — the recovery is not born due to rechecks", async () => {
-    expect(rechecksOciososDaAcao([SHIFT_QUEUED, SHIFT_DISCARDED], "a1")).toBe(0);
+    expect(idleActionRechecks([SHIFT_QUEUED, SHIFT_DISCARDED], "a1")).toBe(0);
 
-    expect(rechecksOciososDaAcao([SHIFT_QUEUED], "a1")).toBe(1);
+    expect(idleActionRechecks([SHIFT_QUEUED], "a1")).toBe(1);
   });
 });

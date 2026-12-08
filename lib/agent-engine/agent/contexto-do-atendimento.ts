@@ -4,15 +4,15 @@ import { z } from 'zod';
 import type { Queryable } from '../queue/queue';
 import { resolveActiveLeadForContact, type LeadCandidate } from '@/lib/leads/active-lead';
 import { formatCents } from '@/lib/money';
-import { fusoValido, FUSO_PADRAO } from '@/lib/tempo/fusos';
+import { validTimeZone, DEFAULT_TIME_ZONE } from '@/lib/tempo/fusos';
 
-export type CategoriaDoContexto = 'perfil' | 'decisoes' | 'operacoes' | 'continuidade';
-export interface CoberturaDoContexto {
-  categoria: CategoriaDoContexto;
+export type ContextCategory = 'perfil' | 'decisoes' | 'operacoes' | 'continuidade';
+export interface ContextCoverage {
+  categoria: ContextCategory;
   estado: 'present' | 'not_found' | 'unavailable' | 'excluded_by_limit' | 'conflicting';
   encontrados: number; selecionados: number; omitidos: number;
 }
-export interface FonteDoAtendimento {
+export interface CustomerServiceSource {
   /** Endereço privado, usado só na fotografia. Nunca serializar para modelos. */
   id: string;
   origem: string;
@@ -23,15 +23,15 @@ export interface FonteDoAtendimento {
   dados: Record<string, unknown>;
   versaoSkill?: string;
 }
-export interface ContextoDoAtendimento {
+export interface CustomerServiceContext {
   versao: 1;
   fingerprint: string;
-  perfil: FonteDoAtendimento[];
-  decisoes: FonteDoAtendimento[];
-  operacoes: FonteDoAtendimento[];
-  continuidade: FonteDoAtendimento[];
-  cobertura: CoberturaDoContexto[];
-  pedido?: PedidoDaRevisao;
+  perfil: CustomerServiceSource[];
+  decisoes: CustomerServiceSource[];
+  operacoes: CustomerServiceSource[];
+  continuidade: CustomerServiceSource[];
+  cobertura: ContextCoverage[];
+  pedido?: ReviewRequest;
   /** Releitura privada; referências reais não entram na projeção. */
   validacaoComercial?: {
     fontes: Array<{ id: string; revisao: string; ativa: boolean }>;
@@ -42,14 +42,14 @@ export interface ContextoDoAtendimento {
   fuso?: string;
   estadoDoJob?: string;
 }
-export interface PedidoDaRevisao {
+export interface ReviewRequest {
   estado: 'present' | 'unavailable' | 'excluded_by_limit' | 'not_applicable';
   tipoTurno: string;
   gatilhoEm: string;
   mensagem: { id: string; text: string; at: string; origem: string } | null;
 }
 type Registro = Record<string, unknown>;
-export interface FontesDoAtendimento {
+export interface CustomerServiceSources {
   contato: Registro | null; negocios: Registro[]; notas: Registro[]; atividades: Registro[];
   propostas: Registro[]; agenda: Registro[]; retornos: Registro[]; caso: Registro[];
   job: Registro | null; conversa: Registro | null;
@@ -74,7 +74,7 @@ const LIMIT_PROFILE_INDIVIDUAL = 8000;
 
 
 const LIMIT_PROFILE_ORGANIZATIONAL = 24000;
-function fitsInProfile(profile: readonly FonteDoAtendimento[], item: FonteDoAtendimento): boolean {
+function fitsInProfile(profile: readonly CustomerServiceSource[], item: CustomerServiceSource): boolean {
   const size = JSON.stringify(item).length;
   if (profile.length >= LIMIT_ITEMS_PROFILE || size > LIMIT_ITEM_PROFILE) return false;
   const organizational = ORIGINS_ORGANIZATIONAL.has(item.origem);
@@ -83,18 +83,18 @@ function fitsInProfile(profile: readonly FonteDoAtendimento[], item: FonteDoAten
     ORIGINS_ORGANIZATIONAL.has(sourceLocal.origem) === organizational ? total + JSON.stringify(sourceLocal).length : total, 0);
   return used + size <= limit;
 }
-export function contextoDoAtendimentoIndisponivel(): ContextoDoAtendimento {
+export function unavailableCustomerServiceContext(): CustomerServiceContext {
   return { versao: 1, fingerprint: 'fontes_indisponiveis', perfil: [], decisoes: [], operacoes: [], continuidade: [],
     cobertura: (['perfil', 'decisoes', 'operacoes', 'continuidade'] as const).map(category => ({ categoria: category, estado: 'unavailable', encontrados: 0, selecionados: 0, omitidos: 0 })) };
 }
 
 
-export function normalizarFontesDoAtendimento(f: FontesDoAtendimento, tenantId: string): ContextoDoAtendimento {
-  if (!f.contato || f.contato.organization_id !== tenantId) return contextoDoAtendimentoIndisponivel();
-  const out = contextoDoAtendimentoIndisponivel();
+export function normalizeCustomerServiceSources(f: CustomerServiceSources, tenantId: string): CustomerServiceContext {
+  if (!f.contato || f.contato.organization_id !== tenantId) return unavailableCustomerServiceContext();
+  const out = unavailableCustomerServiceContext();
   out.estadoDoJob = f.job ? string(f.job.status) : 'unavailable';
   const policy = object(f.policy);
-  if (Object.hasOwn(policy, 'timezone')) out.fuso = fusoValido(string(policy.timezone)) ? string(policy.timezone) : FUSO_PADRAO;
+  if (Object.hasOwn(policy, 'timezone')) out.fuso = validTimeZone(string(policy.timezone)) ? string(policy.timezone) : DEFAULT_TIME_ZONE;
   out.auxiliaresRevalidados = f.auxiliares !== undefined;
   if (Object.hasOwn(policy, 'skills')) out.skillsVigentes = array(policy.skills).map(s => string(s.version));
   out.validacaoComercial = {
@@ -111,12 +111,12 @@ export function normalizarFontesDoAtendimento(f: FontesDoAtendimento, tenantId: 
   out.pedido = { estado: textLocal.length > 8000 ? 'excluded_by_limit' : string(message.id) ? 'present' : requiresMessage ? 'unavailable' : 'not_applicable',
     tipoTurno: typeTurn, gatilhoEm: string(f.job?.trigger_at ?? f.job?.created_at),
     mensagem: string(message.id) && textLocal.length <= 8000 ? { id: string(message.id), text: textLocal, at: string(message.at), origem: string(message.origem) } : null };
-  const found: Record<CategoriaDoContexto, number> = { perfil: 0, decisoes: 0, operacoes: 0, continuidade: 0 };
+  const found: Record<ContextCategory, number> = { perfil: 0, decisoes: 0, operacoes: 0, continuidade: 0 };
   const limits = { perfil: [LIMIT_ITEMS_PROFILE, LIMIT_PROFILE_INDIVIDUAL + LIMIT_PROFILE_ORGANIZATIONAL], decisoes: [8, 12000], operacoes: [8, 4000], continuidade: [8, 4000] } as const;
   const chars = { perfil: 0, decisoes: 0, operacoes: 0, continuidade: 0 };
-  const add = (categoryLocal: CategoriaDoContexto, r: Registro, origin: string, subject: string, state: FonteDoAtendimento['estado'], dataLocal: Registro): void => {
+  const add = (categoryLocal: ContextCategory, r: Registro, origin: string, subject: string, state: CustomerServiceSource['estado'], dataLocal: Registro): void => {
     found[categoryLocal]++;
-    const item: FonteDoAtendimento = { id: string(r.id), origem: origin, sujeito: subject, em: string(r.performed_at ?? r.created_at), revisao: createHash('sha256').update(JSON.stringify(dataLocal)).digest('hex'), estado: state, dados: dataLocal };
+    const item: CustomerServiceSource = { id: string(r.id), origem: origin, sujeito: subject, em: string(r.performed_at ?? r.created_at), revisao: createHash('sha256').update(JSON.stringify(dataLocal)).digest('hex'), estado: state, dados: dataLocal };
     const size = JSON.stringify(item).length;
     if (categoryLocal === 'perfil' ? !fitsInProfile(out.perfil, item) :
       out[categoryLocal].length >= limits[categoryLocal][0] || chars[categoryLocal] + size > limits[categoryLocal][1]) return;
@@ -183,7 +183,7 @@ export function normalizarFontesDoAtendimento(f: FontesDoAtendimento, tenantId: 
   for (const c of f.caso.filter(belongs)) add('continuidade', c, 'caso_humano', 'contato', 'recorded', { estado: c.status, pergunta_humana: c.human_ask, resposta_cliente: c.lead_update, significado: 'resposta_do_cliente_nao_verificacao' });
   if (f.job && belongs(f.job)) add('continuidade', f.job, 'gatilho_persistido', 'contato', 'verified', { tipo_turno: f.job.kind, modo: f.job.mode, proposito: f.job.purpose, motivo: f.job.reason, promessa_anterior: f.job.promise, prometido_em: f.job.promised_at, fluxo: f.job.flow_kind, significado: 'gatilho_nao_nova_promessa' });
   if (f.conversa && belongs(f.conversa)) add('continuidade', f.conversa, 'estado_atual', 'contato', 'verified', { atendimento: f.conversa.service_revision, em_comando_humano: f.conversa.force_human, significado: 'nao_autoriza_envio_durante_takeover' });
-  out.cobertura = (Object.keys(found) as CategoriaDoContexto[]).map(categoryLocal2 => ({ categoria: categoryLocal2,
+  out.cobertura = (Object.keys(found) as ContextCategory[]).map(categoryLocal2 => ({ categoria: categoryLocal2,
     estado: found[categoryLocal2] > out[categoryLocal2].length ? 'excluded_by_limit' : found[categoryLocal2] ? 'present' : 'not_found',
     encontrados: found[categoryLocal2], selecionados: out[categoryLocal2].length, omitidos: found[categoryLocal2] - out[categoryLocal2].length,
   }));
@@ -198,8 +198,8 @@ export function normalizarFontesDoAtendimento(f: FontesDoAtendimento, tenantId: 
 
 
 /** Um read agrupado, sem rede/LLM; não consulta contas, credenciais, tokens ou conteúdo de outra pessoa. */
-export async function carregarContextoDoAtendimento(db: Queryable, ids: { tenantId: string; leadId: string; conversationId: string; jobId?: string; knowledgeSourceIds?: readonly string[]; skillVersionIds?: readonly string[]; productCodes?: readonly string[] }): Promise<ContextoDoAtendimento> {
-  const { rows } = await db.query<FontesDoAtendimento>(`with escopo as (
+export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId: string; leadId: string; conversationId: string; jobId?: string; knowledgeSourceIds?: readonly string[]; skillVersionIds?: readonly string[]; productCodes?: readonly string[] }): Promise<CustomerServiceContext> {
+  const { rows } = await db.query<CustomerServiceSources>(`with escopo as (
     select c.id,c.contact_id,c.organization_id,c.service_revision,c.current_demanda_id,ct.force_human from conversations c
     join contacts ct on ct.id=c.contact_id and ct.organization_id=c.organization_id
     where c.organization_id=$1 and c.contact_id=$2 and c.id=$3 and not c.is_group and not ct.is_anonymized
@@ -258,15 +258,15 @@ export async function carregarContextoDoAtendimento(db: Queryable, ids: { tenant
       'sources',(select jsonb_agg(jsonb_build_object('id',id,'active',is_active,'version',active_kb_version_id,'content_hash',content_hash) order by id) from ai_knowledge_sources where organization_id=$1 and id=any($5::uuid[])),
       'skills',(select jsonb_agg(jsonb_build_object('name',name,'version',version_id) order by name) from skill_pointers where organization_id=$1 and version_id=any($6::uuid[]))) from organizations where id=$1) as policy
     from escopo`, [ids.tenantId, ids.leadId, ids.conversationId, ids.jobId ?? null, ids.knowledgeSourceIds ?? [], ids.skillVersionIds ?? [], ids.productCodes ?? []]);
-  if (!rows[0]) return contextoDoAtendimentoIndisponivel();
-  return normalizarFontesDoAtendimento(rows[0], ids.tenantId);
+  if (!rows[0]) return unavailableCustomerServiceContext();
+  return normalizeCustomerServiceSources(rows[0], ids.tenantId);
 }
 
-export { projetarContextoDoAtendimento } from '../guardrails/promise/projecao-atendimento';
+export { projectCustomerServiceContext } from '../guardrails/promise/projecao-atendimento';
 
 
-export function criarFontesConsultadasDoTurno(observedIn: string) {
-  const queried = new Map<string, FonteDoAtendimento>();
+export function createTurnSourceTracker(observedIn: string) {
+  const queried = new Map<string, CustomerServiceSource>();
   const registry = {
     registrar(originLocal: 'memoria_org' | 'skill_ativa' | 'referencia_skill' | 'nota_memoria', referencePrivate: string, textLocal2: string, versionSkill?: string): void {
       if (!textLocal2.trim()) return;
@@ -274,7 +274,7 @@ export function criarFontesConsultadasDoTurno(observedIn: string) {
         em: '', revisao: createHash('sha256').update(textLocal2).digest('hex'), estado: 'recorded', ...(versionSkill ? {versaoSkill: versionSkill} : {}),
         dados: { texto: textLocal2, observado_em: observedIn, autoridade: 'fonte_auxiliar_nao_aprovacao_individual_ou_recibo' } });
     },
-    aplicar(base: ContextoDoAtendimento): ContextoDoAtendimento {
+    aplicar(base: CustomerServiceContext): CustomerServiceContext {
       const profileLocal = [...base.perfil];let omitted = 0;let additional = 0;
       for (const item of queried.values()) {
 

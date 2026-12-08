@@ -1,5 +1,5 @@
 
-export const FRASES_DE_FALHA: Record<string, string> = {
+export const FAILURE_PHRASES: Record<string, string> = {
   channel_session_not_working:
     "The chosen number isn't connected right now. Reconnect it in Connections — the message will go out on its own when it's back.",
   waha_not_configured: "The WhatsApp connection hasn't been configured in this installation yet.",
@@ -20,7 +20,7 @@ export const FRASES_DE_FALHA: Record<string, string> = {
   "131047": "The 24-hour window has closed. Send an approved template or wait for the customer to write.",
 };
 
-export function fraseDaFalhaDeCanal(code: string | null | undefined): string | null {
+export function channelFailurePhrase(code: string | null | undefined): string | null {
   if (!code) return null;
-  return Object.hasOwn(FRASES_DE_FALHA, code) ? FRASES_DE_FALHA[code]! : null;
+  return Object.hasOwn(FAILURE_PHRASES, code) ? FAILURE_PHRASES[code]! : null;
 }

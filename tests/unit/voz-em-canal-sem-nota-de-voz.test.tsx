@@ -8,11 +8,11 @@ import {
   CHANNEL_CAPABILITIES,
   CHANNEL_PROVIDER_SOCIAL,
   CHANNEL_PROVIDER_TELEGRAM,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
   capabilitiesOf,
 } from "@/lib/channels/capabilities";
 import { getAdapter } from "@/lib/channels";
-import { formatoDaVozParaCanal } from "@/lib/ai/voz/formato";
+import { voiceFormatForChannel } from "@/lib/ai/voz/formato";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
@@ -54,19 +54,19 @@ describe("matrix — who delivers the AI voice note", () => {
   });
 
   it("WhatsApp channels keep talking — the repair doesn’t silence those who deliver", () => {
-    const whoSpeech = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
+    const whoSpeech = MESSAGE_PROVIDERS.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
     expect([...whoSpeech].sort()).toEqual(["datafy", "meta_cloud", "waha", "zernio"]);
   });
 });
 
 describe("synthesis format per channel", () => {
   it("channel `none` has no format: no synthesis is requested", () => {
-    expect(formatoDaVozParaCanal("none")).toBeNull();
+    expect(voiceFormatForChannel("none")).toBeNull();
   });
 
   it("the other two continue as before", () => {
-    expect(formatoDaVozParaCanal("server-convert")).toBe("mp3");
-    expect(formatoDaVozParaCanal("opus-only")).toBe("ogg_opus");
+    expect(voiceFormatForChannel("server-convert")).toBe("mp3");
+    expect(voiceFormatForChannel("opus-only")).toBe("ogg_opus");
   });
 });
 

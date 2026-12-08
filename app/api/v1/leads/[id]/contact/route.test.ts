@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createContactHandler } from "@/app/api/v1/contacts/_handler";
 import { fail } from "@/lib/api/wrappers";
-import { donoDaConversaDoCadastro } from "@/lib/contacts/conversa-do-criador";
+import { signupConversationOwner } from "@/lib/contacts/conversa-do-criador";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/lib/legal/perfil-do-pais", async () => {
   const actual = await vi.importActual<typeof import("@/lib/legal/perfil-do-pais")>(
     "@/lib/legal/perfil-do-pais",
   );
-  return { ...actual, perfilDaOrganizacao: vi.fn(async () => actual.perfilDoPais("BR")) };
+  return { ...actual, organizationProfile: vi.fn(async () => actual.countryProfile("BR")) };
 });
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: vi.fn() }));
 const id = "44444444-4444-4444-8444-444444444444";
@@ -88,7 +88,7 @@ describe("creating a contact on a deal — conversation owner in own mode", () =
       ctx,
     );
     expect(res.status).toBe(201);
-    expect(donoDaConversaDoCadastro(passedActor(), "own")).toBe("user-a");
+    expect(signupConversationOwner(passedActor(), "own")).toBe("user-a");
   });
     it("control: a manager still has no owner, as on the regular path", async () => {
     vi.mocked(requireRole).mockResolvedValue({
@@ -99,6 +99,6 @@ describe("creating a contact on a deal — conversation owner in own mode", () =
     const res = await POST(req({ name: "Person", phone_number: "+5511999998888" }), ctx);
     expect(res.status).toBe(201);
     expect(passedActor()).toEqual({ type: "user", id: "user-g", role: "manager" });
-    expect(donoDaConversaDoCadastro(passedActor(), "own")).toBeNull();
+    expect(signupConversationOwner(passedActor(), "own")).toBeNull();
   });
 });

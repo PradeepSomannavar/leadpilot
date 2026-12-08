@@ -1,10 +1,10 @@
 import pg from "pg";
 
-import type { Contexto } from "../semear-demonstracao";
-import { exigirBancoLocal } from "../seguranca";
+import type { Context } from "../semear-demonstracao";
+import { requireLocalDatabase } from "../seguranca";
 
-export async function semear(c: Contexto) {
-  const url = exigirBancoLocal(process.env.SUPABASE_DB_URL);
+export async function seed(c: Context) {
+  const url = requireLocalDatabase(process.env.SUPABASE_DB_URL);
   const cli = new pg.Client({ connectionString: url });
   await cli.connect();
   try {

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-export async function trocarIdiomaPelaTela(page: Page, code: "pt-BR" | "es"): Promise<void> {
+export async function changeLanguageViaUi(page: Page, code: "pt-BR" | "es"): Promise<void> {
   const short = code === "es" ? "ES" : "PT";
   const button = page.getByTestId("seletor-de-idioma");
   if ((await button.innerText()).trim() === short) return;

@@ -2,7 +2,7 @@
 import type { LlmResolveOverride } from "../edge/llm/credentials";
 
 
-export interface AgenteParaAux {
+export interface AgentForAuxiliaryModel {
   model?: string | undefined;
   provider: string;
   credentialId: string | null;
@@ -15,7 +15,7 @@ export interface AuxModelArgs {
 
 export function auxModelArgs(
   configuredModel: string | undefined,
-  agent: AgenteParaAux | null,
+  agent: AgentForAuxiliaryModel | null,
 ): AuxModelArgs {
   if (configuredModel !== undefined) return { model: configuredModel };
   const agentModel = agent?.model;

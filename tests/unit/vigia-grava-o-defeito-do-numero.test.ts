@@ -19,7 +19,7 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 const sincronizou = vi.fn();
 vi.mock("@/lib/channels/health", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  sincronizarSaudeDaConexao: (...args: unknown[]) => {
+  synchronizeConnectionHealth: (...args: unknown[]) => {
     sincronizou(...args);
     return Promise.resolve("avisado");
   },

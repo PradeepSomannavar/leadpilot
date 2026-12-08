@@ -5,7 +5,7 @@ import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/
  * As colunas cifradas no formato que o PostgREST devolve/lê (`\xHEX` para
  * `bytea`). Mesma divisão de `colunasCifradas`, em `lib/ai/credenciais/guardar.ts`.
  */
-export interface SegredoCifrado {
+export interface EncryptedSecret {
   mcp_externo_chave_encrypted: string;
   mcp_externo_chave_iv: string;
   mcp_externo_chave_tag: string;
@@ -13,10 +13,10 @@ export interface SegredoCifrado {
 }
 
 
-export type ColunasDoSegredo = Partial<SegredoCifrado> | null | undefined;
+export type SecretColumns = Partial<EncryptedSecret> | null | undefined;
 
 /** Plaintext → colunas cifradas. A chave nunca é gravada em claro. */
-export function cifrarChaveMcpExterno(key: string): SegredoCifrado {
+export function encryptExternalMcpKey(key: string): EncryptedSecret {
   const encrypted = encryptKey(key);
   return {
     mcp_externo_chave_encrypted: bufToBytea(encrypted.ciphertext),
@@ -30,7 +30,7 @@ export function cifrarChaveMcpExterno(key: string): SegredoCifrado {
  * Colunas → plaintext, ou `null` quando não há chave gravada / a cifra não
  * abre (chave de instalação trocada, coluna corrompida).
  */
-export function abrirChaveMcpExterno(columns: ColunasDoSegredo): string | null {
+export function decryptExternalMcpKey(columns: SecretColumns): string | null {
   const { mcp_externo_chave_encrypted: mcp_external_key_encrypted, mcp_externo_chave_iv: mcp_external_key_iv, mcp_externo_chave_tag: mcp_external_key_tag } =
     columns ?? {};
   if (
@@ -52,7 +52,7 @@ export function abrirChaveMcpExterno(columns: ColunasDoSegredo): string | null {
 }
 
 
-export const SEGREDO_APAGADO = {
+export const DELETED_SECRET = {
   mcp_externo_chave_encrypted: null,
   mcp_externo_chave_iv: null,
   mcp_externo_chave_tag: null,

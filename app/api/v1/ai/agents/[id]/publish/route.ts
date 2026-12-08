@@ -3,20 +3,20 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishSchema, PUBLISH_ERROR_CODES } from "@/lib/ai/agents/validation";
-import { toolIdAceito } from "@/lib/mcp/servidor-externo/ids";
+import { isToolIdAccepted } from "@/lib/mcp/servidor-externo/ids";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const VALID_TOOL_IDS_RUNTIME = new Set<string>(VALID_TOOL_IDS as readonly string[]);
 
 /** Compiled catalog + selected remote tool (item 6) — see `toolIdAceito`. */
-const isToolIdValid = (toolId: string) => toolIdAceito(toolId, VALID_TOOL_IDS_RUNTIME);
+const isToolIdValid = (toolId: string) => isToolIdAccepted(toolId, VALID_TOOL_IDS_RUNTIME);
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +42,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents_publish", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents_publish", requestId);
   if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 

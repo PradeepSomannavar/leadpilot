@@ -426,7 +426,7 @@ function spotsWithCastUnknown(symbol: string): string[] {
 
 describe("type extractor: union in field", () => {
   it("enlarges when every member enlarges to the same primitive", () => {
-    expect(typeTs("ProvedorComChave | ServiceProvider")).toEqual({ ts: "string", nulo: false });
+    expect(typeTs("ProviderWithKey | ServiceProvider")).toEqual({ ts: "string", nulo: false });
   });
 
   it("RELEASE when members extend to different primitives", () => {

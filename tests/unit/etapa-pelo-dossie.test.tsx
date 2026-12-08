@@ -22,7 +22,7 @@ vi.mock("@hello-pangea/dnd", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: (key: string) => key === "pipeline.move_card" && role.podeMover,
-  useMoedaDaOrgAtiva: () => null,
+  useActiveOrgCurrency: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () => ({ data: [] }) }));
 vi.mock("@/hooks/kanban/useAssignableAgents", () => ({ useAssignableAgents: () => ({ data: [] }) }));
@@ -43,7 +43,7 @@ vi.mock("@/components/kanban/LeadDossier", () => ({
   ),
 }));
 
-import { EtapaNoDossie } from "@/components/kanban/EtapaNoDossie";
+import { DossierStage } from "@/components/kanban/EtapaNoDossie";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 
 
@@ -58,9 +58,9 @@ const stagesSelector = [
   { id: "s-perdeu", name: "Perdemos" },
 ];
 
-function buildSelector(extra: Partial<Parameters<typeof EtapaNoDossie>[0]> = {}) {
+function buildSelector(extra: Partial<Parameters<typeof DossierStage>[0]> = {}) {
   const onChange = vi.fn();
-  render(<EtapaNoDossie etapaAtual="s-novo" etapas={stagesSelector} podeMover onMudar={onChange} {...extra} />);
+  render(<DossierStage etapaAtual="s-novo" etapas={stagesSelector} podeMover onMudar={onChange} {...extra} />);
   return onChange;
 }
 
@@ -265,7 +265,7 @@ describe("the real dossier mounts the selector with this thread", () => {
   const dossier = readFileSync("components/kanban/LeadDossier.tsx", "utf8");
 
   it("passes onChangeStep to the selector, with permission to move card", () => {
-    expect(dossier).toMatch(/<EtapaNoDossie[\s\S]*?onMudar=\{onMudarEtapa\}/);
+    expect(dossier).toMatch(/<DossierStage[\s\S]*?onMudar=\{onMudarEtapa\}/);
     expect(dossier).toMatch(/usePermission\("pipeline\.move_card"\)/);
   });
 });

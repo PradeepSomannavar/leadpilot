@@ -4,19 +4,19 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { runFollowupTick, type AdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
-import { descreveEvento, resumoDoNo } from "@/lib/followup/eventos-legiveis";
+import { describeEvent, nodeSummary } from "@/lib/followup/eventos-legiveis";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-handlers";
 import { applyReactivityEvent, type ReactivityAdminClient } from "@/lib/followup/reactivity";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
 
 import {
-  inscricoesDeDemonstracao,
-  PONTEIRO_DE_DEMONSTRACAO,
-  type InscricaoDeDemonstracao,
-  type PassoDeDemonstracao,
+  demoEnrollments,
+  DEMO_POINTER,
+  type DemoEnrollment,
+  type DemoStep,
 } from "../../scripts/lib/followups-de-demonstracao";
-import { GRAFO_DE_DEMONSTRACAO } from "../../scripts/lib/grafo-de-demonstracao";
+import { DEMO_GRAPH } from "../../scripts/lib/grafo-de-demonstracao";
 
 const ROOT = process.cwd();
 const ORG = "87500000-0000-4000-8000-0000000000f1";
@@ -26,8 +26,8 @@ const CONVERSATION = "87500000-0000-4000-8000-0000000000f4";
 const EVENT_OF_SERVICE = "87500000-0000-4000-8000-0000000000f5";
 const NOW = Date.parse("2026-09-15T12:00:00.000Z");
 
-const GRAPH = flowGraphSchema.parse(GRAFO_DE_DEMONSTRACAO);
-const ENROLLMENTS = inscricoesDeDemonstracao(NOW, EVENT_OF_SERVICE);
+const GRAPH = flowGraphSchema.parse(DEMO_GRAPH);
+const ENROLLMENTS = demoEnrollments(NOW, EVENT_OF_SERVICE);
 
 function idOfRegistration(i: number): string {
   return `87500000-0000-4000-8000-00000000010${i}`;
@@ -76,10 +76,10 @@ describe("demo track vocabulary", () => {
   });
 
   it("the screen knows how to say each step — none fall into the 'Step registered by the motor'", () => {
-    const inValue = Object.fromEntries(GRAPH.nodes.map((n) => [n.id, resumoDoNo(n)]));
+    const inValue = Object.fromEntries(GRAPH.nodes.map((n) => [n.id, nodeSummary(n)]));
     for (const [i, registration] of ENROLLMENTS.entries()) {
       for (const [j, step] of registration.passos(idOfRegistration(i)).entries()) {
-        const readable = descreveEvento({ id: `p${j}`, ...step }, inValue, "pt-BR");
+        const readable = describeEvent({ id: `p${j}`, ...step }, inValue, "pt-BR");
         expect(readable.detalhe ?? "", `"${registration.contato.nome}", passo ${step.event_type}`).not.toMatch(/^código:/);
         expect(readable.onde, `"${registration.contato.nome}": o passo aponta para um nó fora do grafo`).not.toMatch(
           /não existe mais/,
@@ -181,7 +181,7 @@ class DatabaseInMemory implements TurnBridgeAdminClient, ReactivityAdminClient {
     Object.assign(this.inscricao, patch);
   }
   async loadFlowPointerName() {
-    return PONTEIRO_DE_DEMONSTRACAO.name;
+    return DEMO_POINTER.name;
   }
   async insertDeadInboxItem(item: { body: string }): Promise<void> {
     throw new Error(`a demonstração morreu: ${item.body}`);
@@ -205,8 +205,8 @@ class DatabaseInMemory implements TurnBridgeAdminClient, ReactivityAdminClient {
         current_node_id: e.current_node_id,
         steps_taken: e.steps_taken,
         pointer_id: e.pointer_id,
-        handoff_policy: PONTEIRO_DE_DEMONSTRACAO.handoff_policy,
-        trigger_config: PONTEIRO_DE_DEMONSTRACAO.trigger_config,
+        handoff_policy: DEMO_POINTER.handoff_policy,
+        trigger_config: DEMO_POINTER.trigger_config,
       },
     ];
   }
@@ -216,7 +216,7 @@ class DatabaseInMemory implements TurnBridgeAdminClient, ReactivityAdminClient {
 }
 
 
-function registrationNewlyCreated(i: number, registration: InscricaoDeDemonstracao): EnrollmentRow {
+function registrationNewlyCreated(i: number, registration: DemoEnrollment): EnrollmentRow {
   const start = registration.estado.started_at;
   return {
     id: idOfRegistration(i),
@@ -242,7 +242,7 @@ function registrationNewlyCreated(i: number, registration: InscricaoDeDemonstrac
 }
 
 
-async function reencenar(database: DatabaseInMemory, step: PassoDeDemonstracao): Promise<void> {
+async function reencenar(database: DatabaseInMemory, step: DemoStep): Promise<void> {
   database.relogio = Date.parse(step.created_at);
   const clock = () => new Date(database.relogio);
   const db: AdminClient = database;

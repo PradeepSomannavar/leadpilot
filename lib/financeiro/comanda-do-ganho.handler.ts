@@ -1,23 +1,23 @@
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { audit } from "@/lib/audit";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { comandaDoGanho, ORIGEM_DA_COMANDA_DO_GANHO } from "./comanda-do-ganho";
+import { wonDealOrderTicket, WON_DEAL_ORDER_TICKET_ORIGIN } from "./comanda-do-ganho";
 
 
-export const COMANDA_DO_GANHO_KEY = "financeiro.comanda-do-ganho.v1";
+export const WON_DEAL_ORDER_TICKET_KEY = "financeiro.comanda-do-ganho.v1";
 
 
-export const CHAVE_DA_COMANDA_NO_GANHO = "comanda_no_ganho";
+export const WON_DEAL_ORDER_TICKET_BINDING_KEY = "comanda_no_ganho";
 
 
 export const MOEDA_PADRAO_DO_LEAD = "BRL";
 
 const result = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
-  consumer_key: COMANDA_DO_GANHO_KEY,
+  consumer_key: WON_DEAL_ORDER_TICKET_KEY,
   status,
   detail,
 });
@@ -68,11 +68,11 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   const enabled =
     settings !== null &&
     typeof settings === "object" &&
-    (settings as Record<string, unknown>)[CHAVE_DA_COMANDA_NO_GANHO] === true;
+    (settings as Record<string, unknown>)[WON_DEAL_ORDER_TICKET_BINDING_KEY] === true;
   if (!enabled) return result("skipped", "comanda_no_ganho_desligada");
 
 
-  if (!(await moduloLigado(admin, "financeiro"))) {
+  if (!(await isModuleEnabled(admin, "financeiro"))) {
     return result("skipped", "modulo_financeiro_nao_instalado");
   }
 
@@ -90,13 +90,13 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     ? currencyOfDeal
     : null;
   if (currencyDeclared) {
-    const currencyFromOrg = await moedaDaOrganizacao(admin, row.organization_id);
+    const currencyFromOrg = await organizationCurrency(admin, row.organization_id);
     if (currencyDeclared !== currencyFromOrg) {
       return result("skipped", `moeda_divergente:${currencyDeclared}!=${currencyFromOrg}`);
     }
   }
 
-  const outcome = await comandaDoGanho(admin, {
+  const outcome = await wonDealOrderTicket(admin, {
     organizationId: row.organization_id,
     leadId,
     contactId: text(dealLocal.contact_id),
@@ -118,7 +118,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
         resourceType: "sale",
         resourceId: outcome.comandaId,
         metadata: {
-          origem: ORIGEM_DA_COMANDA_DO_GANHO,
+          origem: WON_DEAL_ORDER_TICKET_ORIGIN,
           number: outcome.numero,
           lead_id: leadId,
           value_cents: outcome.valorCents,
@@ -135,8 +135,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 }
 
 /** O consumidor de `lead.won`. */
-export const comandaDoGanhoHandler: EventHandler = {
-  key: COMANDA_DO_GANHO_KEY,
+export const wonDealOrderTicketHandler: EventHandler = {
+  key: WON_DEAL_ORDER_TICKET_KEY,
   naOrgParada: "roda",
   events: ["lead.won"],
   handle,

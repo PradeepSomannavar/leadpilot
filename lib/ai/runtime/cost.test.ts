@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   computeCostCents,
-  normalizarModeloId,
+  normalizeModelId,
   _resetRuntimeCostCacheForTests,
 } from "@/lib/ai/runtime/cost";
 
@@ -54,29 +54,29 @@ beforeEach(() => {
 
 describe("normalizarModeloId — ids arrive in forms unknown to the table", () => {
   it("canonical bare id passes unchanged", () => {
-    expect(normalizarModeloId("claude-sonnet-5")).toEqual(["claude-sonnet-5"]);
+    expect(normalizeModelId("claude-sonnet-5")).toEqual(["claude-sonnet-5"]);
   });
 
   it("a version dot becomes a hyphen, matching catalog spelling", () => {
-    expect(normalizarModeloId("anthropic/claude-haiku-4.5")).toContain(
+    expect(normalizeModelId("anthropic/claude-haiku-4.5")).toContain(
       "anthropic/claude-haiku-4-5",
     );
-    expect(normalizarModeloId("claude-haiku-4.5")).toContain("claude-haiku-4-5");
+    expect(normalizeModelId("claude-haiku-4.5")).toContain("claude-haiku-4-5");
   });
 
   it("router variant suffix is trimmed", () => {
-    expect(normalizarModeloId("anthropic/claude-haiku-4.5:beta:free")).toContain(
+    expect(normalizeModelId("anthropic/claude-haiku-4.5:beta:free")).toContain(
       "anthropic/claude-haiku-4-5",
     );
 
-    const c = normalizarModeloId("anthropic/claude-haiku-4.5:beta:free");
+    const c = normalizeModelId("anthropic/claude-haiku-4.5:beta:free");
     expect(c.slice(1).some((x) => x.includes(":"))).toBe(false);
   });
 
   it("candidates go from most specific to general: exact wins", () => {
 
 
-    const c = normalizarModeloId("anthropic/claude-haiku-4.5:free");
+    const c = normalizeModelId("anthropic/claude-haiku-4.5:free");
     expect(c[0]).toBe("anthropic/claude-haiku-4.5:free");
     expect(c[1]).toBe("anthropic/claude-haiku-4.5");
     expect(c).toContain("claude-haiku-4-5");

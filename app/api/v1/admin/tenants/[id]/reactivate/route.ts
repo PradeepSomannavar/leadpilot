@@ -5,13 +5,13 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { type TipoDeSuspensao } from "@/lib/organizacao/operante";
+import { type SuspensionType } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 
@@ -23,8 +23,8 @@ const bodySchema = z.object({
 });
 const resultSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
 const RETRY_MESSAGE = "Another operation is in progress for this company. Try again in a moment.";
-const REQUIRED_KIND: TipoDeSuspensao = "administrativa";
-const BILLING_KIND: TipoDeSuspensao = "cobranca";
+const REQUIRED_KIND: SuspensionType = "administrativa";
+const BILLING_KIND: SuspensionType = "cobranca";
 
 export async function POST(
   req: NextRequest,
@@ -38,9 +38,9 @@ export async function POST(
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let body: z.infer<typeof bodySchema>;
@@ -101,7 +101,7 @@ export async function POST(
 
   // #3696: mirrors `suspend` — each member's cached `org_status` becomes
   // current now rather than in 30 seconds.
-  invalidarOrg(tenantId);
+  invalidateOrganization(tenantId);
 
   return ok(result.data, { requestId });
 }

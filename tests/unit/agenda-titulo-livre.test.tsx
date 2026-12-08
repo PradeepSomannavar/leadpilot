@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AgendaClient } from "@/app/app/agenda/_client";
+import { CalendarClient } from "@/app/app/agenda/_client";
 
 
 
@@ -52,14 +52,14 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
-  return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
+  return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
 const corposOfPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 const corposOfPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
-  useMarcarAgendamento: () => ({
+  useBookAppointment: () => ({
     mutateAsync: async (newValue: Record<string, unknown>) => {
       corposOfPost.push(newValue);
       return { data: { id: "novo-1" } };
@@ -69,20 +69,20 @@ vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
-  useRemarcarAgendamento: () => ({
+  useRescheduleAppointment: () => ({
     mutateAsync: async (entry: Record<string, unknown>) => {
       corposOfPatch.push(entry);
       return { data: { id: String(entry.id) } };
     },
     isPending: false,
   }),
-  useCancelarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRegistrarDesfecho: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: () => ({
+  useAvailableSlots: () => ({
     data: {
       slots: [{ inicio: "2026-09-16T13:00:00.000Z" }, { inicio: "2026-09-16T14:00:00.000Z" }],
       fuso_da_regra: "America/Sao_Paulo",
@@ -94,15 +94,15 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
-  useAgendamentos: () => ({ data: undefined, isError: false, isLoading: false }),
+  useAppointments: () => ({ data: undefined, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
-  usePessoasDaAgenda: () => ({ data: [], isError: false, isLoading: false }),
+  useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
-  useVinculoDaMarcacao: () => ({
+  useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),
     reiniciar: vi.fn(),
@@ -126,7 +126,7 @@ function build(appointments: Array<Record<string, unknown>> = []) {
   });
   return render(
     <QueryClientProvider client={customer}>
-      <AgendaClient
+      <CalendarClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
         hojeNaOrganizacao="2026-09-16"

@@ -6,7 +6,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { logger } from "@/lib/logger";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
+import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export async function GET(req: Request): Promise<Response> {
     .eq("organization_id", activeOrg.orgId);
   // A personal call disappears from the history and only comes back when unmarked (spec 21,
   // step 14) — the same id primitive as the inbox list.
-  const pessoais = await idsDeContatosPessoais(supabase, activeOrg.orgId);
+  const pessoais = await personalContactIds(supabase, activeOrg.orgId);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }

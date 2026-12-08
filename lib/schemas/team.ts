@@ -1,6 +1,6 @@
 /** EPIC-09 Team & Permissions — Zod schemas for invite, accept, role change, and api token. */
 import { z } from "zod";
-import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
+import { interfaceSettingsSchema, interfaceHasDestination } from "@/lib/navigation/interface";
 
 export const ROLES = ["viewer", "agent", "manager", "admin"] as const;
 export type Role = (typeof ROLES)[number];
@@ -14,7 +14,7 @@ export const inviteMemberSchema = z.object({
           role: z.enum(ROLES),
           interface_settings: interfaceSettingsSchema.optional(),
         })
-        .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
+        .refine((v) => !v.interface_settings || interfaceHasDestination(v.interface_settings, v.role), {
           message: "Select at least one area allowed for the role.",
           path: ["interface_settings"],
         }),
@@ -32,7 +32,7 @@ export const createTeamUserSchema = z
     interface_settings: interfaceSettingsSchema.optional(),
   })
   .strict()
-  .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
+  .refine((v) => !v.interface_settings || interfaceHasDestination(v.interface_settings, v.role), {
     path: ["interface_settings"],
     message: "Select at least one area allowed for the role.",
   });

@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 
-import { criarPorta } from "@/lib/db";
-import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
-import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
-import { conferirDemanda } from "@/lib/tarefas/demanda";
-import { aplicarPlanoDeTarefas } from "@/lib/tarefas/plano";
-import { conferirResponsavel } from "@/lib/tarefas/responsavel";
+import { createPort } from "@/lib/db";
+import { recordTaskActivity } from "@/lib/tarefas/atividade";
+import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
+import { checkRequest } from "@/lib/tarefas/demanda";
+import { applyTaskPlan } from "@/lib/tarefas/plano";
+import { checkAssignee } from "@/lib/tarefas/responsavel";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushAoUsuario: vi.fn(async () => undefined),
+  sendPushToUser: vi.fn(async () => undefined),
 }));
 
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
@@ -21,7 +21,7 @@ const pool = new Pool({
 });
 
 
-const db = criarPorta(pool);
+const db = createPort(pool);
 
 afterAll(async () => {
   await pool.end();
@@ -234,7 +234,7 @@ async function activitiesOf(leadId: string, type?: string) {
 
 describe("createInternalTask saves the task and the feedback loop", () => {
   it("⭐ INSERT in crm_tasks + line in crm_lead_activities (actor system, same business)", async () => {
-    const result = await criarTarefaInterna(db, {
+    const result = await createInternalTask(db, {
       organizationId: ORG,
       titulo: "Call {{contact.name}} about {{lead.title}}",
       venceEmDias: 1,
@@ -278,7 +278,7 @@ describe("createInternalTask saves the task and the feedback loop", () => {
   it("loose task (no business) only records in crm_tasks — lead_id is not null in the timeline", async () => {
     const before = (await activitiesOf(LEAD, "task_created")).length;
 
-    const result = await criarTarefaInterna(db, {
+    const result = await createInternalTask(db, {
       organizationId: ORG,
       titulo: "Revisar os textos do agente",
       venceEmDias: 2,
@@ -298,7 +298,7 @@ describe("createInternalTask saves the task and the feedback loop", () => {
   });
 
   it("without business and without contact the bank is not touched: refuses `sem_alvo`", async () => {
-    const result = await criarTarefaInterna(db, {
+    const result = await createInternalTask(db, {
       organizationId: ORG,
       titulo: "Sem alvo",
       venceEmDias: 0,
@@ -314,7 +314,7 @@ describe("createInternalTask saves the task and the feedback loop", () => {
 
 describe("applyPlanoDeTasks — order, deadline and idempotence over SQL", () => {
   it("⭐ creates the 3 tasks in the declared order, with a relative deadline and the application brand", async () => {
-    const result = await aplicarPlanoDeTarefas(db, {
+    const result = await applyTaskPlan(db, {
       organizationId: ORG,
       leadId: LEAD,
       planoId: PLAN_3_STEPS.id,
@@ -358,7 +358,7 @@ describe("applyPlanoDeTasks — order, deadline and idempotence over SQL", () =>
   it("⭐ reapplying the same plan in the same business does not duplicate", async () => {
     const before = (await tasksOf(ORG)).length;
 
-    const result = await aplicarPlanoDeTarefas(db, {
+    const result = await applyTaskPlan(db, {
       organizationId: ORG,
       leadId: LEAD,
       planoId: PLAN_3_STEPS.id,
@@ -374,7 +374,7 @@ describe("applyPlanoDeTasks — order, deadline and idempotence over SQL", () =>
   it("unknown plan is refusal to configure and does not write anything", async () => {
     const before = (await tasksOf(ORG)).length;
 
-    const result = await aplicarPlanoDeTarefas(db, {
+    const result = await applyTaskPlan(db, {
       organizationId: ORG,
       leadId: LEAD,
       planoId: "nao-existe",
@@ -396,8 +396,8 @@ describe("applyPlanoDeTasks — order, deadline and idempotence over SQL", () =>
       agora: NOW,
     };
 
-    expect(await aplicarPlanoDeTarefas(db, order)).toEqual({ ok: false, codigo: "sem_dono" });
-    expect(await aplicarPlanoDeTarefas(db, order)).toEqual({ ok: false, codigo: "sem_dono" });
+    expect(await applyTaskPlan(db, order)).toEqual({ ok: false, codigo: "sem_dono" });
+    expect(await applyTaskPlan(db, order)).toEqual({ ok: false, codigo: "sem_dono" });
 
 
 
@@ -415,43 +415,43 @@ describe("applyPlanoDeTasks — order, deadline and idempotence over SQL", () =>
       agora: NOW,
     };
 
-    expect(await aplicarPlanoDeTarefas(db, order)).toEqual({ ok: false, codigo: "titulo_vazio" });
+    expect(await applyTaskPlan(db, order)).toEqual({ ok: false, codigo: "titulo_vazio" });
     expect((await tasksOf(ORG)).length).toBe(before);
   });
 });
 
 describe("checkDemand — the ruler of the link with service", () => {
   it("the organization's open demand is accepted; closed is rejected with its own code", async () => {
-    expect(await conferirDemanda(db, ORG, REQUEST_OPEN)).toBe("aceita");
-    expect(await conferirDemanda(db, ORG, REQUEST_CLOSED)).toBe("encerrada");
+    expect(await checkRequest(db, ORG, REQUEST_OPEN)).toBe("aceita");
+    expect(await checkRequest(db, ORG, REQUEST_CLOSED)).toBe("encerrada");
   });
 
   it("⭐ demand from ANOTHER organization is `fora_da_organizacao` — the filter is SQL, not RLS", async () => {
-    expect(await conferirDemanda(db, ORG, REQUEST_B)).toBe("fora_da_organizacao");
-    expect(await conferirDemanda(db, ORG_B, REQUEST_OPEN)).toBe("fora_da_organizacao");
+    expect(await checkRequest(db, ORG, REQUEST_B)).toBe("fora_da_organizacao");
+    expect(await checkRequest(db, ORG_B, REQUEST_OPEN)).toBe("fora_da_organizacao");
   });
 
   it("bank error becomes `falha_na_consulta`, never accept (id not in uuid format)", async () => {
-    expect(await conferirDemanda(db, ORG, "nao-e-um-uuid")).toBe("falha_na_consulta");
+    expect(await checkRequest(db, ORG, "nao-e-um-uuid")).toBe("falha_na_consulta");
   });
 });
 
 describe("checkResponsavel — the team's ruler, about SQL", () => {
   it("active member is accepted", async () => {
-    expect(await conferirResponsavel(db, ORG, OWNER)).toBe("aceito");
+    expect(await checkAssignee(db, ORG, OWNER)).toBe("aceito");
   });
 
   it("viewer, revoked and people from another organization are rejected", async () => {
-    expect(await conferirResponsavel(db, ORG, VIEWER)).toBe("fora_da_equipe");
-    expect(await conferirResponsavel(db, ORG, REPEALED)).toBe("fora_da_equipe");
-    expect(await conferirResponsavel(db, ORG, USER_B)).toBe("fora_da_equipe");
-    expect(await conferirResponsavel(db, ORG_B, OWNER)).toBe("fora_da_equipe");
+    expect(await checkAssignee(db, ORG, VIEWER)).toBe("fora_da_equipe");
+    expect(await checkAssignee(db, ORG, REPEALED)).toBe("fora_da_equipe");
+    expect(await checkAssignee(db, ORG, USER_B)).toBe("fora_da_equipe");
+    expect(await checkAssignee(db, ORG_B, OWNER)).toBe("fora_da_equipe");
   });
 });
 
 describe("isolation between organizations with the new query", () => {
   it("⭐ organization A does not READ B’s task (nor that of B’s own business)", async () => {
-    const createdInB = await criarTarefaInterna(db, {
+    const createdInB = await createInternalTask(db, {
       organizationId: ORG_B,
       titulo: "Tarefa da B",
       venceEmDias: 0,
@@ -481,7 +481,7 @@ describe("isolation between organizations with the new query", () => {
     const beforeB = (await tasksOf(ORG_B)).length;
     const beforeLocal = (await tasksOf(ORG)).length;
 
-    const result = await criarTarefaInterna(db, {
+    const result = await createInternalTask(db, {
       organizationId: ORG,
       titulo: "Tarefa que não pode existir",
       venceEmDias: 0,
@@ -500,7 +500,7 @@ describe("isolation between organizations with the new query", () => {
   it("⭐ plan with the SAME ID configured in both does not apply to the other's business", async () => {
     const beforeB = (await tasksOf(ORG_B)).length;
 
-    const result = await aplicarPlanoDeTarefas(db, {
+    const result = await applyTaskPlan(db, {
       organizationId: ORG,
       leadId: LEAD_B,
       planoId: PLAN_3_STEPS.id,
@@ -519,7 +519,7 @@ describe("isolation between organizations with the new query", () => {
     );
     expect(leadOfB).toBeNull();
 
-    const ok = await registraAtividadeDaTarefa(db, {
+    const ok = await recordTaskActivity(db, {
       organizationId: ORG,
       tarefa: {
         id: "e3715000-0000-4000-8000-0000000009ff",

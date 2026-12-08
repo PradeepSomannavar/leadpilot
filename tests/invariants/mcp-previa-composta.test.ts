@@ -6,18 +6,18 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.hoisted(() => { process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY="; });
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 import { GOV_AGENT_A, seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
-import { abrirMcpDaPrevia } from "../support/mcp-previa-http";
+import { startPreviewMcp } from "../support/mcp-previa-http";
 import * as carga from "@/lib/mcp/servidor-externo/carregar";
 import * as ponte from "@/lib/ai/runtime/tools";
 import * as politica from "@/lib/agent-engine/agent/preview";
-import { ehLeituraRemota } from "@/lib/mcp/servidor-externo/leitura-remota";
-import { cifrarChaveMcpExterno } from "@/lib/mcp/servidor-externo/segredo";
-import { cifrar } from "@/lib/mcp/servidor-externo/cifra";
+import { isRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
+import { encryptExternalMcpKey } from "@/lib/mcp/servidor-externo/segredo";
+import { encrypt } from "@/lib/mcp/servidor-externo/cifra";
 import * as cargaDoAgente from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
 import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { runAgentPreview, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
 import { generateReplyDraft } from "@/lib/agent-engine/agent/reply-drafts";
@@ -35,7 +35,7 @@ const pool = new pg.Pool(limits);
 const poolOfAdapter = new pg.Pool({ ...limits, max: 1, types: {
   getTypeParser: (oid, formato) => oid === 17 ? (value: string) => value : pg.types.getTypeParser(oid, formato),
 } });
-const base = pgComoSupabase(poolOfAdapter);
+const base = pgAsSupabase(poolOfAdapter);
 const admin = { ...base, from(table: string) {
   const builder = base.from(table);
   if (table !== "api_tokens") return builder;
@@ -50,7 +50,7 @@ const admin = { ...base, from(table: string) {
 
 const NAME = "consulta_sintetica";
 const orgs: string[] = [];
-let provider: Awaited<ReturnType<typeof abrirMcpDaPrevia>> | undefined;
+let provider: Awaited<ReturnType<typeof startPreviewMcp>> | undefined;
 let copying = false;
 let contactMounted: string | undefined;
 let nameOfCase = NAME;
@@ -59,8 +59,8 @@ let received: Parameters<typeof politica.applyPreviewPolicy>[0] = {};
 let lastPreview: politica.TurnPreview | undefined;
 const pickReal = ponte.pickToolsFromMcp;
 const policyReal = politica.applyPreviewPolicy;
-const loadReal = carga.carregarServidorMcpExternoDoTurno;
-const loadOfAgentReal = cargaDoAgente.carregarServidoresDoAgenteNoTurno;
+const loadReal = carga.loadTurnExternalMcpServer;
+const loadOfAgentReal = cargaDoAgente.loadAgentServersForTurn;
 
 beforeAll(async () => {
   seedGov();
@@ -71,12 +71,12 @@ beforeAll(async () => {
     insert into playbook_pointers(organization_id,layer,version_id) select null,'platform',id from v`);
 
 
-  vi.spyOn(carga, "carregarServidorMcpExternoDoTurno").mockImplementation(async (db, org, ids, options) => {
+    vi.spyOn(carga, "loadTurnExternalMcpServer").mockImplementation(async (db, org, ids, options) => {
     const built = await loadReal(db, org, ids, { ...options, fetch: provider!.fetch });
     return built ? { ...built, fetch: provider!.fetch,
       ...(contactMounted ? { contato: contactMounted } : {}) } : null;
   });
-  vi.spyOn(cargaDoAgente, "carregarServidoresDoAgenteNoTurno").mockImplementation(
+    vi.spyOn(cargaDoAgente, "loadAgentServersForTurn").mockImplementation(
     async (db, org, agentId, ids, options) =>
       loadOfAgentReal(db, org, agentId, ids, { ...options, fetch: provider!.fetch }),
   );
@@ -143,10 +143,10 @@ async function execute(kind: politica.TurnPreview["kind"], options: {
 } = {}) {
   if (provider) await provider.fechar();
   nameOfCase = options.nome ?? NAME;
-  provider = await abrirMcpDaPrevia([{ name: nameOfCase, leitura: "hint" in options ? options.hint : true }]);
+  provider = await startPreviewMcp([{ name: nameOfCase, leitura: "hint" in options ? options.hint : true }]);
   if (options.recusar) provider.recusar();
   const f = await replyFixture(pool); orgs.push(f.org);
-  const encrypted = cifrarChaveMcpExterno(provider.chave);
+  const encrypted = encryptExternalMcpKey(provider.chave);
   await pool.query(`update organizations set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{mcp_externo}',jsonb_build_object('endpoint',$2::text)),
     mcp_externo_chave_encrypted=$3::bytea,mcp_externo_chave_iv=$4::bytea,mcp_externo_chave_tag=$5::bytea
     where id=$1`, [f.org, provider.endpoint, encrypted.mcp_externo_chave_encrypted,
@@ -157,7 +157,7 @@ async function execute(kind: politica.TurnPreview["kind"], options: {
   expect(Buffer.isBuffer(raw)).toBe(true);
   expect(Buffer.from(wire.slice(2), "hex").equals(raw)).toBe(true);
   const agent = (await loadAgentVersionConfig(pool, f.org, f.agent, f.version))!;
-  agent.toolIds = options.semEscolha ? [] : [toolIdRemoto(nameOfCase, options.adminLeitura === false ? "escrita" : "leitura")];
+  agent.toolIds = options.semEscolha ? [] : [remoteToolId(nameOfCase, options.adminLeitura === false ? "escrita" : "leitura")];
   agent.mcpExternoNoAtendimento = !options.semAtendimento;
   agent.versionCreatedBy = GOV_AGENT_A;
   if (options.outraIdentidade) contactMounted = randomUUID();
@@ -183,7 +183,7 @@ describe("MCP in preview — inprocess compositing with real PG", () => {
   it.each(["sandbox", "assisted"] as const)("%s maintains object identity up to policy and receives actual output from the socket", async (kind) => {
     const { f, preview, chamadas: callsLocal } = await execute(kind);
     expect(received[NAME]).toBe(picked[NAME]);
-    expect(ehLeituraRemota(received[NAME])).toBe(true);
+    expect(isRemoteRead(received[NAME])).toBe(true);
     expect(preview.result.impediments.some((i) => i.code === "unknown_preview_tool")).toBe(false);
     expect(preview.result.candidates.some((c) => c.body.includes("O catálogo sintético está disponível."))).toBe(true);
     const calls = callsLocal.filter((c) => c.metodo === "tools/call");
@@ -208,15 +208,15 @@ describe("MCP in preview — inprocess compositing with real PG", () => {
   it("deliberate clone before policy does not gain authority by name", async () => {
     copying = true;
     const { preview, chamadas: callsLocal } = await execute("sandbox");
-    expect(ehLeituraRemota(picked[NAME])).toBe(true);
+    expect(isRemoteRead(picked[NAME])).toBe(true);
     expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAME });
     expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });
   it("inbound's native name wins over marked remote object", async () => {
     const { chamadas: callsLocal } = await execute("sandbox", { nome: "get_lead_context" });
-    expect(ehLeituraRemota(picked.get_lead_context)).toBe(true);
+    expect(isRemoteRead(picked.get_lead_context)).toBe(true);
     expect(received.get_lead_context).not.toBe(picked.get_lead_context);
-    expect(ehLeituraRemota(received.get_lead_context)).toBe(false);
+    expect(isRemoteRead(received.get_lead_context)).toBe(false);
     expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });
   it.each([{ semEscolha: true }, { semAtendimento: true }])("without choice/option does not open discovery in service: %j", async (options) => {
@@ -232,7 +232,7 @@ describe("MCP in preview — inprocess compositing with real PG", () => {
     const { f } = await execute("sandbox");
     const other = await replyFixture(pool); orgs.push(other.org);
     provider!.chamadas.splice(0);
-    const result = await loadReal(admin, f.org, [toolIdRemoto(NAME, "leitura")], {
+    const result = await loadReal(admin, f.org, [remoteToolId(NAME, "leitura")], {
       contatoDoTurno: other.contact, noAtendimento: true, fetch: provider!.fetch,
     });
     expect(result).toBeNull();
@@ -257,7 +257,7 @@ async function runOfAgent(options: {
   if (provider) await provider.fechar();
 
   nameOfCase = NAMEDOMODELO;
-  provider = await abrirMcpDaPrevia([
+  provider = await startPreviewMcp([
     { name: NAME, ...(options.hint === "ausente" ? {} : { leitura: options.hint ?? true }) },
   ]);
   const f = await replyFixture(pool); orgs.push(f.org);
@@ -267,7 +267,7 @@ async function runOfAgent(options: {
      on conflict (chave) do update set valor='ligado'`,
     ["MODULO_MCP_POR_AGENTE"],
   );
-  const encrypted = cifrar("chave", provider.chave);
+  const encrypted = encrypt("chave", provider.chave);
   const server = (await pool.query(
     `insert into ai_agent_mcp_servers(organization_id,agent_id,nome,slug,endpoint,modo_autenticacao,
        chave_encrypted,chave_iv,chave_tag,chave_last4)
@@ -277,7 +277,7 @@ async function runOfAgent(options: {
       encrypted.chave_iv, encrypted.chave_tag, provider.chave.slice(-4)],
   )).rows[0].id as string;
   const agent = (await loadAgentVersionConfig(pool, f.org, f.agent, f.version))!;
-  agent.toolIds = [toolIdRemoto(NAME, options.adminLeitura === false ? "escrita" : "leitura", server)];
+  agent.toolIds = [remoteToolId(NAME, options.adminLeitura === false ? "escrita" : "leitura", server)];
   agent.mcpExternoNoAtendimento = true;
   agent.versionCreatedBy = GOV_AGENT_A;
   if (kind === "assisted") {
@@ -305,7 +305,7 @@ describe("Agent's own MCP in preview — encrypted fixture and real transport", 
       const { preview, chamadas: callsLocal } = await runOfAgent({ kind });
       const chosen = received[NAMEDOMODELO];
       expect(chosen, "a ferramenta do servidor do agente precisa chegar à policy").toBeDefined();
-      expect(ehLeituraRemota(chosen)).toBe(true);
+      expect(isRemoteRead(chosen)).toBe(true);
       expect(preview.result.impediments.some((i) => i.code === "unknown_preview_tool")).toBe(false);
       expect(preview.result.candidates.some((c) => c.body.includes("O catálogo sintético está disponível."))).toBe(true);
       const calls = callsLocal.filter((c) => c.metodo === "tools/call");
@@ -321,7 +321,7 @@ describe("Agent's own MCP in preview — encrypted fixture and real transport", 
     { caso: "o admin marca a ferramenta como Escrita", hint: true, adminLeitura: false },
   ])("$case: still refused and the socket is not called", async ({ hint, adminLeitura: adminReading }) => {
     const { preview, chamadas: callsLocal } = await runOfAgent({ hint, adminLeitura: adminReading });
-    expect(ehLeituraRemota(received[NAMEDOMODELO])).toBe(false);
+    expect(isRemoteRead(received[NAMEDOMODELO])).toBe(false);
     expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAMEDOMODELO });
     expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });

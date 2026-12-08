@@ -2,14 +2,14 @@
 import type { Queryable } from '../../queue/queue';
 import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
-import { isoLocalComOffset } from '@/lib/tempo/agora';
+import { localIsoWithOffset } from '@/lib/tempo/agora';
 import { logger } from '@/lib/logger';
-import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
-import { lerRemetenteDeGrupo } from '@/lib/messaging/remetente-de-grupo';
+import { contactName } from '@/lib/contacts/rotulo-do-contato';
+import { readGroupSender } from '@/lib/messaging/remetente-de-grupo';
 
 
-import { primeiroNomeDeQuemEnviou } from '@/lib/inbox/nome-no-balao';
-import { frameMediaBody, INICIO_DA_MOLDURA_DE_MIDIA, MARCADOR_IMAGEM_NAO_VISTA } from './moldura-de-midia';
+import { senderFirstName } from '@/lib/inbox/nome-no-balao';
+import { frameMediaBody, MEDIA_FRAME_START, UNSEEN_IMAGE_MARKER } from './moldura-de-midia';
 
 
 import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
@@ -41,14 +41,14 @@ export interface LeadContextMessage {
 }
 
 
-export interface UltimaDecisaoHumana {
+export interface LastHumanDecision {
   action: string;
   decision: 'approved' | 'dismissed';
   at: string;
 }
 
 
-export interface UltimaProposta {
+export interface LastProposal {
   status: string;
   total_cents: number;
   decision_reason: string | null;
@@ -75,9 +75,9 @@ export interface LeadContext {
   conversation_id: string | null;
   previous_service?: { label: string; outcomes: string[] };
 
-  last_human_decision: UltimaDecisaoHumana | null;
+  last_human_decision: LastHumanDecision | null;
 
-  last_proposal?: UltimaProposta | null;
+  last_proposal?: LastProposal | null;
 
   messages: LeadContextMessage[];
 }
@@ -118,7 +118,7 @@ interface DecisionRow {
 }
 
 
-function forDecision(row: DecisionRow): UltimaDecisaoHumana | null {
+function forDecision(row: DecisionRow): LastHumanDecision | null {
   const action =
     typeof row.payload?.next_action === 'string' ? row.payload.next_action.trim() : '';
   if (action === '') return null;
@@ -155,7 +155,7 @@ interface HistoryRow {
 const PINNED_MODEL_DAYS = 30;
 
 
-export function historicoComOModeloFixado(newestRows: HistoryRow[]): HistoryRow[] {
+export function historyWithPinnedTemplate(newestRows: HistoryRow[]): HistoryRow[] {
   const inWindow = new Set(newestRows.filter((l) => !l.fixado && l.id).map((l) => l.id));
   return newestRows.filter((l) => !(l.fixado && l.id && inWindow.has(l.id))).reverse();
 }
@@ -171,7 +171,7 @@ function usefulText(value: unknown): string | null {
 }
 
 
-export function remetenteDaSaida(
+export function outboundSender(
   m: Pick<HistoryRow, 'sent_via' | 'sent_by_user_id' | 'sent_on_behalf_of_user_id' | 'metadata'>,
   teamNames: ReadonlyMap<string, string | null> = new Map(),
 ): { name: string; phone: null } | null {
@@ -182,7 +182,7 @@ export function remetenteDaSaida(
 
   const onBehalfOf = m.sent_on_behalf_of_user_id ? m.metadata?.sent_on_behalf : undefined;
   if (onBehalfOf !== null && typeof onBehalfOf === 'object') {
-    const name = primeiroNomeDeQuemEnviou((onBehalfOf as Record<string, unknown>).user_name);
+    const name = senderFirstName((onBehalfOf as Record<string, unknown>).user_name);
     return { name: name !== null ? `Atendente · ${name}` : 'Agent', phone: null };
   }
 
@@ -193,7 +193,7 @@ export function remetenteDaSaida(
 
   if (PERSON_SENT_VIA.has(sentVia)) {
     const name = m.sent_by_user_id
-      ? primeiroNomeDeQuemEnviou(teamNames.get(m.sent_by_user_id) ?? null)
+      ? senderFirstName(teamNames.get(m.sent_by_user_id) ?? null)
       : null;
     return { name: name !== null ? `Atendente · ${name}` : 'Agent', phone: null };
   }
@@ -299,7 +299,7 @@ export async function getLeadContext(
                order by sent_at desc, id desc`,
               [input.tenantId, conversationId, knobs.historyLimit, PINNED_MODEL_DAYS],
             )
-            .then((r) => historicoComOModeloFixado(r.rows))
+            .then((r) => historyWithPinnedTemplate(r.rows))
         : Promise.resolve<HistoryRow[]>([]),
       db.query<{ desfecho: string }>(
         `select distinct d.desfecho from demandas d join demanda_conversas dc on dc.demanda_id=d.id and dc.organization_id=d.organization_id
@@ -310,7 +310,7 @@ export async function getLeadContext(
   };
 
 
-  const lastDecision = async (): Promise<UltimaDecisaoHumana | null> => {
+  const lastDecision = async (): Promise<LastHumanDecision | null> => {
     const { rows: decisionRows } = await db.query<DecisionRow>(
       `select type, payload, reason, performed_at::text as performed_at
        from crm_lead_activities
@@ -326,9 +326,9 @@ export async function getLeadContext(
 
 
 
-  const lastProposal = async (): Promise<UltimaProposta | null> => {
+  const lastProposal = async (): Promise<LastProposal | null> => {
     try {
-      const { rows: proposalRows } = await db.query<UltimaProposta>(
+      const { rows: proposalRows } = await db.query<LastProposal>(
         `select status, total_cents, decision_reason, numero, ano
            from crm_proposals
           where organization_id = $1 and contact_id = $2
@@ -373,7 +373,7 @@ export async function getLeadContext(
       lead_id: input.leadId,
       contact_id: input.leadId,
       contact: {
-        name: nomeDoContato(contact),
+        name: contactName(contact),
         phone: contact.phone_number,
         email: contact.email,
         tags: contact.tags ?? [],
@@ -394,7 +394,7 @@ export async function getLeadContext(
 }
 
 
-export interface CorpoDaMensagemRow {
+export interface MessageBodyRow {
   type: string;
   body: string | null;
   media_url: string | null;
@@ -405,12 +405,12 @@ export interface CorpoDaMensagemRow {
 }
 
 
-export function corpoDaMensagem(m: CorpoDaMensagemRow, verImagens = true): string {
+export function messageBody(m: MessageBodyRow, verImagens = true): string {
 
 
   if (!verImagens && m.type === 'image' && m.direction !== 'outbound') {
     const caption = (m.body ?? '').trim();
-    return caption === '' ? MARCADOR_IMAGEM_NAO_VISTA : `${MARCADOR_IMAGEM_NAO_VISTA}
+    return caption === '' ? UNSEEN_IMAGE_MARKER : `${UNSEEN_IMAGE_MARKER}
 Customer's caption: ${caption}`;
   }
   const hasMedia = Boolean(m.media_storage_path || m.media_url);
@@ -435,17 +435,17 @@ function fitToBudget(
     const hasMedia = Boolean(m.media_storage_path || m.media_url);
 
 
-    const body = corpoDaMensagem(m, verImagens);
+    const body = messageBody(m, verImagens);
 
 
     const sender =
-      m.direction === 'inbound' ? lerRemetenteDeGrupo(m.metadata) : remetenteDaSaida(m, teamNames);
+      m.direction === 'inbound' ? readGroupSender(m.metadata) : outboundSender(m, teamNames);
     return {
       direction: m.direction,
       body,
 
 
-      sent_at: isoLocalComOffset(m.sent_at, timezone),
+      sent_at: localIsoWithOffset(m.sent_at, timezone),
       ...(sender !== null &&
       (sender.name !== null || sender.phone !== null)
         ? { sender: { name: sender.name, phone: sender.phone } }
@@ -473,12 +473,12 @@ function fitToBudget(
 
 
 
-export { frameMediaBody, MARCADOR_IMAGEM_NAO_VISTA };
+export { frameMediaBody, UNSEEN_IMAGE_MARKER };
 
 
-export function textoDoClienteNaUltimaMensagem(messages: readonly LeadContextMessage[]): string {
+export function customerTextInLastMessage(messages: readonly LeadContextMessage[]): string {
   const last = messages.findLast((m) => m.direction === 'inbound');
-  if (!last || last.type !== undefined || last.body.startsWith(INICIO_DA_MOLDURA_DE_MIDIA)) return '';
+  if (!last || last.type !== undefined || last.body.startsWith(MEDIA_FRAME_START)) return '';
   return last.body;
 }
 

@@ -1,38 +1,38 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { parseLeituraDoValidador } from "../../lib/agent-engine/agent/flow-validate";
-import { parseFollowupClassification, parsePlanoDeEsperas } from "../../lib/agent-engine/agent/followup-flow-classify";
+import { parseValidatorInterpretation } from "../../lib/agent-engine/agent/flow-validate";
+import { parseFollowupClassification, parseWaitPlan } from "../../lib/agent-engine/agent/followup-flow-classify";
 import { parseIntentVerdict } from "../../lib/agent-engine/agent/intent-classifier";
 import type { Logger } from "../../lib/agent-engine/obs/logger";
 import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/jailbreak/classifier";
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
-import { extrairObjetoJsonDoTexto } from "../../lib/agent-engine/texto/extrair-json-do-texto";
-import { extrairJson } from "../../lib/onboarding/sugerir-funil";
+import { extractJsonObjectFromText } from "../../lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJson } from "../../lib/onboarding/sugerir-funil";
 
 const ANSWER_IN_ARRAY = (object: string) => `[${object}]`;
 
 describe("extractObjetoJsonDoTexto — only returns object", () => {
   it("finds the object within an array at the top", () => {
-    expect(extrairObjetoJsonDoTexto('[{"a":1}]')).toEqual({ a: 1 });
+    expect(extractJsonObjectFromText('[{"a":1}]')).toEqual({ a: 1 });
   });
 
   it("objectless array and scalar JSON are not response: null", () => {
-    expect(extrairObjetoJsonDoTexto("[1,2]")).toBeNull();
-    expect(extrairObjetoJsonDoTexto('"texto"')).toBeNull();
-    expect(extrairObjetoJsonDoTexto("42")).toBeNull();
+    expect(extractJsonObjectFromText("[1,2]")).toBeNull();
+    expect(extractJsonObjectFromText('"texto"')).toBeNull();
+    expect(extractJsonObjectFromText("42")).toBeNull();
   });
 });
 
 describe("readers read the entire response inside the array, as the old clipping read", () => {
   it("suggest-funnel", () => {
-    expect(extrairJson(ANSWER_IN_ARRAY('{"nome":"Quadro A","etapas":[]}'))).toEqual({
+    expect(extractJson(ANSWER_IN_ARRAY('{"nome":"Quadro A","etapas":[]}'))).toEqual({
       nome: "Quadro A",
       etapas: [],
     });
   });
 
   it("flow-validate", () => {
-    expect(parseLeituraDoValidador(ANSWER_IN_ARRAY('{"respostas":[{"campo":"ano","valor":"2020"}]}'))).toEqual({
+    expect(parseValidatorInterpretation(ANSWER_IN_ARRAY('{"respostas":[{"campo":"ano","valor":"2020"}]}'))).toEqual({
       respostas: [{ campo: "ano", valor: "2020" }],
     });
   });
@@ -43,7 +43,7 @@ describe("readers read the entire response inside the array, as the old clipping
 
   it("followup-flow-classify — wait plan", () => {
     expect(
-      parsePlanoDeEsperas(ANSWER_IN_ARRAY('{"esperas":[{"node_id":"n1","aguardar_ms":1000,"motivo":"m"}]}'), ["n1"]),
+      parseWaitPlan(ANSWER_IN_ARRAY('{"esperas":[{"node_id":"n1","aguardar_ms":1000,"motivo":"m"}]}'), ["n1"]),
     ).toEqual([{ node_id: "n1", aguardar_ms: 1000, motivo: "m" }]);
   });
 

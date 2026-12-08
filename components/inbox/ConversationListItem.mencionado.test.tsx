@@ -2,14 +2,14 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ConversationListItem } from "./ConversationListItem";
-import { conversaDeExemplo } from "./__fixtures__/conversa";
+import { exampleConversation } from "./__fixtures__/conversa";
 
 describe("ConversationListItem — mention badge", () => {
   it("A marked conversation shows the badge and full wording in title", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         mencionado
       />,
     );
@@ -21,8 +21,8 @@ describe("ConversationListItem — mention badge", () => {
   it("An unmarked conversation shows no badge", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.queryByTestId("selo-mencionado")).toBeNull();

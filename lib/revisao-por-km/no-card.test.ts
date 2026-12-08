@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/revisao-por-km/modulo", () => ({
-  revisaoPorKmLigada: vi.fn(async () => true),
-  revisaoPorKmLigadaComMemo: vi.fn(async () => true),
+  isMileageReviewEnabled: vi.fn(async () => true),
+  isMileageReviewEnabledWithMemo: vi.fn(async () => true),
 }));
 
-import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
-import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
+import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
+import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
@@ -47,7 +47,7 @@ describe("Schedule next review on card", () => {
   it("Saves the projected date using the ORGANIZATION day, not the server day", async () => {
     const { portas: p, gravados: storedItemsLocal } = entryPoints();
 
-    const result = await armarProximaRevisaoNoCard({
+    const result = await scheduleNextReviewOnCard({
       settings: SETTINGS,
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       portas: p,
@@ -56,13 +56,13 @@ describe("Schedule next review on card", () => {
 
     expect(result).toMatchObject({ status: "armada", data: "2026-10-25", campo: "proxima_revisao" });
     expect(storedItemsLocal).toEqual([{ proxima_revisao: "2026-10-25" }]);
-    expect(casaNaData("2026-10-25", "2026-09-25", 30)).toBe(true);
+    expect(matchesDate("2026-10-25", "2026-09-25", 30)).toBe(true);
   });
 
   it("Unreadable timezone uses the product default without blocking the date write", async () => {
     const { portas: p, gravados: storedItemsLocal2 } = entryPoints(null, true);
 
-    const resultLocal = await armarProximaRevisaoNoCard({
+    const resultLocal = await scheduleNextReviewOnCard({
       settings: SETTINGS,
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       portas: p,
@@ -76,7 +76,7 @@ describe("Schedule next review on card", () => {
   it("Editing without mileage changes does not rewrite or rearm", async () => {
     const { portas: p, gravados: storedItemsLocal3 } = entryPoints();
 
-    const resultLocal2 = await armarProximaRevisaoNoCard({
+    const resultLocal2 = await scheduleNextReviewOnCard({
       settings: SETTINGS,
       camposAnteriores: { data_retirada: "2026-01-01", km_atual: "3000" },
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
@@ -91,7 +91,7 @@ describe("Schedule next review on card", () => {
   it("New mileage in the same week recalculates and rearms the reminder", async () => {
     const { portas: p, gravados: storedItemsLocal4 } = entryPoints();
 
-    const resultLocal3 = await armarProximaRevisaoNoCard({
+    const resultLocal3 = await scheduleNextReviewOnCard({
       settings: SETTINGS,
       camposAnteriores: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: "2026-10-28" },
       campos: { data_retirada: "2026-01-01", km_atual: "6000", proxima_revisao: "2026-10-28" },
@@ -106,7 +106,7 @@ describe("Schedule next review on card", () => {
   it("BOUNDARY missing pickup date writes nothing and names the reason", async () => {
     const { portas: p, gravados: storedItemsLocal5 } = entryPoints();
 
-    const resultLocal4 = await armarProximaRevisaoNoCard({
+    const resultLocal4 = await scheduleNextReviewOnCard({
       settings: SETTINGS,
       campos: { km_atual: "8000" },
       portas: p,

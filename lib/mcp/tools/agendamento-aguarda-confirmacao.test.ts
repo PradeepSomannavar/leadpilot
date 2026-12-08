@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 const deps = vi.hoisted(() => ({ marcar: vi.fn(), tipoPorSlug: vi.fn() }));
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
-  marcarAgendamentoHandler: deps.marcar,
+  bookAppointmentHandler: deps.marcar,
   horariosLivresHandler: vi.fn(),
-  alterarAgendamentoHandler: vi.fn(),
-  cancelarAgendamentoHandler: vi.fn(),
+  updateAppointmentHandler: vi.fn(),
+  cancelAppointmentHandler: vi.fn(),
 }));
 
 import { crmBookAppointment } from "./agendamento";

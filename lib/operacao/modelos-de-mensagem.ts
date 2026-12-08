@@ -1,20 +1,20 @@
 
 import { ApiError } from "@/lib/api/types";
-import { hidratarCamposDoFunil } from "@/lib/automation/campos-do-render";
-import { MARCACAO, marcacaoDoCrm, renderTemplate } from "@/lib/automation/template";
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
+import { hydratePipelineFields } from "@/lib/automation/campos-do-render";
+import { MARKER, crmMarker, renderTemplate } from "@/lib/automation/template";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
 
 
-export const CHAVE_DE_VALOR_MAX = 40;
+export const MAX_VALUE_KEY = 40;
 
-export const VALOR_DE_VARIAVEL_MAX = 2000;
+export const MAX_VARIABLE_VALUE = 2000;
 
-export const VALORES_MAX = 40;
+export const MAX_VALUES = 40;
 
 
 const KEY_OF_VALUE = /^[a-z_]+$/;
 
-export interface ModeloVisivel {
+export interface VisibleTemplate {
   id: string;
   titulo: string;
   corpo: string;
@@ -25,15 +25,15 @@ export interface ModeloVisivel {
   variaveis: string[];
 }
 
-export interface OpcoesDosModelos {
+export interface TemplateOptions {
 
   incluirPessoais?: boolean;
 }
 
-export async function listarModelosDeMensagem(
-  deps: DepsDaOperacao,
-  opts: OpcoesDosModelos = {},
-): Promise<ModeloVisivel[]> {
+export async function listMessageTemplates(
+  deps: OperationsDeps,
+  opts: TemplateOptions = {},
+): Promise<VisibleTemplate[]> {
 
   const owner = deps.actor.type === "user" ? deps.actor.id : null;
   const includePersonal = opts.incluirPessoais === true && owner !== null;
@@ -77,7 +77,7 @@ function visibleTo<C extends { or(filter: string): C; is(column: string, value: 
     : query.or(`owner_user_id.is.null,owner_user_id.eq.${owner}`);
 }
 
-export interface ModeloPreenchido {
+export interface FilledTemplate {
   id: string;
   titulo: string;
   texto: string;
@@ -85,7 +85,7 @@ export interface ModeloPreenchido {
   lacunas: string[];
 }
 
-export interface PedidoDePreenchimento {
+export interface TemplateFillRequest {
   templateId: string;
   contactId?: string;
   leadId?: string;
@@ -94,10 +94,10 @@ export interface PedidoDePreenchimento {
 }
 
 
-export async function preencherModeloDeMensagem(
-  deps: DepsDaOperacao,
-  input: PedidoDePreenchimento,
-): Promise<ModeloPreenchido> {
+export async function fillMessageTemplate(
+  deps: OperationsDeps,
+  input: TemplateFillRequest,
+): Promise<FilledTemplate> {
 
 
   const { data: templateLocal, error } = await visibleTo(
@@ -135,7 +135,7 @@ export async function preencherModeloDeMensagem(
 
 
 function valuesOfIntegrator(
-  deps: DepsDaOperacao,
+  deps: OperationsDeps,
   body: string,
   values: Record<string, string> | undefined,
 ): Record<string, string> {
@@ -145,25 +145,25 @@ function valuesOfIntegrator(
   const accepted = new Set(variablesOfBody(body));
   const problems: string[] = [];
 
-  if (keys.length > VALORES_MAX) {
-    problems.push(`${keys.length} variables came in and the cap is ${VALORES_MAX}`);
+  if (keys.length > MAX_VALUES) {
+    problems.push(`${keys.length} variables came in and the cap is ${MAX_VALUES}`);
   }
 
   for (const key of keys) {
     const value = values?.[key];
-    if (!KEY_OF_VALUE.test(key) || key.length > CHAVE_DE_VALOR_MAX) {
+    if (!KEY_OF_VALUE.test(key) || key.length > MAX_VALUE_KEY) {
       problems.push(
-        `"${key}" doesn't work as a variable name (use lowercase letters and _, up to ${CHAVE_DE_VALOR_MAX} characters)`,
+        `"${key}" doesn't work as a variable name (use lowercase letters and _, up to ${MAX_VALUE_KEY} characters)`,
       );
       continue;
     }
-    if (typeof value !== "string" || value.length > VALOR_DE_VARIAVEL_MAX) {
+    if (typeof value !== "string" || value.length > MAX_VARIABLE_VALUE) {
       problems.push(
-        `the value of "${key}" must be text of up to ${VALOR_DE_VARIAVEL_MAX} characters`,
+        `the value of "${key}" must be text of up to ${MAX_VARIABLE_VALUE} characters`,
       );
       continue;
     }
-    if (marcacaoDoCrm(key)) {
+    if (crmMarker(key)) {
       problems.push(
         `"${key}" comes from the contact or the deal — send contact_id (or lead_id) instead of filling it in`,
       );
@@ -193,7 +193,7 @@ function valuesOfIntegrator(
 
 
 async function buildContext(
-  deps: DepsDaOperacao,
+  deps: OperationsDeps,
   input: { contactId?: string; leadId?: string },
 ): Promise<Record<string, unknown>> {
   const context: Record<string, unknown> = {};
@@ -215,7 +215,7 @@ async function buildContext(
 
 
 
-  await hidratarCamposDoFunil(context, deps.supabase, deps.organizationId);
+  await hydratePipelineFields(context, deps.supabase, deps.organizationId);
 
   if (contactId) {
     const { data: contact } = await deps.supabase
@@ -234,8 +234,8 @@ async function buildContext(
  * O contato dono de um negócio desta organização, ou `null` — negócio que não
  * existe aqui e negócio sem contato dão o MESMO `null`, de propósito:
  */
-export async function contatoDoNegocio(
-  deps: DepsDaOperacao,
+export async function dealContact(
+  deps: OperationsDeps,
   leadId: string,
 ): Promise<string | null> {
   const { data, error } = await deps.supabase
@@ -250,13 +250,13 @@ export async function contatoDoNegocio(
 
 
 function variablesOfBody(body: string): string[] {
-  return [...new Set([...body.matchAll(MARCACAO)].map((m) => m[1]!))];
+  return [...new Set([...body.matchAll(MARKER)].map((m) => m[1]!))];
 }
 
 
 function gapsOf(template: string, context: Record<string, unknown>): string[] {
   const empty = new Set<string>();
-  for (const m of template.matchAll(MARCACAO)) {
+  for (const m of template.matchAll(MARKER)) {
     const booking = m[1]!;
     // Com texto de reserva (`{{x|"aluno"}}`) o render nunca deixa a frase vazia: não é lacuna.
     if (m[2] !== undefined) continue;

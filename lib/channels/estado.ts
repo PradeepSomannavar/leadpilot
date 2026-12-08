@@ -1,5 +1,5 @@
 
-export const ESTADOS_DO_CANAL = [
+export const CHANNEL_STATES = [
   "STARTING",
   "SCAN_QR_CODE",
   "WORKING",
@@ -7,17 +7,17 @@ export const ESTADOS_DO_CANAL = [
   "FAILED",
 ] as const;
 
-export type EstadoDoCanal = (typeof ESTADOS_DO_CANAL)[number];
+export type ChannelState = (typeof CHANNEL_STATES)[number];
 
-export type TomDoEstado = "success" | "warning" | "error" | "neutral";
+export type StateTone = "success" | "warning" | "error" | "neutral";
 
-export interface LeituraDoEstado {
+export interface StateRead {
   rotulo: string;
-  tom: TomDoEstado;
+  tom: StateTone;
   utilizavel: boolean;
 }
 
-const READ: Record<EstadoDoCanal, LeituraDoEstado> = {
+const READ: Record<ChannelState, StateRead> = {
   WORKING: { rotulo: "Connected", tom: "success", utilizavel: true },
   SCAN_QR_CODE: { rotulo: "Scan the QR code", tom: "warning", utilizavel: false },
   STARTING: { rotulo: "Connecting…", tom: "warning", utilizavel: false },
@@ -25,28 +25,28 @@ const READ: Record<EstadoDoCanal, LeituraDoEstado> = {
   FAILED: { rotulo: "Dropped", tom: "error", utilizavel: false },
 };
 
-const UNKNOWN: LeituraDoEstado = {
+const UNKNOWN: StateRead = {
   rotulo: "Unknown status",
   tom: "neutral",
   utilizavel: false,
 };
 
-export function ehEstadoDoCanal(v: unknown): v is EstadoDoCanal {
-  return typeof v === "string" && (ESTADOS_DO_CANAL as readonly string[]).includes(v);
+export function isChannelState(v: unknown): v is ChannelState {
+  return typeof v === "string" && (CHANNEL_STATES as readonly string[]).includes(v);
 }
 
-export function lerEstadoDoCanal(status: string | null | undefined): LeituraDoEstado {
-  return ehEstadoDoCanal(status) ? READ[status] : UNKNOWN;
+export function readChannelState(status: string | null | undefined): StateRead {
+  return isChannelState(status) ? READ[status] : UNKNOWN;
 }
 
-export function rotuloDoEstadoDoCanal(
+export function channelStateLabel(
   status: string | null | undefined,
   t: (text: string) => string = (textLocal) => textLocal,
 ): string {
-  return t(lerEstadoDoCanal(status).rotulo);
+  return t(readChannelState(status).rotulo);
 }
 
-export function nomeDoCanal(
+export function channelName(
   c: {
     display_name?: string | null;
     phone_number?: string | null;
@@ -60,12 +60,12 @@ export function nomeDoCanal(
   return t("Unnamed number");
 }
 
-export function rotuloDoCanalDaConversa(
+export function conversationChannelLabel(
   channel: { display_name?: string | null; phone_number?: string | null } | null | undefined,
   t: (textLocal4: string) => string = (textLocal5) => textLocal5,
 ): string | null {
   if (!channel) return null;
   const hasNickname = Boolean(channel.display_name?.trim());
   const hasNumber = Boolean(channel.phone_number?.trim());
-  return hasNickname || hasNumber ? nomeDoCanal(channel, t) : null;
+  return hasNickname || hasNumber ? channelName(channel, t) : null;
 }

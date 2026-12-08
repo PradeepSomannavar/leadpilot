@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { FRASE_DO_EXCEDENTE } from "@/components/admin/tenants/CardDeCobranca";
+import { OVERAGE_MESSAGE } from "@/components/admin/tenants/CardDeCobranca";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,24 +11,24 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { documentoDoPagador, exigeDocumento } from "@/lib/cobranca/documento";
-import { formatadorDeData } from "@/lib/cobranca/fuso";
-import { linkDePagamentoSeguro } from "@/lib/cobranca/link";
-import { calcularAjusteProporcional } from "@/lib/cobranca/prorata";
-import { abrirNoNavegador } from "@/lib/cobranca/navegar";
-import type { PlanoParaTroca } from "@/lib/cobranca/painel";
-import type { EstadoDaAssinatura, ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { payerDocument, requiresDocument } from "@/lib/cobranca/documento";
+import { dateFormatter } from "@/lib/cobranca/fuso";
+import { safePaymentLink } from "@/lib/cobranca/link";
+import { calculateProration } from "@/lib/cobranca/prorata";
+import { openInBrowser } from "@/lib/cobranca/navegar";
+import type { SwitchPlanOption } from "@/lib/cobranca/painel";
+import type { SubscriptionState, BillingProvider } from "@/lib/cobranca/vocabulario";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { formatCents } from "@/lib/money";
 
-export interface PropsDasAcoes {
-  estado: EstadoDaAssinatura;
+export interface ActionProps {
+  estado: SubscriptionState;
   temProvedor: boolean;
   assinaturasVivas: number;
   linkDePagamento: string | null;
   cancelaNoFim: boolean;
-  planosParaTroca: readonly PlanoParaTroca[];
-  planoAtual: PlanoParaTroca | null;
+  planosParaTroca: readonly SwitchPlanOption[];
+  planoAtual: SwitchPlanOption | null;
   periodoPagoDesde: string | null;
   proximoVencimento: string | null;
   trocaPagamentoUrl: string | null;
@@ -37,7 +37,7 @@ export interface PropsDasAcoes {
   voltouDoCheckout: boolean;
   noHub: boolean;
   fuso?: string | null;
-  provedor: ProvedorDeCobranca | null;
+  provedor: BillingProvider | null;
   documentoDoCadastro: string | null;
 }
 
@@ -65,14 +65,14 @@ const PHRASE_OF_ERROR: Record<string, string> = {
   periodo_indisponivel: "We couldn't calculate the paid period. Refresh the subscription and try again.",
 };
 const PHRASE_GENERIC = "Couldn't complete this right now. Try again.";
-type Read = { estado: EstadoDaAssinatura | null; assinaturas_vivas: number; org_operante: boolean };
+type Read = { estado: SubscriptionState | null; assinaturas_vivas: number; org_operante: boolean };
 
-export function AcoesDaAssinatura(p: PropsDasAcoes) {
+export function SubscriptionActions(p: ActionProps) {
   const t = useT();
   const language = useIdioma();
   const router = useRouter();
-  const link = linkDePagamentoSeguro(p.linkDePagamento);
-  const linkOfAdjustment = linkDePagamentoSeguro(p.trocaPagamentoUrl);
+  const link = safePaymentLink(p.linkDePagamento);
+  const linkOfAdjustment = safePaymentLink(p.trocaPagamentoUrl);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -88,11 +88,11 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
       mounted.current = false;
     };
   }, []);
-  const dayLocal = (v: string | null) => (v ? formatadorDeData(language, p.fuso ?? null, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
+  const dayLocal = (v: string | null) => (v ? dateFormatter(language, p.fuso ?? null, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
   const selected = p.planosParaTroca.find((plan) => plan.id === newLocal) ?? null;
   const adjustmentProportional = !p.planoAtual || !selected
     ? 0
-    : calcularAjusteProporcional({
+    : calculateProration({
         precoAtualCents: p.planoAtual.preco_cents,
         precoNovoCents: selected.preco_cents,
         periodoPagoDesde: p.periodoPagoDesde ? new Date(p.periodoPagoDesde) : null,
@@ -106,8 +106,8 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
   const canSubscribe = p.assinaturasVivas === 0 && p.estado !== "ativa";
   const hasPortal = p.provedor !== "asaas";
   const onlyByPortal = hasPortal && inDebt && p.temProvedor && p.assinaturasVivas > 0 && !link;
-  const requestsDocument = exigeDocumento(p.provedor, p.temProvedor);
-  const documentNormalized = documentoDoPagador(document);
+  const requestsDocument = requiresDocument(p.provedor, p.temProvedor);
+  const documentNormalized = payerDocument(document);
   const documentWrong = document.trim() !== "" && documentNormalized === null;
   const waitingAsaas = p.provedor === "asaas" && (invoice !== null || (p.temProvedor && (p.estado === "trial" || link !== null)));
   const canSayThatPaid = (inDebt && p.temProvedor) || p.noHub || waitingAsaas || p.trocaPagamentoUrl !== null;
@@ -122,9 +122,9 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
     } catch (e) {
       if (e instanceof ApiError && e.code === "plan_limit_reached") {
         const excess = (e.details?.excedente ?? {}) as Record<string, number>;
-        const steps = (Object.keys(FRASE_DO_EXCEDENTE) as Array<keyof typeof FRASE_DO_EXCEDENTE>)
+        const steps = (Object.keys(OVERAGE_MESSAGE) as Array<keyof typeof OVERAGE_MESSAGE>)
           .filter((r) => (excess[r] ?? 0) > 0)
-          .map((r) => t(FRASE_DO_EXCEDENTE[r]).replace("{n}", String(excess[r])));
+          .map((r) => t(OVERAGE_MESSAGE[r]).replace("{n}", String(excess[r])));
         setMessage([t("Current usage doesn't fit in the chosen plan. To change, first:"), ...steps].join(" "));
       } else if (e instanceof ApiError) {
         setMessage(t(PHRASE_OF_ERROR[e.code] ?? PHRASE_GENERIC));
@@ -175,7 +175,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
   const manage = () =>
     void act(async () => {
       const { data: r } = await apiClient.post<{ data: { url: string } }>(`${BASE}/gerenciar`, {});
-      abrirNoNavegador(r.url);
+      openInBrowser(r.url);
     });
 
   return (
@@ -248,8 +248,8 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
                   ...(requestsDocument && documentNormalized !== null ? { documento: documentNormalized } : {}),
                 };
                 const { data: r } = await apiClient.post<{ data: { url: string } }>(`${BASE}/checkout`, body);
-                if (p.provedor !== "asaas") return abrirNoNavegador(r.url);
-                setInvoice(linkDePagamentoSeguro(r.url));
+                if (p.provedor !== "asaas") return openInBrowser(r.url);
+                setInvoice(safePaymentLink(r.url));
                 router.refresh();
               })
             }
@@ -340,8 +340,8 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
                 const { data: r } = await apiClient.post<{ data: { quando: string; vale_a_partir_de: string | null; url_pagamento?: string | null } }>(`${BASE}/plano`, { plano_id: newLocal });
                 setSwitching(false);
                 if (r.url_pagamento) {
-                  if (p.provedor === "asaas") setInvoice(linkDePagamentoSeguro(r.url_pagamento));
-                  else abrirNoNavegador(r.url_pagamento);
+                  if (p.provedor === "asaas") setInvoice(safePaymentLink(r.url_pagamento));
+                  else openInBrowser(r.url_pagamento);
                   setMessage(t("Pay the prorated adjustment to apply the new plan. Your current limits stay until it's confirmed."));
                   return;
                 }

@@ -2,10 +2,10 @@ import type { SendMessageInput } from "@/lib/schemas";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
 import type { OutboundMedia } from "@/lib/waha/media-send";
 import type { TemplateContract } from "@/lib/channels/meta/template-contract";
-import type { ContatoDoAparelho } from "@/lib/waha/client";
-import type { DefeitoDoNumero } from "./defeito-do-numero";
+import type { DeviceContact } from "@/lib/waha/client";
+import type { NumberDefect } from "./defeito-do-numero";
 
-export type { OutboundMedia, ContatoDoAparelho };
+export type { OutboundMedia, DeviceContact };
 
 export type ChannelProvider =
   | "waha"
@@ -16,7 +16,7 @@ export type ChannelProvider =
   | "datafy"
   | "telegram";
 
-export type ProviderDeMensagem = Exclude<ChannelProvider, "wacalls">;
+export type MessageProvider = Exclude<ChannelProvider, "wacalls">;
 
 export interface ChannelCapabilities {
   freeformOutsideWindow: boolean;
@@ -75,7 +75,7 @@ export interface OutboundEnvelope extends ChannelTenantScope {
   replyToExternalId?: string | null;
 }
 
-export type PublicoDoStatus =
+export type StatusAudience =
   | { tipo: "contatos";  numeros: string[] }
   | { tipo: "todos" };
 
@@ -86,7 +86,7 @@ export interface PublishStatusInput extends ChannelTenantScope {
     base64: string;
   };
   legenda?: string;
-  publico: PublicoDoStatus;
+  publico: StatusAudience;
 }
 
 export interface ChannelConversionInput extends ChannelTenantScope {
@@ -184,7 +184,7 @@ export interface ChannelAdapter {
     sessionRef: string;
     limit: number;
     offset: number;
-  }): Promise<ContatoDoAparelho[]>;
+  }): Promise<DeviceContact[]>;
 
   listGroups?(input: { sessionRef: string }): Promise<ChannelGroup[]>;
 
@@ -212,7 +212,7 @@ export interface ChannelHealth {
   reachable: boolean;
   status: string | null;
   detail: string | null;
-  defeitosSemMedida?: DefeitoDoNumero["tipo"][];
+  defeitosSemMedida?: NumberDefect["tipo"][];
 }
 
 export interface ChannelTemplate {

@@ -17,9 +17,9 @@ const h = vi.hoisted(() => ({
   erro: null as { code: string; message: string } | null,
 }));
 
-import { registrarCaptacao } from "@/lib/webhooks/captacao";
+import { recordLeadCapture } from "@/lib/webhooks/captacao";
 
-type AdminTest = Parameters<typeof registrarCaptacao>[0];
+type AdminTest = Parameters<typeof recordLeadCapture>[0];
 
 
 function customer(): AdminTest {
@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe("the updated outcome reaches the bank via the direct route (#2316)", () => {
   it("⭐ ONE insertion, already with `atualizado` — there is no longer a bridge to `duplicado`", async () => {
-    await registrarCaptacao(customer(), { ...CAPTURE, outcome: "atualizado" });
+    await recordLeadCapture(customer(), { ...CAPTURE, outcome: "atualizado" });
 
     expect(h.linhas.map((l) => l.outcome)).toEqual(["atualizado"]);
     expect(h.linhas[0]).toMatchObject({ lead_id: "lead-1", contact_id: "contato-1" });
@@ -59,7 +59,7 @@ describe("the updated outcome reaches the bank via the direct route (#2316)", ()
   it("the other outcomes follow in a single insertion, with the contact link", async () => {
     for (const outcome of ["criado", "duplicado", "recusado"] as const) {
       h.linhas.length = 0;
-      await registrarCaptacao(customer(), { ...CAPTURE, outcome });
+      await recordLeadCapture(customer(), { ...CAPTURE, outcome });
       expect(h.linhas.map((l) => l.outcome)).toEqual([outcome]);
       expect(h.linhas[0]).toMatchObject({ contact_id: "contato-1" });
     }
@@ -69,7 +69,7 @@ describe("the updated outcome reaches the bank via the direct route (#2316)", ()
     h.erro = { code: "42501", message: "permission denied" };
 
     await expect(
-      registrarCaptacao(customer(), { ...CAPTURE, outcome: "atualizado" }),
+      recordLeadCapture(customer(), { ...CAPTURE, outcome: "atualizado" }),
     ).resolves.toBeUndefined();
 
     expect(h.linhas.map((l) => l.outcome), "sem ponte: uma linha só").toEqual(["atualizado"]);
@@ -83,7 +83,7 @@ describe("the updated outcome reaches the bank via the direct route (#2316)", ()
     };
 
     await expect(
-      registrarCaptacao(customer(), { ...CAPTURE, outcome: "atualizado" }),
+      recordLeadCapture(customer(), { ...CAPTURE, outcome: "atualizado" }),
     ).resolves.toBeUndefined();
 
     expect(h.linhas.map((l) => l.outcome)).toEqual(["atualizado"]);

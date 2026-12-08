@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { avisoDeVazioDeCasos, lerLiberacaoDeCasos } from "@/lib/ai/cases/liberacao-de-casos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { emptyCasesNotice, readCaseAvailability } from "@/lib/ai/cases/liberacao-de-casos";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CaseList } from "./_components/CaseList";
 
@@ -20,8 +20,8 @@ export default async function CasesPage() {
 
   // The queue belongs to the ORGANIZATION (the route lists `org.orgId`, not
   // an agent), so the "why is it empty?" explanation must also be organization-wide:
-  const release = await lerLiberacaoDeCasos(createAdminClient(), activeOrg.orgId);
-  const notice = avisoDeVazioDeCasos(release, {
+  const release = await readCaseAvailability(createAdminClient(), activeOrg.orgId);
+  const notice = emptyCasesNotice(release, {
     // `/app/ai/agents/[id]` returns 403 below manager; editing and publishing
     // a version requires admin (`_actions.ts`).
     podeVerAgente: ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager,
@@ -32,9 +32,9 @@ export default async function CasesPage() {
     <div className="flex h-[calc(100dvh-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] min-h-0 flex-col sm:p-6">
       <CaseList aviso={notice} heading={
         <header>
-          <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Cases", idioma)}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{translate("Cases", idioma)}</h1>
           <p className="text-sm text-muted-foreground">
-            {traduzir(
+            {translate(
               "When the AI gets stuck on something only a human can solve, it opens a case here — and keeps talking with the customer while it waits for your response.",
               idioma,
             )}

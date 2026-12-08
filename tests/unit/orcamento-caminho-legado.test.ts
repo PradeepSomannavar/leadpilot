@@ -18,11 +18,11 @@ vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
 
 vi.mock("@/lib/ai/agents/no-ar", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agents/no-ar")>()),
-  elegivelParaWorkerLegado: vi.fn(() => false),
+  isEligibleForLegacyWorker: vi.fn(() => false),
 }));
 vi.mock("@/lib/ai/gateway-binding", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ai/gateway-binding")>();
-  return { ...real, resolverModeloDoPonto: vi.fn(real.resolverModeloDoPonto) };
+  return { ...real, resolvePointModel: vi.fn(real.resolvePointModel) };
 });
 
 
@@ -35,11 +35,11 @@ vi.mock("ai", () => ({
 import { processMessageReceived } from "@/workers/ai-response-worker";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { LIMIAR_PADRAO_PCT } from "@/lib/agent-engine/edge/llm/orcamento";
+import { DEFAULT_THRESHOLD_PCT } from "@/lib/agent-engine/edge/llm/orcamento";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { elegivelParaWorkerLegado } from "@/lib/ai/agents/no-ar";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
-import { TITULO_TETO_DO_PLANO } from "@/lib/agent-engine/edge/llm/orcamento";
+import { isEligibleForLegacyWorker } from "@/lib/ai/agents/no-ar";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
+import { PLAN_CAP_TITLE } from "@/lib/agent-engine/edge/llm/orcamento";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const CONV_ID = "44444444-4444-4444-8444-444444444444";
@@ -64,7 +64,7 @@ const ARMED_AND_EXCEEDED: BudgetStatus = {
   monthly_limit_cents: 1000,
   current_month_consumed_cents: 1500,
   pct: 150,
-  alarm_threshold_pct: LIMIAR_PADRAO_PCT,
+  alarm_threshold_pct: DEFAULT_THRESHOLD_PCT,
   enforcement_mode: "bloquear",
   enforcement_effective_at: YESTERDAY,
   enforcement_env: "on",
@@ -298,11 +298,11 @@ describe("the ORDER of the veto — the spending cap does not silence determinis
 });
 
 describe("the plan's AI ceiling in the legacy path (forced: today the veto is unreachable)", () => {
-  beforeEach(() => vi.mocked(elegivelParaWorkerLegado).mockReturnValue(true));
-  afterEach(() => vi.mocked(elegivelParaWorkerLegado).mockReturnValue(false));
+  beforeEach(() => vi.mocked(isEligibleForLegacyWorker).mockReturnValue(true));
+  afterEach(() => vi.mocked(isEligibleForLegacyWorker).mockReturnValue(false));
 
   const withOrigin = (origin: "padrao" | "credencial_da_organizacao") =>
-    vi.mocked(resolverModeloDoPonto).mockResolvedValueOnce({
+    vi.mocked(resolvePointModel).mockResolvedValueOnce({
       model: "modelo-dublê" as never,
       modelId: "anthropic/claude-sonnet-4-6",
       origem: origin,
@@ -321,7 +321,7 @@ describe("the plan's AI ceiling in the legacy path (forced: today the veto is un
 
     expect(await processMessageReceived(eventRow)).toEqual({ status: "skipped", reason: "budget_exceeded" });
     expect(itemsDoPlan(operations)).toHaveLength(1);
-    expect(itemsDoPlan(operations)[0]!.row.title).toBe(TITULO_TETO_DO_PLANO);
+    expect(itemsDoPlan(operations)[0]!.row.title).toBe(PLAN_CAP_TITLE);
     expect(
       operations.filter(
         (o) => o.table === "conversations" && o.tipo === "update" && o.row.last_handoff_reason === "orcamento_de_ia",

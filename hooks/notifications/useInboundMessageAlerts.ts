@@ -5,13 +5,13 @@ import { useCallback, useEffect } from "react";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { getOpenConversationId } from "@/hooks/notifications/OpenConversationContext";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { avatarUrlServivel } from "@/lib/notifications/avatar_url";
-import { entregarAviso } from "@/lib/notifications/deliver";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { servableAvatarUrl } from "@/lib/notifications/avatar_url";
+import { deliverNotice } from "@/lib/notifications/deliver";
 import { shouldNotifyInbound } from "@/lib/notifications/policy";
-import { corpoDoAvisoDeMensagem } from "@/lib/notifications/push_payload";
+import { messageNoticeBody } from "@/lib/notifications/push_payload";
 import { syncPushSubscription } from "@/lib/notifications/push_client";
-import { conteudoNaTelaBloqueadaWriteSchema, type ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { lockScreenContentWriteSchema, type LockScreenContent } from "@/lib/schemas/settings";
 
 function tabFocused(): boolean {
   if (typeof document === "undefined") return false;
@@ -53,14 +53,14 @@ async function contactNotifyBits(contactId: string): Promise<{
 }> {
   const row = await routeContact(contactId);
   const personal = (row as { is_personal?: boolean } | null)?.is_personal === true;
-  const title = nomeDoContato(row as { display_name?: string | null; name?: string | null } | null) ?? "New message";
+  const title = contactName(row as { display_name?: string | null; name?: string | null } | null) ?? "New message";
   let icon: string | undefined;
   try {
     const r = await fetch(`/api/v1/contacts/${contactId}/avatar`, {
       credentials: "include",
       redirect: "follow",
     });
-    icon = r.ok ? avatarUrlServivel(r.url, window.location.origin) : undefined;
+    icon = r.ok ? servableAvatarUrl(r.url, window.location.origin) : undefined;
   } catch {
   }
   return { title, icon, pessoal: personal };
@@ -85,7 +85,7 @@ async function contactIdFromRow(
 
 async function noticeDecision(
   conversationId: string | null,
-): Promise<{ avisar: boolean; conteudo: ConteudoNaTelaBloqueada; canal: string }> {
+): Promise<{ avisar: boolean; conteudo: LockScreenContent; canal: string }> {
   const withoutResponse = { avisar: true, conteudo: "oculto" as const, canal: "unknown" };
   if (!conversationId) return withoutResponse;
   try {
@@ -96,7 +96,7 @@ async function noticeDecision(
     const json = (await r.json()) as {
       data?: { avisar?: unknown; conteudo?: unknown; canal?: unknown } | null;
     };
-    const content = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
+    const content = lockScreenContentWriteSchema.safeParse(json.data?.conteudo);
     return {
       avisar: json.data?.avisar !== false,
       conteudo: content.success ? content.data : "oculto",
@@ -140,11 +140,11 @@ export function useInboundMessageAlerts(): void {
         ? await contactNotifyBits(contactId)
         : { title: "New message" as const, icon: undefined, pessoal: false };
       if (bits.pessoal) return;
-      const { body, corpoSemPrevia: bodyWithoutPreview } = corpoDoAvisoDeMensagem(
+      const { body, corpoSemPrevia: bodyWithoutPreview } = messageNoticeBody(
         typeof row.type === "string" ? row.type : "text",
         typeof row.body === "string" ? row.body : null,
       );
-      entregarAviso({
+      deliverNotice({
         category: "message",
         kind: "message_inbound",
         title: bits.title,

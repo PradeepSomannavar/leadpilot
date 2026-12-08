@@ -5,14 +5,14 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  CHEGADA,
-  CHEGADA_MS,
-  CHEGADA_TEXTO,
-  FORA_DA_LISTA,
-  IDS_DO_CASO,
-  linhasQueRamoamPorDate,
-  reguasDeData,
-  sitiosQueRamoamPorDate,
+  ARRIVAL,
+  ARRIVAL_MS,
+  ARRIVAL_TEXT,
+  NOT_LISTED,
+  CASE_IDS,
+  linesBranchingOnDate,
+  dateSchedules,
+  sitesBranchingOnDate,
 } from "./reguas-de-data";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -26,10 +26,10 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const { organizacao: ORG, contato: CONTACT, sessao: SESSION, conversa: CONV } = IDS_DO_CASO;
+const { organizacao: ORG, contato: CONTACT, sessao: SESSION, conversa: CONV } = CASE_IDS;
 
 
-const REGUAS = reguasDeData(pool);
+const REGUAS = dateSchedules(pool);
 
 const REGUAS_OF_VALUE = REGUAS.filter((r) => r.entrada === "valor");
 
@@ -84,7 +84,7 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, body, media_url, media_mime, media_derived_status, sent_via, sent_at, created_at)
        values ($1,$2,$3,$4,$5,'audio','inbound','delivered',null,$6,'audio/ogg',null,'external_device',$7,$7)`,
-      [crypto.randomUUID(), ORG, CONV, SESSION, CONTACT, "https://cdn.example/audio.ogg", CHEGADA],
+      [crypto.randomUUID(), ORG, CONV, SESSION, CONTACT, "https://cdn.example/audio.ogg", ARRIVAL],
     );
   });
 
@@ -99,10 +99,10 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
     const row = await readStampOfArrival();
     expect(row.tipo).toBe("timestamp with time zone");
     expect(row.created_at).toBeInstanceOf(Date);
-    expect(row.created_at.toISOString()).toBe(CHEGADA);
+    expect(row.created_at.toISOString()).toBe(ARRIVAL);
 
 
-    expect(row.created_at.getTime()).toBe(CHEGADA_MS);
+    expect(row.created_at.getTime()).toBe(ARRIVAL_MS);
   });
 
   it("MEASUREMENT 1: Postgres SESSION time zone does not shift the instant the driver delivers", async () => {
@@ -111,8 +111,8 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
       await customer.query("set time zone 'America/Sao_Paulo'");
       const row = await readStampOfArrival(customer);
       expect(row.created_at).toBeInstanceOf(Date);
-      expect(row.created_at.getTime()).toBe(CHEGADA_MS);
-      expect(row.created_at.toISOString()).toBe(CHEGADA);
+      expect(row.created_at.getTime()).toBe(ARRIVAL_MS);
+      expect(row.created_at.toISOString()).toBe(ARRIVAL);
     } finally {
       await customer.query("reset time zone");
       customer.release();
@@ -125,7 +125,7 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
     expect(new Set(names).size).toBe(names.length);
 
 
-    expect(names).toContain("instanteDoBanco");
+    expect(names).toContain("databaseInstant");
   });
 
   it.each(REGUAS.map((r) => [r.nome, r] as const))(
@@ -142,7 +142,7 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
     async (name, rule) => {
 
 
-      expect(await rule.exercitar(CHEGADA_TEXTO)).toBe(true);
+      expect(await rule.exercitar(ARRIVAL_TEXT)).toBe(true);
     },
   );
 
@@ -158,8 +158,8 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
 
   it("every production file that branches through `instanceof Date` is declared", () => {
     const declared = new Set(REGUAS.map((r) => r.onde.split(":")[0]));
-    const isentos = new Set(FORA_DA_LISTA.map((f) => f.arquivo));
-    const sitios = sitiosQueRamoamPorDate();
+    const isentos = new Set(NOT_LISTED.map((f) => f.arquivo));
+    const sitios = sitesBranchingOnDate();
 
     expect(sitios.length, "a varredura não achou site nenhum — instrumento quebrado").toBeGreaterThan(
       10,
@@ -179,8 +179,8 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
   });
 
   it("exemption whose file stopped branching due to `Date` fails: debt paid, remove entry", () => {
-    const sitios = new Set(sitiosQueRamoamPorDate().map((s) => s.arquivo));
-    const pagas = FORA_DA_LISTA.filter((f) => !sitios.has(f.arquivo)).map((f) => f.arquivo);
+    const sitios = new Set(sitesBranchingOnDate().map((s) => s.arquivo));
+    const pagas = NOT_LISTED.filter((f) => !sitios.has(f.arquivo)).map((f) => f.arquivo);
     expect(pagas, "o motivo desta isenção não vale mais — apague a linha de FORA_DA_LISTA").toEqual(
       [],
     );
@@ -219,7 +219,7 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
         return typeof valor === "string" ? Date.parse(valor) : null;
       }
     `;
-    expect(linhasQueRamoamPorDate(withBranch)).toEqual([3]);
+    expect(linesBranchingOnDate(withBranch)).toEqual([3]);
 
     const onlyComment = `
       // a versão antiga fazia \`quando instanceof Date\` e por isso...
@@ -227,6 +227,6 @@ describe("repository date rulers see the `Date` that the driver delivers", () =>
         return typeof valor === "string" ? Date.parse(valor) : null;
       }
     `;
-    expect(linhasQueRamoamPorDate(onlyComment)).toEqual([]);
+    expect(linesBranchingOnDate(onlyComment)).toEqual([]);
   });
 });

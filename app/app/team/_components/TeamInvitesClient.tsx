@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useTeamInvites, type TeamInvite } from "@/hooks/team/useTeamInvites";
 import { useResendInvite } from "@/hooks/team/useResendInvite";
 import { useRevokeInvite } from "@/hooks/team/useRevokeInvite";
@@ -34,15 +34,15 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowsClockwise, Copy, DotsThree, Warning } from "@/lib/ui/icons";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { StatusConvite } from "@/lib/team/convite-status";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import type { InvitationStatus } from "@/lib/team/convite-status";
+import { roleLabel } from "@/lib/auth/types";
 
 interface Props {
   /** admin: mostra as ações de reenviar/revogar. Manager só lê. */
   canManage: boolean;
 }
 
-const BADGE_VARIANT: Record<StatusConvite, "default" | "outline" | "secondary" | "destructive"> = {
+const BADGE_VARIANT: Record<InvitationStatus, "default" | "outline" | "secondary" | "destructive"> = {
   aceito: "default",
   pendente: "outline",
   expirado: "secondary",
@@ -51,14 +51,14 @@ const BADGE_VARIANT: Record<StatusConvite, "default" | "outline" | "secondary" |
 
 export function TeamInvitesClient({ canManage }: Props) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const { data, isLoading, isError } = useTeamInvites();
   const resend = useResendInvite();
   const revoke = useRevokeInvite();
 
   const [revokeDialog, setRevokeDialog] = useState<TeamInvite | null>(null);
 
-  const STATUS_LABEL: Record<StatusConvite, string> = {
+  const STATUS_LABEL: Record<InvitationStatus, string> = {
     aceito: t("Accepted"),
     pendente: t("Pending"),
     expirado: t("Expired"),
@@ -118,7 +118,7 @@ export function TeamInvitesClient({ canManage }: Props) {
                       {inv.email}
                     </TableCell>
                     <TableCell className="max-md:p-0">
-                      <Badge variant="secondary">{t(rotuloDoPapel(inv.role))}</Badge>
+                      <Badge variant="secondary">{t(roleLabel(inv.role))}</Badge>
                     </TableCell>
                     <TableCell className="text-sm max-md:hidden">
                       {inv.interface_settings?.destinos

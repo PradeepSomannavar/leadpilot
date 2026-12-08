@@ -5,10 +5,10 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import pg from "pg";
 
-import { CREDS, EVIDENCE, cardLocator, carimbar, casoConstruido, gotoBoard, login, shotCard, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { CREDS, EVIDENCE, cardLocator, stamp, builtCase, gotoBoard, login, shotCard, shotPage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const envVars = carregarEnvLocal();
+const envVars = loadEnvLocal();
 const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -198,7 +198,7 @@ async function reveladoBy(
 
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  const suffix = carimbar([
+  const suffix = stamp([
     "tests/capture-wave-5-tela.ts",
     "components/kanban/KanbanCard.tsx",
     "lib/kanban/card-state.ts",
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
     "hooks/kanban/useBoard.ts",
     "app/api/v1/pipelines/[id]/board/route.ts",
   ]);
-  casoConstruido(
+  builtCase(
     "três leads irmãos criados aqui, com score gravado à mão — o dado real não tem o par zero/ausente",
   );
 

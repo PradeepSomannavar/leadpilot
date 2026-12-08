@@ -3,7 +3,7 @@ import type { ActionCtx } from "@/lib/automation/types";
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/assign-owner";
-import { sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberSuffix } from "@/lib/users/rotulo-do-atendente";
 
 const PERSON = "11111111-1111-4111-8111-111111111111";
 
@@ -68,7 +68,7 @@ describe("assign_owner in round-robin mode", () => {
     const admin = adminFake({ data: { user_id: PERSON, posicao: 1 }, error: null }, null);
     const r = await getAction("assign_owner")!.execute(ctx(admin), ROTATION);
     expect(r.status).toBe("success");
-    expect(r.detail?.explicacao).toBe(`Vez de Atendente ${sufixoDoMembro(PERSON)}, posição 1 da fila do rodízio.`);
+    expect(r.detail?.explicacao).toBe(`Vez de Atendente ${memberSuffix(PERSON)}, posição 1 da fila do rodízio.`);
     expect(r.detail?.explicacao).not.toContain("11111111");
   });
 

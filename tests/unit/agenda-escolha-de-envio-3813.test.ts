@@ -1,17 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
+import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
 import {
-  AgendaPuladoError,
+  CalendarSkipError,
   CHAVE_DA_ESCOLHA,
-  ESCOLHA_PADRAO,
+  DEFAULT_CHOICE,
   MOTIVO_DO_PULO,
-  decidirNoEnvio,
-  lerEscolhaNoEnvio,
+  decideAtSend,
+  readSendChoice,
 } from "@/lib/agenda/escolha-no-envio";
-import { escolhaDoFluxo } from "@/lib/agenda/escolha-no-envio-leitura";
-import { AgendaDeferredError, type ProtecaoAgenda } from "@/lib/agenda/protecao-followup";
+import { flowChoice } from "@/lib/agenda/escolha-no-envio-leitura";
+import { CalendarDeferredError, type CalendarProtection } from "@/lib/agenda/protecao-followup";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "44444444-4444-4444-8444-444444444444";
@@ -26,7 +26,7 @@ const COMMITMENT = {
   ends_at: "2027-01-31T13:00:00.000Z",
 };
 
-const PROTECTION_POSTPONED: ProtecaoAgenda = {
+const PROTECTION_POSTPONED: CalendarProtection = {
   adiar: true,
   motivo: "agendado",
   appointment_id: COMMITMENT.id,
@@ -80,7 +80,7 @@ function databaseFalse(options: {
 
 describe("#3813 — the decision, no bench", () => {
   it("pattern (`adiar`) retains today's postponement: same reason, same instant", () => {
-    expect(decidirNoEnvio(PROTECTION_POSTPONED, ESCOLHA_PADRAO)).toEqual({
+    expect(decideAtSend(PROTECTION_POSTPONED, DEFAULT_CHOICE)).toEqual({
       acao: "adiar",
       motivo: "agendado",
       appointment_id: COMMITMENT.id,
@@ -89,7 +89,7 @@ describe("#3813 — the decision, no bench", () => {
   });
 
   it("`enviar mesmo assim` does not postpone — the commitment no longer holds the shipment", () => {
-    expect(decidirNoEnvio(PROTECTION_POSTPONED, "enviar")).toEqual({
+    expect(decideAtSend(PROTECTION_POSTPONED, "enviar")).toEqual({
       acao: "enviar",
       motivo: "agendado",
       appointment_id: COMMITMENT.id,
@@ -97,7 +97,7 @@ describe("#3813 — the decision, no bench", () => {
   });
 
   it("`não enviar` SKIP with recordable reason — does not delay and does not fail", () => {
-    expect(decidirNoEnvio(PROTECTION_POSTPONED, "nao_enviar")).toEqual({
+    expect(decideAtSend(PROTECTION_POSTPONED, "nao_enviar")).toEqual({
       acao: "pular",
       motivo: MOTIVO_DO_PULO,
       appointment_id: COMMITMENT.id,
@@ -105,28 +105,28 @@ describe("#3813 — the decision, no bench", () => {
   });
 
   it("without commitment, the three choices send (the choice does not create a block)", () => {
-    const withoutCommitment: ProtecaoAgenda = {
+    const withoutCommitment: CalendarProtection = {
       adiar: false,
       motivo: "sem_compromisso",
       appointment_id: null,
       reavaliar_em: null,
     };
     for (const choice of ["adiar", "enviar", "nao_enviar"] as const) {
-      expect(decidirNoEnvio(withoutCommitment, choice), choice).toMatchObject({ acao: "enviar" });
+      expect(decideAtSend(withoutCommitment, choice), choice).toMatchObject({ acao: "enviar" });
     }
   });
 
   it("reading unavailable remains CLOSED in any choice", () => {
 
 
-    const indisponivel: ProtecaoAgenda = {
+    const indisponivel: CalendarProtection = {
       adiar: true,
       motivo: "leitura_indisponivel",
       appointment_id: null,
       reavaliar_em: "2026-10-31T12:01:00.000Z",
     };
     for (const choice of ["adiar", "enviar", "nao_enviar"] as const) {
-      expect(decidirNoEnvio(indisponivel, choice), choice).toMatchObject({
+      expect(decideAtSend(indisponivel, choice), choice).toMatchObject({
         acao: "adiar",
         motivo: "leitura_indisponivel",
       });
@@ -144,11 +144,11 @@ describe("#3813 — read tolerant to old/missing configuration", () => {
     ["booleano (o `proteger_pela_agenda` de outra tela)", { [CHAVE_DA_ESCOLHA]: true }],
     ["maiúsculas", { [CHAVE_DA_ESCOLHA]: "ENVIAR" }],
   ])("%s falls into default and NEVER launches", (label, bruto) => {
-    expect(lerEscolhaNoEnvio(bruto)).toBe("adiar");
+    expect(readSendChoice(bruto)).toBe("adiar");
   });
 
   it.each(["adiar", "enviar", "nao_enviar"] as const)("`%s` is read as is", (value) => {
-    expect(lerEscolhaNoEnvio({ [CHAVE_DA_ESCOLHA]: value })).toBe(value);
+    expect(readSendChoice({ [CHAVE_DA_ESCOLHA]: value })).toBe(value);
   });
 });
 
@@ -161,37 +161,37 @@ describe("#3813 — shipping hold respects choice", () => {
 
   it("no choice: postpone as usual (AgendaDeferredError)", async () => {
     const admin = databaseFalse({ compromissos: [COMMITMENT] });
-    await expect(assertAgendaEffectSupabase(admin, ctx())).rejects.toBeInstanceOf(AgendaDeferredError);
+    await expect(assertCalendarEffectSupabase(admin, ctx())).rejects.toBeInstanceOf(CalendarDeferredError);
   });
 
   it("`enviar`: DOES NOT launch — shipping continues even with future commitment", async () => {
     const admin = databaseFalse({ compromissos: [COMMITMENT] });
-    await expect(assertAgendaEffectSupabase(admin, ctx("enviar"))).resolves.toBeUndefined();
+    await expect(assertCalendarEffectSupabase(admin, ctx("enviar"))).resolves.toBeUndefined();
   });
 
   it("`nao_enviar`: throws SKIP (with reason), never AgendaDeferredError", async () => {
     const admin = databaseFalse({ compromissos: [COMMITMENT] });
-    const error = await assertAgendaEffectSupabase(admin, ctx("nao_enviar")).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(AgendaPuladoError);
-    expect(error).not.toBeInstanceOf(AgendaDeferredError);
-    expect((error as AgendaPuladoError).protection.appointment_id).toBe(COMMITMENT.id);
-    expect((error as AgendaPuladoError).message).toContain(MOTIVO_DO_PULO);
+    const error = await assertCalendarEffectSupabase(admin, ctx("nao_enviar")).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CalendarSkipError);
+    expect(error).not.toBeInstanceOf(CalendarDeferredError);
+    expect((error as CalendarSkipError).protection.appointment_id).toBe(COMMITMENT.id);
+    expect((error as CalendarSkipError).message).toContain(MOTIVO_DO_PULO);
   });
 });
 
 describe("#3813 — choosing the follow-up FLOW", () => {
   it("reads the published configuration of the agent (`ai_agent_versions.followup`)", async () => {
     const admin = databaseFalse({ followup: { enabled: true, [CHAVE_DA_ESCOLHA]: "enviar" } });
-    await expect(escolhaDoFluxo(admin, ORG, "enr-1")).resolves.toBe("enviar");
+    await expect(flowChoice(admin, ORG, "enr-1")).resolves.toBe("enviar");
   });
 
   it("old configuration, without the key, falls into default", async () => {
     const admin = databaseFalse({ followup: { enabled: true, flow_pointer_ids: [], send_window: null } });
-    await expect(escolhaDoFluxo(admin, ORG, "enr-1")).resolves.toBe(ESCOLHA_PADRAO);
+    await expect(flowChoice(admin, ORG, "enr-1")).resolves.toBe(DEFAULT_CHOICE);
   });
 
   it("Failed read falls back to default instead of dropping the send", async () => {
     const admin = databaseFalse({ falharFollowup: true });
-    await expect(escolhaDoFluxo(admin, ORG, "enr-1")).resolves.toBe(ESCOLHA_PADRAO);
+    await expect(flowChoice(admin, ORG, "enr-1")).resolves.toBe(DEFAULT_CHOICE);
   });
 });

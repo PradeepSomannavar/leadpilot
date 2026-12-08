@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { fail } from "@/lib/api/wrappers";
 import { readFileSync } from "node:fs";
-import { MOTIVO_DA_PERDA_OBRIGATORIO } from "@/lib/leads/motivo-da-perda";
+import { LOSS_REASON_REQUIRED } from "@/lib/leads/motivo-da-perda";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -169,7 +169,7 @@ describe("drag the card to the loss step for no reason (#917)", () => {
   it("the exit that the refusal names actually exists in the card menu", () => {
 
 
-    const named = /“([^”]+)”/.exec(MOTIVO_DA_PERDA_OBRIGATORIO)?.[1];
+    const named = /“([^”]+)”/.exec(LOSS_REASON_REQUIRED)?.[1];
     expect(named, "a recusa precisa nomear o item de menu entre aspas").toBeDefined();
     const menu = readFileSync("components/kanban/KanbanCardActions.tsx", "utf8");
     expect(menu).toContain(`t("${named}")`);

@@ -3,22 +3,22 @@
 import { format } from "date-fns";
 import * as React from "react";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
-import { dataDeParede } from "@/lib/agenda/fuso";
+import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
+import { wallDate } from "@/lib/agenda/fuso";
 import {
-  colunasDoQuadro,
-  livresPorColuna,
-  posicionarNaLinha,
-  type HorarioLivreDoQuadro,
-  type PassoDoQuadro,
+  boardColumns,
+  availableSlotsByColumn,
+  positionOnTimeline,
+  type BoardAvailableSlot,
+  type BoardStep,
 } from "@/lib/agenda/quadro-por-profissional";
 import { cn } from "@/lib/utils";
 
-import { AvatarDaPessoa } from "./AvatarDaPessoa";
-import { corDaTrilha, fundoDaTrilha } from "./paleta";
-import type { Agendamento, Pessoa } from "./tipos";
+import { PersonAvatar } from "./AvatarDaPessoa";
+import { trackColor, trackBackground } from "./paleta";
+import type { Appointment, Person } from "./tipos";
 
 /** Largura da coluna de nomes e altura de uma faixa — mesmas réguas em todo o quadro. */
 const LARGURA_DOS_NOMES = "11rem";
@@ -33,11 +33,11 @@ const HACHURA_DO_FECHAMENTO =
   "repeating-linear-gradient(135deg, var(--color-border) 0 1px, transparent 1px 7px), var(--color-surface-elevated)";
 
 type ItemDaLinha =
-  | { tipo: "agendamento"; agendamento: Agendamento }
-  | { tipo: "fechamento"; fechamento: FechamentoDaGrade };
+  | { tipo: "agendamento"; agendamento: Appointment }
+  | { tipo: "fechamento"; fechamento: ScheduleClosure };
 
 /** O QUADRO POR PROFISSIONAL (#4186): uma linha por pessoa, o dia na horizontal. */
-export function QuadroPorProfissional({
+export function BoardByProfessional({
   dia,
   fuso,
   pessoas,
@@ -55,27 +55,27 @@ export function QuadroPorProfissional({
   dia: Date;
   fuso: string;
   /** As linhas, já filtradas por quem chama (o filtro de pessoas manda aqui também). */
-  pessoas: Pessoa[];
-  agendamentos: Agendamento[];
-  fechamentos?: FechamentoDaGrade[];
+  pessoas: Person[];
+  agendamentos: Appointment[];
+  fechamentos?: ScheduleClosure[];
   /**
    * Os horários livres de cada pessoa, como o motor devolveu. `undefined` para
    * uma pessoa = ainda não chegou ou não há serviço escolhido:
    */
-  livres: Record<string, HorarioLivreDoQuadro[] | undefined>;
+  livres: Record<string, BoardAvailableSlot[] | undefined>;
   primeiraHora: number;
   ultimaHora: number;
-  passoMin?: PassoDoQuadro;
+  passoMin?: BoardStep;
   /** Sem isto o quadro é só leitura (quem não pode marcar). */
   onMarcarEm?: (instante: string, pessoaId: string) => void;
   onAbrirAgendamento?: (id: string) => void;
   className?: string;
 }) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const diaISO = format(dia, "yyyy-MM-dd");
   const colunas = React.useMemo(
-    () => colunasDoQuadro(primeiraHora, ultimaHora, passoMin),
+    () => boardColumns(primeiraHora, ultimaHora, passoMin),
     [primeiraHora, ultimaHora, passoMin],
   );
   const molde = `${LARGURA_DOS_NOMES} repeat(${colunas.length}, minmax(${LARGURA_MINIMA_DA_COLUNA}, 1fr))`;
@@ -159,15 +159,15 @@ function LinhaDoProfissional({
   onMarcarEm,
   onAbrirAgendamento,
 }: {
-  pessoa: Pessoa;
+  pessoa: Person;
   diaISO: string;
   fuso: string;
   molde: string;
-  colunas: ReturnType<typeof colunasDoQuadro>;
-  passoMin: PassoDoQuadro;
-  agendamentos: Agendamento[];
-  fechamentos: FechamentoDaGrade[];
-  livres: HorarioLivreDoQuadro[] | undefined;
+  colunas: ReturnType<typeof boardColumns>;
+  passoMin: BoardStep;
+  agendamentos: Appointment[];
+  fechamentos: ScheduleClosure[];
+  livres: BoardAvailableSlot[] | undefined;
   dataEscrita: string;
   onMarcarEm?: (instante: string, pessoaId: string) => void;
   onAbrirAgendamento?: (id: string) => void;
@@ -191,11 +191,11 @@ function LinhaDoProfissional({
           termina: f.termina,
         })),
     ];
-    return posicionarNaLinha(pedacos, colunas, passoMin, diaISO, fuso);
+    return positionOnTimeline(pedacos, colunas, passoMin, diaISO, fuso);
   }, [agendamentos, fechamentos, pessoa.id, colunas, passoMin, diaISO, fuso]);
 
   const ofertas = React.useMemo(
-    () => livresPorColuna(livres ?? [], colunas, passoMin, diaISO, fuso),
+    () => availableSlotsByColumn(livres ?? [], colunas, passoMin, diaISO, fuso),
     [livres, colunas, passoMin, diaISO, fuso],
   );
 
@@ -214,7 +214,7 @@ function LinhaDoProfissional({
         className="sticky left-0 z-10 flex items-center gap-2 border-r border-border bg-surface px-3"
         style={{ gridColumn: 1, gridRow: `1 / span ${faixas}` }}
       >
-        <AvatarDaPessoa pessoa={pessoa} tamanho="sm" />
+        <PersonAvatar pessoa={pessoa} tamanho="sm" />
         <span className="min-w-0">
           <span className="block truncate text-xs font-semibold text-text">{pessoa.nome}</span>
           <span className="block text-[10px] text-text-muted">
@@ -280,8 +280,8 @@ function LinhaDoProfissional({
         }
         const a = p.item.agendamento;
         const doGoogle = a.origem === "google_sync";
-        const inicio = format(dataDeParede(new Date(a.comeca), fuso), "HH:mm");
-        const fim = format(dataDeParede(new Date(a.termina), fuso), "HH:mm");
+        const inicio = format(wallDate(new Date(a.comeca), fuso), "HH:mm");
+        const fim = format(wallDate(new Date(a.termina), fuso), "HH:mm");
         const titulo = doGoogle ? t("Busy") : a.titulo;
         return (
           <button
@@ -301,7 +301,7 @@ function LinhaDoProfissional({
               ...estilo,
               background: doGoogle
                 ? "repeating-linear-gradient(135deg, var(--color-border) 0 4px, transparent 4px 10px), var(--color-surface-elevated)"
-                : fundoDaTrilha(pessoa.trilha),
+                : trackBackground(pessoa.trilha),
             }}
           >
             <span
@@ -310,7 +310,7 @@ function LinhaDoProfissional({
               style={{
                 backgroundColor: doGoogle
                   ? "var(--color-border-strong)"
-                  : corDaTrilha(pessoa.trilha),
+                  : trackColor(pessoa.trilha),
               }}
             />
             <span className="ml-1 truncate text-[11px] leading-4 font-semibold text-text">

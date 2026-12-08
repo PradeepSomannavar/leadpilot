@@ -4,7 +4,7 @@ import { formatDistanceStrict } from "date-fns";
 import type { Locale } from "date-fns";
 
 
-export interface FatosDoComando {
+export interface ControlFacts {
   status: string;
 
   automaticoDaOrg?: boolean;
@@ -26,7 +26,7 @@ export interface FatosDoComando {
   automaticoDaConversa?: boolean;
 }
 
-export type Comando =
+export type Control =
 
   | { quem: "humano"; userId: string; nome: string | null }
 
@@ -41,7 +41,7 @@ export type Comando =
 
 const REASON_SERVICE_MANUAL = "Manual support through the channel (reply outside the CRM)";
 
-export type MotivoDoSilencio =
+export type SilenceReason =
 
   | "atendente_no_comando"
 
@@ -58,14 +58,14 @@ export type MotivoDoSilencio =
    */
   | "contato_descadastrado";
 
-export interface ComandoDaConversa {
-  comando: Comando;
+export interface ConversationControl {
+  comando: Control;
 
   automaticoAtivo: boolean;
 
   travaVigente: boolean;
 
-  motivo: MotivoDoSilencio | null;
+  motivo: SilenceReason | null;
 
   silencioAte: Date | null;
 }
@@ -75,42 +75,42 @@ const INFINITY = "infinity";
 const MINUS_INFINITY = "-infinity";
 
 
-export const STATUS_ENCERRADOS_LISTA = ["closed", "archived", "resolved"] as const;
-export const STATUS_ENCERRADOS: ReadonlySet<string> = new Set(STATUS_ENCERRADOS_LISTA);
+export const CLOSED_STATUS_LIST = ["closed", "archived", "resolved"] as const;
+export const CLOSED_STATUSES: ReadonlySet<string> = new Set(CLOSED_STATUS_LIST);
 
 
-export const COMANDOS_SEM_DONO_E_ABERTOS = ["aguardando", "automatico", "ninguem"] as const;
+export const UNOWNED_AND_OPEN_CONTROLS = ["aguardando", "automatico", "ninguem"] as const;
 
-export interface PreFiltroDoComando {
+export interface ControlPrefilter {
 
   semDono: true;
   statusEncerrados: readonly string[];
 }
 
 
-export function preFiltroDoComando(
+export function controlPrefilter(
   command: string | readonly string[] | null | undefined,
-): PreFiltroDoComando | null {
+): ControlPrefilter | null {
   const requests = typeof command === "string" ? [command] : (command ?? []);
   if (requests.length === 0) return null;
   const insideOfSet = requests.every((c) =>
-    (COMANDOS_SEM_DONO_E_ABERTOS as readonly string[]).includes(c),
+    (UNOWNED_AND_OPEN_CONTROLS as readonly string[]).includes(c),
   );
   if (!insideOfSet) return null;
-  return { semDono: true, statusEncerrados: STATUS_ENCERRADOS_LISTA };
+  return { semDono: true, statusEncerrados: CLOSED_STATUS_LIST };
 }
 
 
-export interface ConsultaComPreFiltro<Q> {
+export interface QueryWithPrefilter<Q> {
   is(column: string, value: null): Q;
   not(column: string, operator: "in", value: string): Q;
 }
 
-export function comPreFiltroDoComando<Q extends ConsultaComPreFiltro<Q>>(
+export function withControlPrefilter<Q extends QueryWithPrefilter<Q>>(
   query: Q,
   command: string | readonly string[] | null | undefined,
 ): Q {
-  const pre = preFiltroDoComando(command);
+  const pre = controlPrefilter(command);
 
 
   if (!pre) return query;
@@ -120,7 +120,7 @@ export function comPreFiltroDoComando<Q extends ConsultaComPreFiltro<Q>>(
 }
 
 
-export function silencioVigente(
+export function currentSilence(
   value: string | null | undefined,
   now: Date,
 ): { vigente: boolean; duravel: boolean; ate: Date | null } {
@@ -133,14 +133,14 @@ export function silencioVigente(
   return { vigente: until.getTime() > now.getTime(), duravel: false, ate: until };
 }
 
-export function comandoDaConversa(facts: FatosDoComando, now: Date = new Date()): ComandoDaConversa {
-  const silence = silencioVigente(facts.bot_silenced_until, now);
+export function conversationControl(facts: ControlFacts, now: Date = new Date()): ConversationControl {
+  const silence = currentSilence(facts.bot_silenced_until, now);
   const locked = facts.force_human === true;
   const blocked = facts.is_blocked === true;
-  const closed = STATUS_ENCERRADOS.has(facts.status);
+  const closed = CLOSED_STATUSES.has(facts.status);
   const group = facts.is_group === true;
 
-  const command: Comando = facts.assigned_to_user_id
+  const command: Control = facts.assigned_to_user_id
     ? {
         quem: "humano",
         userId: facts.assigned_to_user_id,
@@ -163,12 +163,12 @@ export function comandoDaConversa(facts: FatosDoComando, now: Date = new Date())
             : { quem: "automatico" };
 
 
-  const commandFinal: Comando = command;
+  const commandFinal: Control = command;
 
   const automaticActive =
     !group && !closed && !locked && !blocked && !silence.vigente && facts.automaticoDaConversa !== false;
 
-  const reason: MotivoDoSilencio | null = automaticActive
+  const reason: SilenceReason | null = automaticActive
     ? null
     : group
       ? null
@@ -206,7 +206,7 @@ export function comandoDaConversa(facts: FatosDoComando, now: Date = new Date())
 }
 
 
-export const ROTULO_DO_COMANDO: Record<Comando["quem"], string> = {
+export const CONTROL_LABEL: Record<Control["quem"], string> = {
   humano: "In progress",
   automatico: "Automatic responding",
   ninguem: "No agent",
@@ -214,7 +214,7 @@ export const ROTULO_DO_COMANDO: Record<Comando["quem"], string> = {
   encerrada: "Closed",
 };
 
-export const ROTULO_DO_MOTIVO: Record<MotivoDoSilencio, string> = {
+export const REASON_LABEL: Record<SilenceReason, string> = {
   atendimento_pelo_celular: "Automatic paused — handled from the phone (#on turns it back on)",
   atendente_no_comando: "Automatic paused — someone took over",
   contato_travado: "Automatic paused for this client",
@@ -224,17 +224,17 @@ export const ROTULO_DO_MOTIVO: Record<MotivoDoSilencio, string> = {
 };
 
 
-export const COMANDOS_DO_BANCO = [
+export const DATABASE_CONTROLS = [
   "humano",
   "automatico",
   "aguardando",
   "encerrada",
   "ninguem",
 ] as const;
-export type ComandoDoBanco = (typeof COMANDOS_DO_BANCO)[number];
+export type DatabaseControl = (typeof DATABASE_CONTROLS)[number];
 
 
-export function comandosDaFila(automaticOfOrg?: boolean): ComandoDoBanco[] {
+export function queueControls(automaticOfOrg?: boolean): DatabaseControl[] {
 
 
   return automaticOfOrg === false
@@ -244,20 +244,20 @@ export function comandosDaFila(automaticOfOrg?: boolean): ComandoDoBanco[] {
 
 
 
-export function ehAFila(f: {
+export function isQueue(f: {
   comando?: readonly string[] | null;
   assigned_to?: string | null;
 }): boolean {
   return f.comando?.includes("aguardando") ?? f.assigned_to === "unassigned";
 }
 
-export const ORDEM_DA_ESPERA = {
+export const WAIT_ORDER = {
   coluna: "awaiting_since",
   opcoes: { ascending: true, nullsFirst: false },
 } as const;
 
 
-export function esperaDaConversa(c: {
+export function conversationWait(c: {
   awaiting_since?: string | null;
   last_inbound_at?: string | null;
   created_at?: string | null;
@@ -266,7 +266,7 @@ export function esperaDaConversa(c: {
 }
 
 
-export function rotuloDaEspera(
+export function waitLabel(
   since: string | null,
   now: Date,
   t: (text: string) => string = (text) => text,

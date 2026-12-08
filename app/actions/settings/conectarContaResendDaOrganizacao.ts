@@ -1,23 +1,23 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
-import { verificarDominioNaResend } from "@/lib/email/resend-da-organizacao";
+import { verifyDomainInResend } from "@/lib/email/resend-da-organizacao";
 import {
-  contaResendDaOrganizacaoSchema,
-  type ContaResendDaOrganizacaoInput,
+  organizationResendAccountSchema,
+  type OrganizationResendAccountInput,
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ConectarContaResendResult =
+export type ConnectResendAccountResult =
   | { ok: true }
   | ResendAccountFailure;
 
@@ -56,28 +56,28 @@ async function authorize(): Promise<Authorized> {
   if (supportWriteError(authUser.support)) return { ok: false, falha: { ok: false, error: "forbidden_role" } };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, falha: { ok: false, error: "forbidden_tenant" } };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, falha: { ok: false, error: "forbidden_role" } };
   }
   // AFTER the role check: users without the role get `forbidden_role`; those with it
   // are asked for the second factor, in the same order as the branding action.
-  if (await mfaEmDivida()) return { ok: false, falha: { ok: false, error: "mfa_required" } };
+  if (await isMfaOutstanding()) return { ok: false, falha: { ok: false, error: "mfa_required" } };
   const hdrs = await headers();
   return {
     ok: true,
     orgId: activeOrg.orgId,
     userId: authUser.id,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent") ?? null,
   };
 }
 
 /** Connects the organization's Resend ACCOUNT (#3287, bring-your-own-account slice). */
-export async function conectarContaResendDaOrganizacao(
-  input: ContaResendDaOrganizacaoInput,
-): Promise<ConectarContaResendResult> {
-  const parsed = contaResendDaOrganizacaoSchema.safeParse(input);
+export async function connectOrganizationResendAccount(
+  input: OrganizationResendAccountInput,
+): Promise<ConnectResendAccountResult> {
+  const parsed = organizationResendAccountSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }
@@ -88,7 +88,7 @@ export async function conectarContaResendDaOrganizacao(
 
   // The DOMAIN must be VERIFIED on the account (criterion E). Rejecting here with
   // a specific message avoids "connecting" an account that would fail on every …
-  const verification = await verificarDominioNaResend(api_key, from_email);
+  const verification = await verifyDomainInResend(api_key, from_email);
   if (!verification.ok) {
     if (verification.motivo === "dominio_nao_verificado") {
       return { ok: false, error: "dominio_nao_verificado", details: verification.dominio };
@@ -155,8 +155,8 @@ export async function conectarContaResendDaOrganizacao(
  * Disconnects the organization's Resend account by deleting the row. Sending
  * immediately falls back to the platform router (this is the invariant …
  */
-export async function desconectarContaResendDaOrganizacao(): Promise<
-  ConectarContaResendResult
+export async function disconnectOrganizationResendAccount(): Promise<
+  ConnectResendAccountResult
 > {
   const actor = await authorize();
   if (!actor.ok) return actor.falha;

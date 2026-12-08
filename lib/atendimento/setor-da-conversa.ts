@@ -2,14 +2,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 
 
 export const CHAVE_DA_ORIGEM_DO_SETOR = "setor_origem";
 
 
-export type OrigemDoSetor = "manual" | "ia" | "automacao";
+export type DepartmentOrigin = "manual" | "ia" | "automacao";
 
 
 const CLOSED_STATUSES = ["closed", "archived"] as const;
@@ -18,7 +18,7 @@ const CLOSED_STATUSES = ["closed", "archived"] as const;
 const QUEUED_STATUS = ["open", "pending"] as const;
 
 
-export type RecusaDoSetor =
+export type DepartmentRejection =
   | "conversa_nao_encontrada"
   | "setor_inexistente"
   | "conversa_encerrada"
@@ -30,7 +30,7 @@ export type RecusaDoSetor =
   | "setores_desligados"
   | "falha_ao_gravar";
 
-export type ResultadoDoSetor =
+export type DepartmentResult =
   | {
       ok: true;
 
@@ -41,10 +41,10 @@ export type ResultadoDoSetor =
 
       redistribuiu: boolean;
     }
-  | { ok: false; motivo: RecusaDoSetor; mensagem: string };
+  | { ok: false; motivo: DepartmentRejection; mensagem: string };
 
 
-export interface AtorDoSetor {
+export interface DepartmentActor {
   tipo: "user" | "ai_agent" | "automacao" | "api_token";
   userId?: string | null;
   apiTokenId?: string | null;
@@ -52,7 +52,7 @@ export interface AtorDoSetor {
   id?: string | null;
 }
 
-export interface EntradaDoSetor {
+export interface DepartmentInput {
 
   db: SupabaseClient;
 
@@ -61,10 +61,10 @@ export interface EntradaDoSetor {
   conversationId: string;
 
   sectorId: string | null;
-  origem: OrigemDoSetor;
+  origem: DepartmentOrigin;
 
   sobrescreverSetorManual?: boolean;
-  ator: AtorDoSetor;
+  ator: DepartmentActor;
   requestId?: string | null;
 
   moduloJaConferido?: boolean;
@@ -80,10 +80,10 @@ interface SectorConversation {
 }
 
 
-export function origemGravada(conversation: {
+export function recordedOrigin(conversation: {
   sector_id: string | null;
   metadata: unknown;
-}): OrigemDoSetor | null {
+}): DepartmentOrigin | null {
   const metadata =
     conversation.metadata && typeof conversation.metadata === "object"
       ? (conversation.metadata as Record<string, unknown>)
@@ -94,20 +94,20 @@ export function origemGravada(conversation: {
 }
 
 
-export function podeSobrescreverSetorManual(
+export function canOverrideManualDepartment(
   conversation: { sector_id: string | null; metadata: unknown },
-  origin: OrigemDoSetor,
+  origin: DepartmentOrigin,
   overwriteManualSector: boolean,
 ): boolean {
   if (origin === "manual") return true;
   if (overwriteManualSector) return true;
   if (!conversation.sector_id) return true;
-  return origemGravada(conversation) !== "manual";
+  return recordedOrigin(conversation) !== "manual";
 }
 
 
 function auditMetadata(
-  input: EntradaDoSetor,
+  input: DepartmentInput,
   fromValue: string | null,
   toValue: string | null,
   redistributed: boolean,
@@ -125,14 +125,14 @@ function auditMetadata(
 }
 
 
-export async function definirSetorDaConversa(input: EntradaDoSetor): Promise<ResultadoDoSetor> {
+export async function setConversationDepartment(input: DepartmentInput): Promise<DepartmentResult> {
   const { db, organizationId, conversationId, sectorId, origem: origin } = input;
   const admin = input.admin ?? db;
 
   if (!input.moduloJaConferido) {
 
 
-    if (!(await moduloLigado(admin, "setores"))) {
+    if (!(await isModuleEnabled(admin, "setores"))) {
       return { ok: false, motivo: "setores_desligados", mensagem: "Departments are turned off on this installation." };
     }
   }
@@ -212,7 +212,7 @@ export async function definirSetorDaConversa(input: EntradaDoSetor): Promise<Res
     return { ok: true, de: fromValue, para: sectorId, mudou: false, redistribuiu: false };
   }
 
-  if (!podeSobrescreverSetorManual(conversation, origin, input.sobrescreverSetorManual === true)) {
+  if (!canOverrideManualDepartment(conversation, origin, input.sobrescreverSetorManual === true)) {
     return {
       ok: false,
       motivo: "setor_manual_preservado",

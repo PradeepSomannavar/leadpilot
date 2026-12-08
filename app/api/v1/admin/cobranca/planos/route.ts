@@ -8,15 +8,15 @@ import { randomUUID } from "node:crypto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { MOEDAS_DO_ASAAS } from "@/lib/cobranca/vocabulario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { installationProvider } from "@/lib/cobranca/configuracao";
+import { ASAAS_CURRENCIES } from "@/lib/cobranca/vocabulario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(req: NextRequest) {
@@ -26,29 +26,29 @@ export async function POST(req: NextRequest) {
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
-  const body = novoPlanoSchema.safeParse(await req.json().catch(() => null));
+  const body = newPlanSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     return fail("validation_failed", "Invalid plan", 400, { requestId, details: body.error.flatten() });
   }
   // Migration 9332: Asaas has no currency support and would charge the amount as BRL.
   // When connected, non-BRL plans are rejected here with a clear message, not at checkout.
   const moeda = body.data.moeda ?? "BRL";
-  if (!MOEDAS_DO_ASAAS.includes(moeda) && (await provedorDaInstalacao()) === "asaas") {
+  if (!ASAAS_CURRENCIES.includes(moeda) && (await installationProvider()) === "asaas") {
     return fail("validation_failed", "Asaas only charges in reais. For dollars or euros, connect Stripe.", 422, { requestId });
   }
 
   const { data: plano, error } = await admin
     .from("cobranca_planos")
     .insert({ ...body.data, updated_by: adminCtx.user.id })
-    .select(COLUNAS_DO_PLANO)
+    .select(PLAN_COLUMNS)
     .single();
   if (error?.code === "23505") {
     return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });

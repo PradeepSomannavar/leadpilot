@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData, useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale, useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { useMemo, useState } from "react";
@@ -32,19 +32,19 @@ import {
 import { CaretLeft, Clock, Pause, Play, SkipForward, Trash, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import {
-  descreveEvento,
-  rotuloDoStatus,
-  tipoDoNo,
-  tomDoStatus,
-  type EventoDeEnrollment,
-  type NoDoDossie,
+  describeEvent,
+  statusLabel,
+  nodeType,
+  statusTone,
+  type EnrollmentEvent,
+  type DossierNode,
 } from "@/lib/followup/eventos-legiveis";
-import { DESFECHOS, statusCancelavel } from "@/lib/followup/vocabulario";
-import { useFollowupEnrollment, useIntervirNoFollowup } from "@/hooks/followup/useFollowupEnrollment";
+import { OUTCOMES, statusCancelavel } from "@/lib/followup/vocabulario";
+import { useFollowupEnrollment, useInterveneInFollowup } from "@/hooks/followup/useFollowupEnrollment";
 import { useCancelFollowupEnrollment } from "@/hooks/followup/useFollowupQueue";
 import { useT } from "@/hooks/i18n/useT";
 
-import { PlanoDeTempoBloco } from "./PlanoDeTempo";
+import { TimePlanBlock } from "./PlanoDeTempo";
 
 interface Props {
   id: string;
@@ -90,16 +90,16 @@ function Timeline({
   autores: authors,
   truncado,
 }: {
-  eventos: EventoDeEnrollment[];
-  nos: NoDoDossie[];
+  eventos: EnrollmentEvent[];
+  nos: DossierNode[];
   autores: Record<string, string>;
   truncado: boolean;
 }) {
   const t = useT();
   // At the component TOP, never inside `map`: a hook in a loop violates React's
   // Rules of Hooks, and the codemod that inserted them does not know this boundary.
-  const tagDoIdioma = useTagDeIdioma();
-  const localeDaData = useLocaleDeData();
+  const tagDoIdioma = useLanguageTag();
+  const localeDaData = useDateLocale();
   const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
 
   if (events.length === 0) {
@@ -119,7 +119,7 @@ function Timeline({
       )}
       <ul className="border-l border-border pl-3" data-testid="dossie-timeline">
         {events.map((event) => {
-          const read = descreveEvento(event, byId, tagDoIdioma);
+          const read = describeEvent(event, byId, tagDoIdioma);
           const authorId = (event.payload as { actor_user_id?: unknown } | null)?.actor_user_id;
           const name = typeof authorId === "string" ? authors[authorId] : undefined;
           return (
@@ -149,11 +149,11 @@ function Timeline({
   );
 }
 
-export function DossieDoFollowup({ id, canWrite }: Props) {
-  const localeDaData = useLocaleDeData();
+export function FollowupDossier({ id, canWrite }: Props) {
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, isError } = useFollowupEnrollment(id);
-  const intervir = useIntervirNoFollowup();
+  const intervir = useInterveneInFollowup();
   const cancel = useCancelFollowupEnrollment();
   const [adiando, setAdiando] = useState(false);
   const [when, setWhen] = useState("");
@@ -203,8 +203,8 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{data.contact.name}</h1>
-          <Badge variant={tomDoStatus(data.status)} data-testid="dossie-status">
-            {rotuloDoStatus(data.status, t)}
+          <Badge variant={statusTone(data.status)} data-testid="dossie-status">
+            {statusLabel(data.status, t)}
           </Badge>
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -223,7 +223,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               <>
                 <span className="font-medium">{data.no_atual.rotulo}</span>{" "}
                 <span className="text-text-muted">
-                  ({t(tipoDoNo(data.no_atual.tipo))} — {t(data.no_atual.resumo)})
+                  ({t(nodeType(data.no_atual.tipo))} — {t(data.no_atual.resumo)})
                 </span>
               </>
             ) : (
@@ -246,7 +246,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           </p>
           {data.outcome && (
             <p className="text-sm text-text-muted">
-              {t("Outcome")}: {t(DESFECHOS[data.outcome as keyof typeof DESFECHOS])}
+              {t("Outcome")}: {t(OUTCOMES[data.outcome as keyof typeof OUTCOMES])}
             </p>
           )}
           {data.cancel_reason && (
@@ -359,7 +359,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
         </section>
       )}
 
-      <PlanoDeTempoBloco
+      <TimePlanBlock
         plano={data.plano_de_tempo}
         nos={data.nos}
         decididoRelativo={relative(data.plano_de_tempo?.decidido_em ?? null, localeDaData)}

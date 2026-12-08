@@ -8,12 +8,12 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
-import { queryDaTela } from "@/lib/catalogo/busca-da-tela";
-import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
+import { viewQuery } from "@/lib/catalogo/busca-da-tela";
+import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { formatCents } from "@/lib/money";
-import { precoParaCentavos, type Produto } from "@/lib/schemas/produtos";
+import { priceToCents, type Product } from "@/lib/schemas/produtos";
 
-import { EdicaoDoProduto } from "./_edicao";
+import { ProductEditor } from "./_edicao";
 
 interface Textos {
   titulo: string;
@@ -62,9 +62,9 @@ function doRascunho(
   r: Rascunho,
   t: (s: string) => string,
 ): Record<string, unknown> | { erro: string } {
-  const preco_cents = precoParaCentavos(r.preco);
+  const preco_cents = priceToCents(r.preco);
   if (preco_cents === null) return { erro: t("Invalid price. Write it like this: 5,499.00") };
-  const custo_cents = r.custo.trim() === "" ? null : precoParaCentavos(r.custo);
+  const custo_cents = r.custo.trim() === "" ? null : priceToCents(r.custo);
   if (r.custo.trim() !== "" && custo_cents === null) return { erro: t("Invalid cost.") };
 
   return {
@@ -85,7 +85,7 @@ function doRascunho(
  * As fotos de UM produto: pôr, tirar e trocar a ordem. A primeira é a capa, e é
  * na ordem daqui que o atendente de IA as manda ao cliente.
  */
-function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<string, string> }) {
+function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<string, string> }) {
   const t = useT();
   const router = useRouter();
   const [ocupado, setOcupado] = React.useState(false);
@@ -201,7 +201,7 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
         <Button
           variant="outline"
           size="sm"
-          disabled={ocupado || fotos.length >= MAXIMO_DE_FOTOS}
+          disabled={ocupado || fotos.length >= MAX_PHOTOS}
           onClick={() => entradaRef.current?.click()}
           data-testid="adicionar-foto"
         >
@@ -215,7 +215,7 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
   );
 }
 
-export function ProdutosClient({
+export function ProductsClient({
   inicial,
   total,
   pagina,
@@ -229,7 +229,7 @@ export function ProdutosClient({
   textos,
 }: {
   /** A página atual, já filtrada no servidor (ver `lib/catalogo/busca-da-tela.ts`). */
-  inicial: Produto[];
+  inicial: Product[];
   /** Quantos produtos casam com a busca no catálogo INTEIRO, não só nesta página. */
   total: number;
   pagina: number;
@@ -269,7 +269,7 @@ export function ProdutosClient({
   // Antes ela filtrava no navegador só os 500 que a página tinha trazido.
   const irPara = React.useCallback(
     (termo: string, novaPagina: number) => {
-      const destino = queryDaTela(termo, novaPagina) || "?";
+      const destino = viewQuery(termo, novaPagina) || "?";
       iniciarNavegacao(() => router.replace(destino, { scroll: false }));
     },
     [router],
@@ -332,7 +332,7 @@ export function ProdutosClient({
     }
   }
 
-  async function alternarAtivo(p: Produto) {
+  async function alternarAtivo(p: Product) {
     try {
       await apiClient.patch(`/api/v1/products/${p.id}`, { ativo: !p.ativo });
       toast.success(t(p.ativo ? "Product disabled" : "Product reactivated"));
@@ -664,7 +664,7 @@ export function ProdutosClient({
             {podeEditar && editando === p.id ? (
               // `key` porque o painel fica na MESMA posição do DOM ao trocar de
               // produto:
-              <EdicaoDoProduto
+              <ProductEditor
                 key={p.id}
                 produto={p}
                 capacidadeLigada={capacidadeLigada}

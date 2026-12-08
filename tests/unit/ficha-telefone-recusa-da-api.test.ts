@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { mensagemDeErro } from "@/components/contacts/TelefonesDaFicha";
+import { errorMessage } from "@/components/contacts/TelefonesDaFicha";
 import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
-import { mensagemDoTelefone } from "@/lib/schemas/contacts";
+import { translate } from "@/lib/i18n/dicionario";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { phoneMessage } from "@/lib/schemas/contacts";
 
 const t = (text: string) => text;
 
@@ -14,16 +14,16 @@ describe("the screen shows the API phrase for invalid number", () => {
     const error = new ApiError(422, "invalid_phone", undefined, "req-1", phrase);
 
 
-    expect(mensagemDeErro(error, t)).toBe(phrase);
-    expect(mensagemDeErro(error, t)).not.toContain("DDD");
+    expect(errorMessage(error, t)).toBe(phrase);
+    expect(errorMessage(error, t)).not.toContain("DDD");
   });
 
   it("the rest of the codes: server phrase first, local literal as resource", () => {
     const inUseWithPhrase = new ApiError(409, "phone_in_use", undefined, "req-2", "veio da API");
-    expect(mensagemDeErro(inUseWithPhrase, t)).toBe("veio da API");
+    expect(errorMessage(inUseWithPhrase, t)).toBe("veio da API");
     const inUseWithoutPhrase = new ApiError(409, "phone_in_use", undefined, "req-3");
-    expect(mensagemDeErro(inUseWithoutPhrase, t)).toBe("This number is already on another record.");
-    const inesperado = mensagemDeErro(new Error("boom"), t);
+    expect(errorMessage(inUseWithoutPhrase, t)).toBe("This number is already on another record.");
+    const inesperado = errorMessage(new Error("boom"), t);
     expect(inesperado).toBe("Unexpected error. Please try again.");
   });
 });
@@ -31,14 +31,14 @@ describe("the screen shows the API phrase for invalid number", () => {
 describe("MessageDoTelefone speaks the language of the operator and the format of the country", () => {
 
   it("the {example} is that of the COUNTRY of the organization, and not a Brazilian literal", () => {
-    const pt = perfilDoPais("PT");
-    expect(mensagemDoTelefone(pt, "en")).toContain(pt.telefoneExemplo);
+    const pt = countryProfile("PT");
+    expect(phoneMessage(pt, "en")).toContain(pt.telefoneExemplo);
 
-    const br = perfilDoPais("BR");
+    const br = countryProfile("BR");
 
 
-    expect(mensagemDoTelefone(br, "en")).toContain(br.telefoneExemplo.replace(/^\+55/, ""));
-    expect(mensagemDoTelefone(br, "en")).toContain(br.telefoneExemplo);
+    expect(phoneMessage(br, "en")).toContain(br.telefoneExemplo.replace(/^\+55/, ""));
+    expect(phoneMessage(br, "en")).toContain(br.telefoneExemplo);
   });
 
 });

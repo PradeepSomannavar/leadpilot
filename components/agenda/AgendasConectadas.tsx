@@ -5,7 +5,7 @@ import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 export interface CalendarCatalog {
   connections: Array<{
@@ -32,9 +32,9 @@ export interface CalendarCatalog {
     sync_coverage: { window_start: string; window_end: string } | null;
   }>;
 }
-export function AgendasConectadas() {
+export function ConnectedCalendars() {
   const t = useT();
-  const locale = useTagDeIdioma();
+  const locale = useLanguageTag();
   const query = useQuery({
     queryKey: ["agenda", "calendarios"],
     queryFn: async () =>

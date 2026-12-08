@@ -1,31 +1,31 @@
-import type { Fragmento, Secao } from "./fragmento";
+import type { Fragment, Section } from "./fragmento";
 
 const HEADING_ATTENTION = "### ⚠️ Requer atenção";
 
-const ORDER: readonly Secao[] = ["adicionado", "alterado", "corrigido"];
+const ORDER: readonly Section[] = ["adicionado", "alterado", "corrigido"];
 
-const TITLE_OF_SECTION: Record<Secao, string> = {
+const TITLE_OF_SECTION: Record<Section, string> = {
   adicionado: "### Adicionado",
   alterado: "### Alterado",
   corrigido: "### Corrigido",
 };
 
-function item(f: Fragmento): string {
+function item(f: Fragment): string {
   const [first, ...rest] = f.corpo.split("\n");
   const continuation = rest.map((l) => (l.trim() === "" ? "" : `  ${l}`));
   return [`- **${f.titulo}** ${first ?? ""}`.trimEnd(), ...continuation].join("\n");
 }
 
-export interface SecaoMontada {
+export interface RenderedSection {
   versao: string;
   texto: string;
 }
 
-export function montarSecao(
-  fragments: readonly Fragmento[],
+export function buildSection(
+  fragments: readonly Fragment[],
   version: string,
   data: string,
-): SecaoMontada {
+): RenderedSection {
   if (fragments.length === 0) {
     throw new Error("montarSecao sem fragmento: não há seção a escrever");
   }
@@ -57,9 +57,9 @@ export function montarSecao(
 
 const ANCHOR = /^##\s+\[Não lançado\].*$/m;
 
-export function aplicarNoChangelog(
+export function applyToChangelog(
   raw: string,
-  sectionLocal: SecaoMontada,
+  sectionLocal: RenderedSection,
   previous: string,
   compareUrl: (of: string, to: string) => string,
 ): string {

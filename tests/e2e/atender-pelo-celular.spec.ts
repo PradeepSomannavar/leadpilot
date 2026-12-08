@@ -7,8 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 import { strToU8, zipSync } from "fflate";
 import { test, expect, type Page, type Request as PedidoDeRede, type Response as RespostaDeRede } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { provarTranscricaoOpenRouter } from "./helpers/openrouter-stt-real";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { verifyOpenRouterTranscription } from "./helpers/openrouter-stt-real";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, trace: "off", video: "off" });
 test.describe.configure({ timeout: 120_000 });
@@ -26,13 +26,13 @@ fs.mkdirSync(EVIDENCE, { recursive: true });
 const HEIGHT = 844;
 const WIDTH = 390;
 
-const credentialsLocal1 = credenciaisSupabaseDeTeste();
+const credentialsLocal1 = testSupabaseCredentials();
 const db = createClient(credentialsLocal1.url, credentialsLocal1.serviceRole, {
   auth: { persistSession: false },
 });
 
 test("OpenRouter STT — OGG/Opus by real processor, storage and workers, synthetic HTTP provider", async ({ page }, info) => {
-  await provarTranscricaoOpenRouter(page, info);
+  await verifyOpenRouterTranscription(page, info);
 });
 
 const suffix = randomUUID().slice(0, 8);

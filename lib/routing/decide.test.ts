@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideRouting, resolverRoteamentoPorNumero, selectRoundRobin, type RoutingCandidate } from "./decide";
+import { decideRouting, resolveRoutingByNumber, selectRoundRobin, type RoutingCandidate } from "./decide";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 
 const NOW = new Date("2026-07-13T17:00:00Z");
@@ -162,11 +162,11 @@ describe("Per-number rules (#2331) — resolve routing by number", () => {
   const ofOrganization = routingConfigSchema.parse({ mode: "load" });
 
   it("Own channel rules override organization rules; two numbers respect distinct modes", () => {
-    const numberOfficial = resolverRoteamentoPorNumero(ofOrganization, {
+    const numberOfficial = resolveRoutingByNumber(ofOrganization, {
       distribution_mode: "round_robin",
       default_assignee_user_id: null,
     });
-    const numberOfSector = resolverRoteamentoPorNumero(ofOrganization, {
+    const numberOfSector = resolveRoutingByNumber(ofOrganization, {
       distribution_mode: "manual",
       default_assignee_user_id: null,
     });
@@ -189,24 +189,24 @@ describe("Per-number rules (#2331) — resolve routing by number", () => {
   });
 
   it("Missing channel policy falls back to organization behavior", () => {
-    const withoutPolicy = resolverRoteamentoPorNumero(ofOrganization, null);
+    const withoutPolicy = resolveRoutingByNumber(ofOrganization, null);
     expect(withoutPolicy).toEqual({ mode: "load", defaultAssigneeUserId: null });
 
-    const withoutModeOwn = resolverRoteamentoPorNumero(ofOrganization, {
+    const withoutModeOwn = resolveRoutingByNumber(ofOrganization, {
       distribution_mode: null,
       default_assignee_user_id: null,
     });
     expect(withoutModeOwn).toEqual({ mode: "load", defaultAssigneeUserId: null });
 
     const organizationManual = routingConfigSchema.parse({ mode: "manual" });
-    expect(resolverRoteamentoPorNumero(organizationManual, null).mode).toBe("manual");
-    expect(resolverRoteamentoPorNumero(organizationManual, {
+    expect(resolveRoutingByNumber(organizationManual, null).mode).toBe("manual");
+    expect(resolveRoutingByNumber(organizationManual, {
       distribution_mode: null, default_assignee_user_id: null,
     }).mode).toBe("manual");
   });
 
   it("A number's default attendant overrides mode through direct delivery", () => {
-    const ofSecondNumber = resolverRoteamentoPorNumero(ofOrganization, {
+    const ofSecondNumber = resolveRoutingByNumber(ofOrganization, {
       distribution_mode: "round_robin",
       default_assignee_user_id: "bruno",
     });

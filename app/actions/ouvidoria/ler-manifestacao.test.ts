@@ -4,11 +4,11 @@ vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), resolveActiveOrg: v
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 const { moduloLigado: isModuleEnabled } = vi.hoisted(() => ({ moduloLigado: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: isModuleEnabled }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: isModuleEnabled }));
 
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { OUTRA_ORG, ORG_ID, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
+import { OTHER_ORG, ORG_ID, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const REPORT = {
   id: "66666666-6666-4666-8666-666666666666",
@@ -40,7 +40,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
   it("without a session: returns unauthenticated without touching the database", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue(null);
     const db = makeDb({ manifestacoes: [REPORT] });
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     await expect(readOmbudsmanReport(REPORT.id)).resolves.toEqual({
       ok: false,
@@ -67,7 +67,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
       },
     } as never);
     makeDb({ manifestacoes: [REPORT] });
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     await expect(readOmbudsmanReport(REPORT.id)).resolves.toEqual({
       ok: false,
@@ -81,7 +81,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
     vi.mocked(loadAuthUser).mockResolvedValue({ id: USER_ID } as never);
     vi.mocked(resolveActiveOrg).mockResolvedValue(null);
     makeDb({ manifestacoes: [REPORT] });
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     await expect(readOmbudsmanReport(REPORT.id)).resolves.toEqual({
       ok: false,
@@ -91,7 +91,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
 
   it("⭐ roles below admin (agent, manager, viewer) cannot read the report", async () => {
     makeDb({ manifestacoes: [REPORT] });
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     for (const role of ["agent", "manager", "viewer"] as const) {
       session(role);
@@ -105,7 +105,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
   it("⭐ an organization admin can read their own company's report", async () => {
     session("admin");
     makeDb({ manifestacoes: [REPORT] });
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     const result = await readOmbudsmanReport(REPORT.id);
 
@@ -115,8 +115,8 @@ describe("lerManifestacaoDaOuvidoria", () => {
 
   it("⭐ an admin from ANOTHER company gets not_found, not the other tenant's row", async () => {
     session("admin");
-    makeDb({ manifestacoes: [{ ...REPORT, organization_id: OUTRA_ORG }] });
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    makeDb({ manifestacoes: [{ ...REPORT, organization_id: OTHER_ORG }] });
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     await expect(readOmbudsmanReport(REPORT.id)).resolves.toEqual({
       ok: false,
@@ -129,7 +129,7 @@ describe("lerManifestacaoDaOuvidoria", () => {
     isModuleEnabled.mockResolvedValue(false);
     makeDb({ manifestacoes: [REPORT] });
     vi.mocked(createClient).mockClear();
-    const { lerManifestacaoDaOuvidoria: readOmbudsmanReport } = await import("./ler-manifestacao");
+    const { readOmbudsmanReport: readOmbudsmanReport } = await import("./ler-manifestacao");
 
     await expect(readOmbudsmanReport(REPORT.id)).resolves.toEqual({
       ok: false,

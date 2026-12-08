@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ country: "BR" }) }));
 
-import { FormPessoaComContato } from "@/components/crm-b2b/FormPessoaComContato";
+import { PersonWithContactForm } from "@/components/crm-b2b/FormPessoaComContato";
 
 const fetchFalse = vi.fn();
 
@@ -16,7 +16,7 @@ function build() {
   const onSaved = vi.fn();
   const onSecondary = vi.fn();
   render(
-    <FormPessoaComContato
+    <PersonWithContactForm
       empresaId="emp-1"
       rotuloSecundario="Skip for now"
       onSecundario={onSecondary}

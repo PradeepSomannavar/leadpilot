@@ -13,12 +13,12 @@ import {
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
 import { useCommercialReport } from "@/hooks/reports/useCommercialReport";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
 const CELL_OF_NUMBER = "text-right tabular-nums";
 
-export function RankingsDeNegociosGanhos({ de: of, ate: until }: { de: string; ate: string }) {
+export function WonDealRankings({ de: of, ate: until }: { de: string; ate: string }) {
   const t = useT();
   const { data, isLoading, isError } = useCommercialReport({ de: of, ate: until });
   const report = data?.data;
@@ -79,7 +79,7 @@ export function RankingsDeNegociosGanhos({ de: of, ate: until }: { de: string; a
   const nameOfContact = (contactId: string) => {
     const contact = report.contatos[contactId] ?? null;
     if (!contact) return t("Contact");
-    return rotuloDoContato(
+    return contactLabel(
       { display_name: contact.display_name, name: contact.name, phone_number: contact.phone_number },
       t,
     );

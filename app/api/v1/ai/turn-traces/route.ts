@@ -6,18 +6,18 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
-  interpretarRetencao,
+  DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+  MIN_AI_TELEMETRY_RETENTION_DAYS,
+  parseRetention,
 } from "@/lib/retencao/politica";
 import { createClient } from "@/lib/supabase/server";
-import { diaIso, janelaDaLeitura } from "@/lib/retencao/janela-do-traco";
+import { isoDay, readWindow } from "@/lib/retencao/janela-do-traco";
 import {
-  COLUNAS_DO_TRACO,
-  LIMITE_MAXIMO,
-  reciboDoTraco,
+  TRACE_COLUMNS,
+  MAX_LIMIT,
+  traceReceipt,
 } from "@/lib/agent-engine/agent/recibo-do-traco";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ const queryFilters = z.object({
   tipo: z.enum(["real", "previa"]).optional(),
   desde: z.iso.date().optional(),
   ate: z.iso.date().optional(),
-  limite: z.coerce.number().int().min(1).max(LIMITE_MAXIMO).default(DEFAULT_LIMIT),
+  limite: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
 });
 
 /** Why the response came with no trace at all. Never `null` silently. */
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_turn_traces" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const filters = queryFilters.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!filters.success) {
@@ -56,22 +56,22 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const { conversation_id, contact_id, job_id, status, tipo: kind, desde: from, ate: to, limite: limit } = filters.data;
   const now = new Date();
-  if (from !== undefined && from > (to ?? diaIso(now))) {
+  if (from !== undefined && from > (to ?? isoDay(now))) {
     return fail("invalid_query", t("invalid filters"), 422, { requestId });
   }
 
   // One knob, two readers: the purge (cron) and this route. Reading the SAME
   // `interpretarRetencao` is what keeps the two from diverging — the day one …
-  const retention = interpretarRetencao(env.AI_TELEMETRY_RETENTION_DAYS, {
+  const retention = parseRetention(env.AI_TELEMETRY_RETENTION_DAYS, {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
-    padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-    piso: RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+    padrao: DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+    piso: MIN_AI_TELEMETRY_RETENTION_DAYS,
   });
-  const window = janelaDaLeitura({ desde: from, ate: to }, retention.dias, now);
+  const window = readWindow({ desde: from, ate: to }, retention.dias, now);
   const windowData = {
     janela: {
-      de: diaIso(window.de),
-      ate: diaIso(window.foraDaRetencao ? window.de : window.ate),
+      de: isoDay(window.de),
+      ate: isoDay(window.foraDaRetencao ? window.de : window.ate),
       dias: window.dias,
     },
     retencao_dias: retention.dias,
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const db = await createClient();
     let query = db
       .from("agent_turn_traces")
-      .select(COLUNAS_DO_TRACO)
+      .select(TRACE_COLUMNS)
       // The organization comes from the SESSION (the gate already resolved it against the memberships),
       // never from a request filter. RLS from 0721 isolates the same; this is the second one.
       .eq("organization_id", authz.org.orgId)
@@ -108,7 +108,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
     const { data, error } = await query;
     if (error) return queryFailure();
-    const tracos = (data ?? []).map(reciboDoTraco);
+    const tracos = (data ?? []).map(traceReceipt);
 
     // The opposite of silence: an empty list always comes with the why. The screen (next
     // slice) writes the sentence; the route doesn't invent translatable prose.

@@ -9,12 +9,12 @@ import type { NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { segredoDoWebhook } from "@/lib/cobranca/configuracao";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { adaptador } from "@/lib/cobranca/provedores";
-import type { SinalDoWebhook } from "@/lib/cobranca/provedores/contrato";
-import { PROVEDORES_DE_COBRANCA, type ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { webhookSecret } from "@/lib/cobranca/configuracao";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
+import { adapter } from "@/lib/cobranca/provedores";
+import type { WebhookSignal } from "@/lib/cobranca/provedores/contrato";
+import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/cobranca/vocabulario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,11 +31,11 @@ export async function POST(req: NextRequest, { params }: Route) {
   const requestId = randomUUID();
   const notFound = () => fail("not_found", "Not found", 404, { requestId });
   const { provedor: bruto } = await params;
-  const provider = PROVEDORES_DE_COBRANCA.find((p) => p === bruto);
+  const provider = BILLING_PROVIDERS.find((p) => p === bruto);
   if (!provider) return notFound();
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return notFound();
-  const secret = await segredoDoWebhook(provider);
+  if (!(await isModuleEnabled(admin, "cobranca"))) return notFound();
+  const secret = await webhookSecret(provider);
   if (!secret) return notFound();
   // Only Stripe SIGNS (the header is a signature, not a credential). Asaas sends the
   // static token in `asaas-access-token` — the whole credential, which is never …
@@ -49,11 +49,11 @@ export async function POST(req: NextRequest, { params }: Route) {
     return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
-  const signal = adaptador(provider).verificarWebhook(body, req.headers, secret, new Date());
+  const signal = adapter(provider).verificarWebhook(body, req.headers, secret, new Date());
   if (!signal) {
     // Only REFUSALS count toward the limit: a valid notification never gets a 429, because it is what
     // reactivates whoever paid. The bucket is the IP (forging only changes buckets);
-    const bucket = ipDoCliente(req.headers) ?? "sem-proxy";
+    const bucket = clientIpFromHeaders(req.headers) ?? "sem-proxy";
     const rate = await checkRateLimit(`cobranca-webhook-recusado:${bucket}`, REFUSALS_PER_MINUTE, 60);
     if (!rate.allowed) {
       return fail("rate_limited", "Too many refused notifications in a row.", 429, { requestId, headers: { "Retry-After": "60" } });
@@ -163,8 +163,8 @@ function motivoDaRecusa(body: string): "corpo_vazio" | "corpo_malformado" | "ass
 /** Records the pointer, or returns the row that already existed (the 23505 of the billing index). */
 async function recordPointer(
   admin: SupabaseClient,
-  provider: ProvedorDeCobranca,
-  signal: SinalDoWebhook,
+  provider: BillingProvider,
+  signal: WebhookSignal,
   signature: string | null,
   failure?: string,
 ): Promise<{ id: string; status: string } | "erro"> {

@@ -4,10 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page, type Locator } from "./helpers/test";
-import { carregarEnvLocal, credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { resultadoParaRecibo } from "../../lib/automation/resultado-para-recibo";
-import { slugDeFunil } from "../../lib/pipelines/pipeline-editing";
+import { waitForRevealOnLoads, test, expect, type Page, type Locator } from "./helpers/test";
+import { loadEnvLocal, testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { resultForReceipt } from "../../lib/automation/resultado-para-recibo";
+import { pipelineSlug } from "../../lib/pipelines/pipeline-editing";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -30,7 +30,7 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envOfTeste = carregarEnvLocal();
+  const envOfTeste = loadEnvLocal();
   const match = [null, envOfTeste.INTERNAL_SECRET];
   const secret = match?.[1]?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
@@ -230,7 +230,7 @@ test.describe("webhooks & automations — complete flow", () => {
       await expect(leadCard).toHaveAttribute("title", new RegExp(`Tags:.*${TAG}`));
 
       const agentContext = await browser.newContext();
-      agentContext.on("page", esperarARevelacaoNasCargas);
+      agentContext.on("page", waitForRevealOnLoads);
       const agentPage = await agentContext.newPage();
       try {
         await login(agentPage, creds.users.agent!.email);
@@ -284,7 +284,7 @@ testWithoutRecording.describe("#3267 — once per contact and the same receipt i
   testWithoutRecording.setTimeout(180_000);
 
   testWithoutRecording("persiste a opção, executa uma tarefa por contato e isola o histórico MCP", async ({ page, request }) => {
-    const c = credenciaisSupabaseDeTeste();
+    const c = testSupabaseCredentials();
     const admin = createClient(c.url, c.serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
     const base = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as { org_id: string; users: Record<string, { id: string }> };
     const org = base.org_id, otherOrg = randomUUID(), pipeline = randomUUID(), stage = randomUUID();
@@ -318,7 +318,7 @@ testWithoutRecording.describe("#3267 — once per contact and the same receipt i
     };
     try {
       check(await admin.from("organizations").insert({ id: otherOrg, slug: `uma-vez-${otherOrg}`, legal_name: "Empresa sintética B", display_name: "Empresa sintética B" }));
-      check(await admin.from("crm_pipelines").insert({ id: pipeline, organization_id: org, name: name, slug: slugDeFunil(name) }));
+      check(await admin.from("crm_pipelines").insert({ id: pipeline, organization_id: org, name: name, slug: pipelineSlug(name) }));
       check(await admin.from("crm_stages").insert({ id: stage, organization_id: org, pipeline_id: pipeline, name: "Income", slug: "entrada", position: 1 }));
       check(await admin.from("contacts").insert(contacts.map((id, i) => ({ id, organization_id: org, name: `Contato sintético ${i}` }))));
       await login(page, creds.users.manager!.email);
@@ -376,7 +376,7 @@ testWithoutRecording.describe("#3267 — once per contact and the same receipt i
       await expect.poll(async () => (await tasks()).data?.length, { timeout: 45_000 }).toBe(2);
 
       const personal = "Pessoa sintética recibo3267@example.test +5511999032670";
-      const receipt = resultadoParaRecibo({ type: "call_webhook", status: "failed", error: personal,
+      const receipt = resultForReceipt({ type: "call_webhook", status: "failed", error: personal,
         detail: { error_code: "ECONNRESET", error_type: "TypeError", error: personal } });
       const fixture = await admin.from("automation_rule_runs").insert({ organization_id: org, rule_id: rule!, status: "failed", actions_result: [receipt] }).select("id").single();
       check(fixture);

@@ -2,17 +2,17 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
-import { semAMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { formatCents, parseReaisToCents } from "@/lib/money";
+import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
+import { withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { formatCents, parseCurrencyToCents } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
-import { CHAVES_FIXAS_DO_NEGOCIO, rotulosDoNegocio } from "./rotulos-das-variaveis";
+import { FIXED_DEAL_KEYS, dealLabels } from "./rotulos-das-variaveis";
 
 
-export interface NegocioDoDocumento {
+export interface DocumentDeal {
   /** `{{lead.<chave>}}` já formatado pelo tipo; chave vazia NÃO aparece. */
   dados: Record<string, unknown>;
 
@@ -20,7 +20,7 @@ export interface NegocioDoDocumento {
 }
 
 
-export interface NegocioParaDocumento {
+export interface DealForDocument {
   titulo: string | null;
   etapa: string | null;
   responsavel_nome: string | null;
@@ -55,7 +55,7 @@ function dayMonthYear(value: string): string | null {
 
 
 function currencyOfText(value: string, currency: string): string | null {
-  const cents = parseReaisToCents(semAMoeda(value, currency), currency);
+  const cents = parseCurrencyToCents(withoutCurrency(value, currency), currency);
   return cents === null ? null : formatCents(cents, currency);
 }
 
@@ -71,7 +71,7 @@ function textOfField(
 
   switch (field.type) {
     case "currency": {
-      if (typeof value === "number" && Number.isFinite(value)) return valorDoCampoDeMoeda(value, currency);
+      if (typeof value === "number" && Number.isFinite(value)) return currencyFieldValue(value, currency);
       if (typeof value === "string") return currencyOfText(value, currency) ?? textWithContent(value);
       return null;
     }
@@ -90,7 +90,7 @@ function textOfField(
     case "select":
     case "multiselect":
     case "searchable_select": {
-      const withLabel = valorComRotulo(context, field.key, value);
+      const withLabel = valueWithLabel(context, field.key, value);
       if (Array.isArray(withLabel)) {
         const list = withLabel.filter((item): item is string => typeof item === "string" && item.trim() !== "");
         return list.length > 0 ? list.join(", ") : null;
@@ -110,8 +110,8 @@ function textOfField(
  * O objeto `lead` do dataset — PURO, para o comportamento ser testável sem
  * banco. As chaves vazias ficam de fora de propósito:
  */
-export function dadosDoNegocio(
-  deal: NegocioParaDocumento,
+export function dealData(
+  deal: DealForDocument,
   settings: Record<string, unknown> | null | undefined,
   currencyOfProposal: string,
 ): Record<string, unknown> {
@@ -127,14 +127,14 @@ export function dadosDoNegocio(
   if (assigneePhone !== null) output.responsavel_telefone = assigneePhone;
 
   const stored = fieldsStored(deal.custom_fields);
-  const declared = camposPorEscopo(camposDoFunil(settings), "negocio").filter(
+  const declared = fieldsByScope(pipelineFields(settings), "negocio").filter(
 
 
-    (field) => field.type !== "file" && !CHAVES_FIXAS_DO_NEGOCIO.has(field.key),
+    (field) => field.type !== "file" && !FIXED_DEAL_KEYS.has(field.key),
   );
 
   const context: Record<string, unknown> = {};
-  anexarCamposDoFunil(context, declared);
+  attachPipelineFields(context, declared);
 
 
 
@@ -149,7 +149,7 @@ export function dadosDoNegocio(
 
   for (const [key, value] of Object.entries(stored)) {
     if (Object.hasOwn(output, key)) continue;
-    if (CHAVES_FIXAS_DO_NEGOCIO.has(key)) continue;
+    if (FIXED_DEAL_KEYS.has(key)) continue;
     if (declared.some((field) => field.key === key)) continue;
     const text = Array.isArray(value)
       ? value.filter((item) => typeof item === "string" && item.trim() !== "").join(", ")
@@ -224,12 +224,12 @@ interface RowOfDeal {
 }
 
 
-export async function lerNegocioDoDocumento(
+export async function readDocumentDeal(
   db: SupabaseClient,
   organizationId: string,
   leadId: string | null | undefined,
   currencyOfProposal: string,
-): Promise<NegocioDoDocumento | null> {
+): Promise<DocumentDeal | null> {
   if (!leadId) return null;
   try {
     const { data, error } = await db
@@ -249,11 +249,11 @@ export async function lerNegocioDoDocumento(
     const [settings, stage, names, phone] = await Promise.all([
       settingsOfPipeline(db, organizationId, pipelineId),
       stageName(db, organizationId, stageId),
-      userId ? nomesDosAtendentesCom(db, organizationId, [userId]) : Promise.resolve(new Map<string, string | null>()),
+      userId ? agentNamesWith(db, organizationId, [userId]) : Promise.resolve(new Map<string, string | null>()),
       whatsappOfAssignee(db, organizationId, userId),
     ]);
 
-    const deal: NegocioParaDocumento = {
+    const deal: DealForDocument = {
       titulo: textWithContent(row.title),
       etapa: stage,
       responsavel_nome: userId ? (names.get(userId) ?? null) : null,
@@ -263,8 +263,8 @@ export async function lerNegocioDoDocumento(
     };
 
     return {
-      dados: dadosDoNegocio(deal, settings, currencyOfProposal),
-      rotulos: rotulosDoNegocio(camposPorEscopo(camposDoFunil(settings), "negocio")),
+      dados: dealData(deal, settings, currencyOfProposal),
+      rotulos: dealLabels(fieldsByScope(pipelineFields(settings), "negocio")),
     };
   } catch {
 

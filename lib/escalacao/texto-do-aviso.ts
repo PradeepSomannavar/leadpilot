@@ -1,14 +1,14 @@
 
-import { tipoDeCasoLabel } from "@/lib/ai/case-copy";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { caseTypeLabel } from "@/lib/ai/case-copy";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { TETOS_DO_TEXTO_DO_LEAD, sanitizarTextoDoLead } from "./sanitizar-texto-do-lead";
+import { LEAD_TEXT_CAPS, sanitizeLeadText } from "./sanitizar-texto-do-lead";
 
 /** O rótulo que a cascata de LGPD grava no nome do contato anonimizado. */
-export const ROTULO_DE_ANONIMIZADO = "Cliente Anonimizado";
+export const ANONYMIZED_LABEL = "Cliente Anonimizado";
 
-export interface AvisoDeCaso {
+export interface CaseNotice {
 
   marca: string;
 
@@ -32,46 +32,46 @@ export interface AvisoDeCaso {
 }
 
 /** O primeiro token do nome — exceto no rótulo de anonimizado, que sai inteiro. */
-export function primeiroNome(name: string | null | undefined): string | null {
+export function firstName(name: string | null | undefined): string | null {
   if (typeof name !== "string") return null;
   const clean = name.trim().replace(/\s+/g, " ");
   if (clean === "") return null;
-  if (clean.startsWith(ROTULO_DE_ANONIMIZADO)) return clean;
+  if (clean.startsWith(ANONYMIZED_LABEL)) return clean;
   return clean.split(" ")[0] ?? null;
 }
 
 
-export function montarAvisoDeCaso(notice: AvisoDeCaso): string {
-  const t = (text: string): string => traduzir(text, notice.idioma);
+export function buildCaseNotice(notice: CaseNotice): string {
+  const t = (text: string): string => translate(text, notice.idioma);
   const failSafe = notice.source === "guardrail_autofallback";
 
   const rows: string[] = [`🔔 ${notice.marca}: ${t(notice.atualizacao ? "case update waiting for you" : "new case waiting for you")}`, ""];
 
-  rows.push(`${t("Type")}: ${t(tipoDeCasoLabel(notice.kind ?? "outro"))}`);
+  rows.push(`${t("Type")}: ${t(caseTypeLabel(notice.kind ?? "outro"))}`);
 
 
 
   const subject = failSafe
     ? t("The AI promised something and got stuck")
-    : sanitizarTextoDoLead(notice.title, TETOS_DO_TEXTO_DO_LEAD.title);
+    : sanitizeLeadText(notice.title, LEAD_TEXT_CAPS.title);
   if (subject) rows.push(`${t("Subject")}: ${subject}`);
 
-  const customer = primeiroNome(notice.nomeDoCliente);
+  const customer = firstName(notice.nomeDoCliente);
   if (customer) rows.push(`${t("Client")}: ${customer}`);
 
-  const needs = sanitizarTextoDoLead(notice.summary, TETOS_DO_TEXTO_DO_LEAD.summary);
+  const needs = sanitizeLeadText(notice.summary, LEAD_TEXT_CAPS.summary);
   if (needs) {
 
     if (failSafe) rows.push(t("(assembled automatically; check the conversation)"));
     rows.push(`${t("What the customer needs")}: ${needs}`);
   }
 
-  const stuck = sanitizarTextoDoLead(notice.blocker, TETOS_DO_TEXTO_DO_LEAD.blocker);
+  const stuck = sanitizeLeadText(notice.blocker, LEAD_TEXT_CAPS.blocker);
   if (stuck) rows.push(`${t("Why the AI got stuck")}: ${stuck}`);
 
   if (notice.atualizacao) {
-    const question = sanitizarTextoDoLead(notice.atualizacao.ask, TETOS_DO_TEXTO_DO_LEAD.blocker);
-    const reply = sanitizarTextoDoLead(notice.atualizacao.info, TETOS_DO_TEXTO_DO_LEAD.summary);
+    const question = sanitizeLeadText(notice.atualizacao.ask, LEAD_TEXT_CAPS.blocker);
+    const reply = sanitizeLeadText(notice.atualizacao.info, LEAD_TEXT_CAPS.summary);
     if (question) rows.push(`${t("Team question")}: ${question}`);
     if (reply) rows.push(`${t("New information from the customer")}: ${reply}`);
   }
@@ -91,7 +91,7 @@ export function montarAvisoDeCaso(notice: AvisoDeCaso): string {
 }
 
 
-export function montarAvisoDeTeste(input: {
+export function buildTestNotice(input: {
   marca: string;
   idioma: Idioma;
 
@@ -99,7 +99,7 @@ export function montarAvisoDeTeste(input: {
 
   respostaWhatsappHabilitada?: boolean;
 }): string {
-  const t = (textLocal: string): string => traduzir(textLocal, input.idioma);
+  const t = (textLocal: string): string => translate(textLocal, input.idioma);
   return [
     `🔔 ${input.marca}: ${t("test alert")}`,
     "",

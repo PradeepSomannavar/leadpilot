@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  montarBlocoDoNegocio,
-  type ContextoDoNegocio,
-  type ItemDaProposta,
+  buildDealBlock,
+  type DealContext,
+  type ProposalItem,
 } from "@/lib/agenda/contexto-do-negocio";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -15,11 +15,11 @@ function dealLink(leadId: string): string | null {
   return base ? `${base}/app/leads/${leadId}` : null;
 }
 
-export async function carregarContextoDoNegocio(
+export async function loadDealContext(
   db: SupabaseClient,
   org: string,
   appointment: { id: string; contact_id: string | null },
-): Promise<ContextoDoNegocio | null> {
+): Promise<DealContext | null> {
   if (typeof db.from !== "function") return null;
   try {
     const { data: link } = await db
@@ -77,7 +77,7 @@ async function readContact(
     .eq("id", contactId)
     .maybeSingle();
   if (!data || data.is_anonymized) return null;
-  const name = nomeDoContato(data);
+  const name = contactName(data);
   const phone = phoneForDisplay(data.phone_number);
   if (!name && !phone) return null;
   return { nome: name, telefone: phone || null };
@@ -87,7 +87,7 @@ async function currentProposalItems(
   db: SupabaseClient,
   org: string,
   leadId: string,
-): Promise<ItemDaProposta[]> {
+): Promise<ProposalItem[]> {
   const { data: proposals } = await db
     .from("crm_proposals")
     .select("id,status,sent_at,created_at")
@@ -125,7 +125,7 @@ function instant(p: { sent_at: string | null; created_at: string | null }): numb
   return Number.isFinite(ms) ? ms : 0;
 }
 
-export async function blocoDoNegocioDoEvento(
+export async function eventDealBlock(
   db: SupabaseClient,
   org: string,
   appointment: {
@@ -140,8 +140,8 @@ export async function blocoDoNegocioDoEvento(
   const future = Date.parse(appointment.starts_at) > now.getTime();
   if (!future) return "";
   if (!(await carryDataOfDeal(db, org, appointment.event_type_id))) return "";
-  const context = await carregarContextoDoNegocio(db, org, appointment);
-  return montarBlocoDoNegocio(context);
+  const context = await loadDealContext(db, org, appointment);
+  return buildDealBlock(context);
 }
 
 async function carryDataOfDeal(

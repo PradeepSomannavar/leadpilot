@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const DEFAULT_DAYS_OF_VALIDITY = 15;
 const DEFAULT_DAYS_OF_FOLLOWUP = 3;
 
-export interface PadroesDaProposta {
+export interface ProposalDefaults {
   defaultValidDays: number;
   defaultConditions: string | null;
   followupDias: number;
@@ -17,7 +17,7 @@ function object(v: unknown): Record<string, unknown> | null {
 }
 
 /** `organizations.settings` → validade e condições padrão. Pura; nunca lança. */
-export function resolverPadroesDaProposta(settings: unknown): PadroesDaProposta {
+export function resolveProposalDefaults(settings: unknown): ProposalDefaults {
   const proposals = object(object(settings)?.proposals);
   const days = proposals?.default_valid_days;
   const conditions = proposals?.default_conditions;
@@ -31,10 +31,10 @@ export function resolverPadroesDaProposta(settings: unknown): PadroesDaProposta 
 }
 
 /** Lê a linha da organização e aplica a regra pura. */
-export async function buscarPadroesDaOrganizacao(
+export async function fetchOrganizationDefaults(
   db: SupabaseClient,
   organizationId: string,
-): Promise<PadroesDaProposta> {
+): Promise<ProposalDefaults> {
   const { data } = await db.from("organizations").select("settings").eq("id", organizationId).single();
-  return resolverPadroesDaProposta((data as { settings?: unknown } | null)?.settings);
+  return resolveProposalDefaults((data as { settings?: unknown } | null)?.settings);
 }

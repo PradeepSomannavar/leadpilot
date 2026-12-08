@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bancoFalso, filtros, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
-import { criarIntencaoDeContratacao } from "@/lib/cobranca/intencao-assinada";
+import { fakeDb, filters, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
+import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 
-const h = vi.hoisted(() => ({ banco: undefined as unknown as BancoFalso, role: "admin", support: null as unknown,
+const h = vi.hoisted(() => ({ banco: undefined as unknown as FakeDb, role: "admin", support: null as unknown,
   status: "suspended", kind: "cobranca", first: true, paid: false, cancelada: false, intent: true, platformAdmin: false, scope: "full", mfa: vi.fn(), continuation: vi.fn(),
   checkoutUrl: null as string | null, clienteId: null as string | null, falha: null as string | null, warn: vi.fn() }));
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -11,23 +11,23 @@ let ORG: string;
 const PLANO = "33333333-3333-4333-8333-333333333333";
 vi.mock("next/navigation", () => ({ redirect: (p: string) => { throw new Error(`REDIRECT:${p}`); } }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: async () => ({ id: USER, idioma: "pt-BR", support: h.support, is_platform_admin: h.platformAdmin, platform_admin_scope: h.scope }),
-  orgAtivaSemPortao: async () => ({ orgId: ORG, role: h.role, name: "Empresa de teste" }), exigirProvaDeMfa: h.mfa }));
+  activeOrganizationWithoutGate: async () => ({ orgId: ORG, role: h.role, name: "Empresa de teste" }), requireMfaProof: h.mfa }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => "asaas" }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => "asaas" }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: vi.fn() }));
-vi.mock("@/lib/branding/saida", () => ({ emailDeSuporte: async () => "suporte@revenda.test" }));
+vi.mock("@/lib/branding/saida", () => ({ supportEmail: async () => "suporte@revenda.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/components/cobranca/ContinuarPagamento", () => ({ ContinuarPagamento: (p: unknown) => { h.continuation(p); return <div data-testid="continuar" />; } }));
+vi.mock("@/components/cobranca/ContinuarPagamento", () => ({ ContinuePayment: (p: unknown) => { h.continuation(p); return <div data-testid="continuar" />; } }));
 import Page from "./page";
 beforeEach(() => {
   vi.clearAllMocks(); h.role = "admin"; h.support = null; h.status = "suspended"; h.kind = "cobranca"; h.first = true; h.paid = false; h.intent = true;
   h.platformAdmin = false; h.scope = "full";
   h.cancelada = false; h.checkoutUrl = null; h.clienteId = null; h.falha = null;
   vi.stubEnv("INTERNAL_SECRET", "segredo-controlado-so-para-qa");
-  const recibo = criarIntencaoDeContratacao(USER, PLANO, Date.now() - 1000)!;
+  const recibo = createSubscriptionSignupIntent(USER, PLANO, Date.now() - 1000)!;
   ORG = recibo.organization_id;
-  h.banco = bancoFalso((q) => q.tabela === h.falha ? { data: null, error: { code: "57014", message: "timeout" } } : ({ data: q.tabela === "organizations"
+  h.banco = fakeDb((q) => q.tabela === h.falha ? { data: null, error: { code: "57014", message: "timeout" } } : ({ data: q.tabela === "organizations"
     ? { status: h.status, suspended_kind: h.kind, cnpj: null, created_by: USER, created_at: new Date().toISOString() }
     : q.tabela === "cobranca_assinaturas"
       ? { plano_id: PLANO, estado: h.cancelada ? "cancelada" : h.paid ? "ativa" : "trial", pagamento_inicial_pendente: h.first, periodo_pago_desde: h.paid ? new Date().toISOString() : null, provedor: null, provedor_cliente_id: h.clienteId, checkout_url: h.checkoutUrl }
@@ -45,7 +45,7 @@ describe("first payment experience", () => {
     expect(h.continuation).toHaveBeenCalledWith(expect.objectContaining({ temIntencao: true, automatico: true, provedor: "asaas" }));
     expect(h.mfa).toHaveBeenCalledTimes(1);
     expect(h.banco.cadeias.every(q => q.passos.every(s => !["insert", "update", "delete"].includes(s.metodo)))).toBe(true);
-    for (const q of h.banco.cadeias.filter(q => q.tabela === "cobranca_assinaturas")) expect(filtros(q)).toContainEqual(["eq", "organization_id", ORG]);
+    for (const q of h.banco.cadeias.filter(q => q.tabela === "cobranca_assinaturas")) expect(filters(q)).toContainEqual(["eq", "organization_id", ORG]);
   });
   it.each([{ retomar: "1" }, { voltou: "1" }])("returning from the gateway does not reopen payment in a loop (%j)", async (params) => {
     await montar(params);

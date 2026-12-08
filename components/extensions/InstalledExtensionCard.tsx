@@ -27,18 +27,18 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { configuracaoAoSalvar } from "@/lib/extensions/configuracao-da-tela";
+import { settingsOnSave } from "@/lib/extensions/configuracao-da-tela";
 import {
   localize,
   type ExtensionConfiguration,
   type ExtensionManifest,
 } from "@/lib/extensions/manifest";
-import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
-import type { PaletaDeTema } from "@/lib/extensions/tema";
+import { readablePorts } from "@/lib/extensions/portas-legiveis";
+import type { ThemePalette } from "@/lib/extensions/tema";
 import type { InstalledExtensionView } from "@/lib/extensions/view";
 import { BookOpen, CircleNotch, Lightbulb, ListChecks } from "@/lib/ui/icons";
 
-import { deixamDeVer, organizacoesAtivas } from "./frases-de-versao";
+import { loseVisibility, activeOrganizations } from "./frases-de-versao";
 
 const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   ListChecks,
@@ -46,7 +46,7 @@ const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   Lightbulb,
 };
 
-function labelOfPalette(palette: PaletaDeTema, t: (key: string) => string): string {
+function labelOfPalette(palette: ThemePalette, t: (key: string) => string): string {
   switch (palette) {
     case "sage":
       return t("Sage");
@@ -109,7 +109,7 @@ export function InstalledExtensionCard({
     paletteOffered !== null && extension.configuration.theme === paletteOffered
       ? paletteOffered
       : null;
-  const [theme, setTheme] = useState<PaletaDeTema | null>(paletteEffective);
+  const [theme, setTheme] = useState<ThemePalette | null>(paletteEffective);
   const changed =
     enabled !== extension.enabled ||
     density !== extension.configuration.density ||
@@ -120,7 +120,7 @@ export function InstalledExtensionCard({
     await onConfigure(
       extension,
       enabled,
-      configuracaoAoSalvar(
+      settingsOnSave(
         extension.configuration,
         {
           density,
@@ -213,7 +213,7 @@ export function InstalledExtensionCard({
         </div>
         <div className="sm:col-span-2">
           <dt className="text-muted-foreground">{t("Permission")}</dt>
-          <dd className="mt-0.5">{portasLegiveis(extension.permissions, t)}</dd>
+          <dd className="mt-0.5">{readablePorts(extension.permissions, t)}</dd>
         </div>
       </dl>
 
@@ -316,7 +316,7 @@ export function InstalledExtensionCard({
                   value={theme ?? "none"}
                   disabled={actionsDisabled}
                   onValueChange={(value) =>
-                    setTheme(value === "none" ? null : (value as PaletaDeTema))
+                    setTheme(value === "none" ? null : (value as ThemePalette))
                   }
                 >
                   <SelectTrigger
@@ -441,7 +441,7 @@ function PlatformBlock({
       <div>
         <h3 className="text-sm font-semibold">{t("In all organizations")}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`extension-active-count-${extension.id}`}>
-          {organizacoesAtivas(t, active)}
+          {activeOrganizations(t, active)}
         </p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -503,7 +503,7 @@ function PlatformBlock({
                     .replace("{atual}", extension.version)
                     .replace("{anterior}", previous?.version ?? "")}
                 </p>
-                <p>{organizacoesAtivas(t, active)}</p>
+                <p>{activeOrganizations(t, active)}</p>
                 {previous && !previous.in_catalog ? (
                   <p>
                     {t("Version {versao} is no longer in the admitted catalog.").replace(
@@ -544,7 +544,7 @@ function PlatformBlock({
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
-                <p>{deixamDeVer(t, active)}</p>
+                <p>{loseVisibility(t, active)}</p>
                 <p>
                   {t(
                     "There's no undo: to reinstall, the catalog needs to be online and list the version, and each organization activates it again.",

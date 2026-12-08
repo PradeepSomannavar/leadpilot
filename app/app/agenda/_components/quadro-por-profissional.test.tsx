@@ -3,15 +3,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AgendaClient } from "@/app/app/agenda/_client";
-import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
+import { CalendarClient } from "@/app/app/agenda/_client";
+import type { Appointment, Person } from "@/components/agenda/tipos";
 
 const state = vi.hoisted(() => ({
   pessoas: [] as Array<{ id: string; nome: string; trilha: number }>,
   /** Argument passed to `useHorariosLivres` on each render; `null` means the panel is closed. */
   consultas: [] as Array<Record<string, unknown> | null>,
   marcar: null as null | ((body: Record<string, unknown>) => void),
-  vivos: undefined as Agendamento[] | undefined,
+  vivos: undefined as Appointment[] | undefined,
 }));
 
 beforeAll(() => {
@@ -66,21 +66,21 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
-  return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
+  return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
   // Use the live list: the board switches to a day-long range, and the initial
   // server render only applies to the range it was generated for.
-  useAgendamentos: () => ({ data: state.vivos, isError: false, isLoading: false }),
+  useAppointments: () => ({ data: state.vivos, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
-  usePessoasDaAgenda: () => ({ data: state.pessoas, isError: false, isLoading: false }),
+  useCalendarPeople: () => ({ data: state.pessoas, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: (filter: Record<string, unknown> | null) => {
+  useAvailableSlots: (filter: Record<string, unknown> | null) => {
     state.consultas.push(filter);
     return {
       data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
@@ -93,7 +93,7 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
       // Each staff member has one open slot at 16:00. That is enough to verify
       // whose row was clicked; the actual scheduling engine has its own suite.
-  useHorariosLivresPorPessoa: (eventTypeId: string | null, ids: string[]) =>
+  useAvailableSlotsByPerson: (eventTypeId: string | null, ids: string[]) =>
     Object.fromEntries(
       ids.map((id) => [
         id,
@@ -109,7 +109,7 @@ vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
-  useMarcarAgendamento: () => ({
+  useBookAppointment: () => ({
     mutateAsync: async (body: Record<string, unknown>) => {
       state.marcar?.(body);
       return { data: { id: "novo" } };
@@ -119,13 +119,13 @@ vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
-  useRemarcarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCancelarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRegistrarDesfecho: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
-  useVinculoDaMarcacao: () => ({
+  useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),
     reiniciar: vi.fn(),
@@ -136,8 +136,8 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
 
 /** Panel stub: displays the resolved calendar owner and provides a confirm button. */
 vi.mock("@/components/agenda/PainelDeMarcacao", () => ({
-  PainelDeMarcacao: (props: {
-    responsavel: Pessoa;
+  BookingPanel: (props: {
+    responsavel: Person;
     onConfirmar?: (timestamp: string, duration: number) => Promise<unknown>;
   }) => (
     <div data-testid="painel-stub">
@@ -155,8 +155,8 @@ vi.mock("@/components/agenda/PainelDeMarcacao", () => ({
   ),
 }));
 
-const ANA: Pessoa = { id: "ana", nome: "Ana Prado", trilha: 1 };
-const BRUNO: Pessoa = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
+const ANA: Person = { id: "ana", nome: "Ana Prado", trilha: 1 };
+const BRUNO: Person = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
 
 const EVENT_TYPES = [
   {
@@ -171,7 +171,7 @@ const EVENT_TYPES = [
   },
 ];
 
-const APPOINTMENTS: Agendamento[] = [
+const APPOINTMENTS: Appointment[] = [
   {
     id: "a1",
     titulo: "Retorno — Ana",
@@ -197,8 +197,8 @@ function renderCalendar({
   agendamentos: appointments = APPOINTMENTS,
   podeMarcar: canBook = true,
 }: {
-  pessoas?: Pessoa[];
-  agendamentos?: Agendamento[];
+  pessoas?: Person[];
+  agendamentos?: Appointment[];
   podeMarcar?: boolean;
 } = {}) {
   state.pessoas = people.map((p) => ({ id: p.id, nome: p.nome, trilha: p.trilha }));
@@ -209,10 +209,10 @@ function renderCalendar({
   return render(calendarTree(queryClient, appointments, canBook));
 }
 
-function calendarTree(queryClient: QueryClient, appointments: Agendamento[], canBook: boolean) {
+function calendarTree(queryClient: QueryClient, appointments: Appointment[], canBook: boolean) {
   return (
     <QueryClientProvider client={queryClient}>
-      <AgendaClient
+      <CalendarClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
         hojeNaOrganizacao="2026-09-16"

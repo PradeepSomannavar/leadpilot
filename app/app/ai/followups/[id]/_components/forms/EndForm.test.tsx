@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 
-import { ACOES_AO_FINALIZAR, EndForm } from "./EndForm";
+import { COMPLETION_ACTIONS, EndForm } from "./EndForm";
 
   // The list of flows to chain comes from a network hook; this test isolates the
   // form and fixes the list (one active, one draft — only the active one is offered).
@@ -130,7 +130,7 @@ describe("EndForm by surface (PR 3 of the #1130 port)", () => {
 describe("translation of the completion actions", () => {
     // They come from a `.map()` — the i18n text scan does not see them.
   it("every action has an English label without changing the saved value", () => {
-    expect(ACOES_AO_FINALIZAR).toEqual([
+    expect(COMPLETION_ACTIONS).toEqual([
       { valor: "nada", rotulo: "Nothing (just ends)" },
       { valor: "ia", rotulo: "Return to AI" },
       { valor: "skill", rotulo: "Call a skill" },

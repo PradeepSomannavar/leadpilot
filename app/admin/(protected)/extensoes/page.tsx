@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Installation extensions" };
@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(user.locale);
-  const t = (s: string) => traduzir(s, idioma);
+  const idioma = normalizeLanguage(user.locale);
+  const t = (s: string) => translate(s, idioma);
 
   const db = createAdminClient();
   const [catalogs, installations, links] = await Promise.all([

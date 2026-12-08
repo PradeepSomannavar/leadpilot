@@ -2,32 +2,32 @@ import type pg from "pg";
 
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { vereditoPuro } from "@/lib/prospecting/site-classify";
+import { pureVerdict } from "@/lib/prospecting/site-classify";
 import {
-  auditarSites,
-  INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN,
-  LIMITE_TENTATIVAS,
+  auditSites,
+  MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN,
+  ATTEMPT_LIMIT,
 } from "@/lib/prospecting/site-fetch";
 
-export const TETO_POR_RODADA = 30;
+export const CAP_PER_ROUND = 30;
 
-export interface ResumoEnriquecimento {
+export interface EnrichmentSummary {
   enriquecidos: number;
   classes: Record<string, number>;
 }
 
-export async function enriquecerSitesPendentes(
+export async function enrichPendingSites(
   db: Pick<pg.PoolClient, "query">,
   org: string,
   requestId: string,
   deadline: number,
   campaignId?: string,
-  limit: number = TETO_POR_RODADA,
-): Promise<ResumoEnriquecimento> {
-  const empty: ResumoEnriquecimento = { enriquecidos: 0, classes: {} };
+  limit: number = CAP_PER_ROUND,
+): Promise<EnrichmentSummary> {
+  const empty: EnrichmentSummary = { enriquecidos: 0, classes: {} };
   let repairedItems = 0;
   try {
-    const withoutSite = vereditoPuro(null, new Date().toISOString());
+    const withoutSite = pureVerdict(null, new Date().toISOString());
     if (withoutSite) {
       const repairedItemsLocal = await db.query(
         "update prospecting_candidates set data = data || jsonb_build_object('site', $3::jsonb), " +
@@ -61,7 +61,7 @@ export async function enriquecerSitesPendentes(
         "and coalesce(nullif(data->'site'->>'tentativas', '')::int, 0) < $3 " +
         "and coalesce(nullif(data->'site'->>'verificado_em','')::timestamptz, 'epoch'::timestamptz) <= now() - make_interval(mins => $4))) " +
         "order by created_at limit $2",
-      [org, Math.min(Math.max(limit, 0), TETO_POR_RODADA), LIMITE_TENTATIVAS, INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN, campaignId ?? null],
+      [org, Math.min(Math.max(limit, 0), CAP_PER_ROUND), ATTEMPT_LIMIT, MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN, campaignId ?? null],
     );
     rows = resultLocal.rows;
   } catch (error) {
@@ -95,9 +95,9 @@ export async function enriquecerSitesPendentes(
   }
 
   const nowIso = new Date().toISOString();
-  let verdicts: Awaited<ReturnType<typeof auditarSites>>;
+  let verdicts: Awaited<ReturnType<typeof auditSites>>;
   try {
-    verdicts = await auditarSites(
+    verdicts = await auditSites(
       rows.map((r) => r.website),
       nowIso,
       6,

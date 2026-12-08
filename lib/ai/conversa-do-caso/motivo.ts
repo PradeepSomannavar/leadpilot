@@ -8,9 +8,9 @@ import {
 
 
 
-import { FALHA_ACIONAVEL, FRASE_DA_FALHA } from "./frases";
+import { ACTIONABLE_FAILURE, FAILURE_PHRASE } from "./frases";
 
-export interface MotivoDaConversa {
+export interface ConversationReason {
 
   readonly codigo: string;
 
@@ -19,7 +19,7 @@ export interface MotivoDaConversa {
   readonly acionavel: boolean;
 }
 
-export function motivoDaConversaDoCaso(error: unknown): MotivoDaConversa {
+export function caseConversationReason(error: unknown): ConversationReason {
   if (error instanceof LlmNotConfiguredError) return reason("llm_not_configured");
   if (error instanceof LlmBudgetExceededError) return reason("orcamento_esgotado");
   if (error instanceof LlmModelNotEnabledError || error instanceof LlmProviderUnknownError) {
@@ -29,6 +29,6 @@ export function motivoDaConversaDoCaso(error: unknown): MotivoDaConversa {
   return reason("case_chat_unavailable");
 }
 
-function reason(code: keyof typeof FRASE_DA_FALHA): MotivoDaConversa {
-  return { codigo: code, texto: FRASE_DA_FALHA[code], acionavel: FALHA_ACIONAVEL[code] };
+function reason(code: keyof typeof FAILURE_PHRASE): ConversationReason {
+  return { codigo: code, texto: FAILURE_PHRASE[code], acionavel: ACTIONABLE_FAILURE[code] };
 }

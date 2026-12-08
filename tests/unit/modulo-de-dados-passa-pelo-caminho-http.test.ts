@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { checkCompatibility, parseManifest } from "@/lib/extensions/manifest";
-import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
+import { readablePorts } from "@/lib/extensions/portas-legiveis";
 
 
 function packageOfData() {
@@ -95,19 +95,19 @@ describe("the HTTP path accepts the data packet that the bank accepts", () => {
 
 describe("the consent screen says that the module SAVES information", () => {
   it("granting own data appears as saving, not as opening", () => {
-    const phrase = portasLegiveis(["dados.proprios"]);
+    const phrase = readablePorts(["dados.proprios"]);
     expect(phrase).toMatch(/Stores its own records in this installation; doesn't read your data\./i);
     expect(phrase).not.toMatch(/^Abre/);
   });
 
   it("with navigation port AND data, the phrase says both", () => {
-    const phrase = portasLegiveis(["navigation.inbox", "dados.proprios"]);
+    const phrase = readablePorts(["navigation.inbox", "dados.proprios"]);
     expect(phrase).toMatch(/Conversations/);
     expect(phrase).toMatch(/Opens Conversations and stores its own records in this installation; doesn't read your data\./i);
   });
 
   it("navigation only continues with the usual phrase, without mentioning saving", () => {
-    const phrase = portasLegiveis(["navigation.inbox"]);
+    const phrase = readablePorts(["navigation.inbox"]);
     expect(phrase).toBe("Opens Conversations; doesn't read your data.");
   });
 });

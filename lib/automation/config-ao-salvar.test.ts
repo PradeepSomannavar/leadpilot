@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { configAoSalvarDaTela } from "./config-ao-salvar";
+import { configWhenSavingFromScreen } from "./config-ao-salvar";
 import { GATILHO_ETAPA_PARADA, GATILHO_SILENCIO } from "./gatilhos-de-tempo";
 import { GATILHO_DE_DATA_DO_FUNIL } from "./gatilho-de-data-do-funil";
 
@@ -14,7 +14,7 @@ const SAVED_OF_STAGE = {
 
 describe("saving through the UI preserves filters the screen cannot edit", () => {
   it("⭐ stalled stage: `pipeline_id` and `stage_id` survive saving", () => {
-    const output = configAoSalvarDaTela({
+    const output = configWhenSavingFromScreen({
       gatilhoDaRegra: GATILHO_ETAPA_PARADA,
       configDaRegra: SAVED_OF_STAGE,
       gatilhoDaTela: GATILHO_ETAPA_PARADA,
@@ -31,7 +31,7 @@ describe("saving through the UI preserves filters the screen cannot edit", () =>
   });
 
   it("silence: `pipeline_id` survives saving", () => {
-    const output = configAoSalvarDaTela({
+    const output = configWhenSavingFromScreen({
       gatilhoDaRegra: GATILHO_SILENCIO,
       configDaRegra: { dias: 7, direcao: "do_cliente", pipeline_id: "funil-1", proteger_pela_agenda: true },
       gatilhoDaTela: GATILHO_SILENCIO,
@@ -42,7 +42,7 @@ describe("saving through the UI preserves filters the screen cannot edit", () =>
   });
 
   it("the screen controls what it edits (non-vacuity pair)", () => {
-    const output = configAoSalvarDaTela({
+    const output = configWhenSavingFromScreen({
       gatilhoDaRegra: GATILHO_ETAPA_PARADA,
       configDaRegra: SAVED_OF_STAGE,
       gatilhoDaTela: GATILHO_ETAPA_PARADA,
@@ -59,7 +59,7 @@ describe("inheritance neither crosses triggers nor invents configuration", () =>
   it("changing triggers discards the old object: another trigger's key cannot inherit meaning", () => {
 
 
-    const output = configAoSalvarDaTela({
+    const output = configWhenSavingFromScreen({
       gatilhoDaRegra: GATILHO_ETAPA_PARADA,
       configDaRegra: SAVED_OF_STAGE,
       gatilhoDaTela: GATILHO_DE_DATA_DO_FUNIL,
@@ -70,7 +70,7 @@ describe("inheritance neither crosses triggers nor invents configuration", () =>
   });
 
   it("a new rule stores only the screen's selections", () => {
-    const output = configAoSalvarDaTela({
+    const output = configWhenSavingFromScreen({
       gatilhoDaRegra: null,
       configDaRegra: null,
       gatilhoDaTela: GATILHO_SILENCIO,
@@ -84,7 +84,7 @@ describe("inheritance neither crosses triggers nor invents configuration", () =>
 
 
     for (const skewed of ["texto", [1, 2], 42, null, undefined]) {
-      const output = configAoSalvarDaTela({
+      const output = configWhenSavingFromScreen({
         gatilhoDaRegra: GATILHO_ETAPA_PARADA,
         configDaRegra: skewed,
         gatilhoDaTela: GATILHO_ETAPA_PARADA,

@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { criarDialetoAsaas, type DubleAsaas } from "./provedor-de-cobranca-asaas";
+import { createAsaasDialect, type AsaasDouble } from "./provedor-de-cobranca-asaas";
 
 const VERSION_MINIMAL = "2025-03-31";
 const DAY_IN_S = 86_400;
@@ -10,7 +10,7 @@ const TERMINAIS = new Set(["canceled", "incomplete_expired"]);
 
 type Interval = "month" | "year";
 
-export interface AssinaturaDoDuble {
+export interface DoubleSubscription {
   id: string;
   customer: string;
   status: "trialing" | "active" | "past_due" | "canceled";
@@ -39,21 +39,21 @@ interface SessionOfDouble {
 interface CustomerOfDouble { id: string; email: string; name: string; organizacao: string | null }
 interface EndpointOfDouble { id: string; url: string; secret: string; eventos: string[]; marca: string }
 
-export interface ChamadaRegistrada {
+export interface RecordedCall {
   metodo: string; caminho: string; query: Record<string, string>; corpo: Record<string, string>;
   autorizacao: string | null; versao: string | null; idempotencia: string | null;
 }
-export interface AvisoEntregue { eventoId: string; tipo: string; status: number }
+export interface DeliveredNotice { eventoId: string; tipo: string; status: number }
 
-export interface ProvedorDeCobrancaFalso {
+export interface FakeBillingProvider {
   readonly base: string;
-  readonly chamadas: readonly ChamadaRegistrada[];
-  readonly avisos: readonly AvisoEntregue[];
+  readonly chamadas: readonly RecordedCall[];
+  readonly avisos: readonly DeliveredNotice[];
   readonly falhas: readonly string[];
   urlDoWebhook(): string | null;
   segredoDoWebhook(): string | null;
   clienteDaOrg(orgId: string): string | null;
-  assinaturaPrincipal(customer: string): AssinaturaDoDuble | null;
+  assinaturaPrincipal(customer: string): DoubleSubscription | null;
 
   cobrarAgora(customer: string): Promise<void>;
 
@@ -61,17 +61,17 @@ export interface ProvedorDeCobrancaFalso {
 
   enviarAvisoForjado(customer: string): Promise<number>;
 
-  readonly asaas: DubleAsaas;
+  readonly asaas: AsaasDouble;
   fechar(): Promise<void>;
 }
 
 
-export function assinarAviso(secret: string, body: string, t: number): string {
+export function signNotice(secret: string, body: string, t: number): string {
   return `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`, "utf8").digest("hex")}`;
 }
 
 
-export function portaDoDubleDaCobranca(): number {
+export function billingDoublePort(): number {
   const bruto = process.env.COBRANCA_API_BASE_URL_TESTE ?? "";
   let url: URL;
   try {
@@ -109,25 +109,25 @@ function page(res: ServerResponse, status: number, titulo: string, body: string)
   res.end(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title></head><body><h1>${titulo}</h1>${body}</body></html>`);
 }
 
-export async function subirProvedorDeCobranca(options: { porta: number }): Promise<ProvedorDeCobrancaFalso> {
+export async function startBillingProvider(options: { porta: number }): Promise<FakeBillingProvider> {
   let base = "";
   let lastVersion = VERSION_MINIMAL;
   let endpoint: EndpointOfDouble | null = null;
   let clock = 0;
-  const calls: ChamadaRegistrada[] = [];
-  const notices: AvisoEntregue[] = [];
+  const calls: RecordedCall[] = [];
+  const notices: DeliveredNotice[] = [];
   const failures: string[] = [];
   const customers = new Map<string, CustomerOfDouble>();
   const products = new Map<string, string>();
   const sessions = new Map<string, SessionOfDouble>();
-  const signatures = new Map<string, AssinaturaDoDuble>();
+  const signatures = new Map<string, DoubleSubscription>();
   const invoices = new Map<string, InvoiceOfDouble>();
   const portals: Array<{ id: string; marca: string }> = [];
   const returnsOfPortal = new Map<string, string>();
-  const asaas = criarDialetoAsaas(() => base);
+  const asaas = createAsaasDialect(() => base);
 
   const createdIn = () => (clock = Math.max(clock + 1, nowS()));
-  const itemOf = (a: AssinaturaDoDuble) => a.id.replace(/^sub_/, "si_");
+  const itemOf = (a: DoubleSubscription) => a.id.replace(/^sub_/, "si_");
   const objCustomer = (c: CustomerOfDouble) => ({
     id: c.id, object: "customer", email: c.email, name: c.name,
     metadata: c.organizacao ? { organization_id: c.organizacao } : {},
@@ -135,7 +135,7 @@ export async function subirProvedorDeCobranca(options: { porta: number }): Promi
   const objPortal = (c: { id: string; marca: string }) => ({
     id: c.id, object: "billing_portal.configuration", active: true, metadata: { cobranca_do_revendedor: c.marca },
   });
-  const objSignature = (a: AssinaturaDoDuble) => ({
+  const objSignature = (a: DoubleSubscription) => ({
     id: a.id, object: "subscription", customer: a.customer, status: a.status, created: a.created,
     cancel_at_period_end: a.cancel_at_period_end, trial_end: a.trial_end, ended_at: a.ended_at, livemode: false,
     metadata: a.metadata,
@@ -173,14 +173,14 @@ export async function subirProvedorDeCobranca(options: { porta: number }): Promi
     const body = JSON.stringify(event);
     const response = await fetch(endpoint.url, {
       method: "POST",
-      headers: { "content-type": "application/json", "stripe-signature": assinarAviso(endpoint.secret, body, nowS()) },
+      headers: { "content-type": "application/json", "stripe-signature": signNotice(endpoint.secret, body, nowS()) },
       body: body,
     });
     notices.push({ eventoId: event.id, tipo: type, status: response.status });
     if (!response.ok) throw new Error(`o app respondeu ${response.status} ao aviso ${type}: ${(await response.text()).slice(0, 300)}`);
   }
 
-  function newInvoice(a: AssinaturaDoDuble, value: number): InvoiceOfDouble {
+  function newInvoice(a: DoubleSubscription, value: number): InvoiceOfDouble {
     const f: InvoiceOfDouble = { id: newId("in"), customer: a.customer, subscription: a.id, status: "open", amount_due: value, amount_paid: 0, created: createdIn(), paid_at: null };
     invoices.set(f.id, f);
     return f;
@@ -214,7 +214,7 @@ export async function subirProvedorDeCobranca(options: { porta: number }): Promi
     if (!interval) throw new Error("checkout de assinatura sem intervalo");
     const now = createdIn();
     const endOfTeste = s.trial_end !== null && s.trial_end > nowS() ? s.trial_end : null;
-    const a: AssinaturaDoDuble = {
+    const a: DoubleSubscription = {
       id: newId("sub"), customer: s.customer, status: endOfTeste ? "trialing" : "active", created: now,
       cancel_at_period_end: false, trial_end: endOfTeste, ended_at: null, current_period_start: now,
       current_period_end: endOfTeste ?? now + period(interval), product: s.product, unit_amount: s.unit_amount,
@@ -474,7 +474,7 @@ export async function subirProvedorDeCobranca(options: { porta: number }): Promi
       const body = JSON.stringify({ id: newId("evt"), object: "event", type: "invoice.paid", created: nowS(), livemode: false,
         data: { object: { object: "invoice", customer: customer, status: "paid", amount_paid: 1 } } });
       const r = await fetch(endpoint.url, { method: "POST", body: body,
-        headers: { "content-type": "application/json", "stripe-signature": assinarAviso(`whsec_${randomBytes(24).toString("hex")}`, body, nowS()) } });
+        headers: { "content-type": "application/json", "stripe-signature": signNotice(`whsec_${randomBytes(24).toString("hex")}`, body, nowS()) } });
       return r.status;
     },
     fechar: () => new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()); }),

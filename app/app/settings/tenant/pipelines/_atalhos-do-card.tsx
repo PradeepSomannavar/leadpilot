@@ -11,15 +11,15 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  esquemaDoModelo,
-  ICONES_DE_ATALHO,
-  MAX_ATALHOS,
-  motivoDaRecusaDoModelo,
-  TAMANHO_MAXIMO_DO_ROTULO,
-  type AtalhoDoCard,
-  type IconeDeAtalho,
-  type ModoDeDiscagem,
-  type RecusaDoModelo,
+  templateScheme,
+  SHORTCUT_ICONS,
+  MAX_SHORTCUTS,
+  templateRejectionReason,
+  MAX_LABEL_LENGTH,
+  type CardShortcut,
+  type ShortcutIcon,
+  type DialingMode,
+  type TemplateRejection,
 } from "@/lib/leads/atalhos-do-card";
 import { Plus, Trash } from "@/lib/ui/icons";
 
@@ -27,7 +27,7 @@ import { Plus, Trash } from "@/lib/ui/icons";
 
 type Tradutor = (texto: string) => string;
 
-function fraseDaRecusa(recusa: RecusaDoModelo, t: Tradutor): string {
+function fraseDaRecusa(recusa: TemplateRejection, t: Tradutor): string {
   switch (recusa) {
     case "vazio":
       return t("Enter the shortcut address.");
@@ -51,7 +51,7 @@ function fraseDaRecusa(recusa: RecusaDoModelo, t: Tradutor): string {
   return "";
 }
 
-function rotuloDoIcone(icone: IconeDeAtalho, t: Tradutor): string {
+function rotuloDoIcone(icone: ShortcutIcon, t: Tradutor): string {
   switch (icone) {
     case "telefone":
       return t("Phone");
@@ -73,23 +73,23 @@ function rotuloDoIcone(icone: IconeDeAtalho, t: Tradutor): string {
   return "";
 }
 
-export function EditorDeAtalhos({
+export function ShortcutsEditor({
   valor,
   onChange,
   podeEditar = true,
 }: {
-  valor: AtalhoDoCard[];
-  onChange: (proximo: AtalhoDoCard[]) => void;
+  valor: CardShortcut[];
+  onChange: (proximo: CardShortcut[]) => void;
   podeEditar?: boolean;
 }) {
   const t = useT();
-  const cheio = valor.length >= MAX_ATALHOS;
+  const cheio = valor.length >= MAX_SHORTCUTS;
 
   /**
    * Troca UM campo da linha. O `Patch` é tipado, e não um `keyof AtalhoDoCard`
    * com valor `string`:
    */
-  function trocar(indice: number, patch: Partial<AtalhoDoCard>) {
+  function trocar(indice: number, patch: Partial<CardShortcut>) {
     const atual = valor[indice];
     if (!atual) return;
     const proximo = [...valor];
@@ -107,7 +107,7 @@ export function EditorDeAtalhos({
       </p>
 
       {valor.map((atalho, i) => {
-        const recusa = motivoDaRecusaDoModelo(atalho.url);
+        const recusa = templateRejectionReason(atalho.url);
         return (
           <div
             key={`atalho-${i}`}
@@ -117,7 +117,7 @@ export function EditorDeAtalhos({
             <Input
               aria-label={`${t("Shortcut label")} ${i + 1}`}
               placeholder={t("Label (Call)")}
-              maxLength={TAMANHO_MAXIMO_DO_ROTULO}
+              maxLength={MAX_LABEL_LENGTH}
               value={atalho.rotulo}
               disabled={!podeEditar}
               onChange={(e) => trocar(i, { rotulo: e.target.value })}
@@ -125,13 +125,13 @@ export function EditorDeAtalhos({
             <Select
               value={atalho.icone}
               disabled={!podeEditar}
-              onValueChange={(icone) => trocar(i, { icone: icone as IconeDeAtalho })}
+              onValueChange={(icone) => trocar(i, { icone: icone as ShortcutIcon })}
             >
               <SelectTrigger aria-label={`${t("Shortcut icon")} ${i + 1}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ICONES_DE_ATALHO.map((icone) => (
+                {SHORTCUT_ICONS.map((icone) => (
                   <SelectItem key={icone} value={icone}>
                     {rotuloDoIcone(icone, t)}
                   </SelectItem>
@@ -156,12 +156,12 @@ export function EditorDeAtalhos({
               O padrão é `completo` (o E.164 de sempre): a linha que já estava
               gravada continua discando como antes até alguém escolher.
             */}
-            {esquemaDoModelo(atalho.url) === "tel:" && (
+            {templateScheme(atalho.url) === "tel:" && (
               <div className="flex flex-wrap items-center gap-2 lg:col-span-4">
                 <Select
                   value={atalho.discagem ?? "completo"}
                   disabled={!podeEditar}
-                  onValueChange={(modo) => trocar(i, { discagem: modo as ModoDeDiscagem })}
+                  onValueChange={(modo) => trocar(i, { discagem: modo as DialingMode })}
                 >
                   <SelectTrigger
                     aria-label={`${t("Shortcut dialing")} ${i + 1}`}

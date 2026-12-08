@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { refreshCatalog, syncCalendar } from "@/lib/agenda/google/calendar-executor";
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
-import { janelaDaRodada, LOTE_DE_CONEXOES } from "@/lib/agenda/google/rodizio-de-conexoes";
-import { comIdDaRequisicao, ok } from "@/lib/api/wrappers";
+import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
+import { roundWindow, CONNECTION_BATCH_SIZE } from "@/lib/agenda/google/rodizio-de-conexoes";
+import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 /** The same deadline the RPC gives the calendar that failed (`sync_next_attempt_at` + 15 min). */
 const CATALOG_BACKOFF_MS = 15 * 60_000;
@@ -29,14 +29,14 @@ const PASSOS_DEPOIS_DO_PORTAO = [
 void PASSOS_DEPOIS_DO_PORTAO;
 
 async function executar(req: NextRequest) {
-  if (!autorizaCron(req))
-    return comIdDaRequisicao(NextResponse.json(
+  if (!authorizeCron(req))
+    return withRequestId(NextResponse.json(
       { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
   // THE IDLE FLOOR (#3731): an installation with no healthy Google connection has no
   // calendar to sync, and the every-minute run was hitting the database (count + …
-  if (await recursoOcioso("agenda_google")) return ok({ pulado: "recurso_ocioso" });
+  if (await idleResource("agenda_google")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
   // Up to here the rotation WAS the connection's `updated_at`: the run read
   // `order=updated_at.asc&limit=25` and stamped `updated_at` on every connection in the …
@@ -52,16 +52,16 @@ async function executar(req: NextRequest) {
       .eq("status", "healthy")
       .eq("provider", "google_calendar")
       .order("id");
-  const janela = janelaDaRodada(totalEligible, new Date());
+  const janela = roundWindow(totalEligible, new Date());
   const { data: raw, error } = janela
     ? await conexoesElegiveis().range(janela.inicio, janela.fim)
-    : await conexoesElegiveis().limit(LOTE_DE_CONEXOES);
+    : await conexoesElegiveis().limit(CONNECTION_BATCH_SIZE);
   if (error)
-    return comIdDaRequisicao(NextResponse.json(
+    return withRequestId(NextResponse.json(
       { error: { code: "internal_error", message: "Couldn't read the Google connections." } },
       { status: 500 },
     ), req);
-  const connections = await apenasDeMembrosAtivos(db, raw ?? []);
+  const connections = await onlyFromActiveMembers(db, raw ?? []);
   const effects = new Map<string, number>();
   let remainingCalendars = 25;
   for (const connection of connections) {
@@ -185,7 +185,7 @@ async function executar(req: NextRequest) {
         metadata: { direcao: "volta", calendarios: quantidade },
       });
   }
-  return comIdDaRequisicao(NextResponse.json({ data: { conexoes: connections.length, organizacoes: effects.size } }), req);
+  return withRequestId(NextResponse.json({ data: { conexoes: connections.length, organizacoes: effects.size } }), req);
 }
 export const GET = executar;
 export const POST = executar;

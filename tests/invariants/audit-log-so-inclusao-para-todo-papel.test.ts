@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ROOT = process.cwd();
 const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
@@ -127,7 +127,7 @@ describe("api_audit_log is inclusion-only for all roles (migration 0525)", () =>
         rollback;
       `);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "agent_worker apagou linha de api_audit_log SEM erro").not.toBeNull();
     expect(error).toContain("permission denied for table api_audit_log");

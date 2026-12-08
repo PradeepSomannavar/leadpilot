@@ -17,21 +17,21 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: async (_db: unknown, module: string) => {
+  isModuleEnabled: async (_db: unknown, module: string) => {
     h.modulosPerguntados.push(module);
     return h.ligado;
   },
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/webhooks/url-publica", () => ({ basePublicaDaInstalacao: () => "https://crm.exemplo.com.br" }));
+vi.mock("@/lib/webhooks/url-publica", () => ({ installationPublicBase: () => "https://crm.exemplo.com.br" }));
 vi.mock("@/lib/channels/bot/connect", () => ({
-  ROTULO_DO_CANAL: "Robô",
-  acharSessaoDoRobo: async () => {
+  CHANNEL_LABEL: "Robô",
+  findBotSession: async () => {
     h.lidas++;
     return null;
   },
-  conectarRobo: async () => {
+  connectBot: async () => {
     h.conexoes++;
     return { ok: true, bot: { id: "777", username: "acme_bot", firstName: "Acme" }, channelSessionId: "s1", webhookUrl: "u" };
   },

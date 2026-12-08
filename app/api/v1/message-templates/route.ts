@@ -8,15 +8,15 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { chaveDaRequisicao, comIdempotencia } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { createTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { grupoDaOrganizacao } from "@/lib/templates/grupo-da-resposta";
-import { posicaoEntre } from "@/lib/templates/ordem";
+import { translate } from "@/lib/i18n/dicionario";
+import { organizationGroup } from "@/lib/templates/grupo-da-resposta";
+import { positionBetween } from "@/lib/templates/ordem";
 
 export const dynamic = "force-dynamic";
 const COLS =
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const raw = await req.json().catch(() => null);
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   // Idempotency-Key, when present, must be a UUID — same rule as
   // `admin/tenants` and the contract (spec 01 §7.3).
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // The GROUP (#3245) must belong to the active organization. `null` is always valid —
   // it means "no group". The database's composite FK is the second barrier;
   try {
-    if (!(await grupoDaOrganizacao(supabase, org.orgId, groupId))) {
+    if (!(await organizationGroup(supabase, org.orgId, groupId))) {
       return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
         details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (firstError) throw new Error("Error creating template.");
     const lowest = (first as { ordem: number } | null)?.ordem ?? null;
     // `posicaoEntre(null, x)` is never `null`: only a tie between TWO neighbors is.
-    const position = posicaoEntre(null, lowest)!;
+    const position = positionBetween(null, lowest)!;
 
     const { data, error } = await supabase
       .from("message_templates")
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const outcome = await comIdempotencia({
+    const outcome = await withIdempotency({
       db: supabase,
       organizationId: org.orgId,
       endpoint: ENDPOINT,

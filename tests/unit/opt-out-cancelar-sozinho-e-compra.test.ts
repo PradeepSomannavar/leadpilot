@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PALAVRAS_DE_OPT_OUT,
-  ehOptOutProvavel,
-  ehPedidoDeOptOut,
+  OPT_OUT_WORDS,
+  isLikelyOptOut,
+  isOptOutRequest,
 } from "@/lib/opt-out/deteccao";
 
 
@@ -11,11 +11,11 @@ describe("#4579 — before: the phrases that recorded `is_blocked` upon ingestio
   it("`cancelar` alone is not output word — it is menu response", () => {
 
     for (const text of ["cancelar", "Cancelar.", "CANCELAR", "Cancelar \u{1F44D}"]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
+      expect(isOptOutRequest(text), text).toBe(false);
 
-      expect(ehOptOutProvavel(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(false);
     }
-    expect(PALAVRAS_DE_OPT_OUT.has("cancelar")).toBe(false);
+    expect(OPT_OUT_WORDS.has("cancelar")).toBe(false);
   });
 
   it("`cancelar a inscrição` NO object only climbs — does not block", () => {
@@ -25,8 +25,8 @@ describe("#4579 — before: the phrases that recorded `is_blocked` upon ingestio
       "posso cancelar a inscrição e voltar depois?",
       "gostaria de cancelar a inscrição do concurso",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
-      expect(ehOptOutProvavel(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(true);
     }
   });
 
@@ -38,7 +38,7 @@ describe("#4579 — before: the phrases that recorded `is_blocked` upon ingestio
       "cancelar a inscrição da newsletter",
       "cancelar a inscrição dos avisos",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(true);
     }
   });
 
@@ -51,16 +51,16 @@ describe("#4579 — before: the phrases that recorded `is_blocked` upon ingestio
       "não quero receber o pix",
       "não quero receber o material do curso",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
-      expect(ehOptOutProvavel(text), text).toBe(false);
+      expect(isOptOutRequest(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(false);
     }
   });
 });
 
 describe("#4579 — negative control: sales order does not unsubscribe", () => {
   it("`quero cancelar o pedido anterior` does not unsubscribe anyone", () => {
-    expect(ehPedidoDeOptOut("quero cancelar o pedido anterior")).toBe(false);
-    expect(ehOptOutProvavel("quero cancelar o pedido anterior")).toBe(false);
+    expect(isOptOutRequest("quero cancelar o pedido anterior")).toBe(false);
+    expect(isLikelyOptOut("quero cancelar o pedido anterior")).toBe(false);
   });
 
   it("the other purchase phrases from the same corpus also do not", () => {
@@ -71,8 +71,8 @@ describe("#4579 — negative control: sales order does not unsubscribe", () => {
       "cancelar minha inscrição no curso",
       "quero trocar a forma de pagamento do boleto",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
-      expect(ehOptOutProvavel(text), text).toBe(false);
+      expect(isOptOutRequest(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(false);
     }
   });
 });
@@ -100,10 +100,10 @@ describe("#4579 — the real exit request continues to block", () => {
     ]) {
       if (text === "não quero receber ligação, só whatsapp") {
 
-        expect(ehPedidoDeOptOut(text), text).toBe(false);
+        expect(isOptOutRequest(text), text).toBe(false);
         continue;
       }
-      expect(ehPedidoDeOptOut(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(true);
     }
   });
 });

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { funilDeEntrada, garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -15,7 +15,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 3,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 
 const ORG_LIVE = "1ead7e00-0000-4000-8000-000000000001";
@@ -129,13 +129,13 @@ afterAll(async () => {
 
 describe("the lead is BORN", () => {
   it("the organization is born with a standard funnel — without it, every happy path down is empty", async () => {
-    const destination = await funilDeEntrada(db, ORG_LIVE);
+    const destination = await entryPipeline(db, ORG_LIVE);
     expect(destination, "org recém-criada tem de ter funil de entrada").not.toHaveProperty("erro");
   });
 
   it("enters the first stage of the standard funnel, linked to the contact", async () => {
     const contact = await createContact(ORG_LIVE, "Joana da Silva");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_LIVE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -182,7 +182,7 @@ describe("the lead is BORN", () => {
 
   it("emits system activity — card that appears alone destroys confidence in automation", async () => {
     const contact = await createContact(ORG_LIVE, "Registro Silva");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_LIVE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -217,7 +217,7 @@ describe("the lead is BORN", () => {
 
   it("the title comes from the REGISTER, not the payload — known contact does not become 'New contact'", async () => {
     const contact = await createContact(ORG_LIVE, "Conhecido Andrade");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_LIVE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -234,7 +234,7 @@ describe("the lead is BORN", () => {
   it("TECHNICAL label in the registration does not leak into the card title", async () => {
     const contact = await createContact(ORG_LIVE, "Contato 543134@lid");
     await pool.query("update contacts set phone_number = '+5531955554444' where id = $1", [contact]);
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_LIVE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -252,7 +252,7 @@ describe("the lead is BORN", () => {
 
   it("no contact name, title is still readable — never technical identifier", async () => {
     const contact = await createContact(ORG_LIVE, null);
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_LIVE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -278,8 +278,8 @@ describe("ONE lead per DEMAND, not one per message", () => {
       nomeDoContato: "Repetido Souza",
     };
 
-    const first = await garantirLeadDaConversa(db, date);
-    const second = await garantirLeadDaConversa(db, date);
+    const first = await ensureConversationLead(db, date);
+    const second = await ensureConversationLead(db, date);
 
     expect(first.criado).toBe(true);
     expect(second.criado).toBe(false);
@@ -302,7 +302,7 @@ describe("ONE lead per DEMAND, not one per message", () => {
       nomeDoContato: "Voltou Pereira",
     };
 
-    const first = await garantirLeadDaConversa(db, date);
+    const first = await ensureConversationLead(db, date);
     expect(first.criado).toBe(true);
     if (!first.criado) return;
 
@@ -311,7 +311,7 @@ describe("ONE lead per DEMAND, not one per message", () => {
       [first.leadId],
     );
 
-    const second = await garantirLeadDaConversa(db, date);
+    const second = await ensureConversationLead(db, date);
 
 
     expect(second.criado, "negócio fechado não bloqueia negócio novo").toBe(true);
@@ -332,7 +332,7 @@ describe("when the lead is NOT born — and each refusal tells you why", () => {
       [contact],
     );
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_LIVE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -352,7 +352,7 @@ describe("when the lead is NOT born — and each refusal tells you why", () => {
 
   it("organization without a standard funnel refuses for its own reason — and doesn’t take the neighbor’s", async () => {
     const contact = await createContact(ORGWITHOUTPIPELINE, "Órfão Costa");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORGWITHOUTPIPELINE,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -372,7 +372,7 @@ describe("when the lead is NOT born — and each refusal tells you why", () => {
 
   it("funnel with only gain/loss stages refusal due to LACK OF STAGE, not lack of funnel", async () => {
     const contact = await createContact(ORG_ONLY_CLOSED, "Sem Etapa Dias");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_ONLY_CLOSED,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -388,7 +388,7 @@ describe("when the lead is NOT born — and each refusal tells you why", () => {
 describe("the entry stage is never a closing stage", () => {
   it("funnel with 'Gain' in position 0 still causes the lead to be born in 'Entry'", async () => {
     const contact = await createContact(ORG_GAIN_FIRST, "Torto Alves");
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_GAIN_FIRST,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -415,7 +415,7 @@ describe("three messages in a row DO NOT turn into three deals", () => {
 
     const results = await Promise.all(
       [1, 2, 3].map(() =>
-        garantirLeadDaConversa(db, {
+        ensureConversationLead(db, {
           organizationId: ORG_LIVE,
           contactId: contact,
           conversationId: CONVERSATION,
@@ -442,7 +442,7 @@ describe("three messages in a row DO NOT turn into three deals", () => {
     const contact = await createContact(ORG_LIVE, "Bia Simultânea");
     const results = await Promise.all(
       [1, 2].map(() =>
-        garantirLeadDaConversa(db, {
+        ensureConversationLead(db, {
           organizationId: ORG_LIVE,
           contactId: contact,
           conversationId: CONVERSATION,
@@ -495,7 +495,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     await declararEntry(null);
     const contact = await createContact(ORG_ENTRY_CONFIGURED, "Sem Config Silva");
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_ENTRY_CONFIGURED,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -530,7 +530,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
       nomeDoContato: "Declarada Dias",
     };
 
-    const first = await garantirLeadDaConversa(db, date);
+    const first = await ensureConversationLead(db, date);
     expect(first.criado, `esperava criar, veio ${JSON.stringify(first)}`).toBe(true);
     if (!first.criado) return;
 
@@ -546,7 +546,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
 
 
 
-    const second = await garantirLeadDaConversa(db, date);
+    const second = await ensureConversationLead(db, date);
     expect(second.criado).toBe(false);
     if (second.criado) return;
     expect(second.motivo).toBe("ja_existe");
@@ -561,7 +561,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     await declararEntry({ ativa: true, stage_id: stageOfNeighbor });
     const contact = await createContact(ORG_ENTRY_CONFIGURED, "Vizinho Rocha");
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_ENTRY_CONFIGURED,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -584,7 +584,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     await declararEntry({ ativa: true, stage_id: stageAlheia });
     const contact = await createContact(ORG_ENTRY_CONFIGURED, "Alheia Prado");
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_ENTRY_CONFIGURED,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -602,7 +602,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     await pool.query("update crm_stages set is_archived = true where id = $1", [stageProposal]);
     const contact = await createContact(ORG_ENTRY_CONFIGURED, "Arquivada Nunes");
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_ENTRY_CONFIGURED,
       contactId: contact,
       conversationId: CONVERSATION,
@@ -621,7 +621,7 @@ describe("the entry stage declared in the funnel (#3011, slice 1)", () => {
     await declararEntry({ ativa: false, stage_id: stageInService });
     const contact = await createContact(ORG_ENTRY_CONFIGURED, "Desligada Freitas");
 
-    const r = await garantirLeadDaConversa(db, {
+    const r = await ensureConversationLead(db, {
       organizationId: ORG_ENTRY_CONFIGURED,
       contactId: contact,
       conversationId: CONVERSATION,

@@ -1,12 +1,12 @@
 
-import { ehMidiaDeAudio, type MidiaDeTemplate } from "@/lib/templates/midias";
+import { isAudioMedia, type TemplateMedia } from "@/lib/templates/midias";
 
 
-export const CONTEUDOS_DE_RESPOSTA_RAPIDA = ["texto", "imagem", "audio"] as const;
-export type ConteudoDeRespostaRapida = (typeof CONTEUDOS_DE_RESPOSTA_RAPIDA)[number];
+export const QUICK_REPLY_CONTENTS = ["texto", "imagem", "audio"] as const;
+export type QuickReplyContent = (typeof QUICK_REPLY_CONTENTS)[number];
 
 
-export const TIPOS_DE_RESPOSTA_RAPIDA = [
+export const QUICK_REPLY_TYPES = [
   "texto",
   "imagem",
   "audio",
@@ -15,21 +15,21 @@ export const TIPOS_DE_RESPOSTA_RAPIDA = [
   "imagem+audio",
   "texto+imagem+audio",
 ] as const;
-export type TipoDeRespostaRapida = (typeof TIPOS_DE_RESPOSTA_RAPIDA)[number];
+export type QuickReplyType = (typeof QUICK_REPLY_TYPES)[number];
 
 
-export interface ConteudoDaRespostaRapida {
+export interface ResolvedQuickReplyContent {
   texto?: string | null;
   imagens: number;
   audios: number;
 }
 
 
-export type LeituraDeRespostaRapida =
+export type QuickReplyRead =
   | {
       ok: true;
-      tipo: TipoDeRespostaRapida;
-      conteudos: readonly ConteudoDeRespostaRapida[];
+      tipo: QuickReplyType;
+      conteudos: readonly QuickReplyContent[];
 
       texto: string;
       imagens: number;
@@ -38,9 +38,9 @@ export type LeituraDeRespostaRapida =
   | { ok: false; motivo: string };
 
 
-export const MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO =
+export const QUICK_REPLY_NO_CONTENT_REASON =
   "The quick reply has no content: write a text, choose an image or an audio.";
-export const MOTIVO_RESPOSTA_RAPIDA_AUDIOS_DEMAIS =
+export const QUICK_REPLY_TOO_MANY_AUDIO_FILES_REASON =
   "A quick reply carries at most one audio. The rest goes as text or image.";
 
 
@@ -48,7 +48,7 @@ function typeOfContents(
   hasText: boolean,
   images: number,
   audio: number,
-): TipoDeRespostaRapida | null {
+): QuickReplyType | null {
   if (hasText) {
     if (images > 0) return audio > 0 ? "texto+imagem+audio" : "texto+imagem";
     return audio > 0 ? "texto+audio" : "texto";
@@ -58,17 +58,17 @@ function typeOfContents(
 }
 
 
-export function lerRespostaRapida(content: ConteudoDaRespostaRapida): LeituraDeRespostaRapida {
+export function readQuickReply(content: ResolvedQuickReplyContent): QuickReplyRead {
   const text = content.texto ?? "";
   const images = Math.max(0, content.imagens);
   const audio = Math.max(0, content.audios);
   const hasText = text.trim() !== "";
   const type = typeOfContents(hasText, images, audio);
 
-  if (type === null) return { ok: false, motivo: MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO };
-  if (audio > 1) return { ok: false, motivo: MOTIVO_RESPOSTA_RAPIDA_AUDIOS_DEMAIS };
+  if (type === null) return { ok: false, motivo: QUICK_REPLY_NO_CONTENT_REASON };
+  if (audio > 1) return { ok: false, motivo: QUICK_REPLY_TOO_MANY_AUDIO_FILES_REASON };
 
-  const contents: ConteudoDeRespostaRapida[] = [];
+  const contents: QuickReplyContent[] = [];
   if (hasText) contents.push("texto");
   if (images > 0) contents.push("imagem");
   if (audio > 0) contents.push("audio");
@@ -77,12 +77,12 @@ export function lerRespostaRapida(content: ConteudoDaRespostaRapida): LeituraDeR
 }
 
 
-export function conteudoDaRespostaRapida(feature: {
+export function quickReplyContent(feature: {
   body?: string | null;
-  midias?: readonly MidiaDeTemplate[] | null;
-}): ConteudoDaRespostaRapida {
+  midias?: readonly TemplateMedia[] | null;
+}): ResolvedQuickReplyContent {
   const media = feature.midias ?? [];
-  const audio = media.filter(ehMidiaDeAudio).length;
+  const audio = media.filter(isAudioMedia).length;
   return {
     texto: feature.body ?? "",
     imagens: media.length - audio,
@@ -91,9 +91,9 @@ export function conteudoDaRespostaRapida(feature: {
 }
 
 
-export function lerRespostaRapidaGravada(feature: {
+export function readSavedQuickReply(feature: {
   body?: string | null;
-  midias?: readonly MidiaDeTemplate[] | null;
-}): LeituraDeRespostaRapida {
-  return lerRespostaRapida(conteudoDaRespostaRapida(feature));
+  midias?: readonly TemplateMedia[] | null;
+}): QuickReplyRead {
+  return readQuickReply(quickReplyContent(feature));
 }

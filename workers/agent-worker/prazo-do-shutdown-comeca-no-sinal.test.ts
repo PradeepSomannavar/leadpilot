@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { desligarNoPrazo } from "./desligamento-no-prazo";
+import { shutdownWithinDeadline } from "./desligamento-no-prazo";
 
 const ROOT = path.resolve(__dirname, "../..");
 const MODULE = path.join(__dirname, "desligamento-no-prazo.ts");
@@ -35,7 +35,7 @@ describe.each(STAGES)("the deadline covers $name", ({ pendurar: hang }) => {
     const pendurado = new Promise<void>(() => undefined);
     const deadlineMs = 300;
     const t0 = Date.now();
-    const end = await desligarNoPrazo({
+    const end = await shutdownWithinDeadline({
       prazoMs: deadlineMs,
       sinal: "SIGTERM",
       emVoo: () => 2,
@@ -71,7 +71,7 @@ describe("the deadline is the CEILING, not the floor (#2823)", () => {
   it("no hanging stage, leaves as soon as the work is finished — no waiting for the entire deadline", async () => {
     const deadlineMs = 5_000;
     const t0 = Date.now();
-    const end = await desligarNoPrazo({
+    const end = await shutdownWithinDeadline({
       prazoMs: deadlineMs,
       sinal: "SIGTERM",
       emVoo: () => 1,
@@ -95,7 +95,7 @@ describe("the clock starts at the signal, not after (#2823)", () => {
   it("the synchronous effect of the signal already runs with the deadline running — `aoSinal` can block without stretching the total", async () => {
     const deadlineMs = 250;
     const t0 = Date.now();
-    const end = await desligarNoPrazo({
+    const end = await shutdownWithinDeadline({
       prazoMs: deadlineMs,
       sinal: "SIGTERM",
       emVoo: () => 0,
@@ -141,7 +141,7 @@ async function dryRunOfSigterm(deadlineMs: number, orderCurrent: boolean): Promi
   writeFileSync(
     probe,
     `
-import { desligarNoPrazo } from ${JSON.stringify(MODULE)};
+import { shutdownWithinDeadline } from ${JSON.stringify(MODULE)};
 const prazoMs = Number(process.argv[2]);
 const ordemAtual = process.argv[3] === "hoje";
 const log = {
@@ -156,7 +156,7 @@ process.on("SIGTERM", () => {
     orderCurrent
       ?
         `void (async () => { await lacoPreso; process.exit(0); })();`
-      : `void desligarNoPrazo({
+      : `void shutdownWithinDeadline({
     prazoMs,
     sinal: "SIGTERM",
     emVoo: () => 1,
@@ -319,7 +319,7 @@ describe("main.ts turns on the deadline in the signal (#2823)", () => {
 
   it("there is no `await` between the signal and the call that sets the deadline", () => {
     const body = bodyShutdown();
-    const call = body.indexOf("desligarNoPrazo(");
+    const call = body.indexOf("shutdownWithinDeadline(");
     expect(call, "o shutdown não usa o módulo do prazo").toBeGreaterThan(-1);
     const before = body
       .slice(0, body.lastIndexOf("\n", call))

@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-import { IDS_DAS_RECEITAS, receitaDe } from "./registro";
+import { RECIPE_IDS, receitaDe } from "./registro";
 import type { InstanciaDeReceita } from "./tipos";
 
 const MAX_INSTANCES = 20;
@@ -10,7 +10,7 @@ const MAX_INSTANCES = 20;
 export const instanciaDeReceitaSchemaItem = z
   .object({
     id: z.string().uuid(),
-    receita: z.enum(IDS_DAS_RECEITAS as [string, ...string[]]),
+    receita: z.enum(RECIPE_IDS as [string, ...string[]]),
     rotulo: z.string().trim().min(1, "can't be empty").max(80, "can have at most 80 characters"),
     descricao: z.string().trim().max(300, "can have at most 300 characters"),
     fixos: z.unknown(),
@@ -19,7 +19,7 @@ export const instanciaDeReceitaSchemaItem = z
   .strict();
 
 
-export class ErroDeFixosInvalidos extends Error {
+export class InvalidFixedParamsError extends Error {
 
   readonly fieldErrors: Record<string, string[]>;
 
@@ -34,7 +34,7 @@ export class ErroDeFixosInvalidos extends Error {
 }
 
 
-export function validarFixosDaReceita(recipeIdLocal: string, fixed: unknown): void {
+export function validateRecipeFixedParams(recipeIdLocal: string, fixed: unknown): void {
   const recipe = receitaDe(recipeIdLocal);
   if (!recipe) throw new Error(`receita_inexistente:${recipeIdLocal}`);
   const parsed = recipe.parametrosFixos.safeParse(fixed);
@@ -47,19 +47,19 @@ export function validarFixosDaReceita(recipeIdLocal: string, fixed: unknown): vo
       const key = issue.path.map((p) => String(p)).join(".");
       (fieldErrors[key || "fixos"] ??= []).push(issue.message);
     }
-    throw new ErroDeFixosInvalidos(recipeIdLocal, fieldErrors);
+    throw new InvalidFixedParamsError(recipeIdLocal, fieldErrors);
   }
 }
 
 const instancesSchema = z.array(instanciaDeReceitaSchemaItem).max(MAX_INSTANCES);
 
 
-export function lerReceitasDoBanco(raw: unknown): { ok: true; instancias: InstanciaDeReceita[] } | { ok: false } {
+export function readRecipesFromDatabase(raw: unknown): { ok: true; instancias: InstanciaDeReceita[] } | { ok: false } {
   const read = instancesSchema.safeParse(raw);
   return read.success ? { ok: true, instancias: read.data } : { ok: false };
 }
 
 
-export const atualizarReceitasSchema = z.object({
+export const updateRecipesSchema = z.object({
   receitas: instancesSchema,
 });

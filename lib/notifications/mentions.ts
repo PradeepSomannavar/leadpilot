@@ -1,7 +1,7 @@
 
 
 
-export interface MencaoEscolhida {
+export interface SelectedMention {
   id: string;
   nome: string;
 
@@ -12,12 +12,12 @@ export interface MencaoEscolhida {
 const RE_MENTION = /@\[([^\]\n]{1,120})\]\(mencao:([^()\s]{1,64})\)/g;
 
 
-export function montarMencao(mention: MencaoEscolhida): string {
+export function buildMention(mention: SelectedMention): string {
   return `@[${mention.nome.trim()}](mencao:${mention.id})`;
 }
 
 
-export function idsDeMencaoEstrutural(body: string): string[] {
+export function structuredMentionIds(body: string): string[] {
   const ids = new Set<string>();
 
 
@@ -29,19 +29,19 @@ export function idsDeMencaoEstrutural(body: string): string[] {
 }
 
 
-export function textoLegivelDeMencao(body: string): string {
+export function readableMentionText(body: string): string {
   return body.replace(RE_MENTION, (_token, nameLocal: string) => `@${nameLocal}`);
 }
 
 
-export interface ParteDoCorpo {
+export interface BodyPart {
   texto: string;
-  mencao: MencaoEscolhida | null;
+  mencao: SelectedMention | null;
 }
 
 
-export function partesDoCorpo(body: string): ParteDoCorpo[] {
-  const parts: ParteDoCorpo[] = [];
+export function bodyParts(body: string): BodyPart[] {
+  const parts: BodyPart[] = [];
   let cursor = 0;
   for (const segment of body.matchAll(RE_MENTION)) {
     const start = segment.index ?? 0;
@@ -60,7 +60,7 @@ export function partesDoCorpo(body: string): ParteDoCorpo[] {
  * Grava no texto o que o autocompletar escolheu, trocando `@Ana Lima` (o que
  * a pessoa VÊ no campo) pelo token com o id (o que o banco precisa GRAVAR).
  */
-export function embutirMencoes(text: string, mentions: readonly MencaoEscolhida[]): string {
+export function embedMentions(text: string, mentions: readonly SelectedMention[]): string {
   return applyMentions(text, mentions).texto;
 }
 
@@ -71,10 +71,10 @@ interface Range {
 }
 
 
-function applyMentions(text: string, mentions: readonly MencaoEscolhida[]) {
-  const found = new Set<MencaoEscolhida>();
+function applyMentions(text: string, mentions: readonly SelectedMention[]) {
+  const found = new Set<SelectedMention>();
   const occupied: Range[] = [];
-  const changes: Array<{ faixa: Range; token: string; mencao: MencaoEscolhida }> = [];
+  const changes: Array<{ faixa: Range; token: string; mencao: SelectedMention }> = [];
 
 
   // dentro de "@Ana Lima" e o token da Ana cairia em cima da Ana Lima.
@@ -93,7 +93,7 @@ function applyMentions(text: string, mentions: readonly MencaoEscolhida[]) {
     const range = rangeOfChoice(mention, text, occupied) ?? rangeOfLabel(nameLocal, text, occupied);
     if (!range) continue;
     occupied.push(range);
-    changes.push({ faixa: range, token: montarMencao(mention), mencao: mention });
+    changes.push({ faixa: range, token: buildMention(mention), mencao: mention });
     found.add(mention);
   }
 
@@ -108,7 +108,7 @@ function applyMentions(text: string, mentions: readonly MencaoEscolhida[]) {
 
 
 function rangeOfChoice(
-  mention: MencaoEscolhida,
+  mention: SelectedMention,
   text: string,
   occupied: readonly Range[],
 ): Range | null {
@@ -138,28 +138,28 @@ function regexOfMention(nameLocal: string, global = false): RegExp {
 }
 
 
-export function mencaoAindaNoTexto(text: string, mention: MencaoEscolhida): boolean {
+export function mentionStillInText(text: string, mention: SelectedMention): boolean {
   const nameLocal = mention.nome.trim();
   if (!nameLocal) return false;
   return regexOfMention(nameLocal).test(text);
 }
 
 
-export function podarMencoes(text: string, mentions: readonly MencaoEscolhida[]): MencaoEscolhida[] {
+export function pruneMentions(text: string, mentions: readonly SelectedMention[]): SelectedMention[] {
   const { encontradas: found } = applyMentions(text, mentions);
   const remaining = mentions.filter((mention) => found.has(mention));
 
 
-  return remaining.length === mentions.length ? (mentions as MencaoEscolhida[]) : remaining;
+  return remaining.length === mentions.length ? (mentions as SelectedMention[]) : remaining;
 }
 
 
-export function podarMencoesDaEdicao(
+export function pruneMentionsAfterEdit(
   previous: string,
   current: string,
-  mentions: readonly MencaoEscolhida[],
-): MencaoEscolhida[] {
-  if (previous === current || mentions.length === 0) return mentions as MencaoEscolhida[];
+  mentions: readonly SelectedMention[],
+): SelectedMention[] {
+  if (previous === current || mentions.length === 0) return mentions as SelectedMention[];
 
   const map = mapOfEditing(previous, current);
   let changed = false;
@@ -179,8 +179,8 @@ export function podarMencoesDaEdicao(
     return { ...mention, inicio: shifted };
   });
 
-  const pruned = podarMencoes(current, consecutive);
-  return !changed && pruned.length === mentions.length ? (mentions as MencaoEscolhida[]) : pruned;
+  const pruned = pruneMentions(current, consecutive);
+  return !changed && pruned.length === mentions.length ? (mentions as SelectedMention[]) : pruned;
 }
 
 
@@ -295,20 +295,20 @@ function escapeRegex(text: string): string {
 }
 
 /** Os tokens `@algo` do caminho textual legado, sem `@`, em minúsculas. */
-export function tokensDeMencao(body: string): string[] {
+export function mentionTokens(body: string): string[] {
   const hits = body.match(/@[\p{L}\p{N}._-]+/gu) ?? [];
   return hits.map((t) => t.slice(1).toLowerCase());
 }
 
 
-export function mencaoAtingeUsuario(
+export function mentionTargetsUser(
   body: string,
   user: { id: string; email: string; full_name: string | null },
 ): boolean {
   const id = user.id.trim().toLowerCase();
-  if (id && idsDeMencaoEstrutural(body).includes(id)) return true;
+  if (id && structuredMentionIds(body).includes(id)) return true;
 
-  const tokens = tokensDeMencao(body);
+  const tokens = mentionTokens(body);
   if (tokens.length === 0) return false;
   if (tokens.includes(user.id.toLowerCase())) return true;
   const email = user.email.trim().toLowerCase();

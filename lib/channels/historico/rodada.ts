@@ -1,83 +1,83 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { resumirErroDaImportacao } from "@/lib/channels/historico/resumo-do-erro";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { summarizeImportError } from "@/lib/channels/historico/resumo-do-erro";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import { getWahaClient } from "@/lib/waha/client";
 import {
   bodyOf,
-  ehReacao,
+  isReaction,
   notifyNameOf,
   parseChatId,
   resolveMessageType,
   type WahaPayload,
 } from "@/lib/waha/ingest";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
-import { MARGEM_PARA_CHAMADA_MS, TETO_DO_DOWNLOAD_MS } from "@/lib/channels/historico/prazo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/historico/prazo";
 import {
-  candidatosDeExternalId,
-  identidadeDoChat,
-  mapearMensagemDoAcervo,
-  type LinhaDeMensagemImportada,
+  externalIdCandidates,
+  chatIdentity,
+  mapArchivedMessage,
+  type ImportedMessageRow,
 } from "@/lib/channels/historico/mapear";
 import {
-  fichaDoCrmParaOChat,
-  telefonesDoChatParaFicha,
-  type EscopoDaImportacao,
-  type FichaDoCrm,
+  crmRecordForChat,
+  chatPhonesForRecord,
+  type ImportScope,
+  type CrmRecord,
 } from "@/lib/channels/historico/fichas-do-crm";
 import {
-  avisarClienteSemResposta,
-  avisarResumoDaRecuperacao,
-  fecharResumoDaRecuperacao,
+  notifyUnansweredCustomer,
+  notifyRecoverySummary,
+  closeRecoverySummary,
 } from "@/lib/channels/historico/avisos-da-queda";
 import {
-  aplicarEfeitosDaRecuperacao,
-  type EntradaDaRecuperacao,
+  applyRecoveryEffects,
+  type RecoveryInbound,
 } from "@/lib/channels/pos-entrada";
 
-export interface TetoDaRodada {
+export interface RoundLimit {
   conversas: number;
   mensagens: number;
   chamadas?: number;
 }
 
-export const TETO_PADRAO: Required<TetoDaRodada> = { conversas: 3, mensagens: 300, chamadas: 20 };
+export const DEFAULT_LIMIT: Required<RoundLimit> = { conversas: 3, mensagens: 300, chamadas: 20 };
 
-export interface CursorDaImportacao {
+export interface ImportCursor {
   indiceConversa: number;
   offsetMensagens: number;
   desde?: number;
   conferida?: boolean;
   fichaContactId?: string | null;
   fichaChatId?: string | null;
-  tocadas?: Record<string, TocadaDaRecuperacao>;
+  tocadas?: Record<string, RecoveryProgress>;
 }
 
-export interface TocadaDaRecuperacao {
+export interface RecoveryProgress {
   contactId: string;
   ultima: "in" | "out";
   em: string;
 }
 
-type CursorOfPosition = Required<Omit<CursorDaImportacao, "tocadas">>;
+type CursorOfPosition = Required<Omit<ImportCursor, "tocadas">>;
 
-export interface MensagemGravadaDaRodada {
-  linha: LinhaDeMensagemImportada;
+export interface RoundSavedMessage {
+  linha: ImportedMessageRow;
   texto: string | null;
   previa: string;
   nome: string | null;
 }
 
-export interface OpcoesDaRodada {
+export interface RoundOptions {
   prazo?: number;
   relogio?: () => number;
 }
 
-export type StatusDaImportacao = "previa" | "aguardando" | "rodando" | "concluida" | "erro" | "cancelada";
+export type ImportStatus = "previa" | "aguardando" | "rodando" | "concluida" | "erro" | "cancelada";
 
-export interface ResultadoDaRodada {
-  status: StatusDaImportacao;
+export interface RoundResult {
+  status: ImportStatus;
   gravadas: number;
   existentes: number;
 }
@@ -94,11 +94,11 @@ interface Import {
   channel_session_id: string;
   status: string;
   dias: number | null;
-  escopo?: EscopoDaImportacao | null;
+  escopo?: ImportScope | null;
   origem?: "manual" | "queda" | null;
   desde?: string | null;
   ate?: string | null;
-  cursor: Partial<CursorDaImportacao> | null;
+  cursor: Partial<ImportCursor> | null;
   conversas_feitas: number | null;
   mensagens_gravadas: number | null;
   mensagens_existentes: number | null;
@@ -115,12 +115,12 @@ function messageOfError(err: unknown): string {
   return String(err);
 }
 
-export async function rodarUmaRodada(
+export async function runRound(
   admin: SupabaseClient,
   importId: string,
-  limitLocal: TetoDaRodada = TETO_PADRAO,
-  options: OpcoesDaRodada = {},
-): Promise<ResultadoDaRodada> {
+  limitLocal: RoundLimit = DEFAULT_LIMIT,
+  options: RoundOptions = {},
+): Promise<RoundResult> {
   const { data: read, error: errorOfRead } = await admin
     .from("importacoes_de_historico")
     .select("*")
@@ -133,7 +133,7 @@ export async function rodarUmaRodada(
   if (imp.status !== "rodando") throw new Error("importacao_nao_esta_rodando");
 
   const cursorSaved = imp.cursor ?? {};
-  const scope: EscopoDaImportacao = imp.escopo ?? "todos";
+  const scope: ImportScope = imp.escopo ?? "todos";
   const sourceOfDrop = imp.origem === "queda";
   const sinceOfRow = imp.desde ? Math.floor(Date.parse(imp.desde) / 1000) : null;
   const untilSeconds = imp.ate ? Math.floor(Date.parse(imp.ate) / 1000) : null;
@@ -150,10 +150,10 @@ export async function rodarUmaRodada(
     fichaContactId: cursorSaved.fichaContactId ?? null,
     fichaChatId: cursorSaved.fichaChatId ?? null,
   };
-  let touchedItems: Record<string, TocadaDaRecuperacao> = sourceOfDrop ? { ...(cursorSaved.tocadas ?? {}) } : {};
-  const cursorToSave = (): CursorDaImportacao => {
+  let touchedItems: Record<string, RecoveryProgress> = sourceOfDrop ? { ...(cursorSaved.tocadas ?? {}) } : {};
+  const cursorToSave = (): ImportCursor => {
     const { fichaContactId: recordContactId, fichaChatId: recordChatId, ...position } = cursor;
-    const base: CursorDaImportacao =
+    const base: ImportCursor =
       recordContactId && recordChatId ? { ...position, fichaContactId: recordContactId, fichaChatId: recordChatId } : position;
     return sourceOfDrop ? { ...base, tocadas: touchedItems } : base;
   };
@@ -167,7 +167,7 @@ export async function rodarUmaRodada(
   const thisLocal = { conversas: 0, gravadas: 0, existentes: 0, ignoradas: 0 };
   const media = { baixadas: 0, indisponiveis: 0 };
 
-  const save = async (extra: Record<string, unknown>): Promise<StatusDaImportacao | null> => {
+  const save = async (extra: Record<string, unknown>): Promise<ImportStatus | null> => {
     const { data, error } = await admin
       .from("importacoes_de_historico")
       .update({
@@ -192,17 +192,17 @@ export async function rodarUmaRodada(
       .eq("id", importId)
       .maybeSingle();
     if (errorOfCurrent) throw new Error(`importacao_leitura: ${messageOfError(errorOfCurrent)}`);
-    return (current as { status?: StatusDaImportacao } | null)?.status ?? "cancelada";
+    return (current as { status?: ImportStatus } | null)?.status ?? "cancelada";
   };
 
   const registerRecovered = async (
     target: { contactId: string; conversationId: string },
-    storedItems: MensagemGravadaDaRodada[],
+    storedItems: RoundSavedMessage[],
   ) => {
     for (const g of storedItems) {
       const received = g.linha.direction === "inbound";
       if (received) {
-        const entry: EntradaDaRecuperacao = {
+        const entry: RecoveryInbound = {
           organizationId: imp.organization_id,
           contactId: target.contactId,
           conversationId: target.conversationId,
@@ -215,7 +215,7 @@ export async function rodarUmaRodada(
           enviadaEm: g.linha.sent_at,
           previa: g.previa,
         };
-        await aplicarEfeitosDaRecuperacao(admin, entry);
+        await applyRecoveryEffects(admin, entry);
       }
       const currentLocal = touchedItems[target.conversationId];
       if (!currentLocal || g.linha.sent_at >= currentLocal.em) {
@@ -236,11 +236,11 @@ export async function rodarUmaRodada(
     const organizationId = imp.organization_id;
     const channelSessionId = imp.channel_session_id;
     if (status === "erro") {
-      await avisarResumoDaRecuperacao(admin, {
+      await notifyRecoverySummary(admin, {
         organizationId,
         channelSessionId,
         motivo: "erro",
-        erro: resumirErroDaImportacao(errorLocal ?? ""),
+        erro: summarizeImportError(errorLocal ?? ""),
       });
       return;
     }
@@ -255,11 +255,11 @@ export async function rodarUmaRodada(
       if (errorOfConversation) continue;
       const lastOutput = (conversation as { last_outbound_at: string | null } | null)?.last_outbound_at ?? null;
       if (lastOutput && Date.parse(lastOutput) >= Date.parse(touched.em)) continue;
-      await avisarClienteSemResposta(admin, { organizationId, conversationId, contactId: touched.contactId });
+      await notifyUnansweredCustomer(admin, { organizationId, conversationId, contactId: touched.contactId });
     }
     const messages = (imp.mensagens_gravadas ?? 0) + thisLocal.gravadas;
     if (messages > 0) {
-      await avisarResumoDaRecuperacao(admin, {
+      await notifyRecoverySummary(admin, {
         organizationId,
         channelSessionId,
         motivo: "concluida",
@@ -269,14 +269,14 @@ export async function rodarUmaRodada(
         ate: imp.ate ?? undefined,
       });
     } else {
-      await fecharResumoDaRecuperacao(admin, { organizationId, channelSessionId });
+      await closeRecoverySummary(admin, { organizationId, channelSessionId });
     }
   };
 
   const close = async (
     status: "rodando" | "concluida" | "erro",
     extra: Record<string, unknown> = {},
-  ): Promise<ResultadoDaRodada> => {
+  ): Promise<RoundResult> => {
     const other = await save(status === "rodando" ? extra : { status, ...extra });
     if (other === null && status !== "rodando") {
       await notifyEndOfDrop(status, typeof extra.erro === "string" ? extra.erro : undefined);
@@ -291,11 +291,11 @@ export async function rodarUmaRodada(
     stable = { ...thisLocal };
   };
 
-  const limitOfCalls = limitLocal.chamadas ?? TETO_PADRAO.chamadas;
+  const limitOfCalls = limitLocal.chamadas ?? DEFAULT_LIMIT.chamadas;
   let calls = 0;
   let processed = 0;
   const clock = options.relogio ?? Date.now;
-  const withoutTime = () => options.prazo !== undefined && options.prazo - clock() < MARGEM_PARA_CHAMADA_MS;
+  const withoutTime = () => options.prazo !== undefined && options.prazo - clock() < CALL_MARGIN_MS;
   const inLimit = () =>
     thisLocal.conversas >= limitLocal.conversas ||
     processed >= limitLocal.mensagens ||
@@ -337,7 +337,7 @@ export async function rodarUmaRodada(
         }
 
         let targetLocal: { contactId: string; conversationId: string } | null = null;
-        let recordOfConversation: FichaDoCrm | null | undefined;
+        let recordOfConversation: CrmRecord | null | undefined;
         let ignored = false;
         const checked = new Set<string>();
         let phoneOfChat: string | null | undefined;
@@ -368,9 +368,9 @@ export async function rodarUmaRodada(
             recordOfConversation = { contactId: cursor.fichaContactId };
           }
           if (scope === "so_crm" && recordOfConversation === undefined) {
-            recordOfConversation = await fichaDoCrmParaOChat(admin, {
+            recordOfConversation = await crmRecordForChat(admin, {
               organizationId: imp.organization_id,
-              telefones: telefonesDoChatParaFicha(conversationLocal.chatId, phoneOfChat ?? null, messagesLocal),
+              telefones: chatPhonesForRecord(conversationLocal.chatId, phoneOfChat ?? null, messagesLocal),
               lid: parseChatId(conversationLocal.chatId).lid,
             });
             if (recordOfConversation) {
@@ -392,7 +392,7 @@ export async function rodarUmaRodada(
           }
 
           if (!cursor.conferida) {
-            const pendingCheck = messagesLocal.filter((p) => p.id && !ehReacao(p));
+            const pendingCheck = messagesLocal.filter((p) => p.id && !isReaction(p));
             if (pendingCheck.length > 0 && (await holderDeletedInPage(admin, imp, conversationLocal.chatId, phoneOfChat, pendingCheck, checked))) {
               thisLocal.ignoradas += cursor.offsetMensagens + readItems;
               break;
@@ -408,7 +408,7 @@ export async function rodarUmaRodada(
           thisLocal.ignoradas += readItems - messagesLocal.length;
           const validItems: WahaPayload[] = [];
           for (const p of messagesLocal) {
-            if (!p.id || ehReacao(p)) thisLocal.ignoradas += 1;
+            if (!p.id || isReaction(p)) thisLocal.ignoradas += 1;
             else if (!insideOfEnd(p)) thisLocal.ignoradas += 1;
             else validItems.push(p);
           }
@@ -494,7 +494,7 @@ async function holderDeletedInPage(
   noteJid(chatId);
   note(phoneOfChatLocal, null);
   for (const p of messagesLocal2) {
-    const id = identidadeDoChat(p);
+    const id = chatIdentity(p);
     note(id.phone, id.lid);
     noteJid(id.chatId);
     noteJid(p._data?.key?.remoteJidAlt);
@@ -525,7 +525,7 @@ async function ensureContactAndConversation(
   lastIn: number | null,
   messagesLocal3: WahaPayload[],
 ): Promise<{ contactId: string; conversationId: string } | null> {
-  const identities = messagesLocal3.map(identidadeDoChat);
+  const identities = messagesLocal3.map(chatIdentity);
   const id = identities.find((x) => x.phone) ?? identities[0];
   if (!id || (id.kind !== "phone" && id.kind !== "lid")) return null;
   const name = messagesLocal3
@@ -574,9 +574,9 @@ async function saveMessages(
   targetLocal2: { contactId: string; conversationId: string },
   messagesLocal4: WahaPayload[],
   account: { gravadas: number; existentes: number },
-): Promise<MensagemGravadaDaRodada[]> {
-  const candidates = messagesLocal4.map(candidatosDeExternalId);
-  const { data: found, error: errorOfQuery } = await buscaEmLotes(
+): Promise<RoundSavedMessage[]> {
+  const candidates = messagesLocal4.map(externalIdCandidates);
+  const { data: found, error: errorOfQuery } = await fetchInBatches(
     [...new Set(candidates.flat())],
     (batch) =>
       admin
@@ -593,10 +593,10 @@ async function saveMessages(
     rowsFound.filter((m) => m.metadata?.importacao_id === imp.id).map((m) => m.external_id),
   );
 
-  const newLocal: Array<{ linha: LinhaDeMensagemImportada; p: WahaPayload }> = [];
+  const newLocal: Array<{ linha: ImportedMessageRow; p: WahaPayload }> = [];
   const seenItems = new Set<string>();
   messagesLocal4.forEach((p, i) => {
-    const mapped = mapearMensagemDoAcervo(p, {
+    const mapped = mapArchivedMessage(p, {
       orgId: imp.organization_id,
       sessionId: imp.channel_session_id,
       contactId: targetLocal2.contactId,
@@ -625,7 +625,7 @@ async function saveMessages(
     throw new Error(`messages_insert: ${messageOfError(errorOfBatch)}`);
   }
 
-  const storedItemsLocal: Array<{ linha: LinhaDeMensagemImportada; p: WahaPayload }> = [];
+  const storedItemsLocal: Array<{ linha: ImportedMessageRow; p: WahaPayload }> = [];
   for (const n of newLocal) {
     const { error } = await admin.from("messages").insert(n.linha as never);
     if (!error) {
@@ -637,12 +637,12 @@ async function saveMessages(
   return storedItemsLocal.map(asStored);
 }
 
-function asStored(n: { linha: LinhaDeMensagemImportada; p: WahaPayload }): MensagemGravadaDaRodada {
+function asStored(n: { linha: ImportedMessageRow; p: WahaPayload }): RoundSavedMessage {
   const text = bodyOf(n.p);
   return {
     linha: n.linha,
     texto: text,
-    previa: previaDaMensagem(text, resolveMessageType(n.p)),
+    previa: messagePreview(text, resolveMessageType(n.p)),
     nome: n.p.fromMe === true ? null : (notifyNameOf(n.p)?.trim().slice(0, 200) || null),
   };
 }
@@ -672,18 +672,18 @@ async function resolveMedia(
 ): Promise<boolean> {
   const idInChannel = new Map<string, string>();
   for (const p of messagesLocal5) {
-    const rowLocal = mapearMensagemDoAcervo(p, {
+    const rowLocal = mapArchivedMessage(p, {
       orgId: imp.organization_id,
       sessionId: imp.channel_session_id,
       contactId: "",
       conversationId,
     });
     if (rowLocal.metadata.media_status !== "pendente" || !p.id) continue;
-    for (const c of candidatosDeExternalId(p)) idInChannel.set(c, p.id);
+    for (const c of externalIdCandidates(p)) idInChannel.set(c, p.id);
   }
   if (idInChannel.size === 0) return true;
 
-  const { data, error } = await buscaEmLotes(
+  const { data, error } = await fetchInBatches(
     [...idInChannel.keys()],
     (batchLocal) =>
       admin
@@ -721,7 +721,7 @@ async function resolveMedia(
     let response: { url: string | null; erro: boolean };
     try {
       response = await channelLocal.baixarMidiaDaMensagem(nameInChannelLocal, chatId, messageIdInChannel, {
-        tetoMs: TETO_DO_DOWNLOAD_MS,
+        tetoMs: MAX_DOWNLOAD_MS,
       });
     } catch (err) {
       const { desistiu: withdrew } = await countAttempt(rowLocal2.id, meta);

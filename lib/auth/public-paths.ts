@@ -1,4 +1,4 @@
-import { PORTAS_DE_TOKEN } from "@/lib/auth/portas-de-token";
+import { TOKEN_PORTS } from "@/lib/auth/portas-de-token";
 
 /**
  * Paths that bypass auth check in middleware.
@@ -113,7 +113,7 @@ export const PUBLIC_PATHS: RegExp[] = [
   /^\/api\/v1\/ai\/routers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/test$/i,
   // AS ROTAS DAS FATIAS R DA SPEC 33 (configuração, operação, leitura). Mesma
   // dualidade das linhas acima:
-  ...PORTAS_DE_TOKEN,
+  ...TOKEN_PORTS,
   /^\/_next\//,
   /^\/favicon\.ico$/,
 

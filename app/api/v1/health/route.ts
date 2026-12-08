@@ -3,10 +3,10 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { env } from "@/lib/env";
-import { alvoDe, classificarFalhaDeAlcance, type FalhaDeAlcance } from "@/lib/net/alcance";
-import { validarConfigRedisRest } from "@/lib/redis-config";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { targetOf, classifyReachabilityFailure, type ReachabilityFailure } from "@/lib/net/alcance";
+import { validateRedisRestConfig } from "@/lib/redis-config";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ type CheckStatus = "ok" | "degraded" | "down";
 
 /** Why the check failed. `credencial_recusada` means 401/403: the service replied but denied access. */
 type FailureReason =
-  | FalhaDeAlcance
+  | ReachabilityFailure
   | "credencial_recusada"
   | "resposta_inesperada"
   | "projeto_indisponivel"
@@ -62,7 +62,7 @@ async function checkSupabase(): Promise<Check> {
   const t0 = Date.now();
   // The probe uses the SAME address the app uses to reach the database,
   // not the public address:
-  const url = urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL);
+  const url = serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL);
   try {
     // Lightweight REST ping with the anon key — no service_role needed for a health check.
     // A 200 (JSON) or 401/403 means the connection and API key are OK.
@@ -90,12 +90,12 @@ async function checkSupabase(): Promise<Check> {
         latency_ms: Date.now() - t0,
         error: destination ? `redirect_${res.status}: ${destination}` : `redirect_${res.status}`,
         reason: "resposta_inesperada",
-        target: alvoDe(url),
+        target: targetOf(url),
       };
     }
     // 401/403 (auth OK but RLS denies anon) → PostgREST reached, connection OK
     if (res.status === 401 || res.status === 403) {
-      return { status: "ok", latency_ms: Date.now() - t0, target: alvoDe(url) };
+      return { status: "ok", latency_ms: Date.now() - t0, target: targetOf(url) };
     }
     // Read the body ONCE: it distinguishes Supabase project downtime from
     // generic slowness. Do not open a new connection or retry:
@@ -111,21 +111,21 @@ async function checkSupabase(): Promise<Check> {
         latency_ms: Date.now() - t0,
         error: "projeto_indisponivel (PGRST002/522/schema cache): reinicie o projeto no Supabase (Restart project) — ver docs/runbooks/supabase-compute-insuficiente-free.md",
         reason: "projeto_indisponivel",
-        target: alvoDe(url),
+        target: targetOf(url),
       };
     }
     // 200 (empty list due to RLS) → connection OK, but only if the response
     // actually came from PostgREST.
     if (res.status === 200) {
       if (isPostgrestBody(body)) {
-        return { status: "ok", latency_ms: Date.now() - t0, target: alvoDe(url) };
+        return { status: "ok", latency_ms: Date.now() - t0, target: targetOf(url) };
       }
       return {
         status: "down",
         latency_ms: Date.now() - t0,
         error: `resposta_nao_json (content-type: ${res.headers.get("content-type") ?? "ausente"})`,
         reason: "resposta_inesperada",
-        target: alvoDe(url),
+        target: targetOf(url),
       };
     }
     return {
@@ -133,15 +133,15 @@ async function checkSupabase(): Promise<Check> {
       latency_ms: Date.now() - t0,
       error: `http_${res.status}`,
       reason: reasonForHttpStatus(res.status),
-      target: alvoDe(url),
+      target: targetOf(url),
     };
   } catch (e) {
     return {
       status: "down",
       latency_ms: Date.now() - t0,
       error: e instanceof Error ? e.message : String(e),
-      reason: classificarFalhaDeAlcance(e),
-      target: alvoDe(url),
+      reason: classifyReachabilityFailure(e),
+      target: targetOf(url),
     };
   }
 }
@@ -155,7 +155,7 @@ async function checkRedis(): Promise<Check> {
    * Check the value's FORMAT before making a network request; the reason tells
    * the operator what to do next.
    */
-  const config = validarConfigRedisRest(url, token);
+  const config = validateRedisRestConfig(url, token);
   if (!config.ok) {
     if (config.reason === "nao_configurado") {
       return { status: "degraded", latency_ms: 0, error: "not_configured", reason: "nao_configurado" };
@@ -165,7 +165,7 @@ async function checkRedis(): Promise<Check> {
       latency_ms: 0,
       error: `configuracao_invalida: UPSTASH_REDIS_REST_URL=${url}`,
       reason: "configuracao_invalida",
-      target: alvoDe(url),
+      target: targetOf(url),
     };
   }
   try {
@@ -185,17 +185,17 @@ async function checkRedis(): Promise<Check> {
         latency_ms: Date.now() - t0,
         error: `http_${res.status}`,
         reason: reasonForHttpStatus(res.status),
-        target: alvoDe(url),
+        target: targetOf(url),
       };
     }
-    return { status: "ok", latency_ms: Date.now() - t0, target: alvoDe(url) };
+    return { status: "ok", latency_ms: Date.now() - t0, target: targetOf(url) };
   } catch (e) {
     return {
       status: "down",
       latency_ms: Date.now() - t0,
       error: e instanceof Error ? e.message : String(e),
-      reason: classificarFalhaDeAlcance(e),
-      target: alvoDe(url),
+      reason: classifyReachabilityFailure(e),
+      target: targetOf(url),
     };
   }
 }
@@ -221,17 +221,17 @@ async function checkWaha(): Promise<Check> {
         latency_ms: Date.now() - t0,
         error: `http_${res.status}`,
         reason: reasonForHttpStatus(res.status),
-        target: alvoDe(base),
+        target: targetOf(base),
       };
     }
-    return { status: "ok", latency_ms: Date.now() - t0, target: alvoDe(base) };
+    return { status: "ok", latency_ms: Date.now() - t0, target: targetOf(base) };
   } catch (e) {
     return {
       status: "down",
       latency_ms: Date.now() - t0,
       error: e instanceof Error ? e.message : String(e),
-      reason: classificarFalhaDeAlcance(e),
-      target: alvoDe(base),
+      reason: classifyReachabilityFailure(e),
+      target: targetOf(base),
     };
   }
 }
@@ -281,7 +281,7 @@ export async function GET(req: NextRequest) {
 
   const httpStatus = status === "unhealthy" ? 503 : 200;
 
-  return comIdDaRequisicao(NextResponse.json(
+  return withRequestId(NextResponse.json(
     {
       data: {
         status,

@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { apiClient } from "@/lib/api/client";
 import { aiAccessUpdateSchema, type AiAccessMode } from "@/lib/ai/elegibilidade/pre-go-live";
 
@@ -65,7 +65,7 @@ export function ChannelAiAccess({ channelId, phoneTesting = true }: { channelId:
 
 function AccessForm({ channelId, initial, onClose, phoneTesting }: { channelId: string; initial: Access; onClose: () => void; phoneTesting: boolean }) {
   const t = useT();
-  const phoneExample = useTelefoneExemplo();
+  const phoneExample = useExamplePhone();
   const id = useId();
   const qc = useQueryClient();
   const [numbers, setNumbers] = useState(initial.test_phone_numbers.join("\n"));

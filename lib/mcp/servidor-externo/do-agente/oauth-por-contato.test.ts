@@ -27,15 +27,15 @@ import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 
-import { cifrar } from "../cifra";
-import { toolIdRemoto } from "../ids";
-import { bancoEmMemoria, type BancoEmMemoria } from "./banco-em-memoria.test-helper";
-import { carregarServidoresDoAgenteNoTurno, type ServidorDoAgenteNoTurno } from "./carregar";
-import { consumirPedido, credencialDoContato, escoposDoPedido, renovarCredencial } from "./credencial";
-import { ErroDeOauth, descobrir, registrarCliente } from "./oauth";
-import { TIMEOUT_DA_CHAMADA_NO_TURNO_MS, TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS } from "../tempos-do-turno";
-import { iniciarAutorizacao, processarRetorno } from "./retorno";
-import { revogarAcessosDoContato, revogarAcessosDoServidor, revogarVencidas } from "./revogacao";
+import { encrypt } from "../cifra";
+import { remoteToolId } from "../ids";
+import { inMemoryDatabase, type InMemoryDatabase } from "./banco-em-memoria.test-helper";
+import { loadAgentServersForTurn, type AgentServerForTurn } from "./carregar";
+import { consumeRequest, contactCredential, requestScopes, refreshCredential } from "./credencial";
+import { OauthError, discover, registerClient } from "./oauth";
+import { TURN_CALL_TIMEOUT_MS, TURN_DISCOVERY_TIMEOUT_MS } from "../tempos-do-turno";
+import { startAuthorization, processCallback } from "./retorno";
+import { revokeContactAccess, revokeServerAccess, revokeExpired } from "./revogacao";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const ORG_Y = "0f0f0f0f-0000-4000-8000-0000000000f0";
@@ -234,12 +234,12 @@ afterAll(async () => {
 const output: FetchLike = (u, i) => fetch(u, { ...i, redirect: "manual" });
 const network = { fetch: output };
 
-let database: BancoEmMemoria;
+let database: InMemoryDatabase;
 
 async function serverRegistered(options: { escritaDelegada?: boolean; escopos?: string[] } = {}) {
-  const d = await descobrir(endpoint, network);
+  const d = await discover(endpoint, network);
   const { metodosDeAutenticacaoNoToken: _m, ...meta } = d;
-  const clientId = await registrarCliente(d.registration_endpoint!, { redirectUri: `http://localhost:3000/api/v1/mcp-oauth/callback/${SERVER}`, nomeDoCliente: "Cliente de teste", escopos: [] }, network);
+  const clientId = await registerClient(d.registration_endpoint!, { redirectUri: `http://localhost:3000/api/v1/mcp-oauth/callback/${SERVER}`, nomeDoCliente: "Cliente de teste", escopos: [] }, network);
   return {
     id: SERVER,
     organization_id: ORG,
@@ -263,7 +263,7 @@ beforeEach(async () => {
   stub.revogados.length = 0;
   auditSpy.mockClear();
   logSpy.mockClear();
-  database = bancoEmMemoria({
+  database = inMemoryDatabase({
     ai_agent_mcp_servers: [await serverRegistered()],
     contacts: [
       { id: CONTACT_A, organization_id: ORG, is_anonymized: false },
@@ -274,10 +274,10 @@ beforeEach(async () => {
   });
 });
 
-const TOOL_IDS = [toolIdRemoto("casa_ler", "leitura", SERVER), toolIdRemoto("casa_ligar", "escrita", SERVER)];
+const TOOL_IDS = [remoteToolId("casa_ler", "leitura", SERVER), remoteToolId("casa_ligar", "escrita", SERVER)];
 
 function payload(contact: string | undefined, conversation?: string) {
-  return carregarServidoresDoAgenteNoTurno(database.cliente as never, ORG, AGENT, TOOL_IDS, {
+  return loadAgentServersForTurn(database.cliente as never, ORG, AGENT, TOOL_IDS, {
     ...(contact ? { contatoDoTurno: contact } : {}),
     ...(conversation ? { conversaDoTurno: conversation } : {}),
     fetch: output,
@@ -286,13 +286,13 @@ function payload(contact: string | undefined, conversation?: string) {
 
 async function contactAuthorizes(link: string, user: string, returnValue: { servidor?: string; iss?: string } = {}) {
   const state = link.split("/").pop()!;
-  const start = await iniciarAutorizacao(database.cliente as never, state);
+  const start = await startAuthorization(database.cliente as never, state);
   if (!start.ok) throw new Error(start.motivo);
   const destination = new URL(start.destino);
   destination.searchParams.set("usuario", user);
   const r = await fetch(destination, { redirect: "manual" });
   const result = new URL(r.headers.get("location")!);
-  return processarRetorno(
+  return processCallback(
     database.cliente as never,
     {
       servidor: returnValue.servidor ?? result.pathname.split("/").pop()!,
@@ -320,7 +320,7 @@ const auth = {
   scopes: ["mcp:read", "mcp:write"],
 } as unknown as McpAuthResult;
 
-function build(servers: ServidorDoAgenteNoTurno[], contact?: string) {
+function build(servers: AgentServerForTurn[], contact?: string) {
   const supabase = database.cliente as never;
   return pickToolsFromMcp({
     supabase,
@@ -351,44 +351,44 @@ describe("módulo opcional disabled (doc 252)", () => {
 
 describe("descoberta RFC 9728 + 8414 and registro RFC 7591 [§3, 5]", () => {
   it("descobre the the by the 401 + resource_metadata and registra cliente público", async () => {
-    const d = await descobrir(endpoint, network);
+    const d = await discover(endpoint, network);
     expect(d.authorization_endpoint).toBe(`${origin}/authorize`);
     expect(d.revocation_endpoint).toBe(`${origin}/revoke`);
     expect(d.escopos_suportados).toEqual(["casa:leitura", "casa:escrita"]);
-    expect(await registrarCliente(d.registration_endpoint!, { redirectUri: "http://x/cb", nomeDoCliente: "n", escopos: [] }, network)).toBe("cliente-dinamico-1");
+    expect(await registerClient(d.registration_endpoint!, { redirectUri: "http://x/cb", nomeDoCliente: "n", escopos: [] }, network)).toBe("cliente-dinamico-1");
   });
 
   it("authorization server without S256 → cadastro recusado with sem_s256 [5]", async () => {
     stub.anunciaS256 = false;
-    await expect(descobrir(endpoint, network)).rejects.toMatchObject({ codigo: "sem_s256" });
-    await expect(descobrir(endpoint, network)).rejects.toBeInstanceOf(ErroDeOauth);
+    await expect(discover(endpoint, network)).rejects.toMatchObject({ codigo: "sem_s256" });
+    await expect(discover(endpoint, network)).rejects.toBeInstanceOf(OauthError);
   });
 
   it("issuer of the metadata of the the diferente of the emissor pedido → metadados_divergentes (RFC 8414 §3.3)", async () => {
     stub.issuer = "https://outro-emissor.example";
-    await expect(descobrir(endpoint, network)).rejects.toMatchObject({ codigo: "metadados_divergentes" });
+    await expect(discover(endpoint, network)).rejects.toMatchObject({ codigo: "metadados_divergentes" });
   });
 
   it("resource of the metadata of the recurso diferente of the endpoint → metadados_divergentes (RFC 9728 §3.3)", async () => {
     stub.resource = `${origin}/outro-mcp`;
-    await expect(descobrir(endpoint, network)).rejects.toMatchObject({ codigo: "metadados_divergentes" });
+    await expect(discover(endpoint, network)).rejects.toMatchObject({ codigo: "metadados_divergentes" });
     stub.resource = "https://outro-host.example/mcp";
-    await expect(descobrir(endpoint, network)).rejects.toMatchObject({ codigo: "metadados_divergentes" });
+    await expect(discover(endpoint, network)).rejects.toMatchObject({ codigo: "metadados_divergentes" });
   });
 
   it("controle: the mesmos identificadores with barra final and esquema in maiúsculo passam", async () => {
     stub.issuer = `${origin.replace("http://", "HTTP://")}/`;
     stub.resource = `${endpoint}/`;
-    expect((await descobrir(endpoint, network)).emissor).toBe(origin);
+    expect((await discover(endpoint, network)).emissor).toBe(origin);
 
     stub.resource = origin;
-    expect((await descobrir(endpoint, network)).recurso).toBe(origin);
+    expect((await discover(endpoint, network)).recurso).toBe(origin);
   });
 
   it("escopos of the pedido ficam limitados aos of the cadastro (step-up nãthe amplia)", () => {
-    expect(escoposDoPedido(["a", "b"], ["b", "zzz"])).toEqual(["b"]);
-    expect(escoposDoPedido(["a"], ["zzz"])).toEqual(["a"]);
-    expect(escoposDoPedido(["a"], undefined)).toEqual(["a"]);
+    expect(requestScopes(["a", "b"], ["b", "zzz"])).toEqual(["b"]);
+    expect(requestScopes(["a"], ["zzz"])).toEqual(["a"]);
+    expect(requestScopes(["a"], undefined)).toEqual(["a"]);
   });
 });
 
@@ -441,15 +441,15 @@ describe("fluxo ponta the ponta: the autoriza, B recebe the próprio link [§8.2
 
   it("organizaçãthe Y nãthe enxerga the server nem the credencial of X [§8.7, 5.2]", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
-    const ofY = await carregarServidoresDoAgenteNoTurno(database.cliente as never, ORG_Y, AGENT, TOOL_IDS, { contatoDoTurno: CONTACT_A, fetch: output });
+    const ofY = await loadAgentServersForTurn(database.cliente as never, ORG_Y, AGENT, TOOL_IDS, { contatoDoTurno: CONTACT_A, fetch: output });
     expect(ofY).toEqual([]);
-    expect(await credencialDoContato(database.cliente as never, ORG_Y, SERVER, CONTACT_A)).toBeNull();
+    expect(await contactCredential(database.cliente as never, ORG_Y, SERVER, CONTACT_A)).toBeNull();
   });
 });
 
 describe("cliente público of the DCR with segredo espúrio gravado (regressãthe, VPS 2026-11-02)", () => {
   it("the navegador preencheu the client_secret: the troca ignora the segredo and manda the client_id in the corpo", async () => {
-    Object.assign(database.tabelas.ai_agent_mcp_servers![0]!, cifrar("oauth_client_secret", "senha-do-crm-autopreenchida"));
+    Object.assign(database.tabelas.ai_agent_mcp_servers![0]!, encrypt("oauth_client_secret", "senha-do-crm-autopreenchida"));
     expect(await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice")).toBe("autorizado");
   });
 });
@@ -464,39 +464,39 @@ describe("the link é of uso único, expira and the state é amarrado [5.4]", ()
     const credentials = database.tabelas.contato_mcp_credenciais!.length;
 
 
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state, code: "qualquer", error: null }, network)).toBe("pedido_invalido");
-    expect((await iniciarAutorizacao(database.cliente as never, state)).ok).toBe(false);
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state, code: "qualquer", error: null }, network)).toBe("pedido_invalido");
+    expect((await startAuthorization(database.cliente as never, state)).ok).toBe(false);
 
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state: "x".repeat(43), code: "c", error: null }, network)).toBe("pedido_invalido");
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state: null, code: "c", error: null }, network)).toBe("pedido_invalido");
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state: "x".repeat(43), code: "c", error: null }, network)).toBe("pedido_invalido");
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state: null, code: "c", error: null }, network)).toBe("pedido_invalido");
 
     const link2 = await requestLink(CONTACT_B, CONVERSATION_B);
     const state2 = link2.split("/").pop()!;
     database.tabelas.mcp_oauth_pedidos!.find((p) => p.id === state2)!.expira_em = new Date(Date.now() - 1000).toISOString();
-    expect((await iniciarAutorizacao(database.cliente as never, state2)).ok).toBe(false);
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state: state2, code: "c", error: null }, network)).toBe("pedido_invalido");
+    expect((await startAuthorization(database.cliente as never, state2)).ok).toBe(false);
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state: state2, code: "c", error: null }, network)).toBe("pedido_invalido");
 
     expect(database.tabelas.contato_mcp_credenciais!.length).toBe(credentials);
   });
 
   it("dois callbacks simultâneos with the same state: só the consome", async () => {
     const state = (await requestLink(CONTACT_A, CONVERSATION_A)).split("/").pop()!;
-    const [x, y] = await Promise.all([consumirPedido(database.cliente as never, state), consumirPedido(database.cliente as never, state)]);
+    const [x, y] = await Promise.all([consumeRequest(database.cliente as never, state), consumeRequest(database.cliente as never, state)]);
     expect([x, y].filter(Boolean)).toHaveLength(1);
   });
 
   it("the contact nega in the the (error=access_denied) → nada gravado and the state morre", async () => {
     const state = (await requestLink(CONTACT_A, CONVERSATION_A)).split("/").pop()!;
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state, code: null, error: "access_denied" }, network)).toBe("recusado_pelo_contato");
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state, code: null, error: "access_denied" }, network)).toBe("recusado_pelo_contato");
     expect(database.tabelas.contato_mcp_credenciais ?? []).toHaveLength(0);
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state, code: "c", error: null }, network)).toBe("pedido_invalido");
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state, code: "c", error: null }, network)).toBe("pedido_invalido");
   });
 });
 
 describe("the endereçthe of retorno é by server and the callback confere server and iss", () => {
   it("the authorize leva the redirect_uri DESTE server", async () => {
     const state = (await requestLink(CONTACT_A, CONVERSATION_A)).split("/").pop()!;
-    const start = await iniciarAutorizacao(database.cliente as never, state);
+    const start = await startAuthorization(database.cliente as never, state);
     expect(start.ok && new URL(start.destino).searchParams.get("redirect_uri")).toMatch(
       new RegExp(`/api/v1/mcp-oauth/callback/${SERVER}$`),
     );
@@ -510,7 +510,7 @@ describe("the endereçthe of retorno é by server and the callback confere serve
     expect(database.tabelas.contato_mcp_credenciais ?? []).toHaveLength(0);
 
     expect(stub.codigos.size).toBe(codesBefore + 1);
-    expect(await processarRetorno(database.cliente as never, { servidor: SERVER, state: link.split("/").pop()!, code: "c", error: null }, network)).toBe("pedido_invalido");
+    expect(await processCallback(database.cliente as never, { servidor: SERVER, state: link.split("/").pop()!, code: "c", error: null }, network)).toBe("pedido_invalido");
   });
 
   it("iss (RFC 9207) of outro emissor é recusado; the of the emissor of the server passes", async () => {
@@ -529,8 +529,8 @@ describe("autorizaçãthe concluíof the with the conversation JÁ encerrada nas
     expect(await contactAuthorizes(link, "alice")).toBe("autorizado");
     const row = database.tabelas.contato_mcp_credenciais![0]!;
     expect(new Date(String(row.revogar_apos)).getTime()).toBeLessThanOrEqual(Date.now());
-    expect(await credencialDoContato(database.cliente as never, ORG, SERVER, CONTACT_A)).toBeNull();
-    expect(await revogarVencidas(database.cliente as never, network)).toMatchObject({ revogadas: 1 });
+    expect(await contactCredential(database.cliente as never, ORG, SERVER, CONTACT_A)).toBeNull();
+    expect(await revokeExpired(database.cliente as never, network)).toMatchObject({ revogadas: 1 });
     expect(stub.revogados.some((t) => t.startsWith("RT-MARCADOR-alice"))).toBe(true);
   });
 
@@ -554,14 +554,14 @@ describe("autorizaçãthe concluíof the with the conversation JÁ encerrada nas
 describe("saíof the OAuth: prazo até the fim of the corpo and teto of bytes", () => {
   it("corpo JSON acima of the teto é recusado (registro_falhou), same válido", async () => {
     await expect(
-      registrarCliente(`${origin}/register-gigante`, { redirectUri: "http://x/cb", nomeDoCliente: "n", escopos: [] }, network),
+      registerClient(`${origin}/register-gigante`, { redirectUri: "http://x/cb", nomeDoCliente: "n", escopos: [] }, network),
     ).rejects.toMatchObject({ codigo: "registro_falhou" });
   });
 
   it("corpo the conta-gotas nãthe prende além of the prazo of the call", async () => {
     const start = Date.now();
     await expect(
-      registrarCliente(`${origin}/register-lento`, { redirectUri: "http://x/cb", nomeDoCliente: "n", escopos: [] }, { ...network, timeoutMs: 300 }),
+      registerClient(`${origin}/register-lento`, { redirectUri: "http://x/cb", nomeDoCliente: "n", escopos: [] }, { ...network, timeoutMs: 300 }),
     ).rejects.toMatchObject({ codigo: "registro_falhou" });
     expect(Date.now() - start).toBeLessThan(2000);
   }, 10_000);
@@ -582,16 +582,16 @@ describe("token expirado renova without the contact perceber; corrida nãthe cor
 
   it("duas renovações concorrentes of the MESMA credencial: the refresh in the the, the duas ficam with the token vencedor", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
-    const server = (await import("./registro")).lerLinhaDoServidor(database.tabelas.ai_agent_mcp_servers![0]!)!;
-    const readLocal = (await credencialDoContato(database.cliente as never, ORG, SERVER, CONTACT_A))!;
+    const server = (await import("./registro")).readServerRow(database.tabelas.ai_agent_mcp_servers![0]!)!;
+    const readLocal = (await contactCredential(database.cliente as never, ORG, SERVER, CONTACT_A))!;
     const [x, y] = await Promise.all([
-      renovarCredencial(database.cliente as never, server, CONTACT_A, readLocal, network),
-      renovarCredencial(database.cliente as never, server, CONTACT_A, readLocal, network),
+      refreshCredential(database.cliente as never, server, CONTACT_A, readLocal, network),
+      refreshCredential(database.cliente as never, server, CONTACT_A, readLocal, network),
     ]);
     expect(stub.refreshesFeitos).toBe(1);
     expect(x?.accessToken).toBeDefined();
     expect(x?.accessToken).toBe(y?.accessToken);
-    const final = await credencialDoContato(database.cliente as never, ORG, SERVER, CONTACT_A);
+    const final = await contactCredential(database.cliente as never, ORG, SERVER, CONTACT_A);
     expect(final?.accessToken).toBe(x?.accessToken);
   });
 
@@ -696,7 +696,7 @@ describe("terceiro fora of the ar nãthe derruba the turno [5.9]", () => {
     stub.trava = true;
     const startLocal = Date.now();
     const servers = await payload(CONTACT_A, CONVERSATION_A);
-    expect(Date.now() - startLocal).toBeLessThan(TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS + 4_000);
+    expect(Date.now() - startLocal).toBeLessThan(TURN_DISCOVERY_TIMEOUT_MS + 4_000);
     expect(servers).toEqual([]);
     expect(Object.keys(build(servers, CONTACT_A))).toEqual([]);
   });
@@ -707,7 +707,7 @@ describe("terceiro fora of the ar nãthe derruba the turno [5.9]", () => {
     stub.trava = true;
     const startLocal = Date.now();
     await tools.casa__casa_ler!.execute({});
-    expect(Date.now() - startLocal).toBeLessThan(TIMEOUT_DA_CHAMADA_NO_TURNO_MS + 4_000);
+    expect(Date.now() - startLocal).toBeLessThan(TURN_CALL_TIMEOUT_MS + 4_000);
     expect(stub.chamadas).toEqual([]);
   });
 });
@@ -717,9 +717,9 @@ describe("revogaçãthe in the encerramento and by LGPD [§8.5, §3]", () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
     const row = database.tabelas.contato_mcp_credenciais![0]!;
     row.revogar_apos = new Date(Date.now() - 1000).toISOString();
-    expect(await credencialDoContato(database.cliente as never, ORG, SERVER, CONTACT_A)).toBeNull();
+    expect(await contactCredential(database.cliente as never, ORG, SERVER, CONTACT_A)).toBeNull();
 
-    const r = await revogarVencidas(database.cliente as never, network);
+    const r = await revokeExpired(database.cliente as never, network);
     expect(r).toMatchObject({ revogadas: 1, apagadas: 0 });
     expect(stub.revogados.some((t) => t.startsWith("RT-MARCADOR-alice"))).toBe(true);
     expect(stub.revogados.some((t) => t.startsWith("AT-MARCADOR-alice"))).toBe(true);
@@ -734,7 +734,7 @@ describe("revogaçãthe in the encerramento and by LGPD [§8.5, §3]", () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
     database.tabelas.contacts!.find((c) => c.id === CONTACT_A)!.is_anonymized = true;
     database.tabelas.contato_mcp_credenciais![0]!.revogar_apos = new Date(Date.now() - 1000).toISOString();
-    expect(await revogarVencidas(database.cliente as never, network)).toMatchObject({ revogadas: 0, apagadas: 1 });
+    expect(await revokeExpired(database.cliente as never, network)).toMatchObject({ revogadas: 0, apagadas: 1 });
     expect(database.tabelas.contato_mcp_credenciais).toHaveLength(0);
   });
 
@@ -752,7 +752,7 @@ describe("revogaçãthe: rodadas sobrepostas, orçamento, troca of origem and ex
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
     database.tabelas.contato_mcp_credenciais![0]!.revogar_apos = new Date(Date.now() - 1000).toISOString();
     auditSpy.mockClear();
-    const [x, y] = await Promise.all([revogarVencidas(database.cliente as never, network), revogarVencidas(database.cliente as never, network)]);
+    const [x, y] = await Promise.all([revokeExpired(database.cliente as never, network), revokeExpired(database.cliente as never, network)]);
     expect(x.revogadas + y.revogadas).toBe(1);
     expect(stub.revogados).toHaveLength(2);
     const revocations = auditSpy.mock.calls.filter((c) => (c[0] as { action?: string }).action === "contact.mcp_acesso_revogado");
@@ -762,16 +762,16 @@ describe("revogaçãthe: rodadas sobrepostas, orçamento, troca of origem and ex
   it("orçamento esgotado: the rodada for and what nãthe coube stays for the próxima", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
     database.tabelas.contato_mcp_credenciais![0]!.revogar_apos = new Date(Date.now() - 1000).toISOString();
-    expect(await revogarVencidas(database.cliente as never, { ...network, orcamentoMs: 0 })).toMatchObject({ revogadas: 0, apagadas: 0 });
+    expect(await revokeExpired(database.cliente as never, { ...network, orcamentoMs: 0 })).toMatchObject({ revogadas: 0, apagadas: 0 });
     expect(stub.revogados).toHaveLength(0);
-    expect(await revogarVencidas(database.cliente as never, network)).toMatchObject({ revogadas: 1 });
+    expect(await revokeExpired(database.cliente as never, network)).toMatchObject({ revogadas: 1 });
   });
 
   it("acessos of the server: revoga with the configuraçãwhat the emitiu, apaga the rows and the pedidos pendentes", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
     await requestLink(CONTACT_B, CONVERSATION_B);
-    const server = (await import("./registro")).lerLinhaDoServidor(database.tabelas.ai_agent_mcp_servers![0]!)!;
-    expect(await revogarAcessosDoServidor(database.cliente as never, server, network)).toBe(1);
+    const server = (await import("./registro")).readServerRow(database.tabelas.ai_agent_mcp_servers![0]!)!;
+    expect(await revokeServerAccess(database.cliente as never, server, network)).toBe(1);
     expect(stub.revogados.some((t) => t.startsWith("RT-MARCADOR-alice"))).toBe(true);
     expect(database.tabelas.contato_mcp_credenciais).toHaveLength(0);
     expect(database.tabelas.mcp_oauth_pedidos).toHaveLength(0);
@@ -779,11 +779,11 @@ describe("revogaçãthe: rodadas sobrepostas, orçamento, troca of origem and ex
 
   it("before of excluir the contact: revoga in the terceiro and apaga; outra organizaçãthe nãthe alcançthe", async () => {
     await contactAuthorizes(await requestLink(CONTACT_A, CONVERSATION_A), "alice");
-    expect(await revogarAcessosDoContato(database.cliente as never, ORG_Y, CONTACT_A, network)).toBe(0);
+    expect(await revokeContactAccess(database.cliente as never, ORG_Y, CONTACT_A, network)).toBe(0);
     expect(database.tabelas.contato_mcp_credenciais).toHaveLength(1);
     expect(stub.revogados).toHaveLength(0);
 
-    expect(await revogarAcessosDoContato(database.cliente as never, ORG, CONTACT_A, network)).toBe(1);
+    expect(await revokeContactAccess(database.cliente as never, ORG, CONTACT_A, network)).toBe(1);
     expect(stub.revogados.some((t) => t.startsWith("RT-MARCADOR-alice"))).toBe(true);
     expect(database.tabelas.contato_mcp_credenciais).toHaveLength(0);
     expect(auditSpy.mock.calls.map((c) => c[0])).toContainEqual(
@@ -794,5 +794,5 @@ describe("revogaçãthe: rodadas sobrepostas, orçamento, troca of origem and ex
 
 // Garantia de que a fixture abre a cifra que o código grava.
 it("the fixture usa the mesma cifra of the produto", () => {
-  expect(Object.keys(cifrar("x", "y"))).toEqual(["x_encrypted", "x_iv", "x_tag"]);
+  expect(Object.keys(encrypt("x", "y"))).toEqual(["x_encrypted", "x_iv", "x_tag"]);
 });

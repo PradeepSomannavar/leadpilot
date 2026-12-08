@@ -1,4 +1,4 @@
-export function acaoDaFixtureVerde(): { type: string; status: string; detail: unknown } {
+export function passingFixtureAction(): { type: string; status: string; detail: unknown } {
   const motivoKnown = { type: "fixture", status: "skipped", detail: { reason: "no_phone" } };
   const outcomeWithPhrase = {
     type: "fixture",

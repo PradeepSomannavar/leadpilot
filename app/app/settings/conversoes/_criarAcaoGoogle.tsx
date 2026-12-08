@@ -7,13 +7,13 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { criarAcaoDeConversaoGoogle } from "@/app/actions/settings/acoesDeConversaoGoogle";
+import { createGoogleConversionAction } from "@/app/actions/settings/acoesDeConversaoGoogle";
 import { Button } from "@/components/ui/button";
-import type { CategoriaDeConversao } from "@/lib/conversoes/regras-google";
-import { traduzir } from "@/lib/i18n/dicionario";
+import type { ConversionCategory } from "@/lib/conversoes/regras-google";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function CriarAcaoNoGoogle({
+export function CreateGoogleAction({
   idioma,
   habilitado,
   nome,
@@ -24,11 +24,11 @@ export function CriarAcaoNoGoogle({
   idioma: Idioma;
   habilitado: boolean;
   nome: string;
-  categoria: CategoriaDeConversao;
+  categoria: ConversionCategory;
   incluirEmConversoes: boolean;
   onCriada: (id: string, nomeFinal: string) => void;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const [isPending, startTransition] = useTransition();
 
   function criar() {
@@ -37,7 +37,7 @@ export function CriarAcaoNoGoogle({
       return;
     }
     startTransition(async () => {
-      const r = await criarAcaoDeConversaoGoogle({
+      const r = await createGoogleConversionAction({
         nome,
         categoria,
         incluir_em_conversoes: incluirEmConversoes,

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS, PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 
 import { openSharedContactConversation } from "./open-shared-contact-conversation";
 
@@ -12,9 +12,9 @@ const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 const PHONE = "5532999990000";
 
 
-const PROVIDER_THAT_DIALS = PROVIDERS_DE_TELEFONE[0];
-const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
-  (p) => !(PROVIDERS_DE_TELEFONE as readonly string[]).includes(p),
+const PROVIDER_THAT_DIALS = PHONE_PROVIDERS[0];
+const PROVIDER_SOCIAL = MESSAGE_PROVIDERS.find(
+  (p) => !(PHONE_PROVIDERS as readonly string[]).includes(p),
 )!;
 
 type Row = Record<string, unknown>;

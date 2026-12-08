@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { haQuemAtendaAOrganizacao, haQuemAtendaASessao } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasOrganizationCoverage, hasSessionCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -88,8 +88,8 @@ async function createRouter(org: string, sessionId: string, members: string[]): 
 
 async function respond(org: string): Promise<{ doCartao: boolean | null; algumNumeroDoWorker: boolean }> {
   const { rows } = await pool.query<{ id: string }>(`select id from channel_sessions where organization_id = $1`, [org]);
-  const byNumber = await Promise.all(rows.map((r) => haQuemAtendaASessao(pool, org, r.id, { ignorarPausados: true })));
-  return { doCartao: await haQuemAtendaAOrganizacao(pool, org), algumNumeroDoWorker: byNumber.some((r) => r === true) };
+  const byNumber = await Promise.all(rows.map((r) => hasSessionCoverage(pool, org, r.id, { ignorarPausados: true })));
+  return { doCartao: await hasOrganizationCoverage(pool, org), algumNumeroDoWorker: byNumber.some((r) => r === true) };
 }
 
 afterAll(async () => {
@@ -131,7 +131,7 @@ describe("Is there anyone who answers, without pause, any number in the organiza
     const paused = await createAgent(org, longe, { pausado: true });
     const s = await createSession(org, "roteador");
     await createRouter(org, s, [paused]);
-    expect(await haQuemAtendaASessao(pool, org, s), "o portão do dreno não lê a pausa").toBe(true);
+    expect(await hasSessionCoverage(pool, org, s), "o portão do dreno não lê a pausa").toBe(true);
     expect(await respond(org)).toEqual({ doCartao: false, algumNumeroDoWorker: false });
   });
 

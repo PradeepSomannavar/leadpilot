@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -94,7 +94,7 @@ function diffPatch(initial: FormState, current: FormState): AgentPatch {
 }
 
 export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const query = useAgent(agentId, { initialData });
   const update = useUpdateAgent(agentId);

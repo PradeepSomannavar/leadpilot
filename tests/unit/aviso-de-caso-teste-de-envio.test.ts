@@ -1,27 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  enviarAvisoDeTeste,
-  type DepsDoAvisoDeTeste,
+  sendTestNotice,
+  type TestNoticeDeps,
 } from "@/lib/escalacao/aviso-de-teste";
-import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";
+import type { NoticeChannel } from "@/lib/escalacao/aviso-ao-suporte";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
 const PHONE = "+5531998966398";
 const NOW = new Date("2026-09-18T12:00:00.000Z");
 
-const channelSaudavel: CanalDoAviso = {
+const channelSaudavel: NoticeChannel = {
   id: CHANNEL,
   status: "WORKING",
   archived_at: null,
   aceitaMensagemLivre: true,
 };
 
-function deps(patch: Partial<DepsDoAvisoDeTeste> = {}) {
+function deps(patch: Partial<TestNoticeDeps> = {}) {
   const sent: Array<{ to: string; body: string }> = [];
   const ledger: Array<{ canal: string; quando: Date }> = [];
-  const base: DepsDoAvisoDeTeste = {
+  const base: TestNoticeDeps = {
     db: {
       carregaCanal: vi.fn(async () => channelSaudavel),
       marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
@@ -53,7 +53,7 @@ const entry = { organizationId: ORG, channelSessionId: CHANNEL, telefone: PHONE 
 describe("the happy path", () => {
   it("send the message and return the destination MASKED", async () => {
     const { deps: d, enviados: sent } = deps();
-    const r = await enviarAvisoDeTeste(d, entry);
+    const r = await sendTestNotice(d, entry);
 
     expect(r.enviado).toBe(true);
     if (!r.enviado) return;
@@ -66,7 +66,7 @@ describe("the happy path", () => {
 
   it("the text says it is a test, says what will actually arrive, and takes the link", async () => {
     const { deps: d, enviados: sent } = deps();
-    await enviarAvisoDeTeste(d, entry);
+    await sendTestNotice(d, entry);
     const bodyLocal = sent[0]!.body;
 
     expect(bodyLocal).toContain("Acme");
@@ -80,7 +80,7 @@ describe("the happy path", () => {
 
   it("with the WhatsApp response turned on, the test teaches the command in the case warning", async () => {
     const { deps: d, enviados: sent } = deps();
-    await enviarAvisoDeTeste(d, { ...entry, respostaWhatsappHabilitada: true });
+    await sendTestNotice(d, { ...entry, respostaWhatsappHabilitada: true });
     const bodyLocal = sent[0]!.body;
 
     expect(bodyLocal).toContain("To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message.");
@@ -90,7 +90,7 @@ describe("the happy path", () => {
 
   it("the test PAYS the message in the ledger — the number spent a", async () => {
     const { deps: d, ledger } = deps();
-    await enviarAvisoDeTeste(d, entry);
+    await sendTestNotice(d, entry);
     expect(ledger).toEqual([{ canal: CHANNEL, quando: NOW }]);
   });
 
@@ -101,7 +101,7 @@ describe("the happy path", () => {
       "destinoEhDaPropriaOrganizacao",
       "marcaDaOrganizacao",
     ]);
-    const r = await enviarAvisoDeTeste(d, entry);
+    const r = await sendTestNotice(d, entry);
     expect(r.enviado).toBe(true);
   });
 });
@@ -114,8 +114,8 @@ describe("refusals, each with its own code", () => {
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
-    } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(withoutChannel.deps, entry)).resolves.toMatchObject({
+    } as Partial<TestNoticeDeps>);
+    await expect(sendTestNotice(withoutChannel.deps, entry)).resolves.toMatchObject({
       enviado: false,
       codigo: "canal_arquivado",
     });
@@ -128,8 +128,8 @@ describe("refusals, each with its own code", () => {
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
-    } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    } as Partial<TestNoticeDeps>);
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       codigo: "canal_nao_aceita_aviso_livre",
     });
   });
@@ -145,12 +145,12 @@ describe("refusals, each with its own code", () => {
         destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
         carregaModeloDoAviso: loadsTemplateOfNotice,
       },
-    } as Partial<DepsDoAvisoDeTeste>);
+    } as Partial<TestNoticeDeps>);
     d.deps.transporte.envia = vi.fn(async (org, channel, toLocal, bodyLocal1, op) => {
       options.push(op);
       return { externalId: "modelo.TESTE" };
     });
-    const r = await enviarAvisoDeTeste(d.deps, { ...entry, modeloId: "m-1" });
+    const r = await sendTestNotice(d.deps, { ...entry, modeloId: "m-1" });
     expect(r.enviado).toBe(true);
     expect(loadsTemplateOfNotice).toHaveBeenCalledWith(ORG, CHANNEL, "m-1");
     expect(options).toEqual([{ modelo: template }]);
@@ -164,8 +164,8 @@ describe("refusals, each with its own code", () => {
         destinoEhDaPropriaOrganizacao: vi.fn(),
         carregaModeloDoAviso: vi.fn(async () => ({ ok: false as const, motivo: "nao_aprovado" as const })),
       },
-    } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, { ...entry, modeloId: "m-1" })).resolves.toMatchObject({
+    } as Partial<TestNoticeDeps>);
+    await expect(sendTestNotice(d.deps, { ...entry, modeloId: "m-1" })).resolves.toMatchObject({
       codigo: "canal_nao_aceita_aviso_livre",
     });
     expect(d.enviados).toHaveLength(0);
@@ -178,8 +178,8 @@ describe("refusals, each with its own code", () => {
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
-    } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    } as Partial<TestNoticeDeps>);
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       enviado: false,
       codigo: "canal_desativado",
     });
@@ -193,15 +193,15 @@ describe("refusals, each with its own code", () => {
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
-    } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    } as Partial<TestNoticeDeps>);
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       codigo: "canal_desconectado",
     });
   });
 
   it("no public address — the test link wouldn't open anything", async () => {
     const d = deps({ urlPublica: "http://localhost:3000" });
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       codigo: "sem_endereco_publico",
     });
   });
@@ -209,7 +209,7 @@ describe("refusals, each with its own code", () => {
   it("off-air transportation", async () => {
     const d = deps();
     d.deps.transporte.configurado = vi.fn(async () => false);
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       codigo: "transporte_ausente",
     });
   });
@@ -222,7 +222,7 @@ describe("refusals, each with its own code", () => {
       motivo: "teto_diario" as const,
       liberaEm: releases,
     }));
-    const r = await enviarAvisoDeTeste(d.deps, entry);
+    const r = await sendTestNotice(d.deps, entry);
     expect(r).toMatchObject({ enviado: false, codigo: "teto_diario_do_numero" });
     expect(r.enviado === false && r.liberaEm).toBe(releases.toISOString());
   });
@@ -235,7 +235,7 @@ describe("refusals, each with its own code", () => {
       motivo: "espacamento" as const,
       liberaEm: releases,
     }));
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       enviado: false,
       codigo: "espacamento",
     });
@@ -246,7 +246,7 @@ describe("refusals, each with its own code", () => {
 
     const d = deps();
     d.deps.db.destinoEhDaPropriaOrganizacao = vi.fn(async () => true);
-    const r = await enviarAvisoDeTeste(d.deps, entry);
+    const r = await sendTestNotice(d.deps, entry);
     expect(r).toEqual({ enviado: false, codigo: "destino_da_propria_organizacao" });
     expect(d.deps.db.destinoEhDaPropriaOrganizacao).toHaveBeenCalledWith(ORG, PHONE);
     expect(d.deps.transporte.envia).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe("refusals, each with its own code", () => {
     d.deps.db.destinoEhDaPropriaOrganizacao = vi.fn(async () => {
       throw new Error("connection reset");
     });
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toEqual({
+    await expect(sendTestNotice(d.deps, entry)).resolves.toEqual({
       enviado: false,
       codigo: "indeterminado",
     });
@@ -269,7 +269,7 @@ describe("refusals, each with its own code", () => {
   it("destination that the channel does not know how to address", async () => {
     const d = deps();
     d.deps.transporte.resolveDestino = vi.fn(async () => null);
-    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
+    await expect(sendTestNotice(d.deps, entry)).resolves.toMatchObject({
       codigo: "destino_invalido",
     });
   });
@@ -279,7 +279,7 @@ describe("refusals, each with its own code", () => {
     d.deps.transporte.envia = vi.fn(async () => {
       throw new Error("422 number not on whatsapp");
     });
-    const r = await enviarAvisoDeTeste(d.deps, entry);
+    const r = await sendTestNotice(d.deps, entry);
     expect(r).toMatchObject({ enviado: false, codigo: "falha_no_envio" });
     expect(r.enviado === false && r.detalhe).toContain("422");
   });
@@ -289,7 +289,7 @@ describe("refusals, each with its own code", () => {
     d.deps.transporte.envia = vi.fn(async () => {
       throw new Error("recusado");
     });
-    await enviarAvisoDeTeste(d.deps, entry);
+    await sendTestNotice(d.deps, entry);
     expect(d.ledger).toEqual([]);
   });
 });
@@ -303,7 +303,7 @@ describe("the test never sleeps", () => {
       motivo: "espacamento" as const,
       liberaEm: new Date(NOW.getTime() + 1200),
     }));
-    await enviarAvisoDeTeste(d.deps, entry);
+    await sendTestNotice(d.deps, entry);
     expect(espiao).not.toHaveBeenCalled();
     espiao.mockRestore();
   });

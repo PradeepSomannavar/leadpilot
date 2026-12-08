@@ -2,10 +2,10 @@ import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/age
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
 import type { JobClaim } from '../../queue/claim';
-import { assertAgendaEffectPg } from '@/lib/agenda/efeito';
-import { AgendaPuladoError } from '@/lib/agenda/escolha-no-envio';
-import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { AgendaDeferredError } from '@/lib/agenda/protecao-followup';
+import { assertCalendarEffectPg } from '@/lib/agenda/efeito';
+import { CalendarSkipError } from '@/lib/agenda/escolha-no-envio';
+import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
+import { CalendarDeferredError } from '@/lib/agenda/protecao-followup';
 import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
 import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/atendimento/fronteira-server';
 import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
@@ -28,8 +28,8 @@ import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
  *      rotaciona o id (tentativa lógica nova).
  */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
-import { registrarCustoDeVoz, resolverCaminhoDeVoz, VozLedgerTerminalError } from './send-voice';
-import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
+import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
+import type { VoiceFormat } from '@/lib/ai/voz/formato';
 import { logger } from '@/lib/logger';
 export type { SendOutcome, SendLedgerStatus } from './send-ledger';
 
@@ -41,7 +41,7 @@ import type { Queryable } from '../../queue/queue';
 import { cancelJob, rescheduleJob, type JobRow } from '../../queue/queue';
 import { cancelPendingCronsForLead } from '../../cron/scheduler';
 import { CrmTransportError, type CrmEdgeConfig } from './mcp-client';
-import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 
 
 export class SendToolError extends Error {
@@ -83,7 +83,7 @@ export interface SendMessageInput {
     voiceId: string;
     modelId?: string;
 
-    formato?: FormatoDaVoz;
+    formato?: VoiceFormat;
     /**
      * Grava os bytes no Storage e devolve o path — ver `send-voice.ts`.
      *
@@ -102,17 +102,17 @@ export interface SendMessageInput {
 
         kind?: 'audio' | 'image';
 
-        type?: TipoDeMidiaComLegenda;
+        type?: MediaTypeWithCaption;
 
         filename?: string;
       }
-    | { url: string; mime: string; type: TipoDeMidiaComLegenda };
+    | { url: string; mime: string; type: MediaTypeWithCaption };
 
   materialId?: string;
 }
 
 
-export function corpoDoEnvio(
+export function sendBody(
   input: SendMessageInput,
   idempotencyKey: string,
 
@@ -210,11 +210,11 @@ export async function sendTurnMessage(
               ? sourceJobs[0].payload.node_id
               : undefined,
           ...(jobEnrollment
-            ? { escolhaNoEnvio: await escolhaDoFluxoPg(db, input.tenantId, jobEnrollment) }
+            ? { escolhaNoEnvio: await flowChoicePg(db, input.tenantId, jobEnrollment) }
             : {}),
         }
       : undefined;
-  if (proactiveContext) await assertAgendaEffectPg(db, proactiveContext);
+  if (proactiveContext) await assertCalendarEffectPg(db, proactiveContext);
   let meetingDelivery: MeetingDeliveryContext | undefined;
   if (sourceJobs[0]?.kind === 'transactional_delivery') {
     if (!input.jobClaim) throw new StaleServiceBoundaryError();
@@ -247,7 +247,7 @@ export async function sendTurnMessage(
   let resolvedVoice: { mediaStoragePath: string; mimeType: string } | undefined;
   if (input.voz) {
     try {
-      const r = await resolverCaminhoDeVoz({
+      const r = await resolveVoicePath({
         store: pgSendLedger(db),
         identidade: { tenantId: input.tenantId, leadId: input.leadId, jobId: input.jobId, seq: input.seq },
         textoFalado: input.body,
@@ -265,7 +265,7 @@ export async function sendTurnMessage(
 
 
       if (r.sintetizouAgora) {
-        registrarCustoDeVoz({
+        recordVoiceCost({
           supabase: cfg.supabase,
           organizationId: input.tenantId,
           jobId: input.jobId,
@@ -276,7 +276,7 @@ export async function sendTurnMessage(
     } catch (err) {
 
 
-      if (err instanceof VozLedgerTerminalError) {
+      if (err instanceof VoiceLedgerTerminalError) {
         return err.kind === 'already_sent'
           ? { kind: 'already_sent', idempotencyKey: err.key, crmMessageId: err.crmMessageId }
           : { kind: 'blocked', idempotencyKey: err.key };
@@ -318,7 +318,7 @@ export async function sendTurnMessage(
           // `aiVoiceDerivedText` em `HandlerCtx`) — só este seam a preenche.
           ...(input.voz && resolvedVoice ? { aiVoiceDerivedText: input.voz.textoOriginal } : {}),
         },
-        corpoDoEnvio(input, idempotencyKey, resolvedVoice),
+        sendBody(input, idempotencyKey, resolvedVoice),
       );
     } catch (err) {
 
@@ -326,8 +326,8 @@ export async function sendTurnMessage(
 
 
       if (
-        err instanceof AgendaPuladoError ||
-        err instanceof AgendaDeferredError ||
+        err instanceof CalendarSkipError ||
+        err instanceof CalendarDeferredError ||
         err instanceof StaleServiceBoundaryError
       )
         throw err;

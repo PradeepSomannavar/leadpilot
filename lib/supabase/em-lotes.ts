@@ -1,10 +1,10 @@
-export const IDS_POR_LOTE = 100;
+export const IDS_PER_BATCH = 100;
 
 function weightInUrl(id: string): number {
   return encodeURIComponent(`"${id}",`).length;
 }
 
-export async function buscaEmLotes<T>(
+export async function fetchInBatches<T>(
   ids: readonly string[],
   query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
   options: {
@@ -14,15 +14,15 @@ export async function buscaEmLotes<T>(
   if (ids.length === 0) return { data: [], error: null };
   const batches: string[][] = [];
   if (options.bytesPorLote === undefined) {
-    for (let i = 0; i < ids.length; i += IDS_POR_LOTE) {
-      batches.push(ids.slice(i, i + IDS_POR_LOTE));
+    for (let i = 0; i < ids.length; i += IDS_PER_BATCH) {
+      batches.push(ids.slice(i, i + IDS_PER_BATCH));
     }
   } else {
     let current: string[] = [];
     let bytes = 0;
     for (const id of ids) {
       const weight = weightInUrl(id);
-      if (current.length > 0 && (bytes + weight > options.bytesPorLote || current.length >= IDS_POR_LOTE)) {
+      if (current.length > 0 && (bytes + weight > options.bytesPorLote || current.length >= IDS_PER_BATCH)) {
         batches.push(current);
         current = [];
         bytes = 0;

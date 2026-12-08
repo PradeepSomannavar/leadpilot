@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { haQuemAtendaASessao } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -77,8 +77,8 @@ async function createRouter(sessionId: string, opts: { fallback?: string; membro
 
 async function respond(sessionId: string): Promise<{ doJev: boolean | null; doDreno: boolean | null }> {
   return {
-    doJev: await haQuemAtendaASessao(pool, ORG, sessionId, { ignorarPausados: true }),
-    doDreno: await haQuemAtendaASessao(pool, ORG, sessionId),
+    doJev: await hasSessionCoverage(pool, ORG, sessionId, { ignorarPausados: true }),
+    doDreno: await hasSessionCoverage(pool, ORG, sessionId),
   };
 }
 

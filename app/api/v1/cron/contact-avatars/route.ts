@@ -13,8 +13,8 @@ import {
 } from "@/lib/channels";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +58,7 @@ function canFetchPicture(s: ChannelSessionRef): boolean {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -134,7 +134,7 @@ async function handle(req: NextRequest): Promise<Response> {
             .eq("organization_id", c.organization_id)
             .eq("status", "WORKING")
             .is("archived_at", null)
-            .in("provider", [...PROVIDERS_DE_MENSAGEM])
+            .in("provider", [...MESSAGE_PROVIDERS])
             .order("created_at", { ascending: true });
           organizationSession.set(
             c.organization_id,

@@ -1,7 +1,7 @@
 
 
 
-export interface CarteiraDaTela {
+export interface PortfolioView {
 
   dono_user_id: string | null;
 
@@ -11,13 +11,13 @@ export interface CarteiraDaTela {
 }
 
 
-export type EstadoDaCarteira = "sem_carteira" | "dono_inativo" | "mesmo_dono" | "outro_dono";
+export type PortfolioState = "sem_carteira" | "dono_inativo" | "mesmo_dono" | "outro_dono";
 
 
-export function estadoDaCarteira(
-  portfolio: CarteiraDaTela,
+export function portfolioState(
+  portfolio: PortfolioView,
   whoServesId: string | null | undefined,
-): EstadoDaCarteira {
+): PortfolioState {
   if (!portfolio.dono_user_id) return "sem_carteira";
   if (!portfolio.qualificado) return "dono_inativo";
   if (whoServesId && portfolio.dono_user_id === whoServesId) return "mesmo_dono";
@@ -25,6 +25,6 @@ export function estadoDaCarteira(
 }
 
 
-export function faixaDaCarteiraAparece(state: EstadoDaCarteira): boolean {
+export function isPortfolioBannerVisible(state: PortfolioState): boolean {
   return state === "outro_dono";
 }

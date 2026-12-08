@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type BrowserContext, type Page, type Request } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-const credentials=credenciaisSupabaseDeTeste();
+import { waitForRevealOnLoads, test, expect, type BrowserContext, type Page, type Request } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+const credentials=testSupabaseCredentials();
 const db=createClient(credentials.url,credentials.serviceRole,{auth:{persistSession:false}});
 const password=`Local-${randomUUID()}!`;
 async function insert(table:string,value:Record<string,unknown>) {
@@ -119,7 +119,7 @@ test("support maintains identity, operates B and terminates without mixing A; re
   await login(page,email);await acknowledgeKnownAction(page,"/login");
   const sameTab=await page.context().newPage();await sameTab.goto("/app/inbox");
   await expect(sameTab.getByTestId("tenant-switcher")).toContainText(`Suporte A ${suffix}`);
-  second=await browser.newContext();second.on("page",esperarARevelacaoNasCargas);observeRequests(second);const other=await second.newPage();observeAuth(other);await login(other,email);await acknowledgeKnownAction(other,"/login");
+  second=await browser.newContext();second.on("page",waitForRevealOnLoads);observeRequests(second);const other=await second.newPage();observeAuth(other);await login(other,email);await acknowledgeKnownAction(other,"/login");
   await start(page,orgs[1]!);
   await expect(sameTab.getByTestId("tenant-switcher")).toContainText(`Suporte B ${suffix}`);
   await expect(sameTab.locator("[data-conversation-id]").getByText(`Contato B ${suffix}`,{exact:true})).toBeVisible({timeout:20000});

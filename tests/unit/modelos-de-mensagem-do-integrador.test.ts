@@ -9,17 +9,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import type { McpContext } from "@/lib/mcp/types";
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
 import {
   crmListMessageTemplates,
   crmRenderMessageTemplate,
 } from "@/lib/mcp/tools/operacao";
 import {
-  VALOR_DE_VARIAVEL_MAX,
-  listarModelosDeMensagem,
-  preencherModeloDeMensagem,
+  MAX_VARIABLE_VALUE,
+  listMessageTemplates,
+  fillMessageTemplate,
 } from "@/lib/operacao/modelos-de-mensagem";
-import { ORG_ID, OUTRA_ORG, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
 const COLLEAGUE = "55555555-5555-4555-8555-555555555555";
 const SOURCE = "66666666-6666-4666-8666-666666666666";
@@ -27,7 +27,7 @@ const SOURCE = "66666666-6666-4666-8666-666666666666";
 const PERSON: Actor = { type: "user", id: USER_ID, role: "agent" };
 const TOKEN: Actor = { type: "api_token", id: "tok-1" };
 
-function deps(db: ReturnType<typeof makeDb>, actor: Actor = TOKEN): DepsDaOperacao {
+function deps(db: ReturnType<typeof makeDb>, actor: Actor = TOKEN): OperationsDeps {
   return {
     supabase: db.client as unknown as SupabaseClient,
     organizationId: ORG_ID,
@@ -91,7 +91,7 @@ function withTemplates(extra: Array<Record<string, unknown>> = []) {
     },
     {
       id: "t-outra-empresa",
-      organization_id: OUTRA_ORG,
+      organization_id: OTHER_ORG,
       owner_user_id: null,
       title: "De outra empresa",
       body: "nada",
@@ -111,8 +111,8 @@ describe("list message templates — the policy ruler, under service-role", () =
   it("⭐ integration token DOES NOT see anyone's personal template, not even with include_personals", async () => {
     const db = withTemplates();
 
-    const withoutPersonal = await listarModelosDeMensagem(deps(db));
-    const askingPersonal = await listarModelosDeMensagem(deps(db), { incluirPessoais: true });
+    const withoutPersonal = await listMessageTemplates(deps(db));
+    const askingPersonal = await listMessageTemplates(deps(db), { incluirPessoais: true });
 
     expect(withoutPersonal.map((m) => m.id)).toEqual(["t-compartilhado"]);
     expect(askingPersonal.map((m) => m.id)).toEqual(["t-compartilhado"]);
@@ -121,7 +121,7 @@ describe("list message templates — the policy ruler, under service-role", () =
   it("not even the person sees the staff without asking for them", async () => {
     const db = withTemplates();
 
-    const list = await listarModelosDeMensagem(deps(db, PERSON));
+    const list = await listMessageTemplates(deps(db, PERSON));
 
     expect(list.map((m) => m.id)).toEqual(["t-compartilhado"]);
     expect(list[0]!.compartilhado).toBe(true);
@@ -130,7 +130,7 @@ describe("list message templates — the policy ruler, under service-role", () =
   it("with personal_include, the person sees their own and still doesn't see their colleague's", async () => {
     const db = withTemplates();
 
-    const list = await listarModelosDeMensagem(deps(db, PERSON), { incluirPessoais: true });
+    const list = await listMessageTemplates(deps(db, PERSON), { incluirPessoais: true });
 
     expect(list.map((m) => m.id).sort()).toEqual(["t-compartilhado", "t-meu"]);
     expect(list.map((m) => m.id)).not.toContain("t-do-colega");
@@ -143,7 +143,7 @@ describe("list message templates — the policy ruler, under service-role", () =
     const db = withTemplates([
       {
         id: "t-pessoal-de-outra-empresa",
-        organization_id: OUTRA_ORG,
+        organization_id: OTHER_ORG,
         owner_user_id: USER_ID,
         title: "Meu, noutra empresa",
         body: "nada",
@@ -152,7 +152,7 @@ describe("list message templates — the policy ruler, under service-role", () =
       },
     ]);
 
-    const list = await listarModelosDeMensagem(deps(db, PERSON), { incluirPessoais: true });
+    const list = await listMessageTemplates(deps(db, PERSON), { incluirPessoais: true });
 
     expect(list.map((m) => m.id)).not.toContain("t-pessoal-de-outra-empresa");
   });
@@ -170,7 +170,7 @@ describe("list message templates — the policy ruler, under service-role", () =
       },
     ]);
 
-    const list = await listarModelosDeMensagem(deps(db));
+    const list = await listMessageTemplates(deps(db));
     const withVariables = list.find((m) => m.id === "t-duas-vezes");
 
     expect(withVariables?.variaveis).toEqual(["nome", "pedido_id"]);
@@ -198,16 +198,16 @@ describe("fill in by id — the same ruler as the list owner", () => {
   it("token does not fulfill anyone's personal model, nor that of the user who created it", async () => {
     const db = withTemplates();
 
-    expect((await refusal(() => preencherModeloDeMensagem(deps(db), { templateId: "t-meu" }))).status).toBe(404);
+    expect((await refusal(() => fillMessageTemplate(deps(db), { templateId: "t-meu" }))).status).toBe(404);
     expect(
-      (await refusal(() => preencherModeloDeMensagem(deps(db, AGENT), { templateId: "t-meu" }))).status,
+      (await refusal(() => fillMessageTemplate(deps(db, AGENT), { templateId: "t-meu" }))).status,
     ).toBe(404);
   });
 
   it("the person fills in their own personal model", async () => {
     const db = withTemplates();
 
-    const r = await preencherModeloDeMensagem(deps(db, PERSON), { templateId: "t-meu" });
+    const r = await fillMessageTemplate(deps(db, PERSON), { templateId: "t-meu" });
 
     expect(r.id).toBe("t-meu");
     expect(r.lacunas).toEqual(["nome"]);
@@ -217,7 +217,7 @@ describe("fill in by id — the same ruler as the list owner", () => {
     const db = withTemplates();
 
     const err = await refusal(() =>
-      preencherModeloDeMensagem(deps(db, PERSON), { templateId: "t-do-colega" }),
+      fillMessageTemplate(deps(db, PERSON), { templateId: "t-do-colega" }),
     );
 
     expect(err.status).toBe(404);
@@ -227,7 +227,7 @@ describe("fill in by id — the same ruler as the list owner", () => {
     const db = withTemplates();
 
     for (const actorLocal of [TOKEN, AGENT, PERSON]) {
-      const r = await preencherModeloDeMensagem(deps(db, actorLocal), {
+      const r = await fillMessageTemplate(deps(db, actorLocal), {
         templateId: "t-compartilhado",
         valores: { dias: "7" },
       });
@@ -257,7 +257,7 @@ describe("fill model with integrator variables", () => {
   it("fill in the integrator's appointment along with the contact details", async () => {
     const db = withTemplate("Olá {{nome}}, pague em {{link_formulario}}", CONTACT);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t1",
       contactId: "c1",
       valores: { link_formulario: "https://pagar.exemplo/abc" },
@@ -270,7 +270,7 @@ describe("fill model with integrator variables", () => {
   it("what did not come in values remains listed in gaps", async () => {
     const db = withTemplate("Olá {{nome}}, pague {{valor_aberto}} em {{link_formulario}}", CONTACT);
 
-    const r = await preencherModeloDeMensagem(deps(db), {
+    const r = await fillMessageTemplate(deps(db), {
       templateId: "t1",
       contactId: "c1",
       valores: { link_formulario: "https://pagar.exemplo/abc" },
@@ -285,7 +285,7 @@ describe("fill model with integrator variables", () => {
     const db = withTemplate("Pague em {{link_formulario}}", CONTACT);
 
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), {
+      fillMessageTemplate(deps(db), {
         templateId: "t1",
         valores: { link_form: "https://pagar.exemplo/abc" },
       }),
@@ -302,7 +302,7 @@ describe("fill model with integrator variables", () => {
     const db = withTemplate("Olá {{nome}}", CONTACT);
 
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), {
+      fillMessageTemplate(deps(db), {
         templateId: "t1",
         valores: { nome: "Joana" },
       }),
@@ -317,7 +317,7 @@ describe("fill model with integrator variables", () => {
     const db = withTemplate("Pague em {{link_formulario}}");
 
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), {
+      fillMessageTemplate(deps(db), {
         templateId: "t1",
         valores: { "Link-Formulario": "https://pagar.exemplo/abc" },
       }),
@@ -332,21 +332,21 @@ describe("fill model with integrator variables", () => {
     const db = withTemplate("Pague em {{link_formulario}}");
 
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), {
+      fillMessageTemplate(deps(db), {
         templateId: "t1",
-        valores: { link_formulario: "x".repeat(VALOR_DE_VARIAVEL_MAX + 1) },
+        valores: { link_formulario: "x".repeat(MAX_VARIABLE_VALUE + 1) },
       }),
     );
 
     expect(error.status).toBe(422);
-    expect(error.message).toContain(String(VALOR_DE_VARIAVEL_MAX));
+    expect(error.message).toContain(String(MAX_VARIABLE_VALUE));
   });
 
   it("the refusal comes out in one round: the three classes of problem come together", async () => {
     const db = withTemplate("Pague em {{link_formulario}}");
 
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), {
+      fillMessageTemplate(deps(db), {
         templateId: "t1",
         valores: { nome: "Joana", "Link-X": "y", link_form: "z" },
       }),
@@ -361,7 +361,7 @@ describe("fill model with integrator variables", () => {
     const db = withTemplate("Bom dia!");
 
     const error = await refusal(() =>
-      preencherModeloDeMensagem(deps(db), { templateId: "t1", valores: { oi: "x" } }),
+      fillMessageTemplate(deps(db), { templateId: "t1", valores: { oi: "x" } }),
     );
 
     expect(error.message).toContain("this template doesn't use any variable, so \"oi\" has nowhere to go");

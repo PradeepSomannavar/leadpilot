@@ -4,20 +4,20 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 
 vi.mock("@/lib/leads/transfere-para-o-funil", () => ({
-  COLUNAS_DA_ORIGEM: "id, pipeline_id, status, contact_id",
-  transfereParaOFunil: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
+  SOURCE_COLUMNS: "id, pipeline_id, status, contact_id",
+  transferToPipeline: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
 }));
 vi.mock("@/lib/leads/abre-card-adicional", () => ({
-  abreCardAdicionalNoFunil: vi.fn(async () => ({ ok: true, card: { id: "card-novo" } })),
+  openAdditionalPipelineCard: vi.fn(async () => ({ ok: true, card: { id: "card-novo" } })),
 }));
 
-import { abreCardAdicionalNoFunil } from "@/lib/leads/abre-card-adicional";
-import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
+import { openAdditionalPipelineCard } from "@/lib/leads/abre-card-adicional";
+import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
-import { aplicaDestinoDaIntencao, funisDeProdutoDoRoteador } from "./destino-da-intencao";
+import { applyIntentDestination, routerProductPipelines } from "./destino-da-intencao";
 
-const transfer = vi.mocked(transfereParaOFunil);
-const openAdditional = vi.mocked(abreCardAdicionalNoFunil);
+const transfer = vi.mocked(transferToPipeline);
+const openAdditional = vi.mocked(openAdditionalPipelineCard);
 
 const RECEPTION = "pipe-recepcao";
 const INVESTMENTS = "pipe-investimentos";
@@ -139,7 +139,7 @@ describe("a customer discussing another product gets an additional card", () => 
   it("Investments → Consortium: opens a consortium card without closing investments", async () => {
     const { cliente: customerLocal } = admin({ abertos: [deal("lead-inv", INVESTMENTS)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal, CONSORTIUM));
+    const r = await applyIntentDestination(deps(customerLocal, CONSORTIUM));
 
     expect(r.status).toBe("card_adicional");
     expect(r.origemId).toBe("lead-inv");
@@ -155,7 +155,7 @@ describe("a customer discussing another product gets an additional card", () => 
   it("Consortium → Investments: opens an investments card without closing consortium", async () => {
     const { cliente: customerLocal2 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal2, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal2, INVESTMENTS));
 
     expect(r.status).toBe("card_adicional");
     expect(r.origemId).toBe("lead-con");
@@ -168,8 +168,8 @@ describe("a customer discussing another product gets an additional card", () => 
   it("both products already have open cards → no action in either direction (idempotent)", async () => {
     const two = [deal("lead-inv", INVESTMENTS), deal("lead-con", CONSORTIUM)];
 
-    const forConsortium = await aplicaDestinoDaIntencao(deps(admin({ abertos: two }).cliente, CONSORTIUM));
-    const forInvestments = await aplicaDestinoDaIntencao(deps(admin({ abertos: two }).cliente, INVESTMENTS));
+    const forConsortium = await applyIntentDestination(deps(admin({ abertos: two }).cliente, CONSORTIUM));
+    const forInvestments = await applyIntentDestination(deps(admin({ abertos: two }).cliente, INVESTMENTS));
 
     expect(forConsortium.status).toBe("destino_ocupado");
     expect(forInvestments.status).toBe("destino_ocupado");
@@ -180,7 +180,7 @@ describe("a customer discussing another product gets an additional card", () => 
   it("a second message on the same subject opens no new card; already at destination", async () => {
     const { cliente: customerLocal3 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal3, CONSORTIUM));
+    const r = await applyIntentDestination(deps(customerLocal3, CONSORTIUM));
 
     expect(r.status).toBe("ja_no_destino");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -189,8 +189,8 @@ describe("a customer discussing another product gets an additional card", () => 
 
 describe("the ENTRY pipeline card is still transferred", () => {
   it("Reception → Investments and Reception → Consortium transfer instead of opening an extra card", async () => {
-    await aplicaDestinoDaIntencao(deps(admin({ abertos: [deal("lead-r", RECEPTION)] }).cliente, INVESTMENTS));
-    await aplicaDestinoDaIntencao(deps(admin({ abertos: [deal("lead-r", RECEPTION)] }).cliente, CONSORTIUM));
+    await applyIntentDestination(deps(admin({ abertos: [deal("lead-r", RECEPTION)] }).cliente, INVESTMENTS));
+    await applyIntentDestination(deps(admin({ abertos: [deal("lead-r", RECEPTION)] }).cliente, CONSORTIUM));
 
     expect(transfer).toHaveBeenCalledTimes(2);
     expect(transfer.mock.calls[0]![4]).toBe(INVESTMENTS);
@@ -203,7 +203,7 @@ describe("the ENTRY pipeline card is still transferred", () => {
       abertos: [deal("lead-con", CONSORTIUM), deal("lead-r", RECEPTION)],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal4, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal4, INVESTMENTS));
 
     expect(r.status).toBe("transferido");
     expect(r.origemId).toBe("lead-r");
@@ -214,7 +214,7 @@ describe("the ENTRY pipeline card is still transferred", () => {
   it("without a product pipeline list, retains previous routing: every change is a transfer", async () => {
     const { cliente: customerLocal5 } = admin({ abertos: [deal("lead-inv", INVESTMENTS)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal5, CONSORTIUM, { funisDeProduto: undefined }));
+    const r = await applyIntentDestination(deps(customerLocal5, CONSORTIUM, { funisDeProduto: undefined }));
 
     expect(r.status).toBe("transferido");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -226,7 +226,7 @@ describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
     const won = deal("lead-con-ganho", CONSORTIUM, { status: "won" });
     const { cliente: customerLocal6 } = admin({ abertos: [], historico: [won] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal6, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal6, INVESTMENTS));
 
     expect(r.status).toBe("card_adicional");
     expect(openAdditional.mock.calls[0]![3]).toMatchObject({ id: "lead-con-ganho" });
@@ -237,7 +237,7 @@ describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
     const wonLocal = deal("lead-inv-ganho", INVESTMENTS, { status: "won" });
     const { cliente: customerLocal7 } = admin({ abertos: [], historico: [wonLocal] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal7, CONSORTIUM));
+    const r = await applyIntentDestination(deps(customerLocal7, CONSORTIUM));
 
     expect(r.status).toBe("card_adicional");
     expect(openAdditional.mock.calls[0]![4]).toBe(CONSORTIUM);
@@ -252,7 +252,7 @@ describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
       ],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal8, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal8, INVESTMENTS));
 
     expect(r.status).toBe("sem_negocio");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
       historico: [deal("lead-con-perdido", CONSORTIUM, { status: "lost" })],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal9, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal9, INVESTMENTS));
 
     expect(r.status).toBe("sem_negocio");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -273,7 +273,7 @@ describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
   it("no cards in product pipelines → sem_negocio, as before", async () => {
     const { cliente: customerLocal10 } = admin({ abertos: [], historico: [] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal10, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal10, INVESTMENTS));
 
     expect(r.status).toBe("sem_negocio");
   });
@@ -281,7 +281,7 @@ describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
   it("no product pipeline list → does not query history; previous behavior", async () => {
     const { cliente: customerLocal11 } = admin({ abertos: [], historico: [deal("x", CONSORTIUM, { status: "won" })] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal11, INVESTMENTS, { funisDeProduto: [] }));
+    const r = await applyIntentDestination(deps(customerLocal11, INVESTMENTS, { funisDeProduto: [] }));
 
     expect(r.status).toBe("sem_negocio");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -295,7 +295,7 @@ describe("additional card rejection matches transfer rejection", () => {
     );
     const { cliente: customerLocal12, avisos: noticesLocal } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal12, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal12, INVESTMENTS));
 
     expect(r.status).toBe("recusado");
     expect(r.error).toBe("required_fields_missing");
@@ -308,7 +308,7 @@ describe("additional card rejection matches transfer rejection", () => {
     openAdditional.mockResolvedValueOnce({ ok: false, error: "stage_pipeline_mismatch" });
     const { cliente: customerLocal13, avisos: noticesLocal2 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal13, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal13, INVESTMENTS));
 
     expect(r.status).toBe("recusado");
     expect(noticesLocal2).toHaveLength(1);
@@ -318,7 +318,7 @@ describe("additional card rejection matches transfer rejection", () => {
     openAdditional.mockRejectedValueOnce(new Error("banco fora"));
     const { cliente: customerLocal14, avisos: noticesLocal3 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    await expect(aplicaDestinoDaIntencao(deps(customerLocal14, INVESTMENTS))).rejects.toThrow("banco fora");
+    await expect(applyIntentDestination(deps(customerLocal14, INVESTMENTS))).rejects.toThrow("banco fora");
     expect(noticesLocal3).toHaveLength(0);
   });
 });
@@ -343,7 +343,7 @@ describe("funisDeProdutoDoRoteador", () => {
       error: null,
     });
 
-    const pipelines = await funisDeProdutoDoRoteador(customerLocal15, "org-1", "router-1");
+    const pipelines = await routerProductPipelines(customerLocal15, "org-1", "router-1");
 
     expect(pipelines).toEqual([INVESTMENTS, CONSORTIUM]);
     expect(filtersLocal2).toContainEqual(["organization_id", "org-1"]);
@@ -353,7 +353,7 @@ describe("funisDeProdutoDoRoteador", () => {
   it("failed read → empty list: previous behavior, never opens a card by mistake", async () => {
     const { cliente: customerLocal16 } = read({ data: null, error: { message: "falhou" } });
 
-    expect(await funisDeProdutoDoRoteador(customerLocal16, "org-1", "router-1")).toEqual([]);
+    expect(await routerProductPipelines(customerLocal16, "org-1", "router-1")).toEqual([]);
   });
 });
 
@@ -364,7 +364,7 @@ describe("both additional-card guards (#2799, decision of 14/10)", () => {
       historico: [deal("lead-inv-ganho", INVESTMENTS, { status: "won" })],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal17, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal17, INVESTMENTS));
 
     expect(r.status).toBe("ja_passou_pelo_destino");
     expect(r.origemId).toBe("lead-inv-ganho");
@@ -378,7 +378,7 @@ describe("both additional-card guards (#2799, decision of 14/10)", () => {
       historico: [deal("lead-inv-perdido", INVESTMENTS, { status: "lost" })],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal18, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal18, INVESTMENTS));
 
     expect(r.status).toBe("ja_passou_pelo_destino");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -391,7 +391,7 @@ describe("both additional-card guards (#2799, decision of 14/10)", () => {
       contato: { is_blocked: true, is_anonymized: false },
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal19, CONSORTIUM));
+    const r = await applyIntentDestination(deps(customerLocal19, CONSORTIUM));
 
     expect(r.status).toBe("contato_bloqueado");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -406,7 +406,7 @@ describe("both additional-card guards (#2799, decision of 14/10)", () => {
       contato: { is_blocked: false, is_anonymized: true },
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal20, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal20, INVESTMENTS));
 
     expect(r.status).toBe("contato_bloqueado");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -415,7 +415,7 @@ describe("both additional-card guards (#2799, decision of 14/10)", () => {
   it("contact absent from the organization → opens nothing (fails closed)", async () => {
     const { cliente: customerLocal21 } = admin({ abertos: [deal("lead-con", CONSORTIUM)], contato: null });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal21, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal21, INVESTMENTS));
 
     expect(r.status).toBe("contato_bloqueado");
     expect(openAdditional).not.toHaveBeenCalled();
@@ -427,7 +427,7 @@ describe("both additional-card guards (#2799, decision of 14/10)", () => {
       contato: { is_blocked: true, is_anonymized: false },
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal22, INVESTMENTS));
+    const r = await applyIntentDestination(deps(customerLocal22, INVESTMENTS));
 
     expect(r.status).toBe("transferido");
   });

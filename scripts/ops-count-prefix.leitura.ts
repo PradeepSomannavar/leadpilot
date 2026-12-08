@@ -11,7 +11,7 @@ import { serializeStablePrefix } from "@/lib/agent-engine/edge/llm/stable-prefix
 
 
 
-export const FERRAMENTAS_CONDICIONAIS: ReadonlySet<string> = new Set([
+export const CONDITIONAL_TOOLS: ReadonlySet<string> = new Set([
   "send_template",
   "schedule_followup",
   "read_skill_reference",
@@ -23,40 +23,40 @@ export const FERRAMENTAS_CONDICIONAIS: ReadonlySet<string> = new Set([
   "crm_preparar_proposta",
 ]);
 
-export interface LinhaMedida {
+export interface MeasuredRow {
   nome: string;
   chars: number;
   tokens: number;
   condicional: boolean;
 }
 
-export interface MedidaDoPrefixo {
-  blocos: LinhaMedida[];
+export interface PrefixMeasurement {
+  blocos: MeasuredRow[];
 
-  ferramentas: LinhaMedida[];
+  ferramentas: MeasuredRow[];
   totalBlocos: { chars: number; tokens: number };
 
   totalFerramentas: { chars: number; tokens: number };
 }
 
-function measure(name: string, text: string, conditional = false): LinhaMedida {
+function measure(name: string, text: string, conditional = false): MeasuredRow {
   return { nome: name, chars: text.length, tokens: countTokens(text), condicional: conditional };
 }
 
-export async function medirPrefixo(input: {
+export async function measurePrefix(input: {
   blocos: ReadonlyArray<readonly [string, string]>;
   ferramentas: ToolSet;
 
   esquemaSemPadrao?: boolean | undefined;
-}): Promise<MedidaDoPrefixo> {
+}): Promise<PrefixMeasurement> {
   const blocks = input.blocos.filter(([, textLocal]) => textLocal !== "").map(([nameLocal, textLocal2]) => measure(nameLocal, textLocal2));
-  const toolsLocal: LinhaMedida[] = [];
+  const toolsLocal: MeasuredRow[] = [];
   for (const [nameLocal2, t] of Object.entries(input.ferramentas)) {
     const textLocal3 = await serializeStablePrefix({ tools: { [nameLocal2]: t }, esquemaSemPadrao: input.esquemaSemPadrao });
-    toolsLocal.push(measure(nameLocal2, textLocal3, FERRAMENTAS_CONDICIONAIS.has(nameLocal2)));
+    toolsLocal.push(measure(nameLocal2, textLocal3, CONDITIONAL_TOOLS.has(nameLocal2)));
   }
   toolsLocal.sort((a, b) => b.chars - a.chars || a.nome.localeCompare(b.nome));
-  const sum = (ls: LinhaMedida[], sep: number) => ({
+  const sum = (ls: MeasuredRow[], sep: number) => ({
     chars: ls.reduce((n, l) => n + l.chars, 0) + Math.max(0, ls.length - 1) * sep,
     tokens: ls.reduce((n, l) => n + l.tokens, 0),
   });
@@ -71,8 +71,8 @@ export async function medirPrefixo(input: {
 }
 
 
-export function formatarMedida(m: MedidaDoPrefixo): string {
-  const row = (l: LinhaMedida) =>
+export function formatMeasurement(m: PrefixMeasurement): string {
+  const row = (l: MeasuredRow) =>
     `  ${l.nome.padEnd(36)} ${String(l.chars).padStart(8)} chars ${String(l.tokens).padStart(7)} tok${l.condicional ? "  condicional" : ""}`;
   return [
     "SISTEMA POR BLOCO",

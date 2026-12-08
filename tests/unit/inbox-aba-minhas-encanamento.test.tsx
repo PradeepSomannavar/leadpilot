@@ -61,9 +61,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   loadAuthUser: async () => ({ id: "user-1" }),
-  orgAtivaSemPortao: async () => ({ orgId: "org-1", org_status: "active" }),
+  activeOrganizationWithoutGate: async () => ({ orgId: "org-1", org_status: "active" }),
 }));
 
 const { GET } = await import("@/app/api/v1/conversations/route");

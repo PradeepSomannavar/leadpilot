@@ -3,16 +3,16 @@ import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PaginaDoNegocio } from "./_pagina";
+import { DealPage } from "./_pagina";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
   useActiveOrg: () => ({ role: "manager", currency: "BRL" }),
-  useMoedaDaOrgAtiva: () => null,
+  useActiveOrgCurrency: () => null,
   usePermission: () => true,
 }));
 vi.mock("@/hooks/leads/useLeadTimeline", () => ({
@@ -28,8 +28,8 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
 // The numbers section (#3669) reads related people through react-query; here
 // the deal has none, which is the case where the section is not even mounted.
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
-  chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
-  useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
+  relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
+  useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [{ user_id: "u1", full_name: "Ana" }] }),
@@ -41,19 +41,19 @@ vi.mock("@/hooks/kanban/useMoveCard", () => ({
 }));
 
 vi.mock("@/components/kanban/ContatoDoNegocio", () => ({
-  ContatoDoNegocio: () => <div data-peca="contato" />,
+  DealContact: () => <div data-peca="contato" />,
 }));
 vi.mock("@/components/kanban/LeadFieldsForm", () => ({
   LeadFieldsForm: () => <div data-peca="campos" />,
 }));
-vi.mock("@/components/kanban/RevisaoDoDocumento", () => ({ RevisaoDoDocumento: () => null }));
+vi.mock("@/components/kanban/RevisaoDoDocumento", () => ({ DocumentReview: () => null }));
 vi.mock("@/components/kanban/TarefasDoNegocio", () => ({
-  TarefasDoNegocio: () => <div data-peca="tarefas" />,
+  DealTasks: () => <div data-peca="tarefas" />,
 }));
 vi.mock("@/components/kanban/PropostasDoNegocio", () => ({
-  PropostasDoNegocio: () => <div data-peca="propostas" />,
+  DealProposals: () => <div data-peca="propostas" />,
 }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/kanban/LeadTimeline", () => ({
@@ -95,7 +95,7 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <PaginaDoNegocio
+      <DealPage
         lead={LEAD}
         pipeline={PIPELINE}
         etapas={STAGES}

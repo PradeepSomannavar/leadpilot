@@ -3,21 +3,21 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  montarUsoDeCapacidades,
-  resumirUso,
-  type CapacidadeConhecida,
-  type LinhaDeUso,
+  buildCapabilityUsage,
+  summarizeUsage,
+  type KnownCapability,
+  type UsageRow,
 } from "@/lib/ai/agents/uso-de-capacidades";
-import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 
-const CATALOG: ReadonlyArray<CapacidadeConhecida> = [
+const CATALOG: ReadonlyArray<KnownCapability> = [
   { name: "crm_ler", rotulo: "Read the conversation", o_que_toca: "Support", risco: "seguro" },
   { name: "crm_mover", rotulo: "Move to a stage", o_que_toca: "Pipeline", risco: "atencao" },
   { name: "crm_enviar", rotulo: "Send message", o_que_toca: "Support", risco: "critico" },
   { name: "crm_pedir_ajuda", rotulo: "Ask a human for help", o_que_toca: "Support", risco: "atencao" },
 ];
 
-function use(p: Partial<LinhaDeUso> & { tool_name: string }): LinhaDeUso {
+function use(p: Partial<UsageRow> & { tool_name: string }): UsageRow {
   return {
     total: 0,
     falhas: 0,
@@ -31,8 +31,8 @@ const NOW = Date.parse("2026-08-05T12:00:00.000Z");
 
 const CONFIG_OLD = "2026-05-01T12:00:00.000Z";
 
-function build(connected: string[], rows: LinhaDeUso[], windowInDays = 30) {
-  return montarUsoDeCapacidades({
+function build(connected: string[], rows: UsageRow[], windowInDays = 30) {
+  return buildCapabilityUsage({
     ligadas: connected,
     catalogo: CATALOG,
     linhas: rows,
@@ -157,7 +157,7 @@ describe("the top summary", () => {
       ],
     );
 
-    expect(resumirUso(rows)).toEqual({
+    expect(summarizeUsage(rows)).toEqual({
       usos: 14,
       falhas: 4,
       precisam_de_atencao: 2,
@@ -166,13 +166,13 @@ describe("the top summary", () => {
 
   it("everything healthy doesn't invent pending issues", () => {
     const rows = build(["crm_ler"], [use({ tool_name: "crm_ler", total: 3 })]);
-    expect(resumirUso(rows).precisam_de_atencao).toBe(0);
+    expect(summarizeUsage(rows).precisam_de_atencao).toBe(0);
   });
 });
 
 describe("newly made configuration does not ask for any decision", () => {
   it("turned on 2 minutes ago DOES NOT tell you to turn it off", () => {
-    const [row] = montarUsoDeCapacidades({
+    const [row] = buildCapabilityUsage({
       ligadas: ["crm_ler"],
       catalogo: CATALOG,
       linhas: [],
@@ -182,11 +182,11 @@ describe("newly made configuration does not ask for any decision", () => {
     });
     expect(row!.sinal).toBe("recem_ligada");
     expect(row!.recomendacao).not.toMatch(/considere desligar/);
-    expect(resumirUso([row!]).precisam_de_atencao).toBe(0);
+    expect(summarizeUsage([row!]).precisam_de_atencao).toBe(0);
   });
 
   it("After the window, the same capacity becomes a charge", () => {
-    const [row] = montarUsoDeCapacidades({
+    const [row] = buildCapabilityUsage({
       ligadas: ["crm_ler"],
       catalogo: CATALOG,
       linhas: [],
@@ -196,11 +196,11 @@ describe("newly made configuration does not ask for any decision", () => {
     });
     expect(row!.sinal).toBe("nunca_usada");
     expect(row!.recomendacao).toMatch(/It takes up one of the slots and competes with the others when the agent chooses what to do — consider turning it off\./);
-    expect(resumirUso([row!]).precisam_de_atencao).toBe(1);
+    expect(summarizeUsage([row!]).precisam_de_atencao).toBe(1);
   });
 
   it("without knowing when it was configured, keeps charging (does not make excuses)", () => {
-    const [row] = montarUsoDeCapacidades({
+    const [row] = buildCapabilityUsage({
       ligadas: ["crm_ler"],
       catalogo: CATALOG,
       linhas: [],
@@ -212,7 +212,7 @@ describe("newly made configuration does not ask for any decision", () => {
   });
 
   it("newly connected does not run over failure: whoever broke it remains first", () => {
-    const rows = montarUsoDeCapacidades({
+    const rows = buildCapabilityUsage({
       ligadas: ["crm_ler", "crm_mover"],
       catalogo: CATALOG,
       linhas: [use({ tool_name: "crm_mover", total: 2, falhas: 2 })],
@@ -225,14 +225,14 @@ describe("newly made configuration does not ask for any decision", () => {
 });
 
 describe("capacity that the internal tool covers in service", () => {
-  const CATALOG_WITH_COBERTA: ReadonlyArray<CapacidadeConhecida> = [
+  const CATALOG_WITH_COBERTA: ReadonlyArray<KnownCapability> = [
     ...CATALOG,
     { name: "crm_search_knowledge", rotulo: "Consultar o acervo", o_que_toca: "Support", risco: "seguro" },
     { name: "crm_schedule_followup", rotulo: "Agendar retorno", o_que_toca: "Support", risco: "atencao" },
     { name: "crm_list_tags", rotulo: "Ver etiquetas", o_que_toca: "Pipeline", risco: "seguro" },
   ];
-  const buildWithCoberta = (rows: LinhaDeUso[]) =>
-    montarUsoDeCapacidades({
+  const buildWithCoberta = (rows: UsageRow[]) =>
+    buildCapabilityUsage({
       ligadas: ["crm_search_knowledge", "crm_schedule_followup", "crm_list_tags"],
       catalogo: CATALOG_WITH_COBERTA,
       linhas: rows,

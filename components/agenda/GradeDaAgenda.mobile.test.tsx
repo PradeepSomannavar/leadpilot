@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { GradeDaAgenda } from "./GradeDaAgenda";
+import { CalendarGrid } from "./GradeDaAgenda";
 
 const QUARTA = new Date("2026-09-16T12:00:00-03:00");
 
 function grade(visao: "dia" | "semana") {
   return render(
-    <GradeDaAgenda
+    <CalendarGrid
       visao={visao}
       ancora={QUARTA}
       agora={QUARTA}

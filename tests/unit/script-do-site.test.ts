@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInContext } from "node:vm";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
-import { CHAVES_DE_CAPTURA_GOOGLE } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
+import { GOOGLE_CAPTURE_KEYS } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
 
 const source = readFileSync("public/rastreio/v1.js", "utf8");
 const windows: JSDOM[] = [];
@@ -41,7 +41,7 @@ afterEach(() => {
 
 describe("public website script", () => {
   it("the page list follows the campaign keys that the server accepts", () => {
-    for (const keyLocal of CHAVES_DE_CAPTURA_GOOGLE) expect(source).toContain(`"${keyLocal}"`);
+    for (const keyLocal of GOOGLE_CAPTURE_KEYS) expect(source).toContain(`"${keyLocal}"`);
   });
   it("preserves long decimal IDs and labels, discards macros and private data", () => {
     const { link, window, key } = site(`?${new URLSearchParams({

@@ -1,16 +1,16 @@
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import { runFollowupTick, type AdminClient, type FollowupJobRequest, type TickDeps } from "@/lib/followup/engine";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { MAX_ACTION_RECHECKS, type EnrollmentEventRef, type EnrollmentRow } from "@/lib/followup/node-handlers";
-import { etiquetasDoLead } from "@/lib/followup/etiquetas-do-lead";
+import { leadLabels } from "@/lib/followup/etiquetas-do-lead";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
-import { persistirRespostaFollowupPg } from "@/lib/followup/persistir-resposta";
+import { persistFollowupResponsePg } from "@/lib/followup/persistir-resposta";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
 });
 
 
@@ -99,7 +99,7 @@ function pgAdminClient(opts?: { failInboxTimes?: number }): AdminClient {
         lead_stage: lead?.stage_id ?? null,
 
 
-        tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
+        tags: leadLabels(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
       };
@@ -167,7 +167,7 @@ function pgAdminClient(opts?: { failInboxTimes?: number }): AdminClient {
       );
     },
     async persistirRespostaFollowup(input) {
-      await persistirRespostaFollowupPg((sql, params) => pool.query(sql, params), input);
+      await persistFollowupResponsePg((sql, params) => pool.query(sql, params), input);
     },
   };
 }
@@ -246,7 +246,7 @@ async function getEnrollment(id: string): Promise<Record<string, unknown>> {
 function makeDeps(jobs: FollowupJobRequest[], db: AdminClient = pgAdminClient()): TickDeps {
   return {
     db,
-    clock: relogioAncoradoNoBanco(),
+    clock: dbAnchoredClock(),
     enqueueJob: async (job) => {
       jobs.push(job);
     },

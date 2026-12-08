@@ -4,30 +4,30 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export function hashDoEndereco(raw: string): string {
-  const normalized = normalizarEndereco(raw);
+export function addressHash(raw: string): string {
+  const normalized = normalizeAddress(raw);
   return createHash("sha256").update(normalized, "utf8").digest("hex");
 }
 
 
-export function normalizarEndereco(raw: string): string {
+export function normalizeAddress(raw: string): string {
   const digits = (raw ?? "").replace(/\D/g, "");
   return digits === "" ? "" : `+${digits}`;
 }
 
 
-export function finalDoEndereco(raw: string): string {
-  const n = normalizarEndereco(raw);
+export function addressSuffix(raw: string): string {
+  const n = normalizeAddress(raw);
   return n.length <= 4 ? n : n.slice(-4);
 }
 
 
-export function enderecoValido(raw: string): boolean {
-  return /^\+\d{8,15}$/.test(normalizarEndereco(raw));
+export function validAddress(raw: string): boolean {
+  return /^\+\d{8,15}$/.test(normalizeAddress(raw));
 }
 
 
-export async function hashesExcluidos(
+export async function excludedHashes(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<Set<string>> {

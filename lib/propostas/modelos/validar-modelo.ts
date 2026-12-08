@@ -1,15 +1,15 @@
 // lib/propostas/modelos/validar-modelo.ts
-import { extrairVariaveis } from "../documento/variaveis";
-import type { SecaoDoModelo } from "./tipos";
+import { extractVariables } from "../documento/variaveis";
+import type { TemplateSection } from "./tipos";
 
-export interface ModeloEditavel {
+export interface EditableTemplate {
   nome: string;
   descricao: string | null;
-  sections: SecaoDoModelo[];
+  sections: TemplateSection[];
   sectionOrder: string[];
 }
 
-export interface ErroDeModelo {
+export interface TemplateError {
   campo: string;
   mensagem: string;
 }
@@ -18,8 +18,8 @@ const ID_OF_SECTION = /^[a-z][a-z0-9_]{0,40}$/;
 const SEGMENTS_FORBIDDEN = new Set(["__proto__", "constructor", "prototype"]);
 const MAXIMUM_OF_SECTIONS = 40;
 
-export function validarModelo(m: ModeloEditavel): ErroDeModelo[] {
-  const errors: ErroDeModelo[] = [];
+export function validateTemplate(m: EditableTemplate): TemplateError[] {
+  const errors: TemplateError[] = [];
   const name = m.nome.trim();
   if (name.length < 2 || name.length > 80) errors.push({ campo: "nome", mensagem: "The name must be 2 to 80 characters long." });
   if ((m.descricao ?? "").length > 300) errors.push({ campo: "descricao", mensagem: "The description is over 300 characters." });
@@ -42,7 +42,7 @@ export function validarModelo(m: ModeloEditavel): ErroDeModelo[] {
       return;
     }
     const openings = (s.body.match(/\{\{/g) ?? []).length;
-    const variables = extrairVariaveis(s.body);
+    const variables = extractVariables(s.body);
     const complete = (s.body.match(/\{\{[a-zA-Z0-9_.]+\}\}/g) ?? []).length;
     if (openings !== complete) {
       errors.push({ campo: `sections.${i}.body`, mensagem: "There's an unclosed variable, or an invalid character, between {{ and }}." });
@@ -58,7 +58,7 @@ export function validarModelo(m: ModeloEditavel): ErroDeModelo[] {
   return errors;
 }
 
-export function slugDaEmpresa(name: string): string {
+export function companySlug(name: string): string {
   const base = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

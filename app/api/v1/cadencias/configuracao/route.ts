@@ -6,7 +6,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 const schema = z.object({ enabled: z.boolean() }).strict();
@@ -19,7 +19,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Invalid data.", 422, { requestId });
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cadencias"))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cadencias"))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const { data, error } = await admin.rpc("fn_cadencias_configurar", { p_organization_id: authz.org.orgId, p_enabled: parsed.data.enabled });
   if (error || data !== true) return fail("internal_error", "We couldn't save the settings.", 500, { requestId });
   void audit({ action: "cadencia.settings_updated", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "organization", resourceId: authz.org.orgId, requestId, metadata: { enabled: parsed.data.enabled } });

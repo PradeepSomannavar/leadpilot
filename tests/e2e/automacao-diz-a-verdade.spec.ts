@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 
 import { test, expect, type Page, type Locator, type APIRequestContext } from "./helpers/test";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -22,7 +22,7 @@ function loadcredentials(): credentials {
 }
 
 function internalSecret(): string {
-  const s = carregarEnvLocal().INTERNAL_SECRET?.trim();
+  const s = loadEnvLocal().INTERNAL_SECRET?.trim();
   if (!s) throw new Error("INTERNAL_SECRET não encontrado no ambiente de teste");
   return s;
 }

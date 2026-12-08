@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
@@ -21,7 +21,7 @@ export async function regenerateRecoveryCodes(): Promise<RegenerateRecoveryCodes
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const {

@@ -1,14 +1,14 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { fetchDeSaida } from "@/lib/mcp/servidor-externo/chamada";
+import { outboundFetch } from "@/lib/mcp/servidor-externo/chamada";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 
-export interface FerramentaMcpSintetica {
+export interface SyntheticMcpTool {
   name: string;
   leitura?: boolean;
 }
-export interface ChamadaMcpObservada {
+export interface ObservedMcpCall {
   metodo: string;
   ferramenta?: string;
   argumentos?: unknown;
@@ -16,9 +16,9 @@ export interface ChamadaMcpObservada {
   contato?: string;
 }
 
-export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
+export async function startPreviewMcp(tools: SyntheticMcpTool[]) {
   const key = "credencial-sintetica-do-fornecedor-mcp";
-  const calls: ChamadaMcpObservada[] = [];
+  const calls: ObservedMcpCall[] = [];
   let refuse = false;
   const server = createServer(async (req, res) => {
     if (req.method !== "POST") { res.writeHead(req.method === "DELETE" ? 200 : 405).end(); return; }
@@ -29,7 +29,7 @@ export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
         id?: number | string; method?: string;
         params?: { protocolVersion?: string; name?: string; arguments?: unknown };
       };
-      const observada: ChamadaMcpObservada = {
+      const observada: ObservedMcpCall = {
         metodo: message.method ?? "",
         autenticada: req.headers.authorization === `Bearer ${key}`,
         ...(typeof req.headers["x-deskcomm-contato-id"] === "string"
@@ -73,9 +73,9 @@ export async function abrirMcpDaPrevia(tools: FerramentaMcpSintetica[]) {
     });
   } catch (error) { server.closeAllConnections(); server.close(); throw error; }
   const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
-  const fetchOfProvider = fetchDeSaida(endpoint, {
+  const fetchOfProvider = outboundFetch(endpoint, {
     conferirUrl: (target) => { if (target !== endpoint) assertSafeOutboundUrl(target); },
-    conferirIp: async (host) => { if (host !== "127.0.0.1") await assertDestinoResolvidoSeguro(host); },
+    conferirIp: async (host) => { if (host !== "127.0.0.1") await assertSafeResolvedDestination(host); },
   });
   return {
     endpoint, chave: key, chamadas: calls, fetch: fetchOfProvider,

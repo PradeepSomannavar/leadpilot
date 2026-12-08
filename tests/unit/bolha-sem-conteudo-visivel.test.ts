@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { semConteudoVisivel } from "@/lib/agent-engine/agent/conteudo-visivel";
+import { hasNoVisibleContent } from "@/lib/agent-engine/agent/conteudo-visivel";
 import { splitIntoBubbles } from "@/lib/agent-engine/agent/split-message";
 
-describe("semConteudoVisivel", () => {
+describe("hasNoVisibleContent", () => {
   it("empty, space and line break have no visible content", () => {
-    expect(semConteudoVisivel("")).toBe(true);
-    expect(semConteudoVisivel("   \n\t ")).toBe(true);
+    expect(hasNoVisibleContent("")).toBe(true);
+    expect(hasNoVisibleContent("   \n\t ")).toBe(true);
   });
 
   it("invisible formatting character alone has no visible content", () => {
-    expect(semConteudoVisivel("‎")).toBe(true);
-    expect(semConteudoVisivel("​\n ⁠")).toBe(true);
-    expect(semConteudoVisivel("﻿")).toBe(true);
+    expect(hasNoVisibleContent("‎")).toBe(true);
+    expect(hasNoVisibleContent("​\n ⁠")).toBe(true);
+    expect(hasNoVisibleContent("﻿")).toBe(true);
   });
 
   it("text with letters or emoji is content", () => {
-    expect(semConteudoVisivel("ok")).toBe(false);
-    expect(semConteudoVisivel("👍")).toBe(false);
-    expect(semConteudoVisivel("‎ ok")).toBe(false);
+    expect(hasNoVisibleContent("ok")).toBe(false);
+    expect(hasNoVisibleContent("👍")).toBe(false);
+    expect(hasNoVisibleContent("‎ ok")).toBe(false);
   });
 
   it("trim() alone is NOT enough: the ruler exists because trim lets U+200E through", () => {
     expect("‎".trim()).toBe("‎");
-    expect(semConteudoVisivel("‎".trim())).toBe(true);
+    expect(hasNoVisibleContent("‎".trim())).toBe(true);
   });
 });
 
@@ -41,6 +41,6 @@ describe("splitIntoBubbles — never returns invisible bubble", () => {
   it("invisible piece of long paragraph does not turn into a bubble on its own", () => {
     const out = splitIntoBubbles("Uma frase bem comprida sobre o pedido. ‎", 25);
     expect(out.length).toBeGreaterThan(0);
-    expect(out.every((b) => !semConteudoVisivel(b))).toBe(true);
+    expect(out.every((b) => !hasNoVisibleContent(b))).toBe(true);
   });
 });

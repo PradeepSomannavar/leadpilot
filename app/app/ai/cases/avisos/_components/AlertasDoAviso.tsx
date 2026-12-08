@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { format } from "date-fns";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { AvisoDaTela, CodigoDoEstadoDoAviso } from "@/lib/escalacao/estado-do-aviso";
+import type { ScreenNotice, NoticeStatusCode } from "@/lib/escalacao/estado-do-aviso";
 import { ArrowSquareOut, Info, Warning, WarningOctagon } from "@/lib/ui/icons";
 
 const STATE_TITLE = {
@@ -21,7 +21,7 @@ const STATE_TITLE = {
   atendimento_externo: "This account's conversations are handled by another system",
   aquecimento: "This number is still warming up",
   descarte_acontecendo: "Replies to this number are ignored on purpose",
-} as const satisfies Record<CodigoDoEstadoDoAviso, string>;
+} as const satisfies Record<NoticeStatusCode, string>;
 
 const STATE_BODY = {
   sem_conexao:
@@ -48,7 +48,7 @@ const STATE_BODY = {
     "A new number starts with few messages per day and gradually increases over about a month. That's what protects the number from being blocked by WhatsApp.",
   descarte_acontecendo:
     "Whoever replies to that number doesn't become a conversation, doesn't become a contact, and doesn't reach the CRM. That's how this feature works.",
-} as const satisfies Record<CodigoDoEstadoDoAviso, string>;
+} as const satisfies Record<NoticeStatusCode, string>;
 
 /** The ignore behavior when "Reply to cases through this WhatsApp" is enabled. */
 const IGNORE_WITH_COMMANDS = {
@@ -58,7 +58,7 @@ const IGNORE_WITH_COMMANDS = {
 } as const;
 
 /** Where an operator can resolve each state. Missing means it is resolved here. */
-const STATE_LINK: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
+const STATE_LINK: Partial<Record<NoticeStatusCode, string>> = {
   sem_conexao: "/app/connections",
   so_canal_oficial: "/app/connections",
   oficial_sem_modelo: "/app/connections",
@@ -67,7 +67,7 @@ const STATE_LINK: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
   agente_assistido: "/app/ai/agents",
 };
 
-const LINK_LABEL: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
+const LINK_LABEL: Partial<Record<NoticeStatusCode, string>> = {
   sem_conexao: "Go to Connections",
   so_canal_oficial: "Go to Connections",
   oficial_sem_modelo: "Go to Connections",
@@ -80,9 +80,9 @@ function numero(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function AlertasDoAviso({ avisos: alerts }: { avisos: AvisoDaTela[] }) {
+export function NoticeAlerts({ avisos: alerts }: { avisos: ScreenNotice[] }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
 
   if (alerts.length === 0) return null;
 

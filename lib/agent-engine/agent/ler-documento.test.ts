@@ -9,13 +9,13 @@ const embedTextFake = vi.hoisted(() =>
 vi.mock("@/lib/ai/embed", () => ({ embedText: embedTextFake }));
 
 import {
-  TETO_DE_CARACTERES_DO_DOCUMENTO,
-  lerDocumentoDoMaterial,
-  renderizarParesDeFaq,
+  DOCUMENT_CHARACTER_CAP,
+  readMaterialDocument,
+  renderFaqPairs,
 } from "./ler-documento";
 import {
   buildKnowledgeIndexBlock,
-  limparCacheDoIndiceDeConhecimento,
+  clearKnowledgeIndexCache,
 } from "./indice-de-conhecimento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -72,7 +72,7 @@ function source(p: Partial<FonteFalsa> & { id: string }): FonteFalsa {
 }
 
 beforeEach(() => {
-  limparCacheDoIndiceDeConhecimento();
+  clearKnowledgeIndexCache();
   embedTextFake.mockClear();
 });
 
@@ -85,7 +85,7 @@ describe("ler_documento — all three paths", () => {
         { question: "aceitam pix?", answer: "sim" },
       ],
     });
-    const out = await lerDocumentoDoMaterial(db, { organizationId: ORG, sourceId: "a1" });
+    const out = await readMaterialDocument(db, { organizationId: ORG, sourceId: "a1" });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.origem).toBe("faq");
@@ -100,7 +100,7 @@ describe("ler_documento — all three paths", () => {
       faq: [{ question: "p", answer: "r" }],
       totalDoFaq: 900,
     });
-    const out = await lerDocumentoDoMaterial(db, { organizationId: ORG, sourceId: "a1" });
+    const out = await readMaterialDocument(db, { organizationId: ORG, sourceId: "a1" });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.truncado).toBe(true);
@@ -120,7 +120,7 @@ describe("ler_documento — all three paths", () => {
         source_metadata: { blob_path: `${ORG}/pol.md`, ext: "md" },
       }),
     });
-    const out = await lerDocumentoDoMaterial(
+    const out = await readMaterialDocument(
       db,
       { organizationId: ORG, sourceId: "b2" },
       { extrair: extract },
@@ -143,7 +143,7 @@ describe("ler_documento — all three paths", () => {
       }),
       trechos: ["trecho 1", "trecho 2"],
     });
-    const out = await lerDocumentoDoMaterial(db, { organizationId: ORG, sourceId: "c3" });
+    const out = await readMaterialDocument(db, { organizationId: ORG, sourceId: "c3" });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.origem).toBe("indice");
@@ -153,27 +153,27 @@ describe("ler_documento — all three paths", () => {
   });
 
   it("large material: partial content with `truncado` and a written reason", async () => {
-    const huge = "x".repeat(TETO_DE_CARACTERES_DO_DOCUMENTO + 500);
+    const huge = "x".repeat(DOCUMENT_CHARACTER_CAP + 500);
     const extractLocal = vi.fn(async () => ({ texto: huge, extensao: "md" as const }));
     const db = databaseFake({
       fonte: source({ id: "d4", source_metadata: { blob_path: `${ORG}/big.md` } }),
     });
-    const out = await lerDocumentoDoMaterial(
+    const out = await readMaterialDocument(
       db,
       { organizationId: ORG, sourceId: "d4" },
       { extrair: extractLocal },
     );
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.conteudo.length).toBe(TETO_DE_CARACTERES_DO_DOCUMENTO);
+    expect(out.conteudo.length).toBe(DOCUMENT_CHARACTER_CAP);
     expect(out.truncado).toBe(true);
-    expect(out.motivo).toContain(String(TETO_DE_CARACTERES_DO_DOCUMENTO));
+    expect(out.motivo).toContain(String(DOCUMENT_CHARACTER_CAP));
   });
 });
 
 describe("ler_documento — outcomes TEACH, never throw", () => {
   it("nonexistent id returns documento_nao_encontrado", async () => {
-    const out = await lerDocumentoDoMaterial(databaseFake({ fonte: null }), {
+    const out = await readMaterialDocument(databaseFake({ fonte: null }), {
       organizationId: ORG,
       sourceId: "nao-existe",
     });
@@ -186,7 +186,7 @@ describe("ler_documento — outcomes TEACH, never throw", () => {
     const db = databaseFake({
       fonte: source({ id: "z9", organization_id: OTHER_ORG, name: "Segredo de outra empresa" }),
     });
-    const out = await lerDocumentoDoMaterial(db, { organizationId: ORG, sourceId: "z9" });
+    const out = await readMaterialDocument(db, { organizationId: ORG, sourceId: "z9" });
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.error.code).toBe("documento_nao_encontrado");
@@ -194,7 +194,7 @@ describe("ler_documento — outcomes TEACH, never throw", () => {
   });
 
   it("empty material returns documento_vazio with the screen's reason", async () => {
-    const out = await lerDocumentoDoMaterial(
+    const out = await readMaterialDocument(
       databaseFake({ fonte: source({ id: "e5", source_type: "documento" }) }),
       { organizationId: ORG, sourceId: "e5" },
     );
@@ -210,14 +210,14 @@ describe("ler_documento — outcomes TEACH, never throw", () => {
         throw new Error("connection reset");
       },
     } as never;
-    const out = await lerDocumentoDoMaterial(db, { organizationId: ORG, sourceId: "x" });
+    const out = await readMaterialDocument(db, { organizationId: ORG, sourceId: "x" });
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.error.code).toBe("internal_error");
   });
 
   it("renders FAQ pairs as P:/R:, using the same format everywhere", () => {
-    expect(renderizarParesDeFaq([{ question: "q", answer: "a" }])).toBe("P: q\nR: a");
+    expect(renderFaqPairs([{ question: "q", answer: "a" }])).toBe("P: q\nR: a");
   });
 });
 
@@ -247,7 +247,7 @@ describe("#4133 — leitura_direta makes ZERO embedding calls", () => {
     const index = await buildKnowledgeIndexBlock(dbOfIndex, ORG, ["a1"], 600);
     expect(index).toContain("[a1] Horários — que horas abrem?");
 
-    const read = await lerDocumentoDoMaterial(
+    const read = await readMaterialDocument(
       databaseFake({ fonte: source({ id: "a1", source_type: "faq" }) }),
       { organizationId: ORG, sourceId: "a1" },
       { extrair: vi.fn(async () => ({ texto: "", extensao: "md" as const })) },

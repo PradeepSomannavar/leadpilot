@@ -8,12 +8,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirTagsDaEquipe } from "@/app/actions/settings/definirTagsDaEquipe";
-import { definirTagsDeContatoInterno } from "@/app/actions/settings/definirTagsDeContatoInterno";
+import { setTeamTags } from "@/app/actions/settings/definirTagsDaEquipe";
+import { setInternalContactTags } from "@/app/actions/settings/definirTagsDeContatoInterno";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -47,7 +47,7 @@ const TEXTOS: Record<
   },
 };
 
-export function TagsInternasForm({
+export function InternalTagsForm({
   tags,
   idioma,
   variante = "interna",
@@ -57,7 +57,7 @@ export function TagsInternasForm({
   /** `interna` (padrão, #2353) ou `equipe` (#3534). */
   variante?: Variante;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [texto, setTexto] = useState(tags.join("\n"));
   const [isPending, startTransition] = useTransition();
@@ -73,8 +73,8 @@ export function TagsInternasForm({
     startTransition(async () => {
       const r =
         variante === "equipe"
-          ? await definirTagsDaEquipe({ tags: lista })
-          : await definirTagsDeContatoInterno({ tags: lista });
+          ? await setTeamTags({ tags: lista })
+          : await setInternalContactTags({ tags: lista });
       if (r.ok) {
         // Espelha o que o servidor normalizou (minúscula, sem repetição).
         setTexto(r.tags.join("\n"));

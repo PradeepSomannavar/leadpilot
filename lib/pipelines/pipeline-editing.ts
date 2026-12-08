@@ -1,9 +1,9 @@
-import { chaveDeNome, slugDeNome } from "@/lib/leads/stage-editing";
+import { nameKey, slugFromName } from "@/lib/leads/stage-editing";
 
 
 
 
-export interface FunilEditavel {
+export interface EditablePipeline {
   id: string;
   name: string;
   slug: string;
@@ -17,7 +17,7 @@ export interface FunilEditavel {
 }
 
 
-export interface DependenciasDoFunil {
+export interface PipelineDependencies {
 
   negocios: number;
 
@@ -26,10 +26,10 @@ export interface DependenciasDoFunil {
   regrasAtivas: string[];
 }
 
-export type Resultado = { ok: true } | { ok: false; erro: string };
+export type Result = { ok: true } | { ok: false; erro: string };
 
 
-function active(pipelines: FunilEditavel[]): FunilEditavel[] {
+function active(pipelines: EditablePipeline[]): EditablePipeline[] {
   return pipelines.filter((f) => !f.is_archived);
 }
 
@@ -38,24 +38,24 @@ function list(names: string[]): string {
 }
 
 
-export function slugDeFunil(name: string, slugsExisting: string[] = []): string {
-  return slugDeNome(name, slugsExisting, "funil");
+export function pipelineSlug(name: string, slugsExisting: string[] = []): string {
+  return slugFromName(name, slugsExisting, "funil");
 }
 
 
-export function validarNomeDeFunil(
+export function validatePipelineName(
   name: string,
-  pipelines: FunilEditavel[],
+  pipelines: EditablePipeline[],
   pipelineIdLocal: string | null,
-): Resultado {
+): Result {
   if (!name.trim()) {
     return { ok: false, erro: "Give the pipeline a name — it's what appears in the list and at the top of the board." };
   }
 
-  const key = chaveDeNome(name);
+  const key = nameKey(name);
 
 
-  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && chaveDeNome(f.name) === key);
+  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && nameKey(f.name) === key);
   if (collision) {
     return { ok: false, erro: `A pipeline named «${collision.name}» already exists. Choose another name.` };
   }
@@ -64,20 +64,20 @@ export function validarNomeDeFunil(
 }
 
 
-export function nomeOcupadoPorAtivo(pipelines: FunilEditavel[], pipelineIdLocal: string): string | null {
+export function nameTakenByActivePipeline(pipelines: EditablePipeline[], pipelineIdLocal: string): string | null {
   const pipeline = pipelines.find((f) => f.id === pipelineIdLocal);
   if (!pipeline) return null;
-  const key = chaveDeNome(pipeline.name);
-  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && chaveDeNome(f.name) === key);
+  const key = nameKey(pipeline.name);
+  const collision = active(pipelines).find((f) => f.id !== pipelineIdLocal && nameKey(f.name) === key);
   return collision?.name ?? null;
 }
 
 
-export function validarArquivamento(
-  pipelines: FunilEditavel[],
+export function validateArchiving(
+  pipelines: EditablePipeline[],
   pipelineIdLocal: string,
-  deps: DependenciasDoFunil,
-): Resultado {
+  deps: PipelineDependencies,
+): Result {
   const pipeline = pipelines.find((f) => f.id === pipelineIdLocal);
   if (!pipeline) {
     return { ok: false, erro: "That pipeline is no longer in your list. Reload the page and try again." };
@@ -134,12 +134,12 @@ export function validarArquivamento(
 }
 
 
-export function podeExcluirDeVez(
-  pipelines: FunilEditavel[],
+export function canDeletePermanently(
+  pipelines: EditablePipeline[],
   pipelineIdLocal: string,
-  deps: DependenciasDoFunil,
-): Resultado {
-  const before = validarArquivamento(pipelines, pipelineIdLocal, deps);
+  deps: PipelineDependencies,
+): Result {
+  const before = validateArchiving(pipelines, pipelineIdLocal, deps);
   if (!before.ok) return before;
 
   if (deps.negocios > 0) {
@@ -164,23 +164,23 @@ export function podeExcluirDeVez(
 }
 
 /** As marcas exclusivas que um funil pode carregar — uma por organização, cada uma. */
-export type MarcaExclusiva = "is_default" | "is_client_pipeline";
+export type ExclusiveFlag = "is_default" | "is_client_pipeline";
 
-export interface UpdateDePadrao {
+export interface DefaultUpdate {
   pipelineId: string;
-  patch: Partial<Record<MarcaExclusiva, boolean>>;
+  patch: Partial<Record<ExclusiveFlag, boolean>>;
 }
 
 
-export function updatesDeMarcaExclusiva(
-  pipelines: FunilEditavel[],
+export function exclusiveFlagUpdates(
+  pipelines: EditablePipeline[],
   newId: string,
-  brand: MarcaExclusiva,
-): UpdateDePadrao[] {
+  brand: ExclusiveFlag,
+): DefaultUpdate[] {
   const newValue = pipelines.find((f) => f.id === newId);
   if (!newValue || newValue[brand]) return [];
 
-  const updates: UpdateDePadrao[] = [];
+  const updates: DefaultUpdate[] = [];
   const previous = pipelines.find((f) => f.id !== newId && f[brand]);
   if (previous) updates.push({ pipelineId: previous.id, patch: { [brand]: false } });
 
@@ -189,19 +189,19 @@ export function updatesDeMarcaExclusiva(
 }
 
 
-export function updatesDePadrao(pipelines: FunilEditavel[], newId: string): UpdateDePadrao[] {
-  return updatesDeMarcaExclusiva(pipelines, newId, "is_default");
+export function defaultUpdates(pipelines: EditablePipeline[], newId: string): DefaultUpdate[] {
+  return exclusiveFlagUpdates(pipelines, newId, "is_default");
 }
 
 
-export interface RegraDeAutomacao {
+export interface AutomationRule {
   name: string;
   is_active: boolean;
   actions: unknown;
 }
 
 
-export function regrasQueApontamPara(rules: RegraDeAutomacao[], pipelineId: string): string[] {
+export function rulesPointingTo(rules: AutomationRule[], pipelineId: string): string[] {
   const names: string[] = [];
   for (const rule of rules) {
     if (!rule.is_active || !Array.isArray(rule.actions)) continue;
@@ -216,7 +216,7 @@ export function regrasQueApontamPara(rules: RegraDeAutomacao[], pipelineId: stri
 }
 
 
-export const ETAPAS_INICIAIS: ReadonlyArray<{
+export const INITIAL_STAGES: ReadonlyArray<{
   name: string;
   slug: string;
   is_won: boolean;

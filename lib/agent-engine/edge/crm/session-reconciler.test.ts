@@ -2,20 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 import { createLogger } from "../../obs/logger";
 
-import { deveRetomarSessao, redriveQueued, reconcileSessions } from "./session-reconciler";
+import { shouldResumeSession, redriveQueued, reconcileSessions } from "./session-reconciler";
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("deveRetomarSessao", () => {
   it("resumes only STOPPED", () => {
-    expect(deveRetomarSessao("STOPPED")).toBe(true);
-    expect(deveRetomarSessao("stopped")).toBe(true);
+    expect(shouldResumeSession("STOPPED")).toBe(true);
+    expect(shouldResumeSession("stopped")).toBe(true);
   });
 
   it.each(["WORKING", "STARTING", "SCAN_QR_CODE", "FAILED", ""])(
     "does not restart %s: already running or needs a human",
     (status) => {
-      expect(deveRetomarSessao(status)).toBe(false);
+      expect(shouldResumeSession(status)).toBe(false);
     },
   );
 });

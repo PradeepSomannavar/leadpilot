@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, it, expect } from "vitest";
 
-import { costCents, precoDoModelo, type TokenUsage } from "./pricing";
+import { costCents, modelPrice, type TokenUsage } from "./pricing";
 
 const NOTHING: TokenUsage = {
   inputTokens: 0,
@@ -161,8 +161,8 @@ describe("Gemini 4 Argon — promotion ends at 2026-12-01T00:00:00Z", () => {
   });
 
   it("an id merely sharing a prefix does not inherit Argon pricing", () => {
-    expect(precoDoModelo("gemini-4")).toBeUndefined();
-    expect(precoDoModelo("gemini-4-argon-pro")).toBeUndefined();
+    expect(modelPrice("gemini-4")).toBeUndefined();
+    expect(modelPrice("gemini-4-argon-pro")).toBeUndefined();
   });
 });
 
@@ -207,7 +207,7 @@ describe("costCents — an id unknown to the table returns NULL", () => {
     ["anthropic.claude-sonnet-5"],
   ])("%s → null", (model) => {
     expect(costCents(model, { ...NOTHING, inputTokens: 1_000_000 })).toBeNull();
-    expect(precoDoModelo(model)).toBeUndefined();
+    expect(modelPrice(model)).toBeUndefined();
   });
 });
 

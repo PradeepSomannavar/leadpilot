@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { validarJanela } from "../route";
+import { validateWindow } from "../route";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -49,7 +49,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
 
   const startAt = new Date(parsed.data.starts_at);
   const endAt = new Date(parsed.data.ends_at);
-  const recusa = validarJanela(startAt, endAt);
+  const recusa = validateWindow(startAt, endAt);
   if (recusa) return fail("validation_failed", recusa, 422, { requestId });
 
   const db = createAdminClient();

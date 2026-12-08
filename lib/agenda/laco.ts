@@ -1,8 +1,8 @@
-import type { AtividadeDaAgenda } from "./tipos";
+import type { CalendarActivity } from "./tipos";
 
-export type SituacaoAnterior = "pending" | "confirmed" | null;
+export type PreviousStatus = "pending" | "confirmed" | null;
 
-export type Transicao =
+export type Transition =
   | "pending"
   | "confirmed"
   | "rescheduled"
@@ -10,10 +10,10 @@ export type Transicao =
   | "completed"
   | "no_show";
 
-export function atividadeDaTransicao(
-  from: SituacaoAnterior,
-  to: Transicao,
-): AtividadeDaAgenda | null {
+export function transitionActivity(
+  from: PreviousStatus,
+  to: Transition,
+): CalendarActivity | null {
   if (from === null) {
     return to === "pending" || to === "confirmed" ? "appointment_scheduled" : null;
   }
@@ -32,7 +32,7 @@ export function atividadeDaTransicao(
   }
 }
 
-export function gatilhoDaTransicao(from: SituacaoAnterior, to: Transicao): string | null {
+export function transitionTrigger(from: PreviousStatus, to: Transition): string | null {
   if (from === null) {
     return to === "pending" || to === "confirmed" ? "appointment.created" : null;
   }
@@ -53,12 +53,12 @@ export function gatilhoDaTransicao(from: SituacaoAnterior, to: Transicao): strin
   }
 }
 
-export function precisaEmpurrarAoGoogle(from: SituacaoAnterior, to: Transicao): boolean {
+export function needsGooglePush(from: PreviousStatus, to: Transition): boolean {
   if (from === null) return to === "pending" || to === "confirmed";
   return to === "rescheduled" || to === "cancelled";
 }
 
-export function autorParaTimeline(author: string): "user" | "ai" | "system" | "contact" {
+export function actorForTimeline(author: string): "user" | "ai" | "system" | "contact" {
   if (author === "user" || author === "ai" || author === "contact") return author;
   return "system";
 }

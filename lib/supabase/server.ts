@@ -3,8 +3,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { cookies } from "next/headers";
 import { env } from "@/lib/env";
-import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverFetch } from "@/lib/supabase/fetch-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 
 function optionsOfCookie(sameSite: "strict" | "lax") {
   return {
@@ -24,8 +24,8 @@ async function clienteDeServidor(sameSite: "strict" | "lax") {
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
       global: {
-        fetch: fetchDoServidor(
-          urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
+        fetch: serverFetch(
+          serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
           env.NEXT_PUBLIC_SUPABASE_URL,
         ),
       },
@@ -53,6 +53,6 @@ export async function createClient() {
   return clienteDeServidor("strict");
 }
 
-export async function createClientDeEntradaComGoogle() {
+export async function createGoogleSignInClient() {
   return clienteDeServidor("lax");
 }

@@ -2,15 +2,15 @@
 import type { StopCondition, ToolSet } from 'ai';
 import { z } from 'zod';
 
-import { anunciaVerificacaoDeAgenda } from '../guardrails/before-send';
+import { announcesCalendarCheck } from '../guardrails/before-send';
 import { detectHumanPromise } from '../guardrails/human-promise';
-import { detectarPromessaDeRetornoDoAssistente } from '../guardrails/retorno-do-assistente';
+import { detectAssistantCallbackPromise } from '../guardrails/retorno-do-assistente';
 
 
-export type ModoDaParada = 'off' | 'observe' | 'on';
+export type StopMode = 'off' | 'observe' | 'on';
 
 
-export const CAMPO_ENCERRA_TURNO = {
+export const END_TURN_FIELD = {
   encerra_turno: z
     .boolean()
     .optional()
@@ -32,19 +32,19 @@ function text(valueLocal: unknown): string {
 }
 
 
-export function envioAnunciaAcaoSeguinte(
+export function sendAnnouncesNextAction(
   body: string,
   handoffKeywords: readonly string[],
   done: { humanoAcionado: boolean; retornoGarantido: boolean },
 ): boolean {
   return (
-    anunciaVerificacaoDeAgenda(body) ||
+    announcesCalendarCheck(body) ||
     (!done.humanoAcionado && detectHumanPromise(body, handoffKeywords)) ||
-    (!done.retornoGarantido && detectarPromessaDeRetornoDoAssistente(body))
+    (!done.retornoGarantido && detectAssistantCallbackPromise(body))
   );
 }
 
-export function criarParadaAposEnvioFinal(options: {
+export function createStopAfterFinalSend(options: {
   handoffKeywords: readonly string[];
   casoAbertoNesteTurno: () => boolean;
   retornoAgendadoNesteTurno: () => boolean;
@@ -78,7 +78,7 @@ export function criarParadaAposEnvioFinal(options: {
         (r) =>
           r.toolName === 'send_message' &&
           field(r.output, 'ok') === true &&
-          envioAnunciaAcaoSeguinte(text(field(r.input, 'body')), options.handoffKeywords, {
+          sendAnnouncesNextAction(text(field(r.input, 'body')), options.handoffKeywords, {
             humanoAcionado: humanTriggered,
             retornoGarantido: returnGuaranteed,
           }),

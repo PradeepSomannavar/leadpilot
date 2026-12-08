@@ -1,6 +1,6 @@
 
 
-export interface RespostasDoExemplo {
+export interface ExampleAnswers {
   nome: string;
   telefone: string;
   email: string;
@@ -8,7 +8,7 @@ export interface RespostasDoExemplo {
   extras: Array<{ name: string; values: string[] }>;
 }
 
-const RESPONSES_OF_EXAMPLE: RespostasDoExemplo = {
+const RESPONSES_OF_EXAMPLE: ExampleAnswers = {
   nome: "Maria Aparecida Souza",
   telefone: "(11) 98888-7777",
   email: "maria.souza@exemplo.com.br",
@@ -19,7 +19,7 @@ const RESPONSES_OF_EXAMPLE: RespostasDoExemplo = {
 };
 
 
-export const PAYLOAD_DOCUMENTADO_DA_META = `{
+export const META_DOCUMENTED_PAYLOAD = `{
   "object": "page",
   "entry": [
     {
@@ -50,7 +50,7 @@ export const PAYLOAD_DOCUMENTADO_DA_META = `{
   ]
 }`;
 
-export interface OpcoesDaEntrega {
+export interface DeliveryOptions {
   leadgenId?: string;
 
   entradaEm?: number;
@@ -64,7 +64,7 @@ export interface OpcoesDaEntrega {
 }
 
 
-export function entregaDoLeadAds(options: OpcoesDaEntrega = {}): string {
+export function leadAdsDelivery(options: DeliveryOptions = {}): string {
   const responses = options.comRespostas === false ? [] : responsesDefault(options);
   const value: Record<string, unknown> = {
     ad_id: "52566549792345",
@@ -90,7 +90,7 @@ export function entregaDoLeadAds(options: OpcoesDaEntrega = {}): string {
   });
 }
 
-function responsesDefault(options: OpcoesDaEntrega): Array<{ name: string; values: string[] }> {
+function responsesDefault(options: DeliveryOptions): Array<{ name: string; values: string[] }> {
   return [
     { name: "full_name", values: [options.nome ?? RESPONSES_OF_EXAMPLE.nome] },
     { name: "phone_number", values: [options.telefone ?? RESPONSES_OF_EXAMPLE.telefone] },
@@ -100,7 +100,7 @@ function responsesDefault(options: OpcoesDaEntrega): Array<{ name: string; value
 }
 
 
-export const ESPERADO_DO_EXEMPLO = {
+export const EXPECTED_EXAMPLE = {
   leadgenId: "9988776655443322",
   formId: "1187654321098765",
   pageId: "102938475657483",

@@ -1,10 +1,10 @@
 "use client";
 import { useMemo } from "react";
 
-import { PaletaDeDestinos } from "@/components/shell/PaletaDeDestinos";
+import { DestinationPalette } from "@/components/shell/PaletaDeDestinos";
 import { useT } from "@/hooks/i18n/useT";
 import { ADMIN_GROUPS, destinosDoAdmin } from "@/lib/admin/navegacao";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 /** Paleta de navegação (⌘K) do PAINEL DO ADMINISTRADOR. */
 export function AdminCommandPalette({
@@ -15,13 +15,13 @@ export function AdminCommandPalette({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Entradas com `modulo` só aparecem com ele ligado. Padrão: nenhum. */
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
 }) {
   const t = useT();
   const destinos = useMemo(() => destinosDoAdmin(modulosLigados), [modulosLigados]);
 
   return (
-    <PaletaDeDestinos
+    <DestinationPalette
       open={open}
       onOpenChange={onOpenChange}
       destinos={destinos}

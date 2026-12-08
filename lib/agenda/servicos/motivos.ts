@@ -1,4 +1,4 @@
-export const MOTIVOS_DO_SERVICO: Readonly<Record<string, string>> = {
+export const SERVICE_REASONS: Readonly<Record<string, string>> = {
   service_not_found: "Service not found.",
   service_inactive: "This service isn't active for new bookings.",
   outside_schedule: "Outside this service's schedule.",

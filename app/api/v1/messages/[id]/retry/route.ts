@@ -10,10 +10,10 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { estadoDaJanela } from "@/lib/channels/janela";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { windowState } from "@/lib/channels/janela";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { messageRetry } from "@/lib/messaging/reenvio";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   const body = bodySchema.safeParse(await req.json().catch(() => ({})));
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (readError) return fail("internal_error", t("Error fetching message."), 500, { requestId });
   if (!readRow) return fail("not_found", t("Message not found."), 404, { requestId });
 
-  const kind = reenvioDaMensagem(readRow, {
+  const kind = messageRetry(readRow, {
     userId: authz.user.id,
     podeReenviarDeOutros: roleAtLeast(authz.org.role, "manager"),
   });
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", readRow.conversation_id).eq("organization_id", orgId).maybeSingle();
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
   const session = conversation.channel_sessions as { provider?: string | null } | null;
-  if (estadoDaJanela(session?.provider, conversation.last_inbound_at, new Date()).tipo === "fechada") {
+  if (windowState(session?.provider, conversation.last_inbound_at, new Date()).tipo === "fechada") {
     return fail("janela_fechada", t("The 24-hour window has closed. Send an approved template or wait for the customer to write."), 422, { requestId });
   }
 

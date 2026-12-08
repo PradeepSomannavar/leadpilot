@@ -5,7 +5,7 @@ import { usePermission } from "@/hooks/auth/AuthProvider";
 
 import { apiClient } from "@/lib/api/client";
 
-export function useAutomaticoAtivo() {
+export function useAutomationEnabled() {
   const canQuery = usePermission("ai.automatico.view");
   return useQuery({
     enabled: canQuery,

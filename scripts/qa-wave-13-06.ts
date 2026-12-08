@@ -6,10 +6,10 @@
 import { chromium, type APIRequestContext } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 // `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
-carregarEnvLocal();
+loadEnvLocal();
 
 const BASE_URL = "http://localhost:3001";
 const creds = JSON.parse(

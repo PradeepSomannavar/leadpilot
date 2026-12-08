@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { relativoEmBarraNormal } from "./helpers/caminho";
+import { relativeWithForwardSlashes } from "./helpers/caminho";
 
 const ROOT = process.cwd();
 const AREA_DO_TENANT = path.join(ROOT, "app/app");
@@ -73,7 +73,7 @@ function edgesOf(file: string): { proibidos: string[]; locais: string[] } {
   if (source !== null) {
     for (const especificador of importesOf(source)) {
       if (PROIBIDOS.test(especificador)) {
-        edges.proibidos.push(`${relativoEmBarraNormal(ROOT, file)} → ${especificador}`);
+        edges.proibidos.push(`${relativeWithForwardSlashes(ROOT, file)} → ${especificador}`);
         continue;
       }
       const local = resolveLocal(especificador, file);
@@ -103,7 +103,7 @@ describe("reachable screen does not eat fake data", () => {
   it("no tenant screen REACHES a fixture, not even through an indirect path", () => {
     const infratores: string[] = [];
     for (const file of files) {
-      const rel = relativoEmBarraNormal(ROOT, file);
+      const rel = relativeWithForwardSlashes(ROOT, file);
       if (ALLOWED[rel]) continue;
 
 

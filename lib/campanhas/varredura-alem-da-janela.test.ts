@@ -11,10 +11,10 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
 }));
 
 import {
-  CAMPANHAS_POR_PAGINA,
-  NUMEROS_POR_RODADA,
-  PAGINAS_POR_RODADA,
-  rodarUmaRodadaDeCampanha,
+  CAMPAIGNS_PER_PAGE,
+  NUMBERS_PER_ROUND,
+  PAGES_PER_ROUND,
+  runCampaignRound,
 } from "@/lib/campanhas/rodada";
 
 type Row = Record<string, unknown>;
@@ -234,7 +234,7 @@ describe("round scan beyond the first window (#4495)", () => {
     const { tabelas: tables, pendenteSeguinte: pendingNext } = scenarioOfIssue();
     const { admin } = fakeAdmin(tables);
 
-    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
+    const r = await runCampaignRound(admin, NOW);
 
 
     expect(r.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(30);
@@ -246,7 +246,7 @@ describe("round scan beyond the first window (#4495)", () => {
   });
 
   it("⭐ scan stops at the number limit: full first page, no additional read", async () => {
-    const howMany = CAMPANHAS_POR_PAGINA + 3;
+    const howMany = CAMPAIGNS_PER_PAGE + 3;
     const campaignsLocal = Array.from({ length: howMany }, (_, i) =>
       campaign(`c${String(i).padStart(2, "0")}`, new Date(Date.parse(TODAY_EARLY) + i * 1000).toISOString(), null, `canal-${i}`),
     );
@@ -260,17 +260,17 @@ describe("round scan beyond the first window (#4495)", () => {
     }));
     const { admin, consultas: queries } = fakeAdmin({ campaigns: campaignsLocal, campaign_recipients: recipients });
 
-    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
+    const r = await runCampaignRound(admin, NOW);
 
 
-    expect(r.pulados).toBe(NUMEROS_POR_RODADA);
-    expect(r.detalhe.match(/pulado:opt_out/g)).toHaveLength(NUMEROS_POR_RODADA);
+    expect(r.pulados).toBe(NUMBERS_PER_ROUND);
+    expect(r.detalhe.match(/pulado:opt_out/g)).toHaveLength(NUMBERS_PER_ROUND);
 
     expect(queries.campaigns).toBe(1);
   });
 
   it("⭐ page budget bounds tick cost and the round reports reaching the scan limit", async () => {
-    const howMany = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
+    const howMany = CAMPAIGNS_PER_PAGE * PAGES_PER_ROUND + 5;
     const campaignsLocal = Array.from({ length: howMany }, (_, i) =>
       campaign(`e${String(i).padStart(3, "0")}`, new Date(Date.parse(TODAY_EARLY) + i * 1000).toISOString(), 1),
     );
@@ -280,18 +280,18 @@ describe("round scan beyond the first window (#4495)", () => {
     ]);
     const { admin, consultas: queries } = fakeAdmin({ campaigns: campaignsLocal, campaign_recipients: recipients });
 
-    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
+    const r = await runCampaignRound(admin, NOW);
 
-    expect(queries.campaigns).toBe(PAGINAS_POR_RODADA);
-    expect(r.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
+    expect(queries.campaigns).toBe(PAGES_PER_ROUND);
+    expect(r.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(CAMPAIGNS_PER_PAGE * PAGES_PER_ROUND);
     expect(r.detalhe).toContain("varredura:orcamento");
   });
 });
 
 describe("scan resumes where it stopped on the next tick (#4495)", () => {
 
-  const TOTAL = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
-  const INDEX_OF_301 = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA;
+  const TOTAL = CAMPAIGNS_PER_PAGE * PAGES_PER_ROUND + 5;
+  const INDEX_OF_301 = CAMPAIGNS_PER_PAGE * PAGES_PER_ROUND;
 
   function scenarioLong() {
     const campaignsLocal = Array.from({ length: TOTAL }, (_, i) =>
@@ -331,18 +331,18 @@ describe("scan resumes where it stopped on the next tick (#4495)", () => {
     const { tabelas: tables } = scenarioLong();
     const { admin, consultas: queries } = fakeAdmin(tables);
 
-    const firstLocal = await rodarUmaRodadaDeCampanha(admin, NOW);
+    const firstLocal = await runCampaignRound(admin, NOW);
     expect(firstLocal.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(TOTAL - 5);
     expect(firstLocal.detalhe).toContain("varredura:orcamento");
 
-    expect(queries.campaigns).toBe(PAGINAS_POR_RODADA);
+    expect(queries.campaigns).toBe(PAGES_PER_ROUND);
 
     expect(tables.watchdog_cursors?.[0]).toMatchObject({
       consumer: "campanha:rodada",
       last_event_id: "e299",
     });
 
-    const secondLocal = await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000));
+    const secondLocal = await runCampaignRound(admin, new Date(NOW.getTime() + 60_000));
 
     expect(secondLocal.detalhe).toContain("e300:pulado:opt_out");
     expect(secondLocal.pulados).toBe(1);
@@ -355,7 +355,7 @@ describe("scan resumes where it stopped on the next tick (#4495)", () => {
       last_event_id: "00000000-0000-0000-0000-000000000000",
     });
 
-    const third = await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 120_000));
+    const third = await runCampaignRound(admin, new Date(NOW.getTime() + 120_000));
     expect(third.detalhe).toContain("e000:");
   });
 
@@ -363,17 +363,17 @@ describe("scan resumes where it stopped on the next tick (#4495)", () => {
     const { tabelas: tables } = scenarioLong();
     const { admin } = fakeAdmin(tables);
 
-    const firstLocal = evaluated((await rodarUmaRodadaDeCampanha(admin, NOW)).detalhe);
-    const secondLocal = evaluated((await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000))).detalhe);
+    const firstLocal = evaluated((await runCampaignRound(admin, NOW)).detalhe);
+    const secondLocal = evaluated((await runCampaignRound(admin, new Date(NOW.getTime() + 60_000))).detalhe);
 
-    expect(firstLocal.size).toBe(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
+    expect(firstLocal.size).toBe(CAMPAIGNS_PER_PAGE * PAGES_PER_ROUND);
     expect(secondLocal.size).toBeGreaterThan(0);
 
     expect([...secondLocal].filter((id) => firstLocal.has(id))).toEqual([]);
 
-    const third = evaluated((await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 120_000))).detalhe);
+    const third = evaluated((await runCampaignRound(admin, new Date(NOW.getTime() + 120_000))).detalhe);
     expect(third.has("000")).toBe(true);
-    expect(third.size).toBe(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
+    expect(third.size).toBe(CAMPAIGNS_PER_PAGE * PAGES_PER_ROUND);
   });
 
   it("⭐ no active campaigns: round ends with `nada_a_fazer` and resets the cursor", async () => {
@@ -381,10 +381,10 @@ describe("scan resumes where it stopped on the next tick (#4495)", () => {
     const { admin } = fakeAdmin(tables);
 
 
-    await rodarUmaRodadaDeCampanha(admin, NOW);
+    await runCampaignRound(admin, NOW);
     for (const c of campaigns) c.status = "paused";
 
-    const r = await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000));
+    const r = await runCampaignRound(admin, new Date(NOW.getTime() + 60_000));
     expect(r.detalhe).toBe("nada_a_fazer");
     expect(tables.watchdog_cursors?.[0]).toMatchObject({ last_event_id: "00000000-0000-0000-0000-000000000000" });
   });

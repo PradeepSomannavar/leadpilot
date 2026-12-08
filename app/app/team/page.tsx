@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { podeCriarPessoaComSenha } from "@/lib/auth/criar-pessoa-com-senha";
+import { canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,8 +11,8 @@ import { TeamMembersClient } from "./_components/TeamMembersClient";
 import { TeamInvitesClient } from "./_components/TeamInvitesClient";
 import { AttendantsClient } from "./_components/AttendantsClient";
 import { SectorsClient } from "./_components/SectorsClient";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -30,19 +30,19 @@ export default async function TeamPage({
   const user = await requireAuth();
   // Setores são módulo opcional da instalação (doc 213): desligado, a aba, o
   // endereço `?aba=setores` e a coluna da aba Atendimento somem juntos.
-  const setoresLigado = await moduloLigado(createAdminClient(), "setores");
+  const setoresLigado = await isModuleEnabled(createAdminClient(), "setores");
   const abas = setoresLigado ? { ...ABAS, setores: "sectors" } : ABAS;
   // Valor desconhecido cai na aba padrão em vez de deixar as duas fechadas —
   // link velho ou digitado errado não pode devolver uma tela sem conteúdo.
   const abaInicial = abas[aba ?? ""] ?? "members";
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
   // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   const isAdmin = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   const isManager = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   // A porta de "criar com senha" só aparece onde a rota aceitaria (doc 310 A).
-  const criaComSenha = isAdmin && (await podeCriarPessoaComSenha(user, createAdminClient()));
+  const criaComSenha = isAdmin && (await canCreateUserWithPassword(user, createAdminClient()));
 
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
@@ -106,7 +106,7 @@ export default async function TeamPage({
           {isManager ? (
             <AttendantsClient
               canManage={isManager}
-              organizationTimezone={fusoUtilizavel(activeOrg?.timezone)}
+              organizationTimezone={isUsableTimeZone(activeOrg?.timezone)}
               setoresLigado={setoresLigado}
             />
           ) : (

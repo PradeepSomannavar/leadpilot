@@ -1,7 +1,7 @@
 
 
 
-export type PapelDeIa =
+export type AiRole =
   | "atender"
   | "entender"
   | "proteger"
@@ -9,7 +9,7 @@ export type PapelDeIa =
   | "perceber"
   | "melhorar";
 
-export const PAPEIS: Record<PapelDeIa, { rotulo: string; explicacao: string }> = {
+export const ROLES: Record<AiRole, { rotulo: string; explicacao: string }> = {
   atender: {
     rotulo: "Serve the client",
     explicacao: "Write what the client reads and act in the pipeline during the conversation.",
@@ -37,7 +37,7 @@ export const PAPEIS: Record<PapelDeIa, { rotulo: string; explicacao: string }> =
 };
 
 
-export interface CapacidadeExigida {
+export interface RequiredCapability {
 
   tools?: boolean;
 
@@ -49,20 +49,20 @@ export interface CapacidadeExigida {
 }
 
 
-export type DestinoDeTelemetria =
+export type TelemetryDestination =
   | "llm_calls"
   | "ai_agent_runs"
   | "nenhum";
 
-export interface PontoDeIa {
+export interface AiPoint {
 
   id: string;
 
   rotulo: string;
 
   oQueFaz: string;
-  papel: PapelDeIa;
-  exige: CapacidadeExigida;
+  papel: AiRole;
+  exige: RequiredCapability;
 
   emissor: string;
 
@@ -75,7 +75,7 @@ export interface PontoDeIa {
     escada?: "transcricao";
     opcoes?: readonly { provider: string; modelId: string; rotulo: string }[];
   };
-  registraEm: DestinoDeTelemetria;
+  registraEm: TelemetryDestination;
 
   decisaoRapida?: {
     primitiva: "score" | "choice" | "noul";
@@ -85,10 +85,10 @@ export interface PontoDeIa {
 }
 
 
-export const PONTO_TRANSCRICAO_DE_AUDIO = "transcricao_de_audio";
-export const PONTO_VISAO_DE_IMAGEM = "visao_de_imagem";
+export const AUDIO_TRANSCRIPTION_POINT = "transcricao_de_audio";
+export const IMAGE_VISION_POINT = "visao_de_imagem";
 
-export const PONTOS_DE_IA: readonly PontoDeIa[] = [
+export const AI_POINTS: readonly AiPoint[] = [
   {
     id: "agent_preview",
     rotulo: "Test or review reply",
@@ -589,21 +589,21 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
 ] as const;
 
 
-export const PONTO_POR_ID: ReadonlyMap<string, PontoDeIa> = new Map(
-  PONTOS_DE_IA.map((p) => [p.id, p]),
+export const POINT_BY_ID: ReadonlyMap<string, AiPoint> = new Map(
+  AI_POINTS.map((p) => [p.id, p]),
 );
 
 
-export function pontosPorPapel(): Record<PapelDeIa, PontoDeIa[]> {
+export function pointsByRole(): Record<AiRole, AiPoint[]> {
   const empty = Object.fromEntries(
-    Object.keys(PAPEIS).map((k) => [k, [] as PontoDeIa[]]),
-  ) as Record<PapelDeIa, PontoDeIa[]>;
+    Object.keys(ROLES).map((k) => [k, [] as AiPoint[]]),
+  ) as Record<AiRole, AiPoint[]>;
 
-  for (const point of PONTOS_DE_IA) empty[point.papel].push(point);
+  for (const point of AI_POINTS) empty[point.papel].push(point);
   return empty;
 }
 
 
-export function pontosConfiguraveis(): PontoDeIa[] {
-  return PONTOS_DE_IA.filter((p) => p.fixo === undefined);
+export function configurablePoints(): AiPoint[] {
+  return AI_POINTS.filter((p) => p.fixo === undefined);
 }

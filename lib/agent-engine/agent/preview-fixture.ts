@@ -4,11 +4,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createFakeRegistry } from '../edge/llm/providers';
-import { MARCA_DA_CONSULTA_INTERNA } from './conversa-do-caso/contexto';
-import { INSTRUCAO_DO_PEDIDO_HUMANO } from './proposta-sob-pedido';
+import { INTERNAL_CONSULTATION_MARKER } from './conversa-do-caso/contexto';
+import { HUMAN_REQUEST_INSTRUCTION } from './proposta-sob-pedido';
 
 
-export const CENARIO_DE_SILENCIO_ASSISTIDO = '[cenario-ui-silencio-3281]';
+export const ASSISTED_SILENCE_SCENARIO = '[cenario-ui-silencio-3281]';
 export function previewFixtureRegistry() {
   return createFakeRegistry(async (options) => {
     const text = JSON.stringify(options.prompt);
@@ -18,10 +18,10 @@ export function previewFixtureRegistry() {
       | { type: 'text'; text: string }
       | { type: 'tool-call'; toolCallId: string; toolName: string; input: string }
     > = [];
-    if (options.tools?.length && text.includes(CENARIO_DE_SILENCIO_ASSISTIDO)) {
+    if (options.tools?.length && text.includes(ASSISTED_SILENCE_SCENARIO)) {
 
 
-      const request = JSON.stringify(INSTRUCAO_DO_PEDIDO_HUMANO).slice(1, -1);
+      const request = JSON.stringify(HUMAN_REQUEST_INSTRUCTION).slice(1, -1);
       if (text.includes(request)) {
         content.push({
           type: 'tool-call',
@@ -34,7 +34,7 @@ export function previewFixtureRegistry() {
       }
     } else if (!options.tools?.length) {
 
-      const value = text.includes(MARCA_DA_CONSULTA_INTERNA)
+      const value = text.includes(INTERNAL_CONSULTATION_MARKER)
         ? "From what's recorded, the customer asked for a discount above the policy. The AI got stuck because the policy allows up to 10%."
         : text.includes('Turno interno de memória')
         ? {

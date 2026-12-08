@@ -4,13 +4,13 @@ import { join } from "node:path";
 import pg from "pg";
 
 import {
-  conferirColunas,
-  conferirSomenteLeitura,
-  formatarRelatorio,
-  formatarTsv,
-  lerConsultaDeArquivo,
-  lerLinhas,
-  resumir,
+  checkColumns,
+  checkReadOnly,
+  formatReport,
+  formatTsv,
+  readQueryFromFile,
+  readRows,
+  summarize,
 } from "./demandas-derivadas-de-arquivada.leitura";
 
 const QUERY_DEFAULT = join("supabase", "diagnostico", "demandas-derivadas-de-arquivada.sql");
@@ -41,9 +41,9 @@ if (!existsSync(path)) {
   );
 }
 
-const queryLocal = lerConsultaDeArquivo(path);
+const queryLocal = readQueryFromFile(path);
 
-conferirSomenteLeitura(queryLocal.sql);
+checkReadOnly(queryLocal.sql);
 
 const customer = new pg.Client({ connectionString: url });
 
@@ -54,10 +54,10 @@ async function measure(): Promise<void> {
     await customer.query("begin transaction read only");
     await customer.query("set local statement_timeout = '120s'");
     const result = await customer.query(queryLocal.sql);
-    conferirColunas(result.fields.map((field) => field.name));
-    const summary = resumir(lerLinhas(result.rows as ReadonlyArray<Record<string, unknown>>));
-    console.log(formatarTsv(summary));
-    console.error(formatarRelatorio(summary, queryLocal));
+    checkColumns(result.fields.map((field) => field.name));
+    const summary = summarize(readRows(result.rows as ReadonlyArray<Record<string, unknown>>));
+    console.log(formatTsv(summary));
+    console.error(formatReport(summary, queryLocal));
     if (summary.porOrganizacao.length === 1) {
       console.error(
         "\naviso: uma única organização no resultado — se você conectou com papel sujeito a RLS,\n" +

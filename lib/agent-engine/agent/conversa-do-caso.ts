@@ -5,14 +5,14 @@ import type { ModelMessage } from "ai";
 import type { CaseChatAuthorKind } from "@/lib/ai/conversa-do-caso/vocabulario";
 
 import { runModelCall, type LlmEdgeConfig, type RunModelCallDeps } from "../edge/llm/run-model-call";
-import type { PersonaDaConversa } from "./conversa-do-caso/persona";
+import type { ConversationPersona } from "./conversa-do-caso/persona";
 
-export interface TurnoAnterior {
+export interface PreviousTurn {
   author_kind: CaseChatAuthorKind;
   body: string;
 }
 
-export interface ConversaDoCasoInput {
+export interface CaseConversationInput {
   tenantId: string;
 
   contactId: string;
@@ -20,12 +20,12 @@ export interface ConversaDoCasoInput {
   system: string;
   /** O bloco cercado de `montarBlocoDeDados`. */
   blocoDeDados: string;
-  historico: TurnoAnterior[];
+  historico: PreviousTurn[];
   pergunta: string;
-  persona: PersonaDaConversa;
+  persona: ConversationPersona;
 }
 
-export interface RespostaDaConversa {
+export interface ConversationReply {
   texto: string;
 
   callId: string | null;
@@ -34,9 +34,9 @@ export interface RespostaDaConversa {
 }
 
 
-export function montarMensagens(input: {
+export function buildMessages(input: {
   blocoDeDados: string;
-  historico: TurnoAnterior[];
+  historico: PreviousTurn[];
   pergunta: string;
 }): ModelMessage[] {
   return [
@@ -51,12 +51,12 @@ export function montarMensagens(input: {
   ];
 }
 
-export async function responderSobreOCaso(
+export async function replyAboutCase(
   db: pg.Pool,
   llmCfg: LlmEdgeConfig,
-  input: ConversaDoCasoInput,
+  input: CaseConversationInput,
   deps: RunModelCallDeps = {},
-): Promise<RespostaDaConversa> {
+): Promise<ConversationReply> {
 
 
   const agent = input.persona.fonte === "agente_do_caso" ? input.persona.agente : null;
@@ -73,7 +73,7 @@ export async function responderSobreOCaso(
       agentId: agent === null ? null : agent.agentId,
       purpose: "case_chat",
       system: input.system,
-      messages: montarMensagens(input),
+      messages: buildMessages(input),
       model: agent === null ? undefined : agent.model,
 
 

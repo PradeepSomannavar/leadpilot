@@ -7,7 +7,7 @@ import { seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
 import { loadAgentVersionConfig } from "@/lib/agent-engine/agent/agent-config";
 import { generateReplyDraft } from "@/lib/agent-engine/agent/reply-drafts";
-import { MARCADOR_IMAGEM_NAO_VISTA } from "@/lib/agent-engine/edge/crm/get-lead-context";
+import { UNSEEN_IMAGE_MARKER } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadEnv } from "@/lib/agent-engine/env";
@@ -117,11 +117,11 @@ const inPrompt = (s: string) => JSON.stringify(s).slice(1, -1);
 it("option off: preview gets the warning, not the photo description", async () => {
   const prompt = await preview(false);
   expect(prompt, "a prévia viu a foto que o turno real não veria").not.toContain("Loja Sentinela");
-  expect(prompt).toContain(inPrompt(MARCADOR_IMAGEM_NAO_VISTA));
+  expect(prompt).toContain(inPrompt(UNSEEN_IMAGE_MARKER));
 });
 
 it("CONTROL: option on — description enters, as before", async () => {
   const prompt = await preview(true);
   expect(prompt).toContain("Loja Sentinela");
-  expect(prompt).not.toContain(inPrompt(MARCADOR_IMAGEM_NAO_VISTA));
+  expect(prompt).not.toContain(inPrompt(UNSEEN_IMAGE_MARKER));
 });

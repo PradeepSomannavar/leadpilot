@@ -1,8 +1,8 @@
-import { tipoDeFalha } from "@/lib/api/retentativa";
+import { failureKind } from "@/lib/api/retentativa";
 
 
-export function textoDaFalhaDaLista(err: unknown, t: (text: string) => string): string {
-  switch (tipoDeFalha(err)) {
+export function listFailureText(err: unknown, t: (text: string) => string): string {
+  switch (failureKind(err)) {
     case "tempo_esgotado":
       return t("The conversations query timed out.");
     case "sem_conexao":

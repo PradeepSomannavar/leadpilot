@@ -2,14 +2,14 @@
 
 
 
-export const ESPERAS_DA_VEZ = ["low", "medium", "high", "auto"] as const;
-export type EsperaDaVez = (typeof ESPERAS_DA_VEZ)[number];
+export const TURN_WAITS = ["low", "medium", "high", "auto"] as const;
+export type TurnWait = (typeof TURN_WAITS)[number];
 
-export const ESPERA_DA_VEZ_PADRAO: EsperaDaVez = "low";
+export const DEFAULT_TURN_WAIT: TurnWait = "low";
 
-export function esperaDaVez(value: string | undefined): EsperaDaVez {
+export function turnWait(value: string | undefined): TurnWait {
   const normalizado = value?.trim().toLowerCase() ?? "";
-  return (ESPERAS_DA_VEZ as readonly string[]).includes(normalizado)
-    ? (normalizado as EsperaDaVez)
-    : ESPERA_DA_VEZ_PADRAO;
+  return (TURN_WAITS as readonly string[]).includes(normalizado)
+    ? (normalizado as TurnWait)
+    : DEFAULT_TURN_WAIT;
 }

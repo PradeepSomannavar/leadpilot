@@ -7,10 +7,10 @@ const completeTurnForEnrollment = vi.fn(async (..._a: unknown[]) => {});
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: (...a: unknown[]) => sendMessageHandler(...a) }));
 vi.mock("@/lib/automation/start-conversation", () => ({
   ensureConversation: async () => "conv-1",
-  sessaoProntaParaEnvio: async () => "sess-1",
+  isSessionReadyToSend: async () => "sess-1",
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decide(...a),
+  decideConversationEligibilityViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/followup/turn-bridge", () => ({
   completeTurnForEnrollment: (...a: unknown[]) => completeTurnForEnrollment(...a),
@@ -18,10 +18,10 @@ vi.mock("@/lib/followup/turn-bridge", () => ({
 vi.mock("@/lib/followup/engine", () => ({ createSupabaseAdminClient: () => ({}) }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { enviarTextoFixoPendente } from "./enviar-texto-fixo";
+import { sendPendingFixedText } from "./enviar-texto-fixo";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
-import { CHANNEL_CAPABILITIES, PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
+import { CHANNEL_CAPABILITIES, MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 
 const boundary = { organization_id: "org-1", contact_id: "contact-1", conversation_id: "conv-1", service_revision: 1, demanda_id: null, demanda_revision: null };
 const JOB = {
@@ -193,7 +193,7 @@ beforeEach(() => {
 describe("enviarTextoFixoPendente — eligibility gate", () => {
   it("ineligible conversations do NOT send; job becomes done", async () => {
     decide.mockResolvedValue({ permite: false, motivo: "sem_autorizacao", bloqueioPorAllowlist: true });
-    const sent = await enviarTextoFixoPendente(admin());
+    const sent = await sendPendingFixedText(admin());
     expect(sent).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(statusUpdates).toContain("done");
@@ -201,14 +201,14 @@ describe("enviarTextoFixoPendente — eligibility gate", () => {
 
   it("eligible conversations send normally", async () => {
     decide.mockResolvedValue({ permite: true, motivo: "autorizado", bloqueioPorAllowlist: false });
-    const sentLocal = await enviarTextoFixoPendente(admin());
+    const sentLocal = await sendPendingFixedText(admin());
     expect(sentLocal).toBe(1);
     expect(sendMessageHandler).toHaveBeenCalledOnce();
   });
 
   it("eligibility read failures prevent sending and return job to pending", async () => {
     decide.mockRejectedValue(new Error("db down"));
-    const sentLocal2 = await enviarTextoFixoPendente(admin());
+    const sentLocal2 = await sendPendingFixedText(admin());
     expect(sentLocal2).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(statusUpdates).toContain("pending");
@@ -217,14 +217,14 @@ describe("enviarTextoFixoPendente — eligibility gate", () => {
 
 it.each(["queued","failed"])("%s neither counts sends nor advances flow",async status=>{
  decide.mockResolvedValue({permite:true});sendMessageHandler.mockResolvedValueOnce({id:"msg-1",status});
- expect(await enviarTextoFixoPendente(admin())).toBe(0);
+ expect(await sendPendingFixedText(admin())).toBe(0);
  expect(completeTurnForEnrollment).not.toHaveBeenCalled();expect(statusUpdates).toContain("pending");
 });
 
 it("organization suspended after gate: settles done without resend or advancement", async () => {
   decide.mockResolvedValue({ permite: true, motivo: "gate_aberto", bloqueioPorAllowlist: false });
-  sendMessageHandler.mockRejectedValueOnce(new OrgNaoOperanteError("org-1"));
-  expect(await enviarTextoFixoPendente(admin())).toBe(0);
+  sendMessageHandler.mockRejectedValueOnce(new InactiveOrgError("org-1"));
+  expect(await sendPendingFixedText(admin())).toBe(0);
   expect(completeTurnForEnrollment).not.toHaveBeenCalled();
   expect(statusUpdates).toContain("done");
   expect(statusUpdates).not.toContain("pending");
@@ -236,7 +236,7 @@ it("organization suspended after gate: settles done without resend or advancemen
 it("nonsuspension failures never record turn_discarded", async () => {
   decide.mockResolvedValue({ permite: true });
   sendMessageHandler.mockRejectedValueOnce(new Error("canal fora"));
-  await enviarTextoFixoPendente(admin());
+  await sendPendingFixedText(admin());
   expect(statusUpdates.some((s) => s.startsWith("descartado"))).toBe(false);
 });
 
@@ -244,7 +244,7 @@ it("expiry filtering covers the entire current millisecond with microsecond run_
   vi.useFakeTimers({ now: new Date("2026-09-26T10:04:46.558Z"), toFake: ["Date"] });
   try {
     decide.mockResolvedValue({ permite: true });
-    await enviarTextoFixoPendente(admin());
+    await sendPendingFixedText(admin());
   } finally {
     vi.useRealTimers();
   }
@@ -259,7 +259,7 @@ it.each([true, false])("stale boundaries query canonical revocation: %s", async 
   sendMessageHandler.mockRejectedValueOnce(new StaleServiceBoundaryError());
   const db = admin(revokedLocal);
   const rpc = vi.spyOn(db as {rpc: (name: string, args: Record<string, unknown>) => Promise<unknown>}, "rpc");
-  expect(await enviarTextoFixoPendente(db)).toBe(0);
+  expect(await sendPendingFixedText(db)).toBe(0);
   expect(rpc).toHaveBeenCalledWith("fn_autonomous_turn_revoked", { p_org: "org-1", p_job: "job-1" });
   expect(statusUpdates.some(s => s.startsWith("descartado"))).toBe(revokedLocal);
   expect(statusUpdates.at(-1)).toBe("done");
@@ -268,7 +268,7 @@ it.each([true, false])("stale boundaries query canonical revocation: %s", async 
 it("revocation-query failures invent neither facts nor settlement", async () => {
   decide.mockResolvedValue({ permite: true });
   sendMessageHandler.mockRejectedValueOnce(new StaleServiceBoundaryError());
-  await expect(enviarTextoFixoPendente(admin(false, new Error("rpc indisponível")))).rejects.toThrow("rpc indisponível");
+  await expect(sendPendingFixedText(admin(false, new Error("rpc indisponível")))).rejects.toThrow("rpc indisponível");
   expect(statusUpdates).toEqual(["running"]);
 });
 
@@ -297,7 +297,7 @@ describe("enviarTextoFixoPendente — dispatch window (#2658)", () => {
     decide.mockResolvedValue({ permite: true, motivo: "autorizado" });
 
 
-    const sentLocal3 = await withClockIn("2026-10-08T04:00:00Z", () => enviarTextoFixoPendente(admin()));
+    const sentLocal3 = await withClockIn("2026-10-08T04:00:00Z", () => sendPendingFixedText(admin()));
 
     expect(sentLocal3).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
@@ -328,7 +328,7 @@ describe("enviarTextoFixoPendente — dispatch window (#2658)", () => {
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: false, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [{ assigned_to_user_id: "user-1", bot_silenced_until: "infinity", status: "open" }];
 
-    const sentLocal4 = await withClockIn("2026-10-08T04:00:00Z", () => enviarTextoFixoPendente(admin()));
+    const sentLocal4 = await withClockIn("2026-10-08T04:00:00Z", () => sendPendingFixedText(admin()));
 
     expect(sentLocal4).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
@@ -342,7 +342,7 @@ describe("enviarTextoFixoPendente — dispatch window (#2658)", () => {
   it("open channel on SATURDAY with weekday-only range defers to Monday", async () => {
     configureWindowReal();
     decide.mockResolvedValue({ permite: true, motivo: "autorizado" });
-    const sentLocal5 = await withClockIn("2026-10-10T13:00:00Z", () => enviarTextoFixoPendente(admin()));
+    const sentLocal5 = await withClockIn("2026-10-10T13:00:00Z", () => sendPendingFixedText(admin()));
 
     expect(sentLocal5).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
@@ -358,7 +358,7 @@ describe("enviarTextoFixoPendente — dispatch window (#2658)", () => {
     configureWindowReal();
     decide.mockResolvedValue({ permite: true, motivo: "autorizado" });
 
-    const sentLocal6 = await withClockIn("2026-10-08T13:00:00Z", () => enviarTextoFixoPendente(admin()));
+    const sentLocal6 = await withClockIn("2026-10-08T13:00:00Z", () => sendPendingFixedText(admin()));
 
     expect(sentLocal6).toBe(1);
     expect(sendMessageHandler).toHaveBeenCalledOnce();
@@ -372,7 +372,7 @@ describe("enviarTextoFixoPendente — dispatch window (#2658)", () => {
     decide.mockResolvedValue({ permite: true, motivo: "autorizado" });
 
 
-    const sentLocal7 = await withClockIn("2026-10-10T13:00:00Z", () => enviarTextoFixoPendente(admin()));
+    const sentLocal7 = await withClockIn("2026-10-10T13:00:00Z", () => sendPendingFixedText(admin()));
 
     expect(sentLocal7).toBe(1);
     expect(sendMessageHandler).toHaveBeenCalledOnce();
@@ -385,7 +385,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
     CONFIG.ritmo.ultimoEnvioIso = "2026-10-15T15:00:00.000Z";
 
     const sentLocal8 = await withClockIn("2026-10-15T15:00:00.200Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal8).toBe(0);
@@ -408,7 +408,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
     CONFIG.opcaoComDono.conversas = [{ assigned_to_user_id: "user-1", bot_silenced_until: "infinity", status: "open" }];
     CONFIG.ritmo.ultimoEnvioIso = "2026-10-15T15:00:00.000Z";
 
-    const sentLocal9 = await withClockIn("2026-10-15T15:00:00.200Z", () => enviarTextoFixoPendente(admin()));
+    const sentLocal9 = await withClockIn("2026-10-15T15:00:00.200Z", () => sendPendingFixedText(admin()));
 
     expect(sentLocal9).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
@@ -422,7 +422,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
     CONFIG.ritmo.doDia = 20;
 
     const sentLocal10 = await withClockIn("2026-10-15T15:00:00Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal10).toBe(0);
@@ -440,7 +440,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
     CONFIG.ritmo.doDia = 3;
 
     const sentLocal11 = await withClockIn("2026-10-15T15:00:00Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal11).toBe(1);
@@ -455,7 +455,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
     CONFIG.sessao = null;
 
     const sentLocal12 = await withClockIn("2026-10-15T15:00:00Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal12).toBe(1);
@@ -466,7 +466,7 @@ describe("enviarTextoFixoPendente — channel pacing", () => {
 describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
   const TIME = 3_600_000;
 
-  const CHANNEL_WITH_WINDOW = PROVIDERS_DE_MENSAGEM.find((p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow)!;
+  const CHANNEL_WITH_WINDOW = MESSAGE_PROVIDERS.find((p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow)!;
   const withMedia = (url: string) => {
     (JOB.payload as Record<string, unknown>).fixed_media_url = url;
   };
@@ -477,7 +477,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     CONFIG.ritmo.ultimoEnvioIso = "2026-10-15T15:00:00.000Z";
 
     const sentLocal13 = await withClockIn("2026-10-15T15:00:00.200Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal13).toBe(0);
@@ -496,7 +496,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     CONFIG.ritmo.doDia = 20;
 
     const sentLocal14 = await withClockIn("2026-10-15T15:00:00Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal14).toBe(0);
@@ -515,7 +515,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     CONFIG.ritmo.doDia = 3;
 
     const sentLocal15 = await withClockIn("2026-10-15T15:00:00Z", () =>
-      enviarTextoFixoPendente(admin()),
+      sendPendingFixedText(admin()),
     );
 
     expect(sentLocal15).toBe(1);
@@ -528,7 +528,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     decide.mockResolvedValue({ permite: true });
     withMedia("https://cdn.exemplo.com/oferta.png");
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(await sendPendingFixedText(admin())).toBe(1);
     expect(sendMessageHandler).toHaveBeenCalledOnce();
     expect(sendMessageHandler.mock.calls[0]![2]).toMatchObject({
       conversation_id: "conv-1",
@@ -543,7 +543,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     decide.mockResolvedValue({ permite: true });
     withMedia("https://cdn.exemplo.com/arquivo-sem-tipo");
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     const settle = settleCalls.at(-1)!;
     expect(settle.p_done).toBe(true);
@@ -557,7 +557,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     CONFIG.ultimoInbound = new Date(Date.now() - 30 * TIME).toISOString();
     withMedia("https://cdn.exemplo.com/oferta.png");
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     const settle = settleCalls.at(-1)!;
     expect(settle.p_done).toBe(true);
@@ -571,7 +571,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     CONFIG.ultimoInbound = new Date(Date.now() - 2 * TIME).toISOString();
     withMedia("https://cdn.exemplo.com/oferta.png");
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(await sendPendingFixedText(admin())).toBe(1);
     expect(sendMessageHandler.mock.calls[0]![2]).toMatchObject({ type: "image" });
   });
 
@@ -580,7 +580,7 @@ describe("enviarTextoFixoPendente — captioned media (#2734)", () => {
     CONFIG.provider = CHANNEL_WITH_WINDOW;
     CONFIG.ultimoInbound = new Date(Date.now() - 30 * TIME).toISOString();
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(await sendPendingFixedText(admin())).toBe(1);
     expect(sendMessageHandler.mock.calls[0]![2]).toMatchObject({ type: "text", body: "Oi, tudo bem?" });
   });
 });
@@ -595,7 +595,7 @@ describe("enviarTextoFixoPendente — commercial restriction", () => {
 
   it("enabled layer blocks prices; step skipped, job done", async () => {
     CONFIG.camadaComercial = true;
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(completeTurnForEnrollment).toHaveBeenCalledWith(
       expect.anything(), "org-1", "enr-1", "node-1",
@@ -607,20 +607,20 @@ describe("enviarTextoFixoPendente — commercial restriction", () => {
 
   it("disabled layer sends normally", async () => {
     CONFIG.camadaComercial = false;
-    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(await sendPendingFixedText(admin())).toBe(1);
     expect(sendMessageHandler).toHaveBeenCalledOnce();
   });
 
   it("layer read failures block sending, fail-closed", async () => {
     CONFIG.camadaComercial = "falha";
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
   it("nonprice bodies send even with layer enabled", async () => {
     CONFIG.camadaComercial = true;
     JOB.payload.fixed_body = "Oi, tudo bem?";
-    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(await sendPendingFixedText(admin())).toBe(1);
   });
 });
 
@@ -634,7 +634,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: false, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    const sentLocal16 = await enviarTextoFixoPendente(admin());
+    const sentLocal16 = await sendPendingFixedText(admin());
 
     expect(sentLocal16).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
@@ -648,7 +648,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: false, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    const sentLocal17 = await enviarTextoFixoPendente(admin());
+    const sentLocal17 = await sendPendingFixedText(admin());
 
     expect(sentLocal17).toBe(1);
     expect(sendMessageHandler).toHaveBeenCalledOnce();
@@ -664,7 +664,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: false, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwnerExpired];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(await sendPendingFixedText(admin())).toBe(1);
   });
 
   it("override never bypasses contact force_human", async () => {
@@ -673,7 +673,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: true, ai_opt_out: false, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
@@ -683,7 +683,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: true, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
@@ -693,7 +693,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: false, is_blocked: true, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
@@ -709,7 +709,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
@@ -722,7 +722,7 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
       { assigned_to_user_id: null, bot_silenced_until: new Date(Date.now() + 5 * 60_000).toISOString(), status: "open" },
     ];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
@@ -732,6 +732,6 @@ describe("enviarTextoFixoPendente — assigned-conversation override (#3974)", (
     CONFIG.opcaoComDono.contato = { force_human: false, ai_opt_out: false, is_blocked: false, tags: [] };
     CONFIG.opcaoComDono.conversas = [conversationWithOwner];
 
-    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(await sendPendingFixedText(admin())).toBe(0);
   });
 });

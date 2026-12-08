@@ -231,7 +231,7 @@ describe("the scan does not close what the provider opened", () => {
   it("number suspended by the provider is NOT considered resolved by the scan", async () => {
 
 
-    const { sincronizarSaudeDaConexao: syncHealthOfConnection, PREFIXO_EMPURRAO: PREFIX_PUSH } = await import("@/lib/channels/health");
+    const { synchronizeConnectionHealth: syncHealthOfConnection, PUSH_PREFIX: PREFIX_PUSH } = await import("@/lib/channels/health");
     const db = databaseWith(`${PREFIX_PUSH}FAILED`);
     const r = await syncHealthOfConnection(db, SESSION, OF_PE, "Comercial", "varredura");
     expect(r).toBe("sem_mudanca");
@@ -241,7 +241,7 @@ describe("the scan does not close what the provider opened", () => {
   it("but the provider saying he came back CLOSES", async () => {
 
 
-    const { sincronizarSaudeDaConexao: syncHealthOfConnection, PREFIXO_EMPURRAO: PREFIX_PUSH } = await import("@/lib/channels/health");
+    const { synchronizeConnectionHealth: syncHealthOfConnection, PUSH_PREFIX: PREFIX_PUSH } = await import("@/lib/channels/health");
     const db = databaseWith(`${PREFIX_PUSH}FAILED`);
     const r = await syncHealthOfConnection(db, SESSION, OF_PE, "Comercial", "empurrao");
     expect(r).toBe("resolvido");
@@ -250,14 +250,14 @@ describe("the scan does not close what the provider opened", () => {
 
   it("and the scan continues to close what it itself opened", async () => {
 
-    const { sincronizarSaudeDaConexao: syncHealthOfConnection } = await import("@/lib/channels/health");
+    const { synchronizeConnectionHealth: syncHealthOfConnection } = await import("@/lib/channels/health");
     const db = databaseWith("STOPPED");
     const r = await syncHealthOfConnection(db, SESSION, OF_PE, "Sales", "varredura");
     expect(r).toBe("resolvido");
   });
 
   it("the provider episode is MARKED — this is what allows you to distinguish later", async () => {
-    const { sincronizarSaudeDaConexao: syncHealthOfConnection, PREFIXO_EMPURRAO: PREFIX_PUSH } = await import("@/lib/channels/health");
+    const { synchronizeConnectionHealth: syncHealthOfConnection, PUSH_PREFIX: PREFIX_PUSH } = await import("@/lib/channels/health");
     const db = databaseWith(null);
     await syncHealthOfConnection(
       db,

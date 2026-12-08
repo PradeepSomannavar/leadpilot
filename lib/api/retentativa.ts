@@ -1,13 +1,13 @@
 import { ApiError } from "@/lib/api/types";
 
 
-export const STATUS_QUE_VALE_REPETIR: ReadonlySet<number> = new Set([429, 502, 503, 504]);
+export const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
 
 
-export const STATUS_QUE_NAO_PROCESSOU: ReadonlySet<number> = new Set([429, 503]);
+export const UNPROCESSED_STATUSES: ReadonlySet<number> = new Set([429, 503]);
 
 
-export type TipoDeFalha =
+export type FailureKind =
   | "tempo_esgotado"
   | "sem_conexao"
   | "servidor"
@@ -16,22 +16,22 @@ export type TipoDeFalha =
   | "pedido_recusado"
   | "desconhecida";
 
-export function statusValeRepetir(status: number): boolean {
-  return STATUS_QUE_VALE_REPETIR.has(status);
+export function isRetryableStatus(status: number): boolean {
+  return RETRYABLE_STATUSES.has(status);
 }
 
 
-export function statusValeRepetirEscrita(status: number): boolean {
-  return STATUS_QUE_NAO_PROCESSOU.has(status);
+export function isWriteRetryableStatus(status: number): boolean {
+  return UNPROCESSED_STATUSES.has(status);
 }
 
 
-export function ehErroDeContrato(err: unknown): boolean {
+export function isContractError(err: unknown): boolean {
   return (
     err instanceof ApiError &&
     err.status >= 400 &&
     err.status < 500 &&
-    !statusValeRepetir(err.status)
+    !isRetryableStatus(err.status)
   );
 }
 
@@ -42,17 +42,17 @@ function errorName(err: unknown): string | null {
 }
 
 
-export function ehFalhaTransitoria(err: unknown): boolean {
-  if (err instanceof ApiError) return statusValeRepetir(err.status);
+export function isTransientFailure(err: unknown): boolean {
+  if (err instanceof ApiError) return isRetryableStatus(err.status);
   const name = errorName(err);
   return name === "TimeoutError" || name === "TypeError";
 }
 
-export function tipoDeFalha(err: unknown): TipoDeFalha {
+export function failureKind(err: unknown): FailureKind {
   if (err instanceof ApiError) {
     if (err.status === 401) return "sessao";
     if (err.status === 403) return "permissao";
-    if (statusValeRepetir(err.status) || err.status >= 500) return "servidor";
+    if (isRetryableStatus(err.status) || err.status >= 500) return "servidor";
     if (err.status >= 400) return "pedido_recusado";
     return "desconhecida";
   }

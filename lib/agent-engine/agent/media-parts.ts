@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { LeadContextMessage } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
-import { visaoEmVigor } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
 
 
 
@@ -38,7 +38,7 @@ export async function buildNativeMediaParts(args: BuildNativeMediaPartsArgs): Pr
   const caps = {
     image:
       args.verImagens !== false &&
-      (await visaoEmVigor({ provider: args.provider, modelId: args.model, catalogo: catalog })).enxerga,
+      (await effectiveVision({ provider: args.provider, modelId: args.model, catalogo: catalog })).enxerga,
     pdf: modelCapabilities(args.provider, args.model).pdf,
   };
   if (!caps.image && !caps.pdf) return [];

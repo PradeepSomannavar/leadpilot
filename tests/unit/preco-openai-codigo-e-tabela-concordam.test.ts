@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { precoDoModelo } from "@/lib/agent-engine/edge/llm/pricing";
+import { modelPrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 interface PriceTable {
   prompt: number;
@@ -65,7 +65,7 @@ describe("the price that the code charges is the price that the table adds", () 
 
   it("gpt-5.6-sol: the targeted case of #1490, with the notes declaring source and date", () => {
 
-    const code = precoDoModelo("gpt-5.6-sol");
+    const code = modelPrice("gpt-5.6-sol");
     expect(code, "o pricing.ts precisa conhecer o modelo").toBeDefined();
     expect(Math.round(code!.input * 100)).toBe(400);
     expect(Math.round(code!.output * 100)).toBe(2000);

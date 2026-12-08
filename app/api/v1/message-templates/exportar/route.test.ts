@@ -12,7 +12,7 @@ vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
 import { GET } from "@/app/api/v1/message-templates/exportar/route";
-import { TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
+import { BLUEPRINT_ITEM_CAP } from "@/lib/templates/blueprint";
 
 const ORG = "c7d40000-0000-4000-8000-000000000001";
 const USER = "c7d40000-0000-4000-8000-000000000002";
@@ -192,7 +192,7 @@ describe("GET /message-templates/exportar", () => {
   });
 
   it("above the import ceiling it refuses with 409 stating the limit, and generates no file", async () => {
-    const rows: Row[] = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+    const rows: Row[] = Array.from({ length: BLUEPRINT_ITEM_CAP + 1 }, (_, i) => ({
       title: `R${i}`,
       body: "x",
       shortcut: null,
@@ -206,15 +206,15 @@ describe("GET /message-templates/exportar", () => {
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toContain(String(TETO_DE_ITENS_DO_BLUEPRINT));
+    expect(body.error.message).toContain(String(BLUEPRINT_ITEM_CAP));
     expect(res.headers.get("Content-Disposition")).toBeNull();
     expect(h.audit).not.toHaveBeenCalled();
     // The read stops at ceiling + 1: enough to know it overflowed.
-    expect(c.limite()).toBe(TETO_DE_ITENS_DO_BLUEPRINT + 1);
+    expect(c.limite()).toBe(BLUEPRINT_ITEM_CAP + 1);
   });
 
   it("exactly at the ceiling it exports: the limit is inclusive, as in the import", async () => {
-    const rows: Row[] = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT }, (_, i) => ({
+    const rows: Row[] = Array.from({ length: BLUEPRINT_ITEM_CAP }, (_, i) => ({
       title: `R${i}`,
       body: "x",
       shortcut: null,
@@ -225,7 +225,7 @@ describe("GET /message-templates/exportar", () => {
     const res = await GET(request());
 
     expect(res.status).toBe(200);
-    expect((await res.json()).itens).toHaveLength(TETO_DE_ITENS_DO_BLUEPRINT);
+    expect((await res.json()).itens).toHaveLength(BLUEPRINT_ITEM_CAP);
   });
 
   it("leaves as a download with the resource name and no cache", async () => {

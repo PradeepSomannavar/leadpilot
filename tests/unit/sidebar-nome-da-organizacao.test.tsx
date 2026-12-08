@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import type { Branding } from "@/lib/branding";
-import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/contexto";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/inbox", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
@@ -15,11 +15,11 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
 }));
 
 
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ ContadorDeCasos: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ ContadorDaFila: () => null }));
+vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
 
 
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ ContadorDeTarefas: () => null }));
+vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 
 let brandOfInstallation: Branding = {
@@ -31,9 +31,9 @@ let brandOfInstallation: Branding = {
 
 function renderSidebar(props: { collapsed: boolean }) {
   return render(
-    <MarcaDaInstalacaoProvider marca={brandOfInstallation}>
+    <InstallationBrandingProvider marca={brandOfInstallation}>
       <Sidebar collapsed={props.collapsed} />
-    </MarcaDaInstalacaoProvider>,
+    </InstallationBrandingProvider>,
   );
 }
 

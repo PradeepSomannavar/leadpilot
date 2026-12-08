@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export const GATILHOS_QUE_EXIGEM_AGENTE = [
+export const TRIGGERS_REQUIRING_AGENT = [
   "silence",
   "stage_change",
   "case_opened",
@@ -11,19 +11,19 @@ export const GATILHOS_QUE_EXIGEM_AGENTE = [
   "lead_created",
 ] as const;
 
-export type GatilhoQueExigeAgente = (typeof GATILHOS_QUE_EXIGEM_AGENTE)[number];
+export type TriggerRequiringAgent = (typeof TRIGGERS_REQUIRING_AGENT)[number];
 
-export function exigeAgente(kind: string): kind is GatilhoQueExigeAgente {
-  return (GATILHOS_QUE_EXIGEM_AGENTE as readonly string[]).includes(kind);
+export function requiresAgent(kind: string): kind is TriggerRequiringAgent {
+  return (TRIGGERS_REQUIRING_AGENT as readonly string[]).includes(kind);
 }
 
 
-export type NoDeGatilho = { id: string; pedeAgente: boolean };
+export type TriggerNode = { id: string; pedeAgente: boolean };
 
 type GraphNode = { id: string; type: string; config?: Record<string, unknown> };
 
 
-export function fluxoPedeAgente(graph: { nodes: ReadonlyArray<GraphNode> }): boolean {
+export function flowRequiresAgent(graph: { nodes: ReadonlyArray<GraphNode> }): boolean {
   return graph.nodes.some((n) => {
     if (n.type === "ai_classify") return true;
     const mode = n.config?.mode;
@@ -31,14 +31,14 @@ export function fluxoPedeAgente(graph: { nodes: ReadonlyArray<GraphNode> }): boo
   });
 }
 
-export function noDeGatilhoDoGrafo(graph: { nodes: ReadonlyArray<GraphNode> }): NoDeGatilho | null {
+export function graphTriggerNode(graph: { nodes: ReadonlyArray<GraphNode> }): TriggerNode | null {
   const trigger = graph.nodes.find((n) => n.type === "trigger");
   if (!trigger) return null;
-  return { id: trigger.id, pedeAgente: fluxoPedeAgente(graph) };
+  return { id: trigger.id, pedeAgente: flowRequiresAgent(graph) };
 }
 
 
-export function agenteDoGatilhoAutomatico(
+export function automaticTriggerAgent(
   agentId: string | null,
   requestsAgent: boolean,
 ): { agentId: string | null; barrado: boolean } {
@@ -47,7 +47,7 @@ export function agenteDoGatilhoAutomatico(
   return { agentId: null, barrado: true };
 }
 
-export async function decidirAgenteDoEnrollmentAutomatico(
+export async function decideAutomaticEnrollmentAgent(
   db: FollowupGateDb,
   orgId: string,
   pointerId: string,
@@ -56,7 +56,7 @@ export async function decidirAgenteDoEnrollmentAutomatico(
   channelConversation?: string | null,
 ): Promise<{ agentId: string | null; barrado: boolean }> {
   const agentId = await resolveAgentForAutomaticTrigger(db, orgId, pointerId, channelConversation);
-  return agenteDoGatilhoAutomatico(agentId, requestsAgentLocal);
+  return automaticTriggerAgent(agentId, requestsAgentLocal);
 }
 
 
@@ -118,7 +118,7 @@ interface FollowupColumnShape {
 }
 
 
-export async function canalDaConversaSupabase(
+export async function conversationChannelSupabase(
   admin: SupabaseClient,
   orgId: string,
   conversationId: string,

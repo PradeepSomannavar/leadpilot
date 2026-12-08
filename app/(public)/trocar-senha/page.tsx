@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
-import { TrocaSenhaProvisoriaForm } from "@/components/auth/TrocaSenhaProvisoriaForm";
+import { ChangeTemporaryPasswordForm } from "@/components/auth/TrocaSenhaProvisoriaForm";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 
 /**
  * `/trocar-senha` — the only screen someone whose account was created without an invitation can see before
@@ -12,19 +12,19 @@ import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
  */
 export const dynamic = "force-dynamic";
 
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Change password"));
+export const generateMetadata = () => publicPageTitle((t) => t("Change password"));
 
-export default async function TrocarSenhaPage() {
+export default async function ChangePasswordPage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const locale = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
 
   return (
     <div className="space-y-6">
@@ -36,7 +36,7 @@ export default async function TrocarSenhaPage() {
           )}
         </p>
       </div>
-      <TrocaSenhaProvisoriaForm />
+      <ChangeTemporaryPasswordForm />
     </div>
   );
 }

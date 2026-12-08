@@ -1,13 +1,13 @@
 
-import { normalizarErro } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import {
-  cabecalhosDeAtribuicaoOpenRouter,
+  openRouterAttributionHeaders,
   DEEPSEEK_ENDPOINT,
   OPENROUTER_ENDPOINT,
   REQUESTY_ENDPOINT,
 } from "@/lib/agent-engine/edge/llm/providers";
 
-export type ResultadoDaProva =
+export type ProofResult =
   | { ok: true }
   | {
       ok: false;
@@ -24,7 +24,7 @@ interface Request {
 }
 
 
-export function montarRequisicaoDeProva(
+export function buildProofRequest(
   provider: string,
   apiKey: string,
   template: string,
@@ -57,7 +57,7 @@ export function montarRequisicaoDeProva(
         headers: {
           authorization: `Bearer ${apiKey}`,
           "content-type": "application/json",
-          ...cabecalhosDeAtribuicaoOpenRouter(),
+          ...openRouterAttributionHeaders(),
         },
         body: { model: template, max_tokens: 1, messages: msg },
       };
@@ -107,17 +107,17 @@ export function montarRequisicaoDeProva(
 }
 
 
-export const LIMITE_DE_SAIDA_ATINGIDO = "max_tokens or model output limit was reached";
+export const OUTPUT_LIMIT_REACHED = "max_tokens or model output limit was reached";
 
 
-export function classificarResposta(status: number, body: string): ResultadoDaProva {
+export function classifyResponse(status: number, body: string): ProofResult {
   if (status >= 200 && status < 300) return { ok: true };
 
-  if (status === 400 && body.toLowerCase().includes(LIMITE_DE_SAIDA_ATINGIDO)) return { ok: true };
+  if (status === 400 && body.toLowerCase().includes(OUTPUT_LIMIT_REACHED)) return { ok: true };
 
 
   const err = Object.assign(new Error(body), { status });
-  const n = normalizarErro(err);
+  const n = normalizeError(err);
   return {
     ok: false,
     codigo: n.error_code,
@@ -128,13 +128,13 @@ export function classificarResposta(status: number, body: string): ResultadoDaPr
 
 const TIMEOUT_MS = 8000;
 
-export async function provarSaldo(
+export async function verifyCredit(
   provider: string,
   apiKey: string,
   template: string,
   options?: { baseUrl?: string; fetchImpl?: typeof fetch },
-): Promise<ResultadoDaProva> {
-  const req = montarRequisicaoDeProva(provider, apiKey, template, options?.baseUrl);
+): Promise<ProofResult> {
+  const req = buildProofRequest(provider, apiKey, template, options?.baseUrl);
   if (!req) {
     return {
       ok: false,
@@ -155,11 +155,11 @@ export async function provarSaldo(
       signal: ctrl.signal,
     });
     const body = await res.text().catch(() => "");
-    return classificarResposta(res.status, body);
+    return classifyResponse(res.status, body);
   } catch (err) {
 
 
-    const n = normalizarErro(err);
+    const n = normalizeError(err);
     return { ok: false, codigo: n.error_code, mensagem: n.error_message, httpStatus: n.http_status };
   } finally {
     clearTimeout(timer);

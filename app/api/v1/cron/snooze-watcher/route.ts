@@ -6,8 +6,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -39,12 +39,12 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   // THE IDLE FLOOR (#3731): a conversation with an expired snooze is the only work of this run.
-  if (await recursoOcioso("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();

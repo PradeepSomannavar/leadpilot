@@ -15,8 +15,8 @@ const deps = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => deps.banco.atual }));
 vi.mock("@/lib/ai/embed", () => ({ embedText: deps.embedText }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
-  resolverChaveDeEmbedding: deps.resolverChave,
-  modeloDeEmbedding: () => "text-embedding-3-small",
+  resolveEmbeddingKey: deps.resolverChave,
+  embeddingModel: () => "text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: deps.criarVersao,
@@ -24,11 +24,11 @@ vi.mock("@/lib/ai/rag/version", () => ({
   activateVersion: deps.ativar,
   markVersionFailed: deps.marcarFalha,
 }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({ perfilDaOrganizacao: deps.perfil }));
+vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: deps.perfil }));
 vi.mock("@/lib/ai/anonymize", () => ({
   anonymize: (text: string) => ({ anonymized: text, hits: [] }),
   detectResidualPii: () => null,
-  padroesDaIngestao: () => ({}),
+  ingestionPatterns: () => ({}),
 }));
 
 import { ingestConversationsBatch } from "@/lib/ai/rag/ingest/conversations";

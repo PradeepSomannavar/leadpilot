@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { colunasDoCelular } from "@/components/inbox/InboxLayout";
+import { mobileColumns } from "@/components/inbox/InboxLayout";
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import type { Message } from "@/lib/types/messaging";
 
@@ -87,7 +87,7 @@ describe("on cell phones there is always exactly ONE column on the screen", () =
     ["sem conversa escolhida", false],
     ["com conversa escolhida", true],
   ])("%s", (name, hasSelection) => {
-    const { lista: list, conversa: conversation } = colunasDoCelular(hasSelection);
+    const { lista: list, conversa: conversation } = mobileColumns(hasSelection);
     const inScreen = [visibleInPhone(list), visibleInPhone(conversation)].filter(Boolean);
     expect(inScreen, "as duas escondidas é a tela branca; as duas visíveis é o empilhado").toHaveLength(1);
   });
@@ -95,14 +95,14 @@ describe("on cell phones there is always exactly ONE column on the screen", () =
   it("chosen the conversation, the one who appears is SHE", () => {
 
 
-    const { lista: list, conversa: conversation } = colunasDoCelular(true);
+    const { lista: list, conversa: conversation } = mobileColumns(true);
     expect(visibleInPhone(conversation)).toBe(true);
     expect(visibleInPhone(list)).toBe(false);
   });
 
   it("on the desktop, the two coexist — the rule is only for cell phones", () => {
     for (const hasSelection of [false, true]) {
-      const { lista: list, conversa: conversation } = colunasDoCelular(hasSelection);
+      const { lista: list, conversa: conversation } = mobileColumns(hasSelection);
       for (const c of [list, conversation]) {
         expect(c.split(/\s+/).includes("hidden") ? c : `${c} md:flex`).toContain("md:flex");
 
@@ -115,7 +115,7 @@ describe("on cell phones there is always exactly ONE column on the screen", () =
   });
 
   it("Once you choose the conversation, it becomes a full screen layer above the bars and below the tracks", () => {
-    const { conversa: conversation } = colunasDoCelular(true);
+    const { conversa: conversation } = mobileColumns(true);
     const classes = conversation.split(/\s+/);
     expect(classes).toContain("max-md:fixed");
     expect(classes).toContain("max-md:inset-x-0");

@@ -7,12 +7,12 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { NEW_ROUTER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES } from "@/lib/ai/classifier-context";
 
 export const dynamic = "force-dynamic";
@@ -89,10 +89,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
   if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 

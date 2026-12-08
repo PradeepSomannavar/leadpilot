@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { KIND_CANAL_PAUSADO } from "./canal-pausado";
-import { fecharAvisoDePausaDoCanalArquivado, sincronizarAvisoDePausa } from "./central-de-pausa";
+import { PAUSED_CHANNEL_KIND } from "./canal-pausado";
+import { closeArchivedChannelPauseNotice, synchronizePauseNotice } from "./central-de-pausa";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
@@ -105,7 +105,7 @@ const rowOfChannel = (over: Record<string, unknown> = {}) => ({
 const itemOpen = (over: Partial<Item> = {}): Item => ({
   id: "aviso-1",
   organization_id: ORG,
-  kind: KIND_CANAL_PAUSADO,
+  kind: PAUSED_CHANNEL_KIND,
   ref_kind: "channel_session",
   ref_id: CHANNEL,
   status: "open",
@@ -118,13 +118,13 @@ describe("Synchronize pause notice", () => {
     const itemsLocal: Item[] = [];
     const db = database({ linha: rowOfChannel(), itens: itemsLocal });
 
-    const outcome = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
+    const outcome = await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
     expect(outcome).toBe("aberto");
     expect(itemsLocal).toHaveLength(1);
     expect(itemsLocal[0]).toMatchObject({
       organization_id: ORG,
-      kind: KIND_CANAL_PAUSADO,
+      kind: PAUSED_CHANNEL_KIND,
       severity: "warn",
       status: "open",
       ref_kind: "channel_session",
@@ -138,7 +138,7 @@ describe("Synchronize pause notice", () => {
     const itemsLocal2 = [itemOpen()];
     const db = database({ linha: rowOfChannel(), itens: itemsLocal2 });
 
-    const outcomeLocal = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
+    const outcomeLocal = await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
     expect(outcomeLocal).toBe("atualizado");
     expect(itemsLocal2).toHaveLength(1);
@@ -150,7 +150,7 @@ describe("Synchronize pause notice", () => {
     const itemsLocal3 = [itemOpen()];
     const db = database({ linha: rowOfChannel({ metadata: {} }), itens: itemsLocal3 });
 
-    const outcomeLocal2 = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
+    const outcomeLocal2 = await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
     expect(outcomeLocal2).toBe("resolvido");
     expect(itemsLocal3).toHaveLength(1);
@@ -161,7 +161,7 @@ describe("Synchronize pause notice", () => {
 
   it("Resuming without an open item returns `sem_mudanca`, creating no notice", async () => {
     const db = database({ linha: rowOfChannel({ metadata: {} }), itens: [] });
-    expect(await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
+    expect(await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
       "sem_mudanca",
     );
   });
@@ -170,7 +170,7 @@ describe("Synchronize pause notice", () => {
     const itemsLocal4 = [itemOpen()];
     const db = database({ linha: null, itens: itemsLocal4 });
 
-    const outcomeLocal3 = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
+    const outcomeLocal3 = await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
     expect(outcomeLocal3).toBe("resolvido");
     expect(itemsLocal4[0]!.status).toBe("resolved");
@@ -181,7 +181,7 @@ describe("Synchronize pause notice", () => {
     const itemsLocal5 = [itemOpen()];
     const db = database({ linha: rowOfChannel({ archived_at: NOW.toISOString() }), itens: itemsLocal5 });
 
-    expect(await fecharAvisoDePausaDoCanalArquivado(db, { id: CHANNEL, organization_id: ORG })).toBe(
+    expect(await closeArchivedChannelPauseNotice(db, { id: CHANNEL, organization_id: ORG })).toBe(
       "resolvido",
     );
     expect(itemsLocal5[0]!.status).toBe("resolved");
@@ -190,14 +190,14 @@ describe("Synchronize pause notice", () => {
 
   it("A missing row without an item does nothing", async () => {
     const db = database({ linha: null, itens: [] });
-    expect(await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
+    expect(await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
       "sem_mudanca",
     );
   });
 
   it("INSERT losing a race with unique-index 23505 returns `sem_mudanca`, not `falhou`", async () => {
     const db = database({ linha: rowOfChannel(), itens: [], erroInsert: { code: "23505", message: "duplicate key" } });
-    expect(await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
+    expect(await synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
       "sem_mudanca",
     );
   });
@@ -205,7 +205,7 @@ describe("Synchronize pause notice", () => {
   it("Read errors return `falhou` and NEVER throw", async () => {
     const db = database({ linha: null, itens: [], erroLeitura: true });
     await expect(
-      sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT),
+      synchronizePauseNotice(db, { id: CHANNEL, organization_id: ORG }, CONTEXT),
     ).resolves.toBe("falhou");
   });
 });

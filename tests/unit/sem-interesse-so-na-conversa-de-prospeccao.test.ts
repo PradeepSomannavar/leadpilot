@@ -1,9 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntradaDaRecuperacao, EntradaDeMensagem } from "@/lib/channels/pos-entrada";
+import type { RecoveryInbound, MessageInbound } from "@/lib/channels/pos-entrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
-import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
-import { ORIGEM_ADIAMENTO_DA_PROSPECCAO } from "@/lib/tarefas/vocabulario-de-origem";
+import { optedOutOfMarketing } from "@/lib/campanhas/elegibilidade";
+import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tarefas/vocabulario-de-origem";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});
 const closesRequest = vi.fn(async (..._a: unknown[]) => ({ lead: {}, jaEstava: false }) as never);
@@ -11,22 +11,22 @@ const ensureLeadOfConversation = vi.fn(async () => ({ criado: false, motivo: "ja
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...a) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => closesRequest(...a),
+  closeRequest: (...a: unknown[]) => closesRequest(...a),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: () => ensureLeadOfConversation(),
+  ensureConversationLead: () => ensureLeadOfConversation(),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 const createTaskInternal = vi.fn(async (..._a: unknown[]) => ({ ok: true, tarefa_id: "tarefa-1", assigned_to: "vendedor-1" }));
 vi.mock("@/lib/tarefas/criar-tarefa", () => ({
-  criarTarefaInterna: (...a: unknown[]) => createTaskInternal(...a),
+  createInternalTask: (...a: unknown[]) => createTaskInternal(...a),
 }));
 
 const queriesOfPort: Array<{ sql: string; parametros: readonly unknown[] }> = [];
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  portaDaAplicacao: () => ({
+  applicationPort: () => ({
     query: async () => [],
     queryOne: async (sql: string, parameters: readonly unknown[] = []) => {
       queriesOfPort.push({ sql, parametros: parameters });
@@ -39,8 +39,8 @@ vi.mock("@/lib/db", async (original) => ({
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
-  drenarEventosDoInbound: vi.fn(async () => {}),
-  acelerarPipelineDeEventos: vi.fn(async () => {}),
+  drainInboundEvents: vi.fn(async () => {}),
+  accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 
@@ -139,7 +139,7 @@ const admin = {
   rpc: async () => ({ data: null, error: null }),
 } as never;
 
-const ENTRY: EntradaDeMensagem = {
+const ENTRY: MessageInbound = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -151,8 +151,8 @@ const ENTRY: EntradaDeMensagem = {
   origem: "canal_de_teste",
 };
 
-async function run(over: Partial<EntradaDeMensagem> = {}) {
-  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+async function run(over: Partial<MessageInbound> = {}) {
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
@@ -211,7 +211,7 @@ describe("in the prospecting conversation", () => {
     expect(typeof marketing.declined_at).toBe("string");
     expect(scene.consent.legitimate_interest, "a recusa apagou outra finalidade").toEqual({ ref: "LIA-2026-01" });
     expect(contactMayBeProspected({ ...CONTACT_OF_STORES, consent: scene.consent })).toBe(false);
-    expect(recusouMarketing(scene.consent)).toBe(true);
+    expect(optedOutOfMarketing(scene.consent)).toBe(true);
   });
 
   it("audit lgpd.consent_changed without message text", async () => {
@@ -358,8 +358,8 @@ describe("STOP remains another rule", () => {
 });
 
 describe("the message recovered from a crash (applyEfeitosDaRecuperacao)", () => {
-  async function recover(over: Partial<EntradaDaRecuperacao> = {}) {
-    const { aplicarEfeitosDaRecuperacao: applyEffectsOfRecovery } = await import("@/lib/channels/pos-entrada");
+  async function recover(over: Partial<RecoveryInbound> = {}) {
+    const { applyRecoveryEffects: applyEffectsOfRecovery } = await import("@/lib/channels/pos-entrada");
     await applyEffectsOfRecovery(admin, {
       ...ENTRY,
       enviadaEm: "2026-11-14T10:00:00.000Z",
@@ -455,7 +455,7 @@ describe("2A · postponement becomes a task, not Lost", () => {
     await run({ texto: text });
     expect(scene.consent.marketing, "adiamento gravou recusa").toBeUndefined();
     expect(contactMayBeProspected({ ...CONTACT_OF_STORES, consent: scene.consent })).toBe(true);
-    expect(recusouMarketing(scene.consent)).toBe(false);
+    expect(optedOutOfMarketing(scene.consent)).toBe(false);
     expect(closesRequest, "adiamento mandou o negócio para Perdido").not.toHaveBeenCalled();
     expect(createTaskInternal).toHaveBeenCalledTimes(1);
     expect(createTaskInternal.mock.calls[0]?.[1]).toMatchObject({
@@ -463,7 +463,7 @@ describe("2A · postponement becomes a task, not Lost", () => {
       contactId: "contato-1",
       leadId: "lead-prospeccao",
       atribuirA: { usuario_id: "vendedor-1" },
-      origem: ORIGEM_ADIAMENTO_DA_PROSPECCAO,
+      origem: PROSPECTING_DEFERRAL_SOURCE,
       venceEmDias: deadline,
     });
   });
@@ -480,7 +480,7 @@ describe("2A · postponement becomes a task, not Lost", () => {
     expect(enrollmentsClosed, "o toque automático continuaria saindo").toContain("inscricao-prospeccao");
     expect(enrollmentsClosed, "encerrou acompanhamento de atendimento").not.toContain("inscricao-atendimento");
     expect(closesRequest, "adiamento mandou o negócio para Perdido").not.toHaveBeenCalled();
-    expect(recusouMarketing(scene.consent)).toBe(false);
+    expect(optedOutOfMarketing(scene.consent)).toBe(false);
   });
 
   it("with an open task for the same salesperson, does not create another", async () => {

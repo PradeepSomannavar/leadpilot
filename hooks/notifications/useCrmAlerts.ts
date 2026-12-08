@@ -4,22 +4,22 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import {
-  avisosDoBanco,
-  avisosDoNegocio,
-  carimboDaTransacao,
-  estadoDoAntigo,
-  estadoDoNovo,
-  type AvisoDeNegocio,
-  type EstadoVisto,
+  databaseNotices,
+  dealNotices,
+  transactionStamp,
+  previousState,
+  nextState,
+  type DealNotice,
+  type SeenState,
 } from "./aviso-de-negocio";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { entregarAviso } from "@/lib/notifications/deliver";
-import { mencaoAtingeUsuario, textoLegivelDeMencao } from "@/lib/notifications/mentions";
+import { deliverNotice } from "@/lib/notifications/deliver";
+import { mentionTargetsUser, readableMentionText } from "@/lib/notifications/mentions";
 import {
-  limparMencoesDaLista,
-  marcarConversaMencionada,
+  clearMentionsFromList,
+  markMentionedConversation,
 } from "@/lib/notifications/mencao-na-lista";
-import { buscaEventosDoNegocio } from "./eventos-do-negocio";
+import { fetchDealEvents } from "./eventos-do-negocio";
 
 function str(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
@@ -42,7 +42,7 @@ function sides(payload: unknown): {
   };
 }
 
-const NOTICE_TITLE: Record<AvisoDeNegocio, string> = {
+const NOTICE_TITLE: Record<DealNotice, string> = {
   lead_assigned: "Lead assigned to you",
   lead_won: "Lead won",
   lead_lost: "Lead lost",
@@ -51,21 +51,21 @@ const NOTICE_TITLE: Record<AvisoDeNegocio, string> = {
 export function useCrmAlerts(): void {
   const orgId = useActiveOrg()?.orgId ?? null;
   const user = useUser();
-  const memories = useRef(new Map<string, { estado: EstadoVisto; vigenciaDoDono: symbol }>());
+  const memories = useRef(new Map<string, { estado: SeenState; vigenciaDoDono: symbol }>());
   const context = useRef({ orgId, userId: user.id, ativo: false });
   useEffect(() => {
     const generation = { orgId, userId: user.id, ativo: orgId !== null };
     context.current = generation;
     memories.current.clear();
-    limparMencoesDaLista();
+    clearMentionsFromList();
     return () => { generation.ativo = false; };
   }, [orgId, user.id]);
 
   const deliver = useCallback(
-    (leadId: string, notices: AvisoDeNegocio[], title: string, pipelineId: string | null) => {
+    (leadId: string, notices: DealNotice[], title: string, pipelineId: string | null) => {
       const href = pipelineId ? `/app/pipelines/${pipelineId}` : "/app/kanban";
       for (const notice of notices) {
-        entregarAviso({
+        deliverNotice({
           category: notice,
           kind: notice,
           title: NOTICE_TITLE[notice],
@@ -89,17 +89,17 @@ export function useCrmAlerts(): void {
       if (!leadId) return;
 
       const memory = memories.current.get(leadId);
-      const previous = memory?.estado ?? estadoDoAntigo(old);
-      const state = estadoDoNovo(newValue);
+      const previous = memory?.estado ?? previousState(old);
+      const state = nextState(newValue);
       const ownerValidity = memory && memory.estado.owner_user_id === state.owner_user_id
         ? memory.vigenciaDoDono : Symbol();
       memories.current.set(leadId, { estado: state, vigenciaDoDono: ownerValidity });
 
       const title = str(newValue.title) || "Lead";
       const pipelineId = str(newValue.pipeline_id);
-      const timestamp = carimboDaTransacao(newValue.updated_at);
+      const timestamp = transactionStamp(newValue.updated_at);
 
-      const notices = avisosDoNegocio(previous, state, user.id);
+      const notices = dealNotices(previous, state, user.id);
       if (notices.length > 0) {
         deliver(leadId, notices, title, pipelineId);
         return;
@@ -107,11 +107,11 @@ export function useCrmAlerts(): void {
 
       if (previous !== null || !timestamp || !orgId) return;
       if (state.owner_user_id !== user.id) return;
-      void buscaEventosDoNegocio(leadId).then((events) => {
+      void fetchDealEvents(leadId).then((events) => {
         if (!generation.ativo || context.current !== generation) return;
         const current = memories.current.get(leadId);
         if (!current || current.vigenciaDoDono !== ownerValidity || current.estado.owner_user_id !== user.id) return;
-        const fromDatabase = avisosDoBanco({
+        const fromDatabase = databaseNotices({
           organizationId: orgId,
           leadId,
           carimboDoUpdate: timestamp,
@@ -133,7 +133,7 @@ export function useCrmAlerts(): void {
       if (author === user.id) return;
       const body = str(newValue.body) ?? "";
       if (
-        !mencaoAtingeUsuario(body, {
+        !mentionTargetsUser(body, {
           id: user.id,
           email: user.email,
           full_name: user.full_name,
@@ -142,12 +142,12 @@ export function useCrmAlerts(): void {
         return;
       }
       const conversationId = str(newValue.conversation_id);
-      if (conversationId) marcarConversaMencionada(conversationId);
-      entregarAviso({
+      if (conversationId) markMentionedConversation(conversationId);
+      deliverNotice({
         category: "mention",
         kind: "mention",
         title: "You were mentioned",
-        body: textoLegivelDeMencao(body),
+        body: readableMentionText(body),
         tag: conversationId ?? undefined,
         href: conversationId ? `/app/inbox?id=${conversationId}` : "/app/inbox",
       });

@@ -7,40 +7,40 @@ import { logger } from "@/lib/logger";
 import { ingestTelegramInbound } from "./bot/ingest";
 import { TELEGRAM_SECRET_HEADER, verifyTelegramSecretToken } from "./bot/webhook";
 import {
-  CANAIS_QUE_RESPONDEM_ANTES,
+  REPLY_FIRST_CHANNELS,
   CHANNEL_PROVIDER_DATAFY,
   CHANNEL_PROVIDER_TELEGRAM,
   CHANNEL_PROVIDER_ZERNIO,
 } from "./capabilities";
-import { canalGraphParceiroLigado } from "./graph-parceiro/credentials";
-import { graphPartnerRefsDaSessao } from "./graph-parceiro/session";
+import { graphPartnerChannelEnabled } from "./graph-parceiro/credentials";
+import { sessionGraphPartnerRefs } from "./graph-parceiro/session";
 import {
-  HEADER_ASSINATURA,
+  SIGNATURE_HEADER,
   HEADER_TIMESTAMP,
   verifyGraphPartnerSignature,
 } from "./graph-parceiro/webhook";
-import { sincronizarSaudeDaConexao } from "./health";
-import { lerEnvelopeMeta } from "./meta/envelope";
-import { avisarStatusDoModelo, desfechoDoAviso } from "./meta/aviso-do-modelo";
+import { synchronizeConnectionHealth } from "./health";
+import { readMetaEnvelope } from "./meta/envelope";
+import { notifyTemplateStatus, noticeOutcome } from "./meta/aviso-do-modelo";
 import { ingestMetaAppContactSync, ingestMetaEcho, ingestMetaInbound } from "./meta/ingest";
 import {
-  MOTIVO_CONTATO_ANONIMIZADO,
-  MOTIVO_TITULAR_APAGADO,
-  perguntarTitularesApagadosNoLote,
-  type ApagadosNoLote,
+  ANONYMIZED_CONTACT_REASON,
+  DELETED_DATA_SUBJECT_REASON,
+  askDeletedBatchDataSubjects,
+  type BatchDeleted,
 } from "./meta/titular-apagado";
 import { parseMetaWebhook } from "./meta/webhook";
 import { samePhone } from "./phone-variants";
 import {
-  atualizarEspelhoDoTemplate,
-  avisoDoEvento,
-  registrarAviso,
-  saudeDoEvento,
+  updateTemplateMirror,
+  eventNotice,
+  recordNotice,
+  eventHealth,
 } from "./zernio/avisos";
-import { aplicarEdicaoZernio, ingestZernioInbound } from "./zernio/ingest";
-import { lerEnvelopeZernio } from "./zernio/envelope";
+import { applyZernioEdit, ingestZernioInbound } from "./zernio/ingest";
+import { readZernioEnvelope } from "./zernio/envelope";
 import {
-  parseZernioEdicao,
+  parseZernioEdit,
   parseZernioInbound,
   verifyZernioSignature,
   type ZernioInboundMessage,
@@ -71,7 +71,7 @@ export type InboundWebhookOutcome =
     };
 
 export function acceptsInboundWebhook(provider: string): boolean {
-  if (provider === CHANNEL_PROVIDER_DATAFY) return canalGraphParceiroLigado();
+  if (provider === CHANNEL_PROVIDER_DATAFY) return graphPartnerChannelEnabled();
   return (
     provider === CHANNEL_PROVIDER_ZERNIO ||
     provider === CHANNEL_PROVIDER_SOCIAL ||
@@ -83,7 +83,7 @@ export function acceptsInboundWebhook(provider: string): boolean {
 export function verifyInboundWebhookSignature(provider: string, raw: string, headers: Headers, secret: string | null): boolean {
   if (!acceptsInboundWebhook(provider) || !secret || secret.length < MIN_SECRET_LEN) return false;
   if (provider === CHANNEL_PROVIDER_DATAFY) {
-    return verifyGraphPartnerSignature(raw, headers.get(HEADER_ASSINATURA), headers.get(HEADER_TIMESTAMP), secret);
+    return verifyGraphPartnerSignature(raw, headers.get(SIGNATURE_HEADER), headers.get(HEADER_TIMESTAMP), secret);
   }
   if (provider === CHANNEL_PROVIDER_TELEGRAM) {
     return verifyTelegramSecretToken(headers.get(TELEGRAM_SECRET_HEADER), secret);
@@ -113,7 +113,7 @@ export async function inboundPayloadBelongsToSession(admin: SupabaseClient, inpu
 
 const EVENTS_THAT_ALWAYS_BRING_ACCOUNT = ["message.", "whatsapp.template."];
 
-export function contaDoEventoZernio(rawBody: string): string | null {
+export function zernioEventAccount(rawBody: string): string | null {
   return headerOfEventZernio(rawBody).conta;
 }
 
@@ -153,30 +153,30 @@ export async function handleInboundWebhook(
   }
 }
 
-export const EVENTOS_QUE_RESPONDEM_ANTES = ["message.received", "message.sent"] as const;
+export const REPLY_FIRST_EVENTS = ["message.received", "message.sent"] as const;
 
-export { CANAIS_QUE_RESPONDEM_ANTES };
+export { REPLY_FIRST_CHANNELS };
 
-export function processaDepoisDeResponder(provider: string, rawBody: string): boolean {
-  if (!CANAIS_QUE_RESPONDEM_ANTES.includes(provider)) return false;
-  const read = lerEnvelopeZernio(rawBody);
+export function processAfterReply(provider: string, rawBody: string): boolean {
+  if (!REPLY_FIRST_CHANNELS.includes(provider)) return false;
+  const read = readZernioEnvelope(rawBody);
   if (!read.ok) return false;
   const eventLocal2 = read.envelope.event;
-  return typeof eventLocal2 === "string" && (EVENTOS_QUE_RESPONDEM_ANTES as readonly string[]).includes(eventLocal2);
+  return typeof eventLocal2 === "string" && (REPLY_FIRST_EVENTS as readonly string[]).includes(eventLocal2);
 }
 
-export async function processarEventoAceito(
+export async function processAcceptedEvent(
   admin: SupabaseClient,
   input: { session: InboundWebhookInput["session"]; rawBody: string; retomada?: boolean },
 ): Promise<InboundWebhookOutcome> {
-  if (!CANAIS_QUE_RESPONDEM_ANTES.includes(input.session.provider)) {
+  if (!REPLY_FIRST_CHANNELS.includes(input.session.provider)) {
     return { ok: false, code: "provider_mismatch", message: "channel doesn't reply before processing" };
   }
   return zernioEventChecked(admin, input.session, input.rawBody, input.retomada);
 }
 
-export function mensagemDaEntradaAceita(rawBody: string): ZernioInboundMessage | null {
-  const readLocal = lerEnvelopeZernio(rawBody);
+export function acceptedInboundMessage(rawBody: string): ZernioInboundMessage | null {
+  const readLocal = readZernioEnvelope(rawBody);
   if (!readLocal.ok) return null;
   return parseZernioInbound(readLocal.envelope);
 }
@@ -206,7 +206,7 @@ async function zernioEventChecked(
 ): Promise<InboundWebhookOutcome> {
   const input = { session, rawBody };
 
-  const readLocal2 = lerEnvelopeZernio(input.rawBody);
+  const readLocal2 = readZernioEnvelope(input.rawBody);
   if (!readLocal2.ok) {
     if (readLocal2.motivo === "json_invalido") {
       return { ok: false, code: "invalid_json", message: "invalid_json" };
@@ -234,18 +234,18 @@ async function zernioEventChecked(
     }
   }
 
-  const notice = avisoDoEvento(payload);
+  const notice = eventNotice(payload);
   if (notice) {
-    const mirrored = await atualizarEspelhoDoTemplate(
+    const mirrored = await updateTemplateMirror(
       admin,
       input.session.organization_id,
       payload,
       input.session.id,
     );
 
-    const health = saudeDoEvento(payload);
+    const health = eventHealth(payload);
     if (health) {
-      const outcome = await sincronizarSaudeDaConexao(
+      const outcome = await synchronizeConnectionHealth(
         admin,
         { id: input.session.id, organization_id: input.session.organization_id, status: health.status },
         health,
@@ -255,13 +255,13 @@ async function zernioEventChecked(
       return { ok: true, body: { status: "saude", kind: notice.kind, desfecho: outcome, espelhado: mirrored } };
     }
 
-    const outcomeLocal = await registrarAviso(admin, input.session.organization_id, notice);
+    const outcomeLocal = await recordNotice(admin, input.session.organization_id, notice);
     return { ok: true, body: { status: "aviso", kind: notice.kind, desfecho: outcomeLocal, espelhado: mirrored } };
   }
 
-  const editing = parseZernioEdicao(payload);
+  const editing = parseZernioEdit(payload);
   if (editing) {
-    const outcomeLocal2 = await aplicarEdicaoZernio(admin, input.session.organization_id, editing);
+    const outcomeLocal2 = await applyZernioEdit(admin, input.session.organization_id, editing);
     return { ok: true, body: { status: "edicao", tipo: editing.tipo, desfecho: outcomeLocal2 } };
   }
 
@@ -282,7 +282,7 @@ async function datafyInbound(
     return { ok: false, code: "unauthorized", message: "bad_signature" };
   }
 
-  const readLocal3 = lerEnvelopeMeta(input.rawBody);
+  const readLocal3 = readMetaEnvelope(input.rawBody);
   if (!readLocal3.ok) {
     if (readLocal3.motivo === "json_invalido") {
       return { ok: false, code: "invalid_json", message: "invalid_json" };
@@ -295,11 +295,11 @@ async function datafyInbound(
   }
 
   const orgId = input.session.organization_id;
-  const refs = await graphPartnerRefsDaSessao(admin, orgId, input.session.id);
+  const refs = await sessionGraphPartnerRefs(admin, orgId, input.session.id);
   const events = parseMetaWebhook(readLocal3.envelope);
   const outcomesLocal: string[] = [];
   const now = new Date().toISOString();
-  let deletedItemsOfCalendar: ApagadosNoLote | null | undefined;
+  let deletedItemsOfCalendar: BatchDeleted | null | undefined;
   let skippedItemsByHolderDeleted = 0;
   let skippedItemsByContactAnonymized = 0;
 
@@ -338,7 +338,7 @@ async function datafyInbound(
         continue;
       }
       if (deletedItemsOfCalendar === undefined) {
-        const batch = await perguntarTitularesApagadosNoLote(
+        const batch = await askDeletedBatchDataSubjects(
           admin,
           orgId,
           events.filter((x) => x.kind === "app_contact_sync").map((x) => x.phone),
@@ -358,10 +358,10 @@ async function datafyInbound(
         deletedItemsOfCalendar ?? undefined,
       );
       outcomesLocal.push(`contato:${r.status}`);
-      if (r.status === "ignored" && r.reason === MOTIVO_TITULAR_APAGADO) {
+      if (r.status === "ignored" && r.reason === DELETED_DATA_SUBJECT_REASON) {
         skippedItemsByHolderDeleted += 1;
       }
-      if (r.status === "ignored" && r.reason === MOTIVO_CONTATO_ANONIMIZADO) {
+      if (r.status === "ignored" && r.reason === ANONYMIZED_CONTACT_REASON) {
         skippedItemsByContactAnonymized += 1;
       }
       continue;
@@ -386,8 +386,8 @@ async function datafyInbound(
         .select("id");
       let outcomeLocal3 = "modelo_nao_atualizado";
       if (!error && (mirroredLocal?.length ?? 0) > 0) {
-        outcomeLocal3 = desfechoDoAviso(
-          await avisarStatusDoModelo(
+        outcomeLocal3 = noticeOutcome(
+          await notifyTemplateStatus(
             admin,
             { organizationId: orgId, channelSessionId: input.session.id },
             e,

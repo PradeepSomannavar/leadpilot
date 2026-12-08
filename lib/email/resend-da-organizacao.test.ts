@@ -18,12 +18,12 @@ vi.mock("resend", () => ({
 
 import { encryptKey, bufToBytea } from "@/lib/crypto/aes_gcm";
 import {
-  carregarContaResend,
-  contaResendDaLinha,
-  enviarPelaContaDaOrganizacao,
-  estadoDaContaResend,
-  verificarDominioNaResend,
-  dominioOficialDaContaResend,
+  loadResendAccount,
+  resendAccountFromRow,
+  sendThroughOrganizationAccount,
+  resendAccountStatus,
+  verifyDomainInResend,
+  officialResendAccountDomain,
 } from "@/lib/email/resend-da-organizacao";
 
 const KEY_FIXTURE = "re_test_key_1234567890";
@@ -79,7 +79,7 @@ describe("dominioOficialDaContaResend — connected-account records", () => {
   it("Fetches by the account's own ID and projects only public diagnosis", async () => {
     listMock.mockResolvedValue({ data: { data: [{ ...domain, id: "dominio-a" }] }, error: null });
     getMock.mockResolvedValue({ data: { ...domain, id: "dominio-a" }, error: null });
-    const result = await dominioOficialDaContaResend({
+    const result = await officialResendAccountDomain({
       apiKey: KEY_FIXTURE,
       fromEmail: "contato@lojadaana.com",
     });
@@ -93,19 +93,19 @@ describe("dominioOficialDaContaResend — connected-account records", () => {
     listMock.mockResolvedValue({ data: { data: [{ ...domain, id: "dominio-a" }] }, error: null });
     getMock.mockResolvedValue({ data: { ...domain, name: "outra-empresa.example" }, error: null });
     await expect(
-      dominioOficialDaContaResend({ apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" }),
+      officialResendAccountDomain({ apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" }),
     ).resolves.toEqual({ ok: false, motivo: "consulta_indisponivel" });
   });
 });
 
 describe("contaResendDaLinha — reader", () => {
   it("Decrypts the row and returns plaintext key plus sender", () => {
-    const account = contaResendDaLinha(rowEncrypted());
+    const account = resendAccountFromRow(rowEncrypted());
     expect(account).toEqual({ apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" });
   });
 
   it("NEVER returns ciphertext or encryption columns", () => {
-    const accountLocal = contaResendDaLinha(rowEncrypted());
+    const accountLocal = resendAccountFromRow(rowEncrypted());
     expect(accountLocal).not.toHaveProperty("api_key_ciphertext");
     expect(accountLocal).not.toHaveProperty("api_key_iv");
     expect(accountLocal).not.toHaveProperty("api_key_tag");
@@ -127,17 +127,17 @@ describe("contaResendDaLinha — reader", () => {
     ];
     for (const entry of invalid) {
       expect(
-        () => contaResendDaLinha(entry),
+        () => resendAccountFromRow(entry),
         JSON.stringify(entry) ?? "undefined",
       ).not.toThrow();
-      expect(contaResendDaLinha(entry), JSON.stringify(entry) ?? "undefined").toBeNull();
+      expect(resendAccountFromRow(entry), JSON.stringify(entry) ?? "undefined").toBeNull();
     }
   });
 
   it("A very short key is not a usable account", () => {
     const env = encryptKey("re_curta");
     expect(
-      contaResendDaLinha({
+      resendAccountFromRow({
         api_key_ciphertext: bufToBytea(env.ciphertext),
         api_key_iv: bufToBytea(env.iv),
         api_key_tag: bufToBytea(env.tag),
@@ -150,24 +150,24 @@ describe("contaResendDaLinha — reader", () => {
 describe("carregarContaResend — database reading", () => {
   it("A saved account with invalid encryption rejects instead of becoming absent", async () => {
     await expect(
-      carregarContaResend(adminWith({ ...rowEncrypted(), api_key_tag: "invalida" }), "org-1"),
+      loadResendAccount(adminWith({ ...rowEncrypted(), api_key_tag: "invalida" }), "org-1"),
     ).rejects.toThrow("conta_resend_indisponivel");
   });
 
   it.each(["42P01", "42501", "XX000"])("Error %s authorizes no alternative sender", async (code) => {
     await expect(
-      carregarContaResend(adminWith(null, { code, message: "falha sintética" }), "org-1"),
+      loadResendAccount(adminWith(null, { code, message: "falha sintética" }), "org-1"),
     ).rejects.toThrow("conta_resend_indisponivel");
   });
 
   it("Reads and decrypts the ORGANIZATION row", async () => {
-    const accountLocal2 = await carregarContaResend(adminWith(rowEncrypted()), "org-1");
+    const accountLocal2 = await loadResendAccount(adminWith(rowEncrypted()), "org-1");
     expect(accountLocal2).toEqual({ apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" });
   });
 
   it("Read errors reject instead of returning absence", async () => {
     await expect(
-      carregarContaResend(
+      loadResendAccount(
         adminWith(null, { code: "42P01", message: "relation does not exist" }),
         "org-1",
       ),
@@ -175,25 +175,25 @@ describe("carregarContaResend — database reading", () => {
   });
 
   it("A missing row is null, preserving the no-account unchanged-behavior invariant", async () => {
-    expect(await carregarContaResend(adminWith(null), "org-1")).toBeNull();
+    expect(await loadResendAccount(adminWith(null), "org-1")).toBeNull();
   });
 });
 
 describe("estadoDaContaResend — what the screen may see", () => {
   it("Read failure does not tell the screen that the account is absent", async () => {
     await expect(
-      estadoDaContaResend(adminWith(null, { code: "42501", message: "falha" }), "org-1"),
+      resendAccountStatus(adminWith(null, { code: "42501", message: "falha" }), "org-1"),
     ).rejects.toThrow("conta_resend_indisponivel");
   });
   it("Returns only address and last 4 characters, never the key", async () => {
-    const state = await estadoDaContaResend(adminWith(rowEncrypted()), "org-1");
+    const state = await resendAccountStatus(adminWith(rowEncrypted()), "org-1");
     expect(state).toEqual({ from_email: "contato@lojadaana.com", api_key_last4: "7890" });
     expect(JSON.stringify(state)).not.toContain(KEY_FIXTURE);
     expect(state).not.toHaveProperty("api_key_ciphertext");
   });
 
   it("A missing row is null", async () => {
-    expect(await estadoDaContaResend(adminWith(null), "org-1")).toBeNull();
+    expect(await resendAccountStatus(adminWith(null), "org-1")).toBeNull();
   });
 });
 
@@ -211,7 +211,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       },
       error: null,
     });
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
+    await expect(verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
       { ok: false, motivo: "envio_desabilitado" },
     );
   });
@@ -224,7 +224,7 @@ describe("verificarDominioNaResend — criterion E", () => {
     ["rate_limit_exceeded", 429, "consulta_indisponivel"],
   ])("Classifies %s/%i without exposing the raw message", async (name, statusCode, reason) => {
     listMock.mockResolvedValue({ data: null, error: { name, statusCode, message: KEY_FIXTURE } });
-    const r = await verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com");
+    const r = await verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com");
     expect(r).toEqual({ ok: false, motivo: reason });
     expect(JSON.stringify(r)).not.toContain(KEY_FIXTURE);
   });
@@ -239,7 +239,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       data: { data: [{ name: "lojadaana.com", status: "verified" }] },
       error: null,
     });
-    await expect(verificarDominioNaResend(KEY_FIXTURE, fromEmail)).resolves.toEqual({
+    await expect(verifyDomainInResend(KEY_FIXTURE, fromEmail)).resolves.toEqual({
       ok: false,
       motivo: "sem_endereco",
     });
@@ -251,7 +251,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       data: { data: [{ name: "lojadaana.com", status: "verified" }] },
       error: null,
     });
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
+    await expect(verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
       {
         ok: true,
       },
@@ -263,7 +263,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       data: { data: [{ name: "lojadaana.com", status: "pending" }] },
       error: null,
     });
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
+    await expect(verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
       {
         ok: false,
         motivo: "dominio_nao_verificado",
@@ -277,7 +277,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       data: { data: [{ name: "lojadaana.com", status: "partially_verified" }] },
       error: null,
     });
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
+    await expect(verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
       {
         ok: false,
         motivo: "dominio_nao_verificado",
@@ -291,7 +291,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       data: { data: [{ name: "outra.com", status: "verified" }] },
       error: null,
     });
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
+    await expect(verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
       {
         ok: false,
         motivo: "dominio_nao_verificado",
@@ -306,7 +306,7 @@ describe("verificarDominioNaResend — criterion E", () => {
       error: { name: "validation_error", message: "bad key" },
     });
     await expect(
-      verificarDominioNaResend("re_invalida_0000", "contato@lojadaana.com"),
+      verifyDomainInResend("re_invalida_0000", "contato@lojadaana.com"),
     ).resolves.toEqual({
       ok: false,
       motivo: "chave_recusada",
@@ -315,7 +315,7 @@ describe("verificarDominioNaResend — criterion E", () => {
 
   it("Network failure does not accuse an invalid key or throw", async () => {
     listMock.mockRejectedValue(new Error("fetch failed"));
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
+    await expect(verifyDomainInResend(KEY_FIXTURE, "contato@lojadaana.com")).resolves.toEqual(
       {
         ok: false,
         motivo: "consulta_indisponivel",
@@ -324,7 +324,7 @@ describe("verificarDominioNaResend — criterion E", () => {
   });
 
   it("A nonaddress-shaped value rejects BEFORE calling Resend", async () => {
-    await expect(verificarDominioNaResend(KEY_FIXTURE, "nao-e-endereco")).resolves.toEqual({
+    await expect(verifyDomainInResend(KEY_FIXTURE, "nao-e-endereco")).resolves.toEqual({
       ok: false,
       motivo: "sem_endereco",
     });
@@ -335,7 +335,7 @@ describe("verificarDominioNaResend — criterion E", () => {
 describe("enviarPelaContaDaOrganizacao — sending", () => {
   it("Sends with the ORGANIZATION `from` domain and display name", async () => {
     sendMock.mockResolvedValue({ data: { id: "e-mail-org" }, error: null });
-    const r = await enviarPelaContaDaOrganizacao(
+    const r = await sendThroughOrganizationAccount(
       { apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" },
       { to: "cliente@exemplo.com", subject: "Oi", html: "<p>Oi</p>", fromName: "Loja da Ana" },
     );
@@ -346,7 +346,7 @@ describe("enviarPelaContaDaOrganizacao — sending", () => {
 
   it("Without a display name, sends with the plain address", async () => {
     sendMock.mockResolvedValue({ data: { id: "e-mail-org" }, error: null });
-    await enviarPelaContaDaOrganizacao(
+    await sendThroughOrganizationAccount(
       { apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" },
       { to: "cliente@exemplo.com", subject: "Oi", html: "<p>Oi</p>" },
     );
@@ -358,7 +358,7 @@ describe("enviarPelaContaDaOrganizacao — sending", () => {
       data: null,
       error: { name: "validation_error", message: "The domain is not verified" },
     });
-    const r = await enviarPelaContaDaOrganizacao(
+    const r = await sendThroughOrganizationAccount(
       { apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" },
       { to: "cliente@exemplo.com", subject: "Oi", html: "<p>Oi</p>" },
     );
@@ -371,7 +371,7 @@ describe("enviarPelaContaDaOrganizacao — sending", () => {
       data: null,
       error: { name: "rate_limit_exceeded", message: "too many" },
     });
-    const r = await enviarPelaContaDaOrganizacao(
+    const r = await sendThroughOrganizationAccount(
       { apiKey: KEY_FIXTURE, fromEmail: "contato@lojadaana.com" },
       { to: "cliente@exemplo.com", subject: "Oi", html: "<p>Oi</p>" },
     );
@@ -379,7 +379,7 @@ describe("enviarPelaContaDaOrganizacao — sending", () => {
   });
 
   it("An injectable sender rejects without calling Resend", async () => {
-    const r = await enviarPelaContaDaOrganizacao(
+    const r = await sendThroughOrganizationAccount(
       { apiKey: KEY_FIXTURE, fromEmail: "quebra\r\nBcc: terceiro@x.com" },
       { to: "cliente@exemplo.com", subject: "Oi", html: "<p>Oi</p>" },
     );

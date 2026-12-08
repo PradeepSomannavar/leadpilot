@@ -1,5 +1,5 @@
 import { ApiErrorCodes } from "@/lib/api/errors";
-import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES } from "@/lib/channels/frases-de-falha";
 import type { ActionResultDetail } from "./types";
 
 
@@ -127,7 +127,7 @@ const CODES_OF_INFRA = new Set([
   "ETIMEDOUT",
   "EAI_AGAIN",
 ]);
-const KNOWN_SENTENCES = new Set(Object.values(FRASES_DE_FALHA));
+const KNOWN_SENTENCES = new Set(Object.values(FAILURE_PHRASES));
 const ERROR_TYPES = new Set([
   "Error",
   "TypeError",
@@ -136,17 +136,17 @@ const ERROR_TYPES = new Set([
   "TimeoutError",
   "AbortError",
 ]);
-export const tipoDeErroConhecido = (value: unknown): value is string =>
+export const knownErrorKind = (value: unknown): value is string =>
   typeof value === "string" && ERROR_TYPES.has(value);
 
 
-export function erroTecnicoConhecido(value: unknown): value is string {
+export function knownTechnicalError(value: unknown): value is string {
   return (
     typeof value === "string" &&
     (CODES_OF_ACTIONS.has(value) ||
       CODES_OF_INFRA.has(value) ||
       Object.hasOwn(ApiErrorCodes, value) ||
-      Object.hasOwn(FRASES_DE_FALHA, value) ||
+      Object.hasOwn(FAILURE_PHRASES, value) ||
       KNOWN_SENTENCES.has(value) ||
       /^http_[1-5][0-9]{2}$/.test(value) ||
       /^PGRST[0-9]{3}$/.test(value))
@@ -154,13 +154,13 @@ export function erroTecnicoConhecido(value: unknown): value is string {
 }
 
 
-export function falhaDeExecucaoParaRecibo(type: string, error: unknown): ActionResultDetail {
+export function executionFailureForReceipt(type: string, error: unknown): ActionResultDetail {
   let code: string = ApiErrorCodes.internal_error;
   let className = "Error";
   try {
     if (error !== null && typeof error === "object") {
-      if ("code" in error && erroTecnicoConhecido(error.code)) code = error.code;
-      if (error instanceof Error && tipoDeErroConhecido(error.name)) className = error.name;
+      if ("code" in error && knownTechnicalError(error.code)) code = error.code;
+      if (error instanceof Error && knownErrorKind(error.name)) className = error.name;
     }
   } catch {
     /* Getter do erro também é entrada não confiável. O piso é código fixo. */
@@ -174,15 +174,15 @@ export function falhaDeExecucaoParaRecibo(type: string, error: unknown): ActionR
 }
 
 
-export function resultadoParaRecibo(result: ActionResultDetail): ActionResultDetail {
+export function resultForReceipt(result: ActionResultDetail): ActionResultDetail {
   const copy = { ...result };
   const detail = result.detail ? { ...result.detail } : undefined;
   const code =
     [detail?.error_code, result.error, detail?.reason, detail?.code].find(
-      (value): value is string => erroTecnicoConhecido(value) && !KNOWN_SENTENCES.has(value),
+      (value): value is string => knownTechnicalError(value) && !KNOWN_SENTENCES.has(value),
     ) ?? ApiErrorCodes.internal_error;
   let freeText = false;
-  if (result.error && !erroTecnicoConhecido(result.error)) {
+  if (result.error && !knownTechnicalError(result.error)) {
     copy.error = code;
     freeText = true;
   }
@@ -190,13 +190,13 @@ export function resultadoParaRecibo(result: ActionResultDetail): ActionResultDet
     for (const key of ["error", "erro", "reason", "error_code", "code"]) {
       const value = detail[key];
       if (value === undefined || value === null || value === "") continue;
-      if (!erroTecnicoConhecido(value)) {
+      if (!knownTechnicalError(value)) {
         detail[key] = code;
         freeText = true;
       }
     }
   }
-  if (detail?.error_type !== undefined && !tipoDeErroConhecido(detail.error_type)) {
+  if (detail?.error_type !== undefined && !knownErrorKind(detail.error_type)) {
     detail.error_type = "Error";
     freeText = true;
   }
@@ -207,6 +207,6 @@ export function resultadoParaRecibo(result: ActionResultDetail): ActionResultDet
   return copy;
 }
 
-export const resultadosParaRecibo = (
+export const resultsForReceipt = (
   results: readonly ActionResultDetail[],
-): ActionResultDetail[] => results.map(resultadoParaRecibo);
+): ActionResultDetail[] => results.map(resultForReceipt);

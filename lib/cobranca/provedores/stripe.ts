@@ -3,24 +3,24 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto
 
 import { z } from "zod";
 
-import type { Moeda } from "@/lib/cobranca/vocabulario";
+import type { Currency } from "@/lib/cobranca/vocabulario";
 import { logger } from "@/lib/logger";
 
 import {
-  ErroDoProvedor,
-  type AdaptadorDeCobranca,
-  type Modo,
-  type PlanoParaProvedor,
-  type SinalDoWebhook,
-  type Situacao,
-  type WebhookPreparado,
+  ProviderError,
+  type BillingAdapter,
+  type Mode,
+  type PlanForProvider,
+  type WebhookSignal,
+  type Status,
+  type PreparedWebhook,
 } from "./contrato";
 
 export const STRIPE_API_BASE = "https://api.stripe.com/v1";
 
 export const STRIPE_VERSION = "2026-08-26.dahlia";
 
-export function marcaDaInstalacao(urlOfApp: string): string {
+export function installationBranding(urlOfApp: string): string {
   const source = URL.canParse(urlOfApp) ? new URL(urlOfApp).origin : urlOfApp.trim().toLowerCase();
   return createHash("sha256").update(source).digest("hex").slice(0, 16);
 }
@@ -32,7 +32,7 @@ const CODES_OF_LOCK = new Set(["lock_timeout", "idempotency_key_in_use"]);
 const PREFIX_OF_KEY = /^(?:sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/;
 const HOSTS_OF_LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-export interface DependenciasDaStripe {
+export interface StripeDependencies {
   lerChave: () => Promise<string | null>;
   fetch?: typeof fetch;
   baseUrl?: string;
@@ -42,7 +42,7 @@ export interface DependenciasDaStripe {
   marca: string;
 }
 
-export const EVENTOS_DO_WEBHOOK_STRIPE = [
+export const STRIPE_WEBHOOK_EVENTS = [
   "checkout.session.completed",
   "customer.subscription.created",
   "customer.subscription.updated",
@@ -53,7 +53,7 @@ export const EVENTOS_DO_WEBHOOK_STRIPE = [
   "invoice.payment_failed",
 ] as const;
 
-export function modoDaChaveStripe(key: string): Modo | null {
+export function stripeKeyMode(key: string): Mode | null {
   const m = PREFIX_OF_KEY.exec(key);
   if (!m) return null;
   return m[1] === "live" ? "producao" : "teste";
@@ -66,7 +66,7 @@ function baseAccepts(base: string): boolean {
   return (u.protocol === "http:" || u.protocol === "https:") && HOSTS_OF_LOOPBACK.has(u.hostname);
 }
 
-export function emFormulario(dataLocal: Record<string, unknown>): string {
+export function inForm(dataLocal: Record<string, unknown>): string {
   const params = new URLSearchParams();
   const by = (keyLocal: string, value: unknown): void => {
     if (value === undefined || value === null) return;
@@ -86,16 +86,16 @@ export function emFormulario(dataLocal: Record<string, unknown>): string {
 
 const bodyOfError = z.object({ error: z.object({ code: z.string().optional(), type: z.string().optional() }) });
 
-export function erroDaStripe(status: number, bodyLocal: unknown): ErroDoProvedor {
+export function stripeError(status: number, bodyLocal: unknown): ProviderError {
   const read = bodyOfError.safeParse(bodyLocal);
   const codeLocal = read.success ? read.data.error.code : undefined;
   const typeLocal = read.success ? read.data.error.type : undefined;
-  if (status === 401) return new ErroDoProvedor(401, codeLocal ?? "chave_invalida", false, true);
-  if (status === 403) return new ErroDoProvedor(403, codeLocal ?? "sem_permissao", false, true);
-  if (status === 429) return new ErroDoProvedor(429, codeLocal ?? "rate_limit", true);
-  if (status === 409) return new ErroDoProvedor(409, codeLocal ?? "conflito", CODES_OF_LOCK.has(codeLocal ?? ""));
-  if (status >= 500) return new ErroDoProvedor(status, codeLocal ?? "provedor_fora", true);
-  return new ErroDoProvedor(status, codeLocal ?? typeLocal ?? "recusado", false);
+  if (status === 401) return new ProviderError(401, codeLocal ?? "chave_invalida", false, true);
+  if (status === 403) return new ProviderError(403, codeLocal ?? "sem_permissao", false, true);
+  if (status === 429) return new ProviderError(429, codeLocal ?? "rate_limit", true);
+  if (status === 409) return new ProviderError(409, codeLocal ?? "conflito", CODES_OF_LOCK.has(codeLocal ?? ""));
+  if (status >= 500) return new ProviderError(status, codeLocal ?? "provedor_fora", true);
+  return new ProviderError(status, codeLocal ?? typeLocal ?? "recusado", false);
 }
 
 function wait(attempt: number, retryAfter: string | null): number {
@@ -105,7 +105,7 @@ function wait(attempt: number, retryAfter: string | null): number {
 
 function readLocal<T>(schema: z.ZodType<T>, dataLocal2: unknown): T {
   const readLocal2 = schema.safeParse(dataLocal2);
-  if (!readLocal2.success) throw new ErroDoProvedor(200, "resposta_invalida", false);
+  if (!readLocal2.success) throw new ProviderError(200, "resposta_invalida", false);
   return readLocal2.data;
 }
 
@@ -169,11 +169,11 @@ function paidSubscriptionClosed(paidItems: InvoiceOfStripe[], subscriptions: Sub
   return owner !== undefined && TERMINAL.has(owner.status) && paidIn !== null && end !== null && paidIn > end;
 }
 
-function languageOfCheckout(currencyLocal: Moeda): "pt-BR" | "auto" {
+function languageOfCheckout(currencyLocal: Currency): "pt-BR" | "auto" {
   return currencyLocal === "BRL" ? "pt-BR" : "auto";
 }
 
-function priceRecurring(plan: PlanoParaProvedor, productLocal: string) {
+function priceRecurring(plan: PlanForProvider, productLocal: string) {
   return {
     currency: plan.moeda.toLowerCase(),
     unit_amount: plan.precoCents,
@@ -182,7 +182,7 @@ function priceRecurring(plan: PlanoParaProvedor, productLocal: string) {
   };
 }
 
-export const TOLERANCIA_DO_WEBHOOK_S = 300;
+export const WEBHOOK_TOLERANCE_S = 300;
 
 const eventOfStripe = z.object({
   id: z.string().startsWith("evt_"),
@@ -196,12 +196,12 @@ const eventOfStripe = z.object({
  * `Stripe-Signature: t=<unix>,v1=<hex>[,v1=<hex>]` = HMAC-SHA256(segredo,
  * `${t}.${corpoCru}`).
  */
-export function verificarWebhookStripe(
+export function verifyStripeWebhook(
   bodyRaw: string,
   headers: Headers,
   secretLocal: string,
   now: Date,
-): SinalDoWebhook | null {
+): WebhookSignal | null {
   const header = headers.get("stripe-signature");
   if (!header || !secretLocal) return null;
   let t: number | null = null;
@@ -215,13 +215,13 @@ export function verificarWebhookStripe(
     else if (nameLocal === "v1" && /^[0-9a-f]{64}$/.test(valueLocal)) subscriptionsLocal.push(Buffer.from(valueLocal, "hex"));
   }
   if (t === null || subscriptionsLocal.length === 0) return null;
-  if (!(Math.abs(now.getTime() / 1000 - t) <= TOLERANCIA_DO_WEBHOOK_S)) return null;
+  if (!(Math.abs(now.getTime() / 1000 - t) <= WEBHOOK_TOLERANCE_S)) return null;
   const expected = createHmac("sha256", secretLocal).update(`${t}.${bodyRaw}`, "utf8").digest();
   if (!subscriptionsLocal.map((a) => timingSafeEqual(a, expected)).includes(true)) return null;
   return readEvent(bodyRaw);
 }
 
-function readEvent(bodyRawLocal: string): SinalDoWebhook | null {
+function readEvent(bodyRawLocal: string): WebhookSignal | null {
   let json: unknown;
   try {
     json = JSON.parse(bodyRawLocal);
@@ -238,7 +238,7 @@ function readEvent(bodyRawLocal: string): SinalDoWebhook | null {
   };
 }
 
-export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobranca {
+export function createStripeAdapter(dep: StripeDependencies): BillingAdapter {
   const base = dep.baseUrl ?? STRIPE_API_BASE;
   if (!baseAccepts(base)) throw new Error("Stripe API base refused: only the official one or loopback");
   const search = dep.fetch ?? fetch;
@@ -248,10 +248,10 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
 
   async function keyUsable(): Promise<string> {
     const keyLocal2 = await dep.lerChave();
-    const modeLocal = keyLocal2 === null ? null : modoDaChaveStripe(keyLocal2);
-    if (keyLocal2 === null || modeLocal === null) throw new ErroDoProvedor(null, "sem_chave", false, true);
+    const modeLocal = keyLocal2 === null ? null : stripeKeyMode(keyLocal2);
+    if (keyLocal2 === null || modeLocal === null) throw new ProviderError(null, "sem_chave", false, true);
     if (modeLocal === "producao" && base !== STRIPE_API_BASE) {
-      throw new ErroDoProvedor(null, "chave_real_fora_da_stripe", false, true);
+      throw new ProviderError(null, "chave_real_fora_da_stripe", false, true);
     }
     return keyLocal2;
   }
@@ -270,10 +270,10 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     if (methodLocal === "POST") {
       headers["content-type"] = "application/x-www-form-urlencoded";
       headers["idempotency-key"] = keyOfIdempotency ?? newKey();
-      body = emFormulario(bodyLocal2 ?? {});
+      body = inForm(bodyLocal2 ?? {});
     }
     for (let attemptLocal = 1; ; attemptLocal += 1) {
-      let errorLocal: ErroDoProvedor;
+      let errorLocal: ProviderError;
       let requestOfStripe: string | null = null;
       let retryAfter: string | null = null;
       try {
@@ -286,15 +286,15 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
         });
         if (r.ok) {
           return await r.json().catch(() => {
-            throw new ErroDoProvedor(r.status, "resposta_invalida", false);
+            throw new ProviderError(r.status, "resposta_invalida", false);
           });
         }
-        errorLocal = erroDaStripe(r.status, await r.json().catch(() => null));
+        errorLocal = stripeError(r.status, await r.json().catch(() => null));
         requestOfStripe = r.headers.get("stripe-should-retry");
         retryAfter = r.headers.get("retry-after");
       } catch (e) {
-        if (e instanceof ErroDoProvedor) throw e;
-        errorLocal = new ErroDoProvedor(null, "sem_resposta", true);
+        if (e instanceof ProviderError) throw e;
+        errorLocal = new ProviderError(null, "sem_resposta", true);
       }
       const repeat =
         attemptLocal < ATTEMPTS && (requestOfStripe === "true" || (requestOfStripe !== "false" && errorLocal.transitorio));
@@ -304,9 +304,9 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     }
   }
 
-  async function testKey(options?: { modoExigido?: Modo }): ReturnType<AdaptadorDeCobranca["testarChave"]> {
+  async function testKey(options?: { modoExigido?: Mode }): ReturnType<BillingAdapter["testarChave"]> {
     const keyLocal3 = await dep.lerChave();
-    const modeLocal2 = keyLocal3 === null ? null : modoDaChaveStripe(keyLocal3);
+    const modeLocal2 = keyLocal3 === null ? null : stripeKeyMode(keyLocal3);
     if (modeLocal2 === null) return { ok: false, motivo: "chave_invalida" };
     const otherMode = options?.modoExigido !== undefined && options.modoExigido !== modeLocal2;
     if (otherMode || (modeLocal2 === "producao" && base !== STRIPE_API_BASE)) {
@@ -316,7 +316,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
       readLocal(listAny, await call("GET", "/customers?limit=1"));
       return { ok: true, modo: modeLocal2 };
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor)) throw e;
+      if (!(e instanceof ProviderError)) throw e;
       if (e.status === 401) return { ok: false, motivo: "chave_invalida" };
       if (e.status === 403) return { ok: false, motivo: "sem_permissao" };
       return { ok: false, motivo: "provedor_fora" };
@@ -331,18 +331,18 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     return null;
   }
 
-  async function ensureProduct(planLocal: PlanoParaProvedor): Promise<string> {
+  async function ensureProduct(planLocal: PlanForProvider): Promise<string> {
     const id = `dc_plano_${UUID.parse(planLocal.id)}`;
     try {
       await call("POST", "/products", { id, name: planLocal.nome, metadata: { plano_id: planLocal.id } });
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor) || e.codigo !== "resource_already_exists") throw e;
+      if (!(e instanceof ProviderError) || e.codigo !== "resource_already_exists") throw e;
       await call("POST", `/products/${id}`, { name: planLocal.nome, active: true });
     }
     return id;
   }
 
-  async function ensureCustomer(org: Parameters<AdaptadorDeCobranca["garantirCliente"]>[0]): Promise<string> {
+  async function ensureCustomer(org: Parameters<BillingAdapter["garantirCliente"]>[0]): Promise<string> {
     const orgId = UUID.parse(org.id);
     const queryLocal = new URLSearchParams({ query: `metadata['organization_id']:'${orgId}'`, limit: "1" });
     const found = readLocal(listOfIds, await call("GET", `/customers/search?${queryLocal}`)).data[0];
@@ -354,8 +354,8 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
   }
 
   async function startSubscription(
-    p: Parameters<AdaptadorDeCobranca["iniciarAssinatura"]>[0],
-  ): ReturnType<AdaptadorDeCobranca["iniciarAssinatura"]> {
+    p: Parameters<BillingAdapter["iniciarAssinatura"]>[0],
+  ): ReturnType<BillingAdapter["iniciarAssinatura"]> {
     const orgId = UUID.parse(p.orgId);
     const productLocal2 = await ensureProduct(p.plano);
     const trialEnd =
@@ -385,11 +385,11 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
       ),
     );
     const url = linkSafe(session.url);
-    if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
+    if (url === null) throw new ProviderError(200, "resposta_invalida", false);
     return { url, expiraEm: new Date(session.expires_at * 1000), assinaturaRef: null, sessaoId: session.id };
   }
 
-  async function startAdjustmentProportional(p: Parameters<AdaptadorDeCobranca["iniciarAjusteProporcional"]>[0]) {
+  async function startAdjustmentProportional(p: Parameters<BillingAdapter["iniciarAjusteProporcional"]>[0]) {
     const orgId = UUID.parse(p.orgId);
     const productLocal3 = await ensureProduct(p.plano);
     const successLocal2 = new URL(p.urlDeVolta);
@@ -409,7 +409,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
       `ajuste:${orgId}:${p.chaveIdempotencia}`),
     );
     const url = linkSafe(sessionLocal.url);
-    if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
+    if (url === null) throw new ProviderError(200, "resposta_invalida", false);
     return { pagamentoRef: sessionLocal.id, url };
   }
 
@@ -429,16 +429,16 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
   }
 
   async function expireSession(sessionId: string): Promise<void> {
-    if (!sessionId.startsWith("cs_")) throw new ErroDoProvedor(422, "sessao_de_outro_provedor", false);
+    if (!sessionId.startsWith("cs_")) throw new ProviderError(422, "sessao_de_outro_provedor", false);
     try {
       await call("POST", `/checkout/sessions/${encodeURIComponent(sessionId)}/expire`);
     } catch (e) {
-      if (e instanceof ErroDoProvedor && (e.status === 404 || e.codigo === "resource_missing")) return;
+      if (e instanceof ProviderError && (e.status === 404 || e.codigo === "resource_missing")) return;
       throw e;
     }
   }
 
-  async function readStatus(p: { clienteRef: string }): Promise<Situacao> {
+  async function readStatus(p: { clienteRef: string }): Promise<Status> {
     const customerLocal2 = encodeURIComponent(p.clienteRef);
     const [subscriptionsLocal2, paidItemsLocal] = await Promise.all([
       call("GET", `/subscriptions?customer=${customerLocal2}&status=all&limit=10`).then((d) => readLocal(listOf(subscriptionOfStripe), d).data),
@@ -488,10 +488,10 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     };
   }
 
-  async function switchPlan(p: { assinaturaRef: string; plano: PlanoParaProvedor }): Promise<void> {
+  async function switchPlan(p: { assinaturaRef: string; plano: PlanForProvider }): Promise<void> {
     const pathLocal = `/subscriptions/${encodeURIComponent(p.assinaturaRef)}`;
     const item = readLocal(subscriptionOfStripe, await call("GET", pathLocal)).items.data[0];
-    if (!item) throw new ErroDoProvedor(null, "assinatura_sem_item", false);
+    if (!item) throw new ProviderError(null, "assinatura_sem_item", false);
     const productLocal4 = await ensureProduct(p.plano);
     await call("POST", pathLocal, {
       items: [{ id: item.id, price_data: priceRecurring(p.plano, productLocal4) }],
@@ -512,7 +512,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
       readLocal(withId, await call("GET", `/customers/${encodeURIComponent(customerRef)}`));
       return true;
     } catch (e) {
-      if (e instanceof ErroDoProvedor && e.status === 404) return false;
+      if (e instanceof ProviderError && e.status === 404) return false;
       throw e;
     }
   }
@@ -529,7 +529,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     try {
       await call("DELETE", `/webhook_endpoints/${encodeURIComponent(id)}`);
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor && e.status === 404)) throw e;
+      if (!(e instanceof ProviderError && e.status === 404)) throw e;
     }
   }
 
@@ -541,13 +541,13 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     return readLocal(withId, await call("POST", pathLocal2, { features: FEATURES_OF_PORTAL, metadata: metadataOfBrand })).id;
   }
 
-  async function prepareWebhook(url: string): Promise<WebhookPreparado> {
+  async function prepareWebhook(url: string): Promise<PreparedWebhook> {
     await portal(true);
     const createdLocal = readLocal(
       endpointCreated,
       await call("POST", "/webhook_endpoints", {
         url,
-        enabled_events: [...EVENTOS_DO_WEBHOOK_STRIPE],
+        enabled_events: [...STRIPE_WEBHOOK_EVENTS],
         api_version: STRIPE_VERSION,
         description: "Reseller billing",
         metadata: metadataOfBrand,
@@ -571,14 +571,14 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
       await call("POST", "/billing_portal/sessions", { customer: p.clienteRef, return_url: p.urlDeVolta, configuration: configurationLocal }),
     );
     const url = linkSafe(sessionLocal3.url);
-    if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
+    if (url === null) throw new ProviderError(200, "resposta_invalida", false);
     return url;
   }
 
   return {
     id: "stripe",
     testarChave: testKey,
-    verificarWebhook: verificarWebhookStripe,
+    verificarWebhook: verifyStripeWebhook,
     garantirCliente: ensureCustomer,
     iniciarAssinatura: startSubscription,
     iniciarAjusteProporcional: startAdjustmentProportional,

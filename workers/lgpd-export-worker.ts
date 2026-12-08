@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
@@ -19,9 +19,9 @@ import {
   sendExportEmail,
 } from "@/lib/lgpd/email-delivery";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
-import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { outputBranding } from "@/lib/branding/saida";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
 
 const MAX_ATTEMPTS = 3;
 const BUCKET = "lgpd-exports";
@@ -172,12 +172,12 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
   try {
 
 
-    const perfil = await perfilDaOrganizacao(admin, orgId);
+    const perfil = await organizationProfile(admin, orgId);
     const data = await collectExportData({
       pais: perfil.codigo,
 
 
-      dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
+      dpoDaInstalacao: (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() || null,
       organizationId: orgId,
       requestId,
       contactId: req.contact_id,
@@ -201,7 +201,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     const bodyJson = Readable.from(
       (async function* () {
         // Source contract: tests/unit/lgpd-arquivo-do-titular-dourado.test.ts.
-        for await (const pedaco of partesDoArquivoDoTitular(data, perfil.codigo)) {
+        for await (const pedaco of dataSubjectFileParts(data, perfil.codigo)) {
           yield Buffer.from(pedaco, "utf-8");
         }
       })(),
@@ -304,7 +304,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     try {
 
 
-      const brand = await marcaDaSaida(orgId, { semMemo: true });
+      const brand = await outputBranding(orgId, { semMemo: true });
       const sent = await sendExportEmail({
         to: deliveryEmail,
         requestId,

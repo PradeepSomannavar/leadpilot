@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  FORMA_DE_UUID,
-  caminhoDoModelo,
-  portaDeToken,
-  type ModeloDePorta,
+  UUID_PATTERN,
+  patternPath,
+  tokenPort,
+  type PortPattern,
 } from "@/lib/auth/portas-de-token/porta";
 
 const UUID = "3f2b8c1e-9a4d-4e7b-8c21-0d5e6f7a8b9c";
@@ -15,7 +15,7 @@ const OTHER_UUID = "7a1c5e90-2b3d-4f68-9a0e-1c2d3e4f5a6b";
 function pageModel(
   segments: Record<string, string>,
   samples: Record<string, string>,
-): ModeloDePorta {
+): PortPattern {
   return { caminho: "/api/v1/paginas/[slug]", segmentos: segments, amostras: samples };
 }
 
@@ -23,12 +23,12 @@ describe("portaDeToken — path must belong to /api/v1", () => {
   it.each(["/api/v2/pipelines", "/api/v1", "/pipelines", "api/v1/pipelines", "/api/internal/pipelines"])(
     "rejects template %s without an /api/v1/ prefix",
     (path) => {
-      expect(() => portaDeToken(path)).toThrow("porta fora de /api/v1");
+      expect(() => tokenPort(path)).toThrow("porta fora de /api/v1");
     },
   );
 
   it("also rejects object-form templates outside /api/v1", () => {
-    expect(() => portaDeToken({ caminho: "/api/v2/x", segmentos: {}, amostras: {} })).toThrow(
+    expect(() => tokenPort({ caminho: "/api/v2/x", segmentos: {}, amostras: {} })).toThrow(
       "porta fora de /api/v1",
     );
   });
@@ -36,16 +36,16 @@ describe("portaDeToken — path must belong to /api/v1", () => {
 
 describe("portaDeToken — catch-all gets no token entry point", () => {
   it("throws for a [...slug] segment", () => {
-    expect(() => portaDeToken("/api/v1/docs/[...slug]")).toThrow("catch-all não ganha porta");
+    expect(() => tokenPort("/api/v1/docs/[...slug]")).toThrow("catch-all não ganha porta");
   });
 
   it("throws for an optional [[...slug]] catch-all segment", () => {
-    expect(() => portaDeToken("/api/v1/docs/[[...slug]]")).toThrow("catch-all não ganha porta");
+    expect(() => tokenPort("/api/v1/docs/[[...slug]]")).toThrow("catch-all não ganha porta");
   });
 });
 
 describe("portaDeToken — alternative classes retain anchors", () => {
-  const entryPoint = portaDeToken({
+  const entryPoint = tokenPort({
     caminho: "/api/v1/relatorios/[tipo]",
     segmentos: { tipo: "vendas|perdas" },
     amostras: { tipo: "vendas" },
@@ -74,7 +74,7 @@ describe("portaDeToken — literal text is escaped", () => {
   ];
 
   it.each(LITERALS)("template %s accepts only literal text without giving characters regex meaning", (path, accepts, refusal) => {
-    const entryPoint = portaDeToken(path);
+    const entryPoint = tokenPort(path);
 
     expect(entryPoint.test(accepts)).toBe(true);
     expect(entryPoint.test(refusal)).toBe(false);
@@ -82,7 +82,7 @@ describe("portaDeToken — literal text is escaped", () => {
 });
 
 describe("portaDeToken — anchored on both sides", () => {
-  const entryPoint = portaDeToken("/api/v1/contacts");
+  const entryPoint = tokenPort("/api/v1/contacts");
 
   it("expression starts with ^ and ends with $", () => {
     expect(entryPoint.source.startsWith("^")).toBe(true);
@@ -106,7 +106,7 @@ describe("portaDeToken — anchored on both sides", () => {
 });
 
 describe("portaDeToken — undeclared dynamic segments have UUID shape", () => {
-  const entryPoint = portaDeToken("/api/v1/pipelines/[id]/stages");
+  const entryPoint = tokenPort("/api/v1/pipelines/[id]/stages");
 
   it("accepts a lowercase UUID", () => {
     expect(entryPoint.test(`/api/v1/pipelines/${UUID}/stages`)).toBe(true);
@@ -132,7 +132,7 @@ describe("portaDeToken — undeclared dynamic segments have UUID shape", () => {
   });
 
   it("FORMA_DE_UUID accepts UUIDs and rejects other shapes", () => {
-    const shape = new RegExp(`^${FORMA_DE_UUID}$`, "i");
+    const shape = new RegExp(`^${UUID_PATTERN}$`, "i");
 
     expect(shape.test(UUID)).toBe(true);
     expect(shape.test("abc")).toBe(false);
@@ -141,7 +141,7 @@ describe("portaDeToken — undeclared dynamic segments have UUID shape", () => {
   });
 
   it("two dynamic segments become two UUIDs in their respective positions", () => {
-    const two = portaDeToken("/api/v1/ai/agents/[id]/versions/[versionId]");
+    const two = tokenPort("/api/v1/ai/agents/[id]/versions/[versionId]");
 
     expect(two.test(`/api/v1/ai/agents/${UUID}/versions/${OTHER_UUID}`)).toBe(true);
     expect(two.test(`/api/v1/ai/agents/${UUID}/versions/abc`)).toBe(false);
@@ -155,7 +155,7 @@ describe("portaDeToken — declared segment with class and sample", () => {
   const model = pageModel({ slug: classValue }, { slug: "minha-pagina-1" });
 
   it("accepts the sample in the segment position", () => {
-    expect(portaDeToken(model).test("/api/v1/paginas/minha-pagina-1")).toBe(true);
+    expect(tokenPort(model).test("/api/v1/paginas/minha-pagina-1")).toBe(true);
   });
 
   it.each([
@@ -165,15 +165,15 @@ describe("portaDeToken — declared segment with class and sample", () => {
     ["um caractere fora da classe", "/api/v1/paginas/a_b"],
     ["um sub-path depois do segmento", "/api/v1/paginas/minha-pagina-1/x"],
   ])("rejects %s", (_reason, path) => {
-    expect(portaDeToken(model).test(path)).toBe(false);
+    expect(tokenPort(model).test(path)).toBe(false);
   });
 
   it("accepts a segment at the 40-character limit", () => {
-    expect(portaDeToken(model).test(`/api/v1/paginas/${"a".repeat(40)}`)).toBe(true);
+    expect(tokenPort(model).test(`/api/v1/paginas/${"a".repeat(40)}`)).toBe(true);
   });
 
   it("mixed: undeclared [id] remains UUID and declared [slug] uses its class", () => {
-    const mixed = portaDeToken({
+    const mixed = tokenPort({
       caminho: "/api/v1/clientes/[id]/paginas/[slug]",
       segmentos: { slug: classValue },
       amostras: { slug: "minha-pagina-1" },
@@ -189,7 +189,7 @@ describe("portaDeToken — invalid declarations", () => {
   it.each(["[^/]+", ".+", "[a-z]*", "a/b"])(
     "throws for broad class %s",
     (classValue) => {
-      expect(() => portaDeToken(pageModel({ slug: classValue }, { slug: "abc" }))).toThrow(
+      expect(() => tokenPort(pageModel({ slug: classValue }, { slug: "abc" }))).toThrow(
         "classe larga demais: slug",
       );
     },
@@ -201,35 +201,35 @@ describe("portaDeToken — invalid declarations", () => {
       { slug: "abc", outro: "abc" },
     );
 
-    expect(() => portaDeToken(model)).toThrow("segment outro doesn't exist in /api/v1/paginas/[slug]");
+    expect(() => tokenPort(model)).toThrow("segment outro doesn't exist in /api/v1/paginas/[slug]");
   });
 
   it("throws for a sample of a segment absent from the path", () => {
     const model = pageModel({ slug: "[a-z]{3}" }, { slug: "abc", fantasma: "x" });
 
-    expect(() => portaDeToken(model)).toThrow("segment fantasma doesn't exist in /api/v1/paginas/[slug]");
+    expect(() => tokenPort(model)).toThrow("segment fantasma doesn't exist in /api/v1/paginas/[slug]");
   });
 
   it("throws when a segment has a class without a sample", () => {
-    expect(() => portaDeToken(pageModel({ slug: "[a-z]{3}" }, {}))).toThrow("falta a amostra de slug");
+    expect(() => tokenPort(pageModel({ slug: "[a-z]{3}" }, {}))).toThrow("falta a amostra de slug");
   });
 
   it.each(["a b", "a/b", "", "ab", "abcd"])(
     "throws when sample %j does not fit the class",
     (sample) => {
-      expect(() => portaDeToken(pageModel({ slug: "[a-z]{3}" }, { slug: sample }))).toThrow(
+      expect(() => tokenPort(pageModel({ slug: "[a-z]{3}" }, { slug: sample }))).toThrow(
         "não cabe na classe de slug",
       );
     },
   );
 });
 
-describe("caminhoDoModelo", () => {
+describe("patternPath", () => {
   it("returns the original text for a string template", () => {
-    expect(caminhoDoModelo("/api/v1/pipelines/[id]/stages")).toBe("/api/v1/pipelines/[id]/stages");
+    expect(patternPath("/api/v1/pipelines/[id]/stages")).toBe("/api/v1/pipelines/[id]/stages");
   });
 
   it("returns the caminho field for an object template", () => {
-    expect(caminhoDoModelo(pageModel({ slug: "[a-z]{3}" }, { slug: "abc" }))).toBe("/api/v1/paginas/[slug]");
+    expect(patternPath(pageModel({ slug: "[a-z]{3}" }, { slug: "abc" }))).toBe("/api/v1/paginas/[slug]");
   });
 });

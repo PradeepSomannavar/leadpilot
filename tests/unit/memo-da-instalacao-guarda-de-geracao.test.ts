@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  configuracaoDoGoogle,
-  invalidarCredencialDoGoogle,
+  googleConfig,
+  invalidateGoogleCredential,
 } from "@/lib/agenda/google/config";
-import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { metaApp, invalidateMetaApp } from "@/lib/channels/meta/app";
 
 
 const database = vi.hoisted(() => ({
@@ -60,8 +60,8 @@ const PATHS: Path[] = [
     nome: "credencial do Google Agenda (lib/agenda/google/config.ts)",
     antes: { client_id: "id-velho", client_secret_encrypted: "cif-velho" },
     depois: { client_id: "id-novo", client_secret_encrypted: "cif-novo" },
-    ler: async () => (await configuracaoDoGoogle("https://crm.exemplo.com"))?.clientId ?? null,
-    invalidar: invalidarCredencialDoGoogle,
+    ler: async () => (await googleConfig("https://crm.exemplo.com"))?.clientId ?? null,
+    invalidar: invalidateGoogleCredential,
     velho: "id-velho",
     novo: "id-novo",
   },
@@ -69,8 +69,8 @@ const PATHS: Path[] = [
     nome: "app da Meta (lib/channels/meta/app.ts)",
     antes: { app_secret_encrypted: "cif-segredo-velho", verify_token_encrypted: "cif-token-velho" },
     depois: { app_secret_encrypted: "cif-segredo-novo", verify_token_encrypted: "cif-token-novo" },
-    ler: async () => (await appDaMeta()).appSecret,
-    invalidar: invalidarAppDaMeta,
+    ler: async () => (await metaApp()).appSecret,
+    invalidar: invalidateMetaApp,
     velho: "claro:cif-segredo-velho",
     novo: "claro:cif-segredo-novo",
   },
@@ -83,8 +83,8 @@ beforeEach(() => {
   database.portao = null;
 
 
-  invalidarCredencialDoGoogle();
-  invalidarAppDaMeta();
+  invalidateGoogleCredential();
+  invalidateMetaApp();
 });
 
 afterEach(() => {

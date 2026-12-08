@@ -1,3 +1,3 @@
-export const MODIFICADOR_DA_VARIAVEL = String.raw`(?:\|\s*(data(?::[^"“”{}\s|]+)?)\s*)?`;
+export const VARIABLE_MODIFIER = String.raw`(?:\|\s*(data(?::[^"“”{}\s|]+)?)\s*)?`;
 
-export const MODIFICADOR_DE_DATA = "data";
+export const DATE_MODIFIER = "data";

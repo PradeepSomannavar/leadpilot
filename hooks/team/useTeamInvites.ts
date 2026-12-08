@@ -2,7 +2,7 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { StatusConvite } from "@/lib/team/convite-status";
+import type { InvitationStatus } from "@/lib/team/convite-status";
 
 export interface TeamInvite {
   id: string;
@@ -19,7 +19,7 @@ export interface TeamInvite {
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
-  status: StatusConvite;
+  status: InvitationStatus;
   accept_url: string | null;
 }
 

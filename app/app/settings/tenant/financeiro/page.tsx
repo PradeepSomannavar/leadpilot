@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { CatalogoFinanceiro } from "./_client";
+import { FinanceCatalog } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -21,18 +21,18 @@ export default async function Page() {
   const podeEditar = ROLE_RANK[org.role] >= ROLE_RANK.manager;
   // Server Component não tem `useT`: a tradução vem do idioma do usuário, como
   // na tela irmã de Agenda.
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <CabecalhoDaSubTela titulo={t("Finance")} idioma={user.idioma} tituloClassName="text-xl font-semibold">
+      <SubpageHeader titulo={t("Finance")} idioma={user.idioma} tituloClassName="text-xl font-semibold">
         <p className="text-sm text-text-muted">
           {t("Where the money is kept, how the client pays, and how each entry is classified.")}
         </p>
-      </CabecalhoDaSubTela>
-      <CatalogoFinanceiro
+      </SubpageHeader>
+      <FinanceCatalog
         podeEditar={podeEditar}
-        comissaoDisponivel={await moduloLigado(createAdminClient(), "financeiro")}
+        comissaoDisponivel={await isModuleEnabled(createAdminClient(), "financeiro")}
       />
     </div>
   );

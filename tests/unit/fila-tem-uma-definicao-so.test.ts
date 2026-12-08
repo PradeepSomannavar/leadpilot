@@ -29,7 +29,7 @@ describe("the queue has only one definition", () => {
   });
 
   it.each(SITIOS_OF_QUEUE)("%s consumes commandsFromFila", (path) => {
-    expect(source(path)).toContain("comandosDaFila");
+      expect(source(path)).toContain("queueControls");
   });
 
   it.each(SITIOS_OF_QUEUE)("%s does not decide the queue by loose literal", (path) => {

@@ -7,11 +7,11 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const records = vi.hoisted(() => ({ comFicha: new Set<string>(["5511900000001"]) }));
 vi.mock("@/lib/channels/historico/fichas-do-crm", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/historico/fichas-do-crm")>()),
-  fichaDoCrmParaOChat: async (admin: unknown, args: { telefones: string[] }) =>
+  crmRecordForChat: async (admin: unknown, args: { telefones: string[] }) =>
     args.telefones.some((t) => records.comFicha.has(t)) ? { contactId: "ct-1" } : null,
 }));
 
-import { calcularPrevia, TETO_DE_CHAMADAS_DA_PREVIA } from "@/lib/channels/historico/previa";
+import { calculatePreview, MAX_PREVIEW_CALLS } from "@/lib/channels/historico/previa";
 
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 0);
 const DAY = 86_400;
@@ -63,7 +63,7 @@ describe("history import preview (#999)", () => {
         "velha@c.us": [m("5")],
       },
     );
-    const p = await calcularPrevia(ADMIN, ORG, "todos", "sessao", 90, { canal: channel, agora: NOW });
+    const p = await calculatePreview(ADMIN, ORG, "todos", "sessao", 90, { canal: channel, agora: NOW });
     expect(p).toEqual({
       conversas: 2,
       mensagens: 4,
@@ -79,7 +79,7 @@ describe("history import preview (#999)", () => {
     const chats = Array.from({ length: 30 }, (_, i) => ({ id: `${i}@c.us`, ts: since90 + 10 }));
     const msgs = Object.fromEntries(chats.map((c) => [c.id, [m(`${c.id}-1`)]]));
     const channel = channelOfLie(chats, msgs);
-    const p = await calcularPrevia(ADMIN, ORG, "todos", "sessao", 90, { canal: channel, agora: NOW, tetoDeChamadas: 10 });
+    const p = await calculatePreview(ADMIN, ORG, "todos", "sessao", 90, { canal: channel, agora: NOW, tetoDeChamadas: 10 });
     expect(channel.chamadas.length).toBe(10);
     expect(p.parcial).toBe(true);
     expect(p.conversas).toBe(30);
@@ -91,7 +91,7 @@ describe("history import preview (#999)", () => {
 
     const chats = Array.from({ length: 120 }, (_, i) => ({ id: `${i}@c.us`, ts: since90 + 10 }));
     const channel = channelOfLie(chats, {});
-    const p = await calcularPrevia(ADMIN, ORG, "todos", "sessao", 90, { canal: channel, agora: NOW, tetoDeChamadas: 2 });
+    const p = await calculatePreview(ADMIN, ORG, "todos", "sessao", 90, { canal: channel, agora: NOW, tetoDeChamadas: 2 });
     expect(channel.chamadas).toEqual(["chats@0", "chats@50"]);
     expect(p.parcial).toBe(true);
     expect(p.conversas).toBe(100);
@@ -111,12 +111,12 @@ describe("history import preview (#999)", () => {
         "5511900000003@c.us": [m("6")],
       },
     );
-    const p = await calcularPrevia(ADMIN, ORG, "so_crm", "sessao", 90, { canal: channel, agora: NOW });
+    const p = await calculatePreview(ADMIN, ORG, "so_crm", "sessao", 90, { canal: channel, agora: NOW });
     expect(p).toMatchObject({ conversas: 1, mensagens: 2, parcial: false });
 
   });
 
   it("the default ceiling is 100 calls", () => {
-    expect(TETO_DE_CHAMADAS_DA_PREVIA).toBe(100);
+    expect(MAX_PREVIEW_CALLS).toBe(100);
   });
 });

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { etiquetasComCor } from "@/lib/tags/cor-da-etiqueta";
+import { tagsWithColor } from "@/lib/tags/cor-da-etiqueta";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +26,6 @@ export async function GET(): Promise<Response> {
 
   // The SAME function used by the chip map (`etiquetasComCor`): one
   // interpretation of "tag with a color", testable without a server.
-  const tags = etiquetasComCor(data?.settings ?? null);
+  const tags = tagsWithColor(data?.settings ?? null);
   return ok(tags, { requestId, meta: { total: tags.length } });
 }

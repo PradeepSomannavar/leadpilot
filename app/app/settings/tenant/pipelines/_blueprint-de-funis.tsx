@@ -250,7 +250,7 @@ function ImportarFunisDialog() {
 }
 
 /** Os dois botões, lado a lado no topo de Configurações › Funis. */
-export function BlueprintDeFunis() {
+export function PipelineBlueprint() {
   return (
     <div className="flex flex-col gap-2 sm:flex-row" data-testid="blueprint-de-funis">
       <ExportarFunisButton />

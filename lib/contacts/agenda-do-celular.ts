@@ -1,24 +1,24 @@
 import { audit as auditReal } from "@/lib/audit";
-import type { ContatoDoAparelho } from "@/lib/channels";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
-import { perguntarTitularesApagadosNoLote, type RespostaDoLote } from "@/lib/channels/meta/titular-apagado";
+import type { DeviceContact } from "@/lib/channels";
+import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
+import { askDeletedBatchDataSubjects, type BatchResponse } from "@/lib/channels/meta/titular-apagado";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { nomeGravavel } from "@/lib/contacts/nome-da-agenda";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
+import { writableName } from "@/lib/contacts/nome-da-agenda";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-export const TAMANHO_DA_PAGINA = 100;
+export const PAGE_SIZE = 100;
 
-export const TETO_DE_LEITURA = 1000;
+export const READ_LIMIT = 1000;
 
-export const TETO_DE_IMPORTACOES = 500;
+export const IMPORT_LIMIT = 500;
 
 const PHONES_BY_QUERY = 100;
 
-export interface ResumoDaAgenda {
+export interface AddressBookSummary {
   lidos: number;
   importados: number;
   ja_existentes: number;
@@ -36,11 +36,11 @@ interface Candidate {
   linha: number;
 }
 
-export interface AgendaDeps {
-  listarPagina(session: string, page: { limit: number; offset: number }): Promise<ContatoDoAparelho[]>;
+export interface AddressBookDependencies {
+  listarPagina(session: string, page: { limit: number; offset: number }): Promise<DeviceContact[]>;
   telefonesExistentes(organizationId: string, variants: string[]): Promise<Set<string>>;
   upsertContato(e: { organizationId: string; telefone: string; chatId: string; notify: string | null }): Promise<string | null>;
-  titularesApagados(organizationId: string, phones: string[]): Promise<RespostaDoLote>;
+  titularesApagados(organizationId: string, phones: string[]): Promise<BatchResponse>;
   emitirContatoCriado(e: { organizationId: string; contactId: string; requestId: string }): Promise<void>;
   marcarOrigem(organizationId: string, contactIds: string[]): Promise<void>;
   gravarNomeDaAgenda(organizationId: string, contactId: string, nameLocal: string): Promise<void>;
@@ -49,13 +49,13 @@ export interface AgendaDeps {
 
 const SUFFIXES_OF_PERSON = ["@c.us", "@s.whatsapp.net"];
 
-function savedInCalendar(c: ContatoDoAparelho): boolean {
+function savedInCalendar(c: DeviceContact): boolean {
   if (c.isMyContact === true) return true;
   if (c.isMyContact === false) return false;
   return (c.name ?? "").trim() !== "";
 }
 
-export function candidatoDaAgenda(c: ContatoDoAparelho): { telefone: string } | { ignorado: string } {
+export function addressBookCandidate(c: DeviceContact): { telefone: string } | { ignorado: string } {
   if (!savedInCalendar(c)) return { ignorado: "nao_salvo_na_agenda" };
   if (c.isMe === true) return { ignorado: "numero_do_operador" };
   if (c.isWAContact === false) return { ignorado: "sem_whatsapp" };
@@ -68,7 +68,7 @@ export function candidatoDaAgenda(c: ContatoDoAparelho): { telefone: string } | 
 }
 
 async function readCalendar(
-  deps: AgendaDeps,
+  deps: AddressBookDependencies,
   session: string,
   start: number,
 ): Promise<{ candidatos: Candidate[]; lidos: number; truncado: boolean; proximoOffset: number | null }> {
@@ -77,10 +77,10 @@ async function readCalendar(
   let readItems = 0;
   let offset = start;
   for (;;) {
-    const pageLocal = await deps.listarPagina(session, { limit: TAMANHO_DA_PAGINA, offset });
+    const pageLocal = await deps.listarPagina(session, { limit: PAGE_SIZE, offset });
     readItems += pageLocal.length;
     for (const [i, c] of pageLocal.entries()) {
-      const r = candidatoDaAgenda(c);
+      const r = addressBookCandidate(c);
       if ("ignorado" in r) continue;
       const phone = r.telefone;
       const variantsLocal = phoneLookupVariants(phone);
@@ -90,22 +90,22 @@ async function readCalendar(
         chatId: c.id,
         telefone: phone,
         notify: c.pushname ?? null,
-        agenda: nomeGravavel(c.name),
+        agenda: writableName(c.name),
         linha: offset + i,
       });
     }
-    if (pageLocal.length < TAMANHO_DA_PAGINA) {
+    if (pageLocal.length < PAGE_SIZE) {
       return { candidatos: candidates, lidos: readItems, truncado: false, proximoOffset: null };
     }
-    offset += TAMANHO_DA_PAGINA;
-    if (readItems >= TETO_DE_LEITURA) {
+    offset += PAGE_SIZE;
+    if (readItems >= READ_LIMIT) {
       return { candidatos: candidates, lidos: readItems, truncado: true, proximoOffset: offset };
     }
   }
 }
 
 async function phonesExistingInBlocks(
-  deps: AgendaDeps,
+  deps: AddressBookDependencies,
   organizationId: string,
   candidatesLocal: Candidate[],
 ): Promise<Set<string>> {
@@ -119,8 +119,8 @@ async function phonesExistingInBlocks(
   return matches;
 }
 
-export async function sincronizarAgendaDoCelular(
-  deps: AgendaDeps,
+export async function synchronizePhoneAddressBook(
+  deps: AddressBookDependencies,
   e: {
     organizationId: string;
     session: string;
@@ -128,8 +128,8 @@ export async function sincronizarAgendaDoCelular(
     requestId: string;
     offset?: number;
   },
-): Promise<ResumoDaAgenda> {
-  const summary: ResumoDaAgenda = {
+): Promise<AddressBookSummary> {
+  const summary: AddressBookSummary = {
     lidos: 0,
     importados: 0,
     ja_existentes: 0,
@@ -164,7 +164,7 @@ export async function sincronizarAgendaDoCelular(
   const createdItems: string[] = [];
 
   for (const candidate of read.candidatos) {
-    if (summary.importados >= TETO_DE_IMPORTACOES) {
+    if (summary.importados >= IMPORT_LIMIT) {
       summary.truncado = true;
       summary.proximo_offset = candidate.linha;
       break;
@@ -247,10 +247,10 @@ export async function sincronizarAgendaDoCelular(
   return summary;
 }
 
-export function criarDepsDeAgenda(
+export function createAddressBookDependencies(
   admin: Admin,
-  listPage: AgendaDeps["listarPagina"],
-): AgendaDeps {
+  listPage: AddressBookDependencies["listarPagina"],
+): AddressBookDependencies {
   return {
     listarPagina: listPage,
     telefonesExistentes: async (organizationId, variantsLocal4) => {
@@ -266,7 +266,7 @@ export function criarDepsDeAgenda(
       for (const r of data ?? []) {
         for (const v of phoneLookupVariants((r as { phone_number: string }).phone_number)) matchesLocal.add(v);
       }
-      const extras = await contatosDonosDosExtras(admin, organizationId, variantsLocal4);
+      const extras = await contactsOwningExtras(admin, organizationId, variantsLocal4);
       for (const number of extras.keys()) {
         for (const v of phoneLookupVariants(number)) matchesLocal.add(v);
       }
@@ -285,14 +285,14 @@ export function criarDepsDeAgenda(
       return (data as string) ?? null;
     },
     titularesApagados: (organizationId, phonesLocal) =>
-      perguntarTitularesApagadosNoLote(admin, organizationId, phonesLocal),
+      askDeletedBatchDataSubjects(admin, organizationId, phonesLocal),
     emitirContatoCriado: async ({ organizationId, contactId, requestId }) => {
       await admin
         .rpc("emit_event", {
           p_event_type: "contact.created",
           p_entity_kind: "contact",
           p_entity_id: contactId,
-          p_payload: { source: ORIGEM_AGENDA_DO_CELULAR, has_phone: true, synced_from_phone: true },
+          p_payload: { source: PHONE_ADDRESS_BOOK_SOURCE, has_phone: true, synced_from_phone: true },
           p_metadata: { request_id: requestId, actor_type: "user" },
           p_organization_id: organizationId,
         })
@@ -303,7 +303,7 @@ export function criarDepsDeAgenda(
     marcarOrigem: async (organizationId, contactIds) => {
       const { error } = await admin
         .from("contacts")
-        .update({ source: ORIGEM_AGENDA_DO_CELULAR })
+        .update({ source: PHONE_ADDRESS_BOOK_SOURCE })
         .eq("organization_id", organizationId)
         .eq("source", "whatsapp")
         .in("id", contactIds);

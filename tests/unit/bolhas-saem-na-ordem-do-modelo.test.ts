@@ -5,7 +5,7 @@ import type pg from 'pg';
 import type { ToolSet } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 
-import { emOrdemDeEscrita } from '@/lib/agent-engine/agent/fila-de-envio';
+import { inWriteOrder } from '@/lib/agent-engine/agent/fila-de-envio';
 import {
   runBeforeSend,
   type RunBeforeSendArgs,
@@ -112,13 +112,13 @@ describe('One-step messages are output in the order the model wrote them', () =>
       'Mas pra 10.000 fotos/mês o Enterprise não compensa',
       'No seu volume, o Pro semestral é o que entrega mais',
     ];
-    await step(emOrdemDeEscrita(tools), corpos);
+    await step(inWriteOrder(tools), corpos);
     expect(sent).toEqual(corpos);
   });
 
   it('the slowest chain in the first call does not reverse the order', async () => {
     const { tools, enviadas: sent } = shift({ cadeiaMs: { '1': 30, '2': 0, '3': 10 } });
-    await step(emOrdemDeEscrita(tools), ['1', '2', '3']);
+    await step(inWriteOrder(tools), ['1', '2', '3']);
     expect(sent).toEqual(['1', '2', '3']);
   });
 
@@ -127,21 +127,21 @@ describe('One-step messages are output in the order the model wrote them', () =>
 
     const db = databaseOfBoundary([0, 40, 0, 10]);
     await withServiceBoundary(db, boundary, () =>
-      step(guardServiceTools(emOrdemDeEscrita(tools)), ['1', '2', '3']),
+      step(guardServiceTools(inWriteOrder(tools)), ['1', '2', '3']),
     );
     expect(sent).toEqual(['1', '2', '3']);
   });
 
   it('the shift sending cap applies to parallel calls', async () => {
     const { tools, enviadas: sent } = shift({ teto: 2, cadeiaMs: { a: 10 } });
-    const r = await step(emOrdemDeEscrita(tools), ['a', 'b', 'c']);
+    const r = await step(inWriteOrder(tools), ['a', 'b', 'c']);
     expect(sent).toEqual(['a', 'b']);
     expect(r[2]).toMatchObject({ ok: false, error: { code: 'turn_send_limit' } });
   });
 
   it('the failed call releases the turn: the next one sends', async () => {
     const sent: string[] = [];
-    const tools = emOrdemDeEscrita({
+    const tools = inWriteOrder({
       send_message: {
         inputSchema: {} as never,
         execute: async ({ body }: { body: string }) => {
@@ -169,7 +169,7 @@ describe('One-step messages are output in the order the model wrote them', () =>
         return { ok: true };
       },
     });
-    const tools = emOrdemDeEscrita({
+    const tools = inWriteOrder({
       send_message: tool('send_message', 30),
       present_catalog_items: tool('present_catalog_items', 0),
       send_template: tool('send_template', 20),
@@ -196,7 +196,7 @@ describe('One-step messages are output in the order the model wrote them', () =>
     } as unknown as Queryable;
 
     const r = await withServiceBoundary(db, boundary, () => {
-      const execute = guardServiceTools(emOrdemDeEscrita(tools))!.send_message!.execute!;
+      const execute = guardServiceTools(inWriteOrder(tools))!.send_message!.execute!;
       return Promise.allSettled(['velha', 'nova'].map((body) => execute({ body }, {} as never)));
     });
     expect(r[0]).toMatchObject({ status: 'rejected' });
@@ -206,14 +206,14 @@ describe('One-step messages are output in the order the model wrote them', () =>
 
   it('tool that doesn\'t talk to the customer stays out of the queue', () => {
     const readContext = { inputSchema: {} as never, execute: async () => ({}) };
-    const tools = emOrdemDeEscrita({ get_lead_context: readContext } as unknown as ToolSet);
+    const tools = inWriteOrder({ get_lead_context: readContext } as unknown as ToolSet);
     expect(tools.get_lead_context).toBe(readContext);
   });
 });
 
 describe('fence: shift queues tools outside all layers', () => {
-  it('`emOrdemDeEscrita` wraps up the final set of tools for the shift', () => {
+  it('`inWriteOrder` wraps up the final set of tools for the shift', () => {
     const source = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-    expect(source).toMatch(/const tools = emOrdemDeEscrita\(\s*envolverFerramentasComTraco\(/);
+    expect(source).toMatch(/const tools = inWriteOrder\(\s*wrapToolsWithTracing\(/);
   });
 });

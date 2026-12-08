@@ -1,27 +1,27 @@
 import { notFound } from "next/navigation";
 
-import { CssPersonalizado } from "./_css-personalizado";
-import { TemaDaPlataforma } from "./_tema-da-plataforma";
+import { CustomCss } from "./_css-personalizado";
+import { PlatformTheme } from "./_tema-da-plataforma";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  cssPersonalizadoDaInstalacao,
-  cssPersonalizadoEscuroDaInstalacao,
-  validarCssPersonalizado,
+  installationCustomCss,
+  installationCustomDarkCss,
+  validateCustomCss,
 } from "@/lib/branding/css-personalizado";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { logoDaCamada } from "@/lib/branding/logo";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import { camadaDaInstalacao, camadaDoAmbiente, resolverMarca } from "@/lib/branding/resolve";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { layerLogo } from "@/lib/branding/logo";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
+import { installationLayer, environmentLayer, resolveLayeredBranding } from "@/lib/branding/resolve";
 import { env } from "@/lib/env";
 import {
-  idDoTemaDaPlataforma,
-  temasInstaladosDaPlataforma,
+  platformThemeId,
+  installedPlatformThemes,
 } from "@/lib/extensions/tema-da-plataforma";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDaMarca } from "./_form";
+import { BrandingForm } from "./_form";
 
 export const metadata = { title: "Installation branding" };
 export const dynamic = "force-dynamic";
@@ -40,43 +40,43 @@ function readableTimestamp(iso: string | null, language: string): string | null 
 export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
-  const language = normalizarIdioma(user.locale);
+  const language = normalizeLanguage(user.locale);
 
   const [row, customCss, darkCustomCss, installedThemes, selectedTheme] =
     await Promise.all([
-      marcaDaInstalacao(),
-      cssPersonalizadoDaInstalacao(),
-      cssPersonalizadoEscuroDaInstalacao(),
-      temasInstaladosDaPlataforma(),
-      idDoTemaDaPlataforma(),
+      installationBranding(),
+      installationCustomCss(),
+      installationCustomDarkCss(),
+      installedPlatformThemes(),
+      platformThemeId(),
     ]);
   // Each field has its OWN scope: the layout applies the same prefix, so the
   // screen reports exactly what is active (or the error for the right field).
-  const cssValidation = validarCssPersonalizado(customCss, "claro");
-  const darkCssValidation = validarCssPersonalizado(darkCustomCss, "escuro");
+  const cssValidation = validateCustomCss(customCss, "claro");
+  const darkCssValidation = validateCustomCss(darkCustomCss, "escuro");
   // The SAME stack as `app/layout.tsx` — database first, installation file below.
-  const brand = resolverMarca([camadaDaInstalacao(row), camadaDoAmbiente(env)], REGUA_DO_PRODUTO);
+  const brand = resolveLayeredBranding([installationLayer(row), environmentLayer(env)], PRODUCT_SCALE);
 
   // What would appear WITHOUT the uploaded file — the SAME stack with
   // `logo_path` cleared, not an isolated read of `APP_LOGO_URL`.
-  const withoutUploadedFile = resolverMarca(
-    [camadaDaInstalacao(row ? { ...row, logo_path: null } : null), camadaDoAmbiente(env)],
-    REGUA_DO_PRODUTO,
+  const withoutUploadedFile = resolveLayeredBranding(
+    [installationLayer(row ? { ...row, logo_path: null } : null), environmentLayer(env)],
+    PRODUCT_SCALE,
   );
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Branding", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Branding", language)}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          {traduzir(
+          {translate(
             "The name and color that this system shows everyone who uses this installation.",
             language,
           )}
         </p>
       </div>
 
-      <FormularioDaMarca
+      <BrandingForm
         gravada={{
           app_name: row?.app_name ?? null,
           logo_url: row?.logo_url ?? null,
@@ -91,7 +91,7 @@ export default async function Page() {
         logoEmVigor={brand.logoUrl}
         logoEscuroEmVigor={brand.logoDarkUrl}
         // Same path-to-logo-URL conversion; `null` when no file was uploaded.
-        iconeDaAba={logoDaCamada(row?.favicon_path, null)}
+        iconeDaAba={layerLogo(row?.favicon_path, null)}
         logoDoAmbiente={withoutUploadedFile.logoUrl}
         origens={brand.origens}
         // When `seeded_from_env` is set, this row was copied from the
@@ -100,7 +100,7 @@ export default async function Page() {
         fallbackEm={readableTimestamp(row?.fallback_at ?? null, tagDeIdioma(language))}
         fallbackMotivo={row?.fallback_reason ?? null}
       />
-      <TemaDaPlataforma
+      <PlatformTheme
         // Only what the selector displays: the platform READ checks the ID in
         // the database on every render, so the screen need not pass the whole theme.
         temas={installedThemes.map((installedTheme) => ({
@@ -111,7 +111,7 @@ export default async function Page() {
         }))}
         escolhido={selectedTheme}
       />
-      <CssPersonalizado
+      <CustomCss
         gravado={customCss}
         gravadoEscuro={darkCustomCss}
         erroAtual={cssValidation.erro}

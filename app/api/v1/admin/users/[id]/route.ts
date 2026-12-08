@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -18,7 +18,7 @@ export async function GET(
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();

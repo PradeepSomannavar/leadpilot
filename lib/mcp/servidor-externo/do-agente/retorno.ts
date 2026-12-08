@@ -8,31 +8,31 @@ import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
 import {
-  clienteDoServidor,
-  consumirPedido,
-  gravarCredencial,
-  pedidoValido,
-  urlDeAutorizacaoDoPedido,
+  serverClient,
+  consumeRequest,
+  saveCredential,
+  validRequest,
+  requestAuthorizationUrl,
 } from "./credencial";
-import { urlDoCallbackMcp } from "./enderecos";
-import { ErroDeOauth, trocarCodigo, type OpcoesDeRede } from "./oauth";
-import { lerServidor } from "./registro";
+import { mcpCallbackUrl } from "./enderecos";
+import { OauthError, exchangeCode, type NetworkOptions } from "./oauth";
+import { readServer } from "./registro";
 
-export type DesfechoDoInicio = { ok: true; destino: string } | { ok: false; motivo: "pedido_invalido" | "servidor_indisponivel" };
+export type StartOutcome = { ok: true; destino: string } | { ok: false; motivo: "pedido_invalido" | "servidor_indisponivel" };
 
 
-export async function iniciarAutorizacao(supabase: SupabaseClient, state: string): Promise<DesfechoDoInicio> {
-  const request = await pedidoValido(supabase, state);
+export async function startAuthorization(supabase: SupabaseClient, state: string): Promise<StartOutcome> {
+  const request = await validRequest(supabase, state);
   if (!request) return { ok: false, motivo: "pedido_invalido" };
-  const server = await lerServidor(supabase, request.organizationId, request.servidorId);
+  const server = await readServer(supabase, request.organizationId, request.servidorId);
   if (!server || !server.ativo || server.modo !== "oauth_por_contato") {
     return { ok: false, motivo: "servidor_indisponivel" };
   }
-  const destination = urlDeAutorizacaoDoPedido(server, request);
+  const destination = requestAuthorizationUrl(server, request);
   return destination ? { ok: true, destino: destination } : { ok: false, motivo: "servidor_indisponivel" };
 }
 
-export type DesfechoDoRetorno =
+export type CallbackOutcome =
   | "autorizado"
   | "pedido_invalido"
   | "recusado_pelo_contato"
@@ -70,7 +70,7 @@ async function revocationOfConversationClosed(
 }
 
 
-export async function processarRetorno(
+export async function processCallback(
   supabase: SupabaseClient,
   parameters: {
     servidor: string | null;
@@ -79,15 +79,15 @@ export async function processarRetorno(
     error: string | null;
     iss?: string | null;
   },
-  options?: OpcoesDeRede,
-): Promise<DesfechoDoRetorno> {
+  options?: NetworkOptions,
+): Promise<CallbackOutcome> {
   if (!parameters.state) return "pedido_invalido";
-  const request = await consumirPedido(supabase, parameters.state);
+  const request = await consumeRequest(supabase, parameters.state);
   if (!request) return "pedido_invalido";
   if (request.servidorId !== parameters.servidor) return "pedido_invalido";
 
-  const server = await lerServidor(supabase, request.organizationId, request.servidorId);
-  const customer = server ? clienteDoServidor(server) : null;
+  const server = await readServer(supabase, request.organizationId, request.servidorId);
+  const customer = server ? serverClient(server) : null;
   if (!server || !customer || server.modo !== "oauth_por_contato" || !server.ativo) {
     return "servidor_indisponivel";
   }
@@ -108,12 +108,12 @@ export async function processarRetorno(
   }
 
   try {
-    const tokens = await trocarCodigo(
+    const tokens = await exchangeCode(
       customer,
       {
         code: parameters.code,
         codeVerifier: request.codeVerifier,
-        redirectUri: urlDoCallbackMcp(request.servidorId),
+        redirectUri: mcpCallbackUrl(request.servidorId),
         escopos: request.escopos,
       },
       options,
@@ -124,7 +124,7 @@ export async function processarRetorno(
       request.conversationId,
       server.retencaoHoras,
     );
-    const stored = await gravarCredencial(supabase, server, request.contactId, tokens, { ...options, revogarApos: revokeAfter });
+    const stored = await saveCredential(supabase, server, request.contactId, tokens, { ...options, revogarApos: revokeAfter });
     if (!stored) return "troca_falhou";
     void audit({
       action: "contact.mcp_acesso_autorizado",
@@ -143,13 +143,13 @@ export async function processarRetorno(
     logger.warn("troca do code do OAuth MCP falhou", {
       organization_id: request.organizationId,
       servidor_id: server.id,
-      motivo: err instanceof ErroDeOauth ? err.codigo : "desconhecido",
+      motivo: err instanceof OauthError ? err.codigo : "desconhecido",
     });
     return "troca_falhou";
   }
 }
 
-const TEXTS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: string; corpo: string }> = {
+const TEXTS: Record<CallbackOutcome | "pedido_invalido_inicio", { titulo: string; corpo: string }> = {
   autorizado: { titulo: "Access authorized", corpo: "Done! You can go back to the conversation now." },
   pedido_invalido: {
     titulo: "Link expired or already used",
@@ -174,7 +174,7 @@ const TEXTS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: stri
 };
 
 
-export function paginaDoDesfecho(outcome: keyof typeof TEXTS): string {
+export function outcomePage(outcome: keyof typeof TEXTS): string {
   const { titulo: title, corpo: body } = TEXTS[outcome];
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>body{font-family:system-ui,sans-serif;background:#f6f6f4;color:#1c1c1a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:420px;background:#fff;border:1px solid #e3e3df;border-radius:12px;padding:28px}h1{font-size:1.25rem;margin:0 0 8px}p{margin:0;line-height:1.5;color:#4a4a46}@media (prefers-color-scheme:dark){body{background:#151514;color:#ededea}main{background:#1f1f1d;border-color:#33332f}p{color:#b8b8b2}}</style></head><body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
 }

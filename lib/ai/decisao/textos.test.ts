@@ -1,31 +1,31 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  AO_EXCLUIR_A_CHAVE_DO_JEV,
-  avisoAoExcluirAChaveDoJev,
-  AVISO_DO_JEV,
-  avisoDoJevNaCentral,
-  JEV_FALHOU_AO_LADO,
-  JEV_FALHOU_E_A_IA_COBRIU,
-  JEV_FALHOU_SEM_RESERVA,
-  O_QUE_FAZER_DO_JEV,
+  ON_DELETING_JEV_KEY,
+  jevKeyDeletionNotice,
+  JEV_NOTICE,
+  jevInboxNotice,
+  JEV_FAILED_IN_PARALLEL,
+  JEV_FAILED_AI_TOOK_OVER,
+  JEV_FAILED_WITHOUT_FALLBACK,
+  JEV_NEXT_STEPS,
 } from "@/lib/ai/decisao/textos";
-import { TAREFA_DO_CLIMA, TAREFA_DO_ROTEADOR } from "@/lib/ai/decisao/tarefas";
-import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { MOOD_TASK, ROUTER_TASK } from "@/lib/ai/decisao/tarefas";
+import { SOURCE_EXPLANATION } from "@/lib/ai/pontos/resolver";
+import { translate } from "@/lib/i18n/dicionario";
 
 const TEXTS = [
-  ...Object.values(O_QUE_FAZER_DO_JEV),
-  ...Object.values(AVISO_DO_JEV),
-  EXPLICACAO_DA_ORIGEM.jev,
-  EXPLICACAO_DA_ORIGEM.jev_observacao,
-  EXPLICACAO_DA_ORIGEM.jev_teste,
-  EXPLICACAO_DA_ORIGEM.reserva_do_jev,
-  EXPLICACAO_DA_ORIGEM.jev_cobriu,
-  JEV_FALHOU_SEM_RESERVA,
-  JEV_FALHOU_AO_LADO,
-  JEV_FALHOU_E_A_IA_COBRIU,
-  ...Object.values(AO_EXCLUIR_A_CHAVE_DO_JEV),
+  ...Object.values(JEV_NEXT_STEPS),
+  ...Object.values(JEV_NOTICE),
+  SOURCE_EXPLANATION.jev,
+  SOURCE_EXPLANATION.jev_observacao,
+  SOURCE_EXPLANATION.jev_teste,
+  SOURCE_EXPLANATION.reserva_do_jev,
+  SOURCE_EXPLANATION.jev_cobriu,
+  JEV_FAILED_WITHOUT_FALLBACK,
+  JEV_FAILED_IN_PARALLEL,
+  JEV_FAILED_AI_TOOK_OVER,
+  ...Object.values(ON_DELETING_JEV_KEY),
 ];
 
 describe("Jev operator-facing text", () => {
@@ -40,48 +40,48 @@ describe("Jev operator-facing text", () => {
   });
 
   it("Central notification explains the action, existing-AI coverage and automatic closure", () => {
-    const withFallback = avisoDoJevNaCentral("credencial_invalida", true, (t) => t);
-    expect(withFallback.title).toBe(AVISO_DO_JEV.titulo);
-    expect(withFallback.body).toContain(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    expect(withFallback.body).toContain(AVISO_DO_JEV.comReserva);
-    expect(withFallback.body).toContain(AVISO_DO_JEV.rearme);
+    const withFallback = jevInboxNotice("credencial_invalida", true, (t) => t);
+    expect(withFallback.title).toBe(JEV_NOTICE.titulo);
+    expect(withFallback.body).toContain(JEV_NEXT_STEPS.jev_credencial_invalida);
+    expect(withFallback.body).toContain(JEV_NOTICE.comReserva);
+    expect(withFallback.body).toContain(JEV_NOTICE.rearme);
 
-    const withoutFallback = avisoDoJevNaCentral("sem_credito", false, (t) => t);
-    expect(withoutFallback.body).toContain(AVISO_DO_JEV.semReserva);
-    expect(withoutFallback.body).not.toContain(AVISO_DO_JEV.comReserva);
+    const withoutFallback = jevInboxNotice("sem_credito", false, (t) => t);
+    expect(withoutFallback.body).toContain(JEV_NOTICE.semReserva);
+    expect(withoutFallback.body).not.toContain(JEV_NOTICE.comReserva);
   });
 
 
 
   it("a neighboring Jev failure does not claim service occurred", () => {
-    expect(JEV_FALHOU_AO_LADO).not.toMatch(/atendimento/i);
+    expect(JEV_FAILED_IN_PARALLEL).not.toMatch(/atendimento/i);
   });
 
   describe("notification when deleting the Jev key", () => {
-    const SENTIMENT = TAREFA_DO_CLIMA.rotulo;
-    const ROUTER = TAREFA_DO_ROTEADOR.rotulo;
+    const SENTIMENT = MOOD_TASK.rotulo;
+    const ROUTER = ROUTER_TASK.rotulo;
     it("with another suitable key remaining, Jev stays enabled", () => {
-      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: true, tarefas: [SENTIMENT], temIaPrincipal: false })).toEqual([
-        AO_EXCLUIR_A_CHAVE_DO_JEV.outraChave,
+      expect(jevKeyDeletionNotice({ temOutraChave: true, tarefas: [SENTIMENT], temIaPrincipal: false })).toEqual([
+        ON_DELETING_JEV_KEY.outraChave,
       ]);
     });
     it("sentiment among tasks: explains who measures without Jev", () => {
-      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [SENTIMENT, ROUTER], temIaPrincipal: true })).toEqual([
-        AO_EXCLUIR_A_CHAVE_DO_JEV.usada,
-        AO_EXCLUIR_A_CHAVE_DO_JEV.climaComIa,
+      expect(jevKeyDeletionNotice({ temOutraChave: false, tarefas: [SENTIMENT, ROUTER], temIaPrincipal: true })).toEqual([
+        ON_DELETING_JEV_KEY.usada,
+        ON_DELETING_JEV_KEY.climaComIa,
       ]);
-      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [SENTIMENT], temIaPrincipal: false })).toContain(
-        AO_EXCLUIR_A_CHAVE_DO_JEV.climaSemIa,
+      expect(jevKeyDeletionNotice({ temOutraChave: false, tarefas: [SENTIMENT], temIaPrincipal: false })).toContain(
+        ON_DELETING_JEV_KEY.climaSemIa,
       );
     });
     it("paused sentiment: does not mention sentiment", () => {
-      const warning = avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [ROUTER], temIaPrincipal: false });
-      expect(warning).toEqual([AO_EXCLUIR_A_CHAVE_DO_JEV.usada]);
+      const warning = jevKeyDeletionNotice({ temOutraChave: false, tarefas: [ROUTER], temIaPrincipal: false });
+      expect(warning).toEqual([ON_DELETING_JEV_KEY.usada]);
       expect(warning.join(" ")).not.toMatch(/clima/);
     });
     it("no running tasks: does not claim Jev uses the key", () => {
-      const warning = avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [], temIaPrincipal: true });
-      expect(warning).toEqual([AO_EXCLUIR_A_CHAVE_DO_JEV.nenhumaTarefa]);
+      const warning = jevKeyDeletionNotice({ temOutraChave: false, tarefas: [], temIaPrincipal: true });
+      expect(warning).toEqual([ON_DELETING_JEV_KEY.nenhumaTarefa]);
       expect(warning.join(" ")).not.toMatch(/O Jev usa esta chave/);
     });
   });

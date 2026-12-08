@@ -1,13 +1,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
+import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { logger } from "@/lib/logger";
 
 import { dayStartInTz, warmupCapFor } from "./engine";
 
 
-export interface EstadoDoPacing {
+export interface PacingState {
 
   lastSentAt: Date | null;
 
@@ -16,17 +16,17 @@ export interface EstadoDoPacing {
   numberActivatedAt: Date | null;
 }
 
-export type DecisaoDeEspacamento =
+export type SpacingDecision =
   | { liberado: true }
   | { liberado: false; motivo: "espacamento" | "teto_diario"; liberaEm: Date };
 
 
-export async function lerEstadoDoPacing(
+export async function readPacingState(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
   input: { agora: Date; timezone: string },
-): Promise<EstadoDoPacing> {
+): Promise<PacingState> {
   const dayStart = dayStartInTz(input.agora, input.timezone);
 
   const lastValue = await admin
@@ -82,7 +82,7 @@ export async function lerEstadoDoPacing(
 }
 
 
-export async function registrarEnvioNoLedger(
+export async function recordSendInLedger(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
@@ -103,9 +103,9 @@ export async function registrarEnvioNoLedger(
 }
 
 
-export function decidirEspacamento(input: {
+export function decideSpacing(input: {
   agora: Date;
-  estado: EstadoDoPacing;
+  estado: PacingState;
   throttleMs: number;
   jitterMaxMs: number;
   timezone: string;
@@ -113,7 +113,7 @@ export function decidirEspacamento(input: {
 
   crmDailyLimit: number | null;
   rng?: () => number;
-}): DecisaoDeEspacamento {
+}): SpacingDecision {
   const { agora: now, estado: state } = input;
   const rng = input.rng ?? Math.random;
 
@@ -149,11 +149,11 @@ export function decidirEspacamento(input: {
 }
 
 
-export async function criarPacingDoCanal(admin: SupabaseClient) {
+export async function createChannelPacing(admin: SupabaseClient) {
   return {
     async decide(organizationId: string, channelSessionId: string, now: Date) {
-      const knobs = await knobsDoCanal(admin, organizationId, channelSessionId);
-      const state = await lerEstadoDoPacing(admin, organizationId, channelSessionId, {
+      const knobs = await channelKnobs(admin, organizationId, channelSessionId);
+      const state = await readPacingState(admin, organizationId, channelSessionId, {
         agora: now,
         timezone: knobs.timezone,
       });
@@ -163,7 +163,7 @@ export async function criarPacingDoCanal(admin: SupabaseClient) {
         .eq("organization_id", organizationId)
         .eq("id", channelSessionId)
         .maybeSingle();
-      return decidirEspacamento({
+      return decideSpacing({
         agora: now,
         estado: state,
         throttleMs: knobs.throttleMs,
@@ -175,7 +175,7 @@ export async function criarPacingDoCanal(admin: SupabaseClient) {
       });
     },
     async registraEnvio(organizationId: string, channelSessionId: string, when: Date) {
-      await registrarEnvioNoLedger(admin, organizationId, channelSessionId, when);
+      await recordSendInLedger(admin, organizationId, channelSessionId, when);
     },
   };
 }

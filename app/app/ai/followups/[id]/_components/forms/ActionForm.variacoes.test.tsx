@@ -5,11 +5,11 @@ import type { ConfigOf } from "./shared";
 import { ActionForm } from "./ActionForm";
 
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
 }));
 vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
-  useModelosAprovadosDoFluxo: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
+  useApprovedFlowTemplates: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 

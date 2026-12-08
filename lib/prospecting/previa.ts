@@ -1,57 +1,57 @@
 import { z } from "zod";
 
-import { ehAgregador, ehSemSite, type SiteEnrichment } from "./site-classify";
-import { siteEfetivo } from "./site-efetivo";
+import { isAggregator, isMissingSite, type SiteEnrichment } from "./site-classify";
+import { effectiveSite } from "./site-efetivo";
 
-export const previaSalvaSchema = z.object({
+export const savedPreviewSchema = z.object({
   texto: z.string().min(1).max(4000),
   baseada_em: z.string().min(1).max(160),
   gerada_em: z.string().min(1).max(40),
   agente_id: z.string().uuid(),
   briefing_editado_em: z.string().max(40).optional(),
 });
-export type PreviaSalva = z.infer<typeof previaSalvaSchema>;
+export type SavedPreview = z.infer<typeof savedPreviewSchema>;
 
-export interface DadosDaPrevia {
+export interface PreviewData {
   website: string | null;
   site?: SiteEnrichment | null;
-  previa?: PreviaSalva | null;
+  previa?: SavedPreview | null;
 }
 
-export function chaveDaAuditoria(data: Pick<DadosDaPrevia, "website" | "site">): string | null {
+export function auditKey(data: Pick<PreviewData, "website" | "site">): string | null {
   const stored = data.site;
   if (stored) return `${stored.classe}@${stored.verificado_em}`;
-  if (ehSemSite(data.website)) return "sem-site@derivado";
-  if (ehAgregador(data.website)) return "agregador@derivado";
+  if (isMissingSite(data.website)) return "sem-site@derivado";
+  if (isAggregator(data.website)) return "agregador@derivado";
   return null;
 }
 
-export function previaValida(data: DadosDaPrevia): PreviaSalva | null {
+export function validPreview(data: PreviewData): SavedPreview | null {
   if (!data.previa) return null;
-  const parsed = previaSalvaSchema.safeParse(data.previa);
+  const parsed = savedPreviewSchema.safeParse(data.previa);
   if (!parsed.success) return null;
-  const key = chaveDaAuditoria(data);
+  const key = auditKey(data);
   if (!key || parsed.data.baseada_em !== key) return null;
   return parsed.data;
 }
 
-export function previaDoAgente(
-  data: DadosDaPrevia,
+export function agentPreview(
+  data: PreviewData,
   agentId: string,
   briefingEditedIn?: string,
-): PreviaSalva | null {
-  const preview = previaValida(data);
+): SavedPreview | null {
+  const preview = validPreview(data);
   if (!preview || preview.agente_id !== agentId) return null;
   return preview.briefing_editado_em === briefingEditedIn ? preview : null;
 }
 
-export async function gravarPrevia(
+export async function savePreview(
   db: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
   args: {
     organizationId: string;
     campaignId: string;
     candidateId: string;
-    previa: PreviaSalva;
+    previa: SavedPreview;
   },
 ): Promise<void> {
   await db.query(
@@ -60,9 +60,9 @@ export async function gravarPrevia(
   );
 }
 
-export function previaPorGerar(
+export function pendingPreview(
   c: {
-    data: DadosDaPrevia;
+    data: PreviewData;
     status?: string | null;
     selected?: boolean | null;
   },
@@ -71,6 +71,6 @@ export function previaPorGerar(
   if (c.selected === false) return false;
   if (c.status !== "new" && c.status !== "queued") return false;
   if (c.data.previa) return false;
-  const site = siteEfetivo(c.data, nowIso);
+  const site = effectiveSite(c.data, nowIso);
   return !!site && !(site.provisorio ?? false);
 }

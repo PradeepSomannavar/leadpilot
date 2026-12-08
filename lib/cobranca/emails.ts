@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
-import type { TextoDoAviso } from "@/lib/cobranca/avisos";
+import { outputBranding } from "@/lib/branding/saida";
+import type { NoticeText } from "@/lib/cobranca/avisos";
 import { sendEmail } from "@/lib/email/roteador";
-import { buildEmailDaCobranca } from "@/lib/email/templates/cobranca";
+import { buildBillingEmail } from "@/lib/email/templates/cobranca";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
@@ -22,7 +22,7 @@ async function emailsOf(admin: SupabaseClient, ids: readonly string[], strict = 
   return [...new Set(readItems.filter((e): e is string => typeof e === "string" && e.includes("@")))];
 }
 
-export async function emailsDosAdmins(
+export async function adminEmails(
   admin: SupabaseClient,
   orgId: string,
   {
@@ -44,11 +44,11 @@ export async function emailsDosAdmins(
   return emailsOf(admin, ids.filter((id) => !except.includes(id)), strictLocal);
 }
 
-export async function emailDoAdminDaEmpresa(admin: SupabaseClient, orgId: string): Promise<string | null> {
+export async function companyAdminEmail(admin: SupabaseClient, orgId: string): Promise<string | null> {
   const { data, error } = await admin.from("platform_admins").select("user_id").is("revoked_at", null);
   if (error) throw new Error(`unreadable owners (${error.code ?? "sem_codigo"})`);
   const owners = ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id);
-  return (await emailsDosAdmins(admin, orgId, { semProvisorio: true, exceto: owners, estrito: true }))[0] ?? null;
+  return (await adminEmails(admin, orgId, { semProvisorio: true, exceto: owners, estrito: true }))[0] ?? null;
 }
 
 async function sendToEach(
@@ -63,18 +63,18 @@ async function sendToEach(
   }
 }
 
-export async function enviarAvisoAosAdmins(
+export async function sendNoticeToAdmins(
   admin: SupabaseClient,
   org: { id: string; idioma: Idioma },
-  textLocal: TextoDoAviso,
+  textLocal: NoticeText,
   linkOfPayment: string | null,
 ): Promise<void> {
   try {
-    const toLocal2 = await emailsDosAdmins(admin, org.id);
+    const toLocal2 = await adminEmails(admin, org.id);
     if (toLocal2.length === 0) return;
-    const t = (s: string) => traduzir(s, org.idioma);
-    const brand = await marcaDaSaida(org.id, { semMemo: true });
-    const email = buildEmailDaCobranca({
+    const t = (s: string) => translate(s, org.idioma);
+    const brand = await outputBranding(org.id, { semMemo: true });
+    const email = buildBillingEmail({
       titulo: textLocal.titulo,
       corpo: textLocal.corpo,
       marca: brand,
@@ -90,17 +90,17 @@ export async function enviarAvisoAosAdmins(
   }
 }
 
-export async function avisarTrocaDeChave(admin: SupabaseClient, o: { antigo: string | null; novo: string }): Promise<void> {
+export async function notifyKeyChange(admin: SupabaseClient, o: { antigo: string | null; novo: string }): Promise<void> {
   try {
     const { data, error } = await admin.from("platform_admins").select("user_id").eq("scope", "full").is("revoked_at", null);
     if (error) throw new Error(`unreadable owners (${error.code ?? "sem_codigo"})`);
     const toLocal3 = await emailsOf(admin, ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id));
     if (toLocal3.length === 0) return;
-    const brandLocal = await marcaDaSaida(null, { semMemo: true });
+    const brandLocal = await outputBranding(null, { semMemo: true });
     const title = o.antigo
       ? `The installation's billing key was changed (…${o.antigo} → …${o.novo})`
       : `The installation's billing key was connected (…${o.novo})`;
-    const email = buildEmailDaCobranca({
+    const email = buildBillingEmail({
       titulo: title,
       corpo: "If it wasn't you, go to Admin › Billing › Connection and connect the right key now.",
       marca: brandLocal,

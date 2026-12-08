@@ -1,7 +1,7 @@
 
 import { extFromMime } from "@/lib/messaging/media/types";
 
-export interface MidiaParaBaixar {
+export interface MediaToDownload {
 
   id: string;
 
@@ -52,7 +52,7 @@ function timestamp(sentAt: string | null, timezone: string): string | null {
   }
 }
 
-export function nomeParaBaixar(media: MidiaParaBaixar, timezone: string): string {
+export function downloadName(media: MediaToDownload, timezone: string): string {
   if (media.nomeOriginal) return media.nomeOriginal;
   const mime = (media.media_mime ?? "").toLowerCase();
   const parts = [prefixOfType(mime), timestamp(media.sent_at, timezone), media.id.replace(/-/g, "").slice(0, 6)]

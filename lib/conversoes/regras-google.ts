@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const CATEGORIAS_DE_CONVERSAO = [
+export const CONVERSION_CATEGORIES = [
   { valor: "DEFAULT", rotulo: "Default" },
   { valor: "CONTACT", rotulo: "Contact (conversation, call, email)" },
   { valor: "SUBMIT_LEAD_FORM", rotulo: "Lead form submission" },
@@ -24,48 +24,48 @@ export const CATEGORIAS_DE_CONVERSAO = [
   { valor: "ENGAGEMENT", rotulo: "Engagement" },
 ] as const;
 
-export type CategoriaDeConversao = (typeof CATEGORIAS_DE_CONVERSAO)[number]["valor"];
+export type ConversionCategory = (typeof CONVERSION_CATEGORIES)[number]["valor"];
 
-export const VALORES_DE_CATEGORIA = CATEGORIAS_DE_CONVERSAO.map((c) => c.valor) as [
-  CategoriaDeConversao,
-  ...CategoriaDeConversao[],
+export const CATEGORY_VALUES = CONVERSION_CATEGORIES.map((c) => c.valor) as [
+  ConversionCategory,
+  ...ConversionCategory[],
 ];
 
-export const CANAIS_DE_ENTRADA = [
+export const INBOUND_CHANNELS = [
   { valor: "todos", rotulo: "All channels" },
   { valor: "whatsapp", rotulo: "WhatsApp only" },
   { valor: "outros", rotulo: "Outside WhatsApp only" },
 ] as const;
 
-export type CanalDeEntrada = (typeof CANAIS_DE_ENTRADA)[number]["valor"];
+export type InboundChannel = (typeof INBOUND_CHANNELS)[number]["valor"];
 
-export const MODOS_DE_VALOR_DA_VENDA = ["obrigatorio", "quando_houver", "nunca"] as const;
-export type ModoDeValorDaVenda = (typeof MODOS_DE_VALOR_DA_VENDA)[number];
+export const SALE_VALUE_MODES = ["obrigatorio", "quando_houver", "nunca"] as const;
+export type SaleValueMode = (typeof SALE_VALUE_MODES)[number];
 
-export const EVENTO_DE_QUALIFICACAO_LEGADO = "QualifiedLead";
+export const LEGACY_QUALIFICATION_EVENT = "QualifiedLead";
 
 const DEFAULT_OF_EVENT_OF_STAGE = /^Etapa:[0-9a-f-]{36}$/;
 
-export function eventoDaEtapa(stageId: string): `Etapa:${string}` {
+export function stageEvent(stageId: string): `Etapa:${string}` {
   return `Etapa:${stageId}`;
 }
 
-export function ehEventoDeEtapa(name: unknown): name is string {
+export function isStageEvent(name: unknown): name is string {
   return (
     typeof name === "string" &&
-    (name === EVENTO_DE_QUALIFICACAO_LEGADO || DEFAULT_OF_EVENT_OF_STAGE.test(name))
+    (name === LEGACY_QUALIFICATION_EVENT || DEFAULT_OF_EVENT_OF_STAGE.test(name))
   );
 }
 
-export interface RegraDeConversaoGoogle {
+export interface GoogleConversionRule {
   id: string;
   stageId: string;
   eventName: string;
   label: string;
   googleActionId: string;
-  category: CategoriaDeConversao;
+  category: ConversionCategory;
   includedInConversions: boolean;
-  channel: CanalDeEntrada;
+  channel: InboundChannel;
   enabled: boolean;
   configuredAt: string;
 }
@@ -86,29 +86,29 @@ interface RowOfRule {
 const COLUMNS =
   "id, stage_id, event_name, label, google_action_id, category, included_in_conversions, channel, enabled, configured_at";
 
-function toRule(l: RowOfRule): RegraDeConversaoGoogle {
+function toRule(l: RowOfRule): GoogleConversionRule {
   return {
     id: l.id,
     stageId: l.stage_id,
     eventName: l.event_name,
     label: l.label,
     googleActionId: l.google_action_id,
-    category: (VALORES_DE_CATEGORIA as readonly string[]).includes(l.category)
-      ? (l.category as CategoriaDeConversao)
+    category: (CATEGORY_VALUES as readonly string[]).includes(l.category)
+      ? (l.category as ConversionCategory)
       : "DEFAULT",
     includedInConversions: l.included_in_conversions,
-    channel: CANAIS_DE_ENTRADA.some((c) => c.valor === l.channel)
-      ? (l.channel as CanalDeEntrada)
+    channel: INBOUND_CHANNELS.some((c) => c.valor === l.channel)
+      ? (l.channel as InboundChannel)
       : "todos",
     enabled: l.enabled,
     configuredAt: l.configured_at,
   };
 }
 
-export async function listarRegrasGoogle(
+export async function listGoogleRules(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<RegraDeConversaoGoogle[]> {
+): Promise<GoogleConversionRule[]> {
   const { data, error } = await admin
     .from("google_ads_conversion_rules")
     .select(COLUMNS)
@@ -117,11 +117,11 @@ export async function listarRegrasGoogle(
   return ((data ?? []) as RowOfRule[]).map(toRule);
 }
 
-export async function lerRegraDaEtapa(
+export async function readStageRule(
   admin: SupabaseClient,
   organizationId: string,
   stageId: string,
-): Promise<RegraDeConversaoGoogle | null> {
+): Promise<GoogleConversionRule | null> {
   const { data, error } = await admin
     .from("google_ads_conversion_rules")
     .select(COLUMNS)
@@ -132,7 +132,7 @@ export async function lerRegraDaEtapa(
   return data ? toRule(data as RowOfRule) : null;
 }
 
-export async function canalDoLead(
+export async function leadChannel(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
@@ -148,6 +148,6 @@ export async function canalDoLead(
   return (data ?? []).length > 0 ? "whatsapp" : "outros";
 }
 
-export function canalAtende(rule: CanalDeEntrada, ofLead: "whatsapp" | "outros"): boolean {
+export function channelMatches(rule: InboundChannel, ofLead: "whatsapp" | "outros"): boolean {
   return rule === "todos" || rule === ofLead;
 }

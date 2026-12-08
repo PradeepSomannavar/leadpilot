@@ -4,7 +4,7 @@
 export const ERRO_SEM_CANAL = "service_channel_not_found";
 
 
-export function mensagemDoErro(error: unknown): string {
+export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (error && typeof error === "object") {
     const { message } = error as { message?: unknown };
@@ -14,6 +14,6 @@ export function mensagemDoErro(error: unknown): string {
 }
 
 
-export function ehSemCanalDeAtendimento(error: unknown): boolean {
-  return mensagemDoErro(error) === ERRO_SEM_CANAL;
+export function isMissingServiceChannel(error: unknown): boolean {
+  return errorMessage(error) === ERRO_SEM_CANAL;
 }

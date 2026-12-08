@@ -9,14 +9,14 @@ import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { planCatalogPresentation } from "@/lib/catalogo/plano-de-apresentacao";
 import { prepareCatalogPresentationPayloads } from "@/lib/catalogo/preparo-de-apresentacao";
 import {
-  BUCKET_DA_MIDIA_DA_CONVERSA,
+  CONVERSATION_MEDIA_BUCKET,
   materializeCatalogPresentationSnapshotMedia,
   type CatalogPresentationStorage,
 } from "@/lib/catalogo/materializacao-de-apresentacao";
 import {
   CatalogPresentationResumeError,
-  CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL,
-  respostaAoVetoDaApresentacao,
+  PRESENTATION_MEDIA_UNAVAILABLE_CODE,
+  presentationVetoResponse,
   resumePersistedCatalogPresentation,
 } from "@/lib/catalogo/retomada-de-apresentacao";
 
@@ -605,7 +605,7 @@ describe("product media replaced or deleted during postponed presentation (real 
   }
 
   const copiesOfConversation = (objects: Map<string, Blob>) =>
-    [...objects.keys()].filter((k) => k.startsWith(`${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000`));
+    [...objects.keys()].filter((k) => k.startsWith(`${CONVERSATION_MEDIA_BUCKET}\u0000`));
 
   it.each(POSTPONEMENTS)("%s: unsent audio uses the conversation copy and the presentation completes", async (postponement) => {
     const { f, st, run, enviadasNaPrimeira: sentInFirst } = await postponeAfterOfFirst(postponement, ["TEXTO", "AUDIO"]);
@@ -629,7 +629,7 @@ describe("product media replaced or deleted during postponed presentation (real 
     const result = await run();
 
     expect(result).toMatchObject({
-      handled: true, disposition: "vetoed", code: CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL, sent: n, nextSeq: n + 1,
+      handled: true, disposition: "vetoed", code: PRESENTATION_MEDIA_UNAVAILABLE_CODE, sent: n, nextSeq: n + 1,
     });
     expect(f.sent).toHaveLength(sentInFirst);
     expect(f.sql.some((t) => t.includes("set catalog_presentation_snapshot = null"))).toBe(true);
@@ -648,11 +648,11 @@ describe("product media replaced or deleted during postponed presentation (real 
 
 describe("veto reason returned to the model", () => {
   it("includes the actual veto code and message, not fixed text", () => {
-    const commercial = respostaAoVetoDaApresentacao(0, {
+    const commercial = presentationVetoResponse(0, {
       code: "commercial_requires_human",
       message: "valores exigem um atendente.",
     });
-    const repeated = respostaAoVetoDaApresentacao(2, { code: "mass_identical", message: "copy repetida." });
+    const repeated = presentationVetoResponse(2, { code: "mass_identical", message: "copy repetida." });
 
     expect(commercial.message).toContain("commercial_requires_human");
     expect(commercial.message).toContain("valores exigem um atendente.");

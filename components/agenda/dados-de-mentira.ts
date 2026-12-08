@@ -1,11 +1,11 @@
 import { addDays, format, startOfWeek } from "date-fns";
 
-import type { Agendamento, HorarioLivre, Pessoa } from "./tipos";
+import type { Appointment, AvailableSlot, Person } from "./tipos";
 
 /** Dados de mentira da vitrine. */
-export const ANCORA = new Date(2026, 7, 26, 14, 37, 0); // 2026-08-26, quarta
+export const ANCHOR = new Date(2026, 7, 26, 14, 37, 0); // 2026-08-26, quarta
 
-export const PESSOAS: Pessoa[] = [
+export const PEOPLE: Person[] = [
   { id: "ana", nome: "Ana Prado", trilha: 1 },
   { id: "bruno", nome: "Bruno Sales", trilha: 2 },
   { id: "clara", nome: "Clara Nunes", trilha: 3 },
@@ -18,13 +18,13 @@ function em(dia: Date, hora: number, minuto: number): string {
   return d.toISOString();
 }
 
-const SEG = startOfWeek(ANCORA, { weekStartsOn: 0 });
+const SEG = startOfWeek(ANCHOR, { weekStartsOn: 0 });
 
 /**
  * Uma semana com densidade realista de clínica pequena: cheia em alguns dias,
  * vazia no domingo, com uma ocupação vinda do Google e um cancelado — os três …
  */
-export const AGENDAMENTOS: Agendamento[] = [
+export const APPOINTMENTS: Appointment[] = [
   { id: "c1", titulo: "Initial assessment", quemSeraAtendido: "Marina Alves", responsavelId: "ana", comeca: em(addDays(SEG, 1), 9, 0), termina: em(addDays(SEG, 1), 9, 45), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
   { id: "c2", titulo: "Follow-up", quemSeraAtendido: "Pedro Lima", responsavelId: "bruno", comeca: em(addDays(SEG, 1), 10, 30), termina: em(addDays(SEG, 1), 11, 0), tipo: "Follow-up", origem: "ui", situacao: "confirmed" },
   { id: "c3", titulo: "Property visit", quemSeraAtendido: "Souza family", responsavelId: "clara", comeca: em(addDays(SEG, 2), 14, 0), termina: em(addDays(SEG, 2), 15, 30), tipo: "Visit", origem: "ui", situacao: "confirmed" },
@@ -38,12 +38,12 @@ export const AGENDAMENTOS: Agendamento[] = [
   // Um passado JÁ RESOLVIDO, de propósito: sem ele o teste da decisão 17 só
   // poderia provar que os botões APARECEM, e não que eles somem depois de a …
   { id: "c12", titulo: "Consultation", quemSeraAtendido: "Vera Lins", responsavelId: "bruno", comeca: em(addDays(SEG, 1), 15, 0), termina: em(addDays(SEG, 1), 15, 30), tipo: "Consultation", origem: "ui", situacao: "completed" },
-  { id: "c11", titulo: "Encaixe", quemSeraAtendido: "Léo Martins", responsavelId: "ana", comeca: em(ANCORA, 16, 0), termina: em(ANCORA, 16, 30), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
+  { id: "c11", titulo: "Encaixe", quemSeraAtendido: "Léo Martins", responsavelId: "ana", comeca: em(ANCHOR, 16, 0), termina: em(ANCHOR, 16, 30), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
 ];
 
 /** Horários livres por dia, para o painel de marcação. */
-export const HORARIOS_POR_DIA: Record<string, HorarioLivre[]> = (() => {
-  const mapa: Record<string, HorarioLivre[]> = {};
+export const SLOTS_PER_DAY: Record<string, AvailableSlot[]> = (() => {
+  const mapa: Record<string, AvailableSlot[]> = {};
   const grade: Array<[number, number]> = [
     [9, 0], [9, 30], [10, 0], [10, 30], [11, 0], [14, 0], [14, 30], [15, 0], [15, 30], [16, 0],
   ];

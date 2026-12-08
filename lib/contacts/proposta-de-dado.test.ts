@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { CAMPOS_PROPONIVEIS, proporDadoDoContato, valorAceitavel } from "./proposta-de-dado";
+import { PROPOSABLE_FIELDS, proposeContactData, acceptableValue } from "./proposta-de-dado";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ data: null, error: null }) }),
@@ -37,42 +37,42 @@ describe("Code and database lists define the SAME boundary", () => {
   it("The migration chain accepts every code-proposable field", () => {
     const database = vocabularyFinal(textOfChain(), CONSTR);
     expect(database, "o CHECK da cadeia não aceita o que o código propõe — a proposta morreria em 23514").toEqual(
-      [...CAMPOS_PROPONIVEIS],
+      [...PROPOSABLE_FIELDS],
     );
   });
 
   it("The self-host baseline accepts every code-proposable field", () => {
     const databaseLocal = vocabularyFinal(readFileSync(BASELINE, "utf8"), CONSTR);
     expect(databaseLocal, "o baseline ficou para trás da cadeia: a VPS de quem instala recusaria o nascimento").toEqual(
-      [...CAMPOS_PROPONIVEIS],
+      [...PROPOSABLE_FIELDS],
     );
   });
 });
 
 describe("Birthdate is proposable data with a required format", () => {
   it("Enters the closed field list", () => {
-    expect(CAMPOS_PROPONIVEIS).toContain("birthdate");
+    expect(PROPOSABLE_FIELDS).toContain("birthdate");
   });
 
   it("Accepts the SAME format as column and PATCH: AAAA-MM-DD", () => {
-    expect(valorAceitavel("birthdate", "1990-09-14")).toBe(true);
-    expect(valorAceitavel("birthdate", "2024-02-29")).toBe(true);
+    expect(acceptableValue("birthdate", "1990-09-14")).toBe(true);
+    expect(acceptableValue("birthdate", "2024-02-29")).toBe(true);
   });
 
   it("Rejects date-shaped non-dates that cron could not trigger", () => {
-    expect(valorAceitavel("birthdate", "1990-02-30")).toBe(false);
-    expect(valorAceitavel("birthdate", "2023-02-29")).toBe(false);
-    expect(valorAceitavel("birthdate", "1990-13-01")).toBe(false);
+    expect(acceptableValue("birthdate", "1990-02-30")).toBe(false);
+    expect(acceptableValue("birthdate", "2023-02-29")).toBe(false);
+    expect(acceptableValue("birthdate", "1990-13-01")).toBe(false);
   });
 
   it("Rejects formats not saved by the screen and colloquial Brazilian shorthand", () => {
-    expect(valorAceitavel("birthdate", "14/09/1990")).toBe(false);
-    expect(valorAceitavel("birthdate", "14-09-1990")).toBe(false);
-    expect(valorAceitavel("birthdate", "14 de setembro de 1990")).toBe(false);
+    expect(acceptableValue("birthdate", "14/09/1990")).toBe(false);
+    expect(acceptableValue("birthdate", "14-09-1990")).toBe(false);
+    expect(acceptableValue("birthdate", "14 de setembro de 1990")).toBe(false);
   });
 
   it("Rejects future birthdates", () => {
-    expect(valorAceitavel("birthdate", "2999-01-01")).toBe(false);
+    expect(acceptableValue("birthdate", "2999-01-01")).toBe(false);
   });
 });
 
@@ -122,7 +122,7 @@ describe("Propose birthdate", () => {
       birthdate: null,
     });
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "birthdate",
@@ -151,7 +151,7 @@ describe("Propose birthdate", () => {
       birthdate: "1990-09-14",
     });
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "birthdate",
@@ -165,7 +165,7 @@ describe("Propose birthdate", () => {
   it("Invalid format rejects BEFORE the row exists", async () => {
     const { db, inseridas: insertedItemsLocal3 } = dbFake({ id: CONTACT, is_anonymized: false, birthdate: null });
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "birthdate",
@@ -312,7 +312,7 @@ describe("#2593: customer-provided phone", () => {
       { settings: OPTION_ENABLED },
     );
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -340,7 +340,7 @@ describe("#2593: customer-provided phone", () => {
   it("Case 1b — option DISABLED on a new installation without the key: phone becomes a PROPOSAL as before", async () => {
     const { db, inseridas: insertedItemsLocal6, atualizacoes: updatesLocal2, atividades: activitiesLocal2 } = dbOfPhone({ ...RECORD_EMPTY }, { settings: {} });
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -366,7 +366,7 @@ describe("#2593: customer-provided phone", () => {
       { settings: OPTION_DISABLED },
     );
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -381,7 +381,7 @@ describe("#2593: customer-provided phone", () => {
   it("Timeline TRACE: enabling the option creates an applied-number activity", async () => {
     const { db, atividades: activitiesLocal3 } = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED });
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -411,7 +411,7 @@ describe("#2593: customer-provided phone", () => {
       { settings: OPTION_ENABLED, leads: [] },
     );
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -425,7 +425,7 @@ describe("#2593: customer-provided phone", () => {
 
   it("Case 2 — a value not convertible to E.164 writes nothing to registration", async () => {
     const short = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED });
-    const r1 = await proporDadoDoContato(short.db, {
+    const r1 = await proposeContactData(short.db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -436,7 +436,7 @@ describe("#2593: customer-provided phone", () => {
     expect(short.inseridas).toHaveLength(0);
 
     const withoutDdi = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED });
-    const r2 = await proporDadoDoContato(withoutDdi.db, {
+    const r2 = await proposeContactData(withoutDdi.db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -456,7 +456,7 @@ describe("#2593: customer-provided phone", () => {
       { settings: OPTION_ENABLED },
     );
 
-    const r = await proporDadoDoContato(db, {
+    const r = await proposeContactData(db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -477,7 +477,7 @@ describe("#2593: customer-provided phone", () => {
 
   it("An UPDATE matching no row becomes a PROPOSAL without losing information or overwriting", async () => {
     const race = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED, linhasAtualizadas: 0 });
-    const r1 = await proporDadoDoContato(race.db, {
+    const r1 = await proposeContactData(race.db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",
@@ -493,7 +493,7 @@ describe("#2593: customer-provided phone", () => {
         erroNoUpdate: { code: "23505", message: "duplicate key value violates unique constraint" },
       },
     );
-    const r2 = await proporDadoDoContato(duplicate.db, {
+    const r2 = await proposeContactData(duplicate.db, {
       organizationId: ORG,
       contactId: CONTACT,
       campo: "phone_number",

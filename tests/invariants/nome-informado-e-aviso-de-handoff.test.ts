@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { registrarNomeInformado } from "@/lib/contacts/nome-informado";
+import { recordStatedName } from "@/lib/contacts/nome-informado";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
@@ -78,31 +78,31 @@ afterAll(async () => {
 describe("name reported against Postgres", () => {
   it("option off: nothing records", async () => {
     flag(false);
-    const r = await registrarNomeInformado(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY), "Maria Silva", nothing);
+    const r = await recordStatedName(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY), "Maria Silva", nothing);
     expect(r.aplicado).toBe(false);
     expect(await name(C_EMPTY)).toBeNull();
   });
   it("another organization in the id: does not record in the contact here", async () => {
     flag(true);
-    const r = await registrarNomeInformado(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY, OTHER_ORG), "Maria Silva", nothing);
+    const r = await recordStatedName(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY, OTHER_ORG), "Maria Silva", nothing);
     expect(r.aplicado).toBe(false);
     expect(await name(C_EMPTY)).toBeNull();
     expect(await audits(C_EMPTY)).toBe(0);
   });
   it("name already filled in by human: never overwrite", async () => {
     flag(true);
-    const r = await registrarNomeInformado(pool, ids(C_FULL, V_FULL, M_FULL), "Maria Silva", nothing);
+    const r = await recordStatedName(pool, ids(C_FULL, V_FULL, M_FULL), "Maria Silva", nothing);
     expect(r.aplicado).toBe(false);
     expect(await name(C_FULL)).toBe("Ana Humana");
     expect(await audits(C_FULL)).toBe(0);
   });
   it("empty name: writes once, with 1 audit; replay does not record again", async () => {
     flag(true);
-    const r = await registrarNomeInformado(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY), "Maria Silva", nothing);
+    const r = await recordStatedName(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY), "Maria Silva", nothing);
     expect(r).toEqual({ aplicado: true, nome: "Maria Silva" });
     expect(await name(C_EMPTY)).toBe("Maria Silva");
     expect(await audits(C_EMPTY)).toBe(1);
-    const r2 = await registrarNomeInformado(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY), "Maria Silva", nothing);
+    const r2 = await recordStatedName(pool, ids(C_EMPTY, V_EMPTY, M_EMPTY), "Maria Silva", nothing);
     expect(r2.aplicado).toBe(false);
     expect(await audits(C_EMPTY)).toBe(1);
   });

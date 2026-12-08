@@ -1,68 +1,68 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { FILTRO_VAZIO, filtroDeAudienciaSchema, type FiltroDeAudiencia } from "./audiencia";
+import { EMPTY_FILTER, audienceFilterSchema, type AudienceFilter } from "./audiencia";
 import type { TemplateContract } from "@/lib/channels/meta/template-contract";
 
 import {
-  buscarCandidatos,
-  contatosJaEmCampanha,
-  contatosQueRecusaramMarketingNaPlataforma,
+  findCandidates,
+  contactsAlreadyInCampaign,
+  contactsOptedOutOfPlatformMarketing,
 } from "./consulta-de-audiencia";
-import { hashDoEndereco, hashesExcluidos } from "./exclusoes";
+import { addressHash, excludedHashes } from "./exclusoes";
 import {
-  classificarAudiencia,
-  contarExclusoes,
-  normalizarEmail,
-  type CanalDaAudiencia,
-  type CandidatoDaAudiencia,
+  classifyAudience,
+  countExclusions,
+  normalizeEmail,
+  type AudienceChannel,
+  type AudienceCandidate,
 } from "./elegibilidade";
 import {
-  camposDoNegocioUsados,
-  resolverValoresDaCampanha,
-  textoDoModeloParaAConversa,
-  type VariaveisDaCampanha,
+  dealFieldsUsed,
+  resolveCampaignValues,
+  templateTextForConversation,
+  type CampaignVariables,
 } from "./modelo";
-import type { DefinicaoDoModelo } from "./modelo-da-conexao";
-import { renderizar } from "./renderizador";
-import type { MotivoDeExclusao } from "./tipos";
+import type { TemplateDefinition } from "./modelo-da-conexao";
+import { render } from "./renderizador";
+import type { ExclusionReason } from "./tipos";
 
 
-export interface ModeloPreparado {
-  definicao: DefinicaoDoModelo;
+export interface PreparedTemplate {
+  definicao: TemplateDefinition;
   contrato: TemplateContract;
-  variaveis: VariaveisDaCampanha;
+  variaveis: CampaignVariables;
 }
 
-export interface ResumoDoSnapshot {
+export interface SnapshotSummary {
   total: number;
   elegiveis: number;
   excluidos: number;
-  motivos: Partial<Record<MotivoDeExclusao, number>>;
+  motivos: Partial<Record<ExclusionReason, number>>;
 }
 
 
 const INSERT_BATCH = 500;
 
 
-export async function preverAudiencia(
+export async function previewAudience(
   admin: SupabaseClient,
   entry: {
     organizationId: string;
-    filtro: FiltroDeAudiencia;
+    filtro: AudienceFilter;
     corpo: string;
     agora: Date;
 
     campanhaId?: string;
-    modelo?: ModeloPreparado;
+    modelo?: PreparedTemplate;
 
-    canal?: CanalDaAudiencia;
+    canal?: AudienceChannel;
   },
 ): Promise<
-  ResumoDoSnapshot & {
+  SnapshotSummary & {
 
     truncado: boolean;
-    amostra: Array<{ nome: string | null; motivo: MotivoDeExclusao | null }>;
+    amostra: Array<{ nome: string | null; motivo: ExclusionReason | null }>;
   }
 > {
   const { linhas: rows, truncado: truncated } = await classify(admin, entry);
@@ -71,7 +71,7 @@ export async function preverAudiencia(
     total: rows.length,
     elegiveis: eligible,
     excluidos: rows.length - eligible,
-    motivos: contarExclusoes(rows),
+    motivos: countExclusions(rows),
     truncado: truncated,
 
 
@@ -83,63 +83,63 @@ async function classify(
   admin: SupabaseClient,
   entry: {
     organizationId: string;
-    filtro: FiltroDeAudiencia;
+    filtro: AudienceFilter;
     corpo: string;
     agora: Date;
     campanhaId?: string;
-    modelo?: ModeloPreparado;
-    canal?: CanalDaAudiencia;
+    modelo?: PreparedTemplate;
+    canal?: AudienceChannel;
   },
 ): Promise<{
-  linhas: ReturnType<typeof classificarAudiencia>;
+  linhas: ReturnType<typeof classifyAudience>;
   truncado: boolean;
 
   valoresDoModelo: Map<string, Record<string, string>>;
 }> {
   const template = entry.modelo;
-  const { candidatos: read, truncado: truncated } = await buscarCandidatos(admin, {
+  const { candidatos: read, truncado: truncated } = await findCandidates(admin, {
     organizationId: entry.organizationId,
     filtro: entry.filtro,
     agora: entry.agora,
     corpo: template ? "" : entry.corpo,
-    lerCamposDoNegocio: template ? camposDoNegocioUsados(template.variaveis).length > 0 : false,
+    lerCamposDoNegocio: template ? dealFieldsUsed(template.variaveis).length > 0 : false,
   });
 
 
   const refusedInPlatform = template
-    ? await contatosQueRecusaramMarketingNaPlataforma(admin, entry.organizationId)
+    ? await contactsOptedOutOfPlatformMarketing(admin, entry.organizationId)
     : new Set<string>();
   const candidates = refusedInPlatform.size
     ? read.map((c) => (refusedInPlatform.has(c.contactId) ? { ...c, recusouMarketing: true } : c))
     : read;
-  const alreadyAtCampaign = await contatosJaEmCampanha(
+  const alreadyAtCampaign = await contactsAlreadyInCampaign(
     admin,
     entry.organizationId,
     entry.campanhaId,
   );
-  const suppressed = await hashesExcluidos(admin, entry.organizationId);
+  const suppressed = await excludedHashes(admin, entry.organizationId);
   const templateValues = new Map<string, Record<string, string>>();
   return {
-    linhas: classificarAudiencia(candidates, {
+    linhas: classifyAudience(candidates, {
       excluidosAMao: new Set(entry.filtro.excluir_contatos),
       jaEmCampanha: alreadyAtCampaign,
       suprimidos: suppressed,
-      hashDoEndereco,
+      hashDoEndereco: addressHash,
       canal: entry.canal ?? "whatsapp",
       renderizar: template
-        ? (c: CandidatoDaAudiencia) => {
-            const r = resolverValoresDaCampanha(template.contrato, template.variaveis, {
+        ? (c: AudienceCandidate) => {
+            const r = resolveCampaignValues(template.contrato, template.variaveis, {
               nomeDoContato: c.nome,
               camposDoNegocio: (c.lead ?? {}) as Record<string, unknown>,
             });
             if (!r.ok) return { texto: "", faltando: r.problemas };
             templateValues.set(c.contactId, r.values);
-            return { texto: textoDoModeloParaAConversa(template.definicao, r.values), faltando: [] };
+            return { texto: templateTextForConversation(template.definicao, r.values), faltando: [] };
           }
         :
 
-          (c: CandidatoDaAudiencia) => {
-            const r = renderizar(entry.corpo, { nome: c.nome, lead: c.lead, contato: c.contato });
+          (c: AudienceCandidate) => {
+            const r = render(entry.corpo, { nome: c.nome, lead: c.lead, contato: c.contato });
             return { texto: r.texto, faltando: r.faltando };
           },
     }),
@@ -149,7 +149,7 @@ async function classify(
 }
 
 
-export async function prepararCampanha(
+export async function prepareCampaign(
   admin: SupabaseClient,
   entry: {
     campanhaId: string;
@@ -158,12 +158,12 @@ export async function prepararCampanha(
     corpo: string;
     contentVersion: number;
     agora: Date;
-    modelo?: ModeloPreparado;
+    modelo?: PreparedTemplate;
 
-    canal?: CanalDaAudiencia;
+    canal?: AudienceChannel;
   },
-): Promise<ResumoDoSnapshot> {
-  const filter = filtroDeAudienciaSchema.safeParse(entry.filtro);
+): Promise<SnapshotSummary> {
+  const filter = audienceFilterSchema.safeParse(entry.filtro);
   if (!filter.success) {
     throw new Error(`Invalid audience filter: ${filter.error.issues[0]?.message ?? "no criterion"}`);
   }
@@ -198,7 +198,7 @@ export async function prepararCampanha(
     // telefone que ninguém vai usar é PII sem finalidade.
     recipient_address: l.elegivel
       ? entry.canal === "email"
-        ? normalizarEmail(l.candidato.email)
+        ? normalizeEmail(l.candidato.email)
         : l.candidato.telefone
       : null,
     status: l.elegivel ? "pending" : "skipped",
@@ -227,12 +227,12 @@ export async function prepararCampanha(
     total: rows.length,
     elegiveis: eligible,
     excluidos: rows.length - eligible,
-    motivos: contarExclusoes(rows),
+    motivos: countExclusions(rows),
   };
 }
 
 
-export function filtroGuardado(value: unknown): FiltroDeAudiencia {
-  const r = filtroDeAudienciaSchema.safeParse(value);
-  return r.success ? r.data : FILTRO_VAZIO;
+export function storedFilter(value: unknown): AudienceFilter {
+  const r = audienceFilterSchema.safeParse(value);
+  return r.success ? r.data : EMPTY_FILTER;
 }

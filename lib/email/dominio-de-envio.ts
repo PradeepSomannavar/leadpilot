@@ -1,46 +1,46 @@
-import type { DominioOficialDaContaResend } from "./resend-da-organizacao";
+import type { OfficialResendAccountDomain } from "./resend-da-organizacao";
 
-export type TipoDeRegistro = "spf" | "dkim" | "mx" | "dmarc";
-export type TipoDns = "TXT" | "MX" | "CNAME";
-export type EstadoDoRegistro = "ok" | "atencao" | "ausente" | "conflitante" | "indisponivel";
-export interface RegistroEsperado {
-  readonly tipo: TipoDeRegistro;
+export type RecordType = "spf" | "dkim" | "mx" | "dmarc";
+export type DnsType = "TXT" | "MX" | "CNAME";
+export type RecordStatus = "ok" | "atencao" | "ausente" | "conflitante" | "indisponivel";
+export interface ExpectedRecord {
+  readonly tipo: RecordType;
   readonly nome: string;
-  readonly tipoDns: TipoDns;
+  readonly tipoDns: DnsType;
   readonly valor: string;
   readonly estadoNaResend: string | null;
   readonly consultavel: boolean;
 }
-export interface ConsultaDns {
-  readonly registro: RegistroEsperado;
+export interface DnsQuery {
+  readonly registro: ExpectedRecord;
   readonly valores: readonly string[];
   readonly indisponivel: boolean;
 }
-export interface RegistroDoDominio {
-  readonly tipo: TipoDeRegistro;
+export interface DomainRecord {
+  readonly tipo: RecordType;
   readonly nome: string;
-  readonly tipoDns: TipoDns;
+  readonly tipoDns: DnsType;
   readonly encontrado: string | null;
   readonly esperado: string;
-  readonly estado: EstadoDoRegistro;
+  readonly estado: RecordStatus;
   readonly estadoNaResend: string | null;
   readonly problema: string | null;
 }
-export interface RespostasDns {
-  readonly consultas: readonly ConsultaDns[];
+export interface DnsResponses {
+  readonly consultas: readonly DnsQuery[];
   readonly dmarcTxt: readonly (readonly string[])[];
   readonly dmarcIndisponivel: boolean;
 }
-export interface DiagnosticoDoDominioDeEnvio {
+export interface SendingDomainDiagnosis {
   readonly dominio: string;
-  readonly registros: readonly RegistroDoDominio[];
+  readonly registros: readonly DomainRecord[];
   readonly bloqueios: readonly { readonly nome: string; readonly mensagem: string }[];
   readonly avisos: readonly string[];
-  readonly estadoNaResend: DominioOficialDaContaResend["status"];
+  readonly estadoNaResend: OfficialResendAccountDomain["status"];
   readonly envioHabilitado: boolean;
   readonly conferidoEm: string;
 }
-export interface PoliticaDmarc {
+export interface DmarcPolicy {
   readonly politica: "none" | "quarantine" | "reject" | null;
   readonly pct: number | null;
   readonly temRelatorio: boolean;
@@ -48,7 +48,7 @@ export interface PoliticaDmarc {
 }
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-export function dominioDeEndereco(entry: string | null | undefined): string | null {
+export function domainFromAddress(entry: string | null | undefined): string | null {
   const raw = (entry ?? "").trim().toLowerCase();
   if (!raw) return null;
   const parts = raw.split("@");
@@ -62,7 +62,7 @@ export function dominioDeEndereco(entry: string | null | undefined): string | nu
   return domain;
 }
 
-export function textosDosRegistros(
+export function recordTexts(
   queries: readonly (readonly string[])[] | undefined,
 ): string[] {
   if (!Array.isArray(queries)) return [];
@@ -78,7 +78,7 @@ export function textosDosRegistros(
     .filter(Boolean);
 }
 
-export const nomeDoDmarc = (domainLocal: string): string => `_dmarc.${domainLocal}`;
+export const dmarcName = (domainLocal: string): string => `_dmarc.${domainLocal}`;
 
 function nameComplete(nameLocal: string, domainLocal2: string): string | null {
   const n = nameLocal.trim().toLowerCase().replace(/\.$/, "");
@@ -94,8 +94,8 @@ function nameComplete(nameLocal: string, domainLocal2: string): string | null {
     : null;
 }
 
-export function registrosOficiaisDeEnvio(account: DominioOficialDaContaResend): RegistroEsperado[] {
-  const domainLocal3 = dominioDeEndereco(account.name);
+export function officialSendingRecords(account: OfficialResendAccountDomain): ExpectedRecord[] {
+  const domainLocal3 = domainFromAddress(account.name);
   if (!domainLocal3) return [];
   return account.records.flatMap((r) => {
     if ((r.record !== "SPF" && r.record !== "DKIM") || !["TXT", "MX", "CNAME"].includes(r.type))
@@ -110,7 +110,7 @@ export function registrosOficiaisDeEnvio(account: DominioOficialDaContaResend): 
               ? ("mx" as const)
               : ("spf" as const),
         nome: nameLocal2 ?? r.name,
-        tipoDns: r.type as TipoDns,
+        tipoDns: r.type as DnsType,
         valor: r.type === "MX" ? `${r.priority ?? ""} ${r.value}`.trim() : r.value,
         estadoNaResend: r.status,
         consultavel: nameLocal2 !== null && (r.type !== "MX" || Number.isInteger(r.priority)),
@@ -119,7 +119,7 @@ export function registrosOficiaisDeEnvio(account: DominioOficialDaContaResend): 
   });
 }
 
-export function lerPoliticaDmarc(recordLocal: string): PoliticaDmarc {
+export function readDmarcPolicy(recordLocal: string): DmarcPolicy {
   const tags = new Map<string, string>();
   for (const part of recordLocal.split(";")) {
     const cutoff = part.indexOf("=");
@@ -142,7 +142,7 @@ export function lerPoliticaDmarc(recordLocal: string): PoliticaDmarc {
   };
 }
 
-function normalize(valueLocal2: string, typeLocal: TipoDns): string {
+function normalize(valueLocal2: string, typeLocal: DnsType): string {
   const v = valueLocal2
     .trim()
     .replace(/^"(.*)"$/s, "$1")
@@ -150,7 +150,7 @@ function normalize(valueLocal2: string, typeLocal: TipoDns): string {
   return typeLocal === "TXT" ? v : v.toLowerCase().replace(/\.$/, "");
 }
 
-function checkRecord(query: ConsultaDns): RegistroDoDominio {
+function checkRecord(query: DnsQuery): DomainRecord {
   const r = query.registro;
   const base = {
     tipo: r.tipo,
@@ -185,9 +185,9 @@ function checkRecord(query: ConsultaDns): RegistroDoDominio {
       };
 }
 
-function recordDmarc(domainLocal4: string, responses: RespostasDns): RegistroDoDominio {
-  const nameLocal3 = nomeDoDmarc(domainLocal4);
-  const recordsLocal = textosDosRegistros(responses.dmarcTxt).filter((v) =>
+function recordDmarc(domainLocal4: string, responses: DnsResponses): DomainRecord {
+  const nameLocal3 = dmarcName(domainLocal4);
+  const recordsLocal = recordTexts(responses.dmarcTxt).filter((v) =>
     /^v=dmarc1(?:\s|;|$)/i.test(v),
   );
   const base = {
@@ -213,7 +213,7 @@ function recordDmarc(domainLocal4: string, responses: RespostasDns): RegistroDoD
     };
   if (recordsLocal.length > 1)
     return { ...base, estado: "conflitante", problema: "There's more than one DMARC record at this name." };
-  const policy = lerPoliticaDmarc(recordsLocal[0] ?? "");
+  const policy = readDmarcPolicy(recordsLocal[0] ?? "");
   if (!policy.politica)
     return {
       ...base,
@@ -235,12 +235,12 @@ function recordDmarc(domainLocal4: string, responses: RespostasDns): RegistroDoD
     : { ...base, estado: "ok", problema: null };
 }
 
-export function diagnosticarDominioDeEnvio(
-  accountLocal: DominioOficialDaContaResend,
-  responsesLocal: RespostasDns,
+export function diagnoseSendingDomain(
+  accountLocal: OfficialResendAccountDomain,
+  responsesLocal: DnsResponses,
   checkedIn: string,
-): DiagnosticoDoDominioDeEnvio | null {
-  const domainLocal5 = dominioDeEndereco(accountLocal.name);
+): SendingDomainDiagnosis | null {
+  const domainLocal5 = domainFromAddress(accountLocal.name);
   if (!domainLocal5) return null;
   const recordsLocal2 = [
     ...responsesLocal.consultas.map(checkRecord),
@@ -249,7 +249,7 @@ export function diagnosticarDominioDeEnvio(
   const notices = recordsLocal2.filter((r) => r.estado === "atencao").map((r) => r.problema ?? "");
   const dmarc = recordsLocal2.at(-1);
   if (dmarc?.encontrado && !dmarc.encontrado.includes(" | ")) {
-    const policyLocal = lerPoliticaDmarc(dmarc.encontrado);
+    const policyLocal = readDmarcPolicy(dmarc.encontrado);
     if (!policyLocal.temRelatorio) notices.push("The queried DMARC doesn't provide rua= for reports.");
     if (policyLocal.alinhamentoEstrito)
       notices.push("The queried DMARC declares strict alignment (adkim=s or aspf=s).");

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 
 const FORM = readFileSync(join(process.cwd(), "app/onboarding/setup-ai/_form.tsx"), "utf8");
@@ -16,9 +16,9 @@ describe("AI Keyless Onboarding Notice", () => {
   });
 
   it.each(IDIOMAS)("%s: the prefix does not end in a preposition (providerLegivel already has its own)", (idioma) => {
-    const prefix = traduzir(PREFIX ?? "", idioma).trim();
+    const prefix = translate(PREFIX ?? "", idioma).trim();
     for (const start of INICIOS_OF_PROVIDER) {
-      const phrase = `${prefix} ${traduzir(start, idioma)}`;
+      const phrase = `${prefix} ${translate(start, idioma)}`;
       expect(phrase).not.toMatch(/\b(de|da|do|del)\s+(de|da|do|del)\b/i);
     }
   });

@@ -1,15 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { canalTemTransmissao } from "./capabilities";
-import type { EscopoDaTransmissao, OpsDeTransmissao } from "./transmissao-tipos";
-import { transmissaoDoParceiro } from "./zernio/transmissao";
+import { channelSupportsBroadcast } from "./capabilities";
+import type { BroadcastScope, BroadcastOps } from "./transmissao-tipos";
+import { partnerBroadcast } from "./zernio/transmissao";
 
 export * from "./transmissao-tipos";
 
-export async function transmissaoDaConexao(
+export async function connectionBroadcast(
   admin: SupabaseClient,
-  scope: EscopoDaTransmissao,
-): Promise<OpsDeTransmissao | null> {
+  scope: BroadcastScope,
+): Promise<BroadcastOps | null> {
   const { data } = await admin
     .from("channel_sessions")
     .select("provider")
@@ -17,6 +17,6 @@ export async function transmissaoDaConexao(
     .eq("id", scope.channelSessionId)
     .maybeSingle();
   const provider = (data as { provider?: string | null } | null)?.provider ?? null;
-  if (!canalTemTransmissao(provider)) return null;
-  return transmissaoDoParceiro(admin, scope);
+  if (!channelSupportsBroadcast(provider)) return null;
+  return partnerBroadcast(admin, scope);
 }

@@ -5,10 +5,10 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
  */
 import { NO_REPLY_BRANCH_ID, REPEAT_BODY_BRANCH_ID, REPEAT_DONE_BRANCH_ID, nodeBranches } from "./graph-schema";
 import type { FlowEdge, FlowNode, ReplySaveTo } from "./graph-schema";
-import { avaliarDataRelativa, ehOpDeData, type OpDeData } from "./condicao-por-data";
+import { evaluateRelativeDate, ehOpDeData, type OpDeData } from "./condicao-por-data";
 import { parseReplyCount } from "./parse-count";
-import { janelaDaEspera, primeiroInstanteNoHorario } from "./espera-no-horario";
-import { clampEspera, esperaPlanejadaDe, type EsperaAdaptativa } from "./timing-plan";
+import { waitWindow, firstInstantInSchedule } from "./espera-no-horario";
+import { clampWait, plannedWaitFor, type AdaptiveWait } from "./timing-plan";
 import { fraseDeConfirmacao } from "./vocabulario";
 
 export type EnrollmentStatus =
@@ -136,7 +136,7 @@ export const ACTION_RECHECK_MAX_MS = 60 * 60_000;
 export const MAX_ACTION_RECHECKS = 14;
 
 
-export function destinoJaPreenchido(lead: LeadFacts, saveTo: ReplySaveTo): boolean {
+export function isDestinationAlreadyFilled(lead: LeadFacts, saveTo: ReplySaveTo): boolean {
   if (saveTo.kind === "contact_name") return Boolean(lead.contact_name?.trim());
   const v = lead.custom_fields?.[saveTo.key];
   if (typeof v === "string") return v.trim().length > 0;
@@ -153,7 +153,7 @@ function modeIfAlreadyExists(node: Extract<FlowNode, { type: "match_reply" }>): 
   return node.config.if_exists ?? "overwrite";
 }
 
-export function atrasoDoRecheck(rechecksAlreadyDone: number): number {
+export function recheckDelay(rechecksAlreadyDone: number): number {
   const step = Math.max(0, rechecksAlreadyDone);
   return Math.min(ACTION_RECHECK_MS * 2 ** step, ACTION_RECHECK_MAX_MS);
 }
@@ -162,32 +162,32 @@ export function atrasoDoRecheck(rechecksAlreadyDone: number): number {
  * O evento que o turno grava quando o envio foi ADIADO para um instante CONHECIDO
  * — janela fechada (anti-ban, ou a faixa do próprio agente), e não defeito.
  */
-export const EVENTO_ACAO_ADIADA = "action_deferred";
+export const ACTION_DEFERRED_EVENT = "action_deferred";
 
 
-export const EVENTO_CLASSIFICACAO_ESPERANDO = "classify_waiting";
+export const CLASSIFICATION_WAITING_EVENT = "classify_waiting";
 
 
-export function rechecksOciososDaAcao(events: EnrollmentEventRef[], nodeId: string): number {
+export function idleActionRechecks(events: EnrollmentEventRef[], nodeId: string): number {
   let n = 0;
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]!;
     if (event.node_id !== nodeId) break;
-    if (event.event_type === EVENTO_ACAO_ADIADA || event.event_type === EVENTO_TURNO_DESCARTADO) return n;
+    if (event.event_type === ACTION_DEFERRED_EVENT || event.event_type === TURN_DISCARDED_EVENT) return n;
     n++;
   }
   return n;
 }
 
 
-export const EVENTO_TURNO_DESCARTADO = "turn_discarded";
+export const TURN_DISCARDED_EVENT = "turn_discarded";
 
 
-export function turnoDaAcaoDescartado(events: EnrollmentEventRef[], nodeId: string): boolean {
+export function wasActionTurnDiscarded(events: EnrollmentEventRef[], nodeId: string): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
     const eventLocal = events[i]!;
     if (eventLocal.node_id !== nodeId) return false;
-    if (eventLocal.event_type === EVENTO_TURNO_DESCARTADO) return true;
+    if (eventLocal.event_type === TURN_DISCARDED_EVENT) return true;
     if (eventLocal.event_type === "turn_enqueued") return false;
   }
   return false;
@@ -294,7 +294,7 @@ export function resolveWaitPhase(events: EnrollmentEventRef[], nodeId: string, s
 }
 
 
-export function pisoDoInboundDaEspera(
+export function waitInboundFloor(
   node: Extract<FlowNode, { type: "match_reply" }>,
   events: EnrollmentEventRef[],
   fallback: string,
@@ -324,7 +324,7 @@ function valueOfSteps(value: string | number): string | number {
 const EVENTS_OF_OUTCOME = new Set(["ai_classified", "node_advanced"]);
 
 
-export function ultimoDesfechoDe(events: EnrollmentEventRef[]): string | null {
+export function lastOutcomeOf(events: EnrollmentEventRef[]): string | null {
   for (const eventLocal2 of [...events].reverse()) {
     if (!EVENTS_OF_OUTCOME.has(eventLocal2.event_type ?? "")) continue;
     const classValueLocal = eventLocal2.payload?.class;
@@ -347,7 +347,7 @@ function evaluateCheck(
 
   if (check.field === "lead_date") {
     if (!ehOpDeData(check.op) || !check.key) return false;
-    return avaliarDataRelativa({
+    return evaluateRelativeDate({
       valor: lead.custom_fields?.[check.key],
       op: check.op,
       dias: check.value,
@@ -425,7 +425,7 @@ export function processNode(input: {
 
   actionCompleted?: boolean;
 
-  smartWaits?: EsperaAdaptativa[];
+  smartWaits?: AdaptiveWait[];
 
   planEnqueued?: boolean;
 
@@ -488,16 +488,16 @@ export function processNode(input: {
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
       }
       const windowOfIn =
-        node.config.mode === "fixed" ? janelaDaEspera(node.config.ate_o_horario, lead.fuso) : null;
+        node.config.mode === "fixed" ? waitWindow(node.config.ate_o_horario, lead.fuso) : null;
       if (!waitElapsed) {
 
-        const planned = node.config.mode === "smart" ? esperaPlanejadaDe(enrollment.timing_plan, node.id) : null;
+        const planned = node.config.mode === "smart" ? plannedWaitFor(enrollment.timing_plan, node.id) : null;
         const durationMs =
           node.config.mode === "fixed"
             ? node.config.duration_ms
             : planned === null
               ? node.config.max_ms
-              : clampEspera(planned.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
+              : clampWait(planned.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
 
 
         const immune = node.config.mode === "fixed" && node.config.immune_to_reply === true;
@@ -505,14 +505,14 @@ export function processNode(input: {
 
         return {
           kind: "wait",
-          next_eval_at: primeiroInstanteNoHorario(new Date(clock().getTime() + durationMs), windowOfIn),
+          next_eval_at: firstInstantInSchedule(new Date(clock().getTime() + durationMs), windowOfIn),
           ...(immune ? { wake_status: "dormente" as const } : {}),
         };
       }
 
 
       const nowLocal2 = clock();
-      const opening = primeiroInstanteNoHorario(nowLocal2, windowOfIn);
+      const opening = firstInstantInSchedule(nowLocal2, windowOfIn);
       if (opening.getTime() > nowLocal2.getTime()) {
         const immuneLocal = node.config.mode === "fixed" && node.config.immune_to_reply === true;
         return { kind: "wait", next_eval_at: opening, ...(immuneLocal ? { wake_status: "dormente" as const } : {}) };
@@ -561,7 +561,7 @@ export function processNode(input: {
 
     case "match_reply": {
       if (!waitElapsed && !wokeEarly) {
-        if (node.config.save_to && destinoJaPreenchido(lead, node.config.save_to)) {
+        if (node.config.save_to && isDestinationAlreadyFilled(lead, node.config.save_to)) {
           const modeLocal = modeIfAlreadyExists(node);
           if (modeLocal === "skip") {
             const edge = selectEdge(edges, node.id, { type: "always" });
@@ -695,7 +695,7 @@ export function processNode(input: {
         if (
           nextLocal?.type === "match_reply" &&
           nextLocal.config.save_to &&
-          destinoJaPreenchido(lead, nextLocal.config.save_to)
+          isDestinationAlreadyFilled(lead, nextLocal.config.save_to)
         ) {
           const modeLocal2 = modeIfAlreadyExists(nextLocal);
           if (modeLocal2 === "skip" || modeLocal2 === "confirm") {
@@ -720,7 +720,7 @@ export function processNode(input: {
       }
       return {
         kind: "recheck",
-        next_eval_at: new Date(clock().getTime() + atrasoDoRecheck(actionRecheckCount ?? 0)),
+        next_eval_at: new Date(clock().getTime() + recheckDelay(actionRecheckCount ?? 0)),
       };
     }
 

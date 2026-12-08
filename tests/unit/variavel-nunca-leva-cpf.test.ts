@@ -3,19 +3,19 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { COLUNAS_DE_CPF_DO_CONTATO } from "@/lib/automation/conditions";
+import { CONTACT_CPF_COLUMNS } from "@/lib/automation/conditions";
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
-import { RESOLVEDORES } from "@/lib/variaveis/catalogo";
-import { resolverVariaveis, type QuandoVazio } from "@/lib/variaveis/resolvedor";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { RESOLVERS } from "@/lib/variaveis/catalogo";
+import { resolveVariables, type WhenEmpty } from "@/lib/variaveis/resolvedor";
 
 const SECRET = "52998224725";
-const POLICIES: readonly QuandoVazio[] = ["vazio", "literal", "remover", "pular"];
+const POLICIES: readonly WhenEmpty[] = ["vazio", "literal", "remover", "pular"];
 
 
 function contextWithDocument(): Record<string, unknown> {
   const contact: Record<string, unknown> = { id: "c1", name: "Ana Souza" };
-  for (const path of COLUNAS_DE_CPF_DO_CONTATO) {
+  for (const path of CONTACT_CPF_COLUMNS) {
     contact[path.slice("contact.".length)] = `${SECRET}-${path}`;
   }
   return { contact: contact, lead: { title: "Plano Pro", custom_fields: {} } };
@@ -36,7 +36,7 @@ function formsOfAsk(path: string): string[] {
 
 describe("the guard exists and is not empty", () => {
   it("the contact's two CPF columns are in the list", () => {
-    expect([...COLUNAS_DE_CPF_DO_CONTATO].sort()).toEqual(
+    expect([...CONTACT_CPF_COLUMNS].sort()).toEqual(
       expect.arrayContaining(["contact.cpf_encrypted", "contact.cpf_hash"]),
     );
   });
@@ -62,7 +62,7 @@ describe("the guard exists and is not empty", () => {
     expect(ofDocument).toEqual(expect.arrayContaining(["cpf_hash", "cpf_encrypted"]));
     for (const column of ofDocument) {
       expect(
-        COLUNAS_DE_CPF_DO_CONTATO.has(`contact.${column}`),
+        CONTACT_CPF_COLUMNS.has(`contact.${column}`),
         `contacts.${column} é documento e não está em COLUNAS_DE_CPF_DO_CONTATO`,
       ).toBe(true);
     }
@@ -72,11 +72,11 @@ describe("the guard exists and is not empty", () => {
 describe("the resolver never puts the document in the text", () => {
   it("in every source, every policy and every way of asking", () => {
     const context = contextWithDocument();
-    for (const path of COLUNAS_DE_CPF_DO_CONTATO) {
+    for (const path of CONTACT_CPF_COLUMNS) {
       for (const shape of formsOfAsk(path)) {
-        for (const source of RESOLVEDORES) {
+        for (const source of RESOLVERS) {
           for (const whenEmpty of POLICIES) {
-            const { texto: text } = resolverVariaveis(`[${shape}]`, context, { fonte: source, quandoVazio: whenEmpty });
+            const { texto: text } = resolveVariables(`[${shape}]`, context, { fonte: source, quandoVazio: whenEmpty });
             expect(text, `${shape} · ${source} · ${whenEmpty}`).not.toContain(SECRET);
           }
         }
@@ -86,7 +86,7 @@ describe("the resolver never puts the document in the text", () => {
 
   it("in automation, the column comes out EMPTY — not even the reserve fills it", () => {
     const context = contextWithDocument();
-    for (const path of COLUNAS_DE_CPF_DO_CONTATO) {
+    for (const path of CONTACT_CPF_COLUMNS) {
       for (const shape of formsOfAsk(path)) {
         expect(renderTemplate(`[${shape}]`, context), shape).toBe("[]");
       }
@@ -95,8 +95,8 @@ describe("the resolver never puts the document in the text", () => {
 
   it("text follow-up (remove policy) also does not take", () => {
     const context = contextWithDocument();
-    for (const path of COLUNAS_DE_CPF_DO_CONTATO) {
-      const text = renderizarTextoDeFollowup(`Oi {{primeiro_nome}}, CPF {{${path}}}.`, context);
+    for (const path of CONTACT_CPF_COLUMNS) {
+      const text = renderFollowupText(`Oi {{primeiro_nome}}, CPF {{${path}}}.`, context);
       expect(text).toBe("Oi Ana, CPF.");
     }
   });

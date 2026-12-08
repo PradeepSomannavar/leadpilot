@@ -3,16 +3,16 @@ import { sendTurnMessage } from "../../lib/agent-engine/edge/crm/send-message";
 import { completeTurnForEnrollment, createPgAdminClient } from "../../lib/followup/turn-bridge";
 import { claimOfJob } from "../../lib/agent-engine/queue/claim";
 import { completeJob } from "../../lib/agent-engine/queue/queue";
-import { protecaoAgendaPg, protecaoAgendaSupabase } from "../../lib/agenda/protecao-followup";
+import { calendarProtectionPg, calendarProtectionSupabase } from "../../lib/agenda/protecao-followup";
 import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type Page, type TestInfo } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
-import { enviarTextoFixoPendente } from "../../lib/followup/enviar-texto-fixo";
-const credentials = credenciaisSupabaseDeTeste();
+import { waitForRevealOnLoads, test, expect, type Page, type TestInfo } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
+import { sendPendingFixedText } from "../../lib/followup/enviar-texto-fixo";
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -310,10 +310,10 @@ test("Inbox marks customer/conversation; antique detail confirms presence with e
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", p.contact);
   await expect(page.getByLabel("Linked conversation (optional)")).toHaveValue(p.conversation);
   await page.keyboard.press("Escape");
-  const days = await irParaASemanaSeguinte(page);
+  const days = await goToNextWeek(page);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await page.getByRole("button", { name: /^Consulta de presença/ }).click();
-  await escolherDiaDesenhado(page, days);
+  await chooseRenderedDay(page, days);
   await page.locator('[data-testid^="horario-"]').first().click();
   const posted = page.waitForResponse(
     (r) => r.url().includes("/api/v1/agenda/agendamentos") && r.request().method() === "POST",
@@ -756,7 +756,7 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
         },
       },
     });
-    expect(await enviarTextoFixoPendente(callbackUnavailable, [p.contact])).toBe(1);
+    expect(await sendPendingFixedText(callbackUnavailable, [p.contact])).toBe(1);
     expect(callbackFailure).toBe(false);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(1);
     expect(
@@ -852,7 +852,7 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
       "update job_queue set status='pending',locked_by=null,locked_at=null,run_after=now() where id=$1",
       [reverse.job],
     );
-    expect(await enviarTextoFixoPendente(db, [p.contact])).toBe(1);
+    expect(await sendPendingFixedText(db, [p.contact])).toBe(1);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(2);
     expect(
       (
@@ -909,12 +909,12 @@ test("receiver reconciles inline/daemon, removes old claims and protects schedul
         },
       },
     });
-    expect(await enviarTextoFixoPendente(racing, [p.contact])).toBe(0);
+    expect(await sendPendingFixedText(racing, [p.contact])).toBe(0);
     expect(armed).toBe(false);
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(2);
     const now = new Date();
-    const viaSupa = (await protecaoAgendaSupabase(db, f.org, [p.contact], now)).get(p.contact);
-    expect(viaSupa).toEqual(await protecaoAgendaPg(pool, f.org, p.contact, now));
+    const viaSupa = (await calendarProtectionSupabase(db, f.org, [p.contact], now)).get(p.contact);
+    expect(viaSupa).toEqual(await calendarProtectionPg(pool, f.org, p.contact, now));
     expect(viaSupa).toMatchObject({
       adiar: true,
       appointment_id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
@@ -1126,7 +1126,7 @@ test("two sessions: rescheduling does not reauthorize cancellation in draft", as
   await detail(page, id, "Consulta concorrente");
   await page.getByLabel("Cancellation reason").fill("Decisão antes da remarcação");
   const other = await browser.newContext();
-  other.on("page", esperarARevelacaoNasCargas);
+  other.on("page", waitForRevealOnLoads);
   try {
     const colleague = await other.newPage();
     await login(colleague, f.email);

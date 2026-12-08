@@ -6,13 +6,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirAvisoDeTransferencia } from "@/app/actions/settings/definirAvisoDeTransferencia";
+import { setTransferNotice } from "@/app/actions/settings/definirAvisoDeTransferencia";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-export function AvisoDeTransferencia({ ligada: enabled }: { ligada: boolean }) {
+export function TransferNotice({ ligada: enabled }: { ligada: boolean }) {
   const t = useT();
   const [value, setEnabled] = useState(enabled);
   const [pending, startTransition] = useTransition();
@@ -25,7 +25,7 @@ export function AvisoDeTransferencia({ ligada: enabled }: { ligada: boolean }) {
         disabled={pending}
         onCheckedChange={(nextValue) =>
           startTransition(async () => {
-            const r = await definirAvisoDeTransferencia(nextValue);
+            const r = await setTransferNotice(nextValue);
             if (!r.ok) {
               toast.error(t(r.error ?? "Couldn't save."));
               return;

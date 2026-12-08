@@ -21,7 +21,7 @@ function errMsg(err: unknown, fallback: string, t: (text: string) => string): st
   return err instanceof ApiError && err.message ? t(err.message) : t(fallback);
 }
 
-export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boolean }) {
+export function VoiceChannelClient({ wacallsConfigured }: { wacallsConfigured: boolean }) {
   const t = useT();
   const [state, setState] = useState<State | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null);

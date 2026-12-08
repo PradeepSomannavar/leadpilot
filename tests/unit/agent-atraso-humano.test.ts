@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  ATRASO_MAXIMO_MS,
-  ATRASO_MINIMO_MS,
-  DIGITANDO_RENOVAR_MS,
-  DIGITANDO_TETO_MS,
-  acenderDigitando,
-  calcularAtrasoHumano,
-  esperarComoHumano,
-  manterDigitando,
+  MAX_DELAY_MS,
+  MIN_DELAY_MS,
+  TYPING_REFRESH_MS,
+  TYPING_CAP_MS,
+  startTyping,
+  calculateHumanDelay,
+  waitLikeHuman,
+  keepTyping,
 } from "@/lib/agent-engine/agent/atraso-humano";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
@@ -23,44 +23,44 @@ function logOfTeste(): Logger & { linhas: Array<{ nivel: string; msg: string }> 
   };
 }
 
-describe("calcularAtrasoHumano", () => {
+describe("calculateHumanDelay", () => {
   it("two-word answer waits for the FLOOR, not an eternity", () => {
-    expect(calcularAtrasoHumano("Oi, tudo bem?")).toBe(ATRASO_MINIMO_MS);
+    expect(calculateHumanDelay("Oi, tudo bem?")).toBe(MIN_DELAY_MS);
   });
 
   it("long paragraph is limited by the CEILING", () => {
     const paragraph = "a".repeat(4000);
-    expect(calcularAtrasoHumano(paragraph)).toBe(ATRASO_MAXIMO_MS);
+    expect(calculateHumanDelay(paragraph)).toBe(MAX_DELAY_MS);
   });
 
   it("between floor and ceiling, the delay GROWS with the size of the text", () => {
-    const short = calcularAtrasoHumano("Temos sim, o sítio está livre nessa data.");
-    const average = calcularAtrasoHumano(
+    const short = calculateHumanDelay("Temos sim, o sítio está livre nessa data.");
+    const average = calculateHumanDelay(
       "Temos sim, o sítio está livre nessa data. O pacote de casamento inclui " +
         "a cerimônia no jardim, o salão climatizado e a suíte dos noivos.",
     );
     expect(average).toBeGreaterThan(short);
-    expect(average).toBeLessThanOrEqual(ATRASO_MAXIMO_MS);
+    expect(average).toBeLessThanOrEqual(MAX_DELAY_MS);
   });
 
   it("the floor does not go below the 1.2s anti-ban floor", () => {
 
 
-    expect(ATRASO_MINIMO_MS).toBeGreaterThanOrEqual(1200);
-    expect(calcularAtrasoHumano("")).toBeGreaterThanOrEqual(1200);
+    expect(MIN_DELAY_MS).toBeGreaterThanOrEqual(1200);
+    expect(calculateHumanDelay("")).toBeGreaterThanOrEqual(1200);
   });
 
   it("returns an integer of milliseconds (it is an argument to setTimeout)", () => {
-    expect(Number.isInteger(calcularAtrasoHumano("um texto de tamanho médio aqui"))).toBe(true);
+    expect(Number.isInteger(calculateHumanDelay("um texto de tamanho médio aqui"))).toBe(true);
   });
 });
 
-describe("esperarComoHumano", () => {
+describe("waitLikeHuman", () => {
   it("long processing already pays for the target: it does not add sleep or presence", async () => {
     const sleep = vi.fn();
     const sinalizarDigitando = vi.fn();
     expect(
-      await esperarComoHumano({
+      await waitLikeHuman({
         texto: "Uma resposta ao cliente",
         processamentoMs: 29_800,
         sleep,
@@ -75,7 +75,7 @@ describe("esperarComoHumano", () => {
   it("fast processing only pays the remainder of the target", async () => {
     const sleep = vi.fn();
     expect(
-      await esperarComoHumano({ texto: "Hi!", processamentoMs: 500, sleep, log: logOfTeste() }),
+      await waitLikeHuman({ texto: "Hi!", processamentoMs: 500, sleep, log: logOfTeste() }),
     ).toBe(700);
     expect(sleep).toHaveBeenCalledWith(700);
   });
@@ -85,7 +85,7 @@ describe("esperarComoHumano", () => {
     async (processingMs) => {
       const sleep = vi.fn();
       expect(
-        await esperarComoHumano({ texto: "Hi!", processamentoMs: processingMs, sleep, log: logOfTeste() }),
+        await waitLikeHuman({ texto: "Hi!", processamentoMs: processingMs, sleep, log: logOfTeste() }),
       ).toBe(1200);
     },
   );
@@ -99,7 +99,7 @@ describe("esperarComoHumano", () => {
       order.push("espera");
     });
 
-    await esperarComoHumano({
+    await waitLikeHuman({
       texto: "Claro! Vou conferir a agenda do sítio para essa data.",
       sleep,
       log: logOfTeste(),
@@ -115,10 +115,10 @@ describe("esperarComoHumano", () => {
     const text = "Claro! Vou conferir a agenda do sítio para essa data.";
     const sleep = vi.fn(async () => undefined);
 
-    await esperarComoHumano({ texto: text, sleep, log: logOfTeste() });
+    await waitLikeHuman({ texto: text, sleep, log: logOfTeste() });
 
     expect(sleep).toHaveBeenCalledTimes(1);
-    expect(sleep).toHaveBeenCalledWith(calcularAtrasoHumano(text));
+    expect(sleep).toHaveBeenCalledWith(calculateHumanDelay(text));
   });
 
   it("presence that FAILS does not drop the shipment or shorten the wait", async () => {
@@ -127,7 +127,7 @@ describe("esperarComoHumano", () => {
     const log = logOfTeste();
 
     await expect(
-      esperarComoHumano({
+      waitLikeHuman({
         texto: text,
         sleep,
         log,
@@ -137,20 +137,20 @@ describe("esperarComoHumano", () => {
       }),
     ).resolves.toBeDefined();
 
-    expect(sleep).toHaveBeenCalledWith(calcularAtrasoHumano(text));
+    expect(sleep).toHaveBeenCalledWith(calculateHumanDelay(text));
     expect(log.linhas.some((l) => l.nivel === "warn")).toBe(true);
   });
 
   it("channel that doesn't know how to signal presence just waits", async () => {
     const sleep = vi.fn(async () => undefined);
-    await esperarComoHumano({ texto: "Bom dia!", sleep, log: logOfTeste() });
+    await waitLikeHuman({ texto: "Bom dia!", sleep, log: logOfTeste() });
     expect(sleep).toHaveBeenCalledTimes(1);
   });
 
   it("returns the expected ms, so the shift log can confirm them", async () => {
     const text = "Uma resposta de tamanho médio para o cliente do sítio.";
-    const ms = await esperarComoHumano({ texto: text, sleep: async () => undefined, log: logOfTeste() });
-    expect(ms).toBe(calcularAtrasoHumano(text));
+    const ms = await waitLikeHuman({ texto: text, sleep: async () => undefined, log: logOfTeste() });
+    expect(ms).toBe(calculateHumanDelay(text));
   });
 });
 
@@ -164,14 +164,14 @@ describe("light upTyping — presence at the beginning of the shift", () => {
     );
 
 
-    expect(acenderDigitando(sinalizarDigitando, logOfTeste())).toBeUndefined();
+    expect(startTyping(sinalizarDigitando, logOfTeste())).toBeUndefined();
     expect(sinalizarDigitando).toHaveBeenCalledTimes(1);
     resolves();
   });
 
   it("channel refusal becomes a warn, never a loose rejection", async () => {
     const log = logOfTeste();
-    acenderDigitando(() => Promise.reject(new Error("waha_500")), log);
+    startTyping(() => Promise.reject(new Error("waha_500")), log);
     await new Promise((r) => setTimeout(r, 0));
     expect(log.linhas).toEqual([
       { nivel: "warn", msg: 'não consegui sinalizar "digitando" (segue o turno)' },
@@ -214,31 +214,31 @@ describe("keepTyping — indicator does not go out in the middle of a long shift
   it("Lights up instantly and renews at each break while the shift works", () => {
     const clock = clockOfTeste();
     const sinalizar = vi.fn(() => Promise.resolve());
-    manterDigitando(sinalizar, logOfTeste(), clock.opts);
+    keepTyping(sinalizar, logOfTeste(), clock.opts);
 
 
     expect(sinalizar).toHaveBeenCalledTimes(1);
-    expect(clock.intervalo).toBe(DIGITANDO_RENOVAR_MS);
+    expect(clock.intervalo).toBe(TYPING_REFRESH_MS);
 
 
-    for (let i = 0; i < 6; i++) clock.avancar(DIGITANDO_RENOVAR_MS);
+    for (let i = 0; i < 6; i++) clock.avancar(TYPING_REFRESH_MS);
     expect(sinalizar).toHaveBeenCalledTimes(7);
   });
 
   it("The renew is within the window where WhatsApp maintains the indicator", () => {
 
-    expect(DIGITANDO_RENOVAR_MS).toBeLessThan(25_000);
+    expect(TYPING_REFRESH_MS).toBeLessThan(25_000);
   });
 
   it("after `parar`, it no longer signals — the message has already gone out", () => {
     const clock = clockOfTeste();
     const sinalizar = vi.fn(() => Promise.resolve());
-    const stop = manterDigitando(sinalizar, logOfTeste(), clock.opts);
+    const stop = keepTyping(sinalizar, logOfTeste(), clock.opts);
 
-    clock.avancar(DIGITANDO_RENOVAR_MS);
+    clock.avancar(TYPING_REFRESH_MS);
     stop();
     stop();
-    clock.avancar(DIGITANDO_RENOVAR_MS);
+    clock.avancar(TYPING_REFRESH_MS);
 
     expect(sinalizar).toHaveBeenCalledTimes(2);
     expect(clock.cancelado).toBe(true);
@@ -247,22 +247,22 @@ describe("keepTyping — indicator does not go out in the middle of a long shift
   it("stops alone on the ceiling: locked shift does not pretend that someone is writing", () => {
     const clock = clockOfTeste();
     const sinalizar = vi.fn(() => Promise.resolve());
-    manterDigitando(sinalizar, logOfTeste(), clock.opts);
+    keepTyping(sinalizar, logOfTeste(), clock.opts);
 
-    const ticks = Math.ceil(DIGITANDO_TETO_MS / DIGITANDO_RENOVAR_MS) + 5;
-    for (let i = 0; i < ticks; i++) clock.avancar(DIGITANDO_RENOVAR_MS);
+    const ticks = Math.ceil(TYPING_CAP_MS / TYPING_REFRESH_MS) + 5;
+    for (let i = 0; i < ticks; i++) clock.avancar(TYPING_REFRESH_MS);
 
     expect(clock.cancelado).toBe(true);
 
-    expect(sinalizar).toHaveBeenCalledTimes(DIGITANDO_TETO_MS / DIGITANDO_RENOVAR_MS);
+    expect(sinalizar).toHaveBeenCalledTimes(TYPING_CAP_MS / TYPING_REFRESH_MS);
   });
 
   it("channel refusing with each renewal becomes a warn, never loose rejection", async () => {
     const clock = clockOfTeste();
     const log = logOfTeste();
-    manterDigitando(() => Promise.reject(new Error("waha_500")), log, clock.opts);
-    clock.avancar(DIGITANDO_RENOVAR_MS);
-    clock.avancar(DIGITANDO_RENOVAR_MS);
+    keepTyping(() => Promise.reject(new Error("waha_500")), log, clock.opts);
+    clock.avancar(TYPING_REFRESH_MS);
+    clock.avancar(TYPING_REFRESH_MS);
     await new Promise((r) => setTimeout(r, 0));
 
     expect(log.linhas).toEqual([

@@ -8,8 +8,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
 export const dynamic = "force-dynamic";
 const patchSchema = z.object({
@@ -26,7 +26,7 @@ const patchSchema = z.object({
  * no organization can see or enable Proposals.
  */
 async function ifModuleDisabled(requestId: string): Promise<Response | null> {
-  if (await moduloLigado(createAdminClient(), "propostas")) return null;
+  if (await isModuleEnabled(createAdminClient(), "propostas")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 
@@ -58,7 +58,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const isDisabled = await ifModuleDisabled(requestId);
   if (isDisabled) return isDisabled;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 

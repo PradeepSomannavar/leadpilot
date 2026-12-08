@@ -1,14 +1,14 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import { logger } from "@/lib/logger";
 import {
-  AVISO_DO_CONNECT_RATE_AUSENTE,
-  lerInsights,
+  MISSING_CONNECT_RATE_NOTICE,
+  readInsights,
 } from "@/lib/plataformas-de-anuncio/meta/insights";
-import { montarTabelaDeCampanhas } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
-import type { CampanhaCrua } from "@/lib/plataformas-de-anuncio/meta/insights";
+import { buildCampaignTable } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
+import type { RawCampaign } from "@/lib/plataformas-de-anuncio/meta/insights";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
@@ -102,7 +102,7 @@ function fieldsOf(url: string): string[] {
   return (new URL(url).searchParams.get("fields") ?? "").split(",");
 }
 
-const CAMPAIGN: CampanhaCrua = {
+const CAMPAIGN: RawCampaign = {
   id: "120254402954150350",
   name: "Cadastro: Agenda Cheia",
   status: "ACTIVE",
@@ -117,7 +117,7 @@ describe("invalid field when reading insights: repetition without the two new na
     const urls = double([answerOfFieldInvalido(), answerWithoutConnectRate()]);
     const log = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
-    const reading = await lerInsights("token-de-teste", "act_1", ...PERIOD);
+    const reading = await readInsights("token-de-teste", "act_1", ...PERIOD);
 
     if (!reading.ok) throw new Error(`esperava leitura verde, veio ${reading.falha}`);
 
@@ -128,7 +128,7 @@ describe("invalid field when reading insights: repetition without the two new na
 
 
 
-    expect(reading.aviso).toBe(AVISO_DO_CONNECT_RATE_AUSENTE);
+    expect(reading.aviso).toBe(MISSING_CONNECT_RATE_NOTICE);
 
 
     expect(urls).toHaveLength(2);
@@ -155,17 +155,17 @@ describe("invalid field when reading insights: repetition without the two new na
     );
 
 
-    const rows = montarTabelaDeCampanhas([CAMPAIGN], reading.dados);
+    const rows = buildCampaignTable([CAMPAIGN], reading.dados);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.connectRate).toBeNull();
     expect(rows[0]?.ctr).toBe(2.02);
     expect(rows[0]?.gasto).toBe(364.63);
 
     render(
-      <TabelaDeCampanhas
+      <CampaignsTable
         linhas={rows}
         moeda="BRL"
-        avisos={[AVISO_DO_CONNECT_RATE_AUSENTE]}
+        avisos={[MISSING_CONNECT_RATE_NOTICE]}
       />,
     );
     const body = screen.getAllByRole("row")[1];
@@ -178,7 +178,7 @@ describe("invalid field when reading insights: repetition without the two new na
 
 
     expect(celulas[11]?.firstElementChild?.getAttribute("title")).toBe(
-      AVISO_DO_CONNECT_RATE_AUSENTE,
+      MISSING_CONNECT_RATE_NOTICE,
     );
   });
 
@@ -190,7 +190,7 @@ describe("invalid field when reading insights: repetition without the two new na
       }),
     ]);
 
-    const reading = await lerInsights("token-de-teste", "act_1", ...PERIOD);
+    const reading = await readInsights("token-de-teste", "act_1", ...PERIOD);
 
     expect(reading.ok).toBe(true);
     expect(urls).toHaveLength(1);
@@ -200,7 +200,7 @@ describe("invalid field when reading insights: repetition without the two new na
   it("non-field refusal — token — does not waste a second call", async () => {
     const urls = double([answerOfTokenInvalido()]);
 
-    const reading = await lerInsights("token-de-teste", "act_1", ...PERIOD);
+    const reading = await readInsights("token-de-teste", "act_1", ...PERIOD);
 
     if (reading.ok) throw new Error("esperava a falha de token");
     expect(reading.falha).toBe("token_invalido");
@@ -210,7 +210,7 @@ describe("invalid field when reading insights: repetition without the two new na
   it("if repetition is also refused, failure rises — repetition does not invent success", async () => {
     const urls = double([answerOfFieldInvalido(), answerOfFieldInvalido()]);
 
-    const reading = await lerInsights("token-de-teste", "act_1", ...PERIOD);
+    const reading = await readInsights("token-de-teste", "act_1", ...PERIOD);
 
     if (reading.ok) throw new Error("esperava a falha de campo inválido");
     expect(reading.falha).toBe("campo_invalido");
@@ -220,18 +220,18 @@ describe("invalid field when reading insights: repetition without the two new na
   it("on the good path there is no reservation, and the cell with a number does not get a title", async () => {
     const urls = double([answerWithConnectRate()]);
 
-    const reading = await lerInsights("token-de-teste", "act_1", ...PERIOD);
+    const reading = await readInsights("token-de-teste", "act_1", ...PERIOD);
 
     if (!reading.ok) throw new Error(`esperava leitura verde, veio ${reading.falha}`);
     expect(urls).toHaveLength(1);
 
     expect(reading.aviso).toBeUndefined();
 
-    const rows = montarTabelaDeCampanhas([CAMPAIGN], reading.dados);
+    const rows = buildCampaignTable([CAMPAIGN], reading.dados);
 
     expect(rows[0]?.connectRate).toBe(48);
 
-    render(<TabelaDeCampanhas linhas={rows} moeda="BRL" />);
+    render(<CampaignsTable linhas={rows} moeda="BRL" />);
     const body = screen.getAllByRole("row")[1];
     if (!body) throw new Error("esperava a linha da campanha");
     const celulas = within(body).getAllByRole("cell");

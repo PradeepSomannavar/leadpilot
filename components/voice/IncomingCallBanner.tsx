@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { useVoiceCall } from "@/components/voice/VoiceCallContext";
 import { useContact } from "@/hooks/contacts/useContact";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ export function IncomingCallBanner() {
   const t = useT();
 
   const contact = call?.contact_id ? contactQuery.data?.data : undefined;
-  const name = contact ? rotuloDoContato(contact) : phoneForDisplay(call?.peer_phone ?? "");
+  const name = contact ? contactLabel(contact) : phoneForDisplay(call?.peer_phone ?? "");
   const initial = (name || "?").trim().charAt(0).toUpperCase();
 
   useEffect(() => {

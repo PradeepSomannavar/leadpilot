@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { provisionadorasDoCatalogo, violacoesDaForma } from "./molde-de-provisionadora";
+import { catalogProvisioners, shapeViolations } from "./molde-de-provisionadora";
 
 
 const BODY_LIMPO = `
@@ -58,7 +58,7 @@ function cleanSondas(): void {
 
 
 function violationsOfCatalog() {
-  return provisionadorasDoCatalogo().flatMap((p) => violacoesDaForma(p));
+  return catalogProvisioners().flatMap((p) => shapeViolations(p));
 }
 
 describe("scan: module provisioner respects the shape of ADR-0002 (D4)", () => {
@@ -70,9 +70,9 @@ describe("scan: module provisioner respects the shape of ADR-0002 (D4)", () => {
 
   it("a well-behaved provisioner is FOUND and does not violate anything (empty control)", () => {
     createProvisionadora({ nome: "fn_sondamod_provisionar" });
-    const found = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
+    const found = catalogProvisioners().find((p) => p.nome === "fn_sondamod_provisionar");
     expect(found, "a varredura não enxergou uma fn_*_provisionar que existe").toBeDefined();
-    expect(violacoesDaForma(found!)).toEqual([]);
+    expect(shapeViolations(found!)).toEqual([]);
   });
 
   it("FAIL provisioner WITH PARAMETER (rule 1)", () => {
@@ -141,9 +141,9 @@ describe("scan: module provisioner respects the shape of ADR-0002 (D4)", () => {
 
   it("DO NOT confuse foreign key to the core with writing to the core (control control)", () => {
     createProvisionadora({ nome: "fn_sondamod_provisionar" });
-    const found = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
+    const found = catalogProvisioners().find((p) => p.nome === "fn_sondamod_provisionar");
     expect(
-      violacoesDaForma(found!).filter((v) => v.regra === "corpo não escreve fora do módulo"),
+      shapeViolations(found!).filter((v) => v.regra === "corpo não escreve fora do módulo"),
       "`references public.organizations(id)` foi lido como escrita no núcleo",
     ).toEqual([]);
   });

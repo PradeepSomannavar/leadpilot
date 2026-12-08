@@ -4,7 +4,7 @@ import { Warning } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
 /** O SINAL PERSISTENTE DE "SEM SMTP" NO PAINEL DO ADMIN (#2755, item 3). */
-export function AvisoSemSmtp() {
+export function MissingSmtpNotice() {
   const t = useT();
   return (
     <div role="status" aria-label={t("Warning: no SMTP in the installation")} className="sticky top-10 z-30 w-full bg-bg">

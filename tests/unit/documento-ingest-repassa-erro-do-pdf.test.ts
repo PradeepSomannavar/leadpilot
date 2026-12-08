@@ -45,7 +45,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-function withFailureOfPdf(message: string, reason: PdfExtractorModule.MotivoDaFalhaDePdf = "falha") {
+function withFailureOfPdf(message: string, reason: PdfExtractorModule.PdfFailureReason = "falha") {
   vi.doMock("@/lib/ai/rag/extractors/pdf", async () => {
     const real = await vi.importActual<typeof PdfExtractorModule>("@/lib/ai/rag/extractors/pdf");
     return {
@@ -73,7 +73,7 @@ describe("extractTextFromFile — where the cause of PDF failure ends up", () =>
     );
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const { extrairTextoDoArquivo: extractTextDoFile } = await import("@/lib/ai/rag/ingest/documento");
+    const { extractFileText: extractTextDoFile } = await import("@/lib/ai/rag/ingest/documento");
 
 
     await expect(extractTextDoFile("org/material.pdf")).rejects.toThrow(/only scanned images/i);
@@ -92,7 +92,7 @@ describe("extractTextFromFile — where the cause of PDF failure ends up", () =>
     withFailureOfPdf(WITHOUT_TEXT, "sem_texto");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const { extrairTextoDoArquivo: extractTextDoFile } = await import("@/lib/ai/rag/ingest/documento");
+    const { extractFileText: extractTextDoFile } = await import("@/lib/ai/rag/ingest/documento");
 
     await expect(extractTextDoFile("org/material.pdf")).rejects.toThrow(/only scanned images/i);
     expect(log.mock.calls.filter((c) => /extracao-pdf/.test(c.join(" ")))).toHaveLength(0);

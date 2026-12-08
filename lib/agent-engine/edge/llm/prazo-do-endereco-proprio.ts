@@ -1,20 +1,20 @@
 
 
 
-export const RECUSA_A_PARTIR_DE = "2026-10-19T00:00:00.000Z";
+export const REJECT_FROM = "2026-10-19T00:00:00.000Z";
 
 
-export function prazoLegivel(iso: string = RECUSA_A_PARTIR_DE): string {
+export function readableDeadline(iso: string = REJECT_FROM): string {
   const [year, month, day] = iso.slice(0, 10).split("-");
   return `${day}/${month}/${year}`;
 }
 
-export type DegrauDoEnderecoProprio = "avisa" | "recusa";
+export type CustomEndpointPhase = "avisa" | "recusa";
 
 
-export function degrauDoEnderecoProprio(
+export function customEndpointPhase(
   now: Date,
-  startingFrom: string = RECUSA_A_PARTIR_DE,
-): DegrauDoEnderecoProprio {
+  startingFrom: string = REJECT_FROM,
+): CustomEndpointPhase {
   return now.getTime() >= Date.parse(startingFrom) ? "recusa" : "avisa";
 }

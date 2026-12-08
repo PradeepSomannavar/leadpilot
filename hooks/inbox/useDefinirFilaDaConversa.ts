@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-export function useDefinirFilaDaConversa() {
+export function useSetConversationQueue() {
   const qc = useQueryClient();
   const t = useT();
 

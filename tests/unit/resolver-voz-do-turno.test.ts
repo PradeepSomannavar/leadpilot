@@ -6,14 +6,14 @@ const { resolveOrgLlmConfigMock, aplicarOrcamentoMock: applyBudgetMock, chaveDaT
   chaveDaTelaMock: vi.fn(),
 }));
 
-vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: keyOfScreenMock }));
+vi.mock("@/lib/instalacao/comportamento", () => ({ installationBudgetKey: keyOfScreenMock }));
 
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: resolveOrgLlmConfigMock,
 }));
 
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
-  aplicarOrcamento: applyBudgetMock,
+  applyBudget: applyBudgetMock,
   LlmBudgetExceededError: class LlmBudgetExceededError extends Error {
     constructor() {
       super("llm_budget_exceeded");
@@ -22,8 +22,8 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
   },
 }));
 
-import { resolverVozDoTurno } from "@/lib/agent-engine/agent/voz-do-turno";
-import { textosDoClienteNoHistorico, type MensagemDoHistorico } from "@/lib/agent-engine/agent/pedido-de-audio";
+import { resolveTurnVoice } from "@/lib/agent-engine/agent/voz-do-turno";
+import { customerTextsInHistory, type HistoryMessage } from "@/lib/agent-engine/agent/pedido-de-audio";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 function pool(settings: Record<string, unknown> | null = { voz: { voice_id: "v1" } }) {
@@ -42,10 +42,10 @@ beforeEach(() => {
   keyOfScreenMock.mockImplementation((floor: string) => floor);
 });
 
-describe("resolverVozDoTurno", () => {
+describe("resolveTurnVoice", () => {
   it("voz_enabled=false: never speaks or consults the bank", async () => {
     const db = pool();
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: db,
       vozEnabled: false,
@@ -58,7 +58,7 @@ describe("resolverVozDoTurno", () => {
 
   it("channel that only accepts opus (the official one): FALA, and asks for the synthesis in ogg/opus — the mp3 would arrive as an attachment", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       voiceNote: "opus-only",
       vozEnabled: true,
@@ -70,7 +70,7 @@ describe("resolverVozDoTurno", () => {
 
   it("channel that does not deliver voice notes (Instagram/Facebook): text, without reading the voice, without budget, without synthesis", async () => {
     const db = pool();
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: db,
       voiceNote: "none",
@@ -86,13 +86,13 @@ describe("resolverVozDoTurno", () => {
 
   it("channel that converts (the paired one) remains in mp3", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
-    const r = await resolverVozDoTurno({ ...base, vozEnabled: true, vozQuando: "sempre", inboundType: "audio" });
+    const r = await resolveTurnVoice({ ...base, vozEnabled: true, vozQuando: "sempre", inboundType: "audio" });
     expect(r).toMatchObject({ formato: "mp3" });
   });
 
   it("id that is not in any catalog: the shift uses what is saved, without 'correcting' (#4260)", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "chave-de-teste" });
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool({ voz: { voice_id: "vozPropriaDoCliente123" } }),
       vozEnabled: true,
@@ -103,7 +103,7 @@ describe("resolverVozDoTurno", () => {
   });
 
   it("VoiceWhen='never': does not speak even with Voice_enabled=true", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool(),
       vozEnabled: true,
@@ -114,7 +114,7 @@ describe("resolverVozDoTurno", () => {
   });
 
   it("VoiceWhen='mirror' and the customer sent a TEXT: does not speak", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool(),
       vozEnabled: true,
@@ -126,7 +126,7 @@ describe("resolverVozDoTurno", () => {
 
   it("VoiceWhen='mirror' and the client sent AUDIO: solves the voice", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool({ voz: { voice_id: "v1", model_id: "eleven_turbo_v2" } }),
       vozEnabled: true,
@@ -152,7 +152,7 @@ describe("resolverVozDoTurno", () => {
 
   it("vozWhen='always' without any inbound message (e.g.: proactive follow-up): still speaks", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool(),
       vozEnabled: true,
@@ -163,7 +163,7 @@ describe("resolverVozDoTurno", () => {
   });
 
   it("without voice_id configured (Phase 7 does not exist yet): speech to text, does not crash", async () => {
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool({}),
       vozEnabled: true,
@@ -176,7 +176,7 @@ describe("resolverVozDoTurno", () => {
 
   it("without registered ElevenLabs credential: speaks in text, does not launch", async () => {
     resolveOrgLlmConfigMock.mockRejectedValue(new Error("llm_not_configured"));
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool(),
       vozEnabled: true,
@@ -188,7 +188,7 @@ describe("resolverVozDoTurno", () => {
 
   it("network failure when resolving credential: speaks to text, does not launch", async () => {
     resolveOrgLlmConfigMock.mockRejectedValue(new TypeError("fetch failed"));
-    const r = await resolverVozDoTurno({
+    const r = await resolveTurnVoice({
       ...base,
       pool: pool(),
       vozEnabled: true,
@@ -203,7 +203,7 @@ describe("resolverVozDoTurno", () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       applyBudgetMock.mockRejectedValue(new LlmBudgetExceededError());
 
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -216,7 +216,7 @@ describe("resolverVozDoTurno", () => {
 
     it("enforcement key comes from cfg.budgetEnforcement, not hardcoded", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      await resolverVozDoTurno({
+      await resolveTurnVoice({
         ...base,
         cfg: { budgetEnforcement: "avisar" },
         pool: pool(),
@@ -232,7 +232,7 @@ describe("resolverVozDoTurno", () => {
     it("the admin screen switch beats the env, like in chat", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       keyOfScreenMock.mockReturnValue("off");
-      await resolverVozDoTurno({
+      await resolveTurnVoice({
         ...base,
         cfg: { budgetEnforcement: "on" },
         pool: pool(),
@@ -246,7 +246,7 @@ describe("resolverVozDoTurno", () => {
 
     it("without cfg.budgetEnforcement, uses 'on' — the kill switch only LOOSES, never forces it off by default", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      await resolverVozDoTurno({
+      await resolveTurnVoice({
         ...base,
         cfg: {},
         pool: pool(),
@@ -260,7 +260,7 @@ describe("resolverVozDoTurno", () => {
     it("budget error that is NOT LlmBudgetExceededError still appears in text (defense against unexpected error)", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       applyBudgetMock.mockRejectedValue(new Error("boom"));
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -274,7 +274,7 @@ describe("resolverVozDoTurno", () => {
   describe("VoiceWhen='when_asking' (#4345)", () => {
     it("customer WROTE asking for audio: speech", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -287,7 +287,7 @@ describe("resolverVozDoTurno", () => {
 
     it("client advised that he CANNOT READ, without explicitly asking: say", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -300,7 +300,7 @@ describe("resolverVozDoTurno", () => {
 
     it("customer sent AUDIO: continues talking (the mode adds mirror + request)", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -312,7 +312,7 @@ describe("resolverVozDoTurno", () => {
     });
 
     it("customer wrote without asking for anything: TEXT", async () => {
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -324,7 +324,7 @@ describe("resolverVozDoTurno", () => {
     });
 
     it("client asked to continue in the text: TEXT, even with 'audio' in the sentence", async () => {
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -337,7 +337,7 @@ describe("resolverVozDoTurno", () => {
 
     it("customer SENT AUDIO saying he prefers text: TEXT — the order beats the mirror", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -350,8 +350,8 @@ describe("resolverVozDoTurno", () => {
   });
 
   describe("VoiceWhen='when_pede': the conversation, not the message (#4345)", () => {
-    function conversation(messages: MensagemDoHistorico[], current: string): string[] {
-      return textosDoClienteNoHistorico(messages, current);
+    function conversation(messages: HistoryMessage[], current: string): string[] {
+      return customerTextsInHistory(messages, current);
     }
 
     it("audio request from two messages ago continues to be valid in the current shift", async () => {
@@ -365,7 +365,7 @@ describe("resolverVozDoTurno", () => {
         ],
         "e quanto custa?",
       );
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -386,7 +386,7 @@ describe("resolverVozDoTurno", () => {
         ],
         "pensando bem, prefiro texto",
       );
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -400,7 +400,7 @@ describe("resolverVozDoTurno", () => {
 
   describe("positive control: never/mirror/always do not change", () => {
     it("'mirror' with written request continues TEXT (reading does not leak)", async () => {
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -413,7 +413,7 @@ describe("resolverVozDoTurno", () => {
 
     it("'mirror' with audio of the customer continues speaking", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -425,7 +425,7 @@ describe("resolverVozDoTurno", () => {
     });
 
     it("'never' remains silent with written request AND with audio from the customer", async () => {
-      const byWritten = await resolverVozDoTurno({
+      const byWritten = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -433,7 +433,7 @@ describe("resolverVozDoTurno", () => {
         inboundType: "text",
         inboundText: "não consigo ler, me manda áudio",
       });
-      const withAudio = await resolverVozDoTurno({
+      const withAudio = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -447,7 +447,7 @@ describe("resolverVozDoTurno", () => {
 
     it("'always' keeps talking to text without request", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const r = await resolverVozDoTurno({
+      const r = await resolveTurnVoice({
         ...base,
         pool: pool(),
         vozEnabled: true,

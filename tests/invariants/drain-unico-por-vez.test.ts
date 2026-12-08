@@ -3,7 +3,7 @@ import pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { registerHandler, type EventRow, type HandlerResult } from "@/lib/event-log/dispatcher";
-import { drenarSozinho } from "@/lib/event-log/trava-do-dreno";
+import { drainExclusively } from "@/lib/event-log/trava-do-dreno";
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
 function sqlString(v: string): string {
@@ -227,9 +227,9 @@ describe("event_log: one drain at a time (bank pass lock)", () => {
     toSignInInHandler = signal;
 
 
-    const first = drenarSozinho(fakeAdminClient(), { pool });
+    const first = drainExclusively(fakeAdminClient(), { pool });
     await enteredInHandler;
-    const second = await drenarSozinho(fakeAdminClient(), { pool });
+    const second = await drainExclusively(fakeAdminClient(), { pool });
     const summaryFirst = await first;
 
 
@@ -257,9 +257,9 @@ describe("event_log: one drain at a time (bank pass lock)", () => {
     const enteredInHandler = new Promise<void>((r) => (signal = r));
     toSignInInHandler = signal;
 
-    const first = drenarSozinho(fakeAdminClient(), { pool });
+    const first = drainExclusively(fakeAdminClient(), { pool });
     await enteredInHandler;
-    const second = await drenarSozinho(fakeAdminClient(), { pool });
+    const second = await drainExclusively(fakeAdminClient(), { pool });
     await first;
 
 
@@ -269,7 +269,7 @@ describe("event_log: one drain at a time (bank pass lock)", () => {
   });
 
   it("(c) empty queue responds to normal summary (200), without skip field", async () => {
-    const summary = await drenarSozinho(fakeAdminClient(), { pool });
+    const summary = await drainExclusively(fakeAdminClient(), { pool });
     expect(summary).not.toHaveProperty("pulado");
     expect(summary).toMatchObject({ scanned: 0, done: 0, retried: 0, failed: 0, dead: 0 });
   });
@@ -277,7 +277,7 @@ describe("event_log: one drain at a time (bank pass lock)", () => {
   it("(d) the lock is RELEASED at the end of the pass: the next pass picks up again", async () => {
     const id = emit(TYPE);
     executions.length = 0;
-    const summary = await drenarSozinho(fakeAdminClient(), { pool });
+    const summary = await drainExclusively(fakeAdminClient(), { pool });
     expect(summary).not.toHaveProperty("pulado");
     expect(executions).toEqual([id]);
 

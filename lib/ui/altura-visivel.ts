@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type RefObject } from "react";
 
-export const ENCOLHIMENTO_DO_TECLADO = 150;
+export const KEYBOARD_SHRINKAGE = 150;
 
-export function useAlturaVisivel(target: RefObject<HTMLElement | null>, active: boolean): boolean {
+export function useVisibleHeight(target: RefObject<HTMLElement | null>, active: boolean): boolean {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export function useAlturaVisivel(target: RefObject<HTMLElement | null>, active: 
       largest = Math.max(largest, inScreen);
       element.style.setProperty("--vv-altura", `${vv.height}px`);
       element.style.setProperty("--vv-topo", `${vv.offsetTop}px`);
-      return inScreen < largest - ENCOLHIMENTO_DO_TECLADO;
+      return inScreen < largest - KEYBOARD_SHRINKAGE;
     };
     const onChange = () => setKeyboardOpen(measure());
 

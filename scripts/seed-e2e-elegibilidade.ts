@@ -8,10 +8,10 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-elegibilidade", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-elegibilidade", credentials);
 
 const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },

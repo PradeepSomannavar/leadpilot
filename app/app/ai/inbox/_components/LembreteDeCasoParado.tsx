@@ -4,13 +4,13 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import {
-  atualizarLembreteDeCasoParado,
-  type LembreteDeCasoParado as Lembrete,
+  updateStalledCaseReminder,
+  type StalledCaseReminder as Lembrete,
 } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 const INTERVALS_IN_HOURS = [1, 2, 4, 8, 12, 24, 48, 72];
 const CAPS = [1, 2, 3, 4, 5, 10];
@@ -24,7 +24,7 @@ function withSavedValue(options: number[], saved: number): number[] {
  * The organization's stalled-case reminder (migration 0766), on the Central inbox
  * where the reminder appears. Only administrators see the
  */
-export function LembreteDeCasoParado({ inicial: initialValue }: { inicial: Lembrete }) {
+export function StalledCaseReminder({ inicial: initialValue }: { inicial: Lembrete }) {
   const t = useT();
   const [inputValue, setInputValue] = useState<Lembrete>(initialValue);
   const [isPending, startTransition] = useTransition();
@@ -39,12 +39,12 @@ export function LembreteDeCasoParado({ inicial: initialValue }: { inicial: Lembr
 
   function save() {
     startTransition(async () => {
-      const result = await atualizarLembreteDeCasoParado(inputValue);
+      const result = await updateStalledCaseReminder(inputValue);
       if (result.ok) {
         toast.success(t("Stalled case reminder saved."));
         return;
       }
-      if (result.error === "mfa_required") return irAoDesafioDeMfa();
+      if (result.error === "mfa_required") return goToMfaChallenge();
       toast.error(t("We couldn't save the stalled case reminder."));
     });
   }

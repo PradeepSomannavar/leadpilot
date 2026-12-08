@@ -10,7 +10,7 @@ import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 import { logger } from "@/lib/logger";
 
 
-export type AtividadeDeComando =
+export type ControlActivity =
   | "conversation_claimed"
   | "conversation_transferred"
   | "conversation_released"
@@ -25,14 +25,14 @@ interface Entry {
   organizationId: string;
   conversationId: string;
   contactId: string | null;
-  tipo: AtividadeDeComando;
+  tipo: ControlActivity;
   actor: Actor;
 
   motivo: string;
   payload?: Record<string, unknown>;
 }
 
-export async function registrarTrocaDeComando(entry: Entry): Promise<void> {
+export async function recordControlChange(entry: Entry): Promise<void> {
   const { supabase, organizationId, conversationId, contactId, tipo: type, actor, motivo: reason } = entry;
   if (!contactId) return;
 
@@ -73,7 +73,7 @@ export async function registrarTrocaDeComando(entry: Entry): Promise<void> {
       organizationId,
       leadId: target.leadId,
       contactId,
-      type: type satisfies AtividadeDeComando as ActivityType,
+      type: type satisfies ControlActivity as ActivityType,
       sourceModule: "inbox.comando",
       sourceId: conversationId,
       actor,

@@ -3,11 +3,11 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { etiquetarProdutoAposEnvio } from "@/lib/agent-engine/agent/etiqueta-apos-envio";
+import { tagProductAfterSend } from "@/lib/agent-engine/agent/etiqueta-apos-envio";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import {
-  etiquetaDoCodigo,
-  etiquetarNegocioComProdutoApresentado,
+  labelFromCode,
+  labelDealWithPresentedProduct,
 } from "@/lib/leads/etiqueta-do-produto-apresentado";
 
 const ORG = "org-1";
@@ -87,7 +87,7 @@ const ENTRY = { organizationId: ORG, contactId: CONTACT, codigo: CODE, agentId: 
 describe("the rule — the product presented becomes the business label", () => {
   it("only open business: code in lowercase, with event and timeline", async () => {
     const b = database([deal({ tags: ["cliente-novo"] })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
 
     expect(r).toEqual({ etiquetou: true, leadId: "negocio-1", etiqueta: "tenis-corrida-01", falhasDoRastro: [] });
     expect(b.negocios[0]!.tags).toEqual(["cliente-novo", "tenis-corrida-01"]);
@@ -107,7 +107,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("all reading and writing is filtered by the organization", async () => {
     const b = database([deal()]);
-    await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     const reading = b.consultas.find((c) => c.sql.includes("from crm_leads l"))!;
     expect(reading.sql).toMatch(/l\.organization_id = \$1 and l\.contact_id = \$2/);
     expect(reading.params).toEqual([ORG, CONTACT]);
@@ -118,7 +118,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("does not duplicate: the business that already has the tag is not touched or generates an event", async () => {
     const b = database([deal({ tags: ["tenis-corrida-01"] })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "ja_tinha" });
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
     expect(b.consultas.some((c) => c.sql.includes("update crm_leads"))).toBe(false);
@@ -127,8 +127,8 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("does not duplicate two consecutive shipments of the same product", async () => {
     const b = database([deal()]);
-    await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
-    const second = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    await labelDealWithPresentedProduct(b.pool as never, ENTRY);
+    const second = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(second).toMatchObject({ etiquetou: false, motivo: "ja_tinha" });
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
     expect(b.eventos).toHaveLength(1);
@@ -136,7 +136,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("no open deal (only earnings): no label", async () => {
     const b = database([deal({ status: "won" })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "sem_negocio_aberto" });
     expect(b.negocios[0]!.tags).toEqual([]);
   });
@@ -146,7 +146,7 @@ describe("the rule — the product presented becomes the business label", () => 
       deal({ id: "negocio-1" }),
       deal({ id: "negocio-2", last_activity_at: "2026-09-29T13:00:00Z" }),
     ]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "mais_de_um_negocio_aberto" });
     expect(b.negocios.map((n) => n.tags)).toEqual([[], []]);
   });
@@ -154,14 +154,14 @@ describe("the rule — the product presented becomes the business label", () => 
   it("on the editor's ceiling of 20 labels: it's nothing more than him", async () => {
     const vinte = Array.from({ length: 20 }, (_, i) => `t${i}`);
     const b = database([deal({ tags: vinte })]);
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "teto_de_etiquetas" });
     expect(b.negocios[0]!.tags).toHaveLength(20);
   });
 
   it("the thing changed between reading and writing: no event about what was not recorded", async () => {
     const b = database([deal()], { corridaNoUpdate: true });
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r).toMatchObject({ etiquetou: false, motivo: "mudou_no_meio" });
     expect(b.eventos).toHaveLength(0);
     expect(b.atividades).toHaveLength(0);
@@ -169,7 +169,7 @@ describe("the rule — the product presented becomes the business label", () => 
 
   it("the event fails: the label stays, the timeline leaves, and the failure is returned to the log", async () => {
     const b = database([deal()], { eventoFalha: true });
-    const r = await etiquetarNegocioComProdutoApresentado(b.pool as never, ENTRY);
+    const r = await labelDealWithPresentedProduct(b.pool as never, ENTRY);
     expect(r.etiquetou).toBe(true);
     if (r.etiquetou) expect(r.falhasDoRastro[0]).toMatch(/^evento: emit_event indisponível/);
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
@@ -177,9 +177,9 @@ describe("the rule — the product presented becomes the business label", () => 
   });
 
   it("code that does not fit on a label (40) does not become a cut label", () => {
-    expect(etiquetaDoCodigo("  TENIS-CORRIDA-01 ")).toBe("tenis-corrida-01");
-    expect(etiquetaDoCodigo("X".repeat(41))).toBeNull();
-    expect(etiquetaDoCodigo("   ")).toBeNull();
+    expect(labelFromCode("  TENIS-CORRIDA-01 ")).toBe("tenis-corrida-01");
+    expect(labelFromCode("X".repeat(41))).toBeNull();
+    expect(labelFromCode("   ")).toBeNull();
   });
 });
 
@@ -200,7 +200,7 @@ describe("the gate after shipping", () => {
   it("message SENT with product: label the real deal (real rule, fake bank)", async () => {
     const b = database([deal()]);
     const l = log();
-    await etiquetarProdutoAposEnvio(b.pool as never, l, PORTAO);
+    await tagProductAfterSend(b.pool as never, l, PORTAO);
     expect(b.negocios[0]!.tags).toEqual(["tenis-corrida-01"]);
     expect(l.info).toHaveBeenCalledWith(
       "negócio etiquetado com o produto apresentado",
@@ -210,7 +210,7 @@ describe("the gate after shipping", () => {
 
   it("the label carries the message that presented the product and the agent", async () => {
     const tag = vi.fn(async () => ({ etiquetou: false as const, motivo: "ja_tinha" as const }));
-    await etiquetarProdutoAposEnvio({} as never, log(), PORTAO, tag);
+    await tagProductAfterSend({} as never, log(), PORTAO, tag);
     expect(tag).toHaveBeenCalledWith(
       {},
       { organizationId: ORG, contactId: CONTACT, codigo: CODE, agentId: "agente-1", messageId: "msg-1" },
@@ -219,7 +219,7 @@ describe("the gate after shipping", () => {
 
   it("replay of already accepted submission (`already_sent`) also label — does not duplicate, the rule guarantees", async () => {
     const tag = vi.fn(async () => ({ etiquetou: false as const, motivo: "ja_tinha" as const }));
-    await etiquetarProdutoAposEnvio({} as never, log(), {
+    await tagProductAfterSend({} as never, log(), {
       ...PORTAO,
       outcome: { kind: "already_sent", idempotencyKey: "k", messageId: null },
     }, tag);
@@ -228,13 +228,13 @@ describe("the gate after shipping", () => {
 
   it("in PREVIOUS no label", async () => {
     const tag = vi.fn();
-    await etiquetarProdutoAposEnvio({} as never, log(), { ...PORTAO, preview: true }, tag as never);
+    await tagProductAfterSend({} as never, log(), { ...PORTAO, preview: true }, tag as never);
     expect(tag).not.toHaveBeenCalled();
   });
 
   it("no product in shipping no label", async () => {
     const tag = vi.fn();
-    await etiquetarProdutoAposEnvio({} as never, log(), { ...PORTAO, produtoApresentado: null }, tag as never);
+    await tagProductAfterSend({} as never, log(), { ...PORTAO, produtoApresentado: null }, tag as never);
     expect(tag).not.toHaveBeenCalled();
   });
 
@@ -247,7 +247,7 @@ describe("the gate after shipping", () => {
     ];
     for (const outcome of notLeft) {
       const tag = vi.fn();
-      await etiquetarProdutoAposEnvio({} as never, log(), { ...PORTAO, outcome }, tag as never);
+      await tagProductAfterSend({} as never, log(), { ...PORTAO, outcome }, tag as never);
       expect(tag, outcome.kind).not.toHaveBeenCalled();
     }
   });
@@ -258,7 +258,7 @@ describe("the gate after shipping", () => {
       throw new Error("connection terminated");
     });
     await expect(
-      etiquetarProdutoAposEnvio({} as never, l, PORTAO, tag as never),
+      tagProductAfterSend({} as never, l, PORTAO, tag as never),
     ).resolves.toBeUndefined();
     expect(l.warn).toHaveBeenCalledWith(
       "falha ao etiquetar o negócio com o produto apresentado (segue)",
@@ -281,7 +281,7 @@ const bodySend = (() => {
 describe("the wiring in send_message", () => {
   it("the gate runs AFTER sending it through the chain and BEFORE returning the result to the model", () => {
     const send = bodySend.indexOf("const outcome = chain.outcome;");
-    const portao = bodySend.indexOf("await etiquetarProdutoAposEnvio(pool, runLog, {");
+    const portao = bodySend.indexOf("await tagProductAfterSend(pool, runLog, {");
     const returns = bodySend.indexOf("switch (outcome.kind) {");
     expect(send).toBeGreaterThan(-1);
     expect(portao).toBeGreaterThan(send);
@@ -289,7 +289,7 @@ describe("the wiring in send_message", () => {
   });
 
   it("the gate receives the preview, the resolved product and the channel's outcome", () => {
-    const call = bodySend.slice(bodySend.indexOf("await etiquetarProdutoAposEnvio("));
+    const call = bodySend.slice(bodySend.indexOf("await tagProductAfterSend("));
     const args = call.slice(0, call.indexOf("});"));
     expect(args).toContain("preview: Boolean(preview)");
     expect(args).toContain("produtoApresentado,");
@@ -298,7 +298,7 @@ describe("the wiring in send_message", () => {
   });
 
   it("the product only counts as displayed after the code has resolved a product from the catalog", () => {
-    const prepare = bodySend.indexOf("prepararFotosDoProduto(");
+    const prepare = bodySend.indexOf("prepareProductPhotos(");
     const refusal = bodySend.indexOf("if (!preparadas.ok)");
     const brand = bodySend.indexOf("produtoApresentado = produto_codigo.trim();");
     expect(prepare).toBeGreaterThan(-1);

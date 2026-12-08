@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  followupPublicadoDoEnrollment,
-  proximaAberturaDoFollowup,
+  enrollmentPublishedFollowUp,
+  nextFollowUpOpening,
 } from "@/lib/agent-engine/agent/janela-de-followup";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
@@ -19,7 +19,7 @@ const WINDOW = {
 describe("own follow-up window", () => {
   it("does not limit old versions that do not have send_window", () => {
     expect(
-      proximaAberturaDoFollowup(
+      nextFollowUpOpening(
         { enabled: true, flow_pointer_ids: [] },
         "America/Sao_Paulo",
         new Date("2026-09-17T23:00:00.000Z"),
@@ -30,7 +30,7 @@ describe("own follow-up window", () => {
   it("allows sending within the range in the organization's time zone", () => {
 
     expect(
-      proximaAberturaDoFollowup(
+      nextFollowUpOpening(
         WINDOW,
         "America/Sao_Paulo",
         new Date("2026-09-17T17:00:00.000Z"),
@@ -41,7 +41,7 @@ describe("own follow-up window", () => {
   it("in the evening postponed until the opening of the next business day", () => {
 
     expect(
-      proximaAberturaDoFollowup(
+      nextFollowUpOpening(
         WINDOW,
         "America/Sao_Paulo",
         new Date("2026-09-18T00:00:00.000Z"),
@@ -52,7 +52,7 @@ describe("own follow-up window", () => {
   it("on the weekend jump to Monday", () => {
 
     expect(
-      proximaAberturaDoFollowup(
+      nextFollowUpOpening(
         WINDOW,
         "America/Sao_Paulo",
         new Date("2026-09-19T13:00:00.000Z"),
@@ -70,7 +70,7 @@ describe("own follow-up window", () => {
     };
 
     await expect(
-      followupPublicadoDoEnrollment(db as never, "org-1", "enrollment-1"),
+      enrollmentPublishedFollowUp(db as never, "org-1", "enrollment-1"),
     ).resolves.toEqual(WINDOW);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.sql).toContain("a.published_version_id");
@@ -83,7 +83,7 @@ describe("own follow-up window", () => {
       join(process.cwd(), "lib/agent-engine/agent/followup-turn.ts"),
       "utf8",
     );
-    const gate = source.indexOf("proximaAberturaDoFollowup(followup, fuso, agora)");
+    const gate = source.indexOf("nextFollowUpOpening(followup, fuso, agora)");
     const requeue = source.indexOf("follow-up adiado pela janela própria do agente");
     const run = source.indexOf("await runFlowDrivenTurn(deps, job, pool, ctx, clock, target");
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
+import { flowDraft } from "@/lib/followup/rascunho";
 
 const GRAPH_IN_AR = {
   nodes: [
@@ -30,7 +30,7 @@ function supabaseFake(version: unknown, spy?: (filters: Record<string, string>) 
 describe("the sketch that the screen draws", () => {
   it("ABSENT draft with published version: opens what is OUT", () => {
     return expect(
-      rascunhoDoFluxo(
+      flowDraft(
         supabaseFake({ graph: GRAPH_IN_AR }),
         { draft_graph: null, active_version_id: "v1" },
         "org-1",
@@ -43,7 +43,7 @@ describe("the sketch that the screen draws", () => {
 
     const draft = { nodes: [{ id: "x" }], edges: [] };
     return expect(
-      rascunhoDoFluxo(
+      flowDraft(
         supabaseFake({ graph: GRAPH_IN_AR }),
         { draft_graph: draft, active_version_id: "v1" },
         "org-1",
@@ -55,13 +55,13 @@ describe("the sketch that the screen draws", () => {
 
 
     return expect(
-      rascunhoDoFluxo(supabaseFake(null), { draft_graph: null, active_version_id: null }, "org-1"),
+      flowDraft(supabaseFake(null), { draft_graph: null, active_version_id: null }, "org-1"),
     ).resolves.toBeNull();
   });
 
   it("the version search is filtered by ORGANIZATION, not just by id", () => {
     const visa: Record<string, string>[] = [];
-    return rascunhoDoFluxo(
+    return flowDraft(
       supabaseFake({ graph: GRAPH_IN_AR }, (f) => visa.push({ ...f })),
       { draft_graph: null, active_version_id: "v1" },
       "org-1",
@@ -77,7 +77,7 @@ describe("the sketch that the screen draws", () => {
     chain.maybeSingle = async () => ({ data: null, error: { message: "boom" } });
     const broken = { from: () => chain } as never;
     return expect(
-      rascunhoDoFluxo(broken, { draft_graph: null, active_version_id: "v1" }, "org-1"),
+      flowDraft(broken, { draft_graph: null, active_version_id: "v1" }, "org-1"),
     ).resolves.toBeNull();
   });
 });
@@ -88,10 +88,10 @@ describe("the two places that opened the screen keep asking the draft", () => {
   it("the GET route resolves the draft by rule, not by raw column", async () => {
     const source = await read("app/api/v1/ai/followup-flows/[id]/route.ts");
     expect(source, "a rota parou de importar a regra").toMatch(
-      /import \{ rascunhoDoFluxo \} from "@\/lib\/followup\/rascunho"/,
+      /import \{ flowDraft \} from "@\/lib\/followup\/rascunho"/,
     );
     expect(source, "o call site da rota sumiu — o GET volta a devolver draft_graph nulo").toMatch(
-      /const draft_graph = await rascunhoDoFluxo\(/,
+      /const draft_graph = await flowDraft\(/,
     );
     expect(
       source,
@@ -102,7 +102,7 @@ describe("the two places that opened the screen keep asking the draft", () => {
   it("builder page reads from shared loader", async () => {
     const source = await read("app/app/ai/followups/[id]/page.tsx");
     expect(source, "a página voltou a montar a leitura por conta própria").toMatch(
-      /const flow = await carregarFluxoParaEdicao\(/,
+      /const flow = await loadFlowForEdit\(/,
     );
     expect(source, "o resultado do carregador deixou de chegar ao construtor").toMatch(
       /initialData=\{flow\}/,
@@ -112,10 +112,10 @@ describe("the two places that opened the screen keep asking the draft", () => {
   it("constructor loader resolves draft by rule", async () => {
     const source = await read("lib/followup/editar.ts");
     expect(source, "o carregador parou de importar a regra").toMatch(
-      /import \{ rascunhoDoFluxo \} from "\.\/rascunho"/,
+      /import \{ flowDraft \} from "\.\/rascunho"/,
     );
     expect(source, "o call site do carregador sumiu — o canvas volta a abrir em branco").toMatch(
-      /const draft_graph = await rascunhoDoFluxo\(/,
+      /const draft_graph = await flowDraft\(/,
     );
     expect(
       source,

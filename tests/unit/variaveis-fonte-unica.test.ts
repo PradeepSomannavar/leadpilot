@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizar } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { MARCACAO_DE_VARIAVEL, marcacoesNoTexto } from "@/lib/variaveis/resolvedor";
+import { VARIABLE_MARKUP, markupInText } from "@/lib/variaveis/resolvedor";
 
 const ROOT = join(__dirname, "..", "..");
 const source = (file: string): string => readFileSync(join(ROOT, file), "utf8");
@@ -44,7 +44,7 @@ const SCREENS: {
   {
     nome: "campanha",
     arquivo: "lib/campanhas/renderizador.ts",
-    entrada: "renderizar",
+    entrada: "render",
     fonteDoCatalogo: "campanha",
   },
 ];
@@ -69,10 +69,10 @@ describe("the `{{...}}` marking has an owner", () => {
 
   it("the resolver exports the markup AND the markup reader, one each", () => {
     const text = source(RESOLVE);
-    expect(text.match(/export const MARCACAO_DE_VARIAVEL/g)).toHaveLength(1);
-    expect(text.match(/export function marcacoesNoTexto/g)).toHaveLength(1);
+    expect(text.match(/export const VARIABLE_MARKUP/g)).toHaveLength(1);
+    expect(text.match(/export function markupInText/g)).toHaveLength(1);
 
-    expect(MARCACAO_DE_VARIAVEL.global).toBe(true);
+    expect(VARIABLE_MARKUP.global).toBe(true);
   });
 
   it("the four screens import the single resolver and delegate to it", () => {
@@ -81,7 +81,7 @@ describe("the `{{...}}` marking has an owner", () => {
       expect(text, `${screen.arquivo} não usa o resolvedor único`).toContain(
         "@/lib/variaveis/resolvedor",
       );
-      expect(text, `${screen.arquivo} usa o resolvedor único`).toContain("resolverVariaveis");
+      expect(text, `${screen.arquivo} usa o resolvedor único`).toContain("resolveVariables");
 
       expect(
         text,
@@ -101,7 +101,7 @@ describe("the `{{...}}` marking has an owner", () => {
       renderTemplate(phrase, { contact: contact, lead: { custom_fields: {} } }, undefined, now),
     ).toBe("Good afternoon, Ana!");
     expect(
-      renderizar(phrase, { nome: "Ana Souza" }, { agora: now.instante, fuso: now.fuso }).texto,
+      render(phrase, { nome: "Ana Souza" }, { agora: now.instante, fuso: now.fuso }).texto,
     ).toBe("Good afternoon, Ana!");
   });
 });
@@ -117,7 +117,7 @@ describe("the list of variables has an owner", () => {
     }
 
 
-    expect(source(CATALOG)).toMatch(/export const VARIAVEIS_DO_CATALOGO/);
+    expect(source(CATALOG)).toMatch(/export const CATALOG_VARIABLES/);
   });
 
   it("each screen declares YOUR catalog source, not another's", () => {
@@ -132,19 +132,19 @@ describe("the list of variables has an owner", () => {
 
   it("the selector has no list: it reads `entradasDe(fonte)`", () => {
     const text = source(SELECTOR);
-    expect(text).toContain("entradasDe(fonte)");
+    expect(text).toContain("entriesFor(fonte)");
     expect(text, "o seletor voltou a ter lista fixa de variáveis").not.toMatch(
       /\[[\s\S]{0,80}"\{\{/,
     );
 
-    expect(source("lib/variaveis/previa.ts")).toContain("resolverVariaveis");
-    expect(source(FIELD)).toContain("SeletorDeVariavel");
+    expect(source("lib/variaveis/previa.ts")).toContain("resolveVariables");
+    expect(source(FIELD)).toContain("VariablePicker");
   });
 });
 
 describe("reading the marking does not change its meaning per screen", () => {
   it("`marcacoesNoTexto` reads path with period, number and reservation", () => {
-    expect(marcacoesNoTexto('a {{nome}} b {{lead.campo_1}} c {{email|"x@y"}}')).toEqual([
+    expect(markupInText('a {{nome}} b {{lead.campo_1}} c {{email|"x@y"}}')).toEqual([
       "nome",
       "lead.campo_1",
       "email",
@@ -152,6 +152,6 @@ describe("reading the marking does not change its meaning per screen", () => {
   });
 
   it("unmarked text has no markup (and nothing is made up)", () => {
-    expect(marcacoesNoTexto("Oi! Tudo bem? { } { { } }")).toEqual([]);
+    expect(markupInText("Oi! Tudo bem? { } { { } }")).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import { generateText, streamText, type ModelMessage } from "ai";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { toolPartsAsText } from "@/lib/agent-engine/agent/prune-tool-results";
-import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -23,8 +23,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) })
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
 
 
-  renovarAssinaturaNoTurno: vi.fn(),
-  lerLoginCodexRenovandoSeProxima: vi.fn(async () => ({
+  renewSubscriptionOnTurn: vi.fn(),
+  readCodexLoginRenewingIfDue: vi.fn(async () => ({
     access_token: "token-de-assinatura-de-teste",
     refresh_token: "refresh-de-teste",
     expires_at: Date.now() + 60_000,
@@ -138,7 +138,7 @@ describe("the subscription branch (#2657): the model replies AND the turn closes
     expect(vi.mocked(generateText)).not.toHaveBeenCalled();
 
 
-    expect(vi.mocked(lerLoginCodexRenovandoSeProxima)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(readCodexLoginRenewingIfDue)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(createAdminClient)).toHaveBeenCalledTimes(1);
     expect(inserts, "a chamada nem gravou llm_calls — não foi pela assinatura").toHaveLength(1);
 
@@ -395,7 +395,7 @@ describe("the seam and official OpenRouter (T7)", () => {
   it("both decisions read the SAME call address (source code)", () => {
     const source = readFileSync("lib/agent-engine/edge/llm/run-model-call.ts", "utf8");
     expect(source).toContain("fabrica(cfgUsada.apiKey, model, baseUrlDaChamada,");
-    expect(source).toContain("corpoDaOpenRouterNoResultado(cfgUsada.provider, baseUrlDaChamada)");
+    expect(source).toContain("openRouterBodyInResult(cfgUsada.provider, baseUrlDaChamada)");
   });
 });
 
@@ -436,7 +436,7 @@ describe("recorded OpenRouter cost matches its charge (T8)", () => {
     const source = readFileSync("lib/agent-engine/edge/llm/run-model-call.ts", "utf8");
     expect(source).toContain("baseUrlDaChamadaEfetiva = baseUrlDaChamada;");
     expect(source).toMatch(
-      /config\.provider === 'openrouter' && ehOpenRouterOficial\(baseUrlDaChamadaEfetiva\)\s*\?\s*custoInformadoPeloOpenRouter\(result\)/,
+      /config\.provider === 'openrouter' && isOfficialOpenRouter\(baseUrlDaChamadaEfetiva\)\s*\?\s*costReportedByOpenRouter\(result\)/,
     );
   });
 

@@ -6,19 +6,19 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  COLUNAS_DA_MENSAGEM,
-  LIMITE_DE_MENSAGENS,
-  mensagensEmOrdemCronologica,
-  montarPdfDaConversa,
-  type ConversaParaPdf,
-  type MensagemParaPdf,
+  MESSAGE_COLUMNS,
+  MESSAGE_LIMIT,
+  messagesInChronologicalOrder,
+  buildConversationPdf,
+  type ConversationForPdf,
+  type MessageForPdf,
 } from "@/lib/conversas/exporta-pdf";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   // Scope first: role, organization, and language come from the JWT, not the path.
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   const conversationMessages = () =>
     supabase
       .from("messages")
-      .select(COLUNAS_DA_MENSAGEM)
+      .select(MESSAGE_COLUMNS)
       .eq("organization_id", authz.org.orgId)
       .eq("conversation_id", id);
   const [contact, unsentMessages] = await Promise.all([
@@ -103,7 +103,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
       .is("sent_at", null)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(LIMITE_DE_MENSAGENS + 1),
+      .limit(MESSAGE_LIMIT + 1),
   ]);
   if (contact.error) {
     return fail("internal_error", t("Error reading the contact."), 500, { requestId });
@@ -118,34 +118,34 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     .not("sent_at", "is", null)
     .order("sent_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(LIMITE_DE_MENSAGENS + 1);
+    .limit(MESSAGE_LIMIT + 1);
   if (sentMessages.error) {
     return fail("internal_error", t("Error reading the messages."), 500, { requestId });
   }
   const candidates = [
     ...(unsentMessages.data ?? []),
     ...(sentMessages.data ?? []),
-  ] as unknown as MensagemParaPdf[];
+  ] as unknown as MessageForPdf[];
   const uniqueMessages = new Map(candidates.map((message) => [message.id, message]));
-  const orderedMessages = mensagensEmOrdemCronologica([...uniqueMessages.values()]);
-  const truncated = orderedMessages.length > LIMITE_DE_MENSAGENS;
-  const messages = truncated ? orderedMessages.slice(-LIMITE_DE_MENSAGENS) : orderedMessages;
+  const orderedMessages = messagesInChronologicalOrder([...uniqueMessages.values()]);
+  const truncated = orderedMessages.length > MESSAGE_LIMIT;
+  const messages = truncated ? orderedMessages.slice(-MESSAGE_LIMIT) : orderedMessages;
 
   // One read per DISTINCT user ID (the helper deduplicates). Sender names are
   // not stored on the message row, and "Agent" in the sample PDF is the …
-  const userNames = await nomesDosAtendentes(
+  const userNames = await agentNames(
     authz.org.orgId,
     messages.map((message) => message.sent_by_user_id),
   );
 
-  const conversationForPdf: ConversaParaPdf = {
+  const conversationForPdf: ConversationForPdf = {
     id,
     channel: (conversation.channel as string | null) ?? null,
     status: (conversation.status as string | null) ?? null,
     created_at: (conversation.created_at as string | null) ?? null,
-    contato: (contact.data as ConversaParaPdf["contato"]) ?? null,  };
+    contato: (contact.data as ConversationForPdf["contato"]) ?? null,  };
 
-  const pdf = await montarPdfDaConversa(supabase, authz.org.orgId, conversationForPdf, messages, {
+  const pdf = await buildConversationPdf(supabase, authz.org.orgId, conversationForPdf, messages, {
     t,
     idioma: authz.user.idioma,
     exportadoPor: authz.user.full_name ?? authz.user.email ?? null,
@@ -165,7 +165,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     metadata: { mensagens: messages.length, formato: "pdf" },
   });
 
-  return comIdDaRequisicao(new Response(new Uint8Array(pdf.buffer), {
+  return withRequestId(new Response(new Uint8Array(pdf.buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

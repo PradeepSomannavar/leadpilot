@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  avaliarDesqualificacao,
-  avaliarRevisaoHumana,
-  classificarLeadInicial,
-  type EntradaClassificacaoInicial,
+  assessDisqualification,
+  assessHumanReview,
+  classifyLeadInitially,
+  type InitialClassificationInput,
 } from "@/lib/leads/classificacao-inicial";
 
-function base(overrides: Partial<EntradaClassificacaoInicial> = {}): EntradaClassificacaoInicial {
+function base(overrides: Partial<InitialClassificationInput> = {}): InitialClassificationInput {
   return {
     customFields: { viable_investment_range: "De R$ 4 mil a R$ 7 mil por mês", respondi_score: "55" },
     phoneNormalizado: "+5515988887777",
@@ -20,47 +20,47 @@ function base(overrides: Partial<EntradaClassificacaoInicial> = {}): EntradaClas
 
 describe("avaliarDesqualificacao — só os 2 bloqueios técnicos/legais reais", () => {
   it("telefone ausente (null) desqualifica: contato_invalido", () => {
-    expect(avaliarDesqualificacao(base({ phoneNormalizado: null }))).toBe("contato_invalido");
+    expect(assessDisqualification(base({ phoneNormalizado: null }))).toBe("contato_invalido");
   });
 
   it("consentimento RECUSADO desqualifica: sem_consentimento", () => {
-    expect(avaliarDesqualificacao(base({ consentGranted: false, consentPerguntado: true }))).toBe(
+    expect(assessDisqualification(base({ consentGranted: false, consentPerguntado: true }))).toBe(
       "sem_consentimento",
     );
   });
 
   it("formulário que nem PERGUNTA não desqualifica — ninguém dizer não é diferente de dizer não", () => {
     expect(
-      avaliarDesqualificacao(base({ consentGranted: false, consentPerguntado: false })),
+      assessDisqualification(base({ consentGranted: false, consentPerguntado: false })),
     ).toBeNull();
   });
 
   it("'Ainda não posso investir' NÃO desqualifica mais (decisão 2026-08-25 — vira sinal de classe D)", () => {
-    const r = avaliarDesqualificacao(
+    const r = assessDisqualification(
       base({ customFields: { viable_investment_range: "I can't invest yet" } }),
     );
     expect(r).toBeNull();
   });
 
   it("tudo em ordem: não desqualifica", () => {
-    expect(avaliarDesqualificacao(base())).toBeNull();
+    expect(assessDisqualification(base())).toBeNull();
   });
 });
 
 describe("avaliarRevisaoHumana — conflito de identidade", () => {
   it("contato novo (sem existente): nunca conflita", () => {
-    expect(avaliarRevisaoHumana(base({ contatoExistente: null }))).toBeNull();
+    expect(assessHumanReview(base({ contatoExistente: null }))).toBeNull();
   });
 
   it("nome do envio bate com o nome existente: sem conflito", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({ contatoExistente: { name: "Maria Exemplo" }, nomeDoEnvio: "maria exemplo" }),
     );
     expect(r).toBeNull();
   });
 
   it("nome do envio diverge do nome existente: conflito_de_identidade", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({ contatoExistente: { name: "João Existente" }, nomeDoEnvio: "Maria Exemplo" }),
     );
     expect(r).toBe("conflito_de_identidade");
@@ -69,31 +69,31 @@ describe("avaliarRevisaoHumana — conflito de identidade", () => {
 
 describe("avaliarRevisaoHumana — spam", () => {
   it("nome só com dígitos: spam_suspeito", () => {
-    expect(avaliarRevisaoHumana(base({ nomeDoEnvio: "123456" }))).toBe("spam_suspeito");
+    expect(assessHumanReview(base({ nomeDoEnvio: "123456" }))).toBe("spam_suspeito");
   });
 
   it("nome parece e-mail: spam_suspeito", () => {
-    expect(avaliarRevisaoHumana(base({ nomeDoEnvio: "fulano@exemplo.com" }))).toBe("spam_suspeito");
+    expect(assessHumanReview(base({ nomeDoEnvio: "fulano@exemplo.com" }))).toBe("spam_suspeito");
   });
 
   it("nome parece URL: spam_suspeito", () => {
-    expect(avaliarRevisaoHumana(base({ nomeDoEnvio: "www.spam.com" }))).toBe("spam_suspeito");
+    expect(assessHumanReview(base({ nomeDoEnvio: "www.spam.com" }))).toBe("spam_suspeito");
   });
 
   it("nome com caractere repetido 5x+: spam_suspeito", () => {
-    expect(avaliarRevisaoHumana(base({ nomeDoEnvio: "aaaaaaa" }))).toBe("spam_suspeito");
+    expect(assessHumanReview(base({ nomeDoEnvio: "aaaaaaa" }))).toBe("spam_suspeito");
   });
 
   it("nome é marcador conhecido de teste: spam_suspeito", () => {
-    expect(avaliarRevisaoHumana(base({ nomeDoEnvio: "teste" }))).toBe("spam_suspeito");
+    expect(assessHumanReview(base({ nomeDoEnvio: "teste" }))).toBe("spam_suspeito");
   });
 
   it("nome normal: não é spam", () => {
-    expect(avaliarRevisaoHumana(base({ nomeDoEnvio: "Maria Exemplo" }))).toBeNull();
+    expect(assessHumanReview(base({ nomeDoEnvio: "Maria Exemplo" }))).toBeNull();
   });
 
   it("company_name com URL embutida: spam_suspeito", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({
         customFields: {
           viable_investment_range: "De R$ 4 mil a R$ 7 mil por mês",
@@ -106,7 +106,7 @@ describe("avaliarRevisaoHumana — spam", () => {
   });
 
   it("commercial_challenge com sequência longa de dígitos (telefone embutido): spam_suspeito", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({
         customFields: {
           viable_investment_range: "De R$ 4 mil a R$ 7 mil por mês",
@@ -121,7 +121,7 @@ describe("avaliarRevisaoHumana — spam", () => {
 
 describe("avaliarRevisaoHumana — incoerência entre investimento atual e viável", () => {
   it("investe hoje MAIS do que diz que seria viável: incoerencia_investimento", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({
         customFields: {
           respondi_score: "55",
@@ -134,7 +134,7 @@ describe("avaliarRevisaoHumana — incoerência entre investimento atual e viáv
   });
 
   it("investe hoje menos ou igual ao viável: sem incoerência", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({
         customFields: {
           respondi_score: "55",
@@ -147,7 +147,7 @@ describe("avaliarRevisaoHumana — incoerência entre investimento atual e viáv
   });
 
   it("um dos dois valores não parseia (texto fora do padrão 'N mil'): não afirma incoerência", () => {
-    const r = avaliarRevisaoHumana(
+    const r = assessHumanReview(
       base({
         customFields: {
           respondi_score: "55",
@@ -162,46 +162,46 @@ describe("avaliarRevisaoHumana — incoerência entre investimento atual e viáv
 
 describe("classificarLeadInicial — orquestração e precedência", () => {
   it("desqualificação vence sobre revisão humana e sobre classe", () => {
-    const r = classificarLeadInicial(
+    const r = classifyLeadInitially(
       base({ consentGranted: false, contatoExistente: { name: "Outro Nome" } }),
     );
     expect(r).toEqual({ status: "desqualificado", motivo: "sem_consentimento" });
   });
 
   it("revisão humana vence sobre classe quando não há desqualificação", () => {
-    const r = classificarLeadInicial(base({ contatoExistente: { name: "Outro Nome" } }));
+    const r = classifyLeadInitially(base({ contatoExistente: { name: "Outro Nome" } }));
     expect(r).toEqual({ status: "revisao_humana", motivo: "conflito_de_identidade" });
   });
 
   it("sem respondi_score: nao_avaliado, nunca uma classe adivinhada", () => {
-    const r = classificarLeadInicial(
+    const r = classifyLeadInitially(
       base({ customFields: { viable_investment_range: "De R$ 4 mil a R$ 7 mil por mês" } }),
     );
     expect(r).toEqual({ status: "classificado", classe: "nao_avaliado", percentual: null });
   });
 
   it("score 75: classe A", () => {
-    const r = classificarLeadInicial(base({ customFields: { respondi_score: "75" } }));
+    const r = classifyLeadInitially(base({ customFields: { respondi_score: "75" } }));
     expect(r).toEqual({ status: "classificado", classe: "A", percentual: 75 });
   });
 
   it("score 55: classe B", () => {
-    const r = classificarLeadInicial(base({ customFields: { respondi_score: "55" } }));
+    const r = classifyLeadInitially(base({ customFields: { respondi_score: "55" } }));
     expect(r).toEqual({ status: "classificado", classe: "B", percentual: 55 });
   });
 
   it("score 20: classe C", () => {
-    const r = classificarLeadInicial(base({ customFields: { respondi_score: "20" } }));
+    const r = classifyLeadInitially(base({ customFields: { respondi_score: "20" } }));
     expect(r).toEqual({ status: "classificado", classe: "C", percentual: 20 });
   });
 
   it("score 0 (piso do critério combinado): classe D", () => {
-    const r = classificarLeadInicial(base({ customFields: { respondi_score: "0" } }));
+    const r = classifyLeadInitially(base({ customFields: { respondi_score: "0" } }));
     expect(r).toEqual({ status: "classificado", classe: "D", percentual: 0 });
   });
 
   it("'Ainda não posso investir' força D mesmo com score alto — sinal forte do respondente vence o número", () => {
-    const r = classificarLeadInicial(
+    const r = classifyLeadInitially(
       base({
         customFields: { respondi_score: "90", viable_investment_range: "I can't invest yet" },
       }),
@@ -210,7 +210,7 @@ describe("classificarLeadInicial — orquestração e precedência", () => {
   });
 
   it("a resposta histórica em português continua reconhecida após a conversão", () => {
-    const r = classificarLeadInicial(
+    const r = classifyLeadInitially(
       base({
         customFields: { respondi_score: "90", viable_investment_range: "Ainda não posso investir" },
       }),
@@ -219,7 +219,7 @@ describe("classificarLeadInicial — orquestração e precedência", () => {
   });
 
   it("REGRESSÃO — orçamento inicial modesto (mas não a frase exata) NÃO força D sozinho: empresa de alto potencial com score 55 fica B, não D", () => {
-    const r = classificarLeadInicial(
+    const r = classifyLeadInitially(
       base({
         customFields: { respondi_score: "55", viable_investment_range: "Até R$ 2 mil" },
       }),

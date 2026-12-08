@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export type DesfechoDaReacao =
+export type ReactionOutcome =
   | { status: "gravada"; messageId: string | null; conversationId: string }
   | { status: "removida"; conversationId: string }
   | { status: "sem_alvo" }
@@ -15,7 +15,7 @@ type TargetRead = {
   contact_id: string | null;
 };
 
-export async function gravarReacaoDeMensagem(
+export async function saveMessageReaction(
   admin: SupabaseClient,
   args: {
     organizationId: string;
@@ -31,7 +31,7 @@ export async function gravarReacaoDeMensagem(
     sentVia: string | null;
     canal: string;
   },
-): Promise<DesfechoDaReacao> {
+): Promise<ReactionOutcome> {
   const readTarget = async (): Promise<{
     data: TargetRead | null;
     error: { message?: string } | null;

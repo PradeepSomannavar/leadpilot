@@ -11,11 +11,11 @@ import { validateBearerToken } from "@/lib/mcp/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
-  cadeiasDeEscrita,
-  cadeiasForaDaOrganizacao,
-  criarClienteAdminFalso,
-  rpcsForaDaOrganizacao,
-  arquivosForaDaOrganizacao,
+  writeChains,
+  chainsOutsideOrganization,
+  createFakeAdminClient,
+  rpcsOutsideOrganization,
+  filesOutsideOrganization,
 } from "@/tests/unit/helpers/cliente-admin-falso";
 
 import { POST } from "./route";
@@ -67,7 +67,7 @@ const TABLES_WITHOUT_ORGANIZATION: readonly string[] = [];
 const AS_ORG_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
 const AS_ORG_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
 
-type Fake = ReturnType<typeof criarClienteAdminFalso>;
+type Fake = ReturnType<typeof createFakeAdminClient>;
 
 let fake: Fake;
 
@@ -86,7 +86,7 @@ function draft(id: string, organizationId: string, conversationId: string): Reco
 
 /** One draft for A and one for B in the same table. */
 function createFake(): Fake {
-  return criarClienteAdminFalso({
+  return createFakeAdminClient({
     orgDona: ORG_A,
     linhas: {
       conversation_drafts: [draft(DRAFT_A, ORG_A, CONVERSATION_A), draft(DRAFT_B, ORG_B, CONVERSATION_B)],
@@ -156,12 +156,12 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — integration token",
     expect(requireSupportWrite).toHaveBeenCalledTimes(1);
 
     expect(
-      cadeiasForaDaOrganizacao(fake.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(fake.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_A)).toEqual([]);
-    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_A)).toEqual([]);
+    expect(rpcsOutsideOrganization(fake.rpcs, ORG_A)).toEqual([]);
+    expect(filesOutsideOrganization(fake.uploads, ORG_A)).toEqual([]);
 
-    const writes = cadeiasDeEscrita(fake.cadeias);
+    const writes = writeChains(fake.cadeias);
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ tabela: "conversation_drafts", operacao: "update" });
     expect(writes[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
@@ -197,13 +197,13 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — integration token",
 
     // The route ALWAYS attempts the UPDATE (that is the consumption). For token B,
     // it runs with B's filter and matches no rows: the only recorded write is scoped to B.
-    const writes = cadeiasDeEscrita(fake.cadeias);
+    const writes = writeChains(fake.cadeias);
     expect(writes).toHaveLength(1);
     expect(writes[0]?.filtros).toContainEqual(["organization_id", ORG_B]);
     expect(
-      cadeiasForaDaOrganizacao(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_B)).toEqual([]);
+    expect(rpcsOutsideOrganization(fake.rpcs, ORG_B)).toEqual([]);
 
     expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null, consumed_by_user_id: null });
     expect(findRow(fake, DRAFT_B)).toMatchObject({ consumed_at: null });
@@ -240,7 +240,7 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — integration token",
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await readJson(response)).toEqual({ data: { consumido: false } });
     expect(
-      cadeiasForaDaOrganizacao(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
     expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
   });
@@ -284,7 +284,7 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — integration token",
 
 describe("POST /api/v1/conversations/[id]/drafts/consume — browser session", () => {
   it("keeps the same gate: requireRole agent, session client, user as author, and no token limit", async () => {
-    const session = criarClienteAdminFalso({
+    const session = createFakeAdminClient({
       orgDona: ORG_A,
       linhas: { conversation_drafts: [draft(DRAFT_A, ORG_A, CONVERSATION_A)] },
       tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION,
@@ -312,7 +312,7 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — browser session", (
     expect(typeof row?.consumed_at).toBe("string");
     expect(row?.consumed_by_user_id).toBe(USER_ID);
     expect(
-      cadeiasForaDaOrganizacao(session.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(session.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
     expect(fake.cadeias).toEqual([]);
 

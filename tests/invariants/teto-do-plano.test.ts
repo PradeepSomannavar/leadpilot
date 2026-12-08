@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
-  AVISO_CORPO,
-  AVISO_TITULO,
-  SQL_ORCAMENTO,
-  SQL_TETO_DO_PLANO,
+  NOTICE_BODY,
+  NOTICE_TITLE,
+  BUDGET_SQL,
+  PLAN_CAP_SQL,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 
 import { sql } from "./psql-transporte";
@@ -15,16 +15,16 @@ const PLAN = "c0de0510-7e70-4000-8000-0000000000c3";
 
 function runCeiling(org: string): { teto: string; gasto: string } {
   const [ceiling = "", gasto = ""] = sql(
-    SQL_TETO_DO_PLANO.replace(/\$1/g, `'${org}'::uuid`).replace(/\$2/g, `'ia_usd_cents'`),
+    PLAN_CAP_SQL.replace(/\$1/g, `'${org}'::uuid`).replace(/\$2/g, `'ia_usd_cents'`),
   ).split("|");
   return { teto: ceiling, gasto };
 }
 
 function runBudget(org: string): void {
   sql(
-    SQL_ORCAMENTO.replace(/\$1/g, `'${org}'::uuid`)
-      .replace(/\$2/g, `'${AVISO_TITULO}'`)
-      .replace(/\$3/g, `'${AVISO_CORPO}'`),
+    BUDGET_SQL.replace(/\$1/g, `'${org}'::uuid`)
+      .replace(/\$2/g, `'${NOTICE_TITLE}'`)
+      .replace(/\$3/g, `'${NOTICE_BODY}'`),
   );
 }
 

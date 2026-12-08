@@ -20,29 +20,29 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
-import { usePaisDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { useActiveOrgCountry } from "@/hooks/auth/AuthProvider";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import {
-  useAvisoDeCaso,
-  useRemoverAvisoDeCaso,
-  useSalvarAvisoDeCaso,
-  useTestarAvisoDeCaso,
-  type EstadoDoAviso,
+  useCaseNotice,
+  useRemoveCaseNotice,
+  useSaveCaseNotice,
+  useTestCaseNotice,
+  type NoticeState,
 } from "@/hooks/ai/useAvisoDeCaso";
 import { ApiError } from "@/lib/api/types";
 import {
-  conexaoServeParaAviso,
-  normalizarTelefoneDeAviso,
-  telefoneDeAvisoValido,
-  type ConexaoParaAviso,
-  type MembroDoAvisoNaTela,
+  isConnectionSuitableForNotice,
+  normalizeNoticePhone,
+  validNoticePhone,
+  type NoticeConnection,
+  type ScreenNoticeMember,
 } from "@/lib/escalacao/estado-do-aviso";
-import { FRASE_DO_ERRO_DO_AVISO } from "@/lib/escalacao/vocabulario-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
-import { AlertasDoAviso } from "./AlertasDoAviso";
-import { EntregasDoAviso } from "./EntregasDoAviso";
+import { NoticeAlerts } from "./AlertasDoAviso";
+import { NoticeDeliveries } from "./EntregasDoAviso";
 
 /** The two test refusals that are NOT delivery error codes. */
 const FRASE_EXTRA_DO_TESTE = {
@@ -65,7 +65,7 @@ const EMPTY_DRAFT = {
 };
 type Draft = typeof EMPTY_DRAFT;
 
-function draftFromState(state: EstadoDoAviso | undefined): Draft {
+function draftFromState(state: NoticeState | undefined): Draft {
   /** Always load team numbers, whether or not saved configuration exists. */
   const whatsapps = draftWhatsapps(state);
   if (!state?.config) return { ...EMPTY_DRAFT, whatsapps };
@@ -85,7 +85,7 @@ function draftFromState(state: EstadoDoAviso | undefined): Draft {
  * Draft team numbers come from saved values, not the screen. People without a
  * saved number appear with an empty field; saving without entering a value ...
  */
-function draftWhatsapps(state: EstadoDoAviso | undefined): Record<string, string> {
+function draftWhatsapps(state: NoticeState | undefined): Record<string, string> {
   const byUserId: Record<string, string> = {};
   // `?? []`: cached state from before this version may not have `equipe`.
   // Do not let an old JS bundle in someone's browser break the screen.
@@ -95,7 +95,7 @@ function draftWhatsapps(state: EstadoDoAviso | undefined): Record<string, string
 
 /** Team-number data sent to the database. */
 function draftAssignees(
-  team: MembroDoAvisoNaTela[],
+  team: ScreenNoticeMember[],
   whatsapps: Record<string, string>,
 ): Array<{ user_id: string; whatsapp?: string | null }> {
   return team
@@ -104,7 +104,7 @@ function draftAssignees(
       const bruto = (whatsapps[member.user_id] ?? "").trim();
       return {
         user_id: member.user_id,
-        whatsapp: bruto === "" ? null : normalizarTelefoneDeAviso(bruto),
+        whatsapp: bruto === "" ? null : normalizeNoticePhone(bruto),
       };
     });
 }
@@ -114,15 +114,15 @@ function draftAssignees(
  * only when there is exactly one option, saving a click without making a
  * decision for the operator. ...
  */
-function templateOnConnectionChange(connection: ConexaoParaAviso | undefined): string {
+function templateOnConnectionChange(connection: NoticeConnection | undefined): string {
   if (!connection || connection.aceitaMensagemLivre) return "";
   const templates = connection.modelos ?? [];
   return templates.length === 1 ? templates[0]!.id : "";
 }
 
-export function AvisoNoWhatsApp() {
+export function WhatsAppNotice() {
   const t = useT();
-  const { data: state, isLoading, error } = useAvisoDeCaso();
+  const { data: state, isLoading, error } = useCaseNotice();
 
   if (isLoading) {
     return (
@@ -148,7 +148,7 @@ export function AvisoNoWhatsApp() {
 
   return (
     <div className="flex flex-col gap-4">
-      <AlertasDoAviso avisos={state.avisos} />
+      <NoticeAlerts avisos={state.avisos} />
 
       {/* ⚠️ Use `key`, not `useEffect`: this is a CONTROLLED form, and filling
           it from an effect causes cascading `setState` (correctly flagged by
@@ -173,7 +173,7 @@ export function AvisoNoWhatsApp() {
         )}
       </p>
 
-      <EntregasDoAviso entregas={state.entregas} laco={state.laco} />
+      <NoticeDeliveries entregas={state.entregas} laco={state.laco} />
     </div>
   );
 }
@@ -182,13 +182,13 @@ export function AvisoNoWhatsApp() {
  * The form is mounted only when state is available and reset by `key` after
  * every confirmed save. See the comment on the key above.
  */
-function AlertForm({ estado: state }: { estado: EstadoDoAviso }) {
+function AlertForm({ estado: state }: { estado: NoticeState }) {
   const t = useT();
-  const examplePhone = useTelefoneExemplo();
-  const isBrazil = perfilDoPais(usePaisDaOrgAtiva()).codigo === "BR";
-  const save = useSalvarAvisoDeCaso();
-  const test = useTestarAvisoDeCaso();
-  const remove = useRemoverAvisoDeCaso();
+  const examplePhone = useExamplePhone();
+  const isBrazil = countryProfile(useActiveOrgCountry()).codigo === "BR";
+  const save = useSaveCaseNotice();
+  const test = useTestCaseNotice();
+  const remove = useRemoveCaseNotice();
 
   const [draft, setDraft] = useState<Draft>(() => draftFromState(state));
   /** Whether the number belongs to an existing customer. `null` means unasked. */
@@ -199,14 +199,14 @@ function AlertForm({ estado: state }: { estado: EstadoDoAviso }) {
   // Keep the SAVED connection in the list even if it no longer qualifies
   // (its template has returned to review).
   const savedConnection = state.config?.channel_session_id ?? null;
-  const availableConnections = state.conexoes.filter((c) => conexaoServeParaAviso(c) || c.id === savedConnection);
-  const phoneValid = telefoneDeAvisoValido(draft.telefone);
+  const availableConnections = state.conexoes.filter((c) => isConnectionSuitableForNotice(c) || c.id === savedConnection);
+  const phoneValid = validNoticePhone(draft.telefone);
   /**
    * Team numbers: empty values are ACCEPTED (the person did not configure one,
    * so routing falls through to the next option).
    */
   const teamNumbersValid = Object.values(draft.whatsapps).every(
-    (n) => n.trim() === "" || telefoneDeAvisoValido(n),
+    (n) => n.trim() === "" || validNoticePhone(n),
   );
   const team = state.equipe ?? [];
   /**
@@ -282,8 +282,8 @@ function AlertForm({ estado: state }: { estado: EstadoDoAviso }) {
       const frase =
         codigo && codigo in FRASE_EXTRA_DO_TESTE
           ? FRASE_EXTRA_DO_TESTE[codigo as keyof typeof FRASE_EXTRA_DO_TESTE]
-          : codigo && codigo in FRASE_DO_ERRO_DO_AVISO
-            ? FRASE_DO_ERRO_DO_AVISO[codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO]
+          : codigo && codigo in NOTICE_ERROR_PHRASE
+            ? NOTICE_ERROR_PHRASE[codigo as keyof typeof NOTICE_ERROR_PHRASE]
             : null;
       toast.error(frase ? t(frase) : t("The test alert didn't go out."));
     } catch (error) {
@@ -390,7 +390,7 @@ function AlertForm({ estado: state }: { estado: EstadoDoAviso }) {
           placeholder={examplePhone}
           value={draft.telefone}
           onChange={(e) =>
-            setDraft((r) => ({ ...r, telefone: normalizarTelefoneDeAviso(e.target.value) }))
+            setDraft((r) => ({ ...r, telefone: normalizeNoticePhone(e.target.value) }))
           }
           aria-invalid={draft.telefone !== "" && !phoneValid}
         />
@@ -467,7 +467,7 @@ function AlertForm({ estado: state }: { estado: EstadoDoAviso }) {
           ) : (
             team.map((member) => {
               const value = draft.whatsapps[member.user_id] ?? "";
-              const ok = value.trim() === "" || telefoneDeAvisoValido(value);
+              const ok = value.trim() === "" || validNoticePhone(value);
               return (
                 <div
                   key={member.user_id}
@@ -486,7 +486,7 @@ function AlertForm({ estado: state }: { estado: EstadoDoAviso }) {
                         ...r,
                         whatsapps: {
                           ...r.whatsapps,
-                          [member.user_id]: normalizarTelefoneDeAviso(e.target.value),
+                          [member.user_id]: normalizeNoticePhone(e.target.value),
                         },
                       }))
                     }

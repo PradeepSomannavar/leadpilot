@@ -39,8 +39,8 @@ vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { crmCreateLead } from "@/lib/mcp/tools/leads";
-import { recusaDeCamposObrigatorios } from "@/lib/leads/campos-exigidos";
-import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
+import { requiredFieldsRejection } from "@/lib/leads/campos-exigidos";
+import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -162,7 +162,7 @@ describe("createLeadHandler — the stage at which the business is BORN", () => 
     });
 
     expect((error as Error).message).toBe(
-      recusaDeCamposObrigatorios(MISSING, undefined).mensagem,
+      requiredFieldsRejection(MISSING, undefined).mensagem,
     );
 
     expect(inserted).toHaveLength(0);
@@ -314,7 +314,7 @@ describe("transfereParaOFunil — changing the automation funnel (create_or_move
       custom_fields: {},
     };
 
-    const error = await transfereParaOFunil(
+    const error = await transferToPipeline(
       customer,
       ORG,
       ctx,
@@ -351,7 +351,7 @@ describe("automation actor `webhook_source` remains on the ruler (#2295)", () =>
   it("transfereParaOFunil with actor webhook_source refuses with 422 and does not close the origin", async () => {
     const { cliente: customer, inseridos: inserted, atualizacoes: updates } = transfer();
 
-    const error = await transfereParaOFunil(
+    const error = await transferToPipeline(
       customer,
       ORG,
       ctxOfAutomation,

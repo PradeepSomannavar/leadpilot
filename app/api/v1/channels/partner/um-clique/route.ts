@@ -7,24 +7,24 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { isMfaOutstanding } from "@/lib/auth/server";
+import { outputBranding } from "@/lib/branding/saida";
 import {
-  ErroDaConexaoUmClique,
-  concluirConexaoUmClique,
-  iniciarConexaoUmClique,
-  type ContextoDaConexao,
+  OneClickConnectionError,
+  completeOneClickConnection,
+  startOneClickConnection,
+  type ConnectionContext,
 } from "@/lib/channels/conexao-um-clique";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { partnerEndpoint } from "@/lib/channels/connect";
 import {
-  basePublicaConfiguradaDaInstalacao,
-  enderecoDaPropriaMaquina,
+  configuredInstallationPublicBase,
+  localMachineAddress,
 } from "@/lib/webhooks/url-publica";
 
 export const dynamic = "force-dynamic";
@@ -54,8 +54,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (await mfaEmDivida()) {
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (await isMfaOutstanding()) {
     return fail("mfa_required", t("Confirm two-step verification."), 403, {
       requestId,
       headers,
@@ -79,8 +79,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // The SINGLE webhook delivers events for all organizations: its address
   // comes only from the installation's configuration, never from whoever made the request.
-  const publicBase = basePublicaConfiguradaDaInstalacao({
-    aceitarMaquinaLocal: enderecoDaPropriaMaquina(partnerEndpoint()),
+  const publicBase = configuredInstallationPublicBase({
+    aceitarMaquinaLocal: localMachineAddress(partnerEndpoint()),
   });
   if (!publicBase) {
     return fail(
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const admin = createAdminClient();
-  const ctx: ContextoDaConexao = {
+  const ctx: ConnectionContext = {
     organizationId: orgId,
     organizationNome: authz.org.name,
     userId: authz.user.id,
@@ -105,8 +105,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   try {
     if (body.acao === "iniciar") {
-      const branding = await marcaDaSaida(orgId);
-      const start = await iniciarConexaoUmClique(admin, ctx, {
+      const branding = await outputBranding(orgId);
+      const start = await startOneClickConnection(admin, ctx, {
         coexistencia: body.coexistencia,
         marca: branding.nome,
         cor: branding.accent,
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
       return ok(toResponse(start), { requestId, headers });
     }
-    const completed = await concluirConexaoUmClique(admin, ctx, {
+    const completed = await completeOneClickConnection(admin, ctx, {
       estado: body.estado,
       accountId: body.account_id,
       profileId: body.profile_id,
@@ -136,14 +136,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
     return ok(toResponse(completed), { requestId, headers });
   } catch (error) {
-    if (error instanceof ErroDaConexaoUmClique) {
+    if (error instanceof OneClickConnectionError) {
       return fail(error.code, t(error.message), error.status, {
         requestId,
         headers,
         details: error.details,
       });
     }
-    const planLimit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    const planLimit = translatePlanLimit(error, authz.user.idioma);
     if (planLimit) {
       return fail(planLimit.code, planLimit.message, 409, {
         requestId,
@@ -185,7 +185,7 @@ function toResponse(c: {
 
 function auditConnection(
   requestId: string,
-  ctx: ContextoDaConexao,
+  ctx: ConnectionContext,
   channelSessionId: string,
   webhookRegistered: boolean,
   origem: "volta_da_meta" | "perfil_ja_tinha_o_numero",

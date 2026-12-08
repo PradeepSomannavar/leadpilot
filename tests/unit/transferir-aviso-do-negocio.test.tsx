@@ -11,7 +11,7 @@ const members = [
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "eu-mesmo-0000" } }),
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: members, isLoading: false }),
@@ -20,10 +20,10 @@ vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
-  useContinuarPorOutroNumero: () => ({ mutate: vi.fn(), isPending: false }),
+  useContinueFromAnotherNumber: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
-  usePreviaDaTransferencia: () => preview.valor,
+  useTransferPreview: () => preview.valor,
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),

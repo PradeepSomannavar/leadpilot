@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ABANDONO_HORAS_DEFAULT,
-  formatarDuracao,
-  formatarMedida,
-  montarPares,
-  razao,
-  taxaDeAutomacao,
-  lerAbandonoHoras,
-  taxaDeAbandono,
-  taxaDeContorno,
-  taxaDeEsperaCalada,
-  taxaDeRepergunta,
-  vetosPorExecucao,
-  type AtritoRaw,
+  DEFAULT_ABANDONMENT_HOURS,
+  formatDuration,
+  formatMeasurement,
+  buildPairs,
+  ratio,
+  automationRate,
+  readAbandonmentHours,
+  abandonmentRate,
+  workaroundRate,
+  silentWaitRate,
+  repeatQuestionRate,
+  vetoesPerExecution,
+  type RawFriction,
 } from "@/lib/metrics/atrito";
 
 
-const RAW: AtritoRaw = {
+const RAW: RawFriction = {
   escopo: {
     demandas: 40, de: "2026-07-01T00:00:00Z", ate: "2026-08-01T00:00:00Z",
     abandono_horas: 72, repeticao_min: 0.7, espera_horas: 4,
@@ -58,13 +58,13 @@ const RAW: AtritoRaw = {
 };
 
 describe("rule 3.3 — no efficiency is published alone", () => {
-  const pairs = montarPares(RAW);
+  const pairs = buildPairs(RAW);
 
   it("there is at least one pair (otherwise the gate is vacuum)", () => {
     expect(pairs.length).toBeGreaterThan(0);
   });
 
-  it.each(montarPares(RAW).map((p) => [p.chave, p] as const))(
+  it.each(buildPairs(RAW).map((p) => [p.chave, p] as const))(
     "pair %s has efficiency and at least one damage",
     (key, pair) => {
       expect(pair.eficiencia).toBeDefined();
@@ -105,7 +105,7 @@ describe("rule 3.3 — no efficiency is published alone", () => {
   it("equal p50 and p90 are explained as a small base, not a homogeneous row", () => {
 
 
-    const equal = montarPares({
+    const equal = buildPairs({
       ...RAW,
       empresa: { ...RAW.empresa, espera_humana_p50_s: 900, espera_humana_p90_s: 900 },
     });
@@ -128,7 +128,7 @@ describe("rule 3.3 — no efficiency is published alone", () => {
 });
 
 describe("abandonment and the ruler (Phase 2)", () => {
-  const pairs = montarPares(RAW);
+  const pairs = buildPairs(RAW);
   const conversion = pairs.find((p) => p.chave === "conversao")!;
 
   it("abandonment is published — it is the loss that no one complains about", () => {
@@ -139,11 +139,11 @@ describe("abandonment and the ruler (Phase 2)", () => {
 
   it("the fee is about the conversations WE SPEAK IN, not the total", () => {
 
-    expect(taxaDeAbandono(RAW.cliente)).toBeCloseTo(0.15, 6);
+    expect(abandonmentRate(RAW.cliente)).toBeCloseTo(0.15, 6);
   });
 
   it("org where the system never spoke does not report '0% abandonment'", () => {
-    expect(taxaDeAbandono({ ...RAW.cliente, abandonos: 0, conversas_com_fala_nossa: 0 })).toBeNull();
+    expect(abandonmentRate({ ...RAW.cliente, abandonos: 0, conversas_com_fala_nossa: 0 })).toBeNull();
   });
 
   it("the RULER appears on the label — number without ruler does not compare", () => {
@@ -152,7 +152,7 @@ describe("abandonment and the ruler (Phase 2)", () => {
     const damage = conversion.danos.find((d) => d.chave === "taxa_de_abandono")!;
     expect(damage.rotulo).toContain("72h");
 
-    const otherRule = montarPares({ ...RAW, escopo: { ...RAW.escopo, abandono_horas: 24 } });
+    const otherRule = buildPairs({ ...RAW, escopo: { ...RAW.escopo, abandono_horas: 24 } });
     const damage24 = otherRule
       .find((p) => p.chave === "conversao")!
       .danos.find((d) => d.chave === "taxa_de_abandono")!;
@@ -170,33 +170,33 @@ describe("abandonment and the ruler (Phase 2)", () => {
 
 describe("readAbandonoHoras — ruler coming from free jsonb", () => {
   it("absent, null or empty falls into default", () => {
-    expect(lerAbandonoHoras(undefined)).toBe(ABANDONO_HORAS_DEFAULT);
-    expect(lerAbandonoHoras(null)).toBe(ABANDONO_HORAS_DEFAULT);
-    expect(lerAbandonoHoras({})).toBe(ABANDONO_HORAS_DEFAULT);
-    expect(lerAbandonoHoras({ atrito: {} })).toBe(ABANDONO_HORAS_DEFAULT);
+    expect(readAbandonmentHours(undefined)).toBe(DEFAULT_ABANDONMENT_HOURS);
+    expect(readAbandonmentHours(null)).toBe(DEFAULT_ABANDONMENT_HOURS);
+    expect(readAbandonmentHours({})).toBe(DEFAULT_ABANDONMENT_HOURS);
+    expect(readAbandonmentHours({ atrito: {} })).toBe(DEFAULT_ABANDONMENT_HOURS);
   });
 
   it("valid value is respected", () => {
-    expect(lerAbandonoHoras({ atrito: { abandono_horas: 48 } })).toBe(48);
+    expect(readAbandonmentHours({ atrito: { abandono_horas: 48 } })).toBe(48);
   });
 
   it("garbage DOES NOT knock down the panel or become NaN on the label", () => {
 
 
     for (const lixo of ["abc", {}, [], true, 2.5, Number.NaN]) {
-      expect(lerAbandonoHoras({ atrito: { abandono_horas: lixo } })).toBe(ABANDONO_HORAS_DEFAULT);
+      expect(readAbandonmentHours({ atrito: { abandono_horas: lixo } })).toBe(DEFAULT_ABANDONMENT_HOURS);
     }
   });
 
   it("value outside the range falls into default", () => {
-    expect(lerAbandonoHoras({ atrito: { abandono_horas: 0 } })).toBe(ABANDONO_HORAS_DEFAULT);
-    expect(lerAbandonoHoras({ atrito: { abandono_horas: -5 } })).toBe(ABANDONO_HORAS_DEFAULT);
-    expect(lerAbandonoHoras({ atrito: { abandono_horas: 99999 } })).toBe(ABANDONO_HORAS_DEFAULT);
+    expect(readAbandonmentHours({ atrito: { abandono_horas: 0 } })).toBe(DEFAULT_ABANDONMENT_HOURS);
+    expect(readAbandonmentHours({ atrito: { abandono_horas: -5 } })).toBe(DEFAULT_ABANDONMENT_HOURS);
+    expect(readAbandonmentHours({ atrito: { abandono_horas: 99999 } })).toBe(DEFAULT_ABANDONMENT_HOURS);
   });
 });
 
 describe("invariant 4 becomes a number (Phase 4)", () => {
-  const pairs = montarPares(RAW);
+  const pairs = buildPairs(RAW);
 
   it("open demands with no next step is published", () => {
 
@@ -224,7 +224,7 @@ describe("invariant 4 becomes a number (Phase 4)", () => {
 });
 
 describe("repeat and wait (Phase 3)", () => {
-  const pairs = montarPares(RAW);
+  const pairs = buildPairs(RAW);
 
   it("the question is damage from AUTOMATION — responding is not solving", () => {
     const automation = pairs.find((p) => p.chave === "automacao")!;
@@ -234,7 +234,7 @@ describe("repeat and wait (Phase 3)", () => {
   it("the fee is for the questions THAT HAVE BEEN ANSWERED, not for all", () => {
 
 
-    expect(taxaDeRepergunta(RAW.cliente)).toBeCloseTo(0.14, 6);
+    expect(repeatQuestionRate(RAW.cliente)).toBeCloseTo(0.14, 6);
   });
 
   it("the label declares that it is PISO — the lexical layer subcounts on purpose", () => {
@@ -252,24 +252,24 @@ describe("repeat and wait (Phase 3)", () => {
       .find((p) => p.chave === "custo_humano")!
       .danos.find((d) => d.chave === "taxa_de_espera_calada")!;
     expect(damage.rotulo).toContain("4h");
-    expect(taxaDeEsperaCalada(RAW.cliente)).toBeCloseTo(0.05, 6);
+    expect(silentWaitRate(RAW.cliente)).toBeCloseTo(0.05, 6);
   });
 
   it("org without answered question does not report '0% response'", () => {
-    expect(taxaDeRepergunta({ ...RAW.cliente, reperguntas: 0, perguntas_com_resposta: 0 })).toBeNull();
-    expect(taxaDeEsperaCalada({ ...RAW.cliente, esperas_caladas: 0, esperas_medidas: 0 })).toBeNull();
+    expect(repeatQuestionRate({ ...RAW.cliente, reperguntas: 0, perguntas_com_resposta: 0 })).toBeNull();
+    expect(silentWaitRate({ ...RAW.cliente, esperas_caladas: 0, esperas_medidas: 0 })).toBeNull();
   });
 });
 
 describe("flattering zero — absence of data is null, never 0", () => {
   it("reason returns null when the denominator is zero", () => {
-    expect(razao(0, 0)).toBeNull();
-    expect(razao(5, 0)).toBeNull();
+    expect(ratio(0, 0)).toBeNull();
+    expect(ratio(5, 0)).toBeNull();
   });
 
   it("reason returns null for non-finite input", () => {
-    expect(razao(Number.NaN, 10)).toBeNull();
-    expect(razao(10, Number.POSITIVE_INFINITY)).toBeNull();
+    expect(ratio(Number.NaN, 10)).toBeNull();
+    expect(ratio(10, Number.POSITIVE_INFINITY)).toBeNull();
   });
 
   it("org without any submissions does not report '0% outline'", () => {
@@ -281,13 +281,13 @@ describe("flattering zero — absence of data is null, never 0", () => {
       envios_humano_no_sistema: 0,
       envios_humano_fora: 0,
     };
-    expect(taxaDeContorno(empty)).toBeNull();
-    expect(taxaDeAutomacao(empty)).toBeNull();
-    expect(formatarMedida({ chave: "x", rotulo: "x", valor: null, unidade: "razao" })).toBe("—");
+    expect(workaroundRate(empty)).toBeNull();
+    expect(automationRate(empty)).toBeNull();
+    expect(formatMeasurement({ chave: "x", rotulo: "x", valor: null, unidade: "razao" })).toBe("—");
   });
 
   it("org without measured execution does not report '0 vetoes per execution'", () => {
-    expect(vetosPorExecucao({ ...RAW.empresa, vetos: 0, execucoes_medidas: 0 })).toBeNull();
+    expect(vetoesPerExecution({ ...RAW.empresa, vetos: 0, execucoes_medidas: 0 })).toBeNull();
   });
 });
 
@@ -295,36 +295,36 @@ describe("derived calculations", () => {
   it("contour rate is about HUMAN responses, not the total", () => {
 
 
-    expect(taxaDeContorno(RAW.empresa)).toBeCloseTo(0.25, 6);
+    expect(workaroundRate(RAW.empresa)).toBeCloseTo(0.25, 6);
   });
 
   it("automation rate includes the contour in the denominator", () => {
 
 
-    expect(taxaDeAutomacao(RAW.empresa)).toBeCloseTo(0.6, 6);
-    const withoutOutline = razao(
+    expect(automationRate(RAW.empresa)).toBeCloseTo(0.6, 6);
+    const withoutOutline = ratio(
       RAW.empresa.envios_por_ia,
       RAW.empresa.envios_por_ia + RAW.empresa.envios_humano_no_sistema,
     );
-    expect(withoutOutline).not.toBeCloseTo(taxaDeAutomacao(RAW.empresa)!, 6);
+    expect(withoutOutline).not.toBeCloseTo(automationRate(RAW.empresa)!, 6);
   });
 
   it("vetoes by execution uses measured executions as the denominator", () => {
-    expect(vetosPorExecucao(RAW.empresa)).toBeCloseTo(18 / 120, 6);
+    expect(vetoesPerExecution(RAW.empresa)).toBeCloseTo(18 / 120, 6);
   });
 });
 
 describe("formatting", () => {
   it("ratio becomes percentage", () => {
-    expect(formatarMedida({ chave: "x", rotulo: "x", valor: 0.25, unidade: "razao" })).toBe("25.0%");
+    expect(formatMeasurement({ chave: "x", rotulo: "x", valor: 0.25, unidade: "razao" })).toBe("25.0%");
   });
 
   it("count is integer", () => {
-    expect(formatarMedida({ chave: "x", rotulo: "x", valor: 12, unidade: "contagem" })).toBe("12");
+    expect(formatMeasurement({ chave: "x", rotulo: "x", valor: 12, unidade: "contagem" })).toBe("12");
   });
 
   it("average keeps a home — 2.5 returns is not 3", () => {
-    expect(formatarMedida({ chave: "x", rotulo: "x", valor: 2.5, unidade: "media" })).toBe("2.5");
+    expect(formatMeasurement({ chave: "x", rotulo: "x", valor: 2.5, unidade: "media" })).toBe("2.5");
   });
 
   it.each([
@@ -334,12 +334,12 @@ describe("formatting", () => {
     [7200, "2h"],
     [5400, "1h 30min"],
   ])("duration of %is is %s", (seconds, expected) => {
-    expect(formatarDuracao(seconds)).toBe(expected);
+    expect(formatDuration(seconds)).toBe(expected);
   });
 });
 
 describe("repeat after passing — the feedback loop", () => {
-  const pairs = montarPares(RAW);
+  const pairs = buildPairs(RAW);
   const automation = pairs.find((p) => p.chave === "automacao")!;
   const measurement = automation.danos.find((d) => d.chave === "repeticao_pos_passagem");
 
@@ -355,7 +355,7 @@ describe("repeat after passing — the feedback loop", () => {
   });
 
   it("without passage in which the customer spoke again, the number is `—`, never 0%", () => {
-    const empty = montarPares({
+    const empty = buildPairs({
       ...RAW,
       cliente: { ...RAW.cliente, repeticao_pos_passagem: 0, passagens_medidas: 0 },
     });
@@ -363,7 +363,7 @@ describe("repeat after passing — the feedback loop", () => {
       .find((p) => p.chave === "automacao")!
       .danos.find((d) => d.chave === "repeticao_pos_passagem")!;
     expect(withoutDado.valor).toBeNull();
-    expect(formatarMedida(withoutDado)).toBe("—");
+    expect(formatMeasurement(withoutDado)).toBe("—");
   });
 
   it("the note has the numerator, the denominator and the RULER — number without a ruler does not compare", () => {
@@ -380,7 +380,7 @@ describe("repeat after passing — the feedback loop", () => {
 
 describe("the automation number (#652)", () => {
   it("`envios_por_automacao` is published on the dashboard, under Containment", () => {
-    const containment = montarPares(RAW).find((p) => p.chave === "contencao");
+    const containment = buildPairs(RAW).find((p) => p.chave === "contencao");
     expect(containment, "Contenção sumiu do painel").toBeDefined();
     const measurement = containment!.danos.find((d) => d.chave === "envios_por_automacao");
     expect(
@@ -389,11 +389,11 @@ describe("the automation number (#652)", () => {
     ).toBeDefined();
     expect(measurement!.valor).toBe(150);
     expect(measurement!.unidade).toBe("contagem");
-    expect(formatarMedida(measurement!)).toContain("150");
+    expect(formatMeasurement(measurement!)).toContain("150");
   });
 
   it("`envios_por_integracao` is published on the dashboard, under Containment", () => {
-    const containment = montarPares(RAW).find((p) => p.chave === "contencao");
+    const containment = buildPairs(RAW).find((p) => p.chave === "contencao");
     const measurement = containment!.danos.find((d) => d.chave === "envios_por_integracao");
     expect(
       measurement,
@@ -401,12 +401,12 @@ describe("the automation number (#652)", () => {
     ).toBeDefined();
     expect(measurement!.valor).toBe(75);
     expect(measurement!.unidade).toBe("contagem");
-    expect(formatarMedida(measurement!)).toContain("75");
+    expect(formatMeasurement(measurement!)).toContain("75");
   });
 
   it("agent number is not inflated by automation", () => {
-    const containment = montarPares(RAW).find((p) => p.chave === "contencao")!;
+    const containment = buildPairs(RAW).find((p) => p.chave === "contencao")!;
     expect(containment.eficiencia.valor).toBe(600);
-    expect(taxaDeAutomacao(RAW.empresa)).toBeCloseTo(0.6, 6);
+    expect(automationRate(RAW.empresa)).toBeCloseTo(0.6, 6);
   });
 });

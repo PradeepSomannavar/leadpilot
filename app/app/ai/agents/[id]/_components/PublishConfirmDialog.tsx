@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
 
-import { PROVEDORES } from "@/lib/ai/pontos/provedores";
+import { CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
 interface Props {
@@ -33,7 +33,7 @@ function compareArrays(prev: string[], next: string[]) {
 
 /** `openai` → "OpenAI (GPT)". */
 function providerLabel(id: string): string {
-  return PROVEDORES.find((p) => p.id === id)?.rotulo ?? id;
+  return CONVERSATION_PROVIDERS.find((p) => p.id === id)?.rotulo ?? id;
 }
 
 export function PublishConfirmDialog({

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { podeEncerrar, type VoiceCallWithSession } from "@/lib/wacalls/calls";
+import { canEnd, type VoiceCallWithSession } from "@/lib/wacalls/calls";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -18,7 +18,7 @@ const numberDiscavel = vi.hoisted(() => ({
     fonte: "cadastro" as "cadastro" | "whatsapp",
   })),
 }));
-vi.mock("@/lib/voice/numero-discavel", () => ({ resolverNumeroDiscavel: numberDiscavel.resolver }));
+vi.mock("@/lib/voice/numero-discavel", () => ({ resolveDialableNumber: numberDiscavel.resolver }));
 vi.mock("@/lib/wacalls/client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getWacallsClient: vi.fn(),
@@ -698,19 +698,19 @@ describe("canClose — the rule, isolated", () => {
   };
 
   it("whoever is on the line can; no one else", () => {
-    expect(podeEncerrar({ ...base, ownerUserId: EU }, EU)).toBe(true);
-    expect(podeEncerrar({ ...base, ownerUserId: EU }, COLLEAGUE)).toBe(false);
+    expect(canEnd({ ...base, ownerUserId: EU }, EU)).toBe(true);
+    expect(canEnd({ ...base, ownerUserId: EU }, COLLEAGUE)).toBe(false);
 
-    expect(podeEncerrar({ ...base, ownerUserId: COLLEAGUE, createdBy: EU }, EU)).toBe(false);
+    expect(canEnd({ ...base, ownerUserId: COLLEAGUE, createdBy: EU }, EU)).toBe(false);
   });
 
   it("without an owner, whoever dialed through the CRM is still on the line", () => {
-    expect(podeEncerrar({ ...base, createdBy: EU }, EU)).toBe(true);
-    expect(podeEncerrar({ ...base, createdBy: COLLEAGUE }, EU)).toBe(false);
+    expect(canEnd({ ...base, createdBy: EU }, EU)).toBe(true);
+    expect(canEnd({ ...base, createdBy: COLLEAGUE }, EU)).toBe(false);
   });
 
   it("Nobody's call is not everyone's", () => {
-    expect(podeEncerrar(base, EU)).toBe(false);
-    expect(podeEncerrar(base, COLLEAGUE)).toBe(false);
+    expect(canEnd(base, EU)).toBe(false);
+    expect(canEnd(base, COLLEAGUE)).toBe(false);
   });
 });

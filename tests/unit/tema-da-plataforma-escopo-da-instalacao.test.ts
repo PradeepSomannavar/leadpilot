@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cssDaExtensaoDeTema,
-  ESCOPO_DA_INSTALACAO,
-  ESCOPO_DO_TEMA_DA_ORGANIZACAO,
-  semAsChavesDaCorDeAcao,
-  type TemaDeExtensao,
+  extensionThemeCss,
+  INSTALLATION_SCOPE,
+  ORGANIZATION_THEME_SCOPE,
+  withoutActionColorKeys,
+  type ExtensionTheme,
 } from "@/lib/extensions/tema";
 
-const themeWithAccent: TemaDeExtensao = {
+const themeWithAccent: ExtensionTheme = {
   palette: "mist",
   claro: {
     "--color-bg": "#f6f6f4",
@@ -28,8 +28,8 @@ const themeWithAccent: TemaDeExtensao = {
   },
 };
 
-const cssOfPlatform = (theme: TemaDeExtensao | null) =>
-  cssDaExtensaoDeTema(semAsChavesDaCorDeAcao(theme), ESCOPO_DA_INSTALACAO);
+const cssOfPlatform = (theme: ExtensionTheme | null) =>
+  extensionThemeCss(withoutActionColorKeys(theme), INSTALLATION_SCOPE);
 
 describe("platform theme — CSS falls within the scope of installation", () => {
   it("declares in `:root:root`, in light and in dark", () => {
@@ -47,7 +47,7 @@ describe("platform theme — CSS falls within the scope of installation", () => 
     expect(css).not.toBeNull();
     expect(css).not.toContain("body:has");
     expect(css).not.toContain("[data-tema-extensao]");
-    for (const [selector] of ESCOPO_DO_TEMA_DA_ORGANIZACAO) {
+    for (const [selector] of ORGANIZATION_THEME_SCOPE) {
       expect(css).not.toContain(selector);
     }
   });
@@ -66,7 +66,7 @@ describe("platform theme — CSS falls within the scope of installation", () => 
   });
 
   it("a theme that only declared accent does not emit any blocks", () => {
-    const onlyAccent: TemaDeExtensao = {
+    const onlyAccent: ExtensionTheme = {
       palette: "olive",
       claro: { "--color-accent": "var(--color-accent-600)" },
       escuro: { "--color-accent": "var(--color-accent-400)" },
@@ -82,7 +82,7 @@ describe("platform theme — CSS falls within the scope of installation", () => 
 
 describe("platform theme — organization scope remains intact (#1095)", () => {
   it("constructor without explicit scope still paints by organization marker", () => {
-    const { css } = cssDaExtensaoDeTema(themeWithAccent);
+    const { css } = extensionThemeCss(themeWithAccent);
 
     expect(css).not.toBeNull();
     expect(css).toContain("body:has([data-tema-extensao])");
@@ -93,6 +93,6 @@ describe("platform theme — organization scope remains intact (#1095)", () => {
   });
 
   it("`semAsChavesDaCorDeAcao(null)` is null — the owner condition shortcut", () => {
-    expect(semAsChavesDaCorDeAcao(null)).toBeNull();
+    expect(withoutActionColorKeys(null)).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api/types";
-import type { EstadoDoMapeamento, EtapaDoFunil } from "@/hooks/pipelines/useAgentMapping";
+import type { MappingState, PipelineStage } from "@/hooks/pipelines/useAgentMapping";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -17,12 +17,12 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
 import {
   StagesSection,
-  contagemDeNegocios,
-  destinosPossiveis,
-  papelDaEtapa,
-  patchDePapel,
-  ROTULO,
-  vizinhoAoMover,
+  dealCount,
+  possibleDestinations,
+  stageRole,
+  rolePatch,
+  LABEL,
+  neighborWhenMoving,
 } from "./_stages";
 
 // Polyfills que o Radix Select exige e o jsdom não tem.
@@ -39,7 +39,7 @@ globalThis.ResizeObserver = class {
 const PIPE = "11111111-1111-4111-8111-111111111111";
 
 /** O funil que o gatilho semeia — o que a clínica vê no primeiro login, encurtado. */
-const ETAPAS: EtapaDoFunil[] = [
+const ETAPAS: PipelineStage[] = [
   { id: "e1", name: "Carrinho abandonado", is_won: false, is_lost: false },
   { id: "e2", name: "Aguardando pagamento", is_won: false, is_lost: false },
   { id: "e3", name: "Pago", is_won: true, is_lost: false },
@@ -57,9 +57,9 @@ const VAZIO = {
 };
 
 function estado(
-  over: Partial<EstadoDoMapeamento["mapeamento"]> = {},
-  etapas: EtapaDoFunil[] = ETAPAS,
-): EstadoDoMapeamento {
+  over: Partial<MappingState["mapeamento"]> = {},
+  etapas: PipelineStage[] = ETAPAS,
+): MappingState {
   return { etapas, mapeamento: { ...VAZIO, ...over } };
 }
 
@@ -96,67 +96,67 @@ beforeEach(() => {
 
 describe("patchDePapel — only changes are sent", () => {
   it("marking an ordinary stage as winning sends only is_won", () => {
-    expect(patchDePapel(ETAPAS[0]!, "won")).toEqual({ is_won: true });
+    expect(rolePatch(ETAPAS[0]!, "won")).toEqual({ is_won: true });
   });
 
   it("marking the LOSING stage as winning also releases the old role", () => {
-    expect(patchDePapel(ETAPAS[3]!, "won")).toEqual({ is_won: true, is_lost: false });
+    expect(rolePatch(ETAPAS[3]!, "won")).toEqual({ is_won: true, is_lost: false });
   });
 
   it("«nada especial» on an ordinary stage sends no request", () => {
     // Um PATCH vazio seria 422 «Nada para alterar» — erro na cara de quem
     // reabriu a lista e escolheu o que já estava lá.
-    expect(patchDePapel(ETAPAS[0]!, "nenhum")).toEqual({});
+    expect(rolePatch(ETAPAS[0]!, "nenhum")).toEqual({});
   });
 
   it("«nada especial» on the winning stage requests deselection (and the API rejects it)", () => {
-    expect(patchDePapel(ETAPAS[2]!, "nenhum")).toEqual({ is_won: false });
-    expect(papelDaEtapa(ETAPAS[2]!)).toBe("won");
+    expect(rolePatch(ETAPAS[2]!, "nenhum")).toEqual({ is_won: false });
+    expect(stageRole(ETAPAS[2]!)).toBe("won");
   });
 });
 
 describe("destinosPossiveis — where deals can go", () => {
   it("excludes the stage itself, the winning stage and the losing stage", () => {
-    expect(destinosPossiveis(ETAPAS, "e1").map((e) => e.id)).toEqual(["e2"]);
+    expect(possibleDestinations(ETAPAS, "e1").map((e) => e.id)).toEqual(["e2"]);
   });
 
   it("a pipeline without another ordinary stage offers no destination", () => {
-    expect(destinosPossiveis([ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!], "e1")).toEqual([]);
+    expect(possibleDestinations([ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!], "e1")).toEqual([]);
   });
 
   it("the LOSING stage alone is already excluded", () => {
     const semGanho = [ETAPAS[0]!, ETAPAS[1]!, ETAPAS[3]!];
-    expect(destinosPossiveis(semGanho, "e1").map((e) => e.id)).toEqual(["e2"]);
+    expect(possibleDestinations(semGanho, "e1").map((e) => e.id)).toEqual(["e2"]);
   });
 
   it("the WINNING stage alone is already excluded", () => {
     const semPerda = [ETAPAS[0]!, ETAPAS[1]!, ETAPAS[2]!];
-    expect(destinosPossiveis(semPerda, "e1").map((e) => e.id)).toEqual(["e2"]);
+    expect(possibleDestinations(semPerda, "e1").map((e) => e.id)).toEqual(["e2"]);
   });
 });
 
 describe("contagemDeNegocios — the screen rebuilds the sentence, so it pluralizes", () => {
   it("one deal does not become «1 negócios»", () => {
-    expect(contagemDeNegocios(1)).toBe("1 deal");
+    expect(dealCount(1)).toBe("1 deal");
   });
 
   it("zero and many use the plural", () => {
-    expect(contagemDeNegocios(0)).toBe("0 deals");
-    expect(contagemDeNegocios(38)).toBe("38 deals");
+    expect(dealCount(0)).toBe("0 deals");
+    expect(dealCount(38)).toBe("38 deals");
   });
 });
 
 describe("vizinhoAoMover — the left column after the move", () => {
   it("moving the third column up places it after the FIRST", () => {
-    expect(vizinhoAoMover(ETAPAS, 2, "subir")).toBe("e1");
+    expect(neighborWhenMoving(ETAPAS, 2, "subir")).toBe("e1");
   });
 
   it("moving the second column up places it first (no left neighbor)", () => {
-    expect(vizinhoAoMover(ETAPAS, 1, "subir")).toBeNull();
+    expect(neighborWhenMoving(ETAPAS, 1, "subir")).toBeNull();
   });
 
   it("moving the first column down places it after the second", () => {
-    expect(vizinhoAoMover(ETAPAS, 0, "descer")).toBe("e2");
+    expect(neighborWhenMoving(ETAPAS, 0, "descer")).toBe("e2");
   });
 });
 
@@ -167,14 +167,14 @@ describe("StagesSection — the row explains itself", () => {
 
     // Desktop: o cabeçalho de colunas.
     const cabecalho = within(screen.getByTestId("etapas-cabecalho"));
-    for (const texto of [ROTULO.nome, ROTULO.ordem, ROTULO.papel]) {
+    for (const texto of [LABEL.nome, LABEL.ordem, LABEL.papel]) {
       expect(cabecalho.getByText(texto)).toBeInTheDocument();
     }
 
     const linha = within(screen.getByTestId("etapa-e1"));
-    expect(linha.getByText(ROTULO.nome)).toBeInTheDocument();
-    expect(linha.getByText(ROTULO.ordem)).toBeInTheDocument();
-    expect(linha.getByText(ROTULO.papel)).toBeInTheDocument();
+    expect(linha.getByText(LABEL.nome)).toBeInTheDocument();
+    expect(linha.getByText(LABEL.ordem)).toBeInTheDocument();
+    expect(linha.getByText(LABEL.papel)).toBeInTheDocument();
 
     // E o seletor mostra o rótulo que só faz sentido debaixo deles.
     expect(screen.getByTestId("papel-e3")).toHaveTextContent("This is where the client closes");
@@ -286,7 +286,7 @@ describe("StagesSection — marking the winning stage", () => {
 
   it("a pipeline WITHOUT a winning stage invents no warning — marks directly", async () => {
     const user = userEvent.setup();
-    const semGanho: EtapaDoFunil[] = [
+    const semGanho: PipelineStage[] = [
       { id: "e1", name: "First contact", is_won: false, is_lost: false },
       { id: "e2", name: "Avaliação", is_won: false, is_lost: false },
     ];
@@ -424,7 +424,7 @@ describe("StagesSection — archive", () => {
 
   it("with deals and NO possible destination: explains the dead end instead of offering an empty selector", async () => {
     const user = userEvent.setup();
-    const soDesfecho: EtapaDoFunil[] = [ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!];
+    const soDesfecho: PipelineStage[] = [ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!];
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, soDesfecho) });
     vi.mocked(apiClient.delete).mockRejectedValue(
       new ApiError(422, "unprocessable_entity", { negocios: 4, precisa_destino: true }, "r", "…tem 4 negócios…"),
@@ -737,7 +737,7 @@ describe("StagesSection — Escape discards name and probability drafts (#2164)"
 });
 
 describe("historical rate by stage — the count beside the field (#1753)", () => {
-  const ETAPAS_TAXA: EtapaDoFunil[] = [
+  const ETAPAS_TAXA: PipelineStage[] = [
     { id: "e1", name: "New", is_won: false, is_lost: false },
     { id: "e2", name: "Proposal", is_won: false, is_lost: false },
     { id: "e5", name: "Sem histórico", is_won: false, is_lost: false },
@@ -900,7 +900,7 @@ describe("historical rate by stage — the count beside the field (#1753)", () =
 
 describe("StagesSection — flows armed on the stage, read-only (#3603)", () => {
   /** O funil com o campo `fluxos` preenchido etapa por etapa. */
-  function comFluxos(porEtapa: Record<string, EtapaDoFunil["fluxos"]>) {
+  function comFluxos(porEtapa: Record<string, PipelineStage["fluxos"]>) {
     const etapas = ETAPAS.map((e) => ({ ...e, fluxos: porEtapa[e.id] }));
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, etapas) });
   }

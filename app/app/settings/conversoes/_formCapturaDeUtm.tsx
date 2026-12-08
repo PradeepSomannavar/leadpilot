@@ -9,17 +9,17 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { updateCapturaDeUtm } from "@/app/actions/settings/updateCapturaDeUtm";
+import { updateUtmCapture } from "@/app/actions/settings/updateCapturaDeUtm";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { copyToClipboard } from "@/lib/clipboard";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { EstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
+import type { CaptureState } from "@/lib/plataformas-de-anuncio/landing-config";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",
@@ -48,7 +48,7 @@ function enderecoDeCaptura(slug: string, plataforma: "meta" | "google", origem: 
   return `${origem}/api/v1/anuncios/${plataforma}/${encodeURIComponent(slug)}`;
 }
 
-export function FormularioDeCapturaDeUtm({
+export function UtmCaptureForm({
   estado,
   idioma,
   slug,
@@ -56,15 +56,15 @@ export function FormularioDeCapturaDeUtm({
   plataforma = "meta",
 }: {
   plataforma?: "meta" | "google";
-  estado: EstadoDaCaptura | null;
+  estado: CaptureState | null;
   idioma: Idioma;
   /** O apelido da organização na URL — é o `[org]` da rota pública. */
   slug: string;
   /** Os números que o CRM já conhece, para não obrigar a digitar. */
   numerosConectados: string[];
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
-  const telefoneExemplo = useTelefoneExemplo();
+  const t = (texto: string) => translate(texto, idioma);
+  const telefoneExemplo = useExamplePhone();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -79,7 +79,7 @@ export function FormularioDeCapturaDeUtm({
   function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     startTransition(async () => {
-      const resultado = await updateCapturaDeUtm({
+      const resultado = await updateUtmCapture({
         plataforma: plataforma === "google" ? "google_ads" : "meta_ads",
         whatsapp_e164: numero,
         message_template: texto,

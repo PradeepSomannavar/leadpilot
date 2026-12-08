@@ -5,22 +5,22 @@ import { useCallback, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 
-export const TETO_DA_ESPERA_MS = 20_000;
+export const WAIT_CAP_MS = 20_000;
 
-export function ehRedirecionamentoDoServidor(error: unknown): boolean {
+export function isServerRedirect(error: unknown): boolean {
   const digest = (error as { digest?: unknown } | null)?.digest;
   return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
 }
 
-export function comTetoDeEspera<T>(promise: Promise<T>): Promise<T> {
+export function withWaitCap<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, rejects) => {
-    timer = setTimeout(() => rejects(new Error("tempo_esgotado")), TETO_DA_ESPERA_MS);
+    timer = setTimeout(() => rejects(new Error("tempo_esgotado")), WAIT_CAP_MS);
   });
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-export function useEnvioComTeto() {
+export function useSubmitWithTimeout() {
   const [pending, setPending] = useState(false);
   const [withoutResponse, setWithoutResponse] = useState(false);
 
@@ -34,9 +34,9 @@ export function useEnvioComTeto() {
       setWithoutResponse(false);
       let res: T;
       try {
-        res = await comTetoDeEspera(action());
+        res = await withWaitCap(action());
       } catch (errorLocal) {
-        if (ehRedirecionamentoDoServidor(errorLocal)) return;
+        if (isServerRedirect(errorLocal)) return;
         setPending(false);
         setWithoutResponse(true);
         onStayWithoutResponse?.();
@@ -51,7 +51,7 @@ export function useEnvioComTeto() {
   return { pendente: pending, semResposta: withoutResponse, enviar: send };
 }
 
-export function AvisoSemResposta() {
+export function NoReplyNotice() {
   const t = useT();
   return (
     <div

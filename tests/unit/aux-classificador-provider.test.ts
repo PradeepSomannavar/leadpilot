@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { auxModelArgs, type AgenteParaAux } from "@/lib/agent-engine/agent/aux-model-args";
+import { auxModelArgs, type AgentForAuxiliaryModel } from "@/lib/agent-engine/agent/aux-model-args";
 
-const AGENT_OPENAI: AgenteParaAux = {
+const AGENT_OPENAI: AgentForAuxiliaryModel = {
   model: "openai/gpt-5-mini",
   provider: "openai",
   credentialId: "cred-openai-1",

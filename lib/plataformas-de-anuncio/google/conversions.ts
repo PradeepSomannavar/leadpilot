@@ -1,17 +1,17 @@
 /** O transporte de conversões do Google Ads. */
 import { z } from "zod";
-import { identificadorParaUpload } from "./identificadores";
-import { enviarDataManager, consultarDataManager } from "./data-manager";
+import { uploadIdentifier } from "./identificadores";
+import { sendToDataManager, queryDataManager } from "./data-manager";
 import { logger } from "@/lib/logger";
-import { configuracaoDoGoogleAds } from "./config";
-import { renovarToken } from "./token";
-import { telefoneCriptografado } from "./telefone";
-import { VERSAO_DA_API_DO_GOOGLE_ADS } from "./versao-da-api";
+import { googleAdsConfig } from "./config";
+import { refreshToken } from "./token";
+import { hashedPhone } from "./telefone";
+import { GOOGLE_ADS_API_VERSION } from "./versao-da-api";
 import type {
-  ConversaoOffline,
-  CredencialDeConversao,
-  ResultadoDeEnvio,
-  TransporteDeConversao,
+  OfflineConversion,
+  ConversionCredential,
+  SendResult,
+  ConversionTransport,
 } from "../types";
 
 const ENDERECO_BASE = "https://googleads.googleapis.com";
@@ -64,7 +64,7 @@ function readBodyOfError(status: number, text: string): GoogleError {
   } catch {
     const hint =
       status === 404
-        ? ` — address not found; API version ${VERSAO_DA_API_DO_GOOGLE_ADS} may have been deactivated by Google`
+        ? ` — address not found; API version ${GOOGLE_ADS_API_VERSION} may have been deactivated by Google`
         : "";
     return { message: `Google responded HTTP ${status} without the expected error format${hint}` };
   }
@@ -74,7 +74,7 @@ function readBodyOfError(status: number, text: string): GoogleError {
  * `RESOURCE_EXHAUSTED` (cota) e `UNAVAILABLE` (instabilidade do lado do
  * Google) se resolvem sozinhos — o mesmo raciocínio do 613 da Meta.
  */
-function classifyError(status: number, body: GoogleError): ResultadoDeEnvio {
+function classifyError(status: number, body: GoogleError): SendResult {
   if (status >= 500) {
     return { tipo: "transitorio", detalhe: `${status}: ${body.message ?? "server error"}` };
   }
@@ -102,7 +102,7 @@ const responseUpload = z.object({
   results: z.array(z.object({ conversionAction: z.string().min(1).optional() })).optional(),
 });
 
-export function lerResultadoDoUpload(raw: unknown): ResultadoDeEnvio {
+export function readUploadResult(raw: unknown): SendResult {
   const read = responseUpload.safeParse(raw);
   if (!read.success)
     return {
@@ -136,10 +136,10 @@ export function lerResultadoDoUpload(raw: unknown): ResultadoDeEnvio {
 }
 
 async function send(
-  credential: CredencialDeConversao,
-  conversion: ConversaoOffline,
-): Promise<ResultadoDeEnvio> {
-  if (credential.google?.api === "data_manager") return enviarDataManager(credential, conversion);
+  credential: ConversionCredential,
+  conversion: OfflineConversion,
+): Promise<SendResult> {
+  if (credential.google?.api === "data_manager") return sendToDataManager(credential, conversion);
   const google = credential.google;
   if (!google) {
     // Inalcançável em uso normal: `credenciais.ts` só monta este campo para
@@ -147,7 +147,7 @@ async function send(
     return { tipo: "permanente", detalhe: "credential without Google Ads data" };
   }
 
-  const app = configuracaoDoGoogleAds();
+  const app = googleAdsConfig();
   if (!app) {
     return {
       tipo: "permanente",
@@ -155,7 +155,7 @@ async function send(
     };
   }
 
-  const renewal = await renovarToken(app, google.refreshToken, { agora: new Date() });
+  const renewal = await refreshToken(app, google.refreshToken, { agora: new Date() });
   if (!renewal.ok) {
     // `invalid_grant` é o refresh token revogado — a organização precisa
     // reconectar pela tela.
@@ -164,12 +164,12 @@ async function send(
 
   const customerId = onlyDigits(google.customerId);
   // Opt-in da organização (0436): o telefone vai criptografado, nunca em claro.
-  const phone = google.enviarTelefone ? telefoneCriptografado(conversion.telefone) : null;
+  const phone = google.enviarTelefone ? hashedPhone(conversion.telefone) : null;
   const body = {
     conversions: [
       {
         ...(conversion.identificadoresGoogle || conversion.cliqueDeOrigem
-          ? identificadorParaUpload(
+          ? uploadIdentifier(
               conversion.identificadoresGoogle ?? { gclid: conversion.cliqueDeOrigem },
             )
           : {}),
@@ -189,7 +189,7 @@ async function send(
     partialFailure: true,
   };
 
-  const url = `${ENDERECO_BASE}/${VERSAO_DA_API_DO_GOOGLE_ADS}/customers/${customerId}:uploadClickConversions`;
+  const url = `${ENDERECO_BASE}/${GOOGLE_ADS_API_VERSION}/customers/${customerId}:uploadClickConversions`;
 
   const headers: Record<string, string> = {
     "content-type": "application/json",
@@ -214,7 +214,7 @@ async function send(
   }
 
   if (response.ok) {
-    return lerResultadoDoUpload(await response.json().catch(() => null));
+    return readUploadResult(await response.json().catch(() => null));
   }
 
   const text = await response.text().catch(() => "");
@@ -229,14 +229,14 @@ async function send(
   return classifyError(response.status, bodyError);
 }
 
-export const transporteGoogle: TransporteDeConversao = {
+export const googleTransport: ConversionTransport = {
   plataforma: "google_ads",
   enviar: send,
-  consultar: consultarDataManager,
+  consultar: queryDataManager,
 };
 
 /** Exportados para o teste vigiar as regras sem falar com a rede. */
-export const INTERNOS = {
+export const INTERNALS = {
   formatarDataDeConversao: formatDateOfConversion,
   classificaErro: classifyError,
   lerCorpoDeErro: readBodyOfError,

@@ -8,11 +8,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirVendaPeloCanal } from "@/app/actions/settings/definirVendaPeloCanal";
+import { setSaleByChannel } from "@/app/actions/settings/definirVendaPeloCanal";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -22,7 +22,7 @@ const ERRO: Record<string, string> = {
   mfa_required: "Confirm your second factor to save this change.",
 };
 
-export function VendaPeloCanal({
+export function SaleByChannel({
   ligada,
   idioma,
   temCanalQueEnvia = true,
@@ -35,7 +35,7 @@ export function VendaPeloCanal({
    */
   temCanalQueEnvia?: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligada);
   const [isPending, startTransition] = useTransition();
@@ -43,7 +43,7 @@ export function VendaPeloCanal({
   function mudar(novo: boolean) {
     setValor(novo);
     startTransition(async () => {
-      const r = await definirVendaPeloCanal(novo);
+      const r = await setSaleByChannel(novo);
       if (r.ok) {
         toast.success(t("Connection saved."));
         router.refresh();

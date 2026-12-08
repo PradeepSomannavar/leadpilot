@@ -1,7 +1,7 @@
-import { transportaMensagem } from "@/lib/channels/capabilities";
+import { carriesMessages } from "@/lib/channels/capabilities";
 
 
-export interface SessaoDeNumero {
+export interface NumberSession {
   id: string;
   provider?: string;
   status: string;
@@ -9,27 +9,27 @@ export interface SessaoDeNumero {
   display_name: string | null;
 }
 
-export type OutroNumero<S extends SessaoDeNumero = SessaoDeNumero> = S & { conectado: boolean };
+export type OtherNumber<S extends NumberSession = NumberSession> = S & { conectado: boolean };
 
 
 const CONNECTED = "WORKING";
 
 
-export function outrosNumerosDoContato<S extends SessaoDeNumero>(
+export function contactOtherNumbers<S extends NumberSession>(
   sessions: readonly S[] | undefined,
   sessionCurrentId: string,
-): OutroNumero<S>[] {
+): OtherNumber<S>[] {
   return (sessions ?? [])
-    .filter((s) => s.id !== sessionCurrentId && !!s.phone_number && transportaMensagem(s.provider))
+    .filter((s) => s.id !== sessionCurrentId && !!s.phone_number && carriesMessages(s.provider))
     .map((s) => ({ ...s, conectado: s.status === CONNECTED }));
 }
 
 
-export function numeroForaDoArComSaida(
-  sessions: readonly SessaoDeNumero[] | undefined,
+export function offlineNumberWithAlternative(
+  sessions: readonly NumberSession[] | undefined,
   sessionCurrentId: string,
 ): boolean {
   const current = sessions?.find((s) => s.id === sessionCurrentId);
   if (!current || !current.phone_number || current.status === CONNECTED) return false;
-  return outrosNumerosDoContato(sessions, sessionCurrentId).some((n) => n.conectado);
+  return contactOtherNumbers(sessions, sessionCurrentId).some((n) => n.conectado);
 }

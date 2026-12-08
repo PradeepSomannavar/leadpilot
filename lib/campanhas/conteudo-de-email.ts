@@ -2,25 +2,25 @@
 import type { ApiErrorCode } from "@/lib/api/errors";
 
 
-export const LIMITE_DO_ASSUNTO_DO_EMAIL = 150;
+export const EMAIL_SUBJECT_LIMIT = 150;
 
 
-export const LIMITE_DO_CORPO_DO_EMAIL = 20_000;
+export const EMAIL_BODY_LIMIT = 20_000;
 
-export interface ConteudoDeEmail {
+export interface EmailContent {
   assunto: string;
   corpo: string;
 }
 
-export type DecisaoDoConteudoDeEmail =
-  | { ok: true; conteudo: ConteudoDeEmail }
+export type EmailContentDecision =
+  | { ok: true; conteudo: EmailContent }
   | { ok: false; codigo: ApiErrorCode; mensagem: string; status: number };
 
 
-export function conferirConteudoDeEmail(request: {
+export function verifyEmailContent(request: {
   email_subject?: string | null | undefined;
   message_body?: string | null | undefined;
-}): DecisaoDoConteudoDeEmail {
+}): EmailContentDecision {
   const subject = (request.email_subject ?? "").trim();
   if (subject === "") {
     return {
@@ -30,13 +30,13 @@ export function conferirConteudoDeEmail(request: {
       status: 422,
     };
   }
-  if (subject.length > LIMITE_DO_ASSUNTO_DO_EMAIL) {
+  if (subject.length > EMAIL_SUBJECT_LIMIT) {
     return {
       ok: false,
       codigo: "campanha_email_assunto_longo",
 
 
-      mensagem: `The email subject is over ${LIMITE_DO_ASSUNTO_DO_EMAIL} characters: the client cuts off the rest.`,
+      mensagem: `The email subject is over ${EMAIL_SUBJECT_LIMIT} characters: the client cuts off the rest.`,
       status: 422,
     };
   }
@@ -50,11 +50,11 @@ export function conferirConteudoDeEmail(request: {
       status: 422,
     };
   }
-  if (body.length > LIMITE_DO_CORPO_DO_EMAIL) {
+  if (body.length > EMAIL_BODY_LIMIT) {
     return {
       ok: false,
       codigo: "campanha_email_corpo_longo",
-      mensagem: `The email body is over ${LIMITE_DO_CORPO_DO_EMAIL} characters.`,
+      mensagem: `The email body is over ${EMAIL_BODY_LIMIT} characters.`,
       status: 422,
     };
   }

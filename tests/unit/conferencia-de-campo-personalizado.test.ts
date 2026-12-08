@@ -3,15 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  degrauUmCobre,
-  extrairNumeros,
-  valorDitoLiteralmente,
+  firstTierCovers,
+  extractNumbers,
+  valueStatedVerbatim,
 } from "@/lib/ai/decisao/campo-do-negocio";
-import { CONFERENCIA_DE_CAMPO } from "@/lib/ai/decisao/tarefas";
+import { FIELD_CHECK } from "@/lib/ai/decisao/tarefas";
 import {
-  conferirCamposPersonalizados,
-  mensagensPendentesDoTurno,
-  origemEhAgenteDeIa,
+  checkCustomFields,
+  pendingTurnMessages,
+  isAiAgentOrigin,
 } from "@/lib/mcp/conferencia-de-campos";
 import type { McpContext } from "@/lib/mcp/types";
 
@@ -147,7 +147,7 @@ async function shift(
   fields: Record<string, unknown>,
   r: ResponsesJev,
   config: unknown = DECIDING,
-): Promise<{ resultado: Awaited<ReturnType<typeof conferirCamposPersonalizados>>; f: FalseDatabase }> {
+): Promise<{ resultado: Awaited<ReturnType<typeof checkCustomFields>>; f: FalseDatabase }> {
   const f: FalseDatabase = {
     inseridas: {},
     lidas: [],
@@ -160,7 +160,7 @@ async function shift(
     })),
     pipelineSettings: { fields: [{ key: "quartos", label: "Bedrooms", type: "number" }] },
   };
-  const result = await conferirCamposPersonalizados(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, fields, {
+  const result = await checkCustomFields(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, fields, {
     ...KEY,
     fetchImpl: jev(r),
   });
@@ -171,10 +171,10 @@ describe("ratchet by origin — screen, third-party API and automation check not
   it("the origin of the AI agent is the shift role AND the shift contact", () => {
     const f: FalseDatabase = { inseridas: {}, lidas: [], settings: DECIDING, conversa: null, mensagens: [], pipelineSettings: null };
     databaseFalse(f);
-    expect(origemEhAgenteDeIa({ role: "ai_operator", contatoDoTurno: CONTACT })).toBe(true);
-    expect(origemEhAgenteDeIa({ role: "manager", contatoDoTurno: CONTACT })).toBe(false);
-    expect(origemEhAgenteDeIa({ role: "ai_operator" })).toBe(false);
-    expect(origemEhAgenteDeIa({ role: "admin" })).toBe(false);
+    expect(isAiAgentOrigin({ role: "ai_operator", contatoDoTurno: CONTACT })).toBe(true);
+    expect(isAiAgentOrigin({ role: "manager", contatoDoTurno: CONTACT })).toBe(false);
+    expect(isAiAgentOrigin({ role: "ai_operator" })).toBe(false);
+    expect(isAiAgentOrigin({ role: "admin" })).toBe(false);
     expect(f.lidas).toEqual([]);
   });
 
@@ -187,7 +187,7 @@ describe("ratchet by origin — screen, third-party API and automation check not
       mensagens: [{ direction: "inbound", body: "procuro algo pequeno", created_at: "2026-09-01T10:00:00.000Z" }],
       pipelineSettings: null,
     };
-    const r = await conferirCamposPersonalizados(
+    const r = await checkCustomFields(
       ctxDoAgent(databaseFalse(f), { role: "manager" }),
       { leadId: LEAD },
       { quartos: 1 },
@@ -201,7 +201,7 @@ describe("ratchet by origin — screen, third-party API and automation check not
 
   it("without custom_fields nothing changes", async () => {
     const f: FalseDatabase = { inseridas: {}, lidas: [], settings: DECIDING, conversa: null, mensagens: [], pipelineSettings: null };
-    const r = await conferirCamposPersonalizados(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, undefined);
+    const r = await checkCustomFields(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, undefined);
     expect(r.estado).toBe("nao_conferida");
     expect(f.lidas).toEqual([]);
   });
@@ -261,7 +261,7 @@ describe("in CREATION (crm_create_lead, #2302) — the funnel comes from the arg
       pipelineSettings: { fields: [{ key: "quartos", label: "Bedrooms", type: "number" }] },
     };
     const r: ResponsesJev = { respostas: { dito_quartos: 0.2, contrario_quartos: 0.1 }, chamadas: [] };
-    const result = await conferirCamposPersonalizados(
+    const result = await checkCustomFields(
       ctxDoAgent(databaseFalse(f)),
       { pipelineId: "66666666-6666-4666-8666-666666666666" },
       { quartos: 1 },
@@ -301,7 +301,7 @@ describe("fail-open — task turned off, without credentials or provider out wri
       mensagens: [{ direction: "inbound", body: "procuro algo pequeno", created_at: "2026-09-01T10:00:00.000Z" }],
       pipelineSettings: null,
     };
-    const r = await conferirCamposPersonalizados(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, { quartos: 1 }, {
+    const r = await checkCustomFields(ctxDoAgent(databaseFalse(f)), { leadId: LEAD }, { quartos: 1 }, {
       buscarChave: () => Promise.resolve(null),
       fetchImpl: jev({ respostas: {}, chamadas: [] }),
     });
@@ -368,27 +368,27 @@ describe("privacy — neither the field value nor the customer text leaves here"
 
 describe("step 1 — standardization in code, without network", () => {
   it("«2 thousand», «2,000» and 2000 are the same number; «R$ 2,000.00» same", () => {
-    expect(extrairNumeros("até uns 2 mil por mês")).toContain(2000);
-    expect(extrairNumeros("R$ 2.000,00")).toContain(2000);
-    expect(extrairNumeros("2 quartos")).toContain(2);
-    expect(extrairNumeros("2.000,50")).toContain(2000.5);
+    expect(extractNumbers("até uns 2 mil por mês")).toContain(2000);
+    expect(extractNumbers("R$ 2.000,00")).toContain(2000);
+    expect(extractNumbers("2 quartos")).toContain(2);
+    expect(extractNumbers("2.000,50")).toContain(2000.5);
   });
 
   it("only number, date, email and money go on step 1", () => {
-    expect(degrauUmCobre(2000)).toBe(true);
-    expect(degrauUmCobre("2.000,00")).toBe(true);
-    expect(degrauUmCobre("2026-10-05")).toBe(true);
-    expect(degrauUmCobre("cliente@exemplo.com")).toBe(true);
-    expect(degrauUmCobre("Asa Norte")).toBe(false);
-    expect(degrauUmCobre("apartamento")).toBe(false);
+    expect(firstTierCovers(2000)).toBe(true);
+    expect(firstTierCovers("2.000,00")).toBe(true);
+    expect(firstTierCovers("2026-10-05")).toBe(true);
+    expect(firstTierCovers("cliente@exemplo.com")).toBe(true);
+    expect(firstTierCovers("Asa Norte")).toBe(false);
+    expect(firstTierCovers("apartamento")).toBe(false);
   });
 
   it("date and email appear in whatever format the customer wrote", () => {
-    expect(valorDitoLiteralmente("2026-10-05", ["nasci em 05/10/1990"])).toBe(false);
-    expect(valorDitoLiteralmente("2026-10-05", ["a entrega é em 05/10/2026"])).toBe(true);
-    expect(valorDitoLiteralmente("cliente@Exemplo.com", ["meu email é cliente@exemplo.com"])).toBe(true);
-    expect(valorDitoLiteralmente(2000, ["até uns 2 mil por mês"])).toBe(true);
-    expect(valorDitoLiteralmente(2000, ["quero apartamento de 2 quartos"])).toBe(false);
+    expect(valueStatedVerbatim("2026-10-05", ["nasci em 05/10/1990"])).toBe(false);
+    expect(valueStatedVerbatim("2026-10-05", ["a entrega é em 05/10/2026"])).toBe(true);
+    expect(valueStatedVerbatim("cliente@Exemplo.com", ["meu email é cliente@exemplo.com"])).toBe(true);
+    expect(valueStatedVerbatim(2000, ["até uns 2 mil por mês"])).toBe(true);
+    expect(valueStatedVerbatim(2000, ["quero apartamento de 2 quartos"])).toBe(false);
   });
 });
 
@@ -401,7 +401,7 @@ describe("the shift messages — the Conversator before the response, the Operat
   });
   const pending = async (messages: FalseDatabase["mensagens"]) => {
     const f: FalseDatabase = { inseridas: {}, lidas: [], settings: DECIDING, conversa: CONVERSATION, mensagens: messages, pipelineSettings: null };
-    return (await mensagensPendentesDoTurno(ctxDoAgent(databaseFalse(f)))).mensagens;
+    return (await pendingTurnMessages(ctxDoAgent(databaseFalse(f)))).mensagens;
   };
   const history = [
     msg("inbound", "oi, quero alugar", 0),
@@ -445,7 +445,7 @@ describe("cost — the successful call appears in AI Usage", () => {
     const { f } = await shift(["procuro algo pequeno"], { quartos: 1 }, r);
     expect(f.inseridas.llm_calls).toEqual([
       expect.objectContaining({
-        purpose: CONFERENCIA_DE_CAMPO.purpose,
+        purpose: FIELD_CHECK.purpose,
         status: "ok",
         model: "typesafe/jev-1.13.0",
         input_tokens: 12,

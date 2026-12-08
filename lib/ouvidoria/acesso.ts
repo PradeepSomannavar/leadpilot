@@ -2,24 +2,24 @@
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
-export const PAPEL_MINIMO_DA_OUVIDORIA: Role = "admin";
+export const MIN_OMBUDSMAN_ROLE: Role = "admin";
 
 
-export type RecusaDaOuvidoria = "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "not_found";
+export type OmbudsmanRejection = "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "not_found";
 
-export type AcessoDaOuvidoria =
+export type OmbudsmanAccess =
   | { ok: true; user: AuthUser; org: ActiveOrg }
-  | { ok: false; error: RecusaDaOuvidoria };
+  | { ok: false; error: OmbudsmanRejection };
 
 /**
  * A porta única da ouvidoria. Nunca lança: devolve resultado, e cada ação
  * traduz o resultado na resposta que a tela sabe mostrar.
  */
-export async function acessoDaOuvidoria(): Promise<AcessoDaOuvidoria> {
+export async function ombudsmanAccess(): Promise<OmbudsmanAccess> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
 
@@ -29,10 +29,10 @@ export async function acessoDaOuvidoria(): Promise<AcessoDaOuvidoria> {
 
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  if (ROLE_RANK[org.role] < ROLE_RANK[PAPEL_MINIMO_DA_OUVIDORIA]) {
+  if (ROLE_RANK[org.role] < ROLE_RANK[MIN_OMBUDSMAN_ROLE]) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (!(await moduloLigado(createAdminClient(), "ouvidoria"))) return { ok: false, error: "not_found" };
+  if (!(await isModuleEnabled(createAdminClient(), "ouvidoria"))) return { ok: false, error: "not_found" };
 
   return { ok: true, user, org };
 }

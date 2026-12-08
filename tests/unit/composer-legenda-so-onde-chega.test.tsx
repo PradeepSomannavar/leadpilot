@@ -61,7 +61,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: RESOURCES, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -76,7 +76,7 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";

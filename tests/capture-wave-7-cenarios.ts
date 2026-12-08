@@ -5,20 +5,20 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 
 import { RISK_COLD_HOURS } from "@/lib/leads/risk-radar";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 import {
   CREDS,
   EVIDENCE,
   cardLocator,
-  carimbar,
-  casoConstruido,
-  criarPlacar,
+  stamp,
+  builtCase,
+  createScorecard,
   gotoBoard,
   login,
   shotPage,
 } from "./qa-helpers";
 
-const envVars = carregarEnvLocal();
+const envVars = loadEnvLocal();
 const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -41,7 +41,7 @@ const CRITERIA = [
   "E26.ciclo",
   "E27.naosei",
 ];
-const { record, fechar: close } = criarPlacar("WAVE 7", CRITERIA);
+const { record, fechar: close } = createScorecard("WAVE 7", CRITERIA);
 
 interface Case {
   leadId: string;
@@ -111,14 +111,14 @@ async function range(card: Locator): Promise<string> {
 
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  const suffix = carimbar([
+  const suffix = stamp([
     "tests/capture-wave-7-cenarios.ts",
     "lib/leads/risk-radar.ts",
     "lib/kanban/card-state.ts",
     "components/kanban/KanbanCard.tsx",
     "hooks/kanban/useBoard.ts",
   ]);
-  casoConstruido("três leads criados aqui e envelhecidos por escrita — a travessia do limiar não acontece sozinha em minutos");
+  builtCase("três leads criados aqui e envelhecidos por escrita — a travessia do limiar não acontece sozinha em minutos");
 
   await clean();
   const cases = await buildCases();

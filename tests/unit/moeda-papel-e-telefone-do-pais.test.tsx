@@ -12,26 +12,26 @@ vi.mock(import("@/hooks/auth/AuthProvider"), async (original) => ({
   ...(await original()),
 
   useActiveOrg: () => h.org as unknown as ActiveOrg | null,
-  useMoedaDaOrgAtiva: () => h.org?.currency ?? null,
-  usePaisDaOrgAtiva: () => h.org?.country ?? null,
+  useActiveOrgCurrency: () => h.org?.currency ?? null,
+  useActiveOrgCountry: () => h.org?.country ?? null,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({ updatePipelineConfig: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/app/app/settings/tenant/pipelines/_stages", () => ({ StagesSection: () => null, ancoraDasEtapas: () => "etapas" }));
+vi.mock("@/app/app/settings/tenant/pipelines/_stages", () => ({ StagesSection: () => null, stageAnchor: () => "etapas" }));
 vi.mock("@/app/app/settings/tenant/pipelines/_mapping", () => ({
   AgentMappingSection: () => null,
-  ancoraDoMapeamento: () => "mapeamento",
+  mappingAnchor: () => "mapeamento",
 }));
 
 import { PipelinesClient, type PipelineRow } from "@/app/app/settings/tenant/pipelines/_client";
-import { CadastrarCampo } from "@/app/app/webhooks/_components/CadastrarCampo";
+import { RegisterField } from "@/app/app/webhooks/_components/CadastrarCampo";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { CamposObrigatoriosDialog } from "@/components/kanban/CamposObrigatoriosDialog";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { RequiredFieldsDialog } from "@/components/kanban/CamposObrigatoriosDialog";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
-import { exemploDoCampoDeMoeda, lerCampoDeMoeda, semAMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
+import { currencyFieldExample, readCurrencyField, withoutCurrency, currencyFieldValue } from "@/lib/leads/campo-de-moeda";
 import type { ActiveOrg } from "@/lib/auth/types";
 
 beforeAll(() => {
@@ -59,25 +59,25 @@ const plan = (s: string | null | undefined) => (s ?? "").replace(/[  ]/g, " "
 describe("1. the currency field follows the organization's currency", () => {
   it("in real, the value and the example come out exactly as before (the `Intl` pt-BR)", () => {
     const before = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-    expect(valorDoCampoDeMoeda(1250.5, "BRL")).toBe(before.format(1250.5));
-    expect(exemploDoCampoDeMoeda("BRL")).toBe(before.format(0));
-    expect(lerCampoDeMoeda("R$ 1.250,50", "BRL")).toBe(125050);
-    expect(lerCampoDeMoeda("r$1250,5", "BRL")).toBe(125050);
+    expect(currencyFieldValue(1250.5, "BRL")).toBe(before.format(1250.5));
+    expect(currencyFieldExample("BRL")).toBe(before.format(0));
+    expect(readCurrencyField("R$ 1.250,50", "BRL")).toBe(125050);
+    expect(readCurrencyField("r$1250,5", "BRL")).toBe(125050);
   });
 
   it("⭐ in dollars, `$1,300.00` is one thousand three hundred and `$1.30` is one thirty", () => {
-    expect(lerCampoDeMoeda("$1,300.00", "USD")).toBe(130000);
-    expect(lerCampoDeMoeda("1,300", "USD")).toBe(130000);
-    expect(lerCampoDeMoeda("$1.30", "USD")).toBe(130);
+    expect(readCurrencyField("$1,300.00", "USD")).toBe(130000);
+    expect(readCurrencyField("1,300", "USD")).toBe(130000);
+    expect(readCurrencyField("$1.30", "USD")).toBe(130);
   });
 
   it("in euro, writes the amount in euro and reads what you type, with or without the symbol", () => {
-    expect(plan(valorDoCampoDeMoeda(1250.5, "EUR"))).toContain("€");
-    expect(plan(valorDoCampoDeMoeda(1250.5, "EUR"))).not.toContain("R$");
-    expect(lerCampoDeMoeda("1 300,25 €", "EUR")).toBe(130025);
-    expect(lerCampoDeMoeda("EUR 12", "EUR")).toBe(1200);
-    expect(lerCampoDeMoeda("12abc", "EUR")).toBeNull();
-    expect(semAMoeda(" € ", "EUR")).toBe("");
+    expect(plan(currencyFieldValue(1250.5, "EUR"))).toContain("€");
+    expect(plan(currencyFieldValue(1250.5, "EUR"))).not.toContain("R$");
+    expect(readCurrencyField("1 300,25 €", "EUR")).toBe(130025);
+    expect(readCurrencyField("EUR 12", "EUR")).toBe(1200);
+    expect(readCurrencyField("12abc", "EUR")).toBeNull();
+    expect(withoutCurrency(" € ", "EUR")).toBe("");
   });
 
   it("in the field editor, in a euro organization: example, value and reading in euro", () => {
@@ -85,7 +85,7 @@ describe("1. the currency field follows the organization's currency", () => {
     const fields = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
     const { rerender } = render(<CustomFieldsEditor fields={fields} value={{}} onChange={(v) => mudancas.push(v)} mode="lead" />);
     const field = screen.getByLabelText("Budget") as HTMLInputElement;
-    expect(plan(field.placeholder)).toBe(plan(exemploDoCampoDeMoeda("EUR")));
+    expect(plan(field.placeholder)).toBe(plan(currencyFieldExample("EUR")));
     expect(field.placeholder).not.toContain("R$");
 
     fireEvent.change(field, { target: { value: "1 300,25 €" } });
@@ -93,7 +93,7 @@ describe("1. the currency field follows the organization's currency", () => {
     expect(mudancas.at(-1)).toEqual({ orcamento: 1300.25 });
 
     rerender(<CustomFieldsEditor fields={fields} value={{ orcamento: 1250.5 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    expect(plan((screen.getByLabelText("Budget") as HTMLInputElement).value)).toBe(plan(valorDoCampoDeMoeda(1250.5, "EUR")));
+    expect(plan((screen.getByLabelText("Budget") as HTMLInputElement).value)).toBe(plan(currencyFieldValue(1250.5, "EUR")));
   });
 
   it("In the editor, only the symbol erases the field, and text that is not a number does not record anything", () => {
@@ -112,14 +112,14 @@ describe("1. the currency field follows the organization's currency", () => {
   it("in the mandatory fields dialog, in euros: the example and the value that goes into the funnel", () => {
     const confirmed: Array<{ customFields: Record<string, unknown> }> = [];
     render(
-      <CamposObrigatoriosDialog
+      <RequiredFieldsDialog
         open
         onOpenChange={() => {}}
         recusa={{ args: {} as never, faltando: [{ chave: "orcamento", rotulo: "Budget", tipo: "currency" }] }}
         onConfirmar={(v) => confirmed.push(v)}
       />,
     );
-    const exemplo = plan(exemploDoCampoDeMoeda("EUR", 1250));
+    const exemplo = plan(currencyFieldExample("EUR", 1250));
     const field = screen.getByPlaceholderText((_, el) => plan(el?.getAttribute("placeholder")) === exemplo);
     fireEvent.change(field, { target: { value: "1 300,25 €" } });
     fireEvent.click(screen.getByRole("button", { name: "Move now" }));
@@ -150,7 +150,7 @@ describe("1. the currency field follows the organization's currency", () => {
   });
 
   it("When registering a field coming from capture, the currency type is that of the organization", () => {
-    render(<CadastrarCampo chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
+    render(<RegisterField chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
     fireEvent.click(screen.getByRole("button", { name: "Add as a lead field" }));
     expect(screen.getAllByText("Currency (EUR)").length).toBeGreaterThan(0);
     expect(screen.queryByText("Currency (BRL)")).toBeNull();
@@ -192,7 +192,7 @@ describe("2. the team invite says the role by name", () => {
 
 
 function Exemplo() {
-  return <span data-testid="exemplo">{useTelefoneExemplo()}</span>;
+  return <span data-testid="exemplo">{useExamplePhone()}</span>;
 }
 
 describe("3. the telephone example is from the organization's country", () => {

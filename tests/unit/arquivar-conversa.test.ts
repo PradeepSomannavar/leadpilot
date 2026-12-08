@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: vi.fn(async () => null),
 }));
 vi.mock("@/lib/users/com-nome-do-atendente", () => ({
-  comNomeDoAtendente: vi.fn(async (org_Id: string, rows: unknown[]) => rows),
+  withAgentName: vi.fn(async (org_Id: string, rows: unknown[]) => rows),
 }));
 
 const AGENT_ID = "11111111-1111-4111-8111-111111111111";

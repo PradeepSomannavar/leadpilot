@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const definir = vi.fn();
 vi.mock("@/app/actions/settings/definirClientePelaAgenda", () => ({
-  definirClientePelaAgenda: (...a: unknown[]) => definir(...a),
+  setCustomerFromAppointment: (...a: unknown[]) => definir(...a),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ClientePelaAgenda } from "./ClientePelaAgenda";
+import { CustomerFromAppointment } from "./ClientePelaAgenda";
 
 const corpo = (n: {
   ganharam: number;
@@ -28,7 +28,7 @@ const corpo = (n: {
 async function ligarCom(resposta: ReturnType<typeof corpo>) {
   definir.mockResolvedValue(resposta);
   const user = userEvent.setup();
-  render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
+  render(<CustomerFromAppointment ligadoInicial={false} podeLigar />);
   await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
   await user.click(screen.getByTestId("cliente-pela-agenda-confirmar"));
   return screen.findByTestId("cliente-pela-agenda-resultado");
@@ -40,19 +40,19 @@ beforeEach(() => {
 
 describe("ClientePelaAgenda", () => {
   it("a non-admin sees the switch disabled and the reason", () => {
-    render(<ClientePelaAgenda ligadoInicial={false} podeLigar={false} />);
+    render(<CustomerFromAppointment ligadoInicial={false} podeLigar={false} />);
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toBeDisabled();
     expect(screen.getByText("Only an administrator can change this rule.")).toBeInTheDocument();
   });
 
   it("when disabled, explains what happens while disabled", () => {
-    render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
+    render(<CustomerFromAppointment ligadoInicial={false} podeLigar />);
     expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^Off:/);
   });
 
   it("enabling opens the dialog, and canceling does not call the action", async () => {
     const user = userEvent.setup();
-    render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
+    render(<CustomerFromAppointment ligadoInicial={false} podeLigar />);
 
     await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
     expect(screen.getByText("Turn on clients by calendar?")).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("ClientePelaAgenda", () => {
   it("confirmation shows how many contacts received the tag, from the action body", async () => {
     definir.mockResolvedValue(corpo({ ganharam: 3, clientes: 3 }));
     const user = userEvent.setup();
-    render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
+    render(<CustomerFromAppointment ligadoInicial={false} podeLigar />);
 
     await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
     await user.click(screen.getByTestId("cliente-pela-agenda-confirmar"));
@@ -135,7 +135,7 @@ describe("ClientePelaAgenda", () => {
   it("disabling requests no confirmation, and database rejection appears translated", async () => {
     definir.mockResolvedValue({ ok: false, erro: "mfa" });
     const user = userEvent.setup();
-    render(<ClientePelaAgenda ligadoInicial podeLigar />);
+    render(<CustomerFromAppointment ligadoInicial podeLigar />);
 
     await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
 

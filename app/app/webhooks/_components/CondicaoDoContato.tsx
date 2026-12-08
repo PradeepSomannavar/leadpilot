@@ -13,20 +13,20 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  CAMPOS_DO_CONTATO,
-  DIAS_MAXIMOS_DA_AGENDA,
-  lerValorDeHorario,
-  montarValorDeHorario,
-  type RegraDeHorario,
-  type RespostaDeSimNao,
+  CONTACT_FIELDS,
+  MAX_CALENDAR_DAYS,
+  readTimeValue,
+  buildTimeValue,
+  type TimeRule,
+  type YesNoAnswer,
 } from "@/lib/automation/conditions";
 
 /**
  * O valor do contato como a pessoa LÊ (cartão do desenho e lista de grupo
  * preservado): `Sim`, `Sim · 7 dias`, `Não · 7 dias · Manutenção`.
  */
-export function valorDaCondicaoNaTela(valor: string, t: (chave: string) => string): string {
-  const regra = lerValorDeHorario(valor);
+export function displayedConditionValue(valor: string, t: (chave: string) => string): string {
+  const regra = readTimeValue(valor);
   if (!regra) return valor;
   const partes = [t(regra.resposta === "sim" ? "Yes" : "No")];
   if (regra.dias !== null) partes.push(`${regra.dias} ${t("days")}`);
@@ -34,7 +34,7 @@ export function valorDaCondicaoNaTela(valor: string, t: (chave: string) => strin
   return partes.join(" · ");
 }
 
-export function ValorDaCondicaoDoContato({
+export function ContactConditionValue({
   campo,
   valor,
   onChange,
@@ -46,24 +46,24 @@ export function ValorDaCondicaoDoContato({
   const t = useT();
   // Valor que não é do formato (linha recém-criada, ou jsonb antigo) começa em
   // "sim":
-  const regra: RegraDeHorario = lerValorDeHorario(valor) ?? {
+  const regra: TimeRule = readTimeValue(valor) ?? {
     resposta: "sim",
     dias: null,
     tipo: null,
   };
-  const daAgenda = campo === CAMPOS_DO_CONTATO.horarioMarcado;
+  const daAgenda = campo === CONTACT_FIELDS.horarioMarcado;
 
   const [diasDigitados, setDiasDigitados] = useState(regra.dias === null ? "" : String(regra.dias));
   const [tipoDigitado, setTipoDigitado] = useState(regra.tipo ?? "");
 
-  const mudar = (patch: Partial<RegraDeHorario>) =>
-    onChange(montarValorDeHorario({ ...regra, ...patch }));
+  const mudar = (patch: Partial<TimeRule>) =>
+    onChange(buildTimeValue({ ...regra, ...patch }));
 
   return (
     <div className="flex flex-1 basis-40 flex-wrap items-center gap-2">
       <Select
         value={regra.resposta}
-        onValueChange={(v) => mudar({ resposta: v as RespostaDeSimNao })}
+        onValueChange={(v) => mudar({ resposta: v as YesNoAnswer })}
       >
         <SelectTrigger className="w-28" aria-label={t("Reply")}>
           <SelectValue />
@@ -79,7 +79,7 @@ export function ValorDaCondicaoDoContato({
             type="number"
             inputMode="numeric"
             min={1}
-            max={DIAS_MAXIMOS_DA_AGENDA}
+            max={MAX_CALENDAR_DAYS}
             className="w-32"
             value={diasDigitados}
             placeholder={t("in the next (days)")}
@@ -89,7 +89,7 @@ export function ValorDaCondicaoDoContato({
               setDiasDigitados(bruto);
               const dias = Number(bruto);
               if (bruto.trim() === "") mudar({ dias: null });
-              else if (Number.isInteger(dias) && dias >= 1 && dias <= DIAS_MAXIMOS_DA_AGENDA) {
+              else if (Number.isInteger(dias) && dias >= 1 && dias <= MAX_CALENDAR_DAYS) {
                 mudar({ dias });
               }
             }}

@@ -2,14 +2,14 @@
 import { z } from "zod";
 import { headers } from "next/headers";
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { checkSmtpConfiguration } from "@/lib/email/smtp";
 import {
-  FORMATO_DO_ENDERECO_DE_SERVIDOR,
-  MENSAGEM_DO_ENDERECO_DE_SERVIDOR,
+  SERVER_ADDRESS_FORMAT,
+  SERVER_ADDRESS_MESSAGE,
   saveSmtpConfig,
 } from "@/lib/email/config";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 const schema = z.object({
   host: z
@@ -22,8 +22,8 @@ const schema = z.object({
     // rejected BEFORE any write: this was how `_` reached the database and came
     // back as raw Postgres text on the screen.
     .refine(
-      (value) => value === "" || FORMATO_DO_ENDERECO_DE_SERVIDOR.test(value),
-      MENSAGEM_DO_ENDERECO_DE_SERVIDOR,
+      (value) => value === "" || SERVER_ADDRESS_FORMAT.test(value),
+      SERVER_ADDRESS_MESSAGE,
     ),
   port: z.coerce.number().int().min(1).max(65535),
   security: z.enum(["starttls", "tls", "none"]),
@@ -34,7 +34,7 @@ const schema = z.object({
 });
 
 export async function updateSmtp(input: z.input<typeof schema>) {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;
   const parsed = schema.safeParse(input);
@@ -42,7 +42,7 @@ export async function updateSmtp(input: z.input<typeof schema>) {
     const field = parsed.error.issues[0]?.path[0];
     const error =
       field === "host"
-        ? MENSAGEM_DO_ENDERECO_DE_SERVIDOR
+        ? SERVER_ADDRESS_MESSAGE
         : field === "port"
           ? "Enter a port between 1 and 65535."
           : field === "from_email"
@@ -71,7 +71,7 @@ export async function updateSmtp(input: z.input<typeof schema>) {
     actorUserId: user.id,
     resourceType: "platform_smtp_settings",
     requestId: requestHeaders.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(requestHeaders) ?? undefined,
+    ip: clientIpFromHeaders(requestHeaders) ?? undefined,
     userAgent: requestHeaders.get("user-agent") ?? undefined,
     actingAsPlatformAdmin: true,
     metadata: {
@@ -83,7 +83,7 @@ export async function updateSmtp(input: z.input<typeof schema>) {
 }
 
 export async function checkSmtp() {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   return checkSmtpConfiguration();
 }

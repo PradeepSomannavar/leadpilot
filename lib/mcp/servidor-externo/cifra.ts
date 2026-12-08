@@ -4,36 +4,36 @@
  */
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 
-export type ColunasCifradas<P extends string> = {
+export type EncryptedColumns<P extends string> = {
   [K in `${P}_encrypted` | `${P}_iv` | `${P}_tag`]: string;
 };
 
 
-export function cifrar<P extends string>(prefix: P, secret: string): ColunasCifradas<P> {
+export function encrypt<P extends string>(prefix: P, secret: string): EncryptedColumns<P> {
   const c = encryptKey(secret);
   return {
     [`${prefix}_encrypted`]: bufToBytea(c.ciphertext),
     [`${prefix}_iv`]: bufToBytea(c.iv),
     [`${prefix}_tag`]: bufToBytea(c.tag),
-  } as ColunasCifradas<P>;
+  } as EncryptedColumns<P>;
 }
 
 /** O `last4` de um segredo — a única parte que a tela pode ver. */
-export function ultimos4(secret: string): string {
+export function last4(secret: string): string {
   return secret.slice(-4);
 }
 
 /** As três colunas em `NULL` — apagar, nunca gravar string vazia em `bytea`. */
-export function apagado<P extends string>(prefix: P): { [K in keyof ColunasCifradas<P>]: null } {
+export function clearedSecretColumns<P extends string>(prefix: P): { [K in keyof EncryptedColumns<P>]: null } {
   return {
     [`${prefix}_encrypted`]: null,
     [`${prefix}_iv`]: null,
     [`${prefix}_tag`]: null,
-  } as { [K in keyof ColunasCifradas<P>]: null };
+  } as { [K in keyof EncryptedColumns<P>]: null };
 }
 
 /** Colunas → plaintext, ou `null`. NUNCA lança. */
-export function abrir(prefix: string, row: Record<string, unknown> | null | undefined): string | null {
+export function decrypt(prefix: string, row: Record<string, unknown> | null | undefined): string | null {
   if (!row) return null;
   const ciphertext = row[`${prefix}_encrypted`];
   const iv = row[`${prefix}_iv`];

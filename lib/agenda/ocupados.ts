@@ -1,19 +1,19 @@
 import {
-  CONEXAO_CONTA_COMO_OCUPACAO,
-  SITUACOES_DO_AGENDAMENTO,
-  type SituacaoDaConexao,
-  type SituacaoExterna,
+  CONNECTION_COUNTS_AS_BUSY,
+  APPOINTMENT_STATES,
+  type ConnectionStatus,
+  type ExternalStatus,
 } from "./tipos";
 
-import type { Ocupado } from "./horarios-livres";
+import type { BusyTime } from "./horarios-livres";
 
-export interface LinhaDeAgendamento {
+export interface AppointmentRow {
   starts_at: string;
   ends_at: string;
   status: string;
 }
 
-export interface LinhaDeEventoExterno {
+export interface ExternalEventRow {
   starts_at: string;
   ends_at: string;
   transparency: string;
@@ -21,20 +21,20 @@ export interface LinhaDeEventoExterno {
   situacaoDaConexao: string;
 }
 
-export interface OQueOcupa {
-  ocupados: Ocupado[];
-  fontesDefasadas: SituacaoDaConexao[];
+export interface BusyTimes {
+  ocupados: BusyTime[];
+  fontesDefasadas: ConnectionStatus[];
 }
 
 const RELEASE_THE_SLOT = new Set<string>(["cancelled", "no_show"]);
 
-const OCCUPIES_IN_GOOGLE: Record<SituacaoExterna, boolean> = {
+const OCCUPIES_IN_GOOGLE: Record<ExternalStatus, boolean> = {
   confirmed: true,
   tentative: true,
   cancelled: false,
 };
 
-function validInterval(isoStart: string, isoEnd: string): Ocupado | null {
+function validInterval(isoStart: string, isoEnd: string): BusyTime | null {
   const start = new Date(isoStart);
   const end = new Date(isoEnd);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
@@ -42,12 +42,12 @@ function validInterval(isoStart: string, isoEnd: string): Ocupado | null {
   return { inicio: start, fim: end };
 }
 
-export function ocupadosDoDono(
-  appointments: LinhaDeAgendamento[],
-  external: LinhaDeEventoExterno[],
-): OQueOcupa {
-  const busy: Ocupado[] = [];
-  const stale = new Set<SituacaoDaConexao>();
+export function ownerBusyTimes(
+  appointments: AppointmentRow[],
+  external: ExternalEventRow[],
+): BusyTimes {
+  const busy: BusyTime[] = [];
+  const stale = new Set<ConnectionStatus>();
 
   for (const row of appointments) {
     if (RELEASE_THE_SLOT.has(row.status)) continue;
@@ -57,12 +57,12 @@ export function ocupadosDoDono(
 
   for (const row of external) {
     if (row.transparency === "transparent") continue;
-    if (OCCUPIES_IN_GOOGLE[row.status as SituacaoExterna] === false) continue;
+    if (OCCUPIES_IN_GOOGLE[row.status as ExternalStatus] === false) continue;
     const interval = validInterval(row.starts_at, row.ends_at);
     if (!interval) continue;
 
-    const status = row.situacaoDaConexao as SituacaoDaConexao;
-    if (CONEXAO_CONTA_COMO_OCUPACAO[status] ?? true) busy.push(interval);
+    const status = row.situacaoDaConexao as ConnectionStatus;
+    if (CONNECTION_COUNTS_AS_BUSY[status] ?? true) busy.push(interval);
     if (status !== "healthy") {
       stale.add(status);
     }
@@ -71,20 +71,20 @@ export function ocupadosDoDono(
   return { ocupados: busy, fontesDefasadas: [...stale] };
 }
 
-export const SITUACOES_QUE_OCUPAM = SITUACOES_DO_AGENDAMENTO.filter(
+export const BUSY_STATUSES = APPOINTMENT_STATES.filter(
   (s) => !RELEASE_THE_SLOT.has(s),
 );
 
-export const SITUACOES_QUE_LIBERAM = SITUACOES_DO_AGENDAMENTO.filter((s) =>
+export const FREE_STATUSES = APPOINTMENT_STATES.filter((s) =>
   RELEASE_THE_SLOT.has(s),
 );
 
-export interface LinhaDeConexao {
+export interface ConnectionRow {
   status: string;
   last_sync_at: string | null;
 }
 
-export function agendaExternaNuncaLida(connections: LinhaDeConexao[]): boolean {
+export function hasNeverReadExternalCalendar(connections: ConnectionRow[]): boolean {
   const live = connections.filter((c) => c.status !== "disconnected");
   if (live.length === 0) return false;
   return live.every((c) => c.last_sync_at === null);

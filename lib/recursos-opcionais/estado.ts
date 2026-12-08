@@ -1,20 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { googleEstaConfigurado } from "@/lib/agenda/google/config";
-import { canalGraphParceiroLigado } from "@/lib/channels/graph-parceiro/credentials";
-import { appDaMeta } from "@/lib/channels/meta/app";
-import { emailConfigurado } from "@/lib/email/roteador";
+import { isGoogleConfigured } from "@/lib/agenda/google/config";
+import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
+import { metaApp } from "@/lib/channels/meta/app";
+import { emailConfigured } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { vapidPronto } from "@/lib/notifications/vapid";
+import { isVapidReady } from "@/lib/notifications/vapid";
 import { isConfigured as nuvemshopConfigurada } from "@/lib/nuvemshop/config";
-import { googleAdsEstaConfigurado } from "@/lib/plataformas-de-anuncio/google/config";
+import { isGoogleAdsConfigured } from "@/lib/plataformas-de-anuncio/google/config";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
-import { resolveServidorDeVideo } from "@/lib/video/jitsi";
+import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
+import { resolveVideoServer } from "@/lib/video/jitsi";
 
-import type { FontesDeEstado } from "./catalogo";
+import type { StateSources } from "./catalogo";
 
 async function detect(id: string, read: () => boolean | Promise<boolean>): Promise<[string, boolean | null]> {
   try {
@@ -28,29 +28,29 @@ async function detect(id: string, read: () => boolean | Promise<boolean>): Promi
   }
 }
 
-export async function detectarServidor(): Promise<Record<string, boolean | null>> {
+export async function detectServer(): Promise<Record<string, boolean | null>> {
   const pairs = await Promise.all([
-    detect("email", emailConfigurado),
-    detect("google_agenda", googleEstaConfigurado),
+    detect("email", emailConfigured),
+    detect("google_agenda", isGoogleConfigured),
     detect("meta", async () => {
-      const app = await appDaMeta();
+      const app = await metaApp();
       return Boolean(app.appSecret && app.verifyToken);
     }),
-    detect("graph_parceiro", () => canalGraphParceiroLigado()),
+    detect("graph_parceiro", () => graphPartnerChannelEnabled()),
     detect("voz_whatsapp", () => getWacallsClient() !== null),
-    detect("videochamada_jitsi", () => resolveServidorDeVideo(env.JITSI_SERVER_URL) !== null),
+    detect("videochamada_jitsi", () => resolveVideoServer(env.JITSI_SERVER_URL) !== null),
     detect("nuvemshop", nuvemshopConfigurada),
-    detect("google_ads", () => googleAdsEstaConfigurado()),
-    detect("web_push", vapidPronto),
+    detect("google_ads", () => isGoogleAdsConfigured()),
+    detect("web_push", isVapidReady),
     detect("transcricao", () => env.TRANSCRIPTION_BASE_URL.trim().length > 0),
   ]);
   return Object.fromEntries(pairs);
 }
 
-export async function fontesDaEmpresa(db: SupabaseClient, organizationId: string): Promise<FontesDeEstado> {
+export async function companySources(db: SupabaseClient, organizationId: string): Promise<StateSources> {
   const [modules, settings, telephony] = await Promise.all([
-    modulosLigados(db),
-    (async (): Promise<FontesDeEstado["settings"]> => {
+    enabledModules(db),
+    (async (): Promise<StateSources["settings"]> => {
       try {
         const { data, error } = await db
           .from("organizations")
@@ -64,7 +64,7 @@ export async function fontesDaEmpresa(db: SupabaseClient, organizationId: string
         return null;
       }
     })(),
-    telefoniaEmUso(db, organizationId),
+    isTelephonyInUse(db, organizationId),
   ]);
   return { modulos: modules, settings, telefonia: telephony, servidor: {} };
 }

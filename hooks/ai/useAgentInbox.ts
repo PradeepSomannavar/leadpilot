@@ -3,7 +3,7 @@ import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
-import type { DestinoDoAviso } from "@/lib/ai/inbox-destino";
+import type { NoticeDestination } from "@/lib/ai/inbox-destino";
 
 export interface AgentInboxItem {
   id: string;
@@ -15,7 +15,7 @@ export interface AgentInboxItem {
   ref_id: string | null;
   status: "open" | "ack" | "resolved";
   created_at: string;
-  destination: DestinoDoAviso;
+  destination: NoticeDestination;
   link_de_pagamento?: string | null;
 }
 
@@ -47,7 +47,7 @@ export function useUpdateInboxItem() {
   });
 }
 
-export function useDispararAcoesParadas() {
+export function useTriggerStalledActions() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (runId: string) => apiClient.post(`/api/v1/automation-rules/runs/${runId}/disparar`, {}),

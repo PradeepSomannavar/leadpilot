@@ -1,4 +1,4 @@
-import { comercialExigeHumano } from '@/lib/escalacao/assunto-comercial';
+import { commercialRequiresHuman } from '@/lib/escalacao/assunto-comercial';
 /** Preview is an execution policy of the real turn, never a simulated queue job. */
 import type pg from 'pg';
 import { hasOpenCaseForContact, openHumanCaseInputSchema } from './human-cases';
@@ -6,8 +6,8 @@ import type { ToolSet } from '../edge/llm/run-model-call';
 import type { LeadContext, LeadContextResult } from '../edge/crm/get-lead-context';
 import type { PublishedAgentConfig } from './agent-config';
 import type { LeadCheckpointRow } from './inbound-turn';
-import type { FerramentaNoTraco } from './traco-do-turno';
-import { ferramentasDeAgendaDoAgente, temFerramentaDeAgenda } from './inbound-turn';
+import type { TracedTool } from './traco-do-turno';
+import { agentCalendarTools, hasCalendarTool } from './inbound-turn';
 import {
   BEFORE_SEND_GATES,
   evaluateBeforeSend,
@@ -18,22 +18,22 @@ import {
   loadChannelProvider,
   pacingGate,
 } from '../guardrails/before-send';
-import type { ConferenciaDeFato } from '../guardrails/factual-claim';
+import type { FactCheck } from '../guardrails/factual-claim';
 import { loadChannelKnobs, loadPacingState } from '../pacing/store';
 import { PACING_DEFAULTS } from '../pacing/defaults';
 import { SPINNING_DEFAULTS } from '../spinning/defaults';
 import { loadRecentCopies, loadSpinningKnobs } from '../spinning/store';
 import { loadPromiseTable } from '../guardrails/promise/table';
-import { camadaLigada, lerCamadasDaOrg } from '../guardrails/camadas-da-org';
+import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import { loadDisclosureTemplate, countPriorAcceptedSends } from '../guardrails/disclosure/template';
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { getToolByName } from '@/lib/mcp/tools';
-import { ehLeituraRemota } from '@/lib/mcp/servidor-externo/leitura-remota';
+import { isRemoteRead } from '@/lib/mcp/servidor-externo/leitura-remota';
 import type { Logger } from '../obs/logger';
 import type { Citation } from '@/lib/ai/citations/types';
-import type { FotosPreparadas, MidiaPreparada } from './fotos-do-produto';
-import type { AnexoDeMaterial, MaterialPreparado } from './materiais-da-empresa';
-import { formatoDeImagemPorUrl } from './imagem-por-url';
+import type { PreparedPhotos, PreparedMedia } from './fotos-do-produto';
+import type { MaterialAttachment, PreparedMaterial } from './materiais-da-empresa';
+import { urlImageFormat } from './imagem-por-url';
 import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
 import { renderNotesIndexBlock } from './lead-notes';
 
@@ -56,11 +56,11 @@ export interface TurnPreview {
   result: PreviewResult;
 }
 
-export interface MaterialPreparadoNoTeste {
+export interface PreviewPreparedMaterial {
   materialId: string;
 
   nome: string | null;
-  anexo: AnexoDeMaterial | null;
+  anexo: MaterialAttachment | null;
   falha?: { code: string; message: string };
 }
 
@@ -69,21 +69,21 @@ export interface PreviewResult {
   candidates: Array<{ body: string; citations: Citation[]; trace: GateTraceEntry[] }>;
   proposals: Array<{ tool: string; arguments: unknown }>;
 
-  ferramentas?: FerramentaNoTraco[];
+  ferramentas?: TracedTool[];
   impediments: Array<{ code: string; message: string }>;
 
   warnings: Array<{ code: string; message: string }>;
   restrictions: string[];
 
-  midia: MidiaPreparada[];
+  midia: PreparedMedia[];
 
-  materiais: MaterialPreparadoNoTeste[];
+  materiais: PreviewPreparedMaterial[];
 }
 
 // ponytail: teto fixo, ~16x o maior caso medido (872 caracteres); vira knob se algum dono pedir
 export const PREVIEW_NOTES_INLINE_MAX_TOKENS = 4_000;
 
-export function blocoDeNotasDaPrevia(
+export function previewNotesBlock(
   notes: NonNullable<TurnPreview['notes']>,
   indexBudget: number,
 ): { bloco: string; inline: boolean } {
@@ -93,7 +93,7 @@ export function blocoDeNotasDaPrevia(
 }
 
 
-export function lerNotaDaPrevia(
+export function readPreviewNote(
   notes: NonNullable<TurnPreview['notes']>,
   inline: boolean,
 
@@ -199,14 +199,14 @@ export async function previewGateContext(
 
 
     agenda: {
-      active: temFerramentaDeAgenda(p.agent.toolIds),
-      ferramentas: ferramentasDeAgendaDoAgente(p.agent.toolIds),
+      active: hasCalendarTool(p.agent.toolIds),
+      ferramentas: agentCalendarTools(p.agent.toolIds),
       toolCalledThisTurn: false,
     },
     internalVocabularyEnforced: true,
 
-    clinicalClaimEnforced: camadaLigada((await lerCamadasDaOrg(db, org)).afirmacao_clinica, false),
-    commercialRestrictionEnforced: await comercialExigeHumano(db, org),
+    clinicalClaimEnforced: isLayerEnabled((await readOrganizationLayers(db, org)).afirmacao_clinica, false),
+    commercialRestrictionEnforced: await commercialRequiresHuman(db, org),
   };
 }
 export const SCENARIO_READS = new Set([
@@ -242,10 +242,10 @@ function gatesOfSandbox(notices: Array<{ code: string; message: string }>): read
 }
 
 async function prepareMediaInDryRun(
-  prepare: ((codeLocal: string) => Promise<FotosPreparadas>) | undefined,
+  prepare: ((codeLocal: string) => Promise<PreparedPhotos>) | undefined,
   codeLocal2: string,
-): Promise<MidiaPreparada> {
-  const withoutProduct = (falha: { code: string; message: string }): MidiaPreparada => ({
+): Promise<PreparedMedia> {
+  const withoutProduct = (falha: { code: string; message: string }): PreparedMedia => ({
     codigo: codeLocal2,
     produtoResolvido: false,
     fotosCadastradas: 0,
@@ -261,7 +261,7 @@ async function prepareMediaInDryRun(
     });
   const preparadas = await prepare(codeLocal2);
   if (!preparadas.ok) return withoutProduct({ code: preparadas.code, message: preparadas.message });
-  const registro: MidiaPreparada = {
+  const registro: PreparedMedia = {
     codigo: codeLocal2,
     produtoResolvido: true,
     fotosCadastradas: preparadas.tinha,
@@ -289,13 +289,13 @@ export function applyPreviewPolicy(
    * #2490 — a `prepararFotosDoProduto` do caminho de produção, injetada pelo
    * turno que tem banco e Storage. Sem ela o `produto_codigo` NÃO passa:
    */
-  prepareMedia?: (codeLocal3: string) => Promise<FotosPreparadas>,
+  prepareMedia?: (codeLocal3: string) => Promise<PreparedPhotos>,
 
-  conferirAfirmacoes?: (candidata: string) => Promise<ConferenciaDeFato>,
+  conferirAfirmacoes?: (candidata: string) => Promise<FactCheck>,
 
   imageSeenInTurn?: (url: string) => boolean,
 
-  prepareMaterial?: (materialId: string) => Promise<MaterialPreparado>,
+  prepareMaterial?: (materialId: string) => Promise<PreparedMaterial>,
 ): ToolSet {
 
   let caseHumanSimulatedThisTurn = false;
@@ -316,7 +316,7 @@ export function applyPreviewPolicy(
         (catalog?.category === 'read' && (p.contactId !== null || SCENARIO_READS.has(name))) ||
 
 
-        (!catalog && ehLeituraRemota(definition))
+        (!catalog && isRemoteRead(definition))
       )
         return [name, definition];
       return [
@@ -431,7 +431,7 @@ export function applyPreviewPolicy(
                   : '';
               let imagePredicted: string | undefined;
               if (imageUrl !== '') {
-                const format = formatoDeImagemPorUrl(imageUrl);
+                const format = urlImageFormat(imageUrl);
                 if (format.ok && imageSeenInTurn && !imageSeenInTurn(imageUrl)) {
                   imagePredicted = 'refused: url_fora_dos_resultados';
                   p.result.warnings.push({

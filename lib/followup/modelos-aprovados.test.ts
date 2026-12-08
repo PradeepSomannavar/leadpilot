@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { modelosQueOFluxoEnvia, type LinhaDeModeloDoCanal } from "./modelos-aprovados";
+import { templatesSentByFlow, type ChannelTemplateRow } from "./modelos-aprovados";
 
-function row(id: string, status: string, textLocal: string): LinhaDeModeloDoCanal {
+function row(id: string, status: string, textLocal: string): ChannelTemplateRow {
   return {
     id,
     name: `modelo_${id}`,
@@ -18,7 +18,7 @@ function row(id: string, status: string, textLocal: string): LinhaDeModeloDoCana
 
 describe("templates flow steps can send independently", () => {
   it("⭐ offers approved templates only, excluding later-skipped templates", () => {
-    const list = modelosQueOFluxoEnvia([
+    const list = templatesSentByFlow([
       row("a", "APPROVED", "Sai por R$ 169,90. ¿Te lo reservamos?"),
       row("b", "PENDING", "ainda em análise"),
       row("c", "APPROVED", "Hola {{1}}, ¿seguís interesado?"),
@@ -28,12 +28,12 @@ describe("templates flow steps can send independently", () => {
   });
 
   it("returns customer-facing text for content-based selection", () => {
-    const [m] = modelosQueOFluxoEnvia([row("a", "APPROVED", "Sai por R$ 169,90.")]);
+    const [m] = templatesSentByFlow([row("a", "APPROVED", "Sai por R$ 169,90.")]);
     expect(m).toEqual({ id: "a", name: "modelo_a", language: "es", texto: "Sai por R$ 169,90.", variaveis: [] });
   });
 
   it("includes text variables and surrounding text", () => {
-    const [m] = modelosQueOFluxoEnvia([
+    const [m] = templatesSentByFlow([
       row("c", "APPROVED", "Olá {{1}}! Recebemos seu pedido de {{2}} por {{3}}."),
     ]);
     expect(m?.variaveis.map((v) => [v.chave, v.marcador, v.noCabecalho])).toEqual([
@@ -45,7 +45,7 @@ describe("templates flow steps can send independently", () => {
   });
 
   it("excludes nontext header-image variables unavailable to flows", () => {
-    const listLocal = modelosQueOFluxoEnvia([
+    const listLocal = templatesSentByFlow([
       {
         ...row("e", "APPROVED", "Mirá la foto"),
         components: [

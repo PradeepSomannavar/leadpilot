@@ -20,7 +20,7 @@ import { ApiError } from "@/lib/api/types";
 import {
   useImportFollowupFlow,
   type FollowupFlowPointerRow,
-  type PendenciaDaImportacao,
+  type PendingImportItem,
 } from "@/hooks/followup/useFollowupFlows";
 
 interface Props {
@@ -34,7 +34,7 @@ interface Props {
 const MAX_SIZE = 512 * 1024;
 
 /** Copy for each issue. The code comes from the contract (`portabilidade.ts`); the message belongs to this UI. */
-function pendingItemCopy(p: PendenciaDaImportacao, t: (text: string) => string): string {
+function pendingItemCopy(p: PendingImportItem, t: (text: string) => string): string {
   const where = p.no ? `«${p.no.label}»: ` : `${t("Trigger")}: `;
   const name = p.referencia ? ` (${p.referencia})` : "";
   switch (p.codigo) {
@@ -92,7 +92,7 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
   const [issues, setIssues] = useState<string[]>([]);
   const [result, setResult] = useState<{
     flow: FollowupFlowPointerRow;
-    pendencias: PendenciaDaImportacao[];
+    pendencias: PendingImportItem[];
   } | null>(null);
 
   const clear = () => {

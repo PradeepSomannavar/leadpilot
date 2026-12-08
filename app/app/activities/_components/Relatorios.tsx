@@ -10,7 +10,7 @@ import { TagReportClient } from "./TagReportClient";
  * Reports (`/app/activities`) in TWO tabs: Activities and By tag
  * (#1891).
  */
-export function Relatorios({ abaInicial: initialTab }: { abaInicial: string }) {
+export function Reports({ abaInicial: initialTab }: { abaInicial: string }) {
   const t = useT();
   return (
     <Tabs defaultValue={initialTab} className="flex flex-1 flex-col">

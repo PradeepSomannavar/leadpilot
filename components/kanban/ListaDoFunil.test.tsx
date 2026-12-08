@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ListaDoFunil } from "./ListaDoFunil";
+import { PipelineList } from "./ListaDoFunil";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 
 const { useLeadsPaginados: useLeadsPaginated } = vi.hoisted(() => ({ useLeadsPaginados: vi.fn() }));
 
 vi.mock("@/hooks/kanban/useLeadsPaginados", () => ({
-  LEADS_POR_PAGINA: 50,
-  useLeadsPaginados: (...args: unknown[]) => useLeadsPaginated(...args),
+  LEADS_PER_PAGE: 50,
+  usePaginatedLeads: (...args: unknown[]) => useLeadsPaginated(...args),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
@@ -31,7 +31,7 @@ const PAGE = {
 };
 
 function mount(filters: LeadFilters) {
-  return render(<ListaDoFunil pipelineId="p-1" pipeline={PIPELINE} stages={STAGES} filtros={filters} />);
+  return render(<PipelineList pipelineId="p-1" pipeline={PIPELINE} stages={STAGES} filtros={filters} />);
 }
 
 beforeEach(() => {
@@ -58,7 +58,7 @@ describe("The list and filter bar", () => {
     expect(useLeadsPaginated).toHaveBeenLastCalledWith("p-1", 2, {});
 
     rerender(
-      <ListaDoFunil pipelineId="p-1" pipeline={PIPELINE} stages={STAGES} filtros={{ owner: ANA }} />,
+      <PipelineList pipelineId="p-1" pipeline={PIPELINE} stages={STAGES} filtros={{ owner: ANA }} />,
     );
 
     expect(useLeadsPaginated).toHaveBeenLastCalledWith("p-1", 1, { owner: ANA });

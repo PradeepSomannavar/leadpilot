@@ -34,7 +34,7 @@ vi.mock("@/hooks/auth/AuthProvider", async (orig) => ({
   usePermission: () => true,
 }));
 vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
-  definirLimiteDoPesoDaMemoria: vi.fn(),
+  setMemoryWeightLimit: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({
   requireAuth: vi.fn(async () => ({

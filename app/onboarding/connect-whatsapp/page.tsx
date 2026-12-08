@@ -1,12 +1,12 @@
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
-import { fontesDoAppDaMeta } from "@/lib/channels/meta/app";
-import { metaPodeReceber } from "@/lib/channels/meta/webhook";
-import { nomeCurtoDaSessao } from "@/lib/channels/nome-da-sessao";
+import { metaAppSources } from "@/lib/channels/meta/app";
+import { metaCanReceive } from "@/lib/channels/meta/webhook";
+import { shortSessionName } from "@/lib/channels/nome-da-sessao";
 import { getWahaClient } from "@/lib/waha/client";
 import { ConnectWhatsappClient } from "./_client";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { translate } from "@/lib/i18n/dicionario";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 
 export const dynamic = "force-dynamic";
 
@@ -20,29 +20,29 @@ export default async function ConnectWhatsappPage() {
 
   // Receber pelo canal oficial exige DOIS segredos, não um — a regra e o porquê
   // moram em `lib/channels/meta/webhook.ts`, ao lado de quem os consome.
-  const oficialPodeReceber = metaPodeReceber(await fontesDoAppDaMeta());
+  const oficialPodeReceber = metaCanReceive(await metaAppSources());
   // We don't try to start the session at SSR — client kicks off the call
   // (and shows graceful banner if WAHA is not reachable).
 
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Give it a phone number", idioma)}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{translate("Give it a phone number", idioma)}</h2>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "This is the number it'll use to reach your clients. If you're connecting from your phone, keep it nearby.",
             idioma,
           )}
         </p>
       </header>
       <p className="text-sm text-muted-foreground">
-        {traduzir("New channels start in test mode. After finishing setup, open Connections to authorize your test numbers or open it to the public.", idioma)}
+        {translate("New channels start in test mode. After finishing setup, open Connections to authorize your test numbers or open it to the public.", idioma)}
       </p>
       <ConnectWhatsappClient
         wahaConfigured={wahaConfigured}
-        sessionName={nomeCurtoDaSessao(activeOrg.orgId)}
+        sessionName={shortSessionName(activeOrg.orgId)}
         oficialPodeReceber={oficialPodeReceber}
-        telefoneExemplo={perfilDoPais(activeOrg.country).telefoneExemplo}
+        telefoneExemplo={countryProfile(activeOrg.country).telefoneExemplo}
       />
     </div>
   );

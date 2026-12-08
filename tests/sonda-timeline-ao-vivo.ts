@@ -3,16 +3,16 @@ import { execFileSync } from "node:child_process";
 
 import { chromium } from "@playwright/test";
 
-import { BASE, carimbar, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, stamp, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-carimbar([
+stamp([
   "tests/sonda-timeline-ao-vivo.ts",
   "hooks/leads/useLeadTimeline.ts",
   "app/api/v1/leads/_handler.ts",
 ]);
 
-const DB = carregarEnvLocal().SUPABASE_DB_URL!;
+const DB = loadEnvLocal().SUPABASE_DB_URL!;
 
 const sql = (q: string): string =>
   execFileSync("psql", [DB, "-tA", "-c", q], { encoding: "utf8" }).trim();
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await page.goto(`${BASE}/app/inbox`, { waitUntil: "networkidle" });
 
-    const amb = carregarEnvLocal();
+    const amb = loadEnvLocal();
     const url = amb.NEXT_PUBLIC_SUPABASE_URL!;
     const anon = amb.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 

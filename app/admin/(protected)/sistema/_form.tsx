@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { updateComportamento } from "@/app/actions/settings/updateComportamento";
-import { updateModuloDaInstalacao } from "@/app/actions/settings/updateModuloDaInstalacao";
+import { updateBehavior } from "@/app/actions/settings/updateComportamento";
+import { updateInstallationModule } from "@/app/actions/settings/updateModuloDaInstalacao";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,19 +15,19 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { entryPointPath, modulePlacement } from "@/lib/navigation/onde-o-modulo-aparece";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 import type {
-  ChaveDeOrcamentoDaInstalacao,
-  ComportamentoDaInstalacao,
+  InstallationBudgetKey,
+  InstallationBehavior,
 } from "@/lib/instalacao/comportamento";
-import type { ModuloOpcional, MODULOS_OPCIONAIS_POR_FLAG } from "@/lib/instalacao/modulos";
+import type { OptionalModule, OPTIONAL_MODULES_BY_FLAG } from "@/lib/instalacao/modulos";
 
 /**
  * Only modules this screen toggles — never "honorarios" (a table module,
  * ADR-0002):
  */
-type ModuleByFlag = (typeof MODULOS_OPCIONAIS_POR_FLAG)[number];
+type ModuleByFlag = (typeof OPTIONAL_MODULES_BY_FLAG)[number];
 
 /** Marker used in subscription messages; outside JSX because it is not prose. */
 const MOMENTO = "{momento}";
@@ -36,7 +36,7 @@ const MOMENTO = "{momento}";
  * What recent WhatsApp deliveries reported about the subscription (doc 99,
  * option A), with timestamps already formatted by the server.
  */
-export interface AssinaturaNaTela {
+export interface DisplaySubscription {
   readonly assinadas: boolean | null;
   readonly ultimaAssinada: string | null;
   readonly ultimaSemAssinatura: string | null;
@@ -46,21 +46,21 @@ export interface AssinaturaNaTela {
  * Each toggle saves immediately, without a confirmation button — the same design
  * as the sign-up policy form, for the same reason:
  */
-export function FormularioDeComportamento({
+export function BehaviorForm({
   inicial: initial,
   assinatura: subscription = null,
 }: {
-  inicial: ComportamentoDaInstalacao;
-  assinatura?: AssinaturaNaTela | null;
+  inicial: InstallationBehavior;
+  assinatura?: DisplaySubscription | null;
 }) {
   const t = useT();
-  const [values, setValues] = useState<ComportamentoDaInstalacao>(initial);
+  const [values, setValues] = useState<InstallationBehavior>(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function change<K extends keyof ComportamentoDaInstalacao>(
+  function change<K extends keyof InstallationBehavior>(
     fieldKey: K,
-    value: ComportamentoDaInstalacao[K],
+    value: InstallationBehavior[K],
   ) {
     const previous = values;
     setError(null);
@@ -68,10 +68,10 @@ export function FormularioDeComportamento({
     // failure would leave the screen saying "off" while protection remained enabled — …
     setValues({ ...values, [fieldKey]: value });
     startTransition(async () => {
-      const r = await updateComportamento({ ...values, [fieldKey]: value });
+      const r = await updateBehavior({ ...values, [fieldKey]: value });
       if (!r.ok) {
         setValues(previous);
-        setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+        setError(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }
@@ -100,7 +100,7 @@ export function FormularioDeComportamento({
           </div>
           <Select
             value={values.orcamento_de_ia}
-            onValueChange={(v) => change("orcamento_de_ia", v as ChaveDeOrcamentoDaInstalacao)}
+            onValueChange={(v) => change("orcamento_de_ia", v as InstallationBudgetKey)}
             disabled={pending}
           >
             <SelectTrigger id="orcamento-de-ia" className="w-[200px]" aria-label={t("AI spend protection")}>
@@ -183,7 +183,7 @@ export function FormularioDeComportamento({
           <Select
             value={values.divulgacao_de_pagamento}
             onValueChange={(v) =>
-              change("divulgacao_de_pagamento", v as ComportamentoDaInstalacao["divulgacao_de_pagamento"])
+              change("divulgacao_de_pagamento", v as InstallationBehavior["divulgacao_de_pagamento"])
             }
             disabled={pending}
           >
@@ -236,7 +236,7 @@ export function FormularioDeComportamento({
  * to enable them (doc 24):
  */
 /** Each module as displayed here. The text says what enabling it OPENS, not just its name. */
-export const MODULOS_NA_TELA: ReadonlyArray<{
+export const DISPLAY_MODULES: ReadonlyArray<{
   modulo: ModuleByFlag;
   id: string;
   rotulo: string;
@@ -429,12 +429,12 @@ function WhereItAppears({
   painelEm?: string;
 }) {
   const t = useT();
-  const portas = ondeOModuloAparece(moduleKey);
+  const portas = modulePlacement(moduleKey);
 
   // No menu entry AND no declared text is the only state the screen cannot explain;
   if (portas.length === 0) {
     if (!foraDoMenu) return null;
-    const panel = panelAt ? caminhoDaPorta(panelAt) : null;
+    const panel = panelAt ? entryPointPath(panelAt) : null;
     return (
       <p className="text-sm text-muted-foreground wrap-anywhere">
         {foraDoMenu}
@@ -477,19 +477,19 @@ function WhereItAppears({
   );
 }
 
-export function FormularioDeModulos({
+export function ModulesForm({
   ligados: enabled,
   escondidos: hidden,
   suspensasPorCobranca: suspendedForBilling,
 }: {
-  ligados: readonly ModuloOpcional[];
+  ligados: readonly OptionalModule[];
   /** Modules not yet enableable in this version and currently off: no toggle is shown. */
-  escondidos: readonly ModuloOpcional[];
+  escondidos: readonly OptionalModule[];
   /** Billing spec §7(h): how many disabling it releases. `null` = the count failed. */
   suspensasPorCobranca: number | null;
 }) {
   const t = useT();
-  const [state, setState] = useState<ReadonlySet<ModuloOpcional>>(new Set(enabled));
+  const [state, setState] = useState<ReadonlySet<OptionalModule>>(new Set(enabled));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -504,13 +504,13 @@ export function FormularioDeModulos({
       });
     toggle(value);
     startTransition(async () => {
-      const r = await updateModuloDaInstalacao({ modulo: moduleKey, ligado: value });
+      const r = await updateInstallationModule({ modulo: moduleKey, ligado: value });
       if (!r.ok) {
         toggle(!value);
         setError(
           t(
-            ehRecusaDeEscrita(r.error)
-              ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+            isWriteRejection(r.error)
+              ? WRITE_REJECTION_MESSAGE[r.error]
               : r.error === "liberacao_falhou"
                 ? "Billing stays on: we couldn't release the companies suspended for non-payment, and nothing was changed. Try turning it off again in a moment."
                 : "Couldn't save. Try again in a moment.",
@@ -531,7 +531,7 @@ export function FormularioDeModulos({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {MODULOS_NA_TELA.filter((m) => !hidden.includes(m.modulo)).map((m) => (
+        {DISPLAY_MODULES.filter((m) => !hidden.includes(m.modulo)).map((m) => (
           <div key={m.modulo} className="flex items-start justify-between gap-4 rounded-lg border p-4">
             {/* `min-w-0`: without it the text column does not shrink below the longest
                 word (an API path does not wrap) and pushes the switch

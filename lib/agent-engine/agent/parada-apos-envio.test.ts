@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import { createFakeRegistry } from "../edge/llm/providers";
 import {
-  CAMPO_ENCERRA_TURNO,
-  criarParadaAposEnvioFinal,
-  envioAnunciaAcaoSeguinte,
+  END_TURN_FIELD,
+  createStopAfterFinalSend,
+  sendAnnouncesNextAction,
 } from "./parada-apos-envio";
 
 interface Chamada {
@@ -41,7 +41,7 @@ function forValue(
   stepsLocal: ReturnType<typeof step>[],
   options: { casoAberto?: boolean; retornoAgendado?: boolean; keywords?: string[] } = {},
 ): boolean {
-  const stop = criarParadaAposEnvioFinal({
+  const stop = createStopAfterFinalSend({
     handoffKeywords: options.keywords ?? [],
     casoAbertoNesteTurno: () => options.casoAberto ?? false,
     retornoAgendadoNesteTurno: () => options.retornoAgendado ?? false,
@@ -185,22 +185,22 @@ describe("envioAnunciaAcaoSeguinte — casePromiseGate release rule", () => {
   const nothing = { humanoAcionado: false, retornoGarantido: false };
 
   it("neutral bodies announce nothing", () => {
-    expect(envioAnunciaAcaoSeguinte(NEUTRAL, [], nothing)).toBe(false);
+    expect(sendAnnouncesNextAction(NEUTRAL, [], nothing)).toBe(false);
   });
 
   it("triggering a human releases the human promise", () => {
-    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_HUMAN, [], nothing)).toBe(true);
-    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_HUMAN, [], { humanoAcionado: true, retornoGarantido: true })).toBe(false);
+    expect(sendAnnouncesNextAction(PROMISE_OF_HUMAN, [], nothing)).toBe(true);
+    expect(sendAnnouncesNextAction(PROMISE_OF_HUMAN, [], { humanoAcionado: true, retornoGarantido: true })).toBe(false);
   });
 
   it("guaranteed return releases only the return promise", () => {
-    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_RETURN, [], { humanoAcionado: false, retornoGarantido: true })).toBe(false);
-    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_HUMAN, [], { humanoAcionado: false, retornoGarantido: true })).toBe(true);
+    expect(sendAnnouncesNextAction(PROMISE_OF_RETURN, [], { humanoAcionado: false, retornoGarantido: true })).toBe(false);
+    expect(sendAnnouncesNextAction(PROMISE_OF_HUMAN, [], { humanoAcionado: false, retornoGarantido: true })).toBe(true);
   });
 
   it("calendar promises are never released; the announced action belongs to the loop", () => {
     const calendar = "Vou verificar os horários de quinta e já te aviso.";
-    expect(envioAnunciaAcaoSeguinte(calendar, [], { humanoAcionado: true, retornoGarantido: true })).toBe(true);
+    expect(sendAnnouncesNextAction(calendar, [], { humanoAcionado: true, retornoGarantido: true })).toBe(true);
   });
 });
 
@@ -240,7 +240,7 @@ describe("AI SDK contract — stopWhen receives steps with input and output", ()
 
     const tools: ToolSet = {
       send_message: tool({
-        inputSchema: z.object({ body: z.string() }).extend(CAMPO_ENCERRA_TURNO),
+        inputSchema: z.object({ body: z.string() }).extend(END_TURN_FIELD),
         execute: async () => SENT,
       }),
     };
@@ -254,7 +254,7 @@ describe("AI SDK contract — stopWhen receives steps with input and output", ()
   }
 
   it("with predicate, the loop stops after the final send: 1 model call", async () => {
-    const stopLocal = criarParadaAposEnvioFinal({
+    const stopLocal = createStopAfterFinalSend({
       handoffKeywords: [],
       casoAbertoNesteTurno: () => false,
       retornoAgendadoNesteTurno: () => false,

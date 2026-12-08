@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { precoNumero } from "./preco";
+import { numericPrice } from "./preco";
 
 const COL = "mpreco.meta_value";
 const CLEAN = `REGEXP_REPLACE(${COL}, '[^0-9.,]', '')`;
 
 describe("precoNumero", () => {
-  const sql = precoNumero(COL);
+  const sql = numericPrice(COL);
 
   it("strips everything except digits, dots and commas before price conversion", () => {
     expect(sql).toContain(CLEAN);

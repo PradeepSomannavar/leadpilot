@@ -5,18 +5,18 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateMarcaDaOrganizacao", () => ({
-  updateMarcaDaOrganizacao: vi.fn(),
+  updateOrganizationBranding: vi.fn(),
 }));
 
-import { FormularioDaMarcaDaOrganizacao } from "@/app/app/settings/marca/_form";
-import { urlPublicaDoLogo } from "@/lib/branding/logo";
+import { OrganizationBrandingForm } from "@/app/app/settings/marca/_form";
+import { publicLogoUrl } from "@/lib/branding/logo";
 
 const BASE = "https://proj.supabase.co";
 const LIGHT = "11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png";
 const DARK = "11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333.png";
 
-const urlLight = urlPublicaDoLogo(LIGHT, BASE);
-const urlDark = urlPublicaDoLogo(DARK, BASE);
+const urlLight = publicLogoUrl(LIGHT, BASE);
+const urlDark = publicLogoUrl(DARK, BASE);
 
 function image(theme: "claro" | "escuro"): HTMLImageElement | null {
   return document.querySelector<HTMLImageElement>(`[data-previa-do-logo='${theme}'] img`);
@@ -24,7 +24,7 @@ function image(theme: "claro" | "escuro"): HTMLImageElement | null {
 
 function pintar(recorded: { logo_path: string | null; logo_dark_path: string | null }) {
   return render(
-    <FormularioDaMarcaDaOrganizacao
+    <OrganizationBrandingForm
       gravada={{
         app_name: null,
         accent_hex: null,

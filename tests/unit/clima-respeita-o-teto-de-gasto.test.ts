@@ -14,14 +14,14 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/log-invocation", () => ({ logInvocation: vi.fn() }));
 vi.mock("@/lib/ai/cost", () => ({ computeCost: vi.fn(async () => 1) }));
-vi.mock("@/lib/ai/gateway-binding", () => ({ resolverModeloDoPonto: vi.fn() }));
+vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
 import { generateObject } from "ai";
 
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { logInvocation } from "@/lib/ai/log-invocation";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -172,10 +172,10 @@ async function run(o: { modo: "avisar" | "bloquear" | "off" | null; avisosNoMes:
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(resolverModeloDoPonto).mockResolvedValue({
+  vi.mocked(resolvePointModel).mockResolvedValue({
     model: "modelo-dublê",
     modelId: "anthropic/claude-haiku-4-5",
-  } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
+  } as unknown as Awaited<ReturnType<typeof resolvePointModel>>);
   vi.mocked(generateObject).mockResolvedValue({
     object: { sentiment_score: 0.1, reasoning_short: "cliente irritado com a demora" },
     usage: { inputTokens: 10, outputTokens: 5 },

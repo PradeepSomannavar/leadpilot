@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { classificarMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
+import { classifyMediaWithCaption } from "@/lib/messaging/media/midia-com-legenda";
 import { wahaSendPlanFor } from "@/lib/waha/media-send";
 
 const sendMessageHandler = vi.fn();
@@ -14,17 +14,17 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendMessageHandler(...args),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: (...args: unknown[]) => spaceSend(...args),
+  spaceOutSend: (...args: unknown[]) => spaceSend(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
 }));
 vi.mock("@/lib/agenda/efeito", () => ({
-  assertAgendaEffectSupabase: (...args: unknown[]) => assertCalendarEffectSupabase(...args),
+  assertCalendarEffectSupabase: (...args: unknown[]) => assertCalendarEffectSupabase(...args),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
-  reportarEnvio: (...args: unknown[]) => reportSend(...args),
+  reportSend: (...args: unknown[]) => reportSend(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 
@@ -109,7 +109,7 @@ describe("classifyMediaWithCaption — the new types (#2972)", () => {
       ["https://cdn.exemplo/recado.mp3", "audio/mpeg"],
       ["https://cdn.exemplo/recado.m4a", "audio/mp4"],
     ] as const) {
-      expect(classificarMidiaComLegenda(url), url).toEqual({ ok: true, type: "audio", mime });
+      expect(classifyMediaWithCaption(url), url).toEqual({ ok: true, type: "audio", mime });
     }
   });
 
@@ -119,7 +119,7 @@ describe("classifyMediaWithCaption — the new types (#2972)", () => {
       ["https://cdn.exemplo/produto.3gp", "video/3gpp"],
       ["https://cdn.exemplo/produto.mov", "video/quicktime"],
     ] as const) {
-      expect(classificarMidiaComLegenda(url), url).toEqual({ ok: true, type: "video", mime });
+      expect(classifyMediaWithCaption(url), url).toEqual({ ok: true, type: "video", mime });
     }
   });
 
@@ -131,14 +131,14 @@ describe("classifyMediaWithCaption — the new types (#2972)", () => {
       "https://cdn.exemplo/pacote.zip",
       "https://cdn.exemplo/dados.csv",
     ]) {
-      expect(classificarMidiaComLegenda(url), url).toMatchObject({ ok: true, type: "document" });
+      expect(classifyMediaWithCaption(url), url).toMatchObject({ ok: true, type: "document" });
     }
   });
 
   it("the declared MIME continues to beat the extension in new types", () => {
 
 
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/x.ogg", "video/mp4")).toEqual({
+    expect(classifyMediaWithCaption("https://cdn.exemplo/x.ogg", "video/mp4")).toEqual({
       ok: true,
       type: "video",
       mime: "video/mp4",
@@ -146,12 +146,12 @@ describe("classifyMediaWithCaption — the new types (#2972)", () => {
   });
 
   it("CONTROL: image and PDF remain identical to what #2856 published", () => {
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/a.png")).toEqual({
+    expect(classifyMediaWithCaption("https://cdn.exemplo/a.png")).toEqual({
       ok: true,
       type: "image",
       mime: "image/png",
     });
-    expect(classificarMidiaComLegenda("https://cdn.exemplo/contrato.pdf")).toEqual({
+    expect(classifyMediaWithCaption("https://cdn.exemplo/contrato.pdf")).toEqual({
       ok: true,
       type: "document",
       mime: "application/pdf",
@@ -168,7 +168,7 @@ describe("classifyMediaWithCaption — the new types (#2972)", () => {
 
       "https://cdn.exemplo/gravacao.webm",
     ]) {
-      const r = classificarMidiaComLegenda(url);
+      const r = classifyMediaWithCaption(url);
       expect(r.ok, url).toBe(false);
       if (!r.ok) expect(r.motivo).toMatch(/image/);
     }

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ResumoDaAgenda } from "@/hooks/contacts/useSyncPhoneContacts";
+import type { AddressBookSummary } from "@/hooks/contacts/useSyncPhoneContacts";
 import { SyncPhoneContactsDialog } from "./SyncPhoneContactsDialog";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -31,7 +31,7 @@ vi.mock("@/hooks/channels/useChannelSessions", async () => {
   };
 });
 
-function summary(partial: Partial<ResumoDaAgenda>): ResumoDaAgenda {
+function summary(partial: Partial<AddressBookSummary>): AddressBookSummary {
   return {
     lidos: 0,
     importados: 0,
@@ -46,7 +46,7 @@ function summary(partial: Partial<ResumoDaAgenda>): ResumoDaAgenda {
 
 const fetchMock = vi.fn();
 
-function responseOfRoute(data: ResumoDaAgenda) {
+function responseOfRoute(data: AddressBookSummary) {
   return Promise.resolve(new Response(JSON.stringify({ data }), { status: 200 }));
 }
 

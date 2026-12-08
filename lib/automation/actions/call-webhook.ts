@@ -7,11 +7,11 @@ import { createHash, createHmac } from "node:crypto";
 import { z } from "zod";
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
+import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
 const TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [1_000, 5_000];
@@ -51,7 +51,7 @@ export function uuidV5(name: string, namespace: string): string {
 }
 
 
-export type AcaoDaRegra = { type: string; config?: Record<string, unknown> };
+export type RuleAction = { type: string; config?: Record<string, unknown> };
 
 
 /** Fora da impressão da lista: trocar o segredo não muda qual entrega é qual. */
@@ -62,7 +62,7 @@ const KEYS_OF_SECRET = new Set(["secret", "secret_enc"]);
  * Impressão digital da lista de ações: tipo e config de cada uma, sem os
  * segredos, com as chaves da config em ordem.
  */
-function impressionOfActions(actions: ReadonlyArray<AcaoDaRegra>): string {
+function impressionOfActions(actions: ReadonlyArray<RuleAction>): string {
   return JSON.stringify(
     actions.map((action) => [
       action.type,
@@ -74,18 +74,18 @@ function impressionOfActions(actions: ReadonlyArray<AcaoDaRegra>): string {
 }
 
 
-export function idDaEntrega(
+export function deliveryId(
   eventId: string,
   ruleId: string,
   indexOfAction: number,
-  actionsOfRule: ReadonlyArray<AcaoDaRegra>,
+  actionsOfRule: ReadonlyArray<RuleAction>,
 ): string {
   return uuidV5(`${eventId}:${ruleId}:${indexOfAction}:${impressionOfActions(actionsOfRule)}`, NAMESPACE_DA_ENTREGA);
 }
 
 
 /** `t=<ts>,v1=<hex HMAC-SHA256(segredo, "<ts>.<entrega>.<corpo>")>`. */
-export function assinaturaComCarimbo(secretLocal: string, timestamp: number, delivery: string, bodyLocal: string): string {
+export function timestampedSignature(secretLocal: string, timestamp: number, delivery: string, bodyLocal: string): string {
   const v1 = createHmac("sha256", secretLocal).update(`${timestamp}.${delivery}.${bodyLocal}`).digest("hex");
   return `t=${timestamp},v1=${v1}`;
 }
@@ -103,7 +103,7 @@ const storedResult = z.object({
 });
 
 
-export function tentativasRegistradas(runs: ReadonlyArray<{ actions_result?: unknown }>, delivery: string): number {
+export function recordedAttempts(runs: ReadonlyArray<{ actions_result?: unknown }>, delivery: string): number {
   let largest = 0;
   for (const run of runs) {
     if (!Array.isArray(run.actions_result)) continue;
@@ -230,7 +230,7 @@ async function nameOfUser(
   ctx: ActionCtx,
   ownerId: string,
 ): Promise<{ name: string } | Record<string, never>> {
-  const name = (await nomesDosAtendentesCom(ctx.admin, ctx.organizationId, [ownerId])).get(ownerId);
+  const name = (await agentNamesWith(ctx.admin, ctx.organizationId, [ownerId])).get(ownerId);
   return typeof name === "string" && name ? { name: name } : {};
 }
 
@@ -278,7 +278,7 @@ export async function executeCallWebhook(
       assertSafeOutboundUrl(url);
 
 
-      await assertDestinoResolvidoSeguro(new URL(url).hostname);
+      await assertSafeResolvedDestination(new URL(url).hostname);
     } catch (err) {
       return { type: "call_webhook", status: "failed", error: (err as Error).message };
     }
@@ -288,7 +288,7 @@ export async function executeCallWebhook(
   const contactPublic = projectPublicFields(ctx.context.contact, CONTACT_PUBLIC_FIELDS);
   const ownerPublic = await publicAssignee(ctx, config);
   const appointmentPublic = appointmentLocation(ctx.context.appointment);
-  const entrega = idDaEntrega(ctx.event.id, ctx.ruleId, ctx.actionIndex ?? 0, ctx.ruleActions ?? []);
+  const entrega = deliveryId(ctx.event.id, ctx.ruleId, ctx.actionIndex ?? 0, ctx.ruleActions ?? []);
   const body = JSON.stringify({
     event: ctx.event.event_type,
     occurred_at: new Date().toISOString(),
@@ -337,7 +337,7 @@ export async function executeCallWebhook(
       [CABECALHOS.carimbo]: String(timestamp),
     };
     if (secret) {
-      headersOfAttempt[CABECALHOS.assinaturaComCarimbo] = assinaturaComCarimbo(secret, timestamp, entrega, body);
+      headersOfAttempt[CABECALHOS.assinaturaComCarimbo] = timestampedSignature(secret, timestamp, entrega, body);
     }
     try {
 
@@ -361,7 +361,7 @@ export async function executeCallWebhook(
       }
       lastError = res.status >= 300 && res.status < 400 ? "redirect_not_followed" : `http_${res.status}`;
     } catch (err) {
-      lastError = mensagemDeErro(err);
+      lastError = errorMessage(err);
     }
     const delay = retryDelaysMs[i];
     if (delay !== undefined) await sleep(delay);

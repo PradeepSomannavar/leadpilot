@@ -31,8 +31,8 @@ describe("deterministic on-screen style adjustment", () => {
   });
 
   it("appears before exit conferences, as at runtime", () => {
-    const adjustment = panel.indexOf("<AjustesDeEstilo />");
-    const checks = panel.indexOf("CONFERENCIAS_DE_SAIDA.map");
+    const adjustment = panel.indexOf("<StyleSettings />");
+    const checks = panel.indexOf("OUTPUT_CHECKS.map");
     expect(adjustment).toBeGreaterThan(-1);
     expect(checks).toBeGreaterThan(adjustment);
   });

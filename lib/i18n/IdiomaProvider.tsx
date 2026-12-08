@@ -1,8 +1,8 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-import { traduzir } from "./dicionario";
-import { normalizarIdioma, IDIOMA_PADRAO, type Idioma } from "./idiomas";
+import { translate } from "./dicionario";
+import { normalizeLanguage, IDIOMA_PADRAO, type Idioma } from "./idiomas";
 
 
 const Ctx = createContext<{ idioma: Idioma; aplicar: (i: Idioma) => void }>({
@@ -13,7 +13,7 @@ const Ctx = createContext<{ idioma: Idioma; aplicar: (i: Idioma) => void }>({
 
 let languageOutside: Idioma = IDIOMA_PADRAO;
 
-export function idiomaAtual(): Idioma {
+export function currentLanguage(): Idioma {
   return languageOutside;
 }
 
@@ -24,7 +24,7 @@ export function IdiomaProvider({
   locale: string | null | undefined;
   children: React.ReactNode;
 }) {
-  const ofServer = normalizarIdioma(locale);
+  const ofServer = normalizeLanguage(locale);
   const [idioma, setLanguage] = useState<Idioma>(ofServer);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export function useT(): (text: string) => string {
   const { idioma } = useContext(Ctx);
 
 
-  return useMemo(() => (textLocal: string) => traduzir(textLocal, idioma), [idioma]);
+  return useMemo(() => (textLocal: string) => translate(textLocal, idioma), [idioma]);
 }
 
 
@@ -58,6 +58,6 @@ export function useIdioma(): Idioma {
 }
 
 
-export function useAplicarIdioma(): (idioma: Idioma) => void {
+export function useApplyLanguage(): (idioma: Idioma) => void {
   return useContext(Ctx).aplicar;
 }

@@ -3,25 +3,25 @@
 import { useState, useTransition } from "react";
 
 import {
-  conectarLoginCodex,
-  desconectarLoginCodexAgora,
+  connectCodexLogin,
+  disconnectCodexLoginNow,
 } from "@/app/actions/settings/conectarLoginCodex";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import {
-  MENSAGEM_DA_RECUSA_DE_ESCRITA,
-  ehRecusaDeEscrita,
+  WRITE_REJECTION_MESSAGE,
+  isWriteRejection,
 } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /**
  * The SIWC panel: sign-in link, paste field, notice, and account status
  * for the current organization.
  */
-export function PainelDeLoginCodex({
+export function CodexLoginPanel({
   url,
   codeVerifier,
   conectado: connected,
@@ -78,17 +78,17 @@ export function PainelDeLoginCodex({
     setError(null);
     const limpo = codigo.trim();
     startTransition(async () => {
-      const r = await conectarLoginCodex({ codigo: limpo, codeVerifier });
+      const r = await connectCodexLogin({ codigo: limpo, codeVerifier });
       if (r.ok) {
         setJustConnected(true);
         setCodigo("");
         return;
       }
-      if (r.error === "mfa_required") return irAoDesafioDeMfa();
+      if (r.error === "mfa_required") return goToMfaChallenge();
       setError(
         t(
-          ehRecusaDeEscrita(r.error)
-            ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+          isWriteRejection(r.error)
+            ? WRITE_REJECTION_MESSAGE[r.error]
             : (OUR_MESSAGES[r.error] ?? "We couldn't connect. Try again in a moment."),
         ),
       );
@@ -98,12 +98,12 @@ export function PainelDeLoginCodex({
   function disconnect() {
     setError(null);
     startTransition(async () => {
-      const r = await desconectarLoginCodexAgora();
+      const r = await disconnectCodexLoginNow();
       if (r.ok) {
         setJustConnected(false);
         return;
       }
-      if (r.error === "mfa_required") return irAoDesafioDeMfa();
+      if (r.error === "mfa_required") return goToMfaChallenge();
       setError(t(OUR_MESSAGES[r.error] ?? "We couldn't disconnect. Try again in a moment."));
     });
   }

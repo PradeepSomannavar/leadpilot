@@ -1,7 +1,7 @@
 
 
-export const UNIDADES_DE_LIMIAR = ["minutes", "hours", "days"] as const;
-export type UnidadeDeLimiar = (typeof UNIDADES_DE_LIMIAR)[number];
+export const THRESHOLD_UNITS = ["minutes", "hours", "days"] as const;
+export type ThresholdUnit = (typeof THRESHOLD_UNITS)[number];
 
 
 export const MIN_THRESHOLD_MINUTES = 60;
@@ -10,19 +10,19 @@ export const MAX_THRESHOLD_MINUTES = 90 * 24 * 60;
 
 export const DEFAULT_THRESHOLD_MINUTES = 24 * 60;
 
-const MINUTES_BY: Record<UnidadeDeLimiar, number> = {
+const MINUTES_BY: Record<ThresholdUnit, number> = {
   minutes: 1,
   hours: 60,
   days: 24 * 60,
 };
 
-export function minutosDoLimiar(value: number, unit: UnidadeDeLimiar): number {
+export function thresholdMinutes(value: number, unit: ThresholdUnit): number {
   if (!Number.isFinite(value) || value <= 0) return Number.NaN;
   return Math.round(value * MINUTES_BY[unit]);
 }
 
 
-export function limiarDaTela(minutes: number): { valor: number; unidade: UnidadeDeLimiar } {
+export function screenThreshold(minutes: number): { valor: number; unidade: ThresholdUnit } {
   if (!Number.isFinite(minutes) || minutes <= 0) {
     return { valor: 1, unidade: "days" };
   }
@@ -40,7 +40,7 @@ export function limiarValido(minutes: number): boolean {
 }
 
 
-export function gapQualificaRetorno(
+export function gapQualifiesForReturn(
   previous: Date | null,
   now: Date,
   thresholdMinutes: number,
@@ -53,7 +53,7 @@ export function gapQualificaRetorno(
 }
 
 
-export function segmentoCasa(segments: string[], tags: string[]): boolean {
+export function segmentMatches(segments: string[], tags: string[]): boolean {
   if (segments.length === 0) return true;
   const set = new Set(tags);
   return segments.some((s) => set.has(s));

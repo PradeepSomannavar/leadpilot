@@ -3,18 +3,18 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { LoadedRouter, RouterMember } from "@/lib/agent-engine/agent/router-config";
 import {
-  avaliarAgentePeloPublico,
-  ErroDeLeituraDoPublico,
-  filtrarMembrosPeloPublico,
+  evaluateAgentByAudience,
+  AudienceReadError,
+  filterMembersByAudience,
 } from "@/lib/agent-engine/agent/publico-no-roteador";
-import type { FatosDoContato, PublicoDoAgente } from "@/lib/agent-engine/agent/publico-do-gatilho";
-import { registrarFalha } from "@/lib/ai/decisao/disjuntor";
+import type { ContactFacts, AgentAudience } from "@/lib/agent-engine/agent/publico-do-gatilho";
+import { recordFailure } from "@/lib/ai/decisao/disjuntor";
 import {
-  consultarJevNoRoteador,
-  MEMBROS_NO_MAXIMO,
-  perguntaDoRoteador,
-  registrarRoteadorDoJev,
-  type EscolhaDoJev,
+  consultJevInRouter,
+  MAX_MEMBERS,
+  routerQuestion,
+  recordJevRouter,
+  type JevChoice,
 } from "@/lib/ai/decisao/roteador";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
@@ -69,7 +69,7 @@ const members = (n: number): RouterMember[] =>
 
 describe("perguntaDoRoteador — a choice among router intents and none", () => {
   it("criteria match the existing AI prompt intent by intent", () => {
-    expect(perguntaDoRoteador(MEMBERS)).toEqual({
+    expect(routerQuestion(MEMBERS)).toEqual({
       tipo: "choice",
       instrucao: expect.stringContaining("Client's last message"),
       criterios: {
@@ -80,13 +80,13 @@ describe("perguntaDoRoteador — a choice among router intents and none", () => 
     });
   });
 
-  it(`from 1 to ${MEMBROS_NO_MAXIMO} members; outside that range does not ask (API would reject the whole call)`, () => {
-    expect(perguntaDoRoteador([])).toBeNull();
-    expect(perguntaDoRoteador(members(1))).not.toBeNull();
-    const full = perguntaDoRoteador(members(MEMBROS_NO_MAXIMO));
+  it(`from 1 to ${MAX_MEMBERS} members; outside that range does not ask (API would reject the whole call)`, () => {
+    expect(routerQuestion([])).toBeNull();
+    expect(routerQuestion(members(1))).not.toBeNull();
+    const full = routerQuestion(members(MAX_MEMBERS));
 
     expect(full?.tipo === "choice" && Object.keys(full.criterios)).toHaveLength(255);
-    expect(perguntaDoRoteador(members(MEMBROS_NO_MAXIMO + 1))).toBeNull();
+    expect(routerQuestion(members(MAX_MEMBERS + 1))).toBeNull();
   });
 });
 
@@ -94,7 +94,7 @@ describe("consultarJevNoRoteador", () => {
   it("Jev disabled: sends nothing and the task counts as disabled", async () => {
     const { pool } = poolWith({});
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
+    const jev = consultJevInRouter(pool, input(newOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
     expect(await jev.estado).toBe("desligada");
     expect(await jev.escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe("consultarJevNoRoteador", () => {
   it("enabled with no stored setting: the new task OBSERVES (R7), only its question and message without phone (R4/R6)", async () => {
     const { pool } = poolWith(ENABLED);
     const fetchImpl = vi.fn().mockResolvedValue(responseWith("suporte", { vendas: 0.05, suporte: 0.9, none: 0.05 }));
-    const jev = consultarJevNoRoteador(pool, input(newOrg(), "meu pedido não chegou, liga no 11 98765-4321"), {
+    const jev = consultJevInRouter(pool, input(newOrg(), "meu pedido não chegou, liga no 11 98765-4321"), {
       buscarChave: async () => "tsk_x",
       baseUrl: "https://jev.duble.test",
       fetchImpl,
@@ -127,7 +127,7 @@ describe("consultarJevNoRoteador", () => {
   });
 
   it("none becomes a null intent with its probability; an unlisted option becomes null with zero confidence", async () => {
-    const none = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg()), {
+    const none = consultJevInRouter(poolWith(ENABLED).pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(responseWith("none", { none: 0.95 })),
     });
@@ -135,7 +135,7 @@ describe("consultarJevNoRoteador", () => {
 
 
 
-    const invented = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg()), {
+    const invented = consultJevInRouter(poolWith(ENABLED).pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(responseWith("financeiro", { financeiro: 0.99 })),
     });
@@ -145,7 +145,7 @@ describe("consultarJevNoRoteador", () => {
   it("company-disabled task does not ask", async () => {
     const { pool } = poolWith({ jev: { ...ENABLED.jev, tarefas: { roteador: { estado: "desligada" } } } });
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
+    const jev = consultJevInRouter(pool, input(newOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
     expect(await jev.estado).toBe("desligada");
     expect(await jev.escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe("consultarJevNoRoteador", () => {
 
   it("a router with too many intents for one question does not ask or delay anyone", async () => {
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg(), "oi", members(MEMBROS_NO_MAXIMO + 1)), {
+    const jev = consultJevInRouter(poolWith(ENABLED).pool, input(newOrg(), "oi", members(MAX_MEMBERS + 1)), {
       buscarChave: async () => "tsk_x",
       fetchImpl,
     });
@@ -163,7 +163,7 @@ describe("consultarJevNoRoteador", () => {
 
   it("an empty message (uncaptioned media) does not read the database", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg(), "   "), { buscarChave: async () => "tsk_x" });
+    const jev = consultJevInRouter(pool, input(newOrg(), "   "), { buscarChave: async () => "tsk_x" });
     expect(await jev.estado).toBe("desligada");
     expect(await jev.escolha).toBeNull();
     expect(queries).toEqual([]);
@@ -171,7 +171,7 @@ describe("consultarJevNoRoteador", () => {
 
   it("a malformed member without examples is not rejected: uses the existing AI", async () => {
     const malformed = [{ agentId: "a", intentName: "x", intentDescription: "y" }] as unknown as RouterMember[];
-    const jev = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg(), "oi", malformed), {
+    const jev = consultJevInRouter(poolWith(ENABLED).pool, input(newOrg(), "oi", malformed), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn(),
     });
@@ -180,7 +180,7 @@ describe("consultarJevNoRoteador", () => {
 
   it("rejected key: Runs error row at the router point, with opinion-only origin", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
+    const jev = consultJevInRouter(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 401 })),
     });
@@ -194,7 +194,7 @@ describe("consultarJevNoRoteador", () => {
   });
 });
 
-const CHOICE: EscolhaDoJev = {
+const CHOICE: JevChoice = {
   estado: "observando",
   veredito: { intentName: "suporte", confidence: 0.9 },
   confianca: 0.8,
@@ -207,7 +207,7 @@ const CHOICE: EscolhaDoJev = {
 describe("what is recorded", () => {
   it("observing: the pair in jev_observacoes AND cost in llm_calls in the same statement with each agent", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
+    const jev = consultJevInRouter(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte", { suporte: 0.9 })),
     });
@@ -240,7 +240,7 @@ describe("what is recorded", () => {
 
   it("observing without the existing AI leaves its side null (unpaired); deciding uses jev origin", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
+    const jev = consultJevInRouter(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte")),
     });
@@ -254,7 +254,7 @@ describe("what is recorded", () => {
 
   it("observing without a Jev choice records nothing", async () => {
     const { pool, consultas: queries } = poolWith({});
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => "tsk_x" });
+    const jev = consultJevInRouter(pool, input(newOrg()), { buscarChave: async () => "tsk_x" });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: false });
     await jev.escolha;
     await new Promise((r) => setTimeout(r, 0));
@@ -268,7 +268,7 @@ describe("what is recorded", () => {
     process.on("unhandledRejection", listen);
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      const jev = consultarJevNoRoteador(pool, input(newOrg()), {
+      const jev = consultJevInRouter(pool, input(newOrg()), {
         buscarChave: async () => "tsk_x",
         fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte")),
       });
@@ -292,7 +292,7 @@ describe("what is recorded", () => {
 
   it("deciding with Jev down and existing AI covering: a coverage row with the reason", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
+    const jev = consultJevInRouter(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 503 })),
     });
@@ -314,7 +314,7 @@ describe("what is recorded", () => {
       }),
     } as unknown as pg.Pool;
     const org = newOrg();
-    const jev = consultarJevNoRoteador(pool, input(org), {
+    const jev = consultJevInRouter(pool, input(org), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 401 })),
     });
@@ -332,9 +332,9 @@ describe("what is recorded", () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
     const org = newOrg();
 
-    if (circuitOpen) registrarFalha({ organizationId: org, tarefa: "roteador" }, "limite_de_taxa");
+    if (circuitOpen) recordFailure({ organizationId: org, tarefa: "roteador" }, "limite_de_taxa");
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(pool, input(org), { buscarChave: async () => key, fetchImpl });
+    const jev = consultJevInRouter(pool, input(org), { buscarChave: async () => key, fetchImpl });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: true });
     await vi.waitFor(() => expect(queries.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
     const coverage = queries.find((c) => /'reserva_do_jev'/.test(c.sql))!;
@@ -346,7 +346,7 @@ describe("what is recorded", () => {
 
   it("control: without a key while observing, nothing to record; the existing AI covered nobody", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => null });
+    const jev = consultJevInRouter(pool, input(newOrg()), { buscarChave: async () => null });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: false });
     await jev.escolha;
     await new Promise((r) => setTimeout(r, 0));
@@ -355,7 +355,7 @@ describe("what is recorded", () => {
 
   it("control: while observing, a transient failure creates no row", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
+    const jev = consultJevInRouter(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 503 })),
     });
@@ -367,7 +367,7 @@ describe("what is recorded", () => {
 
   it("without observation (test screen, R5): only cost, no agreement row", async () => {
     const { pool, consultas: queries } = poolWith(ENABLED);
-    await registrarRoteadorDoJev(pool, {
+    await recordJevRouter(pool, {
       organizationId: newOrg(),
       contactId: null,
       jobId: null,
@@ -386,7 +386,7 @@ describe("what is recorded", () => {
     const pool = { query: vi.fn().mockRejectedValue(new Error("banco fora")) } as unknown as pg.Pool;
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     await expect(
-      registrarRoteadorDoJev(pool, {
+      recordJevRouter(pool, {
         organizationId: newOrg(),
         contactId: null,
         jobId: null,
@@ -406,7 +406,7 @@ describe("Jev history awaits TypeSafe (DEC-012, choice 2)", () => {
     const fetchImpl = vi.fn().mockResolvedValue(responseWith("vendas"));
 
     const previousItems = { recentMessages: [{ direction: "inbound", body: "Quero comprar" }], contextMessageCount: 4 };
-    const jev = consultarJevNoRoteador(pool, { ...input(newOrg(), "a primeira"), ...previousItems } as never, {
+    const jev = consultJevInRouter(pool, { ...input(newOrg(), "a primeira"), ...previousItems } as never, {
       buscarChave: async () => "tsk_x", fetchImpl,
     });
     await jev.escolha;
@@ -424,8 +424,8 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
   };
 
   it("without facts, the question is unchanged with no context characters", () => {
-    const withoutFacts = perguntaDoRoteador(MEMBERS);
-    const empty = perguntaDoRoteador(MEMBERS, {
+    const withoutFacts = routerQuestion(MEMBERS);
+    const empty = routerQuestion(MEMBERS, {
       funis: [],
       etiquetas: [],
       funisOmitidos: 0,
@@ -436,7 +436,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
   });
 
   it("with facts, pipeline, stage and tag enter the instruction AFTER the request", () => {
-    const p = perguntaDoRoteador(MEMBERS, FACTS);
+    const p = routerQuestion(MEMBERS, FACTS);
     expect(p?.instrucao).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
     expect(p?.instrucao).toContain('Funil "Experiência"');
     expect(p?.instrucao).toContain('"Pós-viagem"');
@@ -447,7 +447,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
       p?.instrucao?.indexOf("Fatos do CRM deste contato") ?? -1,
     );
 
-    expect(p?.criterios).toEqual(perguntaDoRoteador(MEMBERS)?.criterios);
+    expect(p?.criterios).toEqual(routerQuestion(MEMBERS)?.criterios);
   });
 
   it("context reaches Jev through the TURN read, only once per decision", async () => {
@@ -457,7 +457,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
     const fetchImpl = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) =>
       responseWith("suporte"),
     );
-    const jev = consultarJevNoRoteador(
+    const jev = consultJevInRouter(
       poolWith(ENABLED).pool,
       { ...input(newOrg(), "Bom dia! Tudo bem?"), fatosDoCrmDoTurno: facts },
       { buscarChave: async () => "tsk_x", fetchImpl },
@@ -482,7 +482,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
       const fetchImpl = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) =>
         responseWith("suporte"),
       );
-      const jev = consultarJevNoRoteador(
+      const jev = consultJevInRouter(
         poolWith(ENABLED).pool,
         { ...input(newOrg(), "oi"), fatosDoCrmDoTurno: async () => facts },
         { buscarChave: async () => "tsk_x", fetchImpl },
@@ -515,7 +515,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
 
   it("a disabled task does NOT pay for facts reading", async () => {
     const facts = vi.fn(async () => FACTS);
-    const jev = consultarJevNoRoteador(
+    const jev = consultJevInRouter(
       poolWith({}).pool,
       { ...input(newOrg(), "oi"), fatosDoCrmDoTurno: facts },
       { buscarChave: async () => "tsk_x" },
@@ -528,7 +528,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
     const facts = vi.fn(async () => {
       throw new Error("banco fora");
     });
-    const jev = consultarJevNoRoteador(
+    const jev = consultJevInRouter(
       poolWith(ENABLED).pool,
       { ...input(newOrg()), fatosDoCrmDoTurno: facts },
       { buscarChave: async () => "tsk_x", fetchImpl: async () => responseWith("vendas") },
@@ -538,7 +538,7 @@ describe("#3917 — CRM context enters the question sent to Jev", () => {
   });
 });
 
-function emptyAudience(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
+function emptyAudience(over: Partial<AgentAudience> = {}): AgentAudience {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -563,14 +563,14 @@ function testRouter(members: RouterMember[]): LoadedRouter {
   };
 }
 
-const CLIENT: FatosDoContato = { etiquetas: ["cliente ativo"], funisAbertos: [], origem: "whatsapp" };
+const CLIENT: ContactFacts = { etiquetas: ["cliente ativo"], funisAbertos: [], origem: "whatsapp" };
 
 describe("filtrarMembrosPeloPublico — a blocked member never becomes a question (#3722)", () => {
   it("without a declared audience, returns the SAME router and does NOT read contact facts", async () => {
     const router = testRouter(MEMBERS);
     const readFacts = vi.fn(async () => CLIENT);
 
-    const filter = await filtrarMembrosPeloPublico(router, readFacts);
+    const filter = await filterMembersByAudience(router, readFacts);
 
     expect(filter.router).toBe(router);
     expect(filter.avaliado).toBe(false);
@@ -584,7 +584,7 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
       { ...MEMBERS[1]!, agentName: "Suporte", publico: null },
     ]);
 
-    const filter = await filtrarMembrosPeloPublico(router, async () => CLIENT);
+    const filter = await filterMembersByAudience(router, async () => CLIENT);
 
     expect(filter.router.members.map((m) => m.agentId)).toEqual(["agente-suporte"]);
     expect(filter.elegiveis).toBe(1);
@@ -601,7 +601,7 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
     ]);
 
 
-    const question = perguntaDoRoteador(filter.router.members);
+    const question = routerQuestion(filter.router.members);
     expect(Object.keys(question?.tipo === "choice" ? question.criterios : {})).toEqual(["suporte", "none"]);
   });
 
@@ -613,8 +613,8 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
       throw new Error("banco fora");
     });
 
-    await expect(filtrarMembrosPeloPublico(router, readFacts)).rejects.toBeInstanceOf(
-      ErroDeLeituraDoPublico,
+    await expect(filterMembersByAudience(router, readFacts)).rejects.toBeInstanceOf(
+      AudienceReadError,
     );
   });
 });
@@ -622,13 +622,13 @@ describe("filtrarMembrosPeloPublico — a blocked member never becomes a questio
 describe("avaliarAgentePeloPublico — router fallback also has an audience (#3722)", () => {
   it("without a declared audience, reads no facts and generates no candidate", async () => {
     const readFacts = vi.fn(async () => CLIENT);
-    const candidateItem = await avaliarAgentePeloPublico("fb", "Fallback", null, readFacts, 2);
+    const candidateItem = await evaluateAgentByAudience("fb", "Fallback", null, readFacts, 2);
     expect(candidateItem).toBeNull();
     expect(readFacts).not.toHaveBeenCalled();
   });
 
   it("with an audience, returns the candidate and traced decision", async () => {
-    const candidateItem = await avaliarAgentePeloPublico(
+    const candidateItem = await evaluateAgentByAudience(
       "fb",
       "Fallback",
       emptyAudience({ excluirEtiquetas: ["cliente ativo"] }),

@@ -6,13 +6,13 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createFollowupFlowSchema } from "@/lib/followup/api-schemas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -58,10 +58,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
+  const cap = await tokenWriteLimit(authz, "followup_flows", requestId);
   if (cap) return cap;
 
   let raw: unknown;
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // the door doesn't exist — 404, the same response as the external database being off.
   if (
     parsed.data.surface === "atendimento" &&
-    !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))
+    !(await isModuleEnabled(createAdminClient(), "fluxos_atendimento"))
   ) {
     return fail("not_found", t("Flow not found."), 404, { requestId });
   }

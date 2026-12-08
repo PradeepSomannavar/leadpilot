@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { appDaMetaDoAmbiente } from "@/lib/channels/meta/app";
+import { environmentMetaApp } from "@/lib/channels/meta/app";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { FormularioDaMeta } from "./_form";
+import { MetaForm } from "./_form";
 
 export const metadata = { title: "Installation Meta Official API" };
 export const dynamic = "force-dynamic";
@@ -38,10 +38,10 @@ export default async function Page() {
 
   // `.env` is the rollback baseline (`lib/channels/meta/app.ts`). Reporting
   // whether it exists makes precedence visible:
-  const fromEnv = appDaMetaDoAmbiente();
+  const fromEnv = environmentMetaApp();
 
   return (
-    <FormularioDaMeta
+    <MetaForm
       temSegredoSalvo={Boolean(row?.app_secret_encrypted)}
       temTokenSalvo={Boolean(row?.verify_token_encrypted)}
       tokenGeradoEm={formatInstant(row?.verify_token_created_at ?? null, user.idioma)}

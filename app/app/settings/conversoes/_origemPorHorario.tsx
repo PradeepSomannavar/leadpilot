@@ -8,11 +8,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirOrigemPorHorario } from "@/app/actions/settings/definirOrigemPorHorario";
+import { setSourceByTime } from "@/app/actions/settings/definirOrigemPorHorario";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -22,8 +22,8 @@ const ERRO: Record<string, string> = {
   mfa_required: "Confirm your second factor to save this change.",
 };
 
-export function OrigemPorHorario({ ligada, idioma }: { ligada: boolean; idioma: Idioma }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+export function SourceByTime({ ligada, idioma }: { ligada: boolean; idioma: Idioma }) {
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligada);
   const [isPending, startTransition] = useTransition();
@@ -31,7 +31,7 @@ export function OrigemPorHorario({ ligada, idioma }: { ligada: boolean; idioma: 
   function mudar(novo: boolean) {
     setValor(novo);
     startTransition(async () => {
-      const r = await definirOrigemPorHorario(novo);
+      const r = await setSourceByTime(novo);
       if (r.ok) {
         toast.success(t("Connection saved."));
         router.refresh();

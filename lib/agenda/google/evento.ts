@@ -1,8 +1,8 @@
 
-import { instanteDaParede, primeiroInstanteDoDia } from "./tempo";
-import { descricaoDoEvento } from "@/lib/agenda/contexto-do-negocio";
+import { wallTimeInstant, firstInstantOfDay } from "./tempo";
+import { eventDescription } from "@/lib/agenda/contexto-do-negocio";
 
-export const SUFIXO_ICAL_UID = "deskcomm.app";
+export const ICAL_UID_SUFFIX = "deskcomm.app";
 
 export const PREFIXO_PROPRIEDADE = "deskcomm";
 
@@ -10,25 +10,25 @@ const PROPERTY_VERSION = "1";
 
 
 /** `calendar_appointments.status` (`01-ARQUITETURA.md` §2.2). */
-export type StatusDoAgendamento = "pending" | "confirmed" | "cancelled" | "completed" | "no_show";
+export type AppointmentStatus = "pending" | "confirmed" | "cancelled" | "completed" | "no_show";
 
 /** `calendar_appointments.location_kind` (`01-ARQUITETURA.md` §4). */
-export type TipoDeLocal = "in_person" | "phone" | "whatsapp" | "video_link" | "google_meet";
+export type LocationKind = "in_person" | "phone" | "whatsapp" | "video_link" | "google_meet";
 
-export interface ParticipanteDoAgendamento {
+export interface AppointmentAttendee {
   email: string;
   nome?: string | null;
   organizador?: boolean;
   aguardandoResposta?: boolean;
 }
 
-export function participantesDoAgendamento(input: {
+export function appointmentAttendees(input: {
   contactEmail?: string | null;
   contactName?: string | null;
   guestEmail?: string | null;
   teamGuests?: readonly { email?: string | null; nome?: string | null }[] | null;
-}): ParticipanteDoAgendamento[] {
-  const out: ParticipanteDoAgendamento[] = [];
+}): AppointmentAttendee[] {
+  const out: AppointmentAttendee[] = [];
   const seen = new Set<string>();
   const enters = (email: string | null | undefined, name?: string | null) => {
     const clean = email?.trim();
@@ -36,7 +36,7 @@ export function participantesDoAgendamento(input: {
     const key = clean.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    const p: ParticipanteDoAgendamento = { email: clean, aguardandoResposta: true };
+    const p: AppointmentAttendee = { email: clean, aguardandoResposta: true };
     if (name?.trim()) p.nome = name.trim();
     out.push(p);
   };
@@ -46,7 +46,7 @@ export function participantesDoAgendamento(input: {
   return out;
 }
 
-export interface AgendamentoParaGoogle {
+export interface AppointmentForGoogle {
   id: string;
   organization_id: string;
   title: string;
@@ -54,12 +54,12 @@ export interface AgendamentoParaGoogle {
   starts_at: string;
   ends_at: string;
   time_zone: string;
-  status: StatusDoAgendamento;
-  location_kind: TipoDeLocal;
+  status: AppointmentStatus;
+  location_kind: LocationKind;
   location_details?: string | null;
   meeting_url?: string | null;
   meet_aberto?: boolean | null;
-  participantes?: ParticipanteDoAgendamento[];
+  participantes?: AppointmentAttendee[];
   convidados_da_equipe?: readonly { email: string; nome?: string | null }[] | null;
   convidados_equipe_ids?: readonly string[] | null;
   contexto_do_negocio?: string | null;
@@ -67,13 +67,13 @@ export interface AgendamentoParaGoogle {
 }
 
 
-export interface InstanteDoGoogle {
+export interface GoogleInstant {
   dateTime?: string | null;
   date?: string | null;
   timeZone?: string | null;
 }
 
-export interface ParticipanteDoGoogle {
+export interface GoogleAttendee {
   email?: string | null;
   displayName?: string | null;
   organizer?: boolean;
@@ -81,12 +81,12 @@ export interface ParticipanteDoGoogle {
   self?: boolean;
 }
 
-export interface EventoDoGoogle {
+export interface GoogleEvent {
   conferenceData?: unknown;
   hangoutLink?: string | null;
   etag?: string | null;
-  organizer?: ParticipanteDoGoogle | null;
-  originalStartTime?: InstanteDoGoogle | null;
+  organizer?: GoogleAttendee | null;
+  originalStartTime?: GoogleInstant | null;
   id?: string | null;
   status?: string | null;
   /** `default | outOfOffice | focusTime | workingLocation | birthday | fromGmail`. */
@@ -94,20 +94,20 @@ export interface EventoDoGoogle {
   summary?: string | null;
   description?: string | null;
   location?: string | null;
-  start?: InstanteDoGoogle | null;
-  end?: InstanteDoGoogle | null;
+  start?: GoogleInstant | null;
+  end?: GoogleInstant | null;
   transparency?: string | null;
   iCalUID?: string | null;
   sequence?: number | null;
   recurrence?: string[] | null;
   recurringEventId?: string | null;
   updated?: string | null;
-  attendees?: ParticipanteDoGoogle[] | null;
+  attendees?: GoogleAttendee[] | null;
   reminders?: { useDefault?: boolean } | null;
   extendedProperties?: { private?: Record<string, string> | null } | null;
 }
 
-export interface CorpoDeEventoDoGoogle {
+export interface GoogleEventBody {
   summary: string;
   description?: string;
   location?: string;
@@ -116,12 +116,12 @@ export interface CorpoDeEventoDoGoogle {
   status: "confirmed" | "tentative" | "cancelled";
   transparency: "opaque";
   reminders: { useDefault: true };
-  attendees?: ParticipanteDoGoogle[];
+  attendees?: GoogleAttendee[];
   extendedProperties: { private: Record<string, string> };
 }
 
 
-const STATUS_TO_GOOGLE: Record<StatusDoAgendamento, "confirmed" | "tentative" | "cancelled"> = {
+const STATUS_TO_GOOGLE: Record<AppointmentStatus, "confirmed" | "tentative" | "cancelled"> = {
   pending: "tentative",
   confirmed: "confirmed",
   cancelled: "cancelled",
@@ -130,7 +130,7 @@ const STATUS_TO_GOOGLE: Record<StatusDoAgendamento, "confirmed" | "tentative" | 
 };
 
 
-function eventLocation(a: AgendamentoParaGoogle): string | undefined {
+function eventLocation(a: AppointmentForGoogle): string | undefined {
   const details = a.location_details?.trim() || "";
   switch (a.location_kind) {
     case "in_person":
@@ -154,7 +154,7 @@ function validInstant(iso: string, field: string): Date {
   return d;
 }
 
-export function propriedadesPrivadas(a: {
+export function privateProperties(a: {
   organization_id: string;
   id: string;
   convidados_equipe_ids?: readonly string[] | null;
@@ -169,7 +169,7 @@ export function propriedadesPrivadas(a: {
   };
 }
 
-export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoogle {
+export function toGoogleEvent(a: AppointmentForGoogle): GoogleEventBody {
   const title = a.title?.trim();
   if (!title) throw new Error("appointment without a title: Google saves an unnamed event and nobody understands the calendar");
 
@@ -186,7 +186,7 @@ export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoo
     if (!email) {
       throw new Error("participant without email: Google refuses the whole event, not just the guest");
     }
-    const guest: ParticipanteDoGoogle = {
+    const guest: GoogleAttendee = {
       email,
       responseStatus: p.aguardandoResposta ? "needsAction" : "accepted",
     };
@@ -195,7 +195,7 @@ export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoo
     return guest;
   });
 
-  const body: CorpoDeEventoDoGoogle = {
+  const body: GoogleEventBody = {
     summary: title,
     start: { dateTime: start.toISOString(), timeZone: timezone },
     end: { dateTime: end.toISOString(), timeZone: timezone },
@@ -203,11 +203,11 @@ export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoo
     transparency: "opaque",
     reminders: { useDefault: true },
     extendedProperties: {
-      private: propriedadesPrivadas(a),
+      private: privateProperties(a),
     },
   };
 
-  const description = descricaoDoEvento(a.description, a.contexto_do_negocio);
+  const description = eventDescription(a.description, a.contexto_do_negocio);
   if (description) body.description = description;
   const local = eventLocation(a);
   if (local) body.location = local;
@@ -217,7 +217,7 @@ export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoo
 }
 
 
-export interface EventoExternoLido {
+export interface ParsedExternalEvent {
   external_event_id: string;
   title: string | null;
   /** ISO-8601 UTC. */
@@ -232,19 +232,19 @@ export interface EventoExternoLido {
   ocupa: boolean;
 }
 
-export type MotivoDeRecusa =
+export type RejectionReason =
   | "sem_id"
   | "sem_instante"
   | "instante_invalido"
   | "fuso_invalido"
   | "recorrencia_nao_expandida";
 
-export type LeituraDeEvento =
-  | { tipo: "evento"; evento: EventoExternoLido }
+export type EventRead =
+  | { tipo: "evento"; evento: ParsedExternalEvent }
   | { tipo: "cancelado"; externalEventId: string }
-  | { tipo: "recusado"; motivo: MotivoDeRecusa; detalhe: string };
+  | { tipo: "recusado"; motivo: RejectionReason; detalhe: string };
 
-function refusal(reason: MotivoDeRecusa, detail: string): LeituraDeEvento {
+function refusal(reason: RejectionReason, detail: string): EventRead {
   return { tipo: "recusado", motivo: reason, detalhe: detail };
 }
 
@@ -266,13 +266,13 @@ function fieldInstant(
   }
 
   const timezone = eventTimezone?.trim() || calendarTimezone;
-  if (DATE_ONLY_IN_WRONG_FIELD.test(text)) return primeiroInstanteDoDia(text, timezone);
+  if (DATE_ONLY_IN_WRONG_FIELD.test(text)) return firstInstantOfDay(text, timezone);
 
   const m = DATE_AND_TIME.exec(text);
   if (!m) return null;
   const [, year, month, day, time, minute, second] = m;
   if (!year || !month || !day || !time || !minute) return null;
-  return instanteDaParede(
+  return wallTimeInstant(
     {
       ano: Number(year),
       mes: Number(month),
@@ -285,16 +285,16 @@ function fieldInstant(
   );
 }
 
-function ownerRefused(event: EventoDoGoogle): boolean {
+function ownerRefused(event: GoogleEvent): boolean {
   return (event.attendees ?? []).some(
     (p) => p?.self === true && (p.responseStatus ?? "").trim().toLowerCase() === "declined",
   );
 }
 
-export function doEventoDoGoogle(
-  event: EventoDoGoogle,
+export function fromGoogleEvent(
+  event: GoogleEvent,
   options: { fusoDoCalendario: string },
-): LeituraDeEvento {
+): EventRead {
   const id = event.id?.trim();
   if (!id) return refusal("sem_id", "event without `id`: there's no way to match it to the stored row");
 
@@ -322,10 +322,10 @@ export function doEventoDoGoogle(
     if (typeof end.date !== "string") {
       return refusal("instante_invalido", "all-day event with `start.date` and without `end.date`");
     }
-    startAt = primeiroInstanteDoDia(allDayDate, options.fusoDoCalendario);
-    endAt = primeiroInstanteDoDia(end.date, options.fusoDoCalendario);
+    startAt = firstInstantOfDay(allDayDate, options.fusoDoCalendario);
+    endAt = firstInstantOfDay(end.date, options.fusoDoCalendario);
     if (!startAt || !endAt) {
-      const badTimezone = primeiroInstanteDoDia("2000-01-01", options.fusoDoCalendario) === null;
+      const badTimezone = firstInstantOfDay("2000-01-01", options.fusoDoCalendario) === null;
       return badTimezone
         ? refusal("fuso_invalido", `unknown calendar time zone: ${JSON.stringify(options.fusoDoCalendario)}`)
         : refusal("instante_invalido", `unreadable all-day date: ${allDayDate} → ${end.date}`);
@@ -337,7 +337,7 @@ export function doEventoDoGoogle(
     startAt = fieldInstant(start.dateTime, start.timeZone, options.fusoDoCalendario);
     endAt = fieldInstant(end.dateTime, end.timeZone, options.fusoDoCalendario);
     if (!startAt || !endAt) {
-      const badTimezone = primeiroInstanteDoDia("2000-01-01", options.fusoDoCalendario) === null;
+      const badTimezone = firstInstantOfDay("2000-01-01", options.fusoDoCalendario) === null;
       return badTimezone
         ? refusal("fuso_invalido", `unknown calendar time zone: ${JSON.stringify(options.fusoDoCalendario)}`)
         : refusal("instante_invalido", `unreadable dateTime: ${start.dateTime} → ${end.dateTime}`);

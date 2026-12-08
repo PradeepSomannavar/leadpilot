@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  MARCA_LACO_CARREGADO,
-  _reiniciarProntidaoDoLaco,
-  carregarDepsDoLaco,
-  prontidaoDoLacoDeEventLog,
+  LOOP_LOADED_MARKER,
+  _resetLoopReadiness,
+  loadLoopDeps,
+  eventLogLoopReadiness,
 } from "@/lib/event-log/drain-loop";
 
 const ROOT = join(__dirname, "..", "..");
@@ -26,8 +26,8 @@ function blockDoJob(name: string): string {
 
 describe("the event_log loop readiness signal (#604)", () => {
   it("without the loaded noose, readiness betrays — and does not remain silent", async () => {
-    _reiniciarProntidaoDoLaco();
-    expect(prontidaoDoLacoDeEventLog()).toEqual({ carregado: false, motivo: expect.any(String) });
+    _resetLoopReadiness();
+    expect(eventLogLoopReadiness()).toEqual({ carregado: false, motivo: expect.any(String) });
 
     const notices: string[] = [];
     const errors: string[] = [];
@@ -35,10 +35,10 @@ describe("the event_log loop readiness signal (#604)", () => {
       info: () => {},
       warn: (m: string) => void notices.push(String(m)),
       error: (m: string) => void errors.push(String(m)),
-    } as unknown as Parameters<typeof carregarDepsDoLaco>[0];
+    } as unknown as Parameters<typeof loadLoopDeps>[0];
 
-    const deps = await carregarDepsDoLaco(log);
-    const state = prontidaoDoLacoDeEventLog();
+    const deps = await loadLoopDeps(log);
+    const state = eventLogLoopReadiness();
 
     expect(state.carregado).toBe(deps !== null);
     if (deps === null) {
@@ -53,15 +53,15 @@ describe("the event_log loop readiness signal (#604)", () => {
   }, 60_000);
 
   it("the mark that the probe looks for is the SAME one that the loop emits", () => {
-    expect(MARCA_LACO_CARREGADO).toMatch(/event-log drain: loop loaded/);
-    expect(PROBE).toContain("MARCA_LACO_CARREGADO");
-    expect(PROBE).toContain("carregarDepsDoLaco(");
+    expect(LOOP_LOADED_MARKER).toMatch(/event-log drain: loop loaded/);
+    expect(PROBE).toContain("LOOP_LOADED_MARKER");
+    expect(PROBE).toContain("loadLoopDeps(");
   });
 
   it("the worker's `/healthz` publishes the readiness in the THREE branches — 503 of the AI drain, 200 and 503 of the bank", () => {
     const HEALTHZ = readFileSync(join(ROOT, "workers", "agent-worker", "healthz.ts"), "utf8");
     const publications = [
-      ...HEALTHZ.matchAll(/event_log_drain:\s*prontidaoDoLacoDeEventLog\(\)/g),
+      ...HEALTHZ.matchAll(/event_log_drain:\s*eventLogLoopReadiness\(\)/g),
     ].map((m) => m.index ?? -1);
     expect(publications, "a prontidão tem que aparecer nos três ramos").toHaveLength(3);
     const branchIaStopped = HEALTHZ.indexOf("if (ia_drain.parado)");

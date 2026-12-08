@@ -30,7 +30,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   loadAuthUser: vi.fn(async () => ({ id: USER, email: "dono@qa.local", full_name: "Owner" })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "QA", role: "admin" })),
 }));
@@ -607,7 +607,7 @@ describe("onboarding: the agent is born in the provider that the installation ch
   });
 
   it("the capabilities recorded are those of the standard — not a parallel list", async () => {
-    const { capacidadesPadraoDoOnboarding: capabilitiesPatternOnboarding } = await import("@/lib/ai/agents/capacidades-padrao");
+    const { defaultOnboardingCapabilities: capabilitiesPatternOnboarding } = await import("@/lib/ai/agents/capacidades-padrao");
     const state = buildDatabase();
 
     await click();

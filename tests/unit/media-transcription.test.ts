@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   apiTranscriptionProvider,
-  idiomasDaTranscricao,
-  modeloDeTranscricaoEmVigor,
+  transcriptionLanguages,
+  activeTranscriptionModel,
 } from "@/lib/messaging/media/transcription";
 
 function answerOk() {
@@ -89,23 +89,23 @@ describe("transcription language", () => {
   });
 
   it("TRANSCRIPTION_LANGUAGES is read with tolerance: wrong spelling is left out without destroying anything", () => {
-    expect(idiomasDaTranscricao(" ES, pt ,x1,, gn")).toEqual(["es", "pt", "gn"]);
-    expect(idiomasDaTranscricao("")).toEqual([]);
-    expect(idiomasDaTranscricao(undefined)).toEqual([]);
+    expect(transcriptionLanguages(" ES, pt ,x1,, gn")).toEqual(["es", "pt", "gn"]);
+    expect(transcriptionLanguages("")).toEqual([]);
+    expect(transcriptionLanguages(undefined)).toEqual([]);
   });
 
   it("the model in effect is that of the environment when defined, otherwise whisper-1 — the same for worker and screen", () => {
     const withoutService = { apiKey: undefined, baseUrl: undefined };
-    expect(modeloDeTranscricaoEmVigor({ ...withoutService, model: undefined })).toBe("whisper-1");
-    expect(modeloDeTranscricaoEmVigor({ ...withoutService, model: "  " })).toBe("whisper-1");
-    expect(modeloDeTranscricaoEmVigor({ ...withoutService, model: "gpt-transcribe" })).toBe("gpt-transcribe");
+    expect(activeTranscriptionModel({ ...withoutService, model: undefined })).toBe("whisper-1");
+    expect(activeTranscriptionModel({ ...withoutService, model: "  " })).toBe("whisper-1");
+    expect(activeTranscriptionModel({ ...withoutService, model: "gpt-transcribe" })).toBe("gpt-transcribe");
   });
 
   it("model written for another service (BASE_URL without API_KEY) does not go to OpenAI: worth whisper-1", () => {
     const groq = "https://api.groq.com/openai/v1";
-    expect(modeloDeTranscricaoEmVigor({ model: "whisper-large-v3", apiKey: "", baseUrl: groq })).toBe("whisper-1");
+    expect(activeTranscriptionModel({ model: "whisper-large-v3", apiKey: "", baseUrl: groq })).toBe("whisper-1");
 
-    expect(modeloDeTranscricaoEmVigor({ model: "whisper-large-v3", apiKey: "k", baseUrl: groq })).toBe(
+    expect(activeTranscriptionModel({ model: "whisper-large-v3", apiKey: "k", baseUrl: groq })).toBe(
       "whisper-large-v3",
     );
   });

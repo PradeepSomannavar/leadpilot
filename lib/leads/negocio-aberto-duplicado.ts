@@ -2,16 +2,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export const AVISO_NEGOCIO_ABERTO_EXISTENTE = "negocio_aberto_existente";
+export const EXISTING_OPEN_DEAL_NOTICE = "negocio_aberto_existente";
 
 
-export interface NegocioAbertoExistente {
+export interface ExistingOpenDeal {
   id: string;
   title: string;
 }
 
 
-export interface NegocioLegivel {
+export interface ReadableDeal {
   id: string;
   title: string;
   pipeline_id?: string | null;
@@ -25,10 +25,10 @@ type BoardTarget = {
 };
 
 
-export function negocioAbertoNoQuadro(
-  leads: ReadonlyArray<NegocioLegivel>,
+export function openDealOnBoard(
+  leads: ReadonlyArray<ReadableDeal>,
   target: BoardTarget,
-): NegocioAbertoExistente | null {
+): ExistingOpenDeal | null {
   if (!target.contactId) return null;
   const found = leads.find(
     (l) =>
@@ -44,10 +44,10 @@ type RouteTarget = {
 };
 
 
-export async function negocioAbertoExistente(
+export async function existingOpenDeal(
   supabase: SupabaseClient,
   target: RouteTarget,
-): Promise<NegocioAbertoExistente | null> {
+): Promise<ExistingOpenDeal | null> {
   const { data, error } = await supabase
     .from("crm_leads")
     .select("id, title")

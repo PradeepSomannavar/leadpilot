@@ -44,7 +44,7 @@ vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   return { ...real, useChannelSessions: () => listing };
 });
 
-import { ConnectionsClient, frasesDoImpacto } from "@/components/connections/ConnectionsClient";
+import { ConnectionsClient, impactMessages } from "@/components/connections/ConnectionsClient";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
 
 function channel(over: Partial<ChannelSession> = {}): ChannelSession {
@@ -227,7 +227,7 @@ describe("delete dialog tells the truth before the click", () => {
 describe("frasesDoImpacto", () => {
   it("virgin channel: says there is nothing connected — this is the only case in which the line disappears", () => {
     expect(
-      frasesDoImpacto({
+      impactMessages({
         outcome: "delete",
         history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 0 },
         configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
@@ -236,7 +236,7 @@ describe("frasesDoImpacto", () => {
   });
 
   it("zero count does not become a sentence", () => {
-    const phrases = frasesDoImpacto({
+    const phrases = impactMessages({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 2, voice_calls: 0 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
@@ -245,7 +245,7 @@ describe("frasesDoImpacto", () => {
   });
 
   it("hanging voice call: the phrase appears, and its number is what the panel shows", () => {
-    const phrases = frasesDoImpacto({
+    const phrases = impactMessages({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 3 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
@@ -254,7 +254,7 @@ describe("frasesDoImpacto", () => {
   });
 
   it("just one call: the sentence is in the singular", () => {
-    const phrases = frasesDoImpacto({
+    const phrases = impactMessages({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 1 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
@@ -263,7 +263,7 @@ describe("frasesDoImpacto", () => {
   });
 
   it("just audit hanging: explains the archiving instead of promising that there is nothing", () => {
-    const phrases = frasesDoImpacto({
+    const phrases = impactMessages({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 0 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 4 },

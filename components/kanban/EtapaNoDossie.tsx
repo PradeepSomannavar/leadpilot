@@ -4,7 +4,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Stage } from "@/lib/kanban/types";
 
-export function EtapaNoDossie({
+export function DossierStage({
   etapaAtual: stageCurrent,
   etapas: stages,
   podeMover: canMove,

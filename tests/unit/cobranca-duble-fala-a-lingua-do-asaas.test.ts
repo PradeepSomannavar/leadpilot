@@ -5,10 +5,10 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as ConfigDaInstalacao from "@/lib/instalacao/config";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
-import { subirProvedorDeCobranca, type ProvedorDeCobrancaFalso } from "../e2e/fixtures/provedor-de-cobranca";
-import { gerarCpf, hojeEmSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
+import { startBillingProvider, type FakeBillingProvider } from "../e2e/fixtures/provedor-de-cobranca";
+import { generateCpf, todayInSaoPaulo } from "../e2e/fixtures/provedor-de-cobranca-asaas";
 
 const state = vi.hoisted(() => ({
   base: "",
@@ -18,12 +18,12 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/instalacao/config", async (importOriginal) => ({
   ...(await importOriginal<typeof ConfigDaInstalacao>()),
-  valorDaInstalacao: async (key: string) =>
+  installationValue: async (key: string) =>
     key === "ASAAS_API_KEY" ? { valor: state.chave, fonte: "banco" as const } : { valor: null, fonte: "ausente" as const },
 }));
 vi.mock("@/lib/cobranca/provedores/base-de-teste", () => ({
-  baseDeTesteDaCobranca: () => state.base,
-  resolverBaseDeTeste: () => state.base,
+  billingTestBase: () => state.base,
+  resolveTestBase: () => state.base,
 }));
 
 const EVENTS_OF_SPEC = [
@@ -37,10 +37,10 @@ const endDoDayInArePaulo = (day: string) => new Date(`${day}T23:59:59-03:00`).to
 const received: Array<{ corpo: string; token: string }> = [];
 let receptor: Server;
 let urlDoReceptor = "";
-let double: ProvedorDeCobrancaFalso;
+let double: FakeBillingProvider;
 
 beforeAll(async () => {
-  double = await subirProvedorDeCobranca({ porta: 0 });
+  double = await startBillingProvider({ porta: 0 });
   state.base = double.base;
   receptor = createServer((req, response) => {
     const parts: Buffer[] = [];
@@ -64,7 +64,7 @@ const PROFESSIONAL = { id: "77777777-7777-4777-8777-777777777777", nome: "Profes
 const RETURNS = "http://localhost:3001/app/settings/billing?voltou=1";
 
 async function asaas() {
-  const { adaptador } = await import("@/lib/cobranca/provedores");
+  const { adapter: adaptador } = await import("@/lib/cobranca/provedores");
   return adaptador("asaas");
 }
 const puts = () => double.asaas.chamadas.filter((c) => c.metodo === "PUT");
@@ -82,9 +82,9 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
     expect([...double.asaas.eventosDoWebhook()].sort()).toEqual([...EVENTS_OF_SPEC].sort());
 
 
-    const cpf = gerarCpf();
+    const cpf = generateCpf();
     const wrong = cpf.slice(0, 10) + String((Number(cpf.slice(10)) + 1) % 10);
-    await expect(a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: wrong })).rejects.toBeInstanceOf(ErroDoProvedor);
+    await expect(a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: wrong })).rejects.toBeInstanceOf(ProviderError);
     expect(double.asaas.clienteDaOrg(ORG)).toBeNull();
     const customer = await a.garantirCliente({ id: ORG, nome: "Loja Contrato", email: "admin@contrato.test", documento: cpf });
     expect(double.asaas.clienteDaOrg(ORG)).toBe(customer);
@@ -97,7 +97,7 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
 
     const start = await a.iniciarAssinatura({ clienteRef: customer, orgId: ORG, plano: ESSENTIAL, trialAte: null, urlDeVolta: RETURNS, chaveIdempotencia: "contrato-1" });
     const [first] = double.asaas.cobrancasDe(customer);
-    expect(first).toMatchObject({ status: "PENDING", dueDate: hojeEmSaoPaulo(), value: 49.9 });
+    expect(first).toMatchObject({ status: "PENDING", dueDate: todayInSaoPaulo(), value: 49.9 });
     expect(start.url).toBe(`${double.base}/i/${first?.id}`);
     expect(first?.callback).toEqual({ successUrl: RETURNS, autoRedirect: true });
     const callbackBefore = { ...first?.callback };
@@ -173,7 +173,7 @@ describe("stuntman's Asaas dialect × Asaas adapter", () => {
   it("account without a registered domain refuses the callback: the charge goes out anyway, without automatic return and without double subscription", async () => {
     const a = await asaas();
     const org = "88888888-8888-4888-8888-888888888888";
-    const customer = await a.garantirCliente({ id: org, nome: "Loja Sem Dominio", email: "admin@semdominio.test", documento: gerarCpf() });
+    const customer = await a.garantirCliente({ id: org, nome: "Loja Sem Dominio", email: "admin@semdominio.test", documento: generateCpf() });
     double.asaas.contaSemDominio(true);
     try {
       const start = await a.iniciarAssinatura({ clienteRef: customer, orgId: org, plano: ESSENTIAL, trialAte: null, urlDeVolta: RETURNS, chaveIdempotencia: "sem-dominio-1" });

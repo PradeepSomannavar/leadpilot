@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { variaveisDoModeloSchema } from '@/lib/channels/meta/variaveis-do-fluxo';
+import { templateVariablesSchema } from '@/lib/channels/meta/variaveis-do-fluxo';
 
-import { PRIORIDADES_DA_TAREFA } from '@/lib/tarefas/tipos';
+import { TASK_PRIORITIES } from '@/lib/tarefas/tipos';
 import { ehOpDeData, OPS_DE_DATA } from './condicao-por-data';
 
 /**
@@ -72,7 +72,7 @@ export const edgeBranchIdSchema = z
   });
 
 
-export const horarioDaEsperaSchema = z.strictObject({
+export const waitScheduleSchema = z.strictObject({
   start: z.string().max(5),
   end: z.string().max(5),
   weekdays: z.array(z.number().int().min(0).max(6)).max(7),
@@ -87,7 +87,7 @@ export const waitConfigSchema = z
 
       immune_to_reply: z.boolean().optional(),
 
-      ate_o_horario: horarioDaEsperaSchema.optional(),
+      ate_o_horario: waitScheduleSchema.optional(),
     }),
     z.strictObject({
       mode: z.literal('smart'),
@@ -192,7 +192,7 @@ export const aiClassifyConfigSchema = z
   );
 
 
-export const MAX_VARIACOES_DO_PASSO = 5;
+export const MAX_STEP_VARIATIONS = 5;
 
 /** Action node configuration schema. - text: */
 export const actionConfigSchema = z.discriminatedUnion('mode', [
@@ -200,7 +200,7 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
     mode: z.literal('text'),
     body: z.string().min(1).max(4000),
 
-    variacoes: z.array(z.string().trim().min(1).max(4000)).max(MAX_VARIACOES_DO_PASSO).optional(),
+    variacoes: z.array(z.string().trim().min(1).max(4000)).max(MAX_STEP_VARIATIONS).optional(),
 
     media_url: z.string().url().max(2000).optional(),
   }),
@@ -213,7 +213,7 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
     mode: z.literal('template'),
     template_id: z.string().uuid(),
 
-    template_values: variaveisDoModeloSchema.optional(),
+    template_values: templateVariablesSchema.optional(),
   }),
 ]);
 
@@ -227,7 +227,7 @@ export const internalTaskConfigSchema = z.strictObject({
     z.literal('dono_do_lead'),
     z.strictObject({ usuario_id: z.string().uuid() }),
   ]),
-  prioridade: z.enum(PRIORIDADES_DA_TAREFA),
+  prioridade: z.enum(TASK_PRIORITIES),
 });
 
 
@@ -343,7 +343,7 @@ export const collectConfigSchema = z
   });
 
 
-export type DestinoDaResposta = NonNullable<z.infer<typeof collectConfigSchema>['destino']>;
+export type ResponseDestination = NonNullable<z.infer<typeof collectConfigSchema>['destino']>;
 
 
 export const skillConfigSchema = z.strictObject({

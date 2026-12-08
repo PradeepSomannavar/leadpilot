@@ -1,17 +1,17 @@
 
-export function semSegredos(message: string | undefined | null): string | null {
+export function withoutSecrets(message: string | undefined | null): string | null {
   if (!message) return null;
   return message.replace(/https?:\/\/\S+/g, "[link]").slice(0, 300);
 }
 
-export interface MotivoDoMeet {
+export interface MeetReason {
   readonly codigo: string;
   readonly status: number;
   readonly texto: string;
   readonly naoRepetir: boolean;
 }
 
-const BY_NAME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
+const BY_NAME: Readonly<Record<string, Omit<MeetReason, "naoRepetir">>> = {
   meet_conversation_stale: {
     codigo: "meet_conversation_stale",
     status: 409,
@@ -57,14 +57,14 @@ const BY_NAME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
   },
 };
 
-const UNKNOWN: MotivoDoMeet = {
+const UNKNOWN: MeetReason = {
   codigo: "internal_error",
   status: 500,
   texto: "Couldn't log the action. The reason was recorded on the server with the identifier below.",
   naoRepetir: false,
 };
 
-export function motivoDoMeet(error: unknown): MotivoDoMeet {
+export function meetReason(error: unknown): MeetReason {
   const e = (error ?? {}) as { message?: unknown; code?: unknown; details?: unknown };
   const text = [e.message, e.details].filter((v) => typeof v === "string").join(" ");
 

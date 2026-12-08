@@ -22,14 +22,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { ProvedorDaBase } from "@/lib/ai/embeddings/chave";
-import type { EstadoDaChave } from "@/lib/ai/embeddings/estado";
+import type { KnowledgeBaseProvider } from "@/lib/ai/embeddings/chave";
+import type { KeyState } from "@/lib/ai/embeddings/estado";
 
-export type { EstadoDaChave };
+export type { KeyState };
 
 type ProviderOfKey = "openai" | "openrouter" | "google";
 
-const NAME_OF_PROVIDER: Record<ProvedorDaBase, string> = { openai: "OpenAI", google: "Google" };
+const NAME_OF_PROVIDER: Record<KnowledgeBaseProvider, string> = { openai: "OpenAI", google: "Google" };
 
 const WHERE_GET: Record<ProviderOfKey, { url: string; texto: string; placeholder: string }> = {
   openai: {
@@ -46,11 +46,11 @@ const WHERE_GET: Record<ProviderOfKey, { url: string; texto: string; placeholder
 };
 
 interface Props {
-  estado: EstadoDaChave;
+  estado: KeyState;
   onChaveCadastrada: () => void;
 }
 
-export function ChaveDeConhecimento({ estado: state, onChaveCadastrada: onKeyRegistered }: Props) {
+export function KnowledgeKey({ estado: state, onChaveCadastrada: onKeyRegistered }: Props) {
   const t = useT();
   const [opening, setOpening] = useState(false);
   const withoutKey = state.familia_sem_chave;
@@ -298,8 +298,8 @@ function ChangeOfProvider({
   destino: destination,
   onTrocado: onSwitched,
 }: {
-  atual: ProvedorDaBase;
-  destino: ProvedorDaBase | null;
+  atual: KnowledgeBaseProvider;
+  destino: KnowledgeBaseProvider | null;
   onTrocado: () => void;
 }) {
   const t = useT();

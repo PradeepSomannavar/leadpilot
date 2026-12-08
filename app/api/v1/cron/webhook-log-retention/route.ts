@@ -5,16 +5,16 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  ErroAoApagarLinhasVelhas,
-  LOTE_PADRAO,
-  type ResultadoDaPoda,
-  podarArquivoDeWebhooks,
+  OldRowDeletionError,
+  DEFAULT_BATCH,
+  type PruneResult,
+  pruneWebhookArchive,
 } from "@/lib/channels/retencao-do-arquivo";
-import { podarHistoricoDeCaptacao } from "@/lib/webhooks/retencao-da-captacao";
+import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ const MAX_BATCH = 5_000;
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -31,15 +31,15 @@ export async function GET(req: NextRequest): Promise<Response> {
   const url = new URL(req.url);
   const requested = Number.parseInt(url.searchParams.get("lote") ?? "", 10);
   const batch =
-    Number.isFinite(requested) && requested > 0 ? Math.min(requested, MAX_BATCH) : LOTE_PADRAO;
+    Number.isFinite(requested) && requested > 0 ? Math.min(requested, MAX_BATCH) : DEFAULT_BATCH;
 
   const admin = createAdminClient();
 
   // The FORENSIC FILE first, and it has its OWN handling (issue #1769).
-  let fileResult: ResultadoDaPoda;
+  let fileResult: PruneResult;
   let fileFailure: string | null = null;
   try {
-    fileResult = await podarArquivoDeWebhooks(admin, {
+    fileResult = await pruneWebhookArchive(admin, {
       diasComCorpo: env.WEBHOOK_LOG_BODY_RETENTION_DAYS,
       diasParaApagar: env.WEBHOOK_LOG_ROW_RETENTION_DAYS,
       lote: batch,
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const detail = err instanceof Error ? err.message : String(err);
     // What step 1 (the emptying) managed before the refused DELETE.
     fileResult =
-      err instanceof ErroAoApagarLinhasVelhas
+      err instanceof OldRowDeletionError
         ? err.parcial
         : { esvaziadas: 0, apagadas: 0, temMais: false };
     fileFailure = detail;
@@ -61,9 +61,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The CAPTURE HISTORY (`webhook_lead_captures`) runs on the SAME tick, and
   // not in a new cron:
-  let capture: Awaited<ReturnType<typeof podarHistoricoDeCaptacao>>;
+  let capture: Awaited<ReturnType<typeof pruneLeadCaptureHistory>>;
   try {
-    capture = await podarHistoricoDeCaptacao(admin, {
+    capture = await pruneLeadCaptureHistory(admin, {
       // The RAW STRING, and not an already-coerced number: whoever interprets it is
       // `lib/retencao/politica.ts`, which knows how to resolve garbage to the safe side AND …
       diasBrutos: env.LEAD_CAPTURE_RETENTION_DAYS,

@@ -3,17 +3,17 @@ import * as fs from "node:fs";
 import { expect, test } from "./helpers/test";
 
 import {
-  credsDoJev,
-  drenar,
-  escoarAFila,
-  esperarEstado,
-  esperarMedicaoEmExecucoes,
-  ligarOJev,
-  limparOJev,
-  mandarMensagemDoCliente,
-  mensagensMedidas,
+  jevCredentials,
+  drain,
+  drainQueue,
+  waitForState,
+  waitForRunMeasurement,
+  enableJev,
+  resetJev,
+  sendCustomerMessage,
+  measuredMessages,
 } from "./helpers/jev";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 const KEY = process.env.JEV_API_KEY ?? "";
 
@@ -53,34 +53,34 @@ test.describe("Jev — against the real API", () => {
   });
 
   test.afterAll(async () => {
-    if (orgId) await limparOJev(orgId);
+    if (orgId) await resetJev(orgId);
   });
 
   test("the real key passes the test, and the first message is measured by TypeSafe AI", async ({ page }) => {
-    await loginComoAdmin(page, lerCreds());
-    orgId = credsDoJev().orgId;
-    await limparOJev(orgId);
+    await loginAsAdmin(page, readCredentials());
+    orgId = jevCredentials().orgId;
+    await resetJev(orgId);
 
     const created = await page.request.post("/api/v1/ai/credentials", {
       data: { provider: "typesafe", label: "Jev E2E (chave real)", api_key: KEY },
     });
     expect(created.ok(), `cadastrar a chave respondeu ${created.status()}`).toBe(true);
-    await esperarEstado(page, ["pronto"], 45_000);
+    await waitForState(page, ["pronto"], 45_000);
 
-    await escoarAFila(page);
-    await ligarOJev(page);
-    const before = await mensagensMedidas(page);
+    await drainQueue(page);
+    await enableJev(page);
+    const before = await measuredMessages(page);
 
-    await mandarMensagemDoCliente(
+    await sendCustomerMessage(
       page,
       "Obrigado pela ajuda de ontem, o pedido chegou certinho.",
       String(Date.now()).slice(-6),
     );
     await expect(async () => {
-      await drenar(page);
-      expect(await mensagensMedidas(page)).toBeGreaterThanOrEqual(before + 1);
+      await drain(page);
+      expect(await measuredMessages(page)).toBeGreaterThanOrEqual(before + 1);
     }).toPass({ timeout: 120_000, intervals: [3_000, 5_000] });
 
-    await esperarMedicaoEmExecucoes(page, /typesafe\/jev-\d/);
+    await waitForRunMeasurement(page, /typesafe\/jev-\d/);
   });
 });

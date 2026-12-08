@@ -2,8 +2,8 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
-import { agendarRecargaDasConversas } from "@/hooks/inbox/recargaDasConversas";
+import { useSafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
+import { scheduleConversationReload } from "@/hooks/inbox/recargaDasConversas";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Message } from "@/lib/types/messaging";
@@ -44,7 +44,7 @@ export function useMessagesRealtime(conversationId: string | null) {
 
   const onChange = useCallback(() => {
     if (conversationId) qc.invalidateQueries({ queryKey: ["messages", conversationId] });
-    agendarRecargaDasConversas(qc);
+    scheduleConversationReload(qc);
   }, [qc, conversationId]);
 
   const { status: realtimeStatus, ultimaEntrega: lastDelivery } = useRealtimeChannel({
@@ -61,7 +61,7 @@ export function useMessagesRealtime(conversationId: string | null) {
     enabled: !!conversationId,
   });
 
-  const security = useRefetchDeSeguranca<{ pages: MessagesResponse[] }>({
+  const security = useSafetyRefetch<{ pages: MessagesResponse[] }>({
     queryKey,
     assinatura: (d) => {
       const msgs = d?.pages.flatMap((p) => p.data) ?? [];

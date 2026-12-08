@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { CandidatoNaPlanilha } from "./importacao-previa";
+import type { SpreadsheetCandidate } from "./importacao-previa";
 import type { Prospect } from "./schema";
-import { importarPlanilha } from "./store";
+import { importSpreadsheet } from "./store";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const REQUEST_ID = "22222222-2222-4222-8222-222222222222";
@@ -32,7 +32,7 @@ const SPREADSHEET = {
     { linha: 2, prospect: prospect(PHONE_ENTERS) },
     { linha: 3, prospect: prospect(PHONE_CONTACT) },
     { linha: 4, prospect: prospect(PHONE_SUPPRESSED) },
-  ] as CandidatoNaPlanilha[],
+  ] as SpreadsheetCandidate[],
   erros: [],
 };
 
@@ -73,7 +73,7 @@ const FIELDS = {
 describe("Import spreadsheet — draft campaign", () => {
   it("Starts succeeded with importacao source and no search execution", async () => {
     const { pool, sqls } = double();
-    await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
+    await importSpreadsheet(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
 
     const insert = sqls.find((q) => q.sql.includes("insert into prospecting_campaigns"));
     expect(insert).toBeDefined();
@@ -92,7 +92,7 @@ describe("Import spreadsheet — draft campaign", () => {
 
   it("Saves only eligible rows; CRM contacts and LGPD suppressions are not candidates", async () => {
     const { pool, sqls } = double();
-    await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
+    await importSpreadsheet(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
 
     const inserts = sqls.filter((q) => q.sql.includes("insert into prospecting_candidates"));
     expect(inserts).toHaveLength(1);
@@ -102,7 +102,7 @@ describe("Import spreadsheet — draft campaign", () => {
 
   it("Rejections return reasons and consistent counts", async () => {
     const { pool } = double();
-    const r = await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
+    const r = await importSpreadsheet(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
     expect(r.inseridos).toBe(1);
     expect(r.total_linhas).toBe(3);
     expect(r.ja_na_base).toBe(2);
@@ -113,7 +113,7 @@ describe("Import spreadsheet — draft campaign", () => {
 
   it("Campaign skipped_count includes every excluded row", async () => {
     const { pool, sqls } = double();
-    await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
+    await importSpreadsheet(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
     const update = sqls.find((q) => q.sql.includes("update prospecting_campaigns"));
     expect(update!.params).toEqual([ORG, CAMPAIGN, 1, 2]);
   });
@@ -122,7 +122,7 @@ describe("Import spreadsheet — draft campaign", () => {
     const { pool, sqls } = double({
       campanhaExistente: { id: CAMPAIGN, result_count: 1, skipped_count: 2 },
     });
-    const r = await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
+    const r = await importSpreadsheet(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
     expect(r.repetida).toBe(true);
     expect(r.campaign.id).toBe(CAMPAIGN);
     expect(sqls.some((q) => q.sql.includes("insert into prospecting_candidates"))).toBe(false);

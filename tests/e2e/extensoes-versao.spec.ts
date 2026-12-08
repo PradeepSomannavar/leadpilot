@@ -1,12 +1,12 @@
 import { mkdir } from "node:fs/promises";
 
-import { esperarARevelacaoNasCargas, expect as expectBase, test, type BrowserContext, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, expect as expectBase, test, type BrowserContext, type Page } from "./helpers/test";
 
 import {
-  criarAtoresDasExtensoes,
-  criarCatalogoDeVersoes,
-  type AtoresDasExtensoes,
-  type CatalogoDeVersoes,
+  createExtensionActors,
+  createVersionCatalog,
+  type ExtensionActors,
+  type VersionCatalog,
 } from "./fixtures/catalogo-extensoes";
 
 const expect = expectBase.configure({ timeout: 20_000 });
@@ -16,8 +16,8 @@ const EVIDENCE = "evidence/extensoes/versao";
 test.use({ trace: "on" });
 test.describe.configure({ timeout: 480_000 });
 
-let atores: AtoresDasExtensoes | undefined;
-let catalog: CatalogoDeVersoes | undefined;
+let atores: ExtensionActors | undefined;
+let catalog: VersionCatalog | undefined;
 const contextsExtras: BrowserContext[] = [];
 
 async function recordNotices(page: Page): Promise<void> {
@@ -124,8 +124,8 @@ function buttonOfCatalog(page: Page, version: string) {
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   await mkdir(EVIDENCE, { recursive: true });
-  atores = await criarAtoresDasExtensoes();
-  catalog = await criarCatalogoDeVersoes(atores.db, EVIDENCE);
+  atores = await createExtensionActors();
+  catalog = await createVersionCatalog(atores.db, EVIDENCE);
 });
 
 test.afterAll(async () => {
@@ -222,7 +222,7 @@ test("updates, undoes with the catalog offline, removes and reinstalls without d
 
   await test.step("undo with the catalog turned off; an old tab receives the warning and does not change again", async () => {
     const context = await browser.newContext();
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     contextsExtras.push(context);
     const old = await context.newPage();
     await recordNotices(old);

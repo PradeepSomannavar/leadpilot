@@ -6,21 +6,21 @@ vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
 
-import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
 import {
-  IDS_DE_PROVEDOR,
-  PROVEDORES,
-  PROVEDOR_POR_ASSINATURA,
-  ehProvedorSuportado,
+  PROVIDER_IDS,
+  CONVERSATION_PROVIDERS,
+  SUBSCRIPTION_PROVIDER,
+  isSupportedProvider,
 } from "@/lib/ai/pontos/provedores";
-import type { TokensDoCodex } from "@/lib/ai/pontos/pkce-da-assinatura";
+import type { CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { audit } from "@/lib/audit";
 import {
   LlmNotConfiguredError,
   resolveOrgLlmConfig,
-  temChaveDeReserva,
+  hasFallbackKey,
 } from "@/lib/agent-engine/edge/llm/credentials";
 import {
   createDefaultRegistry,
@@ -45,13 +45,13 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => state.modulo),
+  isModuleEnabled: vi.fn(async () => state.modulo),
 }));
 vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
   return {
     ...real,
-    renovarPorRefreshToken: vi.fn(async () => ({
+    renewWithRefreshToken: vi.fn(async () => ({
       access_token: "at-rotacionado",
       refresh_token: "rt-rotacionado",
       expires_at: Date.now() + 30 * 24 * 60 * 60 * 1000,
@@ -59,7 +59,7 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (orig) => {
   };
 });
 
-const tokens: TokensDoCodex = {
+const tokens: CodexTokens = {
   access_token: "at-1234567890",
   refresh_token: "rt-9876543210",
   client_id: "siwc-client-test",
@@ -72,7 +72,7 @@ function rowLogin(expiresIn: number | null = null) {
   return {
     id: CRED,
     organization_id: ORG,
-    provider: PROVEDOR_POR_ASSINATURA,
+    provider: SUBSCRIPTION_PROVIDER,
     is_active: true,
     validated_at: new Date().toISOString(),
     api_key_encrypted: bufToBytea(c.ciphertext),
@@ -161,7 +161,7 @@ const recordThatFailure = (error: unknown) => (api_Key: string,
 ) =>
   ({
     specificationVersion: "v3",
-    provider: PROVEDOR_POR_ASSINATURA,
+    provider: SUBSCRIPTION_PROVIDER,
     modelId: "gpt-5",
     doGenerate: async () => {
       throw error;
@@ -179,25 +179,25 @@ beforeEach(() => {
 
 describe("1. the screen offers and the runtime executes the SAME id", () => {
   it("the subscription provider is in the list, with phrase and link in https", () => {
-    expect(ehProvedorSuportado(PROVEDOR_POR_ASSINATURA)).toBe(true);
-    expect(IDS_DE_PROVEDOR as readonly string[]).toContain(PROVEDOR_POR_ASSINATURA);
-    const entry = PROVEDORES.find((p) => p.id === PROVEDOR_POR_ASSINATURA)!;
+    expect(isSupportedProvider(SUBSCRIPTION_PROVIDER)).toBe(true);
+    expect(PROVIDER_IDS as readonly string[]).toContain(SUBSCRIPTION_PROVIDER);
+    const entry = CONVERSATION_PROVIDERS.find((p) => p.id === SUBSCRIPTION_PROVIDER)!;
     expect(entry.quandoUsar.length).toBeGreaterThan(20);
     expect(entry.ondePegarAChave.startsWith("https://")).toBe(true);
   });
 
   it("the production registry has its factory", () => {
     const record = createDefaultRegistry();
-    expect(record[PROVEDOR_POR_ASSINATURA], "tela oferece, runtime não executa").toBeDefined();
+    expect(record[SUBSCRIPTION_PROVIDER], "tela oferece, runtime não executa").toBeDefined();
   });
 
   it("buildModel builds the test model without unsupported_provider", () => {
-    expect(() => buildModel(PROVEDOR_POR_ASSINATURA, "token-de-teste", "gpt-5")).not.toThrow();
-    expect(buildModel(PROVEDOR_POR_ASSINATURA, "token-de-teste", "gpt-5")).toBeTruthy();
+    expect(() => buildModel(SUBSCRIPTION_PROVIDER, "token-de-teste", "gpt-5")).not.toThrow();
+    expect(buildModel(SUBSCRIPTION_PROVIDER, "token-de-teste", "gpt-5")).toBeTruthy();
   });
 
   it("do not paste KEY in this provider: the validator names the login path", async () => {
-    const r = await validateProviderKey(PROVEDOR_POR_ASSINATURA, KEY_SENTINELA);
+    const r = await validateProviderKey(SUBSCRIPTION_PROVIDER, KEY_SENTINELA);
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.error).toContain("login");
     expect(r.ok === false && r.error).not.toContain("unknown_provider");
@@ -210,11 +210,11 @@ describe("2. resolveOrgLlmConfig: subscription → reservation → old error", (
 
   it("with the usable signature, the call goes out through the signature — without touching the key query", async () => {
     (state.fake as FakeSupabase).linha = rowLogin();
-    const { pool, sqls } = poolOfOrg({ provider: PROVEDOR_POR_ASSINATURA });
+    const { pool, sqls } = poolOfOrg({ provider: SUBSCRIPTION_PROVIDER });
 
     const config = await resolveOrgLlmConfig(pool, cfg, ORG);
 
-    expect(config.provider).toBe(PROVEDOR_POR_ASSINATURA);
+    expect(config.provider).toBe(SUBSCRIPTION_PROVIDER);
     expect(config.apiKey).toBe(tokens.access_token);
     expect(config.origemDaChave).toBe("credencial_da_organizacao");
     expect(
@@ -226,7 +226,7 @@ describe("2. resolveOrgLlmConfig: subscription → reservation → old error", (
   it("no usable line, COMPANY openai key takes over (the reserve)", async () => {
     state.fake = new FakeSupabase();
     const { pool, sqls } = poolOfOrg({
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       credenciais: [rowOfReserve()],
     });
 
@@ -240,19 +240,19 @@ describe("2. resolveOrgLlmConfig: subscription → reservation → old error", (
 
   it("without either, ends in the OLD ERROR (no new error is invented)", async () => {
     state.fake = new FakeSupabase();
-    const { pool } = poolOfOrg({ provider: PROVEDOR_POR_ASSINATURA, credenciais: [] });
+    const { pool } = poolOfOrg({ provider: SUBSCRIPTION_PROVIDER, credenciais: [] });
 
     await expect(resolveOrgLlmConfig(pool, cfg, ORG)).rejects.toBeInstanceOf(LlmNotConfiguredError);
   });
 
-  it("temChaveDeReserva is the policy question: true with key, false without", async () => {
+  it("hasFallbackKey is the policy question: true with key, false without", async () => {
     const withKey = poolOfOrg({ credenciais: [rowOfReserve()] });
     const withoutKey = poolOfOrg({ credenciais: [] });
-    expect(await temChaveDeReserva(withKey.pool, cfg, ORG)).toBe(true);
-    expect(await temChaveDeReserva(withoutKey.pool, cfg, ORG)).toBe(false);
+    expect(await hasFallbackKey(withKey.pool, cfg, ORG)).toBe(true);
+    expect(await hasFallbackKey(withoutKey.pool, cfg, ORG)).toBe(false);
 
 
-    expect(await temChaveDeReserva(withoutKey.pool, cfgWithReserve, ORG)).toBe(true);
+    expect(await hasFallbackKey(withoutKey.pool, cfgWithReserve, ORG)).toBe(true);
   });
 });
 
@@ -261,7 +261,7 @@ describe("3. Automatic renewal of the agent path", () => {
     const fake = new FakeSupabase();
     fake.linha = rowLogin(Date.now() + 2 * 24 * 60 * 60 * 1000);
 
-    const r = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    const r = await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
 
     expect(r?.access_token, "a renovação não aconteceu — quem chama ficaria com token vencido").toBe(
       "at-rotacionado",
@@ -276,7 +276,7 @@ describe("3. Automatic renewal of the agent path", () => {
     const fake = new FakeSupabase();
     fake.linha = rowLogin(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    const r = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    const r = await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
 
     expect(r?.access_token).toBe(tokens.access_token);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
@@ -293,9 +293,9 @@ describe("4. the drop in runModelCall: the reserve responds and the log tells wh
 
   it("the subscription fails (429) and the call is REDONE in the reservation", async () => {
     state.fake = new FakeSupabase();
-    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const { pool, inserts } = poolSeam(SUBSCRIPTION_PROVIDER);
     const record = {
-      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfLimit()),
+      [SUBSCRIPTION_PROVIDER]: recordThatFailure(errorOfLimit()),
       openai: recordOk,
       anthropic: recordOk,
       fake: recordOk,
@@ -317,9 +317,9 @@ describe("4. the drop in runModelCall: the reserve responds and the log tells wh
 
   it("without reservation, the ORIGINAL error goes up — same as always, no new error", async () => {
     (state.fake as FakeSupabase).linha = rowLogin();
-    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const { pool, inserts } = poolSeam(SUBSCRIPTION_PROVIDER);
     const record = {
-      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfLimit()),
+      [SUBSCRIPTION_PROVIDER]: recordThatFailure(errorOfLimit()),
       openai: recordOk,
       anthropic: recordOk,
       fake: recordOk,
@@ -344,13 +344,13 @@ describe("4. the drop in runModelCall: the reserve responds and the log tells wh
 
   it("subscription fails with 400 quota exceeded and call falls into reserve (#3371)", async () => {
     (state.fake as FakeSupabase).linha = rowLogin();
-    const { pool } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const { pool } = poolSeam(SUBSCRIPTION_PROVIDER);
     const errorOfQuota = () =>
       Object.assign(new Error("The ChatGPT user has reached their Subscription Sharing usage limit"), {
         statusCode: 400,
       });
     const record = {
-      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfQuota()),
+      [SUBSCRIPTION_PROVIDER]: recordThatFailure(errorOfQuota()),
       openai: recordOk,
       anthropic: recordOk,
       fake: recordOk,
@@ -371,7 +371,7 @@ describe("4. the drop in runModelCall: the reserve responds and the log tells wh
   it("provider WITHOUT reservation continues to fail as always (the brake is per provider)", async () => {
     const { pool, inserts } = poolSeam("anthropic");
     const record = {
-      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfLimit()),
+      [SUBSCRIPTION_PROVIDER]: recordThatFailure(errorOfLimit()),
       openai: recordOk,
       anthropic: recordThatFailure(errorOfLimit()),
       fake: recordOk,
@@ -422,11 +422,11 @@ describe("5. Drop keeps the ORIGINAL signature error next to the booking error",
 
   it("401 on subscription + reservation refusing: llm_calls line counts both failures", async () => {
     (state.fake as FakeSupabase).linha = rowLogin();
-    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const { pool, inserts } = poolSeam(SUBSCRIPTION_PROVIDER);
 
     const reservation = vi.fn(recordThatFailure(errorOfReserve()));
     const record = {
-      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfSignature()),
+      [SUBSCRIPTION_PROVIDER]: recordThatFailure(errorOfSignature()),
       openai: reservation,
       anthropic: recordOk,
       fake: recordOk,
@@ -486,9 +486,9 @@ describe("5. Drop keeps the ORIGINAL signature error next to the booking error",
 
   it("without a drop, the record is as usual — no more fields", async () => {
     (state.fake as FakeSupabase).linha = rowLogin();
-    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const { pool, inserts } = poolSeam(SUBSCRIPTION_PROVIDER);
     const record = {
-      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfSignature()),
+      [SUBSCRIPTION_PROVIDER]: recordThatFailure(errorOfSignature()),
       openai: recordOk,
       anthropic: recordOk,
       fake: recordOk,

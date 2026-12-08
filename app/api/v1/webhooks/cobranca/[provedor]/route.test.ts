@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ligada: true,
@@ -11,11 +11,11 @@ const h = vi.hoisted(() => ({
   baldes: [] as string[],
   aviso: vi.fn(),
   erro: vi.fn(),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ segredoDoWebhook: async () => h.segredo }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => ({ verificarWebhook: () => h.sinal }) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ webhookSecret: async () => h.segredo }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);
@@ -36,13 +36,13 @@ interface World {
   erroDona: boolean;
 /** The company read THROWS (network/fetch aborted), instead of returning an error. */
   lancaDona: boolean;
-  emit: Resposta;
+  emit: Answer;
 }
 let m: World;
 
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "webhook_events_log") {
-    const op = operacao(c);
+    const op = operation(c);
     if (op === "insert") return m.duplicado ? { error: { code: "23505", message: "dup" } } : { data: { id: "linha-1", status: "received" } };
     if (op === "select") return { data: { id: "linha-1", status: m.statusExistente } };
     return { data: null };
@@ -63,8 +63,8 @@ const request = (provider = "stripe", body = '{"id":"evt_1"}', ip: string | null
     }),
     { params: Promise.resolve({ provedor: provider }) },
   );
-const doLog = (op: string) => h.banco.cadeias.filter((c) => c.tabela === "webhook_events_log" && operacao(c) === op);
-const recorded = () => argumentos(doLog("insert")[0]!, "insert")?.[0] as Record<string, unknown> | undefined;
+const doLog = (op: string) => h.banco.cadeias.filter((c) => c.tabela === "webhook_events_log" && operation(c) === op);
+const recorded = () => args(doLog("insert")[0]!, "insert")?.[0] as Record<string, unknown> | undefined;
 const emits = () => h.banco.rpcs.filter((r) => r.nome === "emit_event");
 const TOKEN_ASAAS = ["token", "do", "aviso", "0123456789abcdef"].join("_");
 const doAsaas = (headers: Record<string, string>) =>
@@ -81,7 +81,7 @@ beforeEach(() => {
   h.permitido = true;
   h.baldes = [];
   m = { duplicado: false, statusExistente: "received", dona: { organization_id: ORG }, erroDona: false, lancaDona: false, emit: { data: "ev-1" } };
-  h.banco = bancoFalso(responder, () => m.emit);
+  h.banco = fakeDb(responder, () => m.emit);
 });
 
 describe("billing webhook", () => {
@@ -117,7 +117,7 @@ describe("billing webhook", () => {
       p_event_type: "cobranca.sinal", p_entity_kind: "organization", p_entity_id: ORG,
       p_payload: { provedor: "stripe", evento_id: "evt_1", tipo: "invoice.paid" }, p_metadata: { origem: "webhook_cobranca" }, p_organization_id: ORG,
     });
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
   });
 
   it("⭐ already processed duplicate: 200 without emitting", async () => {
@@ -131,13 +131,13 @@ describe("billing webhook", () => {
     m.duplicado = true;
     expect((await request()).status).toBe(200);
     expect(emits()).toHaveLength(1);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
   });
 
   it("unknown customer: error row with the reason, 200 and no signal (reconciliation repairs it)", async () => {
     m.dona = null;
     expect((await request()).status).toBe(200);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
     expect(emits()).toEqual([]);
   });
 
@@ -184,7 +184,7 @@ describe("billing webhook", () => {
     m.statusExistente = "received";
     expect((await request()).status).toBe(200);
     expect(emits()).toHaveLength(1);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed", error_message: null });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed", error_message: null });
   });
 
   it.each([
@@ -261,7 +261,7 @@ describe("Asaas billing webhook (PR 3b)", () => {
     m.dona = null;
     expect((await doAsaas({ "asaas-access-token": TOKEN_ASAAS })).status).toBe(200);
     expect(doLog("insert")).toHaveLength(1);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
   });
 
   it("⭐ company read failing above the bucket: 200 WITHOUT writing or error logging, like an unknown-customer notice", async () => {

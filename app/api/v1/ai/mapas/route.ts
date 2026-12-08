@@ -7,20 +7,20 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  chaveDeMapasSchema,
-  estadoDaChaveDeMapas,
-  guardarChaveDeMapas,
-  PROVEDOR_DE_MAPAS,
-  removerChaveDeMapas,
+  mapsKeySchema,
+  mapsKeyState,
+  saveMapsKey,
+  MAPS_PROVIDER,
+  removeMapsKey,
 } from "@/lib/mapas/credencial";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const putSchema = z.object({ api_key: chaveDeMapasSchema }).strict();
+const putSchema = z.object({ api_key: mapsKeySchema }).strict();
 
-function stateBody(e: Awaited<ReturnType<typeof estadoDaChaveDeMapas>>) {
-  return { provider: PROVEDOR_DE_MAPAS, configurada: e.configurada, ultimos4: e.ultimos4, atualizada_em: e.atualizadaEm };
+function stateBody(e: Awaited<ReturnType<typeof mapsKeyState>>) {
+  return { provider: MAPS_PROVIDER, configurada: e.configurada, ultimos4: e.ultimos4, atualizada_em: e.atualizadaEm };
 }
 
 export async function GET(): Promise<Response> {
@@ -28,10 +28,10 @@ export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "ai_maps" });
   if (!authz.ok) return authz.response;
   try {
-    const state = await estadoDaChaveDeMapas(createAdminClient(), authz.org.orgId);
+    const state = await mapsKeyState(createAdminClient(), authz.org.orgId);
     return ok(stateBody(state), { requestId });
   } catch {
-    return fail("internal_error", traduzir("I couldn't read the maps settings.", authz.user.idioma), 500, { requestId });
+    return fail("internal_error", translate("I couldn't read the maps settings.", authz.user.idioma), 500, { requestId });
   }
 }
 
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_maps" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -58,8 +58,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const previous = await estadoDaChaveDeMapas(admin, authz.org.orgId).catch(() => null);
-  const r = await guardarChaveDeMapas(admin, {
+  const previous = await mapsKeyState(admin, authz.org.orgId).catch(() => null);
+  const r = await saveMapsKey(admin, {
     organizationId: authz.org.orgId,
     chave: parsed.data.api_key,
     atorId: authz.user.id,
@@ -83,10 +83,10 @@ export async function PUT(req: NextRequest): Promise<Response> {
     resourceId: null,
     requestId,
     // WHAT changed, never the value.
-    metadata: { provider: PROVEDOR_DE_MAPAS, last4: r.ultimos4, trocou: Boolean(previous?.configurada) },
+    metadata: { provider: MAPS_PROVIDER, last4: r.ultimos4, trocou: Boolean(previous?.configurada) },
   });
 
-  const state = await estadoDaChaveDeMapas(admin, authz.org.orgId);
+  const state = await mapsKeyState(admin, authz.org.orgId);
   return ok(stateBody(state), { requestId });
 }
 
@@ -101,9 +101,9 @@ export async function DELETE(): Promise<Response> {
   const admin = createAdminClient();
   let removed: boolean;
   try {
-    removed = await removerChaveDeMapas(admin, authz.org.orgId);
+    removed = await removeMapsKey(admin, authz.org.orgId);
   } catch {
-    return fail("internal_error", traduzir("I couldn't remove the key.", authz.user.idioma), 500, { requestId });
+    return fail("internal_error", translate("I couldn't remove the key.", authz.user.idioma), 500, { requestId });
   }
   if (removed) {
     await audit({
@@ -113,8 +113,8 @@ export async function DELETE(): Promise<Response> {
       resourceType: "map_provider_credential",
       resourceId: null,
       requestId,
-      metadata: { provider: PROVEDOR_DE_MAPAS },
+      metadata: { provider: MAPS_PROVIDER },
     });
   }
-  return ok({ provider: PROVEDOR_DE_MAPAS, configurada: false, removida: removed }, { requestId });
+  return ok({ provider: MAPS_PROVIDER, configurada: false, removida: removed }, { requestId });
 }

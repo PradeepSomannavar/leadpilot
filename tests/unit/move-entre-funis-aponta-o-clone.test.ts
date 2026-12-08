@@ -12,7 +12,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => ({ source: "user", reason: "move" }),
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";

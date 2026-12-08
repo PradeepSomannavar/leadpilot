@@ -1,5 +1,5 @@
 import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-import { TIPOS_DE_CASO, type TipoDeCaso } from "@/lib/ai/case-copy";
+import { CASE_TYPES, type CaseType } from "@/lib/ai/case-copy";
 
 import { z } from 'zod';
 import type pg from 'pg';
@@ -28,7 +28,7 @@ export type CaseEventKind =
   | 'alert_sent';
 
 
-const TYPES_OF_CASE_KEYS = Object.keys(TIPOS_DE_CASO) as [TipoDeCaso, ...TipoDeCaso[]];
+const TYPES_OF_CASE_KEYS = Object.keys(CASE_TYPES) as [CaseType, ...CaseType[]];
 
 /** Whitelist EXATA do payload de open_human_case — mesmo padrão .strict() da F2-10/F3-02. */
 export const openHumanCaseInputSchema = z.strictObject({
@@ -75,7 +75,7 @@ export interface CaseAwaitingLead {
 }
 
 
-export function blocoDoCasoAguardandoCliente(caseValue: CaseAwaitingLead | null): string {
+export function caseAwaitingCustomerBlock(caseValue: CaseAwaitingLead | null): string {
   if (caseValue === null) return '';
   if (caseValue.ask === null) {
     return (
@@ -117,17 +117,17 @@ export type OpenCaseResult =
   | { ok: false; error: { code: string; message: string } };
 
 
-export const FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO =
+export const OPEN_CASE_REQUEST_CUSTOMER_REPLY =
   'I noted your request here in our conversation; for now I can\'t give you a time frame.';
 
 
-export function recusaDeCasoAberto(): OpenCaseResult {
+export function openCaseRejection(): OpenCaseResult {
   return {
     ok: false,
     error: {
       code: 'case_already_open',
       message:
-        `there's already an open human case for this conversation: the team was NOT notified of this new request, and nothing new went out to anyone now. DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it. If you have the crm_add_case_note tool, record the new request in the open case (the note goes into the timeline that whoever continues the case will read). DON'T use provide_case_update for this: it's only for the information the case asked the customer for. Only tell the customer the request was recorded in the case if you actually recorded it. Reply to the customer only in this spirit: "${FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO}" Wait for the agent's reply before opening another case.`,
+        `there's already an open human case for this conversation: the team was NOT notified of this new request, and nothing new went out to anyone now. DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it. If you have the crm_add_case_note tool, record the new request in the open case (the note goes into the timeline that whoever continues the case will read). DON'T use provide_case_update for this: it's only for the information the case asked the customer for. Only tell the customer the request was recorded in the case if you actually recorded it. Reply to the customer only in this spirit: "${OPEN_CASE_REQUEST_CUSTOMER_REPLY}" Wait for the agent's reply before opening another case.`,
     },
   };
 }
@@ -186,7 +186,7 @@ export async function openCase(
   if (caseId === undefined) {
 
 
-    return recusaDeCasoAberto();
+    return openCaseRejection();
   }
   return { ok: true, caseId };
 }
@@ -334,7 +334,7 @@ export async function escalateCase(
 }
 
 
-export async function registrarNotaDoAgente(
+export async function recordAgentNote(
   db: Queryable,
   tenantId: string,
   caseId: string,
@@ -351,24 +351,24 @@ export async function registrarNotaDoAgente(
 }
 
 
-export type DesfechoDoChamado = 'resolvido' | 'sem_necessidade';
+export type TicketOutcome = 'resolvido' | 'sem_necessidade';
 
-const STATUS_OF_OUTCOME: Record<DesfechoDoChamado, string> = {
+const STATUS_OF_OUTCOME: Record<TicketOutcome, string> = {
   resolvido: 'resolved',
   sem_necessidade: 'cancelled',
 };
 
-const EVENT_OF_OUTCOME: Record<DesfechoDoChamado, CaseEventKind> = {
+const EVENT_OF_OUTCOME: Record<TicketOutcome, CaseEventKind> = {
   resolvido: 'resolved',
   sem_necessidade: 'cancelled',
 };
 
 
-export async function encerrarChamadoPeloAgente(
+export async function closeTicketAsAgent(
   db: Queryable,
   tenantId: string,
   caseId: string,
-  input: { desfecho: DesfechoDoChamado; nota: string },
+  input: { desfecho: TicketOutcome; nota: string },
 ): Promise<boolean> {
   return closeTicketWithAuthor(db, tenantId, caseId, {
     ...input,
@@ -384,7 +384,7 @@ async function closeTicketWithAuthor(
   db: Queryable,
   tenantId: string,
   caseId: string,
-  input: { desfecho: DesfechoDoChamado; nota: string; autor: AutorDoEncerramento },
+  input: { desfecho: TicketOutcome; nota: string; autor: AutorDoEncerramento },
 ): Promise<boolean> {
   if (input.autor.kind === 'agent') {
     const { rowCount } = await db.query(
@@ -433,7 +433,7 @@ async function closeTicketWithAuthor(
 }
 
 
-export async function encerrarChamadoPelaPessoa(
+export async function closeTicketAsHuman(
   db: Queryable,
   tenantId: string,
   caseId: string,
@@ -446,12 +446,12 @@ export async function encerrarChamadoPelaPessoa(
     autor: { kind: 'human', userId: actorUserId },
   });
   if (!closed) return false;
-  await resolverAvisosDoCaso(db, tenantId, caseId);
+  await resolveCaseNotices(db, tenantId, caseId);
   return true;
 }
 
 
-export async function resolverAvisosDoCaso(
+export async function resolveCaseNotices(
   db: Queryable,
   tenantId: string,
   caseId: string,

@@ -2,30 +2,30 @@
 import type pg from "pg";
 
 
-export type BancoDoNegocio = Pick<pg.Pool, "query">;
+export type DealDb = Pick<pg.Pool, "query">;
 
 
-export interface CandidatoAoNegocio {
+export interface DealCandidate {
   id: string;
   titulo: string | null;
 }
 
 
-export type VinculoDoNegocio =
+export type DealLink =
   | { tipo: "fixado"; leadId: string; titulo: string | null }
-  | { tipo: "ambiguo"; candidatos: CandidatoAoNegocio[] }
+  | { tipo: "ambiguo"; candidatos: DealCandidate[] }
   | { tipo: "nenhum" };
 
 
-export const EVENTO_DO_VINCULO = "roteiro_negocio";
+export const LINK_EVENT = "roteiro_negocio";
 
 
 const KEY_OF_LINK = "roteiro_negocio";
 
 
-export function resolverVinculoDoNegocio(
-  candidates: readonly CandidatoAoNegocio[],
-): VinculoDoNegocio {
+export function resolveDealLink(
+  candidates: readonly DealCandidate[],
+): DealLink {
   if (candidates.length === 0) return { tipo: "nenhum" };
   const unique = candidates[0]!;
   if (candidates.length === 1) return { tipo: "fixado", leadId: unique.id, titulo: unique.titulo };
@@ -33,10 +33,10 @@ export function resolverVinculoDoNegocio(
 }
 
 
-export async function lerCandidatosAoNegocio(
-  db: BancoDoNegocio,
+export async function readDealCandidates(
+  db: DealDb,
   args: { organizationId: string; contactId: string },
-): Promise<CandidatoAoNegocio[]> {
+): Promise<DealCandidate[]> {
   const { rows } = await db.query<{ id: string; title: string | null }>(
     `select id, title
        from crm_leads
@@ -48,14 +48,14 @@ export async function lerCandidatosAoNegocio(
 }
 
 
-export async function lerNegocioFixado(
-  db: BancoDoNegocio,
+export async function readPinnedDeal(
+  db: DealDb,
   args: { organizationId: string; enrollmentId: string },
 ): Promise<string | null> {
   const { rows } = await db.query<{ lead_id: string | null }>(
     `select payload->>'lead_id' as lead_id
        from followup_enrollment_events
-      where organization_id = $1 and enrollment_id = $2 and event_type = '${EVENTO_DO_VINCULO}'
+      where organization_id = $1 and enrollment_id = $2 and event_type = '${LINK_EVENT}'
       order by created_at asc, id asc
       limit 1`,
     [args.organizationId, args.enrollmentId],
@@ -65,8 +65,8 @@ export async function lerNegocioFixado(
 }
 
 
-export async function fixarNegocioDoRoteiro(
-  db: BancoDoNegocio,
+export async function pinScriptDeal(
+  db: DealDb,
   args: { organizationId: string; enrollmentId: string; leadId: string },
 ): Promise<string> {
   const r = await db.query(
@@ -78,33 +78,33 @@ export async function fixarNegocioDoRoteiro(
       args.organizationId,
       args.enrollmentId,
       null,
-      EVENTO_DO_VINCULO,
+      LINK_EVENT,
       JSON.stringify({ lead_id: args.leadId }),
       KEY_OF_LINK,
     ],
   );
   if ((r.rowCount ?? 0) > 0) return args.leadId;
-  const existing = await lerNegocioFixado(db, args);
+  const existing = await readPinnedDeal(db, args);
 
 
   return existing ?? args.leadId;
 }
 
 
-export interface NegocioNaTela {
+export interface ScreenDeal {
 
-  vinculo: CandidatoAoNegocio | null;
+  vinculo: DealCandidate | null;
 
-  candidatos: CandidatoAoNegocio[];
+  candidatos: DealCandidate[];
 
   escolha_pendente: boolean;
 }
 
 
-export function resumoDoNegocio(
-  candidatesLocal: readonly CandidatoAoNegocio[],
+export function dealSummary(
+  candidatesLocal: readonly DealCandidate[],
   linkId: string | null,
-): NegocioNaTela {
+): ScreenDeal {
   const link =
     linkId === null
       ? null

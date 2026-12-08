@@ -5,14 +5,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { inboundEhDestaPergunta } from "@/lib/followup/aplicar-inbound";
+import { isInboundForQuestion } from "@/lib/followup/aplicar-inbound";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { EnrollmentPatch } from "./engine";
 import { triggerConfigSchema } from "./api-schemas";
-import { atorDoProprioFluxo } from "./saida-da-etapa";
+import { actorFromSameFlow } from "./saida-da-etapa";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 
 
 export const RESUME_GRACE_MS = 30 * 60_000;
@@ -73,7 +73,7 @@ export interface ReactivityAdminClient {
 
     etapa_de_origem: string;
     etapa_de_destino: string;
-  }): Promise<ResultadoDaMudancaDeEtapa>;
+  }): Promise<StageChangeResult>;
 
   agoraNoBanco(): Promise<string>;
 }
@@ -97,14 +97,14 @@ function strOrNull(v: unknown): string | null {
 }
 
 
-export type ResultadoDaMudancaDeEtapa =
+export type StageChangeResult =
   | { ok: true }
   | { ok: false; motivo: "sem_negocio_na_etapa" | "recusado"; erro?: string };
 
 
-export const EVENTO_DE_MUDANCA_AO_RESPONDER = "move_to_stage_on_reply";
+export const CHANGE_ON_REPLY_EVENT = "move_to_stage_on_reply";
 
-export const EVENTO_DE_MUDANCA_FALHOU = "move_to_stage_on_reply_failed";
+export const CHANGE_FAILED_EVENT = "move_to_stage_on_reply_failed";
 
 
 function changeToReply(raw: unknown): { origem: string; destino: string } | null {
@@ -131,13 +131,13 @@ async function moveCardToReply(
     organization_id: row.organization_id,
     enrollment_id: e.id,
     node_id: e.current_node_id,
-    event_type: EVENTO_DE_MUDANCA_AO_RESPONDER,
+    event_type: CHANGE_ON_REPLY_EVENT,
     payload: { de_stage_id: change.origem, para_stage_id: change.destino },
     idempotency_key: keyLocal,
   });
   if (!inserted) return false;
 
-  let result: ResultadoDaMudancaDeEtapa;
+  let result: StageChangeResult;
   try {
     result = await writer({
       organization_id: row.organization_id,
@@ -158,7 +158,7 @@ async function moveCardToReply(
       organization_id: row.organization_id,
       enrollment_id: e.id,
       node_id: e.current_node_id,
-      event_type: EVENTO_DE_MUDANCA_FALHOU,
+      event_type: CHANGE_FAILED_EVENT,
       payload: {
         para_stage_id: change.destino,
         motivo: result.motivo,
@@ -233,13 +233,13 @@ async function cancelAll(
 
 
 
-export type OpcoesDaReatividade = { semAcordar?: boolean };
+export type ReactivityOptions = { semAcordar?: boolean };
 
 async function reactToInbound(
   db: ReactivityAdminClient,
   clock: () => Date,
   row: EventRow,
-  options: OpcoesDaReatividade = {},
+  options: ReactivityOptions = {},
 ): Promise<ReactivitySummary> {
   const contactId = strOrNull(row.payload.contact_id);
   if (!contactId) return { matched: false, reacted: 0 };
@@ -343,7 +343,7 @@ async function wakeByInbound(
 
 
   const sentIn = strOrNull(row.payload.sent_at) ?? row.created_at ?? null;
-  if (sentIn && e.updated_at && !inboundEhDestaPergunta(sentIn, e.updated_at)) {
+  if (sentIn && e.updated_at && !isInboundForQuestion(sentIn, e.updated_at)) {
     return false;
   }
   const wakeKey = `${e.current_node_id}:${e.steps_taken}:wake`;
@@ -452,7 +452,7 @@ export async function applyReactivityEvent(
   db: ReactivityAdminClient,
   clock: () => Date,
   row: EventRow,
-  optionsLocal: OpcoesDaReatividade = {},
+  optionsLocal: ReactivityOptions = {},
 ): Promise<ReactivitySummary> {
   switch (row.event_type) {
     case "message.received":
@@ -502,7 +502,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
       return (data as { is_personal?: boolean } | null)?.is_personal ?? false;
     },
     async loadLiveEnrollmentsForContact(orgId, contactId, statuses = LIVE_STATUSES) {
-      const ids = await idsDoContatoEGemeos(admin, orgId, contactId);
+      const ids = await contactAndTwinIds(admin, orgId, contactId);
       const { data: enrollments, error } = await admin
         .from("followup_enrollments")
         .select("id, status, current_node_id, steps_taken, pointer_id, updated_at")
@@ -564,7 +564,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
 
       const handlerCtx: HandlerCtx = {
         organization_id: input.organization_id,
-        actor: { type: "webhook_source", id: atorDoProprioFluxo(input.enrollment_id) },
+        actor: { type: "webhook_source", id: actorFromSameFlow(input.enrollment_id) },
         requestId: `followup:${input.enrollment_id}`,
       };
       try {

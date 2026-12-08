@@ -1,6 +1,6 @@
 
 import type { z } from "zod";
-import type { PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
+import type { TaskPriority } from "@/lib/tarefas/tipos";
 
 import type { TriggerConfig } from "./api-schemas";
 import { conditionLabel } from "./edge-condition-options";
@@ -16,44 +16,44 @@ import {
   type aiClassifyConfigSchema,
   type conditionConfigSchema,
   type contactFlowFieldTypeSchema,
-  type DestinoDaResposta,
+  type ResponseDestination,
   type endConfigSchema,
   type waitConfigSchema,
 } from "./graph-schema";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
-import type { BaseDaPausa } from "./pausa-de-reentrada";
+import type { PauseBasis } from "./pausa-de-reentrada";
 
 type ConditionConfig = z.infer<typeof conditionConfigSchema>;
 type Check = ConditionConfig["checks"][number];
 
-export type CampoDaCondicao = Check["field"];
-export type OperadorDaCondicao = Check["op"];
+export type ConditionField = Check["field"];
+export type ConditionOperator = Check["op"];
 export type Combinador = ConditionConfig["combinator"];
-export type ModoDeRamificacao = NonNullable<ConditionConfig["branching"]>;
-export type RamoReservado = (typeof RESERVED_BRANCH_IDS)[number];
-export type AlvoDaClassificacao = z.infer<typeof aiClassifyConfigSchema>["target"];
-export type ResultadoDoFim = z.infer<typeof endConfigSchema>["outcome"];
-export type ModoDeEspera = z.infer<typeof waitConfigSchema>["mode"];
-export type ModoDaAcao = z.infer<typeof actionConfigSchema>["mode"];
-export type TipoDeCampo = z.infer<typeof contactFlowFieldTypeSchema>;
-export type TipoDeGatilho = TriggerConfig["kind"];
+export type BranchingMode = NonNullable<ConditionConfig["branching"]>;
+export type ReservedBranch = (typeof RESERVED_BRANCH_IDS)[number];
+export type ClassificationTarget = z.infer<typeof aiClassifyConfigSchema>["target"];
+export type EndResult = z.infer<typeof endConfigSchema>["outcome"];
+export type WaitMode = z.infer<typeof waitConfigSchema>["mode"];
+export type ActionMode = z.infer<typeof actionConfigSchema>["mode"];
+export type FieldType = z.infer<typeof contactFlowFieldTypeSchema>;
+export type TriggerType = TriggerConfig["kind"];
 
 
-export function opcoes<K extends string>(mapLocal: Record<K, string>): ReadonlyArray<{ valor: K; rotulo: string }> {
+export function options<K extends string>(mapLocal: Record<K, string>): ReadonlyArray<{ valor: K; rotulo: string }> {
   return (Object.keys(mapLocal) as K[]).map((valor) => ({ valor, rotulo: mapLocal[valor] }));
 }
 
 
 
 
-export type TipoDeValor = "etapa" | "etiqueta" | "numero" | "texto" | "dias";
+export type ValueType = "etapa" | "etiqueta" | "numero" | "texto" | "dias";
 
-export interface CampoDeCondicao {
+export interface ConditionFieldDefinition {
   rotulo: string;
-  tipoDeValor: TipoDeValor;
+  tipoDeValor: ValueType;
 }
 
-export const CAMPOS_DA_CONDICAO: Record<CampoDaCondicao, CampoDeCondicao> = {
+export const CONDITION_FIELDS: Record<ConditionField, ConditionFieldDefinition> = {
   lead_stage: { rotulo: "Pipeline stage", tipoDeValor: "etapa" },
   tag: { rotulo: "Contact tag", tipoDeValor: "etiqueta" },
   steps_taken: { rotulo: "Steps already taken in the flow", tipoDeValor: "numero" },
@@ -81,26 +81,26 @@ const NOTICE_ONLY_NUMBER =
 const NOTICE_ONLY_TEXT = "“Contains” only works with text. With a number, this condition is never true.";
 
 
-export const VALOR_A_PREENCHER = "(to be filled in)";
+export const VALUE_TO_FILL = "(to be filled in)";
 
 
-export const ETAPA_NAO_ENCONTRADA = "(not found)";
+export const STAGE_NOT_FOUND = "(not found)";
 
 const withoutValue = (valor: string | number): boolean => String(valor).trim() === "";
 
 
 const quotes = (valor: string | number): string =>
-  withoutValue(valor) ? VALOR_A_PREENCHER : valor === ETAPA_NAO_ENCONTRADA ? valor : `“${valor}”`;
+  withoutValue(valor) ? VALUE_TO_FILL : valor === STAGE_NOT_FOUND ? valor : `“${valor}”`;
 
 const FORM_OF_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 
-export function temFormaDeId(valor: string | number): boolean {
+export function hasIdShape(valor: string | number): boolean {
   return FORM_OF_ID.test(String(valor).trim());
 }
 
 function steps(valor: string | number): string {
-  if (withoutValue(valor)) return `${VALOR_A_PREENCHER} steps`;
+  if (withoutValue(valor)) return `${VALUE_TO_FILL} steps`;
   const n = Number(valor);
   return Number.isFinite(n) && Math.abs(n) === 1 ? `${valor} step` : `${valor} steps`;
 }
@@ -118,7 +118,7 @@ function daysInWords(valor: string | number): string {
 const NOTICE_ONLY_DATA =
   "«passed at least» and «is due in» only exist for the date rule on a deal field.";
 
-const COMPARATORS: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparador>> = {
+const COMPARATORS: Record<ConditionField, Record<ConditionOperator, Comparador>> = {
   lead_stage: {
     eq: {
       rotulo: "is in the stage",
@@ -338,47 +338,47 @@ const COMPARATORS: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparador
 };
 
 
-export function comparador(field: CampoDaCondicao, op: OperadorDaCondicao): Comparador {
+export function comparador(field: ConditionField, op: ConditionOperator): Comparador {
   return COMPARATORS[field][op];
 }
 
 
-export function comparadoresDoCampo(
-  fieldLocal: CampoDaCondicao,
-): ReadonlyArray<{ op: OperadorDaCondicao; rotulo: string }> {
-  return (Object.keys(COMPARATORS[fieldLocal]) as OperadorDaCondicao[])
+export function fieldComparators(
+  fieldLocal: ConditionField,
+): ReadonlyArray<{ op: ConditionOperator; rotulo: string }> {
+  return (Object.keys(COMPARATORS[fieldLocal]) as ConditionOperator[])
     .filter((op) => COMPARATORS[fieldLocal][op].oferecido)
     .map((op) => ({ op, rotulo: COMPARATORS[fieldLocal][op].rotulo }));
 }
 
 
-export interface NomesDeValor {
+export interface ValueNames {
 
   etapa?: (id: string) => string | null;
 }
 
 
-export function fraseDaCondicao(
-  fieldLocal2: CampoDaCondicao,
-  op: OperadorDaCondicao,
+export function conditionPhrase(
+  fieldLocal2: ConditionField,
+  op: ConditionOperator,
   valor: string | number,
-  names: NomesDeValor = {},
+  names: ValueNames = {},
 ): string {
   return comparador(fieldLocal2, op).frase(valueDisplayed(fieldLocal2, valor, names));
 }
 
-function valueDisplayed(fieldLocal3: CampoDaCondicao, valor: string | number, namesLocal: NomesDeValor): string | number {
+function valueDisplayed(fieldLocal3: ConditionField, valor: string | number, namesLocal: ValueNames): string | number {
   if (fieldLocal3 !== "lead_stage" || withoutValue(valor)) return valor;
   const textLocal = String(valor).trim();
   const name = namesLocal.etapa?.(textLocal);
   if (name) return name;
 
 
-  return temFormaDeId(textLocal) ? ETAPA_NAO_ENCONTRADA : valor;
+  return hasIdShape(textLocal) ? STAGE_NOT_FOUND : valor;
 }
 
 
-export function regraValeSempre(fieldLocal4: CampoDaCondicao, op: OperadorDaCondicao, valor: string | number): boolean {
+export function ruleAlwaysApplies(fieldLocal4: ConditionField, op: ConditionOperator, valor: string | number): boolean {
   if (fieldLocal4 !== "steps_taken" || op !== "gte") return false;
   const n = Number(String(valor).trim());
   return String(valor).trim() !== "" && Number.isFinite(n) && n <= 0;
@@ -390,7 +390,7 @@ export const COMBINADORES: Record<Combinador, string> = {
 };
 
 
-export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
+export const BRANCHING_MODES: Record<BranchingMode, string> = {
   combined: "One exit for all rules together",
   per_check: "One exit for each rule",
 };
@@ -398,9 +398,9 @@ export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
 
 
 
-export const FRASE_DE_OUTROS_CASOS = "in the other cases";
+export const OTHER_CASES_PHRASE = "in the other cases";
 
-export const RAMOS_RESERVADOS_EM_FRASE: Record<RamoReservado, string> = {
+export const RESERVED_BRANCH_PHRASES: Record<ReservedBranch, string> = {
   [FALLBACK_BRANCH_ID]: "the normal path",
   [NO_REPLY_BRANCH_ID]: "when nobody replies",
   [CONDITION_TRUE_BRANCH_ID]: "when the condition is true",
@@ -410,8 +410,8 @@ export const RAMOS_RESERVADOS_EM_FRASE: Record<RamoReservado, string> = {
 };
 
 
-export function fraseDoRamo(branchId: string): string | null {
-  return RAMOS_RESERVADOS_EM_FRASE[branchId as RamoReservado] ?? null;
+export function branchPhrase(branchId: string): string | null {
+  return RESERVED_BRANCH_PHRASES[branchId as ReservedBranch] ?? null;
 }
 
 
@@ -420,26 +420,26 @@ function fits(phrase: string): string {
 }
 
 
-export function fraseDaClasse(nameFromClass: string): string {
+export function classPhrase(nameFromClass: string): string {
   return `when the AI classifies the reply as “${nameFromClass}”`;
 }
 
 
-export function fraseDaRegraNomeada(label: string): string {
+export function namedRulePhrase(label: string): string {
   return `when the rule “${label}” holds`;
 }
 
 
-export function fraseDaRegraSemNome(
-  fieldLocal5: CampoDaCondicao,
-  op: OperadorDaCondicao,
+export function unnamedRulePhrase(
+  fieldLocal5: ConditionField,
+  op: ConditionOperator,
   valor: string | number,
-  namesLocal2: NomesDeValor = {},
+  namesLocal2: ValueNames = {},
 ): string {
-  return `when ${fits(fraseDaCondicao(fieldLocal5, op, valor, namesLocal2))}`;
+  return `when ${fits(conditionPhrase(fieldLocal5, op, valor, namesLocal2))}`;
 }
 
-export const RAMOS_RESERVADOS: Record<RamoReservado, string> = {
+export const RESERVED_BRANCHES: Record<ReservedBranch, string> = {
   [FALLBACK_BRANCH_ID]: conditionLabel({ type: "always" }),
   [NO_REPLY_BRANCH_ID]: conditionLabel({ type: "class_match", value: NO_REPLY_BRANCH_ID }),
   [CONDITION_TRUE_BRANCH_ID]: conditionLabel({ type: "cond_result", value: true }),
@@ -453,7 +453,7 @@ export const RAMOS_RESERVADOS: Record<RamoReservado, string> = {
 const MINIMUM_MINUTES_OF_WAIT = 15;
 
 
-export const ESPERA_PELA_RESPOSTA = {
+export const WAIT_FOR_RESPONSE = {
   rotulo: "Wait for a reply for (minutes)",
 
   ajuda: (t: (textLocal2: string) => string = (s) => s) =>
@@ -463,7 +463,7 @@ export const ESPERA_PELA_RESPOSTA = {
   minimoMinutos: MINIMUM_MINUTES_OF_WAIT,
 } as const;
 
-export const SE_INFORMACAO_JA_EXISTIR = {
+export const IF_INFORMATION_ALREADY_EXISTS = {
   rotulo: "If the information already exists",
   ajuda: "The capture form or the record may already have the name (or the field). Choose whether the flow skips it, asks again, or requests confirmation.",
   skip: "Skip this step",
@@ -479,19 +479,19 @@ export function fraseDeConfirmacao(valor: string, destination: "contact_name" | 
   return `We have "${v}" in this field. Reply YES to confirm or send the correct value.`;
 }
 
-export const ALVOS_DA_CLASSIFICACAO: Record<AlvoDaClassificacao, string> = {
+export const CLASSIFICATION_TARGETS: Record<ClassificationTarget, string> = {
   last_reply: "Last reply",
   summary: "Summary",
 };
 
 
 
-export const MODOS_DE_ESPERA: Record<ModoDeEspera, string> = {
+export const WAIT_MODES: Record<WaitMode, string> = {
   fixed: "Fixed time",
   smart: "The AI picks the time",
 };
 
-export const MODOS_DA_ACAO: Record<ModoDaAcao, string> = {
+export const ACTION_MODES: Record<ActionMode, string> = {
   text: "Fixed text",
   ai_message: "Message written by the AI",
   template: "Ready-made message template",
@@ -500,7 +500,7 @@ export const MODOS_DA_ACAO: Record<ModoDaAcao, string> = {
 
 
 
-export const PRIORIDADES_DA_TAREFA: Record<PrioridadeDaTarefa, string> = {
+export const TASK_PRIORITIES: Record<TaskPriority, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
@@ -510,7 +510,7 @@ export const PRIORIDADES_DA_TAREFA: Record<PrioridadeDaTarefa, string> = {
 
 
 
-export const TIPOS_DE_CAMPO: Record<TipoDeCampo, string> = {
+export const FIELD_TYPES: Record<FieldType, string> = {
   text: "Free text",
   number: "Number",
   date: "Date",
@@ -522,7 +522,7 @@ export const TIPOS_DE_CAMPO: Record<TipoDeCampo, string> = {
 
 
 
-export const RESULTADOS_DO_FIM: Record<ResultadoDoFim, string> = {
+export const END_RESULTS: Record<EndResult, string> = {
   converted: "Converted",
   exhausted: "Exhausted",
   custom: "Custom",
@@ -531,7 +531,7 @@ export const RESULTADOS_DO_FIM: Record<ResultadoDoFim, string> = {
 
 
 
-export const SITUACOES_DO_ACOMPANHAMENTO: Record<EnrollmentStatus, string> = {
+export const FOLLOWUP_STATUSES: Record<EnrollmentStatus, string> = {
   active: "In progress",
   waiting_reply: "Waiting for reply",
 
@@ -563,7 +563,7 @@ export function statusCancelavel(status: string): boolean {
 }
 
 
-export const DESFECHOS: Record<EnrollmentOutcome, string> = {
+export const OUTCOMES: Record<EnrollmentOutcome, string> = {
   converted: "Converted",
   replied: "The contact replied",
   exhausted: "Ended without conversion",
@@ -574,7 +574,7 @@ export const DESFECHOS: Record<EnrollmentOutcome, string> = {
 
 
 
-export const GATILHOS: Record<TipoDeGatilho, string> = {
+export const TRIGGERS: Record<TriggerType, string> = {
   appointment_no_show:"No-show confirmed by the team",
   manual: "Manual",
   webhook: "Triggered by an automation in Webhooks",
@@ -589,7 +589,7 @@ export const GATILHOS: Record<TipoDeGatilho, string> = {
 };
 
 
-export const BASES_DA_PAUSA_DE_REENTRADA: Record<BaseDaPausa, string> = {
+export const REENTRY_PAUSE_BASES: Record<PauseBasis, string> = {
   ultima_mensagem: "From the client's last message",
   ultimo_envio: "From this flow's last send",
 };
@@ -598,7 +598,7 @@ export const BASES_DA_PAUSA_DE_REENTRADA: Record<BaseDaPausa, string> = {
 
 
 
-export const DESTINOS_DA_RESPOSTA: Record<DestinoDaResposta, string> = {
+export const RESPONSE_DESTINATIONS: Record<ResponseDestination, string> = {
   contato: "Contact card",
   negocio: "Deal card",
 };

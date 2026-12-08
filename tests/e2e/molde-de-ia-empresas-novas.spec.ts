@@ -5,9 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const db = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "molde-ia-empresas-nuevas");

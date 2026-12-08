@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/server", () => ({
   })),
 }));
 
-import { ORG_ID, PIPE, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const STAGE = "e2";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
@@ -47,7 +47,7 @@ const ANA_CONTACT = {
   tags: [],
 };
 
-const DEAL = negocio("l-1", STAGE, {
+const DEAL = deal("l-1", STAGE, {
   contact_id: CONTACT,
   title: "ACME — renovação anual",
   status: "open",
@@ -65,7 +65,7 @@ const DEAL = negocio("l-1", STAGE, {
 
 function build(leads = [DEAL], conversations = [CONVERSATION, OUTSIDE_CONVERSATION]) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: {} })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: {} })],
     stages: [],
     leads,
     contacts: [ANA_CONTACT],
@@ -129,7 +129,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
 
   it("⭐ includes an AI agent's name and version, but only the human owner's ID for the UI to resolve", async () => {
     build([
-      negocio("l-ia", STAGE, {
+      deal("l-ia", STAGE, {
         contact_id: null,
         status: "open",
         owner_kind: "ai",
@@ -159,7 +159,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
 
   it("⭐ keeps the query count constant: 2 and 12 deals issue the same queries", async () => {
     const two = Array.from({ length: 2 }, (_, i) =>
-      negocio(`l-${i}`, STAGE, {
+      deal(`l-${i}`, STAGE, {
         contact_id: `c-${i}`,
         status: "open",
         value_cents: 1000 * i,
@@ -167,7 +167,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
       }),
     );
     const doze = Array.from({ length: 12 }, (_, i) =>
-      negocio(`l-${i}`, STAGE, {
+      deal(`l-${i}`, STAGE, {
         contact_id: `c-${i}`,
         status: "open",
         value_cents: 1000 * i,
@@ -176,7 +176,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
     );
 
     const smallDb = makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Orders", settings: {} })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: {} })],
       leads: two,
       contacts: [],
       conversations: [],
@@ -185,7 +185,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
     const smallQueries = [...smallDb.leituras];
 
     const bigDb = makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Orders", settings: {} })],
+      pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: {} })],
       leads: doze,
       contacts: [],
       conversations: [],

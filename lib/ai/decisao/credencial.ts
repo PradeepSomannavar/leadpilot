@@ -1,11 +1,11 @@
 
-import { ORIGEM_PADRAO, provedorDaCredencial, type OrigemDoJev } from "./origem";
+import { DEFAULT_SOURCE, credentialProvider, type JevSource } from "./origem";
 
-import type { IDS_DE_PROVEDOR_DE_DECISAO } from "@/lib/ai/pontos/provedores";
+import type { DECISION_PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
 
-export const PROVEDOR_DO_JEV = "typesafe" satisfies (typeof IDS_DE_PROVEDOR_DE_DECISAO)[number];
+export const JEV_PROVIDER = "typesafe" satisfies (typeof DECISION_PROVIDER_IDS)[number];
 
-export interface LinhaDeCredencial {
+export interface CredentialRow {
   provider: string;
   is_active: boolean;
   validated_at: string | null;
@@ -16,11 +16,11 @@ export interface LinhaDeCredencial {
  * A credencial do provedor da ORIGEM do Jev, ativa e validada, mais recente.
  * Chave colada e ainda não conferida não conta: ela não sai para a rede.
  */
-export function credencialEmUsoPeloJev<T extends LinhaDeCredencial>(
+export function credentialInUseByJev<T extends CredentialRow>(
   rows: readonly T[],
-  origin: OrigemDoJev = ORIGEM_PADRAO,
+  origin: JevSource = DEFAULT_SOURCE,
 ): T | null {
-  const provider = provedorDaCredencial(origin);
+  const provider = credentialProvider(origin);
   const eligible = rows.filter(
     (c) => c.provider === provider && c.is_active && c.validated_at !== null,
   );

@@ -8,7 +8,7 @@ import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: async () => new Map() }));
+vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: async () => new Map() }));
 
 const ORG = "org-1";
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
@@ -111,9 +111,9 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabu
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
 
 const conversation = {
   id: "cv-1",

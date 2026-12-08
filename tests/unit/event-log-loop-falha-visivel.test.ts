@@ -8,7 +8,7 @@ const control = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/event-log/aviso-do-laco", () => ({
-  sincronizarAvisoDoLacoDeEventLog: (...args: unknown[]) => control.sincronizar(...args),
+  syncEventLogLoopNotice: (...args: unknown[]) => control.sincronizar(...args),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -26,9 +26,9 @@ vi.mock("@/lib/event-log/register-handlers", () => ({
 }));
 
 import {
-  _reiniciarProntidaoDoLaco,
-  carregarDepsDoLaco,
-  prontidaoDoLacoDeEventLog,
+  _resetLoopReadiness,
+  loadLoopDeps,
+  eventLogLoopReadiness,
 } from "@/lib/event-log/drain-loop";
 
 function logger() {
@@ -36,7 +36,7 @@ function logger() {
   const warn = vi.fn();
   const error = vi.fn();
   return {
-    log: { info, warn, error } as unknown as Parameters<typeof carregarDepsDoLaco>[0],
+    log: { info, warn, error } as unknown as Parameters<typeof loadLoopDeps>[0],
     info,
     warn,
     error,
@@ -47,17 +47,17 @@ describe("event_log fast loop boot", () => {
   beforeEach(() => {
     control.falharHandlers = false;
     control.sincronizar.mockClear();
-    _reiniciarProntidaoDoLaco();
+    _resetLoopReadiness();
   });
 
   it("failure in register-handlers appears in Central without blaming the admin client", async () => {
     control.falharHandlers = true;
     const l = logger();
 
-    const deps = await carregarDepsDoLaco(l.log);
+    const deps = await loadLoopDeps(l.log);
 
     expect(deps).toBeNull();
-    expect(prontidaoDoLacoDeEventLog()).toMatchObject({
+    expect(eventLogLoopReadiness()).toMatchObject({
       carregado: false,
       motivo: "register-handlers indisponível",
     });
@@ -72,10 +72,10 @@ describe("event_log fast loop boot", () => {
   it("healthy boot resolves old warning and marks loop loaded", async () => {
     const l = logger();
 
-    const deps = await carregarDepsDoLaco(l.log);
+    const deps = await loadLoopDeps(l.log);
 
     expect(deps).not.toBeNull();
-    expect(prontidaoDoLacoDeEventLog()).toEqual({ carregado: true, motivo: null });
+    expect(eventLogLoopReadiness()).toEqual({ carregado: true, motivo: null });
     expect(control.sincronizar).toHaveBeenCalledWith(expect.anything(), "saudavel", l.log);
   });
 
@@ -83,10 +83,10 @@ describe("event_log fast loop boot", () => {
     const l = logger();
     let prontidaoDuringSync: unknown = null;
     control.sincronizar.mockImplementationOnce(async () => {
-      prontidaoDuringSync = prontidaoDoLacoDeEventLog();
+      prontidaoDuringSync = eventLogLoopReadiness();
     });
 
-    await carregarDepsDoLaco(l.log);
+    await loadLoopDeps(l.log);
 
     expect(prontidaoDuringSync).toEqual({ carregado: true, motivo: null });
   });

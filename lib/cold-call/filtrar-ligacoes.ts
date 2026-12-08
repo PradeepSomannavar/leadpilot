@@ -1,15 +1,15 @@
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
-export interface LigacaoBuscavel {
+export interface SearchableCall {
   titulo: string;
   telefone: string | null;
 }
 
-export function filtrarLigacoes<T extends LigacaoBuscavel>(calls: T[], search: string): T[] {
-  const term = termoSemAcento(search.trim());
+export function filterCalls<T extends SearchableCall>(calls: T[], search: string): T[] {
+  const term = termWithoutAccents(search.trim());
   if (!term) return calls;
   return calls.filter(
     (call) =>
-      termoSemAcento(call.titulo).includes(term) || (call.telefone ?? "").includes(term),
+      termWithoutAccents(call.titulo).includes(term) || (call.telefone ?? "").includes(term),
   );
 }

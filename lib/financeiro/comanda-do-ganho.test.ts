@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ALVO_DE_VINCULO_DA_COMANDA,
-  comandaDoGanho,
-  MOTIVO_DO_CANCELAMENTO_NA_CORRIDA,
-  VINCULO_DE_COMANDA_NO_GANHO,
+  ORDER_TICKET_LINK_TARGET,
+  wonDealOrderTicket,
+  RACE_CANCELLATION_REASON,
+  WON_DEAL_ORDER_TICKET_LINK,
 } from "./comanda-do-ganho";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -124,7 +124,7 @@ function databaseFake(options: {
   return { supabase: supabase as never, escritas: writes, rpcs, selecoes: selections, atualizacoes: updates };
 }
 
-const input = (overwrite: Partial<Parameters<typeof comandaDoGanho>[1]> = {}) => ({
+const input = (overwrite: Partial<Parameters<typeof wonDealOrderTicket>[1]> = {}) => ({
   organizationId: ORG,
   leadId: LEAD,
   contactId: CONTACT,
@@ -139,13 +139,13 @@ describe("comandaDoGanho", () => {
     const withValue = databaseFake({
       regras: [{ attendant_user_id: USER, event_type_id: null, percent: 12.5 }],
     });
-    await comandaDoGanho(withValue.supabase, input());
+    await wonDealOrderTicket(withValue.supabase, input());
     expect(withValue.escritas.find((e) => e.tabela === "sale_items")?.dados).toMatchObject({
       commission_percent: 12.5,
     });
 
     const without = databaseFake();
-    await comandaDoGanho(without.supabase, input());
+    await wonDealOrderTicket(without.supabase, input());
     expect(without.escritas.find((e) => e.tabela === "sale_items")?.dados).toMatchObject({
       commission_percent: 0,
     });
@@ -154,7 +154,7 @@ describe("comandaDoGanho", () => {
   it("valued deals open linked orders using deal amount and contact", async () => {
     const fake = databaseFake();
 
-    const outcome = await comandaDoGanho(fake.supabase, input());
+    const outcome = await wonDealOrderTicket(fake.supabase, input());
 
     expect(outcome).toEqual({
       estado: "criado",
@@ -190,9 +190,9 @@ describe("comandaDoGanho", () => {
     expect(link?.dados).toMatchObject({
       organization_id: ORG,
       lead_id: LEAD,
-      target_kind: ALVO_DE_VINCULO_DA_COMANDA,
+      target_kind: ORDER_TICKET_LINK_TARGET,
       target_id: ORDER,
-      link_kind: VINCULO_DE_COMANDA_NO_GANHO,
+      link_kind: WON_DEAL_ORDER_TICKET_LINK,
       created_by_user_id: USER,
       metadata: { origem: "ganho_no_kanban", value_cents: 150_000, number: 7 },
     });
@@ -208,7 +208,7 @@ describe("comandaDoGanho", () => {
       itens: [{ id: "item-que-ja-existe" }],
     });
 
-    const outcomeLocal = await comandaDoGanho(fakeLocal.supabase, input());
+    const outcomeLocal = await wonDealOrderTicket(fakeLocal.supabase, input());
 
     expect(outcomeLocal).toEqual({ estado: "ja_existia", comandaId: ORDER });
     expect(fakeLocal.escritas).toHaveLength(0);
@@ -219,15 +219,15 @@ describe("comandaDoGanho", () => {
     const read = fakeLocal.selecoes.find((s) => s.tabela === "crm_lead_links");
     expect(read?.filtros).toMatchObject({
       lead_id: LEAD,
-      target_kind: ALVO_DE_VINCULO_DA_COMANDA,
-      link_kind: VINCULO_DE_COMANDA_NO_GANHO,
+      target_kind: ORDER_TICKET_LINK_TARGET,
+      link_kind: WON_DEAL_ORDER_TICKET_LINK,
     });
   });
 
   it("valueless deals create no receivable", async () => {
     for (const valueCents of [null, undefined, 0, -100]) {
       const fakeLocal2 = databaseFake();
-      const outcomeLocal2 = await comandaDoGanho(fakeLocal2.supabase, input({ valorCents: valueCents as number }));
+      const outcomeLocal2 = await wonDealOrderTicket(fakeLocal2.supabase, input({ valorCents: valueCents as number }));
       expect(outcomeLocal2).toEqual({ estado: "ignorado", motivo: "sem_valor_valido" });
       expect(fakeLocal2.escritas).toHaveLength(0);
     }
@@ -236,7 +236,7 @@ describe("comandaDoGanho", () => {
   it("numbering failure returns falhou without crashing move routes", async () => {
     const fakeLocal3 = databaseFake({ falhaRpc: true });
 
-    const outcomeLocal3 = await comandaDoGanho(fakeLocal3.supabase, input());
+    const outcomeLocal3 = await wonDealOrderTicket(fakeLocal3.supabase, input());
 
     expect(outcomeLocal3).toEqual({ estado: "falhou", erro: expect.stringContaining("sequência indisponível") });
     expect(fakeLocal3.escritas).toHaveLength(0);
@@ -250,7 +250,7 @@ describe("comandaDoGanho", () => {
       comandaExistente: { id: ORDER, number: 12, status: "open" },
     });
 
-    const outcomeLocal4 = await comandaDoGanho(fakeLocal4.supabase, input());
+    const outcomeLocal4 = await wonDealOrderTicket(fakeLocal4.supabase, input());
 
     expect(outcomeLocal4).toEqual({
       estado: "criado",
@@ -278,7 +278,7 @@ describe("comandaDoGanho", () => {
       comandaExistente: { id: ORDER, number: 12, status: "finalized" },
     });
 
-    const outcomeLocal5 = await comandaDoGanho(fakeLocal5.supabase, input());
+    const outcomeLocal5 = await wonDealOrderTicket(fakeLocal5.supabase, input());
 
     expect(outcomeLocal5).toEqual({ estado: "ja_existia", comandaId: ORDER });
     expect(fakeLocal5.escritas).toHaveLength(0);
@@ -291,7 +291,7 @@ describe("comandaDoGanho", () => {
       itens: [{ id: "item-01" }],
     });
 
-    const outcomeLocal6 = await comandaDoGanho(fakeLocal6.supabase, input());
+    const outcomeLocal6 = await wonDealOrderTicket(fakeLocal6.supabase, input());
 
     expect(outcomeLocal6).toEqual({ estado: "ja_existia", comandaId: ORDER });
     expect(fakeLocal6.escritas).toHaveLength(0);
@@ -309,7 +309,7 @@ describe("comandaDoGanho", () => {
       vinculoSoAposConflito: [{ id: "link-da-outra", target_id: "77777777-7777-4777-8777-777777777777" }],
     });
 
-    const outcomeLocal7 = await comandaDoGanho(fakeLocal7.supabase, input());
+    const outcomeLocal7 = await wonDealOrderTicket(fakeLocal7.supabase, input());
 
     expect(outcomeLocal7).toEqual({
       estado: "ja_existia",
@@ -325,7 +325,7 @@ describe("comandaDoGanho", () => {
       vinculoSoAposConflito: [{ id: "link-da-outra", target_id: "77777777-7777-4777-8777-777777777777" }],
     });
 
-    await comandaDoGanho(fakeLocal8.supabase, input());
+    await wonDealOrderTicket(fakeLocal8.supabase, input());
 
 
     expect(fakeLocal8.atualizacoes).toEqual([
@@ -334,7 +334,7 @@ describe("comandaDoGanho", () => {
         dados: {
           status: "cancelled",
           cancelled_at: expect.any(String),
-          cancel_reason: MOTIVO_DO_CANCELAMENTO_NA_CORRIDA,
+          cancel_reason: RACE_CANCELLATION_REASON,
         },
         filtros: { organization_id: ORG, id: ORDER, status: "open" },
       },
@@ -348,7 +348,7 @@ describe("comandaDoGanho", () => {
       falhaCancelamento: { message: "conexão caiu" },
     });
 
-    const outcomeLocal8 = await comandaDoGanho(fakeLocal9.supabase, input());
+    const outcomeLocal8 = await wonDealOrderTicket(fakeLocal9.supabase, input());
 
     expect(outcomeLocal8).toEqual({ estado: "falhou", erro: expect.stringContaining("conexão caiu") });
     expect(fakeLocal9.escritas.find((e) => e.tabela === "sale_items")).toBeUndefined();
@@ -357,7 +357,7 @@ describe("comandaDoGanho", () => {
   it("link reservation precedes monetary item creation", async () => {
     const fakeLocal10 = databaseFake();
 
-    await comandaDoGanho(fakeLocal10.supabase, input());
+    await wonDealOrderTicket(fakeLocal10.supabase, input());
 
     const orderLocal = fakeLocal10.escritas.map((e) => e.tabela);
     expect(orderLocal).toEqual(["sales", "crm_lead_links", "sale_items"]);

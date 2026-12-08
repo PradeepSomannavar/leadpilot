@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { resolverParEfetivo } from "@/lib/ai/par-provedor-modelo";
+import { resolveEffectivePair } from "@/lib/ai/par-provedor-modelo";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(),
+  tokenWriteLimit: vi.fn(),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -26,7 +26,7 @@ const readerProhibited = async (): Promise<string | null> => {
 
 describe("resolverParEfetivo — OpenAI", () => {
   it("new installation: the pair leaves the organization's standard, in one piece", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "openai", default_model: "gpt-5.6-luna" },
       lerModeloDoCatalogo: readerProhibited,
     });
@@ -39,7 +39,7 @@ describe("resolverParEfetivo — OpenAI", () => {
   });
 
   it("update: the provider's own prefix in the record does not become a model", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "openai", default_model: "openai/gpt-5.4" },
       lerModeloDoCatalogo: readerProhibited,
     });
@@ -48,7 +48,7 @@ describe("resolverParEfetivo — OpenAI", () => {
 
   it("legacy configuration (openai + claude-sonnet-5) goes to the catalog, never to Claude", async () => {
     const read: string[] = [];
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
 
 
       llmDaOrganizacao: { provider: "openai", default_model: "claude-sonnet-5" },
@@ -68,7 +68,7 @@ describe("resolverParEfetivo — OpenAI", () => {
   });
 
   it("legacy configuration without readable catalog REFUSE instead of recording Claude", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "openai", default_model: "claude-sonnet-5" },
       lerModeloDoCatalogo: async () => null,
     });
@@ -81,7 +81,7 @@ describe("resolverParEfetivo — OpenAI", () => {
   });
 
   it("BARE id of another family is rejected: the pair must close with the address", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       modeloInformado: "claude-sonnet-5",
       llmDaOrganizacao: { provider: "openai", default_model: "gpt-5.6-luna" },
       lerModeloDoCatalogo: readerProhibited,
@@ -103,7 +103,7 @@ describe("resolverParEfetivo — OpenAI", () => {
     ];
     for (const entry of entries) {
       if (entry.llmDaOrganizacao === null) continue;
-      const r = await resolverParEfetivo({
+      const r = await resolveEffectivePair({
         ...entry,
         lerModeloDoCatalogo: async () => "gpt-5.6-terra",
       });
@@ -117,7 +117,7 @@ describe("resolverParEfetivo — OpenAI", () => {
 
 describe("resolverParEfetivo — Anthropic", () => {
   it("Fresh Installation: Organization Standard Wins", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "anthropic", default_model: "claude-haiku-4-5" },
       lerModeloDoCatalogo: readerProhibited,
     });
@@ -130,7 +130,7 @@ describe("resolverParEfetivo — Anthropic", () => {
   });
 
   it("Anthropic legacy continues to apply — like EXPLICIT provider compatibility", async () => {
-    const withoutPattern = await resolverParEfetivo({
+    const withoutPattern = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "anthropic" },
       lerModeloDoCatalogo: readerProhibited,
     });
@@ -145,7 +145,7 @@ describe("resolverParEfetivo — Anthropic", () => {
 
 describe("resolverParEfetivo — OpenRouter", () => {
   it("the `/` of the aggregator id does not change the company's provider", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "openrouter", default_model: "anthropic/claude-sonnet-5" },
       lerModeloDoCatalogo: readerProhibited,
     });
@@ -158,7 +158,7 @@ describe("resolverParEfetivo — OpenRouter", () => {
   });
 
   it("without pattern, the aggregator's synchronized catalog resolves the pair", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       llmDaOrganizacao: { provider: "openrouter" },
       lerModeloDoCatalogo: async (provider) =>
         provider === "openrouter" ? "openai/gpt-5-mini" : null,
@@ -172,7 +172,7 @@ describe("resolverParEfetivo — OpenRouter", () => {
   });
 
   it("the INFORMED model in the body is a choice, and the id route is valid", async () => {
-    const r = await resolverParEfetivo({
+    const r = await resolveEffectivePair({
       modeloInformado: "anthropic/claude-sonnet-4-6",
       llmDaOrganizacao: { provider: "openrouter", default_model: "openai/gpt-5-mini" },
       lerModeloDoCatalogo: readerProhibited,
@@ -252,7 +252,7 @@ beforeEach(() => {
   llmOfOrganization = null;
   catalog = [];
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(null);
+  vi.mocked(tokenWriteLimit).mockResolvedValue(null);
   vi.mocked(resolveAuthDual).mockResolvedValue({
     ok: true,
     organizationId: ORG,

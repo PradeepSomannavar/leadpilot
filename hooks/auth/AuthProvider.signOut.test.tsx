@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({ auth: { refreshSession: vi.fn() } }),
   resetRealtimeAuthentication: vi.fn(),
 }));
-vi.mock("@/lib/notifications/push_client", () => ({ encerrarPushDesteAparelho: mocks.encerrar }));
+vi.mock("@/lib/notifications/push_client", () => ({ endPushOnThisDevice: mocks.encerrar }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: mocks.signOut }));
 
 import { AuthProvider, useAuth } from "./AuthProvider";

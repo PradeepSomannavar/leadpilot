@@ -4,7 +4,7 @@ import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { runFollowupTick, type AdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import {
-  EVENTO_ACAO_ADIADA,
+  ACTION_DEFERRED_EVENT,
   MAX_ACTION_RECHECKS,
   type EnrollmentEventRef,
   type EnrollmentRow,
@@ -293,7 +293,7 @@ describe("the bridge PARKS the enrollment instead of leaving it rechecking", () 
     );
 
     expect(l.events).toHaveLength(1);
-    expect(l.events[0]!.event_type).toBe(EVENTO_ACAO_ADIADA);
+    expect(l.events[0]!.event_type).toBe(ACTION_DEFERRED_EVENT);
 
     expect(l.events[0]!.idempotency_key).not.toBe("a1:4");
     expect(l.enrollment.next_eval_at).toBe(SECOND_09_H.toISOString());

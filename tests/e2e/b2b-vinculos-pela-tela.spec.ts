@@ -2,13 +2,13 @@ import { mkdirSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -28,7 +28,7 @@ const DIGITS_NEW = (Number(Date.now().toString().slice(-8)) + 1).toString().padS
 const PHONE_NEW = `+55169${DIGITS_NEW}`;
 const EMAIL_NEW = `carlos.${suffix}@exemplo.test`;
 
-let creds: CredsE2E;
+let creds: E2eCredentials;
 
 
 let page: Page;
@@ -52,7 +52,7 @@ async function module(value: "ligado" | "desligado") {
 
 test.beforeAll(async ({ browser }, testInfo) => {
   mkdirSync(EVIDENCE, { recursive: true });
-  creds = lerCreds();
+  creds = readCredentials();
   const current = await db
     .from("platform_config")
     .select("valor")
@@ -101,8 +101,8 @@ test.beforeAll(async ({ browser }, testInfo) => {
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
   });
-  esperarARevelacaoNasCargas(page);
-  creds = await loginComoAdmin(page, creds);
+  waitForRevealOnLoads(page);
+  creds = await loginAsAdmin(page, creds);
 });
 
 test.afterAll(async () => {

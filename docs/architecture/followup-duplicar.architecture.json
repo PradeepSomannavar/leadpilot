@@ -51,7 +51,7 @@
       "lane": "regra",
       "col": 2,
       "type": "regra",
-      "label": "nomeDaCopia()",
+      "label": "copyName()",
       "sublabel": "(cópia) / (cópia N) · teto 80"
     },
     {
@@ -59,7 +59,7 @@
       "lane": "regra",
       "col": 2,
       "type": "regra",
-      "label": "rascunhoDoFluxo()",
+      "label": "flowDraft()",
       "sublabel": "rascunho vazio + versão no ar = copia o que está publicado"
     },
     {

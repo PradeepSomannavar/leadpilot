@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
+import { applyInvitation } from "@/lib/auth/aplicar-convite";
+import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
-vi.mock("@/lib/auth/convite-no-signup", () => ({ decidirConviteDoSignup: vi.fn() }));
+vi.mock("@/lib/auth/aplicar-convite", () => ({ applyInvitation: vi.fn() }));
+vi.mock("@/lib/auth/convite-no-signup", () => ({ decideSignupInvitation: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn(async () => undefined) }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: vi.fn(async () => "aberto") }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));
 
@@ -62,8 +62,8 @@ function destino(res: Response): string {
 describe("GET /auth/confirm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
+    vi.mocked(signupMode).mockResolvedValue("aberto");
   });
 
   function comSupabase(c: Cenario) {
@@ -125,16 +125,16 @@ describe("GET /auth/confirm", () => {
 
   it("valid invitation: saves membership and enters the app without an intermediate screen", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "convite",
       token: "tok",
       payload: PAYLOAD,
-    } as ReturnType<typeof decidirConviteDoSignup>);
+    } as ReturnType<typeof decideSignupInvitation>);
 
     const { POST } = await import("./route");
     const res = await POST(envio("type=signup&token_hash=abc"));
 
-    expect(vi.mocked(aplicarConvite)).toHaveBeenCalledWith(
+    expect(vi.mocked(applyInvitation)).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USUARIO.id, payload: PAYLOAD }),
     );
     expect(destino(res)).toBe("/app");
@@ -147,11 +147,11 @@ describe("GET /auth/confirm", () => {
       verifyOtp: { data: { user: null }, error: { message: "Email link is invalid or has expired" } },
       getUser: { data: { user: USUARIO } },
     });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "convite",
       token: "tok",
       payload: PAYLOAD,
-    } as ReturnType<typeof decidirConviteDoSignup>);
+    } as ReturnType<typeof decideSignupInvitation>);
 
     const { POST } = await import("./route");
     const res = await POST(envio("type=signup&token_hash=ja-usado"));
@@ -170,7 +170,7 @@ describe("GET /auth/confirm", () => {
     const res = await POST(envio("type=signup&token_hash=lixo"));
 
     expect(destino(res)).toBe("/login?error=link_invalido");
-    expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
+    expect(vi.mocked(applyInvitation)).not.toHaveBeenCalled();
   });
 
   it("default template (code format) without a session: preserves the dedicated diagnostic", async () => {
@@ -187,12 +187,12 @@ describe("GET /auth/confirm", () => {
 
   it("membership failed: falls back to the acceptance screen, never leaves a dead end", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "convite",
       token: "tok-123",
       payload: PAYLOAD,
-    } as ReturnType<typeof decidirConviteDoSignup>);
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
+    } as ReturnType<typeof decideSignupInvitation>);
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
 
     const { POST } = await import("./route");
     const res = await POST(envio("type=signup&token_hash=abc"));
@@ -202,7 +202,7 @@ describe("GET /auth/confirm", () => {
 
   it("without an invitation: still provisions the user's organization as before", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" });
+    vi.mocked(decideSignupInvitation).mockReturnValue({ tipo: "provisionar" });
 
     const { POST } = await import("./route");
     const res = await POST(envio("type=signup&token_hash=abc"));
@@ -210,7 +210,7 @@ describe("GET /auth/confirm", () => {
     expect(vi.mocked(ensureTenantForUser)).toHaveBeenCalledWith(USUARIO, {
       pistas: { acceptLanguage: null },
     });
-    expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
+    expect(vi.mocked(applyInvitation)).not.toHaveBeenCalled();
     expect(destino(res)).toBe("/onboarding/welcome");
   });
 
@@ -218,8 +218,8 @@ describe("GET /auth/confirm", () => {
     // Recorte do PR #714 (migration 0383). O e-mail acabou de ser provado pelo
     // `verifyOtp` do provedor; a empresa só nasce na aprovação do administrador.
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" });
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    vi.mocked(decideSignupInvitation).mockReturnValue({ tipo: "provisionar" });
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
 
     const { POST } = await import("./route");
     const res = await POST(envio("type=signup&token_hash=abc"));
@@ -230,12 +230,12 @@ describe("GET /auth/confirm", () => {
 
   it("valid invitation on a com_aprovacao installation: enters directly, the invitation already grants approval", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "convite",
       token: "tok",
       payload: PAYLOAD,
-    } as ReturnType<typeof decidirConviteDoSignup>);
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    } as ReturnType<typeof decideSignupInvitation>);
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
 
     const { POST } = await import("./route");
     const res = await POST(envio("type=signup&token_hash=abc"));

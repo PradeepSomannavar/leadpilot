@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import Link from "next/link";
@@ -23,7 +23,7 @@ import type {
   AdminLgpdStatus,
   AdminLgpdRequestType,
 } from "@/hooks/useAdminLGPDRequests";
-import { contagemDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
+import { deadlineCount } from "@/lib/lgpd/contagem-do-prazo";
 import { useT } from "@/hooks/i18n/useT";
 
 // Helpers
@@ -146,7 +146,7 @@ export function LgpdRequestsTable({
   isFetchingNextPage,
   onLoadMore,
 }: LgpdRequestsTableProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (data.length === 0) return <EmptyState />;
 
@@ -188,7 +188,7 @@ export function LgpdRequestsTable({
                   {relativeDate(row.received_at, localeDaData)}
                 </TableCell>
                 <TableCell className="text-xs whitespace-nowrap">
-                  {contagemDoPrazo(row.due_at, row.status, t)}
+                  {deadlineCount(row.due_at, row.status, t)}
                 </TableCell>
                 <TableCell>
                   <Badge variant={RISK_VARIANT[row.risk_level]} className="text-[10px]">

@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { processRagIndexer } from "@/workers/rag-indexer";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolverChaveDeEmbedding } from "@/lib/ai/embeddings/chave";
+import { resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
 import { acquireDebounce } from "@/lib/ai/rag/debounce";
-import { extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
+import { extractFileText } from "@/lib/ai/rag/ingest/documento";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
+  MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({ resolverChaveDeEmbedding: vi.fn() }));
+vi.mock("@/lib/ai/embeddings/chave", () => ({ resolveEmbeddingKey: vi.fn() }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
 vi.mock("@/lib/ai/rag/ingest/documento", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ai/rag/ingest/documento")>();
-  return { ...real, extrairTextoDoArquivo: vi.fn() };
+  return { ...real, extractFileText: vi.fn() };
 });
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: vi.fn(),
@@ -90,10 +90,10 @@ beforeEach(async () => {
   } as never);
 
   vi.mocked(acquireDebounce).mockResolvedValue(true as never);
-  vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org" } as never);
+  vi.mocked(resolveEmbeddingKey).mockResolvedValue({ origem: "org" } as never);
 
-  const { ErroDeExtracao: ErrorExtraction } = await import("@/lib/ai/rag/ingest/documento");
-  vi.mocked(extrairTextoDoArquivo).mockRejectedValue(
+  const { ExtractionError: ErrorExtraction } = await import("@/lib/ai/rag/ingest/documento");
+  vi.mocked(extractFileText).mockRejectedValue(
     new ErrorExtraction(
       "The file is no longer stored. Send it again.",
       "Object not found: org-1/tabela.pdf",

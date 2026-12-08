@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -10,8 +10,8 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 // The test channel "canal-com-chat" replies using the last inbound address;
 // the real channel-specific rule lives in the channel endpoint.
 vi.mock("@/lib/channels/endereco-da-ultima-recebida", () => ({
-  enderecoDaUltimaRecebida: vi.fn(async () => null),
-  respondePelaUltimaRecebida: (p: string | null | undefined) => p === "canal-com-chat",
+  lastReceivedAddress: vi.fn(async () => null),
+  replyViaLastReceived: (p: string | null | undefined) => p === "canal-com-chat",
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -85,7 +85,7 @@ beforeEach(() => {
     user: { id: USER, idioma: "pt-BR" },
     org: { orgId: ORG },
   } as never);
-  vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue(null);
+  vi.mocked(lastReceivedAddress).mockResolvedValue(null);
 });
 
 describe("GET /api/v1/conversations/[id]/reply-address", () => {
@@ -107,7 +107,7 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
   });
 
   it("last inbound @c.us from a number no longer on the profile → primary, without exposing the unlinked number", async () => {
-    vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("5521977776666@c.us");
+    vi.mocked(lastReceivedAddress).mockResolvedValue("5521977776666@c.us");
     const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888" },
       extras: [{ phone_number: "+5515999998888", wa_lid: null }],
@@ -127,7 +127,7 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
   });
 
   it("last inbound @c.us → +digits, via ultima_recebida", async () => {
-    vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("5515999998888@c.us");
+    vi.mocked(lastReceivedAddress).mockResolvedValue("5515999998888@c.us");
     const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888" },
       extras: [{ phone_number: "+5515999998888", wa_lid: null }],
@@ -147,7 +147,7 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
   });
 
   it("@lid belonging to an extra → the extra's number", async () => {
-    vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("777666555444@lid");
+    vi.mocked(lastReceivedAddress).mockResolvedValue("777666555444@lid");
     const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888", wa_lid: "111222333444" },
       extras: [{ phone_number: "+5515988887777", wa_lid: "777666555444" }],
@@ -163,7 +163,7 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
   });
 
   it("spec 21, D10: same 404 as sibling endpoints, with no phone number in the response", async () => {
-    vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("5511999998888@c.us");
+    vi.mocked(lastReceivedAddress).mockResolvedValue("5511999998888@c.us");
     const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888", is_personal: true },
       extras: [{ phone_number: "+5521977776666", wa_lid: null }],

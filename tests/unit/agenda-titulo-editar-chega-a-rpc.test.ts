@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-const { alterarAgendamentoHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
+const { updateAppointmentHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 
 const ORG = "aaaaaaaa-2222-4000-8000-00000000000a";

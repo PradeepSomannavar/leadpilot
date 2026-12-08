@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 
 import { safeNext } from "@/lib/auth/safe-next";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { confiarNesteDispositivo, DIAS_DE_CONFIANCA } from "@/lib/auth/dispositivo-confiavel";
-import { mfaBloqueadoPorFalhas, registrarFalhaDeMfa } from "@/lib/auth/rate-limit";
+import { trustThisDevice, TRUST_DAYS } from "@/lib/auth/dispositivo-confiavel";
+import { isMfaLockedByFailures, recordMfaFailure } from "@/lib/auth/rate-limit";
 
 export type VerifyMfaResult =
   | { ok: false; error: "mfa_invalid" }
@@ -29,7 +29,7 @@ export async function verifyMfa(code: string, next?: string, trustBrowser = fals
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const {
@@ -50,7 +50,7 @@ export async function verifyMfa(code: string, next?: string, trustBrowser = fals
     const parsed = parseInt(raw, 10);
     if (!Number.isNaN(parsed)) attempts = parsed;
   }
-  if (attempts >= MAX_ATTEMPTS || (await mfaBloqueadoPorFalhas(user.id))) {
+  if (attempts >= MAX_ATTEMPTS || (await isMfaLockedByFailures(user.id))) {
     return { ok: false, error: "mfa_locked", retry_in_seconds: ATTEMPT_TTL_SECONDS };
   }
 
@@ -73,7 +73,7 @@ export async function verifyMfa(code: string, next?: string, trustBrowser = fals
   });
 
   if (verifyErr) {
-    await registrarFalhaDeMfa(user.id);
+    await recordMfaFailure(user.id);
     const newAttempts = attempts + 1;
     store.set(ATTEMPT_COOKIE, String(newAttempts), {
       httpOnly: true,
@@ -112,7 +112,7 @@ export async function verifyMfa(code: string, next?: string, trustBrowser = fals
   // the browser must not fail login. Without the row, the next login simply asks for the code.
   const remembered =
     trustBrowser &&
-    (await confiarNesteDispositivo(user.id, totp.id, userAgent).then(
+    (await trustThisDevice(user.id, totp.id, userAgent).then(
       () => true,
       (e: unknown) => {
         logger.error("mfa_dispositivo_confiavel_falhou", {
@@ -128,7 +128,7 @@ export async function verifyMfa(code: string, next?: string, trustBrowser = fals
       actorUserId: user.id,
       resourceType: "user",
       resourceId: user.id,
-      metadata: { dias: DIAS_DE_CONFIANCA },
+      metadata: { dias: TRUST_DAYS },
       requestId,
       ip,
       userAgent,

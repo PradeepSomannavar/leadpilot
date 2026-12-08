@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { corpoDoEnvio } from "../edge/crm/send-message";
+import { sendBody } from "../edge/crm/send-message";
 import {
-  descreverMateriais,
-  historicoDoMaterial,
-  listarMateriaisDoAgente,
-  prepararMaterialDaEmpresa,
+  describeMaterials,
+  materialHistory,
+  listAgentMaterials,
+  prepareCompanyMaterial,
 } from "./materiais-da-empresa";
 import {
-  materialCompativelComCanal,
-  materialPertenceAOrganizacao,
-  nomeDoMaterialNaConversa,
-  nomeDoMaterialParaOCliente,
-  tipoDeMaterial,
-  TAMANHO_MAXIMO_DO_MATERIAL,
+  isMaterialCompatibleWithChannel,
+  materialBelongsToOrganization,
+  conversationMaterialName,
+  customerFacingMaterialName,
+  materialType,
+  MAX_MATERIAL_SIZE,
 } from "@/lib/materiais/materiais";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -70,7 +70,7 @@ function prepare(
 ) {
   const { db } = database(material, options.historico);
   const copy = vi.fn(options.copiar ?? (async () => true));
-  const result = prepararMaterialDaEmpresa(db, copy, {
+  const result = prepareCompanyMaterial(db, copy, {
     tenantId: ORG,
     agentId: AGENT,
     conversationId: CONVERSATION,
@@ -83,7 +83,7 @@ function prepare(
 
 describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
   it("PDF sends as DOCUMENT", () => {
-    expect(tipoDeMaterial("m.pdf", "application/pdf")).toEqual({
+    expect(materialType("m.pdf", "application/pdf")).toEqual({
       ok: true,
       type: "document",
       mime: "application/pdf",
@@ -91,36 +91,36 @@ describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
   });
 
   it("image sends as IMAGE", () => {
-    expect(tipoDeMaterial("m.png", "image/png")).toMatchObject({ ok: true, type: "image" });
+    expect(materialType("m.png", "image/png")).toMatchObject({ ok: true, type: "image" });
   });
 
   it("extension decides when MIME is absent", () => {
-    expect(tipoDeMaterial("m.pdf", null)).toMatchObject({ ok: true, type: "document" });
+    expect(materialType("m.pdf", null)).toMatchObject({ ok: true, type: "document" });
   });
 
   it("`octet-stream` is NOT a type: extension decides; no extension rejects", () => {
-    expect(tipoDeMaterial("m.pdf", "application/octet-stream")).toMatchObject({
+    expect(materialType("m.pdf", "application/octet-stream")).toMatchObject({
       ok: true,
       type: "document",
     });
-    const rejected = tipoDeMaterial("arquivo", "application/octet-stream");
+    const rejected = materialType("arquivo", "application/octet-stream");
     expect(rejected.ok).toBe(false);
   });
 
   it("rejects .webm because the extension can mean audio or video", () => {
-    const r = tipoDeMaterial("m.webm", null);
+    const r = materialType("m.webm", null);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toContain("This material has no identifiable type (no recognized MIME or known extension), and isn't sent:");
   });
 
   it("declared video and audio are not company materials", () => {
-    expect(tipoDeMaterial("m.mp4", "video/mp4")).toMatchObject({ ok: false });
-    expect(tipoDeMaterial("m.ogg", "audio/ogg")).toMatchObject({ ok: false });
+    expect(materialType("m.mp4", "video/mp4")).toMatchObject({ ok: false });
+    expect(materialType("m.ogg", "audio/ogg")).toMatchObject({ ok: false });
   });
 
   it("spreadsheets and presentations pass as documents", () => {
     expect(
-      tipoDeMaterial(
+      materialType(
         "m.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       ),
@@ -130,39 +130,39 @@ describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
 
 describe("materialCompativelComCanal — Instagram only accepts PDFs and images", () => {
   it("WhatsApp accepts everything approved by the rule", () => {
-    expect(materialCompativelComCanal("document", "application/vnd.ms-excel", "whatsapp")).toBe(true);
+    expect(isMaterialCompatibleWithChannel("document", "application/vnd.ms-excel", "whatsapp")).toBe(true);
   });
 
   it("Instagram accepts PDFs and images but rejects spreadsheets", () => {
-    expect(materialCompativelComCanal("document", "application/pdf", "instagram")).toBe(true);
-    expect(materialCompativelComCanal("image", "image/png", "instagram")).toBe(true);
-    expect(materialCompativelComCanal("document", "application/vnd.ms-excel", "instagram")).toBe(false);
+    expect(isMaterialCompatibleWithChannel("document", "application/pdf", "instagram")).toBe(true);
+    expect(isMaterialCompatibleWithChannel("image", "image/png", "instagram")).toBe(true);
+    expect(isMaterialCompatibleWithChannel("document", "application/vnd.ms-excel", "instagram")).toBe(false);
   });
 
   it("no declared channel defaults to WhatsApp rules", () => {
-    expect(materialCompativelComCanal("document", "application/vnd.ms-excel", null)).toBe(true);
+    expect(isMaterialCompatibleWithChannel("document", "application/vnd.ms-excel", null)).toBe(true);
   });
 });
 
 describe("materialPertenceAOrganizacao — path belongs to this organization", () => {
   it("accepts the upload route's generated format", () => {
-    expect(materialPertenceAOrganizacao(PATH, ORG)).toBe(true);
+    expect(materialBelongsToOrganization(PATH, ORG)).toBe(true);
   });
 
   it("rejects another organization's files", () => {
-    expect(materialPertenceAOrganizacao(PATH, OTHER_ORG)).toBe(false);
+    expect(materialBelongsToOrganization(PATH, OTHER_ORG)).toBe(false);
   });
 
   it("rejects names outside <uuid>.<ext>, including traversal, folders and empty names", () => {
-    expect(materialPertenceAOrganizacao(`${ORG}/../outra/x.pdf`, ORG)).toBe(false);
-    expect(materialPertenceAOrganizacao(`${ORG}/pasta/x.pdf`, ORG)).toBe(false);
-    expect(materialPertenceAOrganizacao(`${ORG}/`, ORG)).toBe(false);
+    expect(materialBelongsToOrganization(`${ORG}/../outra/x.pdf`, ORG)).toBe(false);
+    expect(materialBelongsToOrganization(`${ORG}/pasta/x.pdf`, ORG)).toBe(false);
+    expect(materialBelongsToOrganization(`${ORG}/`, ORG)).toBe(false);
   });
 });
 
 describe("nomeDoMaterialNaConversa — deterministic name", () => {
   it("prefixes `material-` while retaining the file", () => {
-    expect(nomeDoMaterialNaConversa(PATH)).toBe(
+    expect(conversationMaterialName(PATH)).toBe(
       "material-11111111-2222-4333-8444-555555555555.pdf",
     );
   });
@@ -170,15 +170,15 @@ describe("nomeDoMaterialNaConversa — deterministic name", () => {
 
 describe("nomeDoMaterialParaOCliente — customers see the company's name, not the bucket name", () => {
   it("material name plus stored file extension", () => {
-    expect(nomeDoMaterialParaOCliente("Catálogo 2026", PATH)).toBe("Catálogo 2026.pdf");
+    expect(customerFacingMaterialName("Catálogo 2026", PATH)).toBe("Catálogo 2026.pdf");
   });
 
   it("does not duplicate an extension already in the name", () => {
-    expect(nomeDoMaterialParaOCliente("tabela.PDF", PATH)).toBe("tabela.PDF");
+    expect(customerFacingMaterialName("tabela.PDF", PATH)).toBe("tabela.PDF");
   });
 
   it("slashes become hyphens; the name is not cut at the last segment", () => {
-    expect(nomeDoMaterialParaOCliente("Tabela 2026/2027", PATH)).toBe("Tabela 2026-2027.pdf");
+    expect(customerFacingMaterialName("Tabela 2026/2027", PATH)).toBe("Tabela 2026-2027.pdf");
   });
 });
 
@@ -211,7 +211,7 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
   }
 
   it("lists only materials passing every filter", async () => {
-    const list = await listarMateriaisDoAgente(dbWith(rowsLocal), {
+    const list = await listAgentMaterials(dbWith(rowsLocal), {
       tenantId: ORG,
       agentId: AGENT,
       canal: "whatsapp",
@@ -221,7 +221,7 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
   });
 
   it("Instagram offers PDFs but not spreadsheets", async () => {
-    const listLocal = await listarMateriaisDoAgente(
+    const listLocal = await listAgentMaterials(
       dbWith([
         { ...MATERIAL_READY, quando_enviar: "" },
         {
@@ -240,12 +240,12 @@ describe("listarMateriaisDoAgente — active, allowed and channel-compatible onl
 
 describe("descreverMateriais — the only place the model learns", () => {
   it("an empty list says NOT to use material_id", () => {
-    expect(descreverMateriais([])).toContain("NENHUM");
-    expect(descreverMateriais([])).toContain("Não use `material_id`");
+    expect(describeMaterials([])).toContain("NENHUM");
+    expect(describeMaterials([])).toContain("Não use `material_id`");
   });
 
   it("materials show id, name and when to send", () => {
-    const text = descreverMateriais([
+    const text = describeMaterials([
       { id: MATERIAL, nome: "Catálogo 2026", quandoEnviar: "quando pedirem preço", mime: "application/pdf", type: "document" },
     ]);
     expect(text).toContain(MATERIAL);
@@ -255,7 +255,7 @@ describe("descreverMateriais — the only place the model learns", () => {
   });
 
   it("long phrases do not become prompt paragraphs", () => {
-    const textLocal = descreverMateriais([
+    const textLocal = describeMaterials([
       { id: MATERIAL, nome: "x".repeat(300), quandoEnviar: "y".repeat(300), mime: "application/pdf", type: "document" },
     ]);
     expect(textLocal.split("\n").filter((l) => l.startsWith("- "))[0]!.length).toBeLessThan(300);
@@ -317,7 +317,7 @@ describe("prepararMaterialDaEmpresa — safeguards", () => {
   });
 
   it("files above the media cap → rejection", async () => {
-    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, tamanho: TAMANHO_MAXIMO_DO_MATERIAL + 1 });
+    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, tamanho: MAX_MATERIAL_SIZE + 1 });
     expect(await resultLocal5).toMatchObject({ ok: false, code: "material_grande_demais" });
   });
 
@@ -381,7 +381,7 @@ describe("prepararMaterialDaEmpresa — safeguards", () => {
 describe("historicoDoMaterial — queries the correct organization and conversation", () => {
   it("counts only outbounds with the same material_id in metadata", async () => {
     const { db, query } = database(null, { nas_ultimas_24h: "2", ultimo: "2026-11-06T12:00:00.000Z" });
-    const r = await historicoDoMaterial(db, {
+    const r = await materialHistory(db, {
       tenantId: ORG,
       conversationId: CONVERSATION,
       materialId: MATERIAL,
@@ -405,7 +405,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
 
   it("document type, path, MIME and material_id in metadata", () => {
     expect(
-      corpoDoEnvio(
+      sendBody(
         {
           ...base,
           body: "Segue o catálogo",
@@ -425,7 +425,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   });
 
   it("document name reaches the handler as `media_filename`", () => {
-    const bodyLocal = corpoDoEnvio(
+    const bodyLocal = sendBody(
       {
         ...base,
         body: "",
@@ -438,7 +438,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   });
 
   it("documents without captions have NO body", () => {
-    const bodyLocal2 = corpoDoEnvio(
+    const bodyLocal2 = sendBody(
       { ...base, body: "", media: { storagePath: "m.pdf", mime: "application/pdf", type: "document" } },
       "k",
     );
@@ -446,7 +446,7 @@ describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   });
 
   it("product photos do not declare material_id in metadata", () => {
-    const bodyLocal3 = corpoDoEnvio(
+    const bodyLocal3 = sendBody(
       { ...base, body: "foto", media: { storagePath: "p.jpg", mime: "image/jpeg" } },
       "k",
     );

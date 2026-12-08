@@ -2,25 +2,25 @@
 import type { Queryable } from '../queue/queue';
 import { decidePacing } from '../pacing/engine';
 import {
-  inicioDoPeriodoFechado,
-  msAteAJanelaAbrir,
-  type JanelaDeAtendimento,
+  closedPeriodStart,
+  msUntilWindowOpens,
+  type CustomerServiceWindow,
 } from './janela-de-atendimento';
 
 
 export const MARCA_DO_AVISO = 'aviso_fora_do_horario';
 
 
-export const TAMANHO_MAXIMO_DO_TEXTO = 1000;
+export const MAX_TEXT_LENGTH = 1000;
 
-export interface ContatoDoAviso {
+export interface NoticeContact {
   isBlocked: boolean;
   forceHuman: boolean;
   isAnonymized: boolean;
   phoneNumber: string | null;
 }
 
-export type DecisaoDoAviso =
+export type NoticeDecision =
   | { enviar: true; texto: string }
   | { enviar: false; motivo: string };
 
@@ -41,16 +41,16 @@ function readTextOfNotice(triggerConfig: unknown, key: string): string | null {
   if (typeof notice !== 'string') return null;
   const text = notice.trim();
   if (text === '') return null;
-  return text.slice(0, TAMANHO_MAXIMO_DO_TEXTO);
+  return text.slice(0, MAX_TEXT_LENGTH);
 }
 
 
-export function lerTextoDoAvisoForaDoHorario(triggerConfig: unknown): string | null {
+export function readAfterHoursNoticeText(triggerConfig: unknown): string | null {
   return readTextOfNotice(triggerConfig, CHAVE_DO_TEXTO_DO_AVISO);
 }
 
 
-export function lerTextoDoAvisoDeFeriadoForaDoHorario(triggerConfig: unknown): string | null {
+export function readHolidayAfterHoursNoticeText(triggerConfig: unknown): string | null {
   return readTextOfNotice(triggerConfig, CHAVE_DO_TEXTO_DO_FERIADO);
 }
 
@@ -60,7 +60,7 @@ function hasText(textLocal: string | null | undefined): textLocal is string {
 }
 
 
-export function textoDoAvisoHoje(input: {
+export function todayNoticeText(input: {
   texto: string | null;
   textoDeFeriado?: string | null;
   ehFeriadoNacional?: boolean;
@@ -72,12 +72,12 @@ export function textoDoAvisoHoje(input: {
 }
 
 
-export function chaveDoAviso(contactId: string, periodStart: Date): string {
+export function noticeKey(contactId: string, periodStart: Date): string {
   return `aviso-fora-do-horario:${contactId}:${periodStart.toISOString()}`;
 }
 
-export interface PerguntaDeAviso {
-  janela: JanelaDeAtendimento | null;
+export interface NoticeQuestion {
+  janela: CustomerServiceWindow | null;
   agora: Date;
 
   texto: string | null;
@@ -88,13 +88,13 @@ export interface PerguntaDeAviso {
 }
 
 
-export function preCheckDoAviso(input: PerguntaDeAviso): DecisaoDoAviso | null {
+export function noticePrecheck(input: NoticeQuestion): NoticeDecision | null {
 
 
   if (input.janela === null) return { enviar: false, motivo: 'sem_janela' };
 
 
-  if (msAteAJanelaAbrir(input.janela, input.agora) === null && input.ehFeriadoNacional !== true)
+  if (msUntilWindowOpens(input.janela, input.agora) === null && input.ehFeriadoNacional !== true)
     return { enviar: false, motivo: 'dentro_da_janela' };
 
 
@@ -103,15 +103,15 @@ export function preCheckDoAviso(input: PerguntaDeAviso): DecisaoDoAviso | null {
   return null;
 }
 
-export interface DecisaoCompleta extends PerguntaDeAviso {
-  contato: ContatoDoAviso | null;
+export interface FullDecision extends NoticeQuestion {
+  contato: NoticeContact | null;
   ehNumeroInterno: boolean;
   jaAvisado: boolean;
 }
 
 
-export function decideAvisoForaDoHorario(input: DecisaoCompleta): DecisaoDoAviso {
-  const price = preCheckDoAviso(input);
+export function decideAfterHoursNotice(input: FullDecision): NoticeDecision {
+  const price = noticePrecheck(input);
   if (price) return price;
 
   const { contato: contact } = input;
@@ -129,14 +129,14 @@ export function decideAvisoForaDoHorario(input: DecisaoCompleta): DecisaoDoAviso
 
 
 
-  const textLocal2 = textoDoAvisoHoje(input);
+  const textLocal2 = todayNoticeText(input);
   if (textLocal2 === null) return { enviar: false, motivo: 'sem_configuracao' };
   return { enviar: true, texto: textLocal2 };
 }
 
-export interface PortasDoAviso {
+export interface NoticePorts {
 
-  leContato(organizationId: string, contactId: string): Promise<ContatoDoAviso | null>;
+  leContato(organizationId: string, contactId: string): Promise<NoticeContact | null>;
 
   ehNumeroInterno(organizationId: string, phoneNumber: string): Promise<boolean>;
 
@@ -160,7 +160,7 @@ export interface PortasDoAviso {
   }): Promise<void>;
 }
 
-export interface EntradaDoAviso {
+export interface NoticeInput {
   organizationId: string;
   conversationId: string;
   contactId: string;
@@ -168,7 +168,7 @@ export interface EntradaDoAviso {
   texto: string | null;
 
   textoDeFeriado?: string | null;
-  janela: JanelaDeAtendimento | null;
+  janela: CustomerServiceWindow | null;
   agora: Date;
 
   ehFeriadoNacional?: boolean;
@@ -176,8 +176,8 @@ export interface EntradaDoAviso {
 
 
 async function questionIfTodayIsHoliday(
-  deps: PortasDoAviso,
-  inputLocal2: EntradaDoAviso,
+  deps: NoticePorts,
+  inputLocal2: NoticeInput,
 ): Promise<boolean> {
   if (!deps.ehFeriadoNacionalHoje) return false;
   try {
@@ -188,14 +188,14 @@ async function questionIfTodayIsHoliday(
 }
 
 
-export async function enviaAvisoForaDoHorario(
-  deps: PortasDoAviso,
-  inputLocal3: EntradaDoAviso,
-): Promise<DecisaoDoAviso> {
+export async function sendAfterHoursNotice(
+  deps: NoticePorts,
+  inputLocal3: NoticeInput,
+): Promise<NoticeDecision> {
 
 
   if (!hasText(inputLocal3.texto) && !hasText(inputLocal3.textoDeFeriado)) {
-    const withoutText = preCheckDoAviso({ ...inputLocal3, ehFeriadoNacional: false });
+    const withoutText = noticePrecheck({ ...inputLocal3, ehFeriadoNacional: false });
     if (withoutText) return withoutText;
   }
 
@@ -205,14 +205,14 @@ export async function enviaAvisoForaDoHorario(
     inputLocal3.ehFeriadoNacional ?? (await questionIfTodayIsHoliday(deps, inputLocal3));
 
 
-  const priceLocal = preCheckDoAviso({ ...inputLocal3, ehFeriadoNacional: isHolidayNational });
+  const priceLocal = noticePrecheck({ ...inputLocal3, ehFeriadoNacional: isHolidayNational });
   if (priceLocal) return priceLocal;
 
 
-  const window = inputLocal3.janela as JanelaDeAtendimento;
-  const periodStartLocal = inicioDoPeriodoFechado(window, inputLocal3.agora);
+  const window = inputLocal3.janela as CustomerServiceWindow;
+  const periodStartLocal = closedPeriodStart(window, inputLocal3.agora);
   if (periodStartLocal === null) return { enviar: false, motivo: 'sem_periodo' };
-  const keyLocal2 = chaveDoAviso(inputLocal3.contactId, periodStartLocal);
+  const keyLocal2 = noticeKey(inputLocal3.contactId, periodStartLocal);
 
 
   const contactLocal = await deps.leContato(inputLocal3.organizationId, inputLocal3.contactId);
@@ -223,7 +223,7 @@ export async function enviaAvisoForaDoHorario(
   const alreadyNotified = await deps.jaAvisado(inputLocal3.organizationId, inputLocal3.contactId, keyLocal2);
 
 
-  const decisionLocal = decideAvisoForaDoHorario({
+  const decisionLocal = decideAfterHoursNotice({
     janela: window,
     agora: inputLocal3.agora,
     texto: inputLocal3.texto,
@@ -273,11 +273,11 @@ export async function enviaAvisoForaDoHorario(
 type LogDoAviso = { warn(messageLocal: string, meta?: unknown): void };
 
 
-export function portasDeProducao(
+export function productionPorts(
   db: Queryable,
   supabase: unknown,
   log?: LogDoAviso,
-): PortasDoAviso {
+): NoticePorts {
   return {
     async leContato(organizationId, contactId) {
       const sql = (columns: string) =>
@@ -330,7 +330,7 @@ export function portasDeProducao(
 
     async ehFeriadoNacionalHoje(organizationId, nowLocal3) {
       try {
-        const [{ fusoDaOrganizacao: timeZoneFromOrganization }, { lerFeriadoDoTurno: readHolidayOfTurn }] = await Promise.all([
+        const [{ organizationTimeZone: timeZoneFromOrganization }, { readTurnHoliday: readHolidayOfTurn }] = await Promise.all([
           import('./fuso-da-org'),
           import('./feriado-nacional'),
         ]);

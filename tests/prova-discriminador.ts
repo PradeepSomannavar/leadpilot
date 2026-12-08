@@ -1,15 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { carimbar } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { stamp } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
 async function main(): Promise<void> {
-  carimbar(["tests/prova-discriminador.ts"]);
+  stamp(["tests/prova-discriminador.ts"]);
   const ids = process.argv.slice(2);
   const [orders, crmAlive] = [ids[0]!, ids[ids.length - 1]!];
   const seen: string[] = [];

@@ -1,4 +1,4 @@
-export interface LinhaDeEtiqueta {
+export interface TagRow {
   etiqueta: string;
   conversas: number;
   abertas: number;
@@ -7,9 +7,9 @@ export interface LinhaDeEtiqueta {
   fatia: number;
 }
 
-export interface RelatorioPorEtiqueta {
+export interface ReportByTag {
   janela: { de: string; ate: string; tz: string };
-  linhas: LinhaDeEtiqueta[];
+  linhas: TagRow[];
   total_etiquetagens: number;
   sem_dados: boolean;
   motivo: string | null;
@@ -21,13 +21,13 @@ function isoData(data: Date): string {
   return `${data.getFullYear()}-${two(data.getMonth() + 1)}-${two(data.getDate())}`;
 }
 
-export function janelaDeDias(days: number, now: Date = new Date()): { de: string; ate: string } {
+export function dayWindow(days: number, now: Date = new Date()): { de: string; ate: string } {
   const start = new Date(now);
   start.setDate(start.getDate() - (days - 1));
   return { de: isoData(start), ate: isoData(now) };
 }
 
-export function esperaLegivel(seconds: number | null): string {
+export function readableWait(seconds: number | null): string {
   if (seconds === null) return "—";
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.round(seconds / 60);

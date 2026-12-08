@@ -2,11 +2,11 @@
  * Shared helpers for onboarding Server Actions: resolve auth + active org +
  * admin client (we use service-role here because we do narrow targeted …
  */
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
 import { permanentAccessError, supportWriteError } from "@/lib/impersonate/support";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isOperating } from "@/lib/organizacao/operante";
 import { redirect } from "next/navigation";
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
@@ -51,7 +51,7 @@ export async function requireOnboardingCtx(tabOrgId?: string): Promise<Onboardin
     if (member) {
       // Same rule as `resolveActiveOrg`: no writes to a non-operational organization.
       // This path does not call that function, so it repeats the check.
-      if (!ehOperante(member.org_status)) redirect("/account-suspended");
+      if (!isOperating(member.org_status)) redirect("/account-suspended");
       return {
         userId: user.id,
         orgId: member.organization_id,
@@ -113,7 +113,7 @@ export async function patchOnboardingState(
   try {
     await writeOnboardingPatch(admin, orgId, state, patch, extra, options);
   } finally {
-    invalidarOrg(orgId);
+    invalidateOrganization(orgId);
   }
 }
 

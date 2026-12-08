@@ -1,5 +1,5 @@
-import { type Contexto, contatoId, exigir, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, contactId, requireValue, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const taskId = (n: number) => `7a5c0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -24,10 +24,10 @@ function stillToday() {
   return dayAt(0, Math.floor(limit / 60), limit % 60);
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
 
-  const leads = exigir(
+  const leads = requireValue(
     await db.from("crm_leads").select("id, title").eq("organization_id", org).in("title", [demo(LEAD_MARIANA), demo(LEAD_FERNANDA)]),
     "negócios da base",
   ) as Array<{ id: string; title: string }>;
@@ -41,22 +41,22 @@ export async function semear(c: Contexto) {
     {
       n: 1, title: "Ligar para o Roberto e remarcar a fisioterapia",
       description: "Ele pediu para trocar a sessão de amanhã por causa do trabalho. Oferecer quarta ou sexta de manhã.",
-      due_date: dayAt(-1, 10), priority: "high", status: "pending", assigned_to: person.helena, contact_id: contatoId(2),
+      due_date: dayAt(-1, 10), priority: "high", status: "pending", assigned_to: person.helena, contact_id: contactId(2),
     },
     {
       n: 2, title: "Enviar o plano alimentar revisado da Mariana",
       description: "A nutricionista ajustou o café da manhã. Mandar o PDF e marcar o retorno.",
-      due_date: dayAt(-2, 18), priority: "urgent", status: "pending", assigned_to: person.ana, contact_id: contatoId(1), lead_id: lead(LEAD_MARIANA),
+      due_date: dayAt(-2, 18), priority: "urgent", status: "pending", assigned_to: person.ana, contact_id: contactId(1), lead_id: lead(LEAD_MARIANA),
     },
     {
       n: 3, title: "Confirmar o retorno da Fernanda com o Dr. Paulo",
       description: "Retorno pós-cirúrgico de quinta às 9h30. Ver se precisa trocar o curativo.",
-      due_date: stillToday(), priority: "high", status: "pending", assigned_to: person.helena, contact_id: contatoId(5), lead_id: lead(LEAD_FERNANDA),
+      due_date: stillToday(), priority: "high", status: "pending", assigned_to: person.helena, contact_id: contactId(5), lead_id: lead(LEAD_FERNANDA),
     },
     {
       n: 4, title: "Conferir as guias do convênio Unimed da Juliana",
       description: null,
-      due_date: dayAt(2, 14), priority: "medium", status: "pending", assigned_to: person.carlos, contact_id: contatoId(3),
+      due_date: dayAt(2, 14), priority: "medium", status: "pending", assigned_to: person.carlos, contact_id: contactId(3),
     },
     {
       n: 5, title: "Repor luvas e máscaras do consultório odontológico",
@@ -81,31 +81,31 @@ export async function semear(c: Contexto) {
     {
       n: 9, title: "Enviar o endereço da clínica para a Fernanda",
       description: null,
-      due_date: dayAt(-1, 15), priority: "medium", status: "done", assigned_to: person.helena, contact_id: contatoId(5),
+      due_date: dayAt(-1, 15), priority: "medium", status: "done", assigned_to: person.helena, contact_id: contactId(5),
     },
     {
       n: 10, title: "Ligar para o Antônio sobre o pacote de pilates",
       description: "Ele disse que ia conversar com a esposa. Ele mesmo vai retornar.",
-      due_date: dayAt(-3, 11), priority: "low", status: "cancelled", assigned_to: person.ana, contact_id: contatoId(9),
+      due_date: dayAt(-3, 11), priority: "low", status: "cancelled", assigned_to: person.ana, contact_id: contactId(9),
     },
   ];
 
-  semErro(await db.from("crm_tasks").delete().eq("organization_id", org).in("id", TASKS.map((t) => taskId(t.n))), "limpar tarefas");
-  semErro(await db.from("crm_tasks").delete().eq("organization_id", org).in("title", CREATED_IN_LESSONS), "limpar tarefas das lições");
+  assertNoError(await db.from("crm_tasks").delete().eq("organization_id", org).in("id", TASKS.map((t) => taskId(t.n))), "limpar tarefas");
+  assertNoError(await db.from("crm_tasks").delete().eq("organization_id", org).in("title", CREATED_IN_LESSONS), "limpar tarefas das lições");
 
   const rows = TASKS.map(({ n, ...t }, i) => ({
     lead_id: null as string | null, contact_id: null as string | null, ...t,
     id: taskId(n), organization_id: org, created_by: person.helena,
     created_at: new Date(Date.now() - (i + 1) * 3_600_000).toISOString(),
   }));
-  semErro(await db.from("crm_tasks").insert(rows), "tarefas");
+  assertNoError(await db.from("crm_tasks").insert(rows), "tarefas");
 
   const ids = rows.map((t) => t.id);
-  semErro(
+  assertNoError(
     await db.from("crm_lead_activities").delete().eq("organization_id", org).eq("source_module", "tarefas").in("source_id", ids),
     "limpar linha do tempo das tarefas",
   );
-  semErro(
+  assertNoError(
     await db.from("crm_lead_activities").insert(
       rows.filter((t) => t.lead_id).map((t) => ({
         organization_id: org, lead_id: t.lead_id, contact_id: t.contact_id,

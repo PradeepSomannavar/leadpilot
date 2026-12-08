@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 
@@ -20,7 +20,7 @@ export async function GET(_req: NextRequest) {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
@@ -150,7 +150,7 @@ export async function GET(_req: NextRequest) {
 
 function methodNotAllowed(req: NextRequest) {
   // #4107: the 405 is also an /api/ response and carries the request ID.
-  return comIdDaRequisicao(
+  return withRequestId(
     new Response(
       JSON.stringify({
         error: {

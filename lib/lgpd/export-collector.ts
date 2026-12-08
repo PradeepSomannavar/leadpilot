@@ -1,20 +1,20 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { agenteAtende } from "@/lib/ai/agents/no-ar";
+import { isAgentServing } from "@/lib/ai/agents/no-ar";
 import {
-  art15DoControlador,
-  type Art15DoControlador,
+  controllerArt15,
+  type ControllerArt15,
 } from "@/lib/legal/art15";
 import {
-  citacaoDaLei,
-  PAIS_PADRAO,
-  perfilDoPais,
-  type AutoridadeDeSupervisao,
-  type PerfilDoPais,
+  lawCitation,
+  DEFAULT_COUNTRY,
+  countryProfile,
+  type SupervisoryAuthority,
+  type CountryProfile,
 } from "@/lib/legal/perfil-do-pais";
 import { logger } from "@/lib/logger";
-import { textoLegivelDeMencao } from "@/lib/notifications/mentions";
-import { camposLegiveis, perguntasDosGrafos, type CampoLegivel } from "@/lib/lgpd/campos-personalizados";
+import { readableMentionText } from "@/lib/notifications/mentions";
+import { readableFields, graphQuestions, type ReadableField } from "@/lib/lgpd/campos-personalizados";
 import { maskPhone } from "@/lib/lgpd/mask";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { Json } from "@/lib/database.types";
@@ -54,7 +54,7 @@ export interface ContactSnapshot {
 
   custom_fields: Record<string, unknown>;
 
-  campos_legiveis: CampoLegivel[];
+  campos_legiveis: ReadableField[];
 
   cpf_informado_na_conversa: boolean;
 }
@@ -148,7 +148,7 @@ export interface LeadFieldProposalRow {
 
 
 
-export interface AcessoMcpRow {
+export interface McpAccessRow {
   servidor_id: string;
   escopos: string[];
   criado_em: string | null;
@@ -294,7 +294,7 @@ export interface HonorariosContratoRow {
 }
 
 
-export interface HonorariosParcelaRow {
+export interface FeeInstallmentRow {
   id: string;
   contrato_id: string;
   numero: number;
@@ -370,7 +370,7 @@ export interface CaseChatMessageRow {
 }
 
 
-export interface PassagemDeAtendimentoRow {
+export interface CustomerServiceHandoffRow {
   id: string;
   conversation_id: string;
   caso_id: string | null;
@@ -389,7 +389,7 @@ export interface PassagemDeAtendimentoRow {
 }
 
 
-export interface AvisoDeCasoEntregaRow {
+export interface CaseNoticeDeliveryRow {
   id: string;
   case_id: string;
   destino_mascarado: string | null;
@@ -401,7 +401,7 @@ export interface AvisoDeCasoEntregaRow {
 }
 
 
-export interface DemandaRow {
+export interface RequestRow {
   id: string;
   agent_case_id: string | null;
   origem: string;
@@ -477,7 +477,7 @@ export interface CampaignSuppressionRow {
 }
 
 
-export interface Art15NoDocumento {
+export interface DocumentArt15 {
 
   finalidades: string | null;
 
@@ -485,7 +485,7 @@ export interface Art15NoDocumento {
 
   prazo_conservacao: string | null;
 
-  autoridade: AutoridadeDeSupervisao;
+  autoridade: SupervisoryAuthority;
 
   decisoes_automatizadas: string;
 }
@@ -510,7 +510,7 @@ export interface ExportPayload {
 
   fuso?: string;
 
-  art15?: Art15NoDocumento;
+  art15?: DocumentArt15;
 
   messages_completas?: MessageRow[];
 
@@ -527,7 +527,7 @@ export interface ExportPayload {
   leads: LeadRow[];
 
   honorarios_contratos: HonorariosContratoRow[];
-  honorarios_parcelas: HonorariosParcelaRow[];
+  honorarios_parcelas: FeeInstallmentRow[];
 
   cadencias_inscricoes?: { id: string; cadence_id: string; lead_id: string; status: string; motivo_parada: string | null; rastreio_consentido: boolean; consentimento_em: string | null; emails_enviados: number; aberturas: number; created_at: string; concluida_em: string | null; parada_em: string | null }[];
   cadencias_eventos?: { id: string; enrollment_id: string; tipo: string; created_at: string }[];
@@ -536,8 +536,8 @@ export interface ExportPayload {
   activities: ActivityRow[];
   checkpoints: CheckpointRow[];
 
-  mcp_pedidos_de_acesso?: AcessoMcpRow[];
-  mcp_acessos?: AcessoMcpRow[];
+  mcp_pedidos_de_acesso?: McpAccessRow[];
+  mcp_acessos?: McpAccessRow[];
   appointments: AppointmentRow[];
 
   calendar_waitlist?: WaitlistRow[];
@@ -558,12 +558,12 @@ export interface ExportPayload {
 
   cases: CaseRow[];
   case_events: CaseEventRow[];
-  demandas: DemandaRow[];
+  demandas: RequestRow[];
 
   case_chat_messages: CaseChatMessageRow[];
 
-  passagens: PassagemDeAtendimentoRow[];
-  avisos_de_caso: AvisoDeCasoEntregaRow[];
+  passagens: CustomerServiceHandoffRow[];
+  avisos_de_caso: CaseNoticeDeliveryRow[];
 
   campaign_recipients: CampaignRecipientRow[];
 
@@ -706,7 +706,7 @@ interface Controller {
 
   timezone: string | null;
 
-  art15: Art15DoControlador;
+  art15: ControllerArt15;
 }
 
 
@@ -742,11 +742,11 @@ async function readController(
     dpo_email: data.dpo_email?.trim() || dpoOfInstallation,
     country: (data as { country?: string | null }).country ?? null,
     timezone: (data as { timezone?: string | null }).timezone ?? null,
-    art15: art15DoControlador((data as { settings?: unknown }).settings),
+    art15: controllerArt15((data as { settings?: unknown }).settings),
   };
 }
 
-export function toolCallsParaOTitular(toolCalls: unknown): unknown[] {
+export function toolCallsForDataSubject(toolCalls: unknown): unknown[] {
   const steps = Array.isArray(toolCalls) ? (toolCalls as unknown[]) : [];
   return steps.map((p) => {
     const step = (p ?? {}) as {
@@ -805,11 +805,11 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
 
 
-  const profile = perfilDoPais(controller.country);
+  const profile = countryProfile(controller.country);
 
 
   const decisionsAutomated =
-    profile.codigo === PAIS_PADRAO
+    profile.codigo === DEFAULT_COUNTRY
       ? ""
       : await describeDecisionsAutomated(admin, organizationId, requestId);
 
@@ -875,7 +875,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
           error: enrollmentsError.message,
         });
       }
-      const readable = camposLegiveis(customFields, perguntasDosGrafos(graphs));
+      const readable = readableFields(customFields, graphQuestions(graphs));
       contactLid = data.wa_lid ?? null;
       contact = {
         id: data.id,
@@ -1126,7 +1126,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
 
   let honorariosContracts: HonorariosContratoRow[] = [];
-  let honorariosInstallments: HonorariosParcelaRow[] = [];
+  let honorariosInstallments: FeeInstallmentRow[] = [];
   const leadIds = leads.map((l) => l.id);
 
 
@@ -1293,8 +1293,8 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
 
 
-  let mcpRequests: AcessoMcpRow[] = [];
-  let mcpAccesses: AcessoMcpRow[] = [];
+  let mcpRequests: McpAccessRow[] = [];
+  let mcpAccesses: McpAccessRow[] = [];
   if (contactId) {
     const requestsLocal = await admin
       .from("mcp_oauth_pedidos")
@@ -1829,7 +1829,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     )) {
       ai_agent_runs.push({
         ...(run as NonNullable<ExportPayload["ai_agent_runs"]>[number]),
-        tool_calls: toolCallsParaOTitular(run.tool_calls),
+        tool_calls: toolCallsForDataSubject(run.tool_calls),
       });
     }
     for (const state of await lePaginated((of, until) =>
@@ -1847,10 +1847,10 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
   const cases: CaseRow[] = [];
   const case_events: CaseEventRow[] = [];
-  let requests: DemandaRow[] = [];
+  let requests: RequestRow[] = [];
   const case_chat_messages: CaseChatMessageRow[] = [];
-  const handoffs: PassagemDeAtendimentoRow[] = [];
-  const noticesOfCase: AvisoDeCasoEntregaRow[] = [];
+  const handoffs: CustomerServiceHandoffRow[] = [];
+  const noticesOfCase: CaseNoticeDeliveryRow[] = [];
   const conversation_drafts: NonNullable<ExportPayload["conversation_drafts"]> = [];
   const conversation_notes: NonNullable<ExportPayload["conversation_notes"]> = [];
   if (contactId) {
@@ -2015,7 +2015,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
         if (error) throw error;
 
 
-        conversation_notes.push(...(data ?? []).map((n) => ({ ...n, body: textoLegivelDeMencao(n.body) })));
+        conversation_notes.push(...(data ?? []).map((n) => ({ ...n, body: readableMentionText(n.body) })));
         if (!data || data.length < pageSize) break;
       }
     }
@@ -2136,7 +2136,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     organization_legal_name: controller.legal_name,
     organization_display_name: controller.display_name,
     dpo_email: controller.dpo_email,
-    lei_citada: citacaoDaLei(profile),
+    lei_citada: lawCitation(profile),
     ...outsideBrazil(profile, controller),
     ...blockArt15(profile, controller, decisionsAutomated),
     ...bodyOfCopyComplete(messagesComplete, sectionsInLimit),
@@ -2201,10 +2201,10 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
 
 function outsideBrazil(
-  profile: PerfilDoPais,
+  profile: CountryProfile,
   controller: Controller,
 ): Pick<ExportPayload, "lei_rotulo" | "papel_controlador" | "papel_encarregado" | "fuso"> {
-  if (profile.codigo === PAIS_PADRAO) return {};
+  if (profile.codigo === DEFAULT_COUNTRY) return {};
   return {
     ...(profile.lei?.rotuloNoDocumento ? { lei_rotulo: profile.lei.rotuloNoDocumento } : {}),
     papel_controlador: profile.papel.controlador,
@@ -2232,7 +2232,7 @@ async function describeDecisionsAutomated(
     });
     return "It wasn't possible to determine in this report: reading the controller's AI agents failed.";
   }
-  const online = (data ?? []).filter((a) => agenteAtende(a));
+  const online = (data ?? []).filter((a) => isAgentServing(a));
   if (online.length === 0) {
     return "There's no AI assistant replying to your messages in this organization.";
   }
@@ -2259,12 +2259,12 @@ async function describeDecisionsAutomated(
 }
 
 function blockArt15(
-  profile: PerfilDoPais,
+  profile: CountryProfile,
   controller: Controller,
   decisions: string,
 ): Pick<ExportPayload, "art15"> {
   const authority = profile.autoridadeDeSupervisao;
-  if (profile.codigo === PAIS_PADRAO || !authority || !profile.lei?.revisada || !decisions) {
+  if (profile.codigo === DEFAULT_COUNTRY || !authority || !profile.lei?.revisada || !decisions) {
     return {};
   }
   return {
@@ -2300,16 +2300,16 @@ function emptyPayload(
     organization_legal_name: controller.legal_name,
     organization_display_name: controller.display_name,
     dpo_email: controller.dpo_email,
-    lei_citada: citacaoDaLei(perfilDoPais(controller.country)),
-    ...outsideBrazil(perfilDoPais(controller.country), controller),
+    lei_citada: lawCitation(countryProfile(controller.country)),
+    ...outsideBrazil(countryProfile(controller.country), controller),
 
 
     ...blockArt15(
-      perfilDoPais(controller.country),
+      countryProfile(controller.country),
       controller,
       "None of your personal data was found in the internal systems, so this report has no automated processing of your data to describe.",
     ),
-    documento_rotulo: perfilDoPais(controller.country).documento.rotulo,
+    documento_rotulo: countryProfile(controller.country).documento.rotulo,
     generated_at: new Date().toISOString(),
     no_local_footprint: true,
     contact: null,

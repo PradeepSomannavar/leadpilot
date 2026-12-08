@@ -24,7 +24,7 @@ function hostPrivate(host: string): boolean {
 }
 
 
-export function urlPublicaUsavel(raw: string | null | undefined): boolean {
+export function usablePublicUrl(raw: string | null | undefined): boolean {
   if (typeof raw !== "string" || raw.trim() === "") return false;
   let url: URL;
   try {
@@ -39,11 +39,11 @@ export function urlPublicaUsavel(raw: string | null | undefined): boolean {
 }
 
 
-export function linkDoCaso(base: string, caseId: string): string {
+export function caseLink(base: string, caseId: string): string {
   return `${base.replace(/\/+$/, "")}/app/ai/cases?caso=${caseId}`;
 }
 
 
-export function linkDoNegocio(base: string, leadId: string): string {
+export function dealLink(base: string, leadId: string): string {
   return `${base.replace(/\/+$/, "")}/app/leads/${leadId}`;
 }

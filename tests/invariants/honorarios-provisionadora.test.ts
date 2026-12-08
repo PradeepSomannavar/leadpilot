@@ -1,6 +1,6 @@
-import { moldeDeProvisionadora } from "./molde-de-provisionadora";
+import { provisionerTemplate } from "./molde-de-provisionadora";
 
-moldeDeProvisionadora({
+provisionerTemplate({
   modulo: "honorarios",
   tabelas: ["honorarios_contratos", "honorarios_parcelas"],
   protecaoPropria: ["honorarios_contratos", "honorarios_parcelas"],

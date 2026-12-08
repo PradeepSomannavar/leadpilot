@@ -34,7 +34,7 @@ const {
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: refreshMock }) }));
-vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: authMock, usePermission: () => true, usePaisDaOrgAtiva: () => "BR" }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: authMock, usePermission: () => true, useActiveOrgCountry: () => "BR" }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/followup/useFollowupFlows", () => ({ useFollowupFlows: flowsMock }));
 // #2155 — the destination pipeline/stage selector uses the SAME hooks as webhooks.
@@ -53,7 +53,7 @@ vi.mock("@/hooks/ai/useRouters", () => {
     useTestRouter: testeMock,
     // #2569 — the editor fetches saved-pipeline stages through this hook, with
     // the pipeline ID identifying WHICH stages are valid.
-    useEstagiosDoFunil: (id: string | null) => pipelineStagesMock(id),
+    usePipelineStageSummaries: (id: string | null) => pipelineStagesMock(id),
   };
 });
 

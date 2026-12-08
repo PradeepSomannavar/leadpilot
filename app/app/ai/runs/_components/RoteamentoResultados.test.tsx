@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RoteamentoResultados } from './RoteamentoResultados';
+import { RoutingResults } from './RoteamentoResultados';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 const caseRow = {
@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("routing results tab", () => {
   it("shows independent Jev results with context and cost, without inventing agreement", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: resultResponse }), { status: 200 })));
-    render(<RoteamentoResultados />);
+    render(<RoutingResults />);
     const row = await screen.findByTestId(`roteamento-${caseRow.id}`);
     expect(row).toHaveTextContent('Jev; on-demand fallback');
     expect(row).toHaveTextContent('History window 8');
@@ -40,7 +40,7 @@ describe("routing results tab", () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
       new Response(JSON.stringify(init?.method === 'PATCH' ? { data: { alterado: true } } : { data: resultResponse }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
-    render(<RoteamentoResultados />);
+    render(<RoutingResults />);
     const selector = await screen.findByLabelText('Review');
     fireEvent.change(selector, { target: { value: 'incorreto' } });
     await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));

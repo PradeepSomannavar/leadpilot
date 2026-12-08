@@ -36,7 +36,7 @@ async function importWithEnv(vars: Record<string, string>) {
   vi.resetModules();
   for (const [k, v] of Object.entries(vars)) process.env[k] = v;
   const mod = await import("@/lib/agenda/google/config");
-  mod.invalidarCredencialDoGoogle();
+  mod.invalidateGoogleCredential();
   return mod;
 }
 
@@ -59,7 +59,7 @@ describe("Google configuration: bank first, .env as floor", () => {
 
     rowOfDatabase = { client_id: "do-banco.apps.googleusercontent.com", client_secret_encrypted: "\\xCIFRADO" };
     decifrado = "GOCSPX-do-banco";
-    return importWithEnv(IN_ENV).then(async ({ configuracaoDoGoogle: configurationOfGoogle }) => {
+    return importWithEnv(IN_ENV).then(async ({ googleConfig: configurationOfGoogle }) => {
       const app = await configurationOfGoogle();
       expect(app?.clientId).toBe("do-banco.apps.googleusercontent.com");
       expect(app?.clientSecret).toBe("GOCSPX-do-banco");
@@ -68,7 +68,7 @@ describe("Google configuration: bank first, .env as floor", () => {
 
   it("without a line in the bank, .env is worth it — it’s the rollback floor", async () => {
     rowOfDatabase = null;
-    const { configuracaoDoGoogle: configurationOfGoogle } = await importWithEnv(IN_ENV);
+    const { googleConfig: configurationOfGoogle } = await importWithEnv(IN_ENV);
     const app = await configurationOfGoogle();
     expect(app?.clientId).toBe("do-env.apps.googleusercontent.com");
     expect(app?.clientSecret).toBe("GOCSPX-do-env");
@@ -76,7 +76,7 @@ describe("Google configuration: bank first, .env as floor", () => {
 
   it("non-existent table (clone without 0201) DOES NOT drop the Agenda", async () => {
     errorOfReading = { code: "42P01", message: 'relation "platform_google_oauth" does not exist' };
-    const { configuracaoDoGoogle: configurationOfGoogle } = await importWithEnv(IN_ENV);
+    const { googleConfig: configurationOfGoogle } = await importWithEnv(IN_ENV);
     const app = await configurationOfGoogle();
     expect(app?.clientId).toBe("do-env.apps.googleusercontent.com");
   });
@@ -84,7 +84,7 @@ describe("Google configuration: bank first, .env as floor", () => {
   it("decrypts that failure falls to the ENTIRE .env — sources do not mix", async () => {
     rowOfDatabase = { client_id: "do-banco.apps.googleusercontent.com", client_secret_encrypted: "\\xCORROMPIDO" };
     decifrado = null;
-    const { configuracaoDoGoogle: configurationOfGoogle } = await importWithEnv(IN_ENV);
+    const { googleConfig: configurationOfGoogle } = await importWithEnv(IN_ENV);
     const app = await configurationOfGoogle();
     expect(app?.clientId, "misturou o client_id do banco com o segredo do .env").toBe(
       "do-env.apps.googleusercontent.com",
@@ -96,7 +96,7 @@ describe("Google configuration: bank first, .env as floor", () => {
 
 
     rowOfDatabase = { client_id: "so-o-id.apps.googleusercontent.com", client_secret_encrypted: null };
-    const { configuracaoDoGoogle: configurationOfGoogle, googleEstaConfigurado: googleIsConfigured } = await importWithEnv({
+    const { googleConfig: configurationOfGoogle, isGoogleConfigured: googleIsConfigured } = await importWithEnv({
       ...IN_ENV,
       GOOGLE_CALENDAR_CLIENT_ID: "",
       GOOGLE_CALENDAR_CLIENT_SECRET: "",
@@ -110,7 +110,7 @@ describe("lackToConnectGoogle: only complains when BOTH fonts are empty", () => 
   it("with BANK credentials, don't tell anyone to edit the .env", async () => {
     rowOfDatabase = { client_id: "do-banco.apps.googleusercontent.com", client_secret_encrypted: "\\xCIFRADO" };
     decifrado = "GOCSPX-do-banco";
-    const { faltaParaConectarOGoogle: missingToConnectGoogle } = await importWithEnv({
+    const { missingGoogleConnectionRequirements: missingToConnectGoogle } = await importWithEnv({
       NEXT_PUBLIC_APP_URL: "https://crm.exemplo",
       GOOGLE_CALENDAR_CLIENT_ID: "",
       GOOGLE_CALENDAR_CLIENT_SECRET: "",
@@ -119,7 +119,7 @@ describe("lackToConnectGoogle: only complains when BOTH fonts are empty", () => 
   });
 
   it("without either source, says the names of the variables", async () => {
-    const { faltaParaConectarOGoogle: missingToConnectGoogle } = await importWithEnv({
+    const { missingGoogleConnectionRequirements: missingToConnectGoogle } = await importWithEnv({
       NEXT_PUBLIC_APP_URL: "https://crm.exemplo",
       GOOGLE_CALENDAR_CLIENT_ID: "",
       GOOGLE_CALENDAR_CLIENT_SECRET: "",

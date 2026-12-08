@@ -81,12 +81,12 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
-import { PainelDoGatilho } from "@/app/app/webhooks/automacoes/[id]/_components/PainelDaCaixa";
+import { TriggerPanel } from "@/app/app/webhooks/automacoes/[id]/_components/PainelDaCaixa";
 import { POST } from "@/app/api/v1/automation-rules/route";
 import { PATCH } from "@/app/api/v1/automation-rules/[id]/route";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
-import { MENSAGEM_CAMPO_DE_DATA_DO_CONTATO } from "@/lib/automation/campo-do-gatilho-de-data";
+import { CONTACT_DATE_FIELD_MESSAGE } from "@/lib/automation/campo-do-gatilho-de-data";
 
 const ACTIONS = [{ type: "add_tag", config: { tags: ["aviso"] } }];
 
@@ -134,7 +134,7 @@ describe("'Date field' selectors do not offer contact field", () => {
 
   it("⭐ Designer (PainelDoGatilho): Delivery and Wedding, never Birth", async () => {
     withCustomer(
-      <PainelDoGatilho
+      <TriggerPanel
         dados={{
           kind: "gatilho",
           evento: GATILHO_DE_DATA_DO_FUNIL,
@@ -193,7 +193,7 @@ describe("the server refuses the trigger by date in a contact field", () => {
     const body = (await response.json()) as { error: { message: string } };
 
     expect(response.status).toBe(422);
-    expect(body.error.message).toBe(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
+    expect(body.error.message).toBe(CONTACT_DATE_FIELD_MESSAGE);
     expect(h.escreveu).toBe(false);
   });
 

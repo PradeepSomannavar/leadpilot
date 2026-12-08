@@ -5,12 +5,12 @@ const GOOD = "fb8061a5-27c0-4b13-9728-833b8f06828a";
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
-  return { ...real, horariosLivresDaOrg: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
 function buildShift() {

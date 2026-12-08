@@ -10,11 +10,11 @@ function microsOfDatabase(value: unknown): bigint | null {
   return BigInt(millis) * 1000n + BigInt(micros % 1000);
 }
 
-export function ativacaoLeadMeta(valueLocal: unknown): bigint | null {
+export function metaLeadActivation(valueLocal: unknown): bigint | null {
   return microsOfDatabase(valueLocal);
 }
 
-export function leadNasceuAposAtivacao(activatedInValue: unknown, createdAt: string): boolean {
+export function leadCreatedAfterActivation(activatedInValue: unknown, createdAt: string): boolean {
   const activatedIn = microsOfDatabase(activatedInValue);
   const createdIn = microsOfDatabase(createdAt);
   return activatedIn !== null && createdIn !== null && createdIn > activatedIn;

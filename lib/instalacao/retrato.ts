@@ -1,10 +1,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
-import { lerAmbiente, nomeAindaEhPlaceholder, type FonteDeAmbiente } from "@/lib/instalacao/ambiente";
+import { PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
+import { readEnvironment, isNameStillPlaceholder, type EnvironmentSource } from "@/lib/instalacao/ambiente";
 
-export interface RetratoDaInstalacao {
+export interface InstallationSnapshot {
   empresa: { nome: string | null; aindaSemNomeProprio: boolean };
   inteligencia: {
     provedor: string;
@@ -23,27 +23,27 @@ export interface RetratoDaInstalacao {
 }
 
 
-export function provedorDaOrg(settings: unknown): string {
+export function orgProvider(settings: unknown): string {
   const llm = (settings as { llm?: unknown } | null)?.llm;
   const p = (llm as { provider?: unknown } | null | undefined)?.provider;
   return typeof p === "string" && p.trim() !== "" ? p : "anthropic";
 }
 
-export interface DependenciasDoRetrato {
+export interface SnapshotDependencies {
   /** Client com a sessão do usuário — o RLS faz o escopo. */
   supabase: SupabaseClient;
   orgId: string;
 
-  ambiente?: FonteDeAmbiente;
+  ambiente?: EnvironmentSource;
 
   contarCanais?: () => Promise<{ total: number; conectados: number } | null>;
 }
 
-export async function lerRetratoDaInstalacao(
-  deps: DependenciasDoRetrato,
-): Promise<RetratoDaInstalacao> {
+export async function readInstallationSnapshot(
+  deps: SnapshotDependencies,
+): Promise<InstallationSnapshot> {
   const { supabase, orgId } = deps;
-  const environment = lerAmbiente(deps.ambiente);
+  const environment = readEnvironment(deps.ambiente);
 
   const { data: orgRow } = await supabase
     .from("organizations")
@@ -51,7 +51,7 @@ export async function lerRetratoDaInstalacao(
     .eq("id", orgId)
     .maybeSingle();
 
-  const provider = provedorDaOrg(orgRow?.settings);
+  const provider = orgProvider(orgRow?.settings);
 
 
 
@@ -85,7 +85,7 @@ export async function lerRetratoDaInstalacao(
     .eq("is_archived", false)
     .maybeSingle();
 
-  const sourceOfKey: RetratoDaInstalacao["inteligencia"]["origemDaChave"] = credential
+  const sourceOfKey: InstallationSnapshot["inteligencia"]["origemDaChave"] = credential
     ? "org"
     : environment.chavesDeProvedor[provider] === true
       ? "instalacao"
@@ -96,11 +96,11 @@ export async function lerRetratoDaInstalacao(
   return {
     empresa: {
       nome: (orgRow?.display_name as string | null) ?? null,
-      aindaSemNomeProprio: nomeAindaEhPlaceholder(orgRow ?? {}),
+      aindaSemNomeProprio: isNameStillPlaceholder(orgRow ?? {}),
     },
     inteligencia: {
       provedor: provider,
-      rotulo: PROVEDOR_POR_ID.get(provider)?.rotulo ?? provider,
+      rotulo: PROVIDER_BY_ID.get(provider)?.rotulo ?? provider,
       origemDaChave: sourceOfKey,
       chaveEmVerificacao: inVerification,
       chaveDaOrg: credential

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SituacaoDaTarefa, Tarefa } from "@/lib/tarefas/tipos";
+import type { TaskStatus, Task } from "@/lib/tarefas/tipos";
 
 const dnd = vi.hoisted(() => ({
   onDragEnd: null as ((r: unknown) => void) | null,
@@ -42,17 +42,17 @@ vi.mock("@hello-pangea/dnd", () => ({
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: "u-eu" }) }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ isSuccess: true, data: [] }),
 }));
 
-import { TarefasClient } from "@/app/app/tasks/_components/TarefasClient";
+import { TasksClient } from "@/app/app/tasks/_components/TarefasClient";
 
 const LIMIT_BOARD = 200;
 
-function task(over: Partial<Tarefa> & Pick<Tarefa, "id">): Tarefa {
+function task(over: Partial<Task> & Pick<Task, "id">): Task {
   return {
     organization_id: "org-1",
     title: `Tarefa ${over.id}`,
@@ -68,7 +68,7 @@ function task(over: Partial<Tarefa> & Pick<Tarefa, "id">): Tarefa {
     created_at: "2026-11-01T10:00:00.000Z",
     updated_at: "2026-11-01T10:00:00.000Z",
     ...over,
-  } as Tarefa;
+  } as Task;
 }
 
 const json = (body: unknown) =>
@@ -78,20 +78,20 @@ const json = (body: unknown) =>
   });
 
 
-let ofList: Tarefa[] = [];
-let doBoard: Tarefa[] = [];
+let ofList: Task[] = [];
+let doBoard: Task[] = [];
 
 
 let postergarPatch = false;
 let releasePatch: (() => void) | null = null;
 
-let otherTabWrote: SituacaoDaTarefa | null = null;
+let otherTabWrote: TaskStatus | null = null;
 
 const idOfUrl = (url: string) => String(url).split("/").at(-1) ?? "";
 
 const fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
   if (init?.method === "PATCH") {
-    const body = JSON.parse(String(init.body)) as { status?: SituacaoDaTarefa };
+    const body = JSON.parse(String(init.body)) as { status?: TaskStatus };
     const applies = () => {
 
 
@@ -145,7 +145,7 @@ function renderScreen(canEdit = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <TarefasClient podeEditar={canEdit} />
+      <TasksClient podeEditar={canEdit} />
     </QueryClientProvider>,
   );
 }
@@ -159,7 +159,7 @@ async function openBoard(canEdit = true) {
   return board;
 }
 
-async function drag(origin: SituacaoDaTarefa, destination: string, id = "t-1") {
+async function drag(origin: TaskStatus, destination: string, id = "t-1") {
   await waitFor(() => expect(dnd.onDragEnd).not.toBeNull());
   await act(async () => {
     dnd.onDragEnd?.({
@@ -270,7 +270,7 @@ describe("Tasks — board view", () => {
   it("⭐ task with unknown status does not disappear: it falls into the appropriate column", async () => {
     doBoard = [
       task({ id: "t-1" }),
-      { ...task({ id: "t-9" }), status: "em_revisao" as SituacaoDaTarefa },
+      { ...task({ id: "t-9" }), status: "em_revisao" as TaskStatus },
     ];
     const board = await openBoard();
 

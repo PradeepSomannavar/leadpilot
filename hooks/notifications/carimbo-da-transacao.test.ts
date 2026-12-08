@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { avisosDoBanco, carimboDaTransacao, type EventoDeNegocio } from "./aviso-de-negocio";
+import { databaseNotices, transactionStamp, type DealEvent } from "./aviso-de-negocio";
 
 const CURRENT = "2026-10-25T15:00:01.123456Z";
-const event = (created_at: string): EventoDeNegocio => ({
+const event = (created_at: string): DealEvent => ({
   organization_id: "org-a", entity_id: "lead-a", event_type: "lead.assigned",
   to_user_id: "pessoa-a", created_at,
 });
 function notify(created_at: string) {
-  return avisosDoBanco({
-    organizationId: "org-a", leadId: "lead-a", carimboDoUpdate: carimboDaTransacao(CURRENT)!,
+  return databaseNotices({
+    organizationId: "org-a", leadId: "lead-a", carimboDoUpdate: transactionStamp(CURRENT)!,
     novo: { owner_user_id: "pessoa-a", status: "open" }, userId: "pessoa-a", eventos: [event(created_at)],
   });
 }
@@ -34,15 +34,15 @@ describe("the event must belong to the exact same transaction, without an approx
   );
 
   it("precision zeros and different offsets represent the same instant", () => {
-    expect(carimboDaTransacao("2026-10-25T15:00:01.123000Z"))
-      .toBe(carimboDaTransacao("2026-10-25T12:00:01.123-03:00"));
-    expect(carimboDaTransacao("2026-10-25T15:00:01Z"))
-      .toBe(carimboDaTransacao("2026-10-25 15:00:01.000000+00"));
+    expect(transactionStamp("2026-10-25T15:00:01.123000Z"))
+      .toBe(transactionStamp("2026-10-25T12:00:01.123-03:00"));
+    expect(transactionStamp("2026-10-25T15:00:01Z"))
+      .toBe(transactionStamp("2026-10-25 15:00:01.000000+00"));
   });
 
   it.each([undefined, null, "ontem", "2026-10-25T15:00:01", "2026-10-25T15:00:01.1234567Z"])(
     "without an unambiguous instant the match is refused: %s", (value) => {
-      expect(carimboDaTransacao(value)).toBeNull();
+      expect(transactionStamp(value)).toBeNull();
     },
   );
 });

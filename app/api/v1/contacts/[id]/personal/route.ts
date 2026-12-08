@@ -5,12 +5,12 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +89,7 @@ async function recordTimelineEntry(
     payload: { origem: entrada.origem },
   });
   if (!activity.ok) {
-    await registraFalhaDeAtividade(admin, {
+    await recordActivityFailure(admin, {
       organizationId: entrada.orgId,
       leadId: entrada.leadId,
       tipo: entrada.tipo,
@@ -111,7 +111,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   // because they must NOT be able to hide conversations from the team.
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
@@ -405,7 +405,7 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
 
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });

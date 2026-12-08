@@ -7,25 +7,25 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
 
 export const dynamic = "force-dynamic";
 
 /** BULK ACTION in the Connections Center (issue #2387). */
 
 /** Same cap as the leads batch (`AT-06`): a typical installation has dozens. */
-export const MAX_LOTE = 50;
+export const MAX_BATCH_SIZE = 50;
 
 const batchSchema = z
   .object({
     disabled: z.boolean(),
-    ids: z.array(z.uuid()).min(1).max(MAX_LOTE),
+    ids: z.array(z.uuid()).min(1).max(MAX_BATCH_SIZE),
   })
   .strict();
 
 /** What the bulk action did — the counts shown in the screen toast. */
-export type ResultadoDoLoteDePausa = {
+export type BulkPauseResult = {
   /** Requested state (`true` = pause, `false` = resume). */
   disabled: boolean;
   /** IDs received, after deduplication. */
@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      `Provide disabled and a list of 1 to ${MAX_LOTE} channel ids.`,
+      `Provide disabled and a list of 1 to ${MAX_BATCH_SIZE} channel ids.`,
       422,
       { requestId },
     );
@@ -96,7 +96,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       archived += 1;
       continue;
     }
-    if (canalDesativado(row.metadata) === disabled) {
+    if (channelDisabled(row.metadata) === disabled) {
       // Already in the target state: declared idempotency, not repeated.
       alreadyInTarget.push(id);
       continue;
@@ -133,7 +133,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const actor = (auth.user.full_name ?? "").trim() || auth.user.email || auth.user.id;
   await Promise.all(
     changed.map((channel) =>
-      sincronizarAvisoDePausa(
+      synchronizePauseNotice(
         admin,
         { id: channel, organization_id: auth.org.orgId },
         { autor: actor, idioma: auth.user.idioma },
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       jaEstavam: alreadyInTarget.length,
       arquivados: archived,
       falharam: ids.filter((id) => failed.has(id)),
-    } satisfies ResultadoDoLoteDePausa,
+    } satisfies BulkPauseResult,
     { requestId },
   );
 }

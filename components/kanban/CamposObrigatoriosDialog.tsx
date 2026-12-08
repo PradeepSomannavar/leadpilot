@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { exemploDoCampoDeMoeda, lerCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
+import { currencyFieldExample, readCurrencyField } from "@/lib/leads/campo-de-moeda";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
   Dialog,
   DialogContent,
@@ -24,12 +24,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";
-import type { RecusaDeCampos } from "@/hooks/kanban/useMoveCard";
+import type { FieldRejection } from "@/hooks/kanban/useMoveCard";
 
 interface FieldsRequiredDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  recusa: RecusaDeCampos | null;
+  recusa: FieldRejection | null;
   onConfirmar: (values: { customFields: Record<string, unknown>; wonReason?: string }) => void;
   isPending?: boolean;
 }
@@ -55,7 +55,7 @@ function inputHtmlToType(typeLocal: string | undefined): string {
   }
 }
 
-export function CamposObrigatoriosDialog({
+export function RequiredFieldsDialog({
   open,
   onOpenChange,
   recusa: rejection,
@@ -63,7 +63,7 @@ export function CamposObrigatoriosDialog({
   isPending = false,
 }: FieldsRequiredDialogProps) {
   const t = useT();
-  const currency = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const currency = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [valuesLocal, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export function CamposObrigatoriosDialog({
     const valueLocal = (valuesLocal[field.chave] ?? "").trim();
     if (valueLocal.length === 0) return false;
     if (field.tipo === "number" && Number.isNaN(Number(valueLocal))) return false;
-    if (field.tipo === "currency" && lerCampoDeMoeda(valueLocal, currency) === null) return false;
+    if (field.tipo === "currency" && readCurrencyField(valueLocal, currency) === null) return false;
     if (field.tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valueLocal)) return false;
     if (field.tipo === "url") {
       try {
@@ -109,7 +109,7 @@ export function CamposObrigatoriosDialog({
         continue;
       }
       if (fieldLocal.tipo === "currency") {
-        customFields[fieldLocal.chave] = (lerCampoDeMoeda(valueLocal2, currency) ?? 0) / 100;
+        customFields[fieldLocal.chave] = (readCurrencyField(valueLocal2, currency) ?? 0) / 100;
         continue;
       }
       if (fieldLocal.chave === KEY_OF_REASON_OF_WON) {
@@ -217,7 +217,7 @@ export function CamposObrigatoriosDialog({
                   aria-label={name}
                   type={inputHtmlToType(fieldLocal2.tipo)}
                   inputMode={fieldLocal2.tipo === "currency" ? "decimal" : undefined}
-                  placeholder={fieldLocal2.tipo === "currency" ? exemploDoCampoDeMoeda(currency, 1250) : undefined}
+                  placeholder={fieldLocal2.tipo === "currency" ? currencyFieldExample(currency, 1250) : undefined}
                   value={valuesLocal[fieldLocal2.chave] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [fieldLocal2.chave]: e.target.value }))}
                 />

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
-  alterarAgendamentoHandler: vi.fn(),
-  cancelarAgendamentoHandler: vi.fn(),
-  marcarAgendamentoHandler: vi.fn(),
+  updateAppointmentHandler: vi.fn(),
+  cancelAppointmentHandler: vi.fn(),
+  bookAppointmentHandler: vi.fn(),
 }));
 vi.mock("@/lib/agenda/consulta", async (original) => ({
   ...(await original<typeof import("@/lib/agenda/consulta")>()),
-  idDoTipoPorSlug: vi.fn(),
+  typeIdBySlug: vi.fn(),
 }));
 const h = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const query = await import("@/lib/agenda/consulta");
@@ -29,10 +29,10 @@ const ctx = {
   requestId: "test",
 } as unknown as McpContext;
 beforeEach(() => {
-  vi.mocked(h.alterarAgendamentoHandler).mockResolvedValue({ ...r });
-  vi.mocked(h.cancelarAgendamentoHandler).mockResolvedValue({ ...r, status: "cancelled" });
-  vi.mocked(h.marcarAgendamentoHandler).mockResolvedValue({ ...r });
-  vi.mocked(query.idDoTipoPorSlug).mockResolvedValue({
+  vi.mocked(h.updateAppointmentHandler).mockResolvedValue({ ...r });
+  vi.mocked(h.cancelAppointmentHandler).mockResolvedValue({ ...r, status: "cancelled" });
+  vi.mocked(h.bookAppointmentHandler).mockResolvedValue({ ...r });
+  vi.mocked(query.typeIdBySlug).mockResolvedValue({
     id,
     name: "Consultation",
     slug: "consulta",
@@ -66,7 +66,7 @@ describe("writing delivers local time without changing instants or state", () =>
   });
   it("a business refusal does not gain time or fictitious success", async () => {
     const { ApiError } = await import("@/lib/api/types");
-    vi.mocked(h.alterarAgendamentoHandler).mockRejectedValue(
+    vi.mocked(h.updateAppointmentHandler).mockRejectedValue(
       new ApiError(422, "agenda_horario_indisponivel", undefined, "test"),
     );
     const result = (await tools.crmRescheduleAppointment.handler(
@@ -78,7 +78,7 @@ describe("writing delivers local time without changing instants or state", () =>
     expect(result).not.toHaveProperty("quando");
   });
   it("pending reservation continues to require confirmation from staff", async () => {
-    vi.mocked(h.marcarAgendamentoHandler).mockResolvedValue({ ...r, status: "pending" });
+    vi.mocked(h.bookAppointmentHandler).mockResolvedValue({ ...r, status: "pending" });
     const result = (await tools.crmBookAppointment.handler(
       { event_type_slug: "consulta", starts_at: r.starts_at, contact_id: id },
       ctx,

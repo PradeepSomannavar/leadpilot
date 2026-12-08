@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowBendUpLeft, ArrowBendUpRight, CalendarX, CaretDown, Check, Checks, Clock, DownloadSimple, FileText, PencilSimple, Robot, Trash, WarningOctagon } from "@/lib/ui/icons";
@@ -18,27 +18,27 @@ import {
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Message } from "@/lib/types/messaging";
-import type { ReacaoNoBalao } from "@/lib/inbox/reacoes-no-fio";
-import { lerMencoesDeGrupo, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
-import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
-import { primeiroNomeDeQuemEnviou } from "@/lib/inbox/nome-no-balao";
-import { hrefDoCompromisso, puloDaAgendaDaMensagem } from "@/lib/inbox/pulo-da-agenda";
+import type { BubbleReaction } from "@/lib/inbox/reacoes-no-fio";
+import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
+import { readGroupSender, senderLabel as groupSenderLabel } from "@/lib/messaging/remetente-de-grupo";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
+import { senderFirstName } from "@/lib/inbox/nome-no-balao";
+import { appointmentHref, calendarJumpFromMessage } from "@/lib/inbox/pulo-da-agenda";
 import { CitationButton } from "@/components/ai/CitationButton";
 import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { ContactCard } from "@/components/inbox/media/ContactCard";
 import { LocationCard } from "@/components/inbox/media/LocationCard";
-import { localizacaoDaMensagem } from "@/lib/messaging/localizacao";
-import { lerBotoesDoModelo } from "@/lib/messaging/botoes-do-modelo";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { messageLocation } from "@/lib/messaging/localizacao";
+import { readTemplateButtons } from "@/lib/messaging/botoes-do-modelo";
+import { messageRetry } from "@/lib/messaging/reenvio";
 import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { lerAnuncioDaMensagem } from "@/lib/leads/atribuicao-de-anuncio";
-import { marcadorDaApagada, textoDaApagadaApareceNaInbox } from "@/lib/messaging/apagada";
-import { TextoRetidoDaMensagem } from "@/components/inbox/TextoRetidoDaMensagem";
-import { AnuncioCard } from "@/components/inbox/AnuncioCard";
-import { TextoComLinks } from "@/components/inbox/TextoComLinks";
+import { readMessageAd } from "@/lib/leads/atribuicao-de-anuncio";
+import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/apagada";
+import { RetainedMessageText } from "@/components/inbox/TextoRetidoDaMensagem";
+import { AdCard } from "@/components/inbox/AnuncioCard";
+import { TextWithLinks } from "@/components/inbox/TextoComLinks";
 import {
   extractCitations,
   isAiGeneratedMessage,
@@ -47,7 +47,7 @@ import {
 const PickerOfReaction = lazy(() => import("@emoji-mart/react"));
 const REACTIONS_INITIALS = ["👍", "❤️", "😂", "😮", "🙏"];
 
-export function colunasDoSeletorDeReacao(widthOfWindow: number): number {
+export function reactionPickerColumns(widthOfWindow: number): number {
   return Math.max(6, Math.min(9, Math.floor((widthOfWindow - 58 - 28) / 36)));
 }
 const REACTIONS_STORAGE = ["desk", "comm:reacoes-frequentes:v1"].join("");
@@ -83,7 +83,7 @@ interface Props {
   citada?: Message | null;
   destacada?: boolean;
   onIrParaCitada?: (id: string) => void;
-  reacoes?: ReacaoNoBalao[];
+  reacoes?: BubbleReaction[];
   onReagir?: (emoji: string) => Promise<void>;
   viewerUserId?: string | null;
   onEditar?: (text: string) => Promise<void>;
@@ -203,7 +203,7 @@ export function MessageBubble({
     if (!editing) return;
     editorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "nearest" });
   }, [editing]);
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const isOutbound = message.direction === "outbound";
   const time = format(new Date(message.sent_at), "HH:mm", { locale: localeOfData });
@@ -219,12 +219,12 @@ export function MessageBubble({
       ? t("Media deleted by the retention policy ({n} days)").replace("{n}", String(daysOfRetention))
       : t("Media deleted by the retention policy.");
   const isContact = message.type === "contact";
-  const location = localizacaoDaMensagem(message);
+  const location = messageLocation(message);
   const byTemplate = message.type === "template";
-  const buttonsOfTemplate = byTemplate ? lerBotoesDoModelo(message.metadata) : [];
+  const buttonsOfTemplate = byTemplate ? readTemplateButtons(message.metadata) : [];
   const isBareSticker = hasMedia && message.type === "sticker" && !message.body;
   const deleted = Boolean(message.revoked_at);
-  const textDeletedVisible = deleted && textoDaApagadaApareceNaInbox(message.direction);
+  const textDeletedVisible = deleted && deletedMessageTextAppearsInInbox(message.direction);
   const hiddenInCrm = Boolean(message.metadata?.crm_hidden_at);
   const edited = Boolean(message.edited_at) && !deleted;
   const sentByAttendant = isOutbound && ["user", "crm"].includes(message.sent_via)
@@ -241,10 +241,10 @@ export function MessageBubble({
   const cardOfDocumentVisible = hasMedia && message.type === "document"
     && !editing && !deleted && !hiddenInCrm;
   const resending = onResend
-    ? reenvioDaMensagem(message, { userId: viewerUserId, podeReenviarDeOutros: canResendOfOthers, agora: nowLocal })
+    ? messageRetry(message, { userId: viewerUserId, podeReenviarDeOutros: canResendOfOthers, agora: nowLocal })
     : "nenhum";
-  const skip = puloDaAgendaDaMensagem(message);
-  const skipHref = skip ? hrefDoCompromisso(skip) : null;
+  const skip = calendarJumpFromMessage(message);
+  const skipHref = skip ? appointmentHref(skip) : null;
   const phraseOfSkip =
     skip?.motivo === "em_atendimento"
       ? t("The contact is on the calendar right now — the flow is set not to send when that happens.")
@@ -253,7 +253,7 @@ export function MessageBubble({
         : t("The contact has an appointment on the calendar — the flow is set not to send when that happens.");
   const stoppedWithoutConnectionLocal = message.status === "queued" && Boolean(message.metadata?.queued_reason)
     && !message.metadata?._optimistic;
-  const reasonOfFailure = motivoDaFalhaDaMensagem(message, t);
+  const reasonOfFailure = messageFailureReason(message, t);
   const aiGenerated = isAiGeneratedMessage(message.metadata);
   const citations = extractCitations(message.metadata);
   const showCitationButton =
@@ -282,16 +282,16 @@ export function MessageBubble({
       // #4031: com o nome no PAYLOAD (resolvido uma vez por página na rota, que
       // é quem tem service role), o balão diz QUAL pessoa da equipe falou …
       const nameLocal3 = message.sent_by_user_id
-        ? primeiroNomeDeQuemEnviou(message.sent_by_user_name)
+        ? senderFirstName(message.sent_by_user_name)
         : null;
       return nameLocal3 ? `${t("Agent")} · ${nameLocal3}` : "Agent";
     }
     return null;
   })();
-  const sender = !isOutbound ? lerRemetenteDeGrupo(message.metadata) : null;
-  const mentions = lerMencoesDeGrupo(message.metadata);
-  const bodyLocal = textoComMencoesResolvidas(message.body, mentions) ?? "";
-  const ad = !isOutbound ? lerAnuncioDaMensagem(message.metadata?.anuncio) : null;
+  const sender = !isOutbound ? readGroupSender(message.metadata) : null;
+  const mentions = readGroupMentions(message.metadata);
+  const bodyLocal = textWithResolvedMentions(message.body, mentions) ?? "";
+  const ad = !isOutbound ? readMessageAd(message.metadata?.anuncio) : null;
   const idOfQuoted = quoted?.id ?? message.reply_to_message_id ?? null;
 
   async function resend(confirmedLocal: boolean) {
@@ -455,14 +455,14 @@ export function MessageBubble({
                 ?
                   onGoToQuoted
                   ? quoted.body.trim()
-                  : <TextoComLinks texto={quoted.body.trim()} />
+                  : <TextWithLinks texto={quoted.body.trim()} />
                 : t("(no text)")}
             </span>
           </CitationOfBubble>
         )}
         {sender && (
           <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">
-            {rotuloDoRemetente(sender)}
+            {groupSenderLabel(sender)}
           </p>
         )}
         {senderLabel && (
@@ -498,15 +498,15 @@ export function MessageBubble({
           </div>
         ) : deleted ? (
           <div className="space-y-1">
-            <p className="italic leading-snug opacity-80">{t(marcadorDaApagada(message.direction))}</p>
+            <p className="italic leading-snug opacity-80">{t(deletedMessageMarker(message.direction))}</p>
             {textDeletedVisible && message.body && (
               <div className="border-t border-current/20 pt-1">
                 <p className="text-[10px] opacity-70">{t("Visible only here in the CRM")}</p>
-                <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.body} /></p>
+                <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextWithLinks texto={message.body} /></p>
               </div>
             )}
             {!textDeletedVisible && message.texto_retido === true && (
-              <TextoRetidoDaMensagem mensagemId={message.id} />
+              <RetainedMessageText mensagemId={message.id} />
             )}
           </div>
         ) : hiddenInCrm ? (
@@ -515,7 +515,7 @@ export function MessageBubble({
           </p>
         ) : (
           <>
-            {ad && <AnuncioCard anuncio={ad} compacto className="mb-1.5" />}
+            {ad && <AdCard anuncio={ad} compacto className="mb-1.5" />}
 
             {hasMedia && (
               <div className={cn(message.body && "mb-1")}>
@@ -551,7 +551,7 @@ export function MessageBubble({
             )}
 
             {message.body && !isContact && !location && (
-              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={bodyLocal} /></p>
+              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextWithLinks texto={bodyLocal} /></p>
             )}
 
             {buttonsOfTemplate.length > 0 && (
@@ -675,7 +675,7 @@ export function MessageBubble({
                 data={async () => (await import("@emoji-mart/data")).default}
                 locale="pt"
                 previewPosition="none"
-                perLine={colunasDoSeletorDeReacao(window.innerWidth)}
+                perLine={reactionPickerColumns(window.innerWidth)}
                 onEmojiSelect={(e: { native: string }) => {
                   setSelectorOfReactionOpen(false);
                   void sendReaction(e.native).catch(() => undefined);

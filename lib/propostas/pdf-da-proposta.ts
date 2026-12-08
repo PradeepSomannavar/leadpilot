@@ -2,16 +2,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
-  montarDocumentoDaProposta,
-  type PropostaParaDocumento,
+  buildProposalDocument,
+  type ProposalForDocument,
 } from "./documento/documento-da-proposta";
-import { renderDocumentoPdf } from "./documento/pdf-do-documento";
-import { marcaDaOrganizacaoParaPdf } from "./marca-da-organizacao-para-pdf";
+import { renderPdfDocument } from "./documento/pdf-do-documento";
+import { organizationBrandForPdf } from "./marca-da-organizacao-para-pdf";
 
 /** A proposta como o PDF a lê — as colunas que `crm_proposals` precisa entregar. */
-export interface PropostaParaPdf extends PropostaParaDocumento {
+export interface ProposalForPdf extends ProposalForDocument {
   id: string;
   contact_id: string | null;
   titulo: string;
@@ -19,7 +19,7 @@ export interface PropostaParaPdf extends PropostaParaDocumento {
   condicoes: string | null;
 }
 
-export interface OpcoesDoPdfDaProposta {
+export interface ProposalPdfOptions {
   /** `null` em rascunho: é a prévia que mostra "sem número" no lugar dele. */
   numero: number | null;
   ano: number | null;
@@ -31,7 +31,7 @@ export interface OpcoesDoPdfDaProposta {
 }
 
 /** `ok: false` traz o motivo JÁ TRADUZIDO: quem chama só o escreve no 422. */
-export type PdfDaProposta = { ok: true; buffer: Buffer } | { ok: false; motivo: string };
+export type ProposalPdf = { ok: true; buffer: Buffer } | { ok: false; motivo: string };
 
 interface proposalItemForPdf {
   descricao: string;
@@ -42,12 +42,12 @@ interface proposalItemForPdf {
 }
 
 /** Monta o PDF de uma proposta — o mesmo arquivo para o envio e para a prévia. */
-export async function montarPdfDaProposta(
+export async function buildProposalPdf(
   admin: SupabaseClient,
   orgId: string,
-  proposal: PropostaParaPdf,
-  options: OpcoesDoPdfDaProposta,
-): Promise<PdfDaProposta> {
+  proposal: ProposalForPdf,
+  options: ProposalPdfOptions,
+): Promise<ProposalPdf> {
   const t = options.t;
 
   const { data: items } = await admin
@@ -66,7 +66,7 @@ export async function montarPdfDaProposta(
         .eq("id", proposal.contact_id)
         .maybeSingle()
     : { data: null };
-  const document = await montarDocumentoDaProposta(admin, orgId, proposal, contactToDoc ?? null);
+  const document = await buildProposalDocument(admin, orgId, proposal, contactToDoc ?? null);
   // Sem `template_slug` não há documento, e o que o cliente recebia nesse caso
   // era o PDF legado — sem as seções do modelo.
   if (!document) {
@@ -113,7 +113,7 @@ export async function montarPdfDaProposta(
     .eq("organization_id", orgId)
     .eq("id", proposal.contact_id)
     .maybeSingle();
-  const brand = await marcaDaOrganizacaoParaPdf(admin, orgId);
+  const brand = await organizationBrandForPdf(admin, orgId);
 
   const itemsOfPdf = listOfItems.map((it) => ({
     descricao: it.descricao,
@@ -125,12 +125,12 @@ export async function montarPdfDaProposta(
     imagemUrl: it.product_id ? (imagesByProduct.get(it.product_id) ?? null) : null,
   }));
 
-  const buffer = await renderDocumentoPdf({
+  const buffer = await renderPdfDocument({
     titulo: proposal.titulo,
     numero: options.numero,
     ano: options.ano,
     versao: proposal.versao,
-    destinatario: { nome: rotuloDoContato(contact, t) },
+    destinatario: { nome: contactLabel(contact, t) },
     secoes: document.secoes,
     itens: itemsOfPdf,
     totalCents: proposal.total_cents,

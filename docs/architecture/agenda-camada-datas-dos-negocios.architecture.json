@@ -45,7 +45,7 @@
       "lane": "humano",
       "col": 1,
       "type": "frontend",
-      "label": "AgendaClient",
+      "label": "CalendarClient",
       "sublabel": "diasDoRecorte: os dias que a grade desenha"
     },
     {
@@ -53,7 +53,7 @@
       "lane": "humano",
       "col": 2,
       "type": "frontend",
-      "label": "CamadaDatasDosNegocios",
+      "label": "DealDatesLayer",
       "sublabel": "nasce desligada; escolha só em memória"
     },
     {
@@ -78,7 +78,7 @@
       "col": 0,
       "type": "service",
       "label": "funisComCamposDeData",
-      "sublabel": "camposDeDataDoNegocio: a régua do Calendário do funil"
+      "sublabel": "dealDateFields: a régua do Calendário do funil"
     },
     {
       "id": "itens",
@@ -86,7 +86,7 @@
       "col": 2,
       "type": "service",
       "label": "itensDaCamada",
-      "sublabel": "diaDe: um item por negócio por dia"
+      "sublabel": "dayOf: um item por negócio por dia"
     },
     {
       "id": "recorte",

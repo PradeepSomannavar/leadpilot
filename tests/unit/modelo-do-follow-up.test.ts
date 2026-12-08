@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
-import type { LinhaDeBinding } from "@/lib/ai/pontos/resolver";
+import type { BindingRow } from "@/lib/ai/pontos/resolver";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -11,7 +11,7 @@ const DO_AGENT = {
   llmOverride: { provider: "anthropic", credentialId: null },
 } as const;
 
-const CHOICE_PANEL: LinhaDeBinding = {
+const CHOICE_PANEL: BindingRow = {
   purpose: "followup_turn",
   provider: "openai",
   credential_id: null,
@@ -20,7 +20,7 @@ const CHOICE_PANEL: LinhaDeBinding = {
   is_enabled: true,
 };
 
-function poolFalse(bindings: Record<string, LinhaDeBinding> = {}) {
+function poolFalse(bindings: Record<string, BindingRow> = {}) {
   const rows: unknown[][] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("settings->'llm'")) {
@@ -64,7 +64,7 @@ function registrySpiao() {
 
 const CFG = { anthropicApiKey: "chave-anthropic", openaiApiKey: "chave-openai", cacheTtl: "1h" as const };
 
-async function call(purpose: string, bindings: Record<string, LinhaDeBinding> = {}) {
+async function call(purpose: string, bindings: Record<string, BindingRow> = {}) {
   const { registry, chamadas: calls } = registrySpiao();
   const { pool, linhas: rows } = poolFalse(bindings);
   const r = await runModelCall(

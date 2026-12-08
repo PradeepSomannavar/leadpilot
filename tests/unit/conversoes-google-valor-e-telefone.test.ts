@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { montarEvento } from "@/lib/plataformas-de-anuncio/google/data-manager";
-import { telefoneCriptografado, telefoneE164 } from "@/lib/plataformas-de-anuncio/google/telefone";
-import type { ConversaoOffline, CredencialDeConversao } from "@/lib/plataformas-de-anuncio/types";
+import { buildEvent } from "@/lib/plataformas-de-anuncio/google/data-manager";
+import { hashedPhone, phoneE164 } from "@/lib/plataformas-de-anuncio/google/telefone";
+import type { OfflineConversion, ConversionCredential } from "@/lib/plataformas-de-anuncio/types";
 
 const mocks = vi.hoisted(() => ({
   enviar: vi.fn(),
@@ -13,14 +13,14 @@ const mocks = vi.hoisted(() => ({
   credencial: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
-vi.mock("@/lib/conversoes/leitura-da-atribuicao", () => ({ lerAtribuicao: mocks.atribuicao }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ lerCredencial: mocks.credencial }));
+vi.mock("@/lib/conversoes/leitura-da-atribuicao", () => ({ readAttribution: mocks.atribuicao }));
+vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ readCredential: mocks.credencial }));
 vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({
-  ehPlataformaConhecida: (p: string) => ["google_ads", "meta_ads"].includes(p),
-  transporteDe: () => ({ enviar: mocks.enviar }),
+  isKnownPlatform: (p: string) => ["google_ads", "meta_ads"].includes(p),
+  transportFor: () => ({ enviar: mocks.enviar }),
 }));
 
-const { conversaoDeVendaHandler: conversionOfSaleHandler } = await import("@/lib/conversoes/envio.handler");
+const { saleConversionHandler: conversionOfSaleHandler } = await import("@/lib/conversoes/envio.handler");
 
 let lead: Record<string, unknown>;
 let records: Record<string, Record<string, unknown>>;
@@ -158,16 +158,16 @@ describe("selling worthless on Google", () => {
 describe("encrypted phone", () => {
   const hash = (v: string) => createHash("sha256").update(v).digest("hex");
   it("normalizes to E.164 with + before encrypting", () => {
-    expect(telefoneE164("+55 (31) 99999-8888")).toBe("+5531999998888");
-    expect(telefoneCriptografado("5531999998888")).toBe(hash("+5531999998888"));
+    expect(phoneE164("+55 (31) 99999-8888")).toBe("+5531999998888");
+    expect(hashedPhone("5531999998888")).toBe(hash("+5531999998888"));
   });
   it("impossible number does not become an identifier", () => {
-    expect(telefoneCriptografado("123")).toBeNull();
-    expect(telefoneCriptografado(null)).toBeNull();
-    expect(telefoneCriptografado("1".repeat(16))).toBeNull();
+    expect(hashedPhone("123")).toBeNull();
+    expect(hashedPhone(null)).toBeNull();
+    expect(hashedPhone("1".repeat(16))).toBeNull();
   });
 
-  const credential = (sendPhone: boolean): CredencialDeConversao => ({
+  const credential = (sendPhone: boolean): ConversionCredential => ({
     datasetId: "1234567890",
     accessToken: "",
     testEventCode: null,
@@ -180,7 +180,7 @@ describe("encrypted phone", () => {
       enviarTelefone: sendPhone,
     },
   });
-  const conversion: ConversaoOffline = {
+  const conversion: OfflineConversion = {
     organizationId: "org",
     leadId: "lead",
     evento: "Purchase",
@@ -194,12 +194,12 @@ describe("encrypted phone", () => {
   };
 
   it("the Data Manager only takes the phone when the organization calls, always in HEX hash", () => {
-    const disabled = montarEvento(credential(false), conversion) as Record<string, unknown>;
+    const disabled = buildEvent(credential(false), conversion) as Record<string, unknown>;
     expect(disabled).not.toHaveProperty("encoding");
     expect(JSON.stringify(disabled)).not.toContain("5531999998888");
     expect(JSON.stringify(disabled)).not.toContain("userData");
 
-    const enabled = montarEvento(credential(true), conversion) as {
+    const enabled = buildEvent(credential(true), conversion) as {
       encoding: string;
       events: Array<Record<string, unknown>>;
     };
@@ -212,7 +212,7 @@ describe("encrypted phone", () => {
     expect(enabled.events[0]).not.toHaveProperty("conversionValue");
   });
   it("no click event does not invent adIdentifiers", () => {
-    const withoutClick = montarEvento(credential(true), {
+    const withoutClick = buildEvent(credential(true), {
       ...conversion,
       identificadoresGoogle: undefined,
       cliqueDeOrigem: "",

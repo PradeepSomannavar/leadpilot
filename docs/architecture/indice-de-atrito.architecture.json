@@ -139,7 +139,7 @@
       "lane": "humano",
       "col": 7,
       "type": "frontend",
-      "label": "AtritoPanel",
+      "label": "FrictionPanel",
       "sublabel": "eficiência NUNCA sozinha — dano no mesmo card"
     },
     {
@@ -478,7 +478,7 @@
       "dot": "amber",
       "title": "O laço de retorno (invariante 7): o que muda no sistema quando isto erra",
       "items": [
-        "uma demanda fica aberta sem `proximo_passo` e o número **sobe em três lugares ao mesmo tempo**: contagem no `AtritoPanel`, lista no `RiskRadarList`, e a demanda em destaque no painel do inbox",
+        "uma demanda fica aberta sem `proximo_passo` e o número **sobe em três lugares ao mesmo tempo**: contagem no `FrictionPanel`, lista no `RiskRadarList`, e a demanda em destaque no painel do inbox",
         "é o único número deste subsistema cujo alvo é ZERO — os outros são leitura, este é dívida",
         "antes da migration 0119 isso não era sequer enumerável: a unidade não existia no modelo"
       ]

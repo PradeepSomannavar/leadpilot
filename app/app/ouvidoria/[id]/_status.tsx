@@ -7,13 +7,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { mudarStatusDaManifestacao } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
+import { changeReportStatus } from "@/app/actions/ouvidoria/mudar-status-manifestacao";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import type { StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
+import type { OmbudsmanStatus } from "@/lib/ouvidoria/registro";
 
-const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
+const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",
   em_analise: "Under review",
   concluida: "Completed",
@@ -46,18 +46,18 @@ function mensagemDoErro(codigo: string, t: (texto: string) => string): string {
   }
 }
 
-export function MudarStatus({
+export function ChangeStatus({
   id,
   de,
   opcoes,
 }: {
   id: string;
-  de: StatusDaOuvidoria;
-  opcoes: Array<{ para: StatusDaOuvidoria; reabertura: boolean }>;
+  de: OmbudsmanStatus;
+  opcoes: Array<{ para: OmbudsmanStatus; reabertura: boolean }>;
 }) {
   const t = useT();
   const router = useRouter();
-  const [escolhido, setEscolhido] = useState<StatusDaOuvidoria | null>(null);
+  const [escolhido, setEscolhido] = useState<OmbudsmanStatus | null>(null);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvo, setSalvo] = useState(false);
@@ -72,7 +72,7 @@ export function MudarStatus({
     setErro(null);
     setSalvo(false);
 
-    const resultado = await mudarStatusDaManifestacao({
+    const resultado = await changeReportStatus({
       id,
       status: escolhido,
       motivo: precisaDeMotivo ? motivo : undefined,

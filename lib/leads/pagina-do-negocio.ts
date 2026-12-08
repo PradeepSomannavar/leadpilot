@@ -4,7 +4,7 @@
 const PREFIX_OF_BOARD = "/app/pipelines/";
 
 
-export function hrefDaPaginaDoNegocio(
+export function dealPageHref(
   leadId: string,
   pathname: string,
   search: string | URLSearchParams,
@@ -21,7 +21,7 @@ export function hrefDaPaginaDoNegocio(
 }
 
 
-export function hrefDeVoltar(
+export function backHref(
   returnLocal: string | null | undefined,
   pipelineId: string,
 ): string {

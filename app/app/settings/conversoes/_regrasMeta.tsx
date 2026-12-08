@@ -5,28 +5,28 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { salvarRegrasDeConversaoMeta } from "@/app/actions/settings/salvarRegrasDeConversaoMeta";
+import { saveMetaConversionRules } from "@/app/actions/settings/salvarRegrasDeConversaoMeta";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  EVENTOS_DA_META,
-  EVENTOS_DE_ETAPA_NO_CANAL,
-  eventoDaEtapaTemSaida,
-  eventoRecomendadoParaMeta,
-  rotuloDoEventoDaMeta,
-  type EventoDaMeta,
-  type RegraDeConversaoMeta,
+  META_EVENTS,
+  CHANNEL_STAGE_EVENTS,
+  stageEventHasOutput,
+  recommendedMetaEvent,
+  metaEventLabel,
+  type MetaEvent,
+  type MetaConversionRule,
 } from "@/lib/conversoes/regras-meta";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import type { EtapaAberta } from "./_regrasGoogle";
+import type { OpenStage } from "./_regrasGoogle";
 
 interface Rascunho {
   enabled: boolean;
-  metaEvent: EventoDaMeta;
+  metaEvent: MetaEvent;
 }
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
@@ -39,14 +39,14 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function RegrasDeConversaoMeta({
+export function MetaConversionRules({
   etapas,
   regras,
   idioma,
   conexaoDireta,
 }: {
-  etapas: EtapaAberta[];
-  regras: RegraDeConversaoMeta[];
+  etapas: OpenStage[];
+  regras: MetaConversionRule[];
   idioma: Idioma;
   /**
    * A organização tem linha de conexão direta com a Meta. Sem ela, o único
@@ -54,7 +54,7 @@ export function RegrasDeConversaoMeta({
    */
   conexaoDireta: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -67,7 +67,7 @@ export function RegrasDeConversaoMeta({
           ? { enabled: r.enabled, metaEvent: r.metaEvent }
           : {
               enabled: false,
-              metaEvent: eventoRecomendadoParaMeta(e.nome, conexaoDireta) ?? "LeadSubmitted",
+              metaEvent: recommendedMetaEvent(e.nome, conexaoDireta) ?? "LeadSubmitted",
             };
         return [e.id, rascunho];
       }),
@@ -85,7 +85,7 @@ export function RegrasDeConversaoMeta({
     setRascunhos((atual) => {
       const novo = { ...atual };
       for (const e of etapas) {
-        const sugestao = eventoRecomendadoParaMeta(e.nome, conexaoDireta);
+        const sugestao = recommendedMetaEvent(e.nome, conexaoDireta);
         if (!sugestao) continue;
         novo[e.id] = { enabled: true, metaEvent: sugestao };
       }
@@ -96,7 +96,7 @@ export function RegrasDeConversaoMeta({
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await salvarRegrasDeConversaoMeta(
+      const resultado = await saveMetaConversionRules(
         etapas.map((e) => {
           const r = rascunhos[e.id]!;
           return { stage_id: e.id, enabled: r.enabled, meta_event: r.metaEvent };
@@ -151,7 +151,7 @@ export function RegrasDeConversaoMeta({
                   <p className="text-xs text-muted-foreground">
                     {e.funil}
                     {" · "}
-                    {r.enabled ? t(rotuloDoEventoDaMeta(r.metaEvent)) : t("sends no event")}
+                    {r.enabled ? t(metaEventLabel(r.metaEvent)) : t("sends no event")}
                   </p>
                 </div>
                 <Switch
@@ -168,9 +168,9 @@ export function RegrasDeConversaoMeta({
                     id={`evento-meta-${e.id}`}
                     className="rounded-md border bg-background p-2 text-sm"
                     value={r.metaEvent}
-                    onChange={(ev) => mudar(e.id, { metaEvent: ev.target.value as EventoDaMeta })}
+                    onChange={(ev) => mudar(e.id, { metaEvent: ev.target.value as MetaEvent })}
                   >
-                    {EVENTOS_DA_META.map((ev) => (
+                    {META_EVENTS.map((ev) => (
                       <option key={ev.valor} value={ev.valor}>
                         {t(ev.rotulo)} ({ev.valor})
                       </option>
@@ -193,7 +193,7 @@ export function RegrasDeConversaoMeta({
                 um evento que o envio recusa nem se cala sobre um que ele aceita.
                 A compra não entra: não é opção de etapa.
               */}
-              {r.enabled && !eventoDaEtapaTemSaida(r.metaEvent, conexaoDireta) && (
+              {r.enabled && !stageEventHasOutput(r.metaEvent, conexaoDireta) && (
                 <p
                   role="alert"
                   data-testid={`aviso-evento-fora-do-canal-${e.id}`}
@@ -203,7 +203,7 @@ export function RegrasDeConversaoMeta({
                     "This event is not relayed by the conversation channel. For this stage, pick one of these",
                   )}
                   {" — "}
-                  {EVENTOS_DE_ETAPA_NO_CANAL.map((evento) => t(rotuloDoEventoDaMeta(evento))).join(
+                  {CHANNEL_STAGE_EVENTS.map((evento) => t(metaEventLabel(evento))).join(
                     ", ",
                   )}
                   {" — "}

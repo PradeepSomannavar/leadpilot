@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { retomarLeadHandler } from "@/app/api/v1/leads/_handler";
+import { resumeLeadHandler } from "@/app/api/v1/leads/_handler";
 import { ApiError } from "@/lib/api/types";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -69,7 +69,7 @@ const ctx = { organization_id: ORG, actor: { type: "user" as const, id: "u1" }, 
 describe("retomarLeadHandler", () => {
   it("second resumption of the same origin returns the one that is already open, without creating another", async () => {
     const { supabase, inserts } = databaseFalse({ retomadaAberta: true });
-    const lead = await retomarLeadHandler(supabase, ctx, ORIGIN);
+    const lead = await resumeLeadHandler(supabase, ctx, ORIGIN);
     expect(lead.id).toBe(ALREADY_RETOMADO);
     expect(inserts).toEqual([]);
   });
@@ -82,7 +82,7 @@ describe("retomarLeadHandler", () => {
         ],
       },
     });
-    const error = await retomarLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
+    const error = await resumeLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(422);
     expect((error as ApiError).code).toBe("required_fields_missing");

@@ -1,4 +1,4 @@
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const executionId = (n: number) => `f1d00006-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const SONNET = "claude-sonnet-4-6";
@@ -36,16 +36,16 @@ const CALLS: Call[] = [
   { n: 8, min: 3 * 60 + 2, purpose: "stage_classifier", model: HAIKU, origem: "economico_do_provedor", entrada: 1_620, saida: 31, ms: 590 },
 ];
 
-export async function limpar(c: Contexto) {
-  semErro(
+export async function clear(c: Context) {
+  assertNoError(
     await c.db.from("llm_calls").delete().eq("organization_id", c.org).in("id", CALLS.map((x) => executionId(x.n))),
     "limpar execuções da Bia",
   );
 }
 
-export async function semear(c: Contexto) {
-  await limpar(c);
-  semErro(await c.db.from("llm_calls").insert(CALLS.map((x) => {
+export async function seed(c: Context) {
+  await clear(c);
+  assertNoError(await c.db.from("llm_calls").insert(CALLS.map((x) => {
     const entry = x.entrada ?? 0, output = x.saida ?? 0;
     const [pRead, pWritten] = x.model === HAIKU ? ([0.0001, 0.0005] as const) : ([0.0003, 0.0015] as const);
     return {
@@ -56,7 +56,7 @@ export async function semear(c: Contexto) {
       latency_ms: x.ms ?? null,
       status: x.erro ? "erro" : "ok",
       error_code: x.erro?.codigo ?? null, error_message: x.erro?.mensagem ?? null, http_status: x.erro?.http ?? null,
-      created_at: ha(x.min),
+      created_at: timeAgo(x.min),
     };
   })), "execuções da Bia");
 }

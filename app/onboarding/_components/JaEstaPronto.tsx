@@ -1,16 +1,16 @@
-import type { RetratoDaInstalacao } from "@/lib/instalacao/retrato";
+import type { InstallationSnapshot } from "@/lib/instalacao/retrato";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 /** A primeira coisa que a pessoa lê no wizard: o que ela JÁ tem. */
-export function JaEstaPronto({
+export function ReadyToGo({
   retrato,
   idioma,
 }: {
-  retrato: RetratoDaInstalacao;
+  retrato: InstallationSnapshot;
   idioma: Idioma;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const itens: { pronto: boolean; texto: string }[] = [
     {
       pronto: true,

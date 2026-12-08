@@ -15,10 +15,10 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { useActivityReport } from "@/hooks/reports/useActivityReport";
 import type {
-  LinhaDeAtividade,
-  LinhaDeAtor,
-  LinhaDeTipo,
-  LinhaDoDia,
+  ActivityRow,
+  ActorRow,
+  TypeRow,
+  DayRow,
 } from "@/lib/reports/atividades";
 import { ClockCounterClockwise } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ const PERIODS = [7, 30, 90] as const;
  * Actor marker: SHAPE, never color. Use the same three shapes as the kanban and
  * timeline.
  */
-function ActorMarker({ forma: shape }: { forma: LinhaDeAtor["forma"] }) {
+function ActorMarker({ forma: shape }: { forma: ActorRow["forma"] }) {
   return (
     <span
       aria-hidden
@@ -62,7 +62,7 @@ function readableDateTime(iso: string, language: string): string {
   });
 }
 
-function DailySeries({ dias: days }: { dias: LinhaDoDia[] }) {
+function DailySeries({ dias: days }: { dias: DayRow[] }) {
   const cap = Math.max(1, ...days.map((d) => d.quantidade));
   return (
     <div className="flex items-end gap-1 overflow-x-auto pb-1" data-testid="serie-diaria">
@@ -207,7 +207,7 @@ export function ActivityReportClient() {
                 <CardTitle className="text-base">{t("What was done")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3" data-testid="ranking-de-tipos">
-                {types.map((tp: LinhaDeTipo) => (
+                {types.map((tp: TypeRow) => (
                   <RowWithBar
                     key={tp.type}
                     nome={tp.rotulo}
@@ -225,7 +225,7 @@ export function ActivityReportClient() {
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col gap-2" data-testid="lista-de-atividades">
-                {activities.map((i: LinhaDeAtividade) => (
+                {activities.map((i: ActivityRow) => (
                   <li
                     key={i.id}
                     className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md border border-border p-2 text-sm"
@@ -282,7 +282,7 @@ function SourceCard({
   rotulo: string;
   valor: number;
   total: number;
-  forma: LinhaDeAtor["forma"];
+  forma: ActorRow["forma"];
 }) {
   const timeSlice = total > 0 ? Math.round((inputValue / total) * 100) : 0;
   return (
@@ -305,7 +305,7 @@ function RowWithBar({
   quantidade: quantity,
   fatia: timeSlice,
 }: {
-  forma?: LinhaDeAtor["forma"];
+  forma?: ActorRow["forma"];
   nome: string;
   quantidade: number;
   fatia: number;

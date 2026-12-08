@@ -2,10 +2,10 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ segredo: vi.fn() }));
-vi.mock("./zernio/webhook-da-instalacao", () => ({ segredoDoWebhookDaInstalacao: h.segredo }));
+vi.mock("./zernio/webhook-da-instalacao", () => ({ installationWebhookSecret: h.segredo }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
-import { resolverEntradaDaInstalacao } from "./entrada-da-instalacao";
+import { resolveInstallationInbound } from "./entrada-da-instalacao";
 
 const SECRET = "segredo-da-instalacao-de-teste-0123456789";
 const ACCOUNT = "b".repeat(24);
@@ -56,7 +56,7 @@ describe("Authentication", () => {
     h.segredo.mockResolvedValue(null);
     const { admin, consultas: queriesLocal } = database([session("a")]);
     const { corpo: bodyLocal, headers } = signed({ event: "message.received", account: { id: ACCOUNT } });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal, headers)).toEqual({
+    expect(await resolveInstallationInbound(admin, bodyLocal, headers)).toEqual({
       tipo: "recusa",
       status: 404,
       motivo: "sem_webhook_da_instalacao",
@@ -70,7 +70,7 @@ describe("Authentication", () => {
       { event: "message.received", account: { id: ACCOUNT } },
       "outro-segredo-qualquer-123456",
     );
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal2, headers)).toMatchObject({
+    expect(await resolveInstallationInbound(admin, bodyLocal2, headers)).toMatchObject({
       tipo: "recusa",
       status: 401,
     });
@@ -82,7 +82,7 @@ describe("Routing", () => {
   it("An account event selects that account's ACTIVE one-click session", async () => {
     const { admin, consultas: queriesLocal3 } = database([session("a")]);
     const { corpo: bodyLocal3, headers } = signed({ event: "message.received", account: { id: ACCOUNT } });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal3, headers)).toEqual({
+    expect(await resolveInstallationInbound(admin, bodyLocal3, headers)).toEqual({
       tipo: "sessao",
       sessao: session("a"),
       secret: SECRET,
@@ -100,7 +100,7 @@ describe("Routing", () => {
   it("An account absent from all one-click connections is discarded", async () => {
     const { admin } = database([]);
     const { corpo: bodyLocal4, headers } = signed({ event: "message.received", account: { id: ACCOUNT } });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal4, headers)).toEqual({
+    expect(await resolveInstallationInbound(admin, bodyLocal4, headers)).toEqual({
       tipo: "ignorar",
       motivo: "conta_desconhecida",
     });
@@ -109,7 +109,7 @@ describe("Routing", () => {
   it("An account in two active sessions is discarded without choosing one", async () => {
     const { admin } = database([session("a"), session("b")]);
     const { corpo: bodyLocal5, headers } = signed({ event: "message.received", account: { id: ACCOUNT } });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal5, headers)).toEqual({
+    expect(await resolveInstallationInbound(admin, bodyLocal5, headers)).toEqual({
       tipo: "ignorar",
       motivo: "conta_em_mais_de_uma_sessao",
     });
@@ -124,7 +124,7 @@ describe("Routing", () => {
       event: "whatsapp.number.suspended",
       number: { phoneNumber: "5511987650002" },
     });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal6, headers)).toMatchObject({
+    expect(await resolveInstallationInbound(admin, bodyLocal6, headers)).toMatchObject({
       tipo: "sessao",
       sessao: { id: "b" },
     });
@@ -137,7 +137,7 @@ describe("Routing", () => {
       event: "whatsapp.number.suspended",
       number: { phoneNumber: "+5511987659999" },
     });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal7, headers)).toEqual({
+    expect(await resolveInstallationInbound(admin, bodyLocal7, headers)).toEqual({
       tipo: "ignorar",
       motivo: "numero_desconhecido",
     });
@@ -146,7 +146,7 @@ describe("Routing", () => {
   it("Provider dashboard test without account or number is discarded with 200", async () => {
     const { admin, consultas: queriesLocal5 } = database([session("a")]);
     const { corpo: bodyLocal8, headers } = signed({ event: "webhook.test", message: "test" });
-    expect(await resolverEntradaDaInstalacao(admin, bodyLocal8, headers)).toEqual({
+    expect(await resolveInstallationInbound(admin, bodyLocal8, headers)).toEqual({
       tipo: "ignorar",
       motivo: "evento_sem_conta",
     });

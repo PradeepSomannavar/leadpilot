@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const LIMITE_PADRAO = 20;
-export const LIMITE_MAXIMO = 50;
+export const DEFAULT_LIMIT = 20;
+export const MAX_LIMIT = 50;
 
-export const COLUNAS_DA_LISTA =
+export const LIST_COLUMNS =
   "id, conversation_id, contact_id, title, body, scheduled_at, status, se_desconectado, motivo, created_at, mensagem:messages(status), contato:contacts(name, phone_number)";
 
-export interface AgendamentoDaLista {
+export interface ListedScheduledMessage {
   id: string;
   conversation_id: string;
   contact_id: string;
@@ -30,31 +30,31 @@ function positiveInteger(raw: string | null): number | null {
   return Number(clean);
 }
 
-export function paginaDaConsulta(parameters: Parameters): { limite: number; deslocamento: number } {
+export function queryPage(parameters: Parameters): { limite: number; deslocamento: number } {
   const limit = positiveInteger(parameters.get("limit"));
   const offset = positiveInteger(parameters.get("offset"));
   return {
-    limite: limit !== null && limit > 0 ? Math.min(limit, LIMITE_MAXIMO) : LIMITE_PADRAO,
+    limite: limit !== null && limit > 0 ? Math.min(limit, MAX_LIMIT) : DEFAULT_LIMIT,
     deslocamento: offset ?? 0,
   };
 }
 
-export function temMaisPagina(offset: number, thisPage: number, total: number | null, limit: number): boolean {
+export function hasMorePages(offset: number, thisPage: number, total: number | null, limit: number): boolean {
   if (total === null) return thisPage >= limit;
   return offset + thisPage < total;
 }
 
-export async function listarAgendamentosVisiveis(
+export async function listVisibleScheduledMessages(
   session: SupabaseClient,
   options: { organizationId: string; limite: number; deslocamento: number },
-): Promise<{ linhas: AgendamentoDaLista[]; total: number | null; erro: string | null }> {
+): Promise<{ linhas: ListedScheduledMessage[]; total: number | null; erro: string | null }> {
   const { data, error, count } = await session
     .from("mensagens_agendadas")
-    .select(COLUNAS_DA_LISTA, { count: "exact" })
+    .select(LIST_COLUMNS, { count: "exact" })
     .eq("organization_id", options.organizationId)
     .order("scheduled_at", { ascending: false })
     .order("id", { ascending: false })
     .range(options.deslocamento, options.deslocamento + options.limite - 1);
   if (error) return { linhas: [], total: null, erro: error.message };
-  return { linhas: (data ?? []) as unknown as AgendamentoDaLista[], total: count ?? null, erro: null };
+  return { linhas: (data ?? []) as unknown as ListedScheduledMessage[], total: count ?? null, erro: null };
 }

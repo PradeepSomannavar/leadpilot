@@ -1,7 +1,7 @@
 
 
 
-export const CODIGOS_DO_ESTADO_DO_AVISO = [
+export const NOTICE_STATUS_CODES = [
   "sem_conexao",
   "so_canal_oficial",
   "oficial_sem_modelo",
@@ -15,16 +15,16 @@ export const CODIGOS_DO_ESTADO_DO_AVISO = [
   "aquecimento",
   "descarte_acontecendo",
 ] as const;
-export type CodigoDoEstadoDoAviso = (typeof CODIGOS_DO_ESTADO_DO_AVISO)[number];
+export type NoticeStatusCode = (typeof NOTICE_STATUS_CODES)[number];
 
 
 const E_164 = /^\+[1-9][0-9]{7,14}$/;
 
 
-export const JANELA_DO_DESCARTE_DIAS = 7;
+export const DISCARD_WINDOW_DAYS = 7;
 
 
-export interface ConexaoParaAviso {
+export interface NoticeConnection {
   id: string;
   nome: string;
 
@@ -34,11 +34,11 @@ export interface ConexaoParaAviso {
 
   atendeClientes: boolean;
 
-  modelos?: ModeloOferecido[];
+  modelos?: OfferedTemplate[];
 }
 
 
-export interface ModeloOferecido {
+export interface OfferedTemplate {
   id: string;
   nome: string;
   idioma: string;
@@ -47,10 +47,10 @@ export interface ModeloOferecido {
 }
 
 
-export type ModoDoDestinoNaTela = "fixo" | "responsavel";
+export type ScreenDestinationMode = "fixo" | "responsavel";
 
 
-export interface MembroDoAvisoNaTela {
+export interface ScreenNoticeMember {
   user_id: string;
   nome: string | null;
 
@@ -58,7 +58,7 @@ export interface MembroDoAvisoNaTela {
 }
 
 
-export interface ConfiguracaoNaTela {
+export interface ScreenConfig {
 
   channelSessionId: string | null;
   telefone: string;
@@ -66,13 +66,13 @@ export interface ConfiguracaoNaTela {
   ligado: boolean;
   respostaWhatsappHabilitada?: boolean;
 
-  destinoModo?: ModoDoDestinoNaTela;
+  destinoModo?: ScreenDestinationMode;
 
   modeloId?: string | null;
 }
 
 
-export interface AquecimentoDoNumero {
+export interface NumberWarmup {
   enviadosHoje: number;
 
   teto: number | null;
@@ -81,7 +81,7 @@ export interface AquecimentoDoNumero {
 }
 
 
-export interface AgentesPublicados {
+export interface PublishedAgents {
   total: number;
 
   comCasos: number;
@@ -90,24 +90,24 @@ export interface AgentesPublicados {
 }
 
 
-export interface FatosDaTelaDeAviso {
-  conexoes: ConexaoParaAviso[];
-  config: ConfiguracaoNaTela | null;
+export interface NoticeScreenFacts {
+  conexoes: NoticeConnection[];
+  config: ScreenConfig | null;
 
   urlPublicaOk: boolean;
 
-  agentesPublicados: AgentesPublicados | null;
+  agentesPublicados: PublishedAgents | null;
   /** `organizations.settings.ai_dispatch_mode === 'external'`. */
   atendimentoExterno: boolean;
 
   descarte: { ignoradas: number; ultimaEm: string | null };
 
-  aquecimento: AquecimentoDoNumero | null;
+  aquecimento: NumberWarmup | null;
   agora: Date;
 }
 
-export interface AvisoDaTela {
-  codigo: CodigoDoEstadoDoAviso;
+export interface ScreenNotice {
+  codigo: NoticeStatusCode;
 
   bloqueia: boolean;
 
@@ -115,24 +115,24 @@ export interface AvisoDaTela {
 }
 
 
-export function telefoneDeAvisoValido(raw: string | null | undefined): boolean {
+export function validNoticePhone(raw: string | null | undefined): boolean {
   return typeof raw === "string" && E_164.test(raw.trim());
 }
 
 
-export function normalizarTelefoneDeAviso(rawLocal: string): string {
+export function normalizeNoticePhone(rawLocal: string): string {
   const digits = rawLocal.replace(/\D/g, "");
   return digits === "" ? "" : `+${digits}`;
 }
 
 
-export function conexaoServeParaAviso(c: ConexaoParaAviso): boolean {
+export function isConnectionSuitableForNotice(c: NoticeConnection): boolean {
   return c.aceitaMensagemLivre || (c.modelos?.length ?? 0) > 0;
 }
 
 
-export function modeloEscolhidoServe(
-  c: ConexaoParaAviso,
+export function isSelectedTemplateSuitable(
+  c: NoticeConnection,
   modelId: string | null | undefined,
 ): boolean {
   if (!modelId) return false;
@@ -140,27 +140,27 @@ export function modeloEscolhidoServe(
 }
 
 
-function connectionSelected(f: FatosDaTelaDeAviso): ConexaoParaAviso | null {
+function connectionSelected(f: NoticeScreenFacts): NoticeConnection | null {
   const id = f.config?.channelSessionId;
   if (!id) return null;
   return f.conexoes.find((c) => c.id === id) ?? null;
 }
 
 
-export function podeLigarOAviso(f: FatosDaTelaDeAviso): boolean {
+export function canEnableNotice(f: NoticeScreenFacts): boolean {
   if (!f.urlPublicaOk) return false;
-  if (!telefoneDeAvisoValido(f.config?.telefone)) return false;
+  if (!validNoticePhone(f.config?.telefone)) return false;
   const channel = connectionSelected(f);
   if (channel === null) return false;
-  return channel.aceitaMensagemLivre || modeloEscolhidoServe(channel, f.config?.modeloId);
+  return channel.aceitaMensagemLivre || isSelectedTemplateSuitable(channel, f.config?.modeloId);
 }
 
 
-export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
-  const blocks: AvisoDaTela[] = [];
-  const alerts: AvisoDaTela[] = [];
+export function screenNotices(f: NoticeScreenFacts): ScreenNotice[] {
+  const blocks: ScreenNotice[] = [];
+  const alerts: ScreenNotice[] = [];
 
-  const hasSomeThatServe = f.conexoes.some(conexaoServeParaAviso);
+  const hasSomeThatServe = f.conexoes.some(isConnectionSuitableForNotice);
 
 
   if (f.conexoes.length === 0) {
@@ -183,7 +183,7 @@ export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
 
 
   const selected = connectionSelected(f);
-  if (selected && !selected.aceitaMensagemLivre && !modeloEscolhidoServe(selected, f.config?.modeloId)) {
+  if (selected && !selected.aceitaMensagemLivre && !isSelectedTemplateSuitable(selected, f.config?.modeloId)) {
     blocks.push({
       codigo: "oficial_sem_modelo",
       bloqueia: true,
@@ -240,7 +240,7 @@ export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
 
   if (f.descarte.ignoradas > 0 && f.descarte.ultimaEm) {
     const when = Date.parse(f.descarte.ultimaEm);
-    const limit = f.agora.getTime() - JANELA_DO_DESCARTE_DIAS * 24 * 60 * 60 * 1000;
+    const limit = f.agora.getTime() - DISCARD_WINDOW_DAYS * 24 * 60 * 60 * 1000;
     if (Number.isFinite(when) && when >= limit) {
       alerts.push({
         codigo: "descarte_acontecendo",

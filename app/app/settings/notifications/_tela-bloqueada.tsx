@@ -1,17 +1,17 @@
 import { Card } from "@/components/ui/card";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { conteudoNaTelaBloqueada } from "@/lib/schemas/settings";
+import { lockScreenContent } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { EscolhaDaTelaBloqueada } from "./_tela-bloqueada-escolha";
+import { LockScreenChoice } from "./_tela-bloqueada-escolha";
 
 /**
  * A seção da EMPRESA: o que os avisos do celular mostram com a tela bloqueada.
  * Todo membro vê o valor em vigor;
  */
-export async function ConteudoNaTelaBloqueada() {
+export async function LockScreenContent() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) return null;
@@ -26,14 +26,14 @@ export async function ConteudoNaTelaBloqueada() {
   if (error) {
     return (
       <Card className="p-4 text-sm" data-testid="tela-bloqueada-erro">
-        {traduzir("I couldn't read this setting right now.", user.idioma)}
+        {translate("I couldn't read this setting right now.", user.idioma)}
       </Card>
     );
   }
 
   return (
-    <EscolhaDaTelaBloqueada
-      valorInicial={conteudoNaTelaBloqueada(data?.settings)}
+    <LockScreenChoice
+      valorInicial={lockScreenContent(data?.settings)}
       podeEditar={activeOrg.role === "admin" && supportWriteError(user.support) === null}
     />
   );

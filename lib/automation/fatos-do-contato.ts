@@ -1,26 +1,26 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { lerContatosComInscricaoViva } from "@/lib/followup/inscricao-viva";
+import { readContactsWithLiveEnrollment } from "@/lib/followup/inscricao-viva";
 
 
 
 
-export const STATUS_MARCADOS = ["pending", "confirmed"] as const;
+export const BOOKED_STATUSES = ["pending", "confirmed"] as const;
 
 
-export const LIMITE_DE_HORARIOS = 50;
+export const MAX_TIME_SLOTS = 50;
 
 
-export type HorarioMarcado = { starts_at: string; tipo: string | null };
+export type BookedSlot = { starts_at: string; tipo: string | null };
 
-export type FatosDoContato = {
+export type ContactFacts = {
 
   agora: string;
 
   inscricao_viva: boolean | null;
 
-  horarios: HorarioMarcado[] | null;
+  horarios: BookedSlot[] | null;
 };
 
 type CalendarRow = {
@@ -38,16 +38,16 @@ function nameOfType(row: CalendarRow): string | null {
 }
 
 
-export async function carregarFatosDoContato(
+export async function loadContactFacts(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
   options: { agora?: Date } = {},
-): Promise<FatosDoContato> {
+): Promise<ContactFacts> {
   const now = (options.agora ?? new Date()).toISOString();
 
   const [enrollment, hours] = await Promise.all([
-    lerContatosComInscricaoViva(admin, organizationId, [contactId]).then(
+    readContactsWithLiveEnrollment(admin, organizationId, [contactId]).then(
       (live) => live.has(contactId),
       (errorLocal: unknown) => {
         logger.warn("[automation.fatos] não foi possível ler a inscrição viva do contato", {
@@ -77,16 +77,16 @@ async function readFutureTimes(
   organizationId: string,
   contactId: string,
   now: string,
-): Promise<HorarioMarcado[]> {
+): Promise<BookedSlot[]> {
   const { data, error } = await admin
     .from("calendar_appointments")
     .select("starts_at, calendar_event_types(name)")
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
-    .in("status", [...STATUS_MARCADOS])
+    .in("status", [...BOOKED_STATUSES])
     .gte("starts_at", now)
     .order("starts_at", { ascending: true })
-    .limit(LIMITE_DE_HORARIOS);
+    .limit(MAX_TIME_SLOTS);
   if (error) throw new Error(error.message);
   return ((data ?? []) as CalendarRow[])
     .filter((row) => typeof row.starts_at === "string")

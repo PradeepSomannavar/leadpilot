@@ -7,65 +7,65 @@ import { loadChannelKnobs, loadPacingState, recordSend } from "@/lib/agent-engin
 import {
   dayStartInTz,
   decidePacing,
-  janelaDeProspeccaoAberta,
-  proximaAberturaDaProspeccao,
+  isProspectingWindowOpen,
+  nextProspectingOpening,
 } from "@/lib/agent-engine/pacing/engine";
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import { comSaida } from "./rodape-de-saida";
+import { withOptOut } from "./rodape-de-saida";
 import { splitForSend } from "@/lib/agent-engine/agent/split-message";
 import type { Message } from "@/lib/types/messaging";
 import {
-  proximoEnvioDaEsteiraFria,
-  tetoDiarioDaEsteiraFria,
+  nextColdOutreachSend,
+  coldOutreachDailyCap,
 } from "./ritmo-da-esteira-fria";
 import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
-import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
   assertProspectingContinuation,
   assertProspectingDelivery,
-  vetoDoContatoAntesDaVaga,
+  contactVetoBeforeSlot,
 } from "./guard";
-import { instrucaoDeAbordagemFria, montarDadosDeAbordagem, estrategiaDoCandidato } from "./estrategia-site";
+import { coldOutreachInstruction, buildOutreachData, candidateStrategy } from "./estrategia-site";
 import {
-  INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN,
-  LIMITE_TENTATIVAS,
-  siteEfetivo,
+  MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN,
+  ATTEMPT_LIMIT,
+  effectiveSite,
 } from "./site-efetivo";
-import { previaDoAgente } from "./previa";
-import { blocoVozVendedor, personalizacaoDaOrganizacao } from "./personalizar";
-import { campaignConfigSchema, type OfertaDaCampanha } from "./schema";
-import { prepararCandidatos } from "./preparo";
-import { provedoresQueConferemNumero } from "@/lib/channels";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { CanalReconectandoError, ProspectingError } from "./provider";
-import { mensagemDaRecusaDoCanal } from "./motivo-da-pausa";
-import { canalDaCampanha } from "./canal-da-campanha";
-import { pedidoDaProspeccao } from "./pedido-da-prospeccao";
+import { agentPreview } from "./previa";
+import { salespersonVoiceBlock, organizationPersonalization } from "./personalizar";
+import { campaignConfigSchema, type CampaignOffer } from "./schema";
+import { prepareCandidates } from "./preparo";
+import { providersThatVerifyNumber } from "@/lib/channels";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { ChannelReconnectingError, ProspectingError } from "./provider";
+import { channelRejectionMessage } from "./motivo-da-pausa";
+import { campaignChannel } from "./canal-da-campanha";
+import { prospectingRequest } from "./pedido-da-prospeccao";
 import {
-  abordagensComMidiaDesde,
-  prepararMidiaDaAbordagem,
-  TETO_DE_LEGENDA,
-  TETO_DIARIO_DE_MIDIA_POR_NUMERO,
+  outreachesWithMediaSince,
+  prepareOutreachMedia,
+  CAPTION_CAP,
+  DAILY_MEDIA_CAP_PER_NUMBER,
 } from "./midia-da-abordagem";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import {
   withProspectingLock,
   synchronizeSearch,
   validateConfig,
-  prepararCandidatoNoEnvio,
-  MSG_CANAL_DESCONECTADO,
+  prepareCandidateAtSend,
+  MSG_CHANNEL_DISCONNECTED,
   type Campaign,
   type Candidate,
 } from "./store";
 
 const LIMIT_OF_BUBBLES_OF_OUTREACH = 3;
 
-export const TETO_DO_ADIAMENTO_MS = 30 * 60_000;
+export const DEFERRAL_CAP_MS = 30 * 60_000;
 
 export async function sendNextCandidate(
   pool: pg.Pool,
@@ -76,7 +76,7 @@ export async function sendNextCandidate(
     new Promise((resolve) => setTimeout(resolve, ms)),
 ) {
   const cfg = campaignConfigSchema.parse(c.config);
-  const channelLocal = canalDaCampanha(c);
+  const channelLocal = campaignChannel(c);
   if (!channelLocal)
     throw new ProspectingError(
       "The campaign doesn't have a WhatsApp connection set. Pause it and start again choosing a connection.",
@@ -94,9 +94,9 @@ export async function sendNextCandidate(
   if (new Date(c.next_send_at).getTime() > Date.now()) return;
   const { knobs, numberActivatedAt } = await loadChannelKnobs(db, c.organization_id, channelLocal);
   const now = new Date();
-  const nextWindow = janelaDeProspeccaoAberta(now, knobs)
+  const nextWindow = isProspectingWindowOpen(now, knobs)
     ? null
-    : proximaAberturaDaProspeccao(now, knobs);
+    : nextProspectingOpening(now, knobs);
   if (nextWindow) {
     await db.query(
       "update prospecting_campaigns set next_send_at=$3 where organization_id=$1 and id=$2",
@@ -144,7 +144,7 @@ export async function sendNextCandidate(
   const ageInDays = numberActivatedAt
     ? Math.floor((now.getTime() - new Date(numberActivatedAt).getTime()) / 86_400_000)
     : 0;
-  const tetoFrio = tetoDiarioDaEsteiraFria(knobs, ageInDays);
+  const tetoFrio = coldOutreachDailyCap(knobs, ageInDays);
   if (tetoFrio !== null && count.total >= tetoFrio) {
     await db.query(
       "update prospecting_campaigns set next_send_at=$3 where organization_id=$1 and id=$2",
@@ -182,16 +182,16 @@ export async function sendNextCandidate(
     );
     return;
   }
-  const preflight = await decidirPreGoLiveDoCanalViaSupabase(admin, {
+  const preflight = await decideChannelPreGoLiveViaSupabase(admin, {
     organizationId: c.organization_id,
     channelSessionId: channelLocal,
     contactPhoneNumber: queued.phone ?? "",
   });
   if (!preflight.permite)
-    throw new ProspectingError(mensagemDaRecusaDoCanal(preflight.motivo));
+    throw new ProspectingError(channelRejectionMessage(preflight.motivo));
   const p =
     cfg.funnel_entry === "on_send" && !queued.conversation_id
-      ? await prepararCandidatoNoEnvio(db, admin, c, cfg, queued)
+      ? await prepareCandidateAtSend(db, admin, c, cfg, queued)
       : queued;
   if (!p) return;
   const locale =
@@ -208,7 +208,7 @@ export async function sendNextCandidate(
       422,
       "candidato",
     );
-  const vetoBefore = await vetoDoContatoAntesDaVaga(admin, c.organization_id, p.contact_id);
+  const vetoBefore = await contactVetoBeforeSlot(admin, c.organization_id, p.contact_id);
   if (vetoBefore) {
     await db.query(
       "update prospecting_candidates set status='failed',error=$3,updated_at=now() where organization_id=$1 and id=$2 and status='queued'",
@@ -232,7 +232,7 @@ export async function sendNextCandidate(
       [
         c.organization_id,
         c.id,
-        proximoEnvioDaEsteiraFria(new Date(), cfg.interval_minutes, knobs),
+        nextColdOutreachSend(new Date(), cfg.interval_minutes, knobs),
       ],
     );
     // Reserve the shared channel budget before the external effect, including uncertain attempts.
@@ -263,36 +263,36 @@ export async function sendNextCandidate(
     ).rows[0];
     if (!agent?.published_version_id)
       throw new ProspectingError("Agent paused or without a published version.");
-    const customization = await personalizacaoDaOrganizacao(db, c.organization_id);
-    const site = siteEfetivo(p.data, new Date().toISOString());
+    const customization = await organizationPersonalization(db, c.organization_id);
+    const site = effectiveSite(p.data, new Date().toISOString());
     const strategy = site
-      ? estrategiaDoCandidato(p.data, site, {
-          ofertas: (cfg.ofertas ?? ["site"]) as OfertaDaCampanha[],
+      ? candidateStrategy(p.data, site, {
+          ofertas: (cfg.ofertas ?? ["site"]) as CampaignOffer[],
           nicho: c.search?.niche ?? p.data.category ?? "",
           sobrescritaVocabulario: customization.vocabulario ?? null,
           status: p.status,
         })
       : null;
     const onlyGreets = cfg.exit_offer !== "first_message";
-    const generated = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+    const generated = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
       tenantId: c.organization_id,
       agentId: cfg.agent_id,
       leadId: p.contact_id,
-      instrucao: instrucaoDeAbordagemFria(
+      instrucao: coldOutreachInstruction(
         cfg.instruction,
         cfg.qualification,
-        blocoVozVendedor(customization) || undefined,
+        salespersonVoiceBlock(customization) || undefined,
         strategy,
         onlyGreets,
       ),
       origem: "Company search",
       origemDaAbordagem: "prospeccao_fria",
       dados: onlyGreets
-        ? montarDadosDeAbordagem(p.data, null, null)
-        : montarDadosDeAbordagem(
+        ? buildOutreachData(p.data, null, null)
+        : buildOutreachData(
             p.data,
             site,
-            previaDoAgente(p.data, cfg.agent_id, cfg.briefing_editado_em),
+            agentPreview(p.data, cfg.agent_id, cfg.briefing_editado_em),
           ),
     });
     if (!generated.ok)
@@ -302,7 +302,7 @@ export async function sendNextCandidate(
         "candidato",
       );
     await assertProspectingDelivery(admin, guard);
-    const authorization = await autorizarContatoParaIA(admin, {
+    const authorization = await authorizeContactForAi(admin, {
       organizationId: c.organization_id,
       contactId: p.contact_id,
       reason: `campanha:${c.id}`,
@@ -317,26 +317,26 @@ export async function sendNextCandidate(
       );
     const mediaOmittedByLimit =
       cfg.midia_da_abordagem != null &&
-      (await abordagensComMidiaDesde(
+      (await outreachesWithMediaSince(
         db,
         c.organization_id,
         channelLocal,
         dayStartInTz(now, knobs.timezone),
-      )) >= TETO_DIARIO_DE_MIDIA_POR_NUMERO;
+      )) >= DAILY_MEDIA_CAP_PER_NUMBER;
     if (mediaOmittedByLimit)
       logger.info("[prospecting] teto diário de mídia do número atingido; a abordagem sai só com texto", {
         organization_id: c.organization_id,
         campaign_id: c.id,
         channel_session_id: channelLocal,
-        teto: TETO_DIARIO_DE_MIDIA_POR_NUMERO,
+        teto: DAILY_MEDIA_CAP_PER_NUMBER,
       });
     const withMedia = cfg.midia_da_abordagem != null && !mediaOmittedByLimit;
     const marginOfOutput =
       withMedia && cfg.exit_offer === "first_message"
-        ? comSaida("", locale, cfg.texto_da_saida).length
+        ? withOptOut("", locale, cfg.texto_da_saida).length
         : 0;
     const limitOfBubble = withMedia
-      ? Math.min(agent.split_max_chars ?? 600, Math.max(80, TETO_DE_LEGENDA - marginOfOutput))
+      ? Math.min(agent.split_max_chars ?? 600, Math.max(80, CAPTION_CAP - marginOfOutput))
       : (agent.split_max_chars ?? 600);
     const baloes = splitForSend(
       generated.texto,
@@ -345,8 +345,8 @@ export async function sendNextCandidate(
       LIMIT_OF_BUBBLES_OF_OUTREACH,
     );
     if (baloes.length === 0) baloes.push("");
-    if (cfg.exit_offer === "first_message") baloes[0] = comSaida(baloes[0]!, locale, cfg.texto_da_saida);
-    const mediaPrepared = await prepararMidiaDaAbordagem(
+    if (cfg.exit_offer === "first_message") baloes[0] = withOptOut(baloes[0]!, locale, cfg.texto_da_saida);
+    const mediaPrepared = await prepareOutreachMedia(
       admin,
       withMedia ? cfg.midia_da_abordagem : null,
     );
@@ -382,7 +382,7 @@ export async function sendNextCandidate(
           {
             organization_id: c.organization_id,
             actor: { type: "ai_agent", id: p.id, agent_id: cfg.agent_id, role: "ai_operator" },
-            requestId: pedidoDaProspeccao(p.id),
+            requestId: prospectingRequest(p.id),
             serviceBoundary: boundary,
             ...(i === 0
               ? { internalMessageId: p.message_id, prospectingDelivery: guard }
@@ -474,14 +474,14 @@ export async function sendNextCandidate(
         bubbles_total: baloes.length,
         ...(media ? { media_type: media.tipo } : {}),
         ...(mediaOmittedByLimit
-          ? { media_omitted: "teto_diario_por_numero", media_daily_cap: TETO_DIARIO_DE_MIDIA_POR_NUMERO }
+          ? { media_omitted: "teto_diario_por_numero", media_daily_cap: DAILY_MEDIA_CAP_PER_NUMBER }
           : {}),
         ...(stoppedIn || threwIn ? { stopped_reason: stoppedIn ?? threwIn } : {}),
       },
-      requestId: pedidoDaProspeccao(p.id),
+      requestId: prospectingRequest(p.id),
     });
   } catch (error) {
-    if (error instanceof OrgNaoOperanteError) {
+    if (error instanceof InactiveOrgError) {
       await db.query(
         "update prospecting_candidates set status='queued',updated_at=now() where organization_id=$1 and id=$2",
         [c.organization_id, p.id],
@@ -510,8 +510,8 @@ const ORGS_WITH_PREPARATION_PENDING =
   "(coalesce(pc.search->>'avaliar_site','true') <> 'false' and " +
   "nullif(trim(c.data->>'website'), '') is not null and (c.data->'site' is null " +
   `or (coalesce((c.data->'site'->>'provisorio')::boolean, false) ` +
-  `and coalesce(nullif(c.data->'site'->>'tentativas', '')::int, 0) < ${LIMITE_TENTATIVAS} ` +
-  `and coalesce(nullif(c.data->'site'->>'verificado_em', '')::timestamptz, 'epoch'::timestamptz) <= now() - interval '${INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN} minutes'))) ` +
+  `and coalesce(nullif(c.data->'site'->>'tentativas', '')::int, 0) < ${ATTEMPT_LIMIT} ` +
+  `and coalesce(nullif(c.data->'site'->>'verificado_em', '')::timestamptz, 'epoch'::timestamptz) <= now() - interval '${MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN} minutes'))) ` +
   "or (coalesce(pc.search->>'avaliar_site','true') <> 'false' and coalesce(pc.search->>'gerar_previa','false') = 'true' and c.data->'previa' is null " +
   "and ((c.data->'site' is not null and not coalesce((c.data->'site'->>'provisorio')::boolean, false)) " +
   "or (c.data->'site' is null and nullif(trim(c.data->>'website'), '') is null))) " +
@@ -530,10 +530,10 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
   // Fail-open: if it fails, organizations already running continue as before.
   let onlyPreparation: string[] = [];
   try {
-    const check = await moduloLigado(admin, "conferir_whatsapp");
+    const check = await isModuleEnabled(admin, "conferir_whatsapp");
     onlyPreparation = (
       await pool.query<{ organization_id: string }>(ORGS_WITH_PREPARATION_PENDING, [
-        check ? provedoresQueConferemNumero() : [],
+        check ? providersThatVerifyNumber() : [],
       ])
     ).rows.map((r) => r.organization_id);
   } catch (error) {
@@ -595,7 +595,7 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
           try {
             await sendNextCandidate(pool, db, admin, c);
           } catch (error) {
-            if (error instanceof OrgNaoOperanteError) {
+            if (error instanceof InactiveOrgError) {
               logger.info("[prospecting] organização parada no envio; a campanha segue", {
                 organization_id: org,
                 campaign_id: c.id,
@@ -609,20 +609,20 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
                 ? error.message
                 : "Unexpected failure while sending. Check the history before resuming.";
 
-            if (error instanceof CanalReconectandoError) {
+            if (error instanceof ChannelReconnectingError) {
               const since = c.channel_down_since
                 ? new Date(c.channel_down_since).getTime()
                 : null;
-              if (since !== null && Date.now() - since >= TETO_DO_ADIAMENTO_MS) {
+              if (since !== null && Date.now() - since >= DEFERRAL_CAP_MS) {
                 await db.query(
                   "update prospecting_campaigns set status='paused',error=$3,channel_down_since=null,updated_at=now() where organization_id=$1 and id=$2",
-                  [org, c.id, MSG_CANAL_DESCONECTADO],
+                  [org, c.id, MSG_CHANNEL_DISCONNECTED],
                 );
                 logger.warn("[prospecting] reconexão além do teto; a campanha foi pausada", {
                   organization_id: org,
                   campaign_id: c.id,
                   esperando_desde: c.channel_down_since,
-                  teto_ms: TETO_DO_ADIAMENTO_MS,
+                  teto_ms: DEFERRAL_CAP_MS,
                 });
               } else {
                 await db.query(
@@ -672,7 +672,7 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
   for (const org of toPrepare) {
     if (Date.now() >= deadline) break;
     try {
-      await prepararCandidatos(
+      await prepareCandidates(
         pool,
         admin,
         org,

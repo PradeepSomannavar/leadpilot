@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { goToNextWeek } from "./helpers/agenda-semana-integra";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -65,7 +65,7 @@ function blockBlocked(page: Page) {
 }
 
 async function irToAweekIntegrates(page: Page) {
-  await irParaASemanaSeguinte(page);
+  await goToNextWeek(page);
   await expect(
     blockFree(page),
     "nenhum bloco livre na semana desenhada — a rota de horários respondeu vazio, " +
@@ -233,7 +233,7 @@ test("dragging a card reschedules — and the new time survives the reload", asy
 
   await page.reload();
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
-  await irParaASemanaSeguinte(page);
+  await goToNextWeek(page);
   const cardafter = page.locator(`button:has([data-testid="faixa-${id}"])`);
   await expect(cardafter).toHaveAttribute("aria-label", new RegExp(`${scheduleOffered} às`), {
     timeout: 20_000,

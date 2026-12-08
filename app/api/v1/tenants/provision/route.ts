@@ -9,12 +9,12 @@ import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import {
-  EmailJaTemContaError,
+  EmailAlreadyHasAccountError,
   ProvisionConflictError,
   provisionExternalTenant,
 } from "@/lib/auth/provision";
 import { env } from "@/lib/env";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { extractBearer } from "@/lib/mcp/auth";
 import { provisionTenantSchema, type ProvisionTenantInput } from "@/lib/schemas/tenant-provisioning";
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The limit is for callers trying to GUESS the secret, so it counts
   // FAILURES, not calls: a legitimate integration gets it right and never hits the limit.
-  const ip = ipDoCliente(req.headers);
+  const ip = clientIpFromHeaders(req.headers);
   const bucket = ip === null ? null : `tenants_provision:falha:ip:${ip}`;
   const failures = bucket === null ? 0 : await peekRateLimit(bucket, 60);
   // Intentionally typed as a string map: the ternary would return the UNION
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       },
     );
   } catch (err) {
-    if (err instanceof EmailJaTemContaError) {
+    if (err instanceof EmailAlreadyHasAccountError) {
       return fail(
         "owner_email_ja_tem_conta",
         "That email already has an account on this installation — invite the person through the company's screen.",

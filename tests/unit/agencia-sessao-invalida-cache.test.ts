@@ -15,16 +15,16 @@ const close = readFileSync(
 
 describe("agency delegated session and authorization short cache", () => {
   it("invalidate cached absence before navigating to client", () => {
-    expect(open).toContain("invalidarUsuario(auth.user.id)");
-    expect(open.indexOf("invalidarUsuario(auth.user.id)")).toBeLessThan(
+    expect(open).toContain("invalidateUser(auth.user.id)");
+    expect(open.indexOf("invalidateUser(auth.user.id)")).toBeLessThan(
       open.indexOf('action: "agency.session_started"'),
     );
   });
 
   it("invalidates identity and session before returning to the agency", () => {
-    expect(close).toContain("invalidarUsuario(user.id)");
-    expect(close).toContain("invalidarSessao(sessaoAtual.chave)");
-    expect(close.indexOf("invalidarUsuario(user.id)")).toBeLessThan(
+    expect(close).toContain("invalidateUser(user.id)");
+    expect(close).toContain("invalidateSession(sessaoAtual.chave)");
+    expect(close.indexOf("invalidateUser(user.id)")).toBeLessThan(
       close.indexOf('store.set("active_org"'),
     );
   });

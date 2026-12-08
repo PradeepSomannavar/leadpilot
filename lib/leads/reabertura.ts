@@ -1,6 +1,6 @@
 
-import { traduzir } from "@/lib/i18n/dicionario";
-import { CAMPOS_COPIAVEIS_NA_RETOMADA, pipelineConfigPatchSchema } from "@/lib/schemas/settings";
+import { translate } from "@/lib/i18n/dicionario";
+import { RESUMABLE_COPY_FIELDS, pipelineConfigPatchSchema } from "@/lib/schemas/settings";
 
 
 export type ModoReabertura = "mesmo_registro" | "novo_negocio";
@@ -9,22 +9,22 @@ export type ModoReabertura = "mesmo_registro" | "novo_negocio";
 export const MODO_REABERTURA_PADRAO: ModoReabertura = "mesmo_registro";
 
 
-export const CODIGO_REABERTURA_CRIA_NOVO = "reabertura_cria_novo";
+export const REOPEN_CREATES_NEW_CODE = "reabertura_cria_novo";
 
 
-export const RECUSA_REABERTURA_CRIA_NOVO =
+export const REOPEN_CREATES_NEW_REJECTION =
   "This pipeline resumes as a new deal: moving a closed deal to an open stage doesn't reopen it. Use POST /api/v1/leads/{id}/retomar to create the new attempt.";
 
 
-export const RECUSA_RETOMADA_LEAD_ABERTO =
+export const RESUME_OPEN_LEAD_REJECTION =
   "This deal is already open: resuming creates a NEW deal from a closed one. To change stages, move the deal that already exists.";
 
 
-export const RECUSA_RETOMADA_ETAPA_INDISPONIVEL =
+export const RESUME_STAGE_UNAVAILABLE_REJECTION =
   "The chosen stage isn't available for resuming: choose an open stage in this pipeline.";
 
 
-export const RECUSA_RETOMADA_SEM_ETAPA =
+export const RESUME_NO_STAGE_REJECTION =
   "This pipeline has no open stage to receive the new attempt.";
 
 
@@ -41,19 +41,19 @@ export function modoDeReabertura(settings: unknown): ModoReabertura {
 }
 
 
-export const CAMPOS_COPIAVEIS = CAMPOS_COPIAVEIS_NA_RETOMADA;
+export const COPYABLE_FIELDS = RESUMABLE_COPY_FIELDS;
 
-export type CampoCopiavel = (typeof CAMPOS_COPIAVEIS)[number];
-
-
-export const CAMPOS_PADRAO_DA_RETOMADA: readonly CampoCopiavel[] = ["custom_fields", "tags"];
+export type CopyableField = (typeof COPYABLE_FIELDS)[number];
 
 
-export function camposCopiadosNaRetomada(settings: unknown): CampoCopiavel[] {
+export const DEFAULT_RESUME_FIELDS: readonly CopyableField[] = ["custom_fields", "tags"];
+
+
+export function fieldsCopiedOnResume(settings: unknown): CopyableField[] {
   const raw = (settings as { reabertura_campos?: unknown } | null | undefined)?.reabertura_campos;
-  if (!Array.isArray(raw)) return [...CAMPOS_PADRAO_DA_RETOMADA];
-  return raw.filter((c): c is CampoCopiavel =>
-    (CAMPOS_COPIAVEIS as readonly string[]).includes(c as string),
+  if (!Array.isArray(raw)) return [...DEFAULT_RESUME_FIELDS];
+  return raw.filter((c): c is CopyableField =>
+    (COPYABLE_FIELDS as readonly string[]).includes(c as string),
   );
 }
 
@@ -62,13 +62,13 @@ export function recusaReabertura(p: {
   modo: ModoReabertura;
   statusAtual: string | null | undefined;
   etapaDestino: { is_won?: boolean | null; is_lost?: boolean | null };
-  idioma?: Parameters<typeof traduzir>[1];
+  idioma?: Parameters<typeof translate>[1];
 }): RecusaDeReabertura | null {
   if (p.modo !== "novo_negocio") return null;
   if ((p.statusAtual ?? "open") === "open") return null;
   if (p.etapaDestino.is_won || p.etapaDestino.is_lost) return null;
   return {
-    codigo: CODIGO_REABERTURA_CRIA_NOVO,
-    mensagem: traduzir(RECUSA_REABERTURA_CRIA_NOVO, p.idioma ?? "en"),
+    codigo: REOPEN_CREATES_NEW_CODE,
+    mensagem: translate(REOPEN_CREATES_NEW_REJECTION, p.idioma ?? "en"),
   };
 }

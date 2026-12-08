@@ -2,18 +2,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  resumirMolde,
-  type EmpresaParaMolde,
-  type FuncaoDoMolde,
-  type LlmDoMolde,
-  type ResumoDoMolde,
+  summarizeTemplate,
+  type CompanyForTemplate,
+  type TemplateBinding,
+  type TemplateLlm,
+  type TemplateSummary,
 } from "@/lib/ai/molde-de-ia";
-import { semearLinhaDaInstalacao } from "@/lib/auth/politica-de-cadastro";
+import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 import { logger } from "@/lib/logger";
-import { ehOperante, STATUS_OPERANTE } from "@/lib/organizacao/operante";
+import { isOperating, OPERATING_STATUS } from "@/lib/organizacao/operante";
 
 
-export async function lerMoldeDeIa(db: SupabaseClient): Promise<string | null | undefined> {
+export async function readAiTemplate(db: SupabaseClient): Promise<string | null | undefined> {
   try {
     const { data, error } = await db
       .from("platform_settings")
@@ -33,15 +33,15 @@ export async function lerMoldeDeIa(db: SupabaseClient): Promise<string | null | 
 }
 
 
-export async function empresasParaMolde(
+export async function companiesForTemplate(
   db: SupabaseClient,
   templateCurrent: string | null,
-): Promise<EmpresaParaMolde[] | null> {
+): Promise<CompanyForTemplate[] | null> {
   try {
     const { data, error } = await db
       .from("organizations")
       .select("id, display_name, status")
-      .or(templateCurrent ? `status.eq.${STATUS_OPERANTE},id.eq.${templateCurrent}` : `status.eq.${STATUS_OPERANTE}`)
+      .or(templateCurrent ? `status.eq.${OPERATING_STATUS},id.eq.${templateCurrent}` : `status.eq.${OPERATING_STATUS}`)
       .order("display_name");
     if (error) {
       logger.warn("molde de IA: não deu para listar as empresas", { codigo: error.code, detalhe: error.message });
@@ -52,7 +52,7 @@ export async function empresasParaMolde(
     return ((data ?? []) as { id: string; display_name: string | null; status: string }[]).map((org) => ({
       id: org.id,
       nome: org.display_name?.trim() || org.id,
-      ativa: ehOperante(org.status),
+      ativa: isOperating(org.status),
     }));
   } catch (error) {
     logger.warn("molde de IA: listagem falhou", { detalhe: error instanceof Error ? error.message : String(error) });
@@ -61,7 +61,7 @@ export async function empresasParaMolde(
 }
 
 
-export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): Promise<ResumoDoMolde | null> {
+export async function databaseTemplateSummary(db: SupabaseClient, orgId: string): Promise<TemplateSummary | null> {
   try {
     const [functions, org] = await Promise.all([
       db
@@ -78,8 +78,8 @@ export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): P
       }
       return null;
     }
-    const llm = (org.data.settings as { llm?: LlmDoMolde } | null)?.llm ?? null;
-    return resumirMolde((functions.data ?? []) as FuncaoDoMolde[], llm);
+    const llm = (org.data.settings as { llm?: TemplateLlm } | null)?.llm ?? null;
+    return summarizeTemplate((functions.data ?? []) as TemplateBinding[], llm);
   } catch (error) {
     logger.warn("molde de IA: resumo falhou", { detalhe: error instanceof Error ? error.message : String(error) });
     return null;
@@ -87,7 +87,7 @@ export async function resumoDoMoldeNoBanco(db: SupabaseClient, orgId: string): P
 }
 
 
-export async function gravarMoldeDeIa(
+export async function saveAiTemplate(
   db: SupabaseClient,
   templateId: string | null,
   actorUserId: string,
@@ -95,7 +95,7 @@ export async function gravarMoldeDeIa(
   try {
 
 
-    if (!(await semearLinhaDaInstalacao())) return false;
+    if (!(await seedInstallationRow())) return false;
     const { error } = await db
       .from("platform_settings")
       .upsert({ id: 1, molde_de_ia_org_id: templateId, updated_by: actorUserId }, { onConflict: "id" });

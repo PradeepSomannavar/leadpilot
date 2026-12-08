@@ -11,7 +11,7 @@ const TURNO = readFileSync(
 describe("a voz do turno recebe a CONVERSA, não só a mensagem (#4345)", () => {
   it("inbound-turn entrega à decisão os textos do cliente no histórico carregado", () => {
     expect(TURNO).toMatch(
-      /inboundTexts:\s*textosDoClienteNoHistorico\(\s*openingContext\.context\.messages\s*,\s*currentInboundText\s*\)/,
+      /inboundTexts:\s*customerTextsInHistory\(\s*openingContext\.context\.messages\s*,\s*currentInboundText\s*\)/,
     );
   });
 });

@@ -21,7 +21,7 @@ const operator = vi.hoisted(() => ({
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.test" } }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ valor: "" }) }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "" }) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
@@ -58,10 +58,10 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => "pt-BR" }));
+vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
 vi.mock("@/lib/legal/operador", () => ({
   resolverOperador: async () => operator.valor,
-  nomeDoOperador: () => operator.valor.razaoSocial ?? "the operator of this installation",
+  operatorName: () => operator.valor.razaoSocial ?? "the operator of this installation",
 }));
 
 import PrivacyPage from "@/app/legal/privacy/page";

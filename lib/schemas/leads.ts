@@ -48,7 +48,7 @@ export const CANONICAL_LOST_REASONS = [
   "opted_out_of_messages",
 ] as const;
 
-export const ROTULO_DO_MOTIVO_CANONICO: Record<(typeof CANONICAL_LOST_REASONS)[number], string> = {
+export const CANONICAL_REASON_LABEL: Record<(typeof CANONICAL_LOST_REASONS)[number], string> = {
   requested_by_customer: "Customer requested cancellation",
   price: "Price",
   no_response: "No response from customer",
@@ -61,18 +61,18 @@ export const ROTULO_DO_MOTIVO_CANONICO: Record<(typeof CANONICAL_LOST_REASONS)[n
   opted_out_of_messages: "Asked not to receive messages",
 };
 
-export function rotuloDoMotivoDePerda(reason: string): string {
-  return (ROTULO_DO_MOTIVO_CANONICO as Record<string, string | undefined>)[reason] ?? reason;
+export function lossReasonLabel(reason: string): string {
+  return (CANONICAL_REASON_LABEL as Record<string, string | undefined>)[reason] ?? reason;
 }
 export type CanonicalLostReason = (typeof CANONICAL_LOST_REASONS)[number];
 
-export const CATEGORIAS_DE_PERDA = ["Client", "Concorrência", "Mérito", "Nós", "Ausência"] as const;
-export type CategoriaDePerda = (typeof CATEGORIAS_DE_PERDA)[number];
+export const LOSS_CATEGORIES = ["Client", "Concorrência", "Mérito", "Nós", "Ausência"] as const;
+export type LossCategory = (typeof LOSS_CATEGORIES)[number];
 
-export const MAX_CARACTERES_DA_CATEGORIA_DE_PERDA = 40;
-export const MAX_CATEGORIAS_DE_PERDA = 30;
+export const MAX_LOSS_CATEGORY_CHARACTERS = 40;
+export const MAX_LOSS_CATEGORIES = 30;
 
-export const CATEGORIA_PADRAO_DO_MOTIVO: Partial<Record<CanonicalLostReason, CategoriaDePerda>> = {
+export const DEFAULT_CATEGORY_BY_REASON: Partial<Record<CanonicalLostReason, LossCategory>> = {
   requested_by_customer: "Client",
   opted_out_of_messages: "Client",
   cancelled_by_customer: "Client",
@@ -83,8 +83,8 @@ export const CATEGORIA_PADRAO_DO_MOTIVO: Partial<Record<CanonicalLostReason, Cat
   no_response: "Ausência",
 };
 
-export function categoriaPadraoDoMotivo(value: string): CategoriaDePerda | undefined {
-  return CATEGORIA_PADRAO_DO_MOTIVO[value.trim() as CanonicalLostReason];
+export function defaultCategoryForReason(value: string): LossCategory | undefined {
+  return DEFAULT_CATEGORY_BY_REASON[value.trim() as CanonicalLostReason];
 }
 
 /**
@@ -181,7 +181,7 @@ export type BulkLeadActionInput = z.infer<typeof bulkLeadActionSchema>;
 
 
 /** retomarLeadSchema → POST /api/v1/leads/{id}/retomar (issue #1538). */
-export const retomarLeadSchema = z.object({
+export const resumeLeadSchema = z.object({
   stage_id: z.string().uuid().optional(),
 });
-export type RetomarLeadBody = z.infer<typeof retomarLeadSchema>;
+export type ResumeLeadBody = z.infer<typeof resumeLeadSchema>;

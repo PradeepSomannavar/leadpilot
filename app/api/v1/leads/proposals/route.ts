@@ -4,20 +4,20 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import type { LeadCandidate } from "@/lib/leads/active-lead";
-import { roteiaProximasAcoes, type EstadoDoContato } from "@/lib/leads/next-action";
+import { routeNextActions, type ContactStatus } from "@/lib/leads/next-action";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { translate } from "@/lib/i18n/dicionario";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
 /** How many past decisions the tab shows. History is context, not an archive. */
 const HISTORY_LIMIT = 50;
 
-export interface PropostaPendente {
+export interface PendingProposal {
   lead_id: string;
   lead_title: string;
   stage_name: string | null;
@@ -28,7 +28,7 @@ export interface PropostaPendente {
   proposed_at: string;
 }
 
-export interface DecisaoPassada {
+export interface PastDecision {
   activity_id: string;
   lead_id: string;
   lead_title: string;
@@ -43,11 +43,11 @@ export async function GET(req: NextRequest): Promise<Response> {
   void req;
 
   const user = await requireAuth();
-  const active = await orgAtivaDaApi(user, requestId);
+  const active = await apiActiveOrganization(user, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
   if (!activeOrg) {
-    return fail("forbidden", traduzir("no active organization", user.idioma), 403, { requestId });
+    return fail("forbidden", translate("no active organization", user.idioma), 403, { requestId });
   }
   const orgId = activeOrg.orgId;
   const supabase = await createClient();
@@ -71,15 +71,15 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (statesError) return fail("internal", statesError.message, 500, { requestId });
   if (candErr) return fail("internal", candErr.message, 500, { requestId });
 
-  const { porLead: byLead } = roteiaProximasAcoes(
-    (states ?? []) as EstadoDoContato[],
+  const { porLead: byLead } = routeNextActions(
+    (states ?? []) as ContactStatus[],
     (candidates ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
   );
 
   // Ambiguous proposals DON'T enter this list: they already appear in the alerts box,
   // and repeating them here would make the same case demand action in two places.
   const leadIds = [...byLead.keys()];
-  const pending: PropostaPendente[] = [];
+  const pending: PendingProposal[] = [];
 
   if (leadIds.length > 0) {
     const { data: leads, error: leadsErr } = await supabase
@@ -99,9 +99,9 @@ export async function GET(req: NextRequest): Promise<Response> {
       if (!proposal) continue;
       pending.push({
         lead_id: l.id,
-        lead_title: l.title ?? traduzir("(untitled)", user.idioma),
+        lead_title: l.title ?? translate("(untitled)", user.idioma),
         stage_name: l.crm_stages?.name ?? null,
-        contact_name: nomeDoContato(l.contacts),
+        contact_name: contactName(l.contacts),
         next_action: proposal.label,
         seq: proposal.seq,
         proposed_at: proposal.proposed_at,
@@ -138,12 +138,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   const userIds = [
     ...new Set(rows.map((d) => d.performed_by_user_id).filter((u): u is string => !!u)),
   ];
-  const names = await nomesDosAtendentes(orgId, userIds);
+  const names = await agentNames(orgId, userIds);
 
-  const history: DecisaoPassada[] = rows.map((d) => ({
+  const history: PastDecision[] = rows.map((d) => ({
     activity_id: d.id,
     lead_id: d.lead_id ?? "",
-    lead_title: d.crm_leads?.title ?? traduzir("(deal removed)", user.idioma),
+    lead_title: d.crm_leads?.title ?? translate("(deal removed)", user.idioma),
     decision: d.type === "next_action_approved" ? "approve" : "dismiss",
     next_action: d.payload?.next_action ?? "",
     decided_by: d.performed_by_user_id ? (names.get(d.performed_by_user_id) ?? null) : null,

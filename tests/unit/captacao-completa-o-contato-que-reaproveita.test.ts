@@ -255,7 +255,7 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () =>
 
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefoneComNome: async (admin: unknown, org: string, phone: string) => {
+  findContactByPhoneWithName: async (admin: unknown, org: string, phone: string) => {
     const find = h.contatos.find(
       (l) => l.organization_id === org && l.phone_number === phone && !l.is_merged_into,
     );
@@ -265,7 +265,7 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
 
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: vi.fn(async () => undefined),
+  recordLeadCapture: vi.fn(async () => undefined),
 }));
 
 

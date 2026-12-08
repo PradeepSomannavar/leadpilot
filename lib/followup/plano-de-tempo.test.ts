@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { descreveEspera, leituraDoPlano } from "./plano-de-tempo";
-import { esperaPlanejadaDe } from "./timing-plan";
+import { describeWait, leituraDoPlano } from "./plano-de-tempo";
+import { plannedWaitFor } from "./timing-plan";
 
 /** Um plano no formato que o MOTOR escreve (timing-plan.ts, migration 0144). */
 function plan(over: Record<string, unknown> = {}) {
@@ -43,20 +43,20 @@ describe("leituraDoPlano", () => {
     ["esperas não é objeto", plan({ esperas: "torto" })],
     ["lixo completo", { qualquer: "coisa" }],
   ])("UI rejects engine-rejected plans: %s", (_label, raw) => {
-    expect(esperaPlanejadaDe(raw, "wait-1")).toBeNull();
+    expect(plannedWaitFor(raw, "wait-1")).toBeNull();
     expect(leituraDoPlano(raw)).toBeNull();
   });
 
   it("UI accepts engine-ACCEPTED plans", () => {
     const good = plan();
-    expect(esperaPlanejadaDe(good, "wait-1")).not.toBeNull();
+    expect(plannedWaitFor(good, "wait-1")).not.toBeNull();
     expect(leituraDoPlano(good)).not.toBeNull();
   });
 });
 
 describe("descreveEspera", () => {
   it("states chosen duration, limit and reason", () => {
-    const d = descreveEspera({
+    const d = describeWait({
       escolhido_ms: 14_400_000,
       min_ms: 3_600_000,
       max_ms: 14_400_000,
@@ -70,7 +70,7 @@ describe("descreveEspera", () => {
   });
 
   it("clamping displays HOW MUCH AI requested for operator decisions", () => {
-    const d = descreveEspera({
+    const d = describeWait({
       escolhido_ms: 43_200_000,
       min_ms: 3_600_000,
       max_ms: 43_200_000,
@@ -82,7 +82,7 @@ describe("descreveEspera", () => {
   });
 
   it("unclamped plans omit nonexistent differences", () => {
-    const d = descreveEspera({
+    const d = describeWait({
       escolhido_ms: 7_200_000,
       min_ms: 3_600_000,
       max_ms: 43_200_000,

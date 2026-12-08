@@ -2,15 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
-import { calculaBucketsAtuais, type EstadoCalculado } from "@/lib/leads/risk-seed";
-import { propoeReativacao } from "@/lib/leads/reactivation";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
+import { calculateCurrentBuckets, type CalculatedState } from "@/lib/leads/risk-seed";
+import { proposeReactivation } from "@/lib/leads/reactivation";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 
 
 
-export interface ResultadoDaObservacao {
+export interface ObservationResult {
   avaliados: number;
   travessias: number;
   esfriaram: number;
@@ -49,12 +49,12 @@ interface StoredState {
   bucket: RiskBucket;
 }
 
-export async function observaTravessias(
+export async function observeCrossings(
   admin: SupabaseClient,
   organizationId: string,
   now: Date = new Date(),
-): Promise<ResultadoDaObservacao> {
-  const currentItems = await calculaBucketsAtuais(admin, organizationId, now);
+): Promise<ObservationResult> {
+  const currentItems = await calculateCurrentBuckets(admin, organizationId, now);
 
   const { data: stored, error } = await admin
     .from("crm_lead_risk_states")
@@ -65,7 +65,7 @@ export async function observaTravessias(
     ((stored ?? []) as StoredState[]).map((g) => [g.lead_id, g.bucket]),
   );
 
-  const r: ResultadoDaObservacao = {
+  const r: ObservationResult = {
     avaliados: currentItems.length,
     travessias: 0,
     esfriaram: 0,
@@ -114,7 +114,7 @@ export async function observaTravessias(
       r.esfriaram += 1;
 
 
-      const proposal = await propoeReativacao(admin, {
+      const proposal = await proposeReactivation(admin, {
         organizationId,
         leadId: e.leadId,
         coldHours: e.coldHours,
@@ -142,7 +142,7 @@ export async function observaTravessias(
 
 
       r.falhasDeAtividade += 1;
-      await registraFalhaDeAtividade(admin, {
+      await recordActivityFailure(admin, {
         organizationId,
         leadId: e.leadId,
         tipo: row.tipo,
@@ -155,4 +155,4 @@ export async function observaTravessias(
   return r;
 }
 
-export type { EstadoCalculado };
+export type { CalculatedState };

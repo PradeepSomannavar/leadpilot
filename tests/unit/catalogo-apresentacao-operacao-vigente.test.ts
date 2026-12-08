@@ -11,9 +11,9 @@ import { StaleServiceBoundaryError, type ServiceBoundary } from "@/lib/atendimen
 import { planCatalogPresentation } from "@/lib/catalogo/plano-de-apresentacao";
 import { prepareCatalogPresentationPayloads } from "@/lib/catalogo/preparo-de-apresentacao";
 import { resumePersistedCatalogPresentation, type CatalogPresentationResumeDeps } from "@/lib/catalogo/retomada-de-apresentacao";
-import { CHAVE_DO_SNAPSHOT_DA_APRESENTACAO } from "@/lib/catalogo/snapshot-de-apresentacao";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
-import { terminalizarApresentacaoNoTurno, apresentacaoEncerraTurno } from "@/lib/catalogo/terminalidade-de-apresentacao";
+import { PRESENTATION_SNAPSHOT_KEY } from "@/lib/catalogo/snapshot-de-apresentacao";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
+import { endTurnWithPresentation, presentationEndsTurn } from "@/lib/catalogo/terminalidade-de-apresentacao";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }) }));
@@ -54,7 +54,7 @@ const JOB: JobRow = {
 function world(change?: (state: ReturnType<typeof stateOfAgent>) => void, currentLease = true) {
   const state = stateOfAgent();
   const boundary = () => ({ ...BOUNDARY, status: "open", demanda_fechada_em: null });
-  const { supabase, mensagens: messages } = criarDubleDoHandler({
+  const { supabase, mensagens: messages } = createHandlerDouble({
     conversation: { id: CONV, organization_id: ORG, contact_id: CONTACT, channel_session_id: SESSION,
       is_group: false, group_chat_id: null,
       contacts: { phone_number: "+5531999998888", wa_identity: null, wa_lid: null, is_blocked: false },
@@ -153,7 +153,7 @@ describe("the presentation retains the original operation until the actual effec
 describe("resume source and lease fail closed", () => {
   it("legacy payload does not control replay and columnNULL returns the normal path", async () => {
     const w=world();
-    const forged={...JOB,catalog_presentation_snapshot:null,payload:{...JOB.payload,[CHAVE_DO_SNAPSHOT_DA_APRESENTACAO]:SNAPSHOT}};
+    const forged={...JOB,catalog_presentation_snapshot:null,payload:{...JOB.payload,[PRESENTATION_SNAPSHOT_KEY]:SNAPSHOT}};
     await expect(run(w,forged)).resolves.toEqual({handled:false});
     expect(w.posts).toHaveLength(0);expect(w.mensagens).toHaveLength(0);expect(w.agentChecks).toHaveLength(0);
   });
@@ -177,10 +177,10 @@ it("Canonical failure after a blob also prevents sister tool fallback",async()=>
   const w=world(state=>{state.operation_revision="4";});
   const fallback=vi.fn(async()=>({ok:true}));
   const activated=vi.fn();
-  const tools=terminalizarApresentacaoNoTurno({
+  const tools=endTurnWithPresentation({
     present_catalog_items:tool({inputSchema:z.object({}),execute:()=>run(w)}),
     send_message:tool({inputSchema:z.object({}),execute:fallback}),
-  },"present_catalog_items",activated,apresentacaoEncerraTurno);
+  },"present_catalog_items",activated,presentationEndsTurn);
   const options={toolCallId:"apresentacao",messages:[],context:{}};
   await expect(tools.present_catalog_items!.execute!({} as never,options)).rejects.toBeInstanceOf(StaleServiceBoundaryError);
   expect(await tools.send_message!.execute!({} as never,options)).toMatchObject({ok:false,error:{code:"catalog_presentation_terminal"}});

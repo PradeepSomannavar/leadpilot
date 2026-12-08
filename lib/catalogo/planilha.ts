@@ -1,6 +1,6 @@
-import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
-import { precoParaCentavos } from "@/lib/schemas/produtos";
+import { priceToCents } from "@/lib/schemas/produtos";
 
 
 
@@ -86,7 +86,7 @@ function signatureOfText(textLocal: string): string {
 }
 
 
-export function chaveDoCodigo(code: string): string {
+export function codeKey(code: string): string {
   return code.toLowerCase();
 }
 
@@ -121,13 +121,13 @@ function photosOfRow(
     .map((u) => u.trim())
     .filter((u) => u !== "");
 
-  if (urls.length > MAXIMO_DE_FOTOS) {
+  if (urls.length > MAX_PHOTOS) {
     return {
       motivo: t(
         "the row has {quantidade} photos — the product accepts up to {limite}. Keep the first {limite} in the column.",
       )
         .replace("{quantidade}", String(urls.length))
-        .replaceAll("{limite}", String(MAXIMO_DE_FOTOS)),
+        .replaceAll("{limite}", String(MAX_PHOTOS)),
     };
   }
 
@@ -146,7 +146,7 @@ function photosOfRow(
   return { fotos: urls };
 }
 
-export interface LinhaImportada {
+export interface ImportedRow {
 
   linha: number;
   codigo: string;
@@ -165,24 +165,24 @@ export interface LinhaImportada {
   fotos?: string[];
 }
 
-export interface ErroDaLinha {
+export interface RowError {
 
   linha: number;
   motivo: string;
 }
 
-export interface ResultadoDaLeitura {
-  produtos: LinhaImportada[];
-  erros: ErroDaLinha[];
+export interface ReadResult {
+  produtos: ImportedRow[];
+  erros: RowError[];
 
   colunasIgnoradas: string[];
 }
 
-export function lerPlanilha(
+export function readSpreadsheet(
   content: string,
   t?: (text: string) => string,
   options: { capacidade?: boolean } = {},
-): ResultadoDaLeitura | { erro: string } {
+): ReadResult | { erro: string } {
   const _t = t || ((x) => x);
   const rows = parseCsv(content).filter((l) => l.some((c) => c.trim() !== ""));
   if (rows.length === 0) return { erro: _t("The spreadsheet is empty.") };
@@ -226,8 +226,8 @@ export function lerPlanilha(
     };
   }
 
-  const products: LinhaImportada[] = [];
-  const errors: ErroDaLinha[] = [];
+  const products: ImportedRow[] = [];
+  const errors: RowError[] = [];
 
   const codesSeen = new Map<string, { linha: number; codigo: string }>();
 
@@ -245,7 +245,7 @@ export function lerPlanilha(
       continue;
     }
 
-    const price_cents = precoParaCentavos(value("preco"));
+    const price_cents = priceToCents(value("preco"));
     if (price_cents === null) {
 
       errors.push({
@@ -257,7 +257,7 @@ export function lerPlanilha(
     }
 
     const costText = value("custo");
-    const cost_cents = costText === "" ? null : precoParaCentavos(costText);
+    const cost_cents = costText === "" ? null : priceToCents(costText);
     if (costText !== "" && cost_cents === null) {
       errors.push({
         linha: numberInSpreadsheet,
@@ -299,7 +299,7 @@ export function lerPlanilha(
 
     const description = value("descricao").slice(0, 2000).trim();
     const code = codeOfProduct(value("codigo") || name);
-    const previous = codesSeen.get(chaveDoCodigo(code));
+    const previous = codesSeen.get(codeKey(code));
     if (previous) {
 
 
@@ -322,7 +322,7 @@ export function lerPlanilha(
       });
       continue;
     }
-    codesSeen.set(chaveDoCodigo(code), { linha: numberInSpreadsheet, codigo: code });
+    codesSeen.set(codeKey(code), { linha: numberInSpreadsheet, codigo: code });
 
     products.push({
       linha: numberInSpreadsheet,

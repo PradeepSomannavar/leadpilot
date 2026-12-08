@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ok } from "@/lib/api/wrappers";
 import { extensionFailure, operationKey, requireExtensionPlatform } from "@/lib/extensions/http";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { instalarModulo } from "@/lib/modulos/service";
+import { installModule } from "@/lib/modulos/service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!authz.ok) return authz.response;
     const key = operationKey(request);
     const input = bodySchema.parse(await request.json());
-    return ok(await instalarModulo(authz.user.id, key, input.modulo));
+    return ok(await installModule(authz.user.id, key, input.modulo));
   } catch (error) {
     return extensionFailure(error);
   }

@@ -25,7 +25,7 @@ export interface MeetingDetail {
    */
   location_kind?: string;
 }
-export function MeetDoCompromisso({
+export function AppointmentMeet({
   id,
   revision,
   meeting,

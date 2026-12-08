@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { apiClient } from "@/lib/api/client";
-import { escolheAFrente } from "@/lib/branding/contraste";
+import { chooseForeground } from "@/lib/branding/contraste";
 import { SectorsClient } from "@/app/app/team/_components/SectorsClient";
 
 const SETOR_SALES = "11111111-1111-4111-8111-111111111111";
@@ -142,7 +142,7 @@ describe("#3876 F3 — color of the queue on the card", () => {
     const chip = within(sales).getByTestId("cor-do-setor");
     expect(chip.style.backgroundColor).toBe(toRgb(COLOR_SALES));
 
-    expect(chip.style.color).toBe(toRgb(escolheAFrente(COLOR_SALES)));
+    expect(chip.style.color).toBe(toRgb(chooseForeground(COLOR_SALES)));
 
 
     const support = await cardSetor("Suporte");

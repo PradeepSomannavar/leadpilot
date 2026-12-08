@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { funilUnicoDasEtapas, idsDeEtapaCitados } from "../../lib/followup/etapas-citadas";
-import { avancarEnrollmentAtivo, type AdminClient } from "../../lib/followup/engine";
+import { singlePipelineForStages, referencedStageIds } from "../../lib/followup/etapas-citadas";
+import { advanceActiveEnrollment, type AdminClient } from "../../lib/followup/engine";
 import type { EnrollmentRow } from "../../lib/followup/node-handlers";
 import type { FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
@@ -13,26 +13,26 @@ const STAGE_WAITING = "33333333-3333-4333-8333-333333333333";
 
 describe("funilUnicoDasEtapas", () => {
   it("all stages in the same funnel → that’s it", () => {
-    expect(funilUnicoDasEtapas([PIPELINE_SALES, PIPELINE_SALES])).toBe(PIPELINE_SALES);
+    expect(singlePipelineForStages([PIPELINE_SALES, PIPELINE_SALES])).toBe(PIPELINE_SALES);
   });
 
   it("different funnel stages → null (there is no way to choose one without guessing)", () => {
-    expect(funilUnicoDasEtapas([PIPELINE_SALES, PIPELINE_CAPTURE])).toBeNull();
+    expect(singlePipelineForStages([PIPELINE_SALES, PIPELINE_CAPTURE])).toBeNull();
   });
 
   it("no step → null (the graph does not mention steps)", () => {
-    expect(funilUnicoDasEtapas([])).toBeNull();
+    expect(singlePipelineForStages([])).toBeNull();
   });
 
   it("nulls do not count as a funnel", () => {
-    expect(funilUnicoDasEtapas([null, PIPELINE_SALES, undefined, ""])).toBe(PIPELINE_SALES);
-    expect(funilUnicoDasEtapas([null, null])).toBeNull();
+    expect(singlePipelineForStages([null, PIPELINE_SALES, undefined, ""])).toBe(PIPELINE_SALES);
+    expect(singlePipelineForStages([null, null])).toBeNull();
   });
 
   it("DEGRADE instead of launching with a response that is not a list (fake Proxy)", () => {
-    expect(funilUnicoDasEtapas(null)).toBeNull();
-    expect(funilUnicoDasEtapas(undefined)).toBeNull();
-    expect(funilUnicoDasEtapas("vendas")).toBeNull();
+    expect(singlePipelineForStages(null)).toBeNull();
+    expect(singlePipelineForStages(undefined)).toBeNull();
+    expect(singlePipelineForStages("vendas")).toBeNull();
   });
 });
 
@@ -52,7 +52,7 @@ describe("idsDeEtapaCitados — the funnel anchor", () => {
         },
       },
     ] as unknown as FlowNode[];
-    expect(idsDeEtapaCitados(nodes)).toEqual([STAGE_INTERESTED]);
+    expect(referencedStageIds(nodes)).toEqual([STAGE_INTERESTED]);
   });
 
   it("name typed by hand (non-uuid) is not queryable and is left out", () => {
@@ -63,7 +63,7 @@ describe("idsDeEtapaCitados — the funnel anchor", () => {
         config: { combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "Interessado" }] },
       },
     ] as unknown as FlowNode[];
-    expect(idsDeEtapaCitados(nodes)).toEqual([]);
+    expect(referencedStageIds(nodes)).toEqual([]);
   });
 });
 
@@ -142,7 +142,7 @@ describe("the engine cuts the opportunity through the flow funnel", () => {
   it("graph cites Sales stage → loadLeadFacts receives the Sales funnel", async () => {
     const { db, loadLeadFacts, loadFunisDasEtapas: loadPipelinesOfStages } = databaseFalse({ funis: [PIPELINE_SALES] });
 
-    await avancarEnrollmentAtivo(deps(db), enrollment());
+    await advanceActiveEnrollment(deps(db), enrollment());
 
     expect(loadPipelinesOfStages).toHaveBeenCalledWith("org-1", [STAGE_INTERESTED]);
     expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", PIPELINE_SALES);
@@ -151,7 +151,7 @@ describe("the engine cuts the opportunity through the flow funnel", () => {
   it("different funnel steps → no clipping (previous behavior)", async () => {
     const { db, loadLeadFacts } = databaseFalse({ funis: [PIPELINE_SALES, PIPELINE_CAPTURE] });
 
-    await avancarEnrollmentAtivo(deps(db), enrollment());
+    await advanceActiveEnrollment(deps(db), enrollment());
 
     expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", null);
   });
@@ -159,7 +159,7 @@ describe("the engine cuts the opportunity through the flow funnel", () => {
   it("adapter without method → without cutting, and without breaking", async () => {
     const { db, loadLeadFacts, loadFunisDasEtapas: loadPipelinesOfStages } = databaseFalse({ comMetodo: false });
 
-    await avancarEnrollmentAtivo(deps(db), enrollment());
+    await advanceActiveEnrollment(deps(db), enrollment());
 
     expect(loadPipelinesOfStages).not.toHaveBeenCalled();
     expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", null);

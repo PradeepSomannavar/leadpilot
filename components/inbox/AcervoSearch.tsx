@@ -31,7 +31,7 @@ function percentage(n: number): string {
   return `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%`;
 }
 
-export function AcervoSearch({ podeAbrirFonte: canOpenSource = false }: { podeAbrirFonte?: boolean }) {
+export function KnowledgeCollectionSearch({ podeAbrirFonte: canOpenSource = false }: { podeAbrirFonte?: boolean }) {
   const t = useT();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);

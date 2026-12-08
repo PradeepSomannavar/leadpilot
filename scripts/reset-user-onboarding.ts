@@ -3,9 +3,9 @@
 
 
 import { createClient } from "@supabase/supabase-js";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const EMAIL = process.argv[2] ?? "teste@gmail.com";
 const ORG_SLUG = process.argv[3] ?? `onboarding-${EMAIL.split("@")[0]}`;

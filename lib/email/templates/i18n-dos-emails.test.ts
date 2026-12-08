@@ -4,15 +4,15 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import type { OutputBranding } from "@/lib/branding/saida";
 import { idiomaDoEmail } from "@/lib/email/idioma-do-email";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { MODELOS_DE_ACESSO, assuntoDoModelo, montarTemplateDeAcesso } from "./acesso-gotrue";
+import { ACCESS_TEMPLATES, templateSubject, buildAccessTemplate } from "./acesso-gotrue";
 import { buildBudgetAlarmEmail } from "./ai-budget-alarm";
 import { buildInviteEmail } from "./invite";
 
-const BRAND: MarcaDeSaida = {
+const BRAND: OutputBranding = {
   nome: "Acme",
   logoUrl: null,
   accent: "#506d48",
@@ -45,9 +45,9 @@ function languageOf(tag: string): Idioma {
 describe("(a) Access: subject and body use the same language", () => {
   it("Spanish subject, title, body, button and footer", () => {
     const language = languageOf("es-MX");
-    const html = montarTemplateDeAcesso("confirmation", BRAND, language);
+    const html = buildAccessTemplate("confirmation", BRAND, language);
 
-    expect(assuntoDoModelo("confirmation", BRAND, language)).toBe("Confirm your email · Acme");
+    expect(templateSubject("confirmation", BRAND, language)).toBe("Confirm your email · Acme");
     expect(html).toContain('<html lang="es">');
     expect(html).toContain("Confirma tu correo");
     expect(html).toContain(
@@ -64,9 +64,9 @@ describe("(a) Access: subject and body use the same language", () => {
 
   it("Spanish password reset is also fully Spanish", () => {
     const languageLocal = languageOf("es-AR");
-    const html = montarTemplateDeAcesso("recovery", BRAND, languageLocal);
+    const html = buildAccessTemplate("recovery", BRAND, languageLocal);
 
-    expect(assuntoDoModelo("recovery", BRAND, languageLocal)).toBe("Reset your password · Acme");
+    expect(templateSubject("recovery", BRAND, languageLocal)).toBe("Reset your password · Acme");
     expect(html).toContain("Restablecer tu contraseña");
     expect(html).toContain(
       "Recibimos una solicitud para restablecer la contraseña de tu cuenta en Acme. Haz clic en el botón de abajo para elegir una nueva.",
@@ -82,17 +82,17 @@ describe("(a) Access: subject and body use the same language", () => {
 
   it("pt-BR remains byte-for-byte identical to previous output", () => {
     const languageLocal2 = languageOf("pt-BR");
-    const confirmation = montarTemplateDeAcesso("confirmation", BRAND, languageLocal2);
-    const recovery = montarTemplateDeAcesso("recovery", BRAND, languageLocal2);
+    const confirmation = buildAccessTemplate("confirmation", BRAND, languageLocal2);
+    const recovery = buildAccessTemplate("recovery", BRAND, languageLocal2);
 
-    expect(assuntoDoModelo("confirmation", BRAND, languageLocal2)).toBe("Confirm your email · Acme");
-    expect(assuntoDoModelo("recovery", BRAND, languageLocal2)).toBe("Reset your password · Acme");
+    expect(templateSubject("confirmation", BRAND, languageLocal2)).toBe("Confirm your email · Acme");
+    expect(templateSubject("recovery", BRAND, languageLocal2)).toBe("Reset your password · Acme");
     expect(confirmation).toContain('<html lang="pt-BR">');
     expect(confirmation).toContain("Sua conta no Acme está quase pronta.");
     expect(confirmation).toContain("Confirm email");
     expect(recovery).toContain("Recebemos um pedido para redefinir a senha da sua conta no Acme.");
     expect(recovery).toContain("Set new password");
-    expect(montarTemplateDeAcesso("confirmation", BRAND)).toBe(confirmation);
+    expect(buildAccessTemplate("confirmation", BRAND)).toBe(confirmation);
   });
 });
 
@@ -200,7 +200,7 @@ function insideOfTranslation(inLocal2: ts.Node): boolean {
   while (current) {
     if (ts.isCallExpression(current)) {
       const called = current.expression;
-      if (ts.isIdentifier(called) && (called.text === "t" || called.text === "traduzir")) return true;
+      if (ts.isIdentifier(called) && (called.text === "t" || called.text === "translate")) return true;
       if (!ts.isPropertyAccessExpression(called)) return false;
       current = current.parent;
       continue;
@@ -241,6 +241,6 @@ describe("(d) No template stores fixed text outside the dictionary", () => {
 
 
   it("All three templates cover both GoTrue access models", () => {
-    expect([...MODELOS_DE_ACESSO].sort()).toEqual(["confirmation", "recovery"]);
+    expect([...ACCESS_TEMPLATES].sort()).toEqual(["confirmation", "recovery"]);
   });
 });

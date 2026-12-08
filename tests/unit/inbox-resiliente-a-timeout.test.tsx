@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import {
-  STATUS_QUE_VALE_REPETIR,
-  statusValeRepetir,
-  statusValeRepetirEscrita,
-  tipoDeFalha,
+  RETRYABLE_STATUSES,
+  isRetryableStatus,
+  isWriteRetryableStatus,
+  failureKind,
 } from "@/lib/api/retentativa";
-import { textoDaFalhaDaLista } from "@/lib/inbox/falha-da-lista";
+import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 
@@ -102,14 +102,14 @@ describe("2. three failures in a row — visible failure, never empty list", () 
   it("the transient failure warning is not 'Unexpected error'", () => {
     const withoutTranslation = (text: string) => text;
     const timeout = new DOMException("The request didn't respond within 10000ms.", "TimeoutError");
-    expect(textoDaFalhaDaLista(timeout, withoutTranslation)).toBe(
+    expect(listFailureText(timeout, withoutTranslation)).toBe(
       "The conversations query timed out.",
     );
-    expect(textoDaFalhaDaLista(new TypeError("fetch failed"), withoutTranslation)).toBe(
+    expect(listFailureText(new TypeError("fetch failed"), withoutTranslation)).toBe(
       "We couldn't reach the server. Check your connection.",
     );
 
-    expect(textoDaFalhaDaLista(new Error("qualquer coisa"), withoutTranslation)).toBe(
+    expect(listFailureText(new Error("qualquer coisa"), withoutTranslation)).toBe(
       "Error loading conversations.",
     );
   });
@@ -132,21 +132,21 @@ describe("3. contract error — no retry", () => {
 
   it("the ruler closes 400/401/403/404/422 and opens 429/502/503/504", () => {
     for (const status of [400, 401, 403, 404, 409, 422]) {
-      expect(statusValeRepetir(status)).toBe(false);
+      expect(isRetryableStatus(status)).toBe(false);
     }
     for (const status of [429, 502, 503, 504]) {
-      expect(statusValeRepetir(status)).toBe(true);
+      expect(isRetryableStatus(status)).toBe(true);
     }
 
 
-    expect(STATUS_QUE_VALE_REPETIR.has(500)).toBe(false);
+    expect(RETRYABLE_STATUSES.has(500)).toBe(false);
 
 
 
-    expect(statusValeRepetirEscrita(429)).toBe(true);
-    expect(statusValeRepetirEscrita(503)).toBe(true);
-    expect(statusValeRepetirEscrita(502)).toBe(false);
-    expect(statusValeRepetirEscrita(504)).toBe(false);
+    expect(isWriteRetryableStatus(429)).toBe(true);
+    expect(isWriteRetryableStatus(503)).toBe(true);
+    expect(isWriteRetryableStatus(502)).toBe(false);
+    expect(isWriteRetryableStatus(504)).toBe(false);
   });
 
   it("the 400 screen names the rejected request, not a timeout", () => {
@@ -208,11 +208,11 @@ describe("5. Already loaded list survives crash", () => {
 
 describe("classification from end to end", () => {
   it("timeout, server and session are different states", () => {
-    expect(tipoDeFalha(new DOMException("x", "TimeoutError"))).toBe("tempo_esgotado");
-    expect(tipoDeFalha(new ApiError(503, "service_unavailable", undefined, "r"))).toBe("servidor");
-    expect(tipoDeFalha(new ApiError(502, "bad_gateway", undefined, "r"))).toBe("servidor");
-    expect(tipoDeFalha(new ApiError(401, "unauthenticated", undefined, "r"))).toBe("sessao");
-    expect(tipoDeFalha(new ApiError(403, "forbidden", undefined, "r"))).toBe("permissao");
+    expect(failureKind(new DOMException("x", "TimeoutError"))).toBe("tempo_esgotado");
+    expect(failureKind(new ApiError(503, "service_unavailable", undefined, "r"))).toBe("servidor");
+    expect(failureKind(new ApiError(502, "bad_gateway", undefined, "r"))).toBe("servidor");
+    expect(failureKind(new ApiError(401, "unauthenticated", undefined, "r"))).toBe("sessao");
+    expect(failureKind(new ApiError(403, "forbidden", undefined, "r"))).toBe("permissao");
   });
 });
 
@@ -222,14 +222,14 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomaticoAtivo: () => ({ data: false }) }));
+vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomationEnabled: () => ({ data: false }) }));
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: ({ conversation }: { conversation: { id: string } }) => (
     <div data-testid="linha">{conversation.id}</div>
   ),
 }));
 vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
-  useMarcarComoExemplo: () => ({ alternar: () => undefined, salvando: false }),
+  useMarkAsExample: () => ({ alternar: () => undefined, salvando: false }),
 }));
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");

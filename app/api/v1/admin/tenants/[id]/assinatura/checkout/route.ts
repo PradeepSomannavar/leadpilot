@@ -7,18 +7,18 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { gerarLinkDePagamento } from "@/lib/cobranca/checkout";
-import { emailDoAdminDaEmpresa } from "@/lib/cobranca/emails";
-import { urlDoPainelDaEmpresa } from "@/lib/cobranca/url";
+import { generatePaymentLink } from "@/lib/cobranca/checkout";
+import { companyAdminEmail } from "@/lib/cobranca/emails";
+import { companyDashboardUrl } from "@/lib/cobranca/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -43,16 +43,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return fail("not_found", "Not found", 404, { requestId });
   }
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let email: string | null;
   try {
-    email = await emailDoAdminDaEmpresa(admin, tenantId);
+    email = await companyAdminEmail(admin, tenantId);
   } catch (e) {
     // The message carries only the PostgREST/Auth error code, never the email address (`lib/cobranca/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no link do dono", {
@@ -72,12 +72,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return fail("internal_error", "We couldn't read the company's administrators.", 500, { requestId });
   }
 
-  const r = await gerarLinkDePagamento(admin, {
+  const r = await generatePaymentLink(admin, {
     orgId: tenantId,
     documentoBruto: body.data.documento,
     email,
     chaveIdempotencia: idempotencyKey ?? randomUUID(),
-    urlDeVolta: urlDoPainelDaEmpresa(),
+    urlDeVolta: companyDashboardUrl(),
     actorUserId: adminCtx.user.id,
     requestId,
     comoDono: true,

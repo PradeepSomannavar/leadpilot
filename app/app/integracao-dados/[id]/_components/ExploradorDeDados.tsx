@@ -14,8 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useCatalogoExterno, type TabelaExterna } from "@/hooks/external-db/useCatalogoExterno";
-import { useDadosExternos } from "@/hooks/external-db/useDadosExternos";
+import { useExternalCatalog, type ExternalTable } from "@/hooks/external-db/useCatalogoExterno";
+import { useExternalData } from "@/hooks/external-db/useDadosExternos";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import { CaretDown, CaretLeft, CaretRight, CaretUp, CircleNotch } from "@/lib/ui/icons";
@@ -78,11 +78,11 @@ function lerMedidas(chave: string | null): Medidas {
   }
 }
 
-export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) {
+export function DataExplorer({ connectionId, soLiberadas = false }: Props) {
   const t = useT();
-  const catalogo = useCatalogoExterno(connectionId);
+  const catalogo = useExternalCatalog(connectionId);
 
-  const [selecionada, setSelecionada] = useState<TabelaExterna | null>(null);
+  const [selecionada, setSelecionada] = useState<ExternalTable | null>(null);
   const [limite, setLimite] = useState(LIMITE_PADRAO);
   const [offset, setOffset] = useState(0);
   const [ordem, setOrdem] = useState<{ coluna: string; desc: boolean } | null>(null);
@@ -98,7 +98,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
   const chaveAlturas = baseTabela ? `${baseTabela}:alturas` : null;
 
   const porSchema = useMemo(() => {
-    const mapa = new Map<string, TabelaExterna[]>();
+    const mapa = new Map<string, ExternalTable[]>();
     for (const tabela of catalogo.data ?? []) {
       const lista = mapa.get(tabela.schema);
       if (lista) lista.push(tabela);
@@ -107,7 +107,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
     return [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [catalogo.data]);
 
-  const dados = useDadosExternos(
+  const dados = useExternalData(
     {
       connectionId,
       schema: selecionada?.schema ?? "",
@@ -119,11 +119,11 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
     { enabled: selecionada !== null },
   );
 
-  function chaveDaTabela(tabela: TabelaExterna): string {
+  function chaveDaTabela(tabela: ExternalTable): string {
     return `external-db:${connectionId}:${tabela.schema}.${tabela.nome}`;
   }
 
-  function selecionar(tabela: TabelaExterna) {
+  function selecionar(tabela: ExternalTable) {
     setSelecionada(tabela);
     setOffset(0);
     setOrdem(null);

@@ -3,16 +3,16 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/cobranca-plano";
 
 import {
-  declararPlano,
-  limitesDaTela,
-  limiteDoPlano,
-  recursosDoPlano,
-  RecursoForaDoVocabulario,
+  declarePlan,
+  viewLimits,
+  planLimit,
+  planResources,
+  ResourceOutsideVocabulary,
 } from "./planos";
-import { RECURSOS, RECURSOS_DO_PLANO, type RecursoDoPlano } from "./vocabulario";
+import { RESOURCES, PLAN_RESOURCES, type PlanResource } from "./vocabulario";
 
 const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
@@ -34,33 +34,33 @@ function blockOfTableOfPlans(): string {
 
 describe("Resource vocabulary", () => {
   it("One declaration per resource with column, threshold and label, without a parallel list", () => {
-    expect(RECURSOS_DO_PLANO).toEqual(["assentos", "canais", "ia_usd_cents"]);
-    expect(new Set(RECURSOS_DO_PLANO).size).toBe(RECURSOS_DO_PLANO.length);
+    expect(PLAN_RESOURCES).toEqual(["assentos", "canais", "ia_usd_cents"]);
+    expect(new Set(PLAN_RESOURCES).size).toBe(PLAN_RESOURCES.length);
 
-    const columns = RECURSOS_DO_PLANO.map((r) => RECURSOS[r].coluna);
+    const columns = PLAN_RESOURCES.map((r) => RESOURCES[r].coluna);
     expect(new Set(columns).size, "duas declarações apontando para a MESMA coluna").toBe(columns.length);
-    for (const r of RECURSOS_DO_PLANO) {
-      expect(RECURSOS[r].minimo, `${r}: piso do CHECK`).toBeGreaterThan(0);
-      expect(RECURSOS[r].rotulo.length, `${r}: rótulo vazio`).toBeGreaterThan(0);
+    for (const r of PLAN_RESOURCES) {
+      expect(RESOURCES[r].minimo, `${r}: piso do CHECK`).toBeGreaterThan(0);
+      expect(RESOURCES[r].rotulo.length, `${r}: rótulo vazio`).toBeGreaterThan(0);
     }
   });
 });
 
 describe("Route schema and SELECT derive from the SAME vocabulary", () => {
   it("COLUNAS_DO_PLANO includes EVERY declared resource column", () => {
-    const columnsLocal = new Set(COLUNAS_DO_PLANO.split(",").map((c) => c.trim()));
-    for (const feature of RECURSOS_DO_PLANO) {
-      expect(columnsLocal.has(RECURSOS[feature].coluna), `${feature}: ${RECURSOS[feature].coluna} fora do SELECT`).toBe(true);
+    const columnsLocal = new Set(PLAN_COLUMNS.split(",").map((c) => c.trim()));
+    for (const feature of PLAN_RESOURCES) {
+      expect(columnsLocal.has(RESOURCES[feature].coluna), `${feature}: ${RESOURCES[feature].coluna} fora do SELECT`).toBe(true);
     }
   });
 
   it("Zod accepts the vocabulary threshold and rejects one below it in the correct field", () => {
     const base = { nome: "Essencial", preco_cents: 4_990, intervalo: "mes" as const, trial_dias: 14 };
-    for (const featureLocal of RECURSOS_DO_PLANO) {
-      const { coluna: column, minimo: minimum } = RECURSOS[featureLocal];
-      expect(novoPlanoSchema.safeParse({ ...base, [column]: minimum }).success, `${featureLocal}=${minimum}`).toBe(true);
+    for (const featureLocal of PLAN_RESOURCES) {
+      const { coluna: column, minimo: minimum } = RESOURCES[featureLocal];
+      expect(newPlanSchema.safeParse({ ...base, [column]: minimum }).success, `${featureLocal}=${minimum}`).toBe(true);
 
-      const below = novoPlanoSchema.safeParse({ ...base, [column]: minimum - 1 });
+      const below = newPlanSchema.safeParse({ ...base, [column]: minimum - 1 });
       expect(below.success, `${featureLocal}=${minimum - 1} deveria ser recusado`).toBe(false);
       if (!below.success) expect(below.error.issues[0]?.path).toEqual([column]);
     }
@@ -77,20 +77,20 @@ describe("Database uses the SAME vocabulary in baseline without starting Postgre
         "se a recusa do recurso mudou de forma, o vocabulário do TypeScript ficou sem par",
     ).not.toBeNull();
     const ofDatabase = [...found![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!).sort();
-    expect(ofDatabase).toEqual([...RECURSOS_DO_PLANO].sort());
+    expect(ofDatabase).toEqual([...PLAN_RESOURCES].sort());
   });
 
   it("⭐ Each resource limit comes from its vocabulary-declared COLUMN", () => {
     const bodyLocal = bodyOfLimitOfPlan();
     const ofDatabaseLocal = new Set([...bodyLocal.matchAll(/v_plano\.(\w+)/g)].map((m) => m[1]!));
-    const declared = new Set(RECURSOS_DO_PLANO.map((r) => RECURSOS[r].coluna));
+    const declared = new Set(PLAN_RESOURCES.map((r) => RESOURCES[r].coluna));
     expect([...ofDatabaseLocal].sort()).toEqual([...declared].sort());
   });
 
   it("cobranca_planos has limit columns with declared thresholds matching Zod numbers", () => {
     const block = blockOfTableOfPlans();
-    for (const r of RECURSOS_DO_PLANO) {
-      const { coluna: columnLocal, minimo: minimumLocal } = RECURSOS[r];
+    for (const r of PLAN_RESOURCES) {
+      const { coluna: columnLocal, minimo: minimumLocal } = RESOURCES[r];
       expect(
         block,
         `cobranca_planos.${columnLocal} não tem \`integer check (${columnLocal} >= ${minimumLocal})\` — ` +
@@ -103,7 +103,7 @@ describe("Database uses the SAME vocabulary in baseline without starting Postgre
 const PLANS_OF_TODAY: Array<{
   nome: string;
   linha: { id: string; nome: string; max_assentos: number | null; max_canais: number | null; teto_ia_usd_cents: number | null };
-  hoje: Record<RecursoDoPlano, number | null>;
+  hoje: Record<PlanResource, number | null>;
 }> = [
   {
     nome: "Essencial",
@@ -129,60 +129,60 @@ const PLANS_OF_TODAY: Array<{
 
 describe("Compatibility: today's plan retains the SAME limit", () => {
   it.each(PLANS_OF_TODAY)("$nome — current limit = resource-derived limit", ({ nome: name, linha: row, hoje: today }) => {
-    const plan = declararPlano(row);
-    const after = recursosDoPlano(plan);
+    const plan = declarePlan(row);
+    const after = planResources(plan);
 
     expect(after, `${name}: a derivação mudou o limite`).toEqual(today);
-    expect(limitesDaTela(plan), `${name}: o formato que o painel já consome mudou`).toEqual({
+    expect(viewLimits(plan), `${name}: o formato que o painel já consome mudou`).toEqual({
       max_assentos: row.max_assentos,
       max_canais: row.max_canais,
       teto_ia_usd_cents: row.teto_ia_usd_cents,
     });
-    expect(RECURSOS_DO_PLANO.length).toBe(Object.keys(after).length);
+    expect(PLAN_RESOURCES.length).toBe(Object.keys(after).length);
   });
 
   it("Each individual limit still comes from its own resource column", () => {
     for (const { nome: nameLocal, linha: rowLocal, hoje: todayLocal } of PLANS_OF_TODAY) {
-      const planLocal = declararPlano(rowLocal);
-      for (const r of RECURSOS_DO_PLANO) {
-        expect(limiteDoPlano(planLocal, r), `${nameLocal}/${r}`).toBe(todayLocal[r]);
+      const planLocal = declarePlan(rowLocal);
+      for (const r of PLAN_RESOURCES) {
+        expect(planLimit(planLocal, r), `${nameLocal}/${r}`).toBe(todayLocal[r]);
       }
     }
   });
 
   it("Unlimited stays UNLIMITED: null passes through derivation instead of becoming zero or default", () => {
-    const exempt = declararPlano({ id: "x", nome: "Sem teto", max_assentos: null, max_canais: null, teto_ia_usd_cents: null });
-    expect(recursosDoPlano(exempt)).toEqual({ assentos: null, canais: null, ia_usd_cents: null });
-    expect(limitesDaTela(exempt)).toEqual({ max_assentos: null, max_canais: null, teto_ia_usd_cents: null });
+    const exempt = declarePlan({ id: "x", nome: "Sem teto", max_assentos: null, max_canais: null, teto_ia_usd_cents: null });
+    expect(planResources(exempt)).toEqual({ assentos: null, canais: null, ia_usd_cents: null });
+    expect(viewLimits(exempt)).toEqual({ max_assentos: null, max_canais: null, teto_ia_usd_cents: null });
   });
 });
 
 describe("An unknown resource does NOT fall back to default", () => {
   const onePlan = () =>
-    declararPlano({ id: "x", nome: "Essencial", max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 2_000 });
+    declarePlan({ id: "x", nome: "Essencial", max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 2_000 });
 
   it("⭐ Runtime explicitly rejects unknown resources, including prototype-inherited names", () => {
     const planLocal2 = onePlan();
-    expect(() => limiteDoPlano(planLocal2, "armazenamento" as RecursoDoPlano)).toThrow(RecursoForaDoVocabulario);
-    expect(() => limiteDoPlano(planLocal2, "toString" as RecursoDoPlano)).toThrow(RecursoForaDoVocabulario);
-    expect(() => limiteDoPlano(planLocal2, "assentos " as RecursoDoPlano)).toThrow(/armazenamento|recurso_do_plano_invalido/);
+    expect(() => planLimit(planLocal2, "armazenamento" as PlanResource)).toThrow(ResourceOutsideVocabulary);
+    expect(() => planLimit(planLocal2, "toString" as PlanResource)).toThrow(ResourceOutsideVocabulary);
+    expect(() => planLimit(planLocal2, "assentos " as PlanResource)).toThrow(/armazenamento|recurso_do_plano_invalido/);
   });
 
   it("⭐ Compile time rejects undeclared vocabulary resources", () => {
     const planLocal3 = onePlan();
     // @ts-expect-error — "armazenamento" não é RecursoDoPlano: o compilador barra antes do runtime
-    expect(() => limiteDoPlano(planLocal3, "armazenamento")).toThrow();
+    expect(() => planLimit(planLocal3, "armazenamento")).toThrow();
   });
 
   it("A plan row cannot arrive incomplete through SELECT omitting a column", () => {
     expect(() =>
-      declararPlano({ id: "x", nome: "Partial", max_assentos: 3, max_canais: 1 }),
+      declarePlan({ id: "x", nome: "Partial", max_assentos: 3, max_canais: 1 }),
     ).toThrow(/teto_ia_usd_cents/);
     expect(() =>
-      declararPlano({ id: "x", nome: "Text", max_assentos: 3, max_canais: "1", teto_ia_usd_cents: 2_000 }),
+      declarePlan({ id: "x", nome: "Text", max_assentos: 3, max_canais: "1", teto_ia_usd_cents: 2_000 }),
     ).toThrow(/max_canais/);
     expect(() =>
-      declararPlano({ id: "x", nome: "Abaixo do piso", max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 99 }),
+      declarePlan({ id: "x", nome: "Abaixo do piso", max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 99 }),
     ).toThrow(/teto_ia_usd_cents/);
   });
 });

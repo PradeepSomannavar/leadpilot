@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin: SupabaseClient = createClient(
   env.NEXT_PUBLIC_SUPABASE_URL!,
   env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -60,7 +60,7 @@ test.describe("Shipping protection: the Switch knows how to say 'don't move'", (
   let orgId = "";
 
   test.beforeEach(async () => {
-    const creds = lerCreds() as unknown as { org_id: string };
+    const creds = readCredentials() as unknown as { org_id: string };
     orgId = creds.org_id;
     sessionId = await createChannel(orgId);
   });
@@ -76,7 +76,7 @@ test.describe("Shipping protection: the Switch knows how to say 'don't move'", (
     );
     expect(await readAllowSunday(sessionId), "fixture não ficou como o previsto").toBe(true);
 
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     await page.goto("/app/connections");
 
     await openFicha(page);
@@ -102,7 +102,7 @@ test.describe("Shipping protection: the Switch knows how to say 'don't move'", (
       { onConflict: "organization_id,channel_session_id" },
     );
 
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     await page.goto("/app/connections");
     await openFicha(page);
 

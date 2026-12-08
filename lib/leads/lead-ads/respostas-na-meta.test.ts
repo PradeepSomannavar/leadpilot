@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
-import { buscarRespostasDoLead, paginaDoToken, TEMPO_LIMITE_DA_BUSCA_MS } from "./respostas-na-meta";
+import { fetchLeadAnswers, pageForToken, FETCH_TIMEOUT_MS } from "./respostas-na-meta";
 
 const LEADGEN = "1122334455667788";
 const TOKEN = "token-da-pagina-que-le-adultos-".padEnd(40, "x");
@@ -29,7 +29,7 @@ describe("buscarRespostasDoLead", () => {
       ],
     });
 
-    const result = await buscarRespostasDoLead({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: fetch });
+    const result = await fetchLeadAnswers({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: fetch });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -47,7 +47,7 @@ describe("buscarRespostasDoLead", () => {
   it("sends token in header, NEVER URL", async () => {
     const { espiao: spy, fetch } = fetchThatResponds({ field_data: [{ name: "nome", values: ["Ana"] }] });
 
-    await buscarRespostasDoLead({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: fetch });
+    await fetchLeadAnswers({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: fetch });
 
     const [url, init] = spy.mock.calls[0]! as unknown as [string, RequestInit];
 
@@ -58,14 +58,14 @@ describe("buscarRespostasDoLead", () => {
 
 
     expect(init.signal).toBeInstanceOf(AbortSignal);
-    expect(TEMPO_LIMITE_DA_BUSCA_MS).toBeGreaterThan(0);
-    expect(TEMPO_LIMITE_DA_BUSCA_MS).toBeLessThanOrEqual(10_000);
+    expect(FETCH_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(FETCH_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
   });
 
   it("non-2xx status is NAMED failure with status detail and no answers", async () => {
     for (const status of [400, 401, 403, 500]) {
       const { fetch } = fetchThatResponds({ error: { message: "x" } }, status);
-      const result = await buscarRespostasDoLead({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: fetch });
+      const result = await fetchLeadAnswers({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: fetch });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.motivo).toBe("recusada_pela_meta");
@@ -82,7 +82,7 @@ describe("buscarRespostasDoLead", () => {
       throw overflow;
     }) as unknown as typeof fetch;
 
-    const result = await buscarRespostasDoLead(
+    const result = await fetchLeadAnswers(
       { leadgenId: LEADGEN, token: TOKEN },
       { fetchImpl, tempoLimiteMs: 1234 },
     );
@@ -95,9 +95,9 @@ describe("buscarRespostasDoLead", () => {
     const withoutField = fetchThatResponds({ id: LEADGEN }).fetch;
     const empty = fetchThatResponds({ field_data: [{ name: "", values: [] }] }).fetch;
 
-    const a = await buscarRespostasDoLead({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: jsonBroken });
-    const b = await buscarRespostasDoLead({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: withoutField });
-    const c = await buscarRespostasDoLead({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: empty });
+    const a = await fetchLeadAnswers({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: jsonBroken });
+    const b = await fetchLeadAnswers({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: withoutField });
+    const c = await fetchLeadAnswers({ leadgenId: LEADGEN, token: TOKEN }, { fetchImpl: empty });
 
     expect(a).toMatchObject({ ok: false, motivo: "resposta_ilegivel", detalhe: "json_invalido" });
     expect(b).toMatchObject({ ok: false, motivo: "resposta_ilegivel", detalhe: "sem_field_data" });
@@ -107,7 +107,7 @@ describe("buscarRespostasDoLead", () => {
   it("without token never calls platform: local named rejection", async () => {
     const { espiao: spy, fetch } = fetchThatResponds({ field_data: [] });
 
-    const result = await buscarRespostasDoLead({ leadgenId: LEADGEN, token: "   " }, { fetchImpl: fetch });
+    const result = await fetchLeadAnswers({ leadgenId: LEADGEN, token: "   " }, { fetchImpl: fetch });
 
     expect(result).toEqual({ ok: false, motivo: "sem_token_da_pagina" });
     expect(spy).not.toHaveBeenCalled();
@@ -117,7 +117,7 @@ describe("buscarRespostasDoLead", () => {
 describe("paginaDoToken", () => {
   it("returns page readable by token, with token in header and outside URL", async () => {
     const { espiao: spy, fetch } = fetchThatResponds({ id: "1029384756", name: "Clínica" });
-    expect(await paginaDoToken(TOKEN, { fetchImpl: fetch })).toEqual({ ok: true, pageId: "1029384756" });
+    expect(await pageForToken(TOKEN, { fetchImpl: fetch })).toEqual({ ok: true, pageId: "1029384756" });
     const [url, init] = spy.mock.calls[0]!;
     expect(url).toBe(`${graphBaseUrl()}/me?fields=id`);
     expect(url).not.toContain(TOKEN);
@@ -126,7 +126,7 @@ describe("paginaDoToken", () => {
 
   it("Meta-rejected token does not become page", async () => {
     const { fetch } = fetchThatResponds({ error: { code: 190 } }, 400);
-    expect(await paginaDoToken(TOKEN, { fetchImpl: fetch })).toEqual({
+    expect(await pageForToken(TOKEN, { fetchImpl: fetch })).toEqual({
       ok: false,
       motivo: "recusada_pela_meta",
       detalhe: "http_400",
@@ -135,6 +135,6 @@ describe("paginaDoToken", () => {
 
   it("response without numeric id does not become page", async () => {
     const { fetch } = fetchThatResponds({ id: "abc" });
-    expect((await paginaDoToken(TOKEN, { fetchImpl: fetch })).ok).toBe(false);
+    expect((await pageForToken(TOKEN, { fetchImpl: fetch })).ok).toBe(false);
   });
 });

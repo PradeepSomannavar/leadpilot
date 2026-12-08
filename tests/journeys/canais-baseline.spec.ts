@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "@playwright/test";
 
-import { lerCreds, loginAdmin } from "./_login";
+import { readCredentials, loginAdmin } from "./_login";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -16,7 +16,7 @@ const EVIDENCE = path.join(
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 
-const creds = lerCreds();
+const creds = readCredentials();
 
 
 function envLocal(): Record<string, string> {

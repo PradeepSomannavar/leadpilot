@@ -22,10 +22,10 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}), isServiceRoleConfi
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/lib/channels/health", () => ({ sincronizarSaudeDaConexao: vi.fn(async () => {}) }));
+vi.mock("@/lib/channels/health", () => ({ synchronizeConnectionHealth: vi.fn(async () => {}) }));
 
 import { logger } from "@/lib/logger";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 const ORG = "org-1";
@@ -206,7 +206,7 @@ describe("#2448 · the conversation that starts on the cell phone is born in the
       p_pipeline: "funil-padrao",
       p_stage: "etapa-1",
       p_source: "whatsapp_operador",
-      p_title: rotuloDoContato(CONTACT_NEW),
+      p_title: contactLabel(CONTACT_NEW),
       p_tags: [],
     });
     expect(calls[0]!.args.p_title).not.toBe("Loja da Silva");
@@ -309,13 +309,13 @@ describe("#2448 · RECEIVED path does not change", () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const bodyReceived = source.slice(start, end);
-    expect(bodyReceived).not.toContain("garantirLeadDaConversa");
+    expect(bodyReceived).not.toContain("ensureConversationLead");
     expect(bodyReceived).not.toContain("nascerLeadDaConversaPeloCelular");
   });
 
   it("the birth of inbound continues to emerge from post-inbound, as before", () => {
     const postEntry = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf-8");
-    expect(postEntry).toContain("await garantirLeadDaConversa(admin, {");
+    expect(postEntry).toContain("await ensureConversationLead(admin, {");
 
 
     expect(postEntry).toContain("abrirDemanda");

@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import type { GatilhoDeAutomacao } from "@/lib/schemas/webhooks";
+import type { AutomationTrigger } from "@/lib/schemas/webhooks";
 
-export const EVENTO_LIGACAO_PERDIDA = "voice_call.missed" satisfies GatilhoDeAutomacao;
+export const MISSED_CALL_EVENT = "voice_call.missed" satisfies AutomationTrigger;
 
-export interface ChamadaPerdida {
+export interface MissedCall {
   organizationId: string;
   callId: string;
   contactId: string | null;
@@ -13,14 +13,14 @@ export interface ChamadaPerdida {
   endReason: string;
 }
 
-export async function publicarLigacaoPerdida(
+export async function publishMissedCall(
   admin: SupabaseClient,
-  call: ChamadaPerdida,
+  call: MissedCall,
 ): Promise<boolean> {
   try {
     const { error } = await admin.from("event_log").insert({
       organization_id: call.organizationId,
-      event_type: EVENTO_LIGACAO_PERDIDA,
+      event_type: MISSED_CALL_EVENT,
       entity_kind: "contact",
       entity_id: call.contactId,
       payload: {

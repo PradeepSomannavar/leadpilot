@@ -19,18 +19,18 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
-import type { EstadoDaTarefa } from "@/lib/ai/decisao/config";
-import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
-import type { OrigemDoJev } from "@/lib/ai/decisao/origem";
-import { ROTEADOR_SOB_DEMANDA, ROTEADOR_SOB_DEMANDA_SEM_IA, TAREFA_DO_CLIMA, TAREFAS_DO_JEV, tarefaPodeDecidir } from "@/lib/ai/decisao/tarefas";
-import { O_QUE_FAZER_DO_JEV } from "@/lib/ai/decisao/textos";
-import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
+import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
+import type { TaskState } from "@/lib/ai/decisao/config";
+import { JEV_PROVIDER } from "@/lib/ai/decisao/credencial";
+import type { JevSource } from "@/lib/ai/decisao/origem";
+import { ON_DEMAND_ROUTER, ON_DEMAND_ROUTER_WITHOUT_AI, MOOD_TASK, JEV_TASKS, canTaskDecide } from "@/lib/ai/decisao/tarefas";
+import { JEV_NEXT_STEPS } from "@/lib/ai/decisao/textos";
+import type { ProviderWithKey } from "@/lib/ai/pontos/provedores";
 
 /** Response shape for `GET /api/v1/ai/jev` (`app/api/v1/ai/jev/route.ts`). */
-export interface DadosDoJev {
+export interface JevData {
   provedor: { rotulo: string; quandoUsar: string; ondePegarAChave: string; prefixoDaChave: string };
   chave: {
     existe: boolean;
@@ -50,7 +50,7 @@ export interface DadosDoJev {
    * State of each task, as resolved by the route. Missing from the previous
    * image response (a page left open during rollback):
    */
-  por_tarefa?: TarefaNoCartao[];
+  por_tarefa?: TaskOnCard[];
   tem_ia_de_sempre: boolean;
   /**
    * The router's usual AI, checked by the turn before letting Jev route alone
@@ -84,7 +84,7 @@ export interface DadosDoJev {
    * WHERE JEV currently responds from (`@/lib/ai/decisao/origem`): TypeSafe
    * directly or through OpenRouter.
    */
-  origem?: OrigemDoJev;
+  origem?: JevSource;
   /**
    * What the organization already has in OpenRouter, so the card can offer
    * REUSE instead of requiring a separate TypeSafe key.
@@ -93,14 +93,14 @@ export interface DadosDoJev {
   pode_editar: boolean;
 }
 
-export interface TarefaNoCartao {
+export interface TaskOnCard {
   id: string;
   ponto: string | null;
   rotulo: string;
   oQueFaz: string;
-  estado: EstadoDaTarefa;
+  estado: TaskState;
   /** State it will enter if Jev is enabled now. If absent, climate uses `modo`. */
-  ao_ligar?: EstadoDaTarefa;
+  ao_ligar?: TaskState;
   /** Started automatically; no one has chosen a state yet. */
   novo: boolean;
   /**
@@ -131,40 +131,40 @@ export interface TarefaNoCartao {
 }
 
   /** Something outside Jev prevents it from running in any state: layer, router, responder, or flow. */
-const stopped = (t: TarefaNoCartao) =>
+const stopped = (t: TaskOnCard) =>
   t.sem_camada === true ||
   t.sem_roteador === true ||
   t.sem_fluxo === true ||
   (t.sem_atendente !== undefined && t.sem_atendente !== null);
 
   /** The task can run now; it is neither disabled nor paused. */
-const runs = (t: TarefaNoCartao) => t.estado !== "desligada" && !stopped(t);
+const runs = (t: TaskOnCard) => t.estado !== "desligada" && !stopped(t);
 
-type Agreement = DadosDoJev["numeros"]["observacao"];
+type Agreement = JevData["numeros"]["observacao"];
 
   /** Task agreement; climate's still comes in `numeros` in the previous image. */
-function taskAgreement(task: TarefaNoCartao, d: DadosDoJev): Agreement | null {
-  return task.observacao ?? (task.id === TAREFA_DO_CLIMA.id ? d.numeros.observacao : null);
+function taskAgreement(task: TaskOnCard, d: JevData): Agreement | null {
+  return task.observacao ?? (task.id === MOOD_TASK.id ? d.numeros.observacao : null);
 }
 
 /**
  * How the task resumes when Jev is enabled (`ao_ligar`, from the route).
  * The previous image only had climate's `modo`, which was misleading on its own:
  */
-function stateWhenEnabled(task: TarefaNoCartao, d: DadosDoJev): EstadoDaTarefa {
+function stateWhenEnabled(task: TaskOnCard, d: JevData): TaskState {
   if (task.ao_ligar) return task.ao_ligar;
-  if (task.id === TAREFA_DO_CLIMA.id) return d.config.modo === "decide" ? "decidindo" : "observando";
+  if (task.id === MOOD_TASK.id) return d.config.modo === "decide" ? "decidindo" : "observando";
   return "observando";
 }
 
-function cardTasks(d: DadosDoJev): TarefaNoCartao[] {
+function cardTasks(d: JevData): TaskOnCard[] {
   if (d.por_tarefa) return d.por_tarefa;
   return [
     {
-      id: TAREFA_DO_CLIMA.id,
-      ponto: TAREFA_DO_CLIMA.ponto,
-      rotulo: TAREFA_DO_CLIMA.rotulo,
-      oQueFaz: TAREFA_DO_CLIMA.oQueFaz,
+      id: MOOD_TASK.id,
+      ponto: MOOD_TASK.ponto,
+      rotulo: MOOD_TASK.rotulo,
+      oQueFaz: MOOD_TASK.oQueFaz,
       estado: d.config.modo === "decide" ? "decidindo" : "observando",
       novo: false,
     },
@@ -175,8 +175,8 @@ function cardTasks(d: DadosDoJev): TarefaNoCartao[] {
  * PATCH body that sets a task's state. Climate changes through `modo`, the
  * field introduced in wave 1:
  */
-function changeBody(task: TarefaNoCartao, state: EstadoDaTarefa) {
-  if (task.id === TAREFA_DO_CLIMA.id && state !== "desligada") {
+function changeBody(task: TaskOnCard, state: TaskState) {
+  if (task.id === MOOD_TASK.id && state !== "desligada") {
     return { modo: state === "decidindo" ? "decide" : "observacao" };
   }
   return { tarefa: task.id, estado: state };
@@ -192,7 +192,7 @@ type State =
   | "em_pausa"
   | "parado";
 
-function jevState(d: DadosDoJev): State {
+function jevState(d: JevData): State {
   if (d.config.ligado) {
     // Without a key that passed validation, enabled Jev measures nothing
     // (the worker uses only validated keys). A "Deciding" badge would be false.
@@ -200,7 +200,7 @@ function jevState(d: DadosDoJev): State {
     // Use each TASK's state, not `modo`: disabled climate retains its previous
     // `modo`, and "Observing" here would falsely imply it is measuring.
     const tasks = cardTasks(d);
-    const climateTask = tasks.find((t) => t.id === TAREFA_DO_CLIMA.id);
+    const climateTask = tasks.find((t) => t.id === MOOD_TASK.id);
     // Without the usual AI there is no comparison or fallback: the worker
     // lets Jev decide climate in any state except disabled.
     if (!d.tem_ia_de_sempre && climateTask && climateTask.estado !== "desligada") return "sozinho";
@@ -219,7 +219,7 @@ function jevState(d: DadosDoJev): State {
  * Jev may be "Deciding" while a task is still only observing. The badge and
  * card-wide message cannot speak for every task:
  */
-function decidesPartly(d: DadosDoJev): boolean {
+function decidesPartly(d: JevData): boolean {
   return cardTasks(d).some((t) => runs(t) && !decide(t));
 }
 
@@ -227,7 +227,7 @@ function decidesPartly(d: DadosDoJev): boolean {
  * Get the registered task: its "Decide" copy (`aoDecidir`, `aoDecidirNoPonto`)
  * varies because the meaning of deciding differs by task.
  */
-const fromRegistry = (taskId: string) => TAREFAS_DO_JEV.find((x) => x.id === taskId);
+const fromRegistry = (taskId: string) => JEV_TASKS.find((x) => x.id === taskId);
 
 /** A cascading task does not decide in place of today's rule. */
 const notifiesTeam = (taskId: string) => fromRegistry(taskId)?.familia === "cascata";
@@ -238,20 +238,20 @@ const notifiesTeam = (taskId: string) => fromRegistry(taskId)?.familia === "casc
  */
 const canDecide = (taskId: string) => {
   const registry = fromRegistry(taskId);
-  return registry === undefined || tarefaPodeDecidir(registry);
+  return registry === undefined || canTaskDecide(registry);
 };
 
 /**
  * The task DECIDES in place of today's mechanism. A cascading task that
  * notifies the team does not:
  */
-const decide = (t: TarefaNoCartao) => t.estado === "decidindo" && !notifiesTeam(t.id);
+const decide = (t: TaskOnCard) => t.estado === "decidindo" && !notifiesTeam(t.id);
 
 /**
  * Running tasks by family: those Jev compares with the usual AI, and
  * cascading tasks that only count messages containing a request today's rule ...
  */
-function runningTasks(d: DadosDoJev): { comparam: number; daParaDeixarDecidir: boolean; cascata: number; avisando: boolean } {
+function runningTasks(d: JevData): { comparam: number; daParaDeixarDecidir: boolean; cascata: number; avisando: boolean } {
   const running = cardTasks(d).filter(runs);
   const cascata = running.filter((t) => notifiesTeam(t.id));
   const comparam = running.filter((t) => !notifiesTeam(t.id));
@@ -266,7 +266,7 @@ function runningTasks(d: DadosDoJev): { comparam: number; daParaDeixarDecidir: b
 }
 
 /** Card message for observe mode, accurate for the tasks that actually run. */
-function observingCopy(d: DadosDoJev, t: (text: string) => string): string {
+function observingCopy(d: JevData, t: (text: string) => string): string {
   const r = runningTasks(d);
   if (r.comparam === 0) {
     return r.avisando
@@ -286,7 +286,7 @@ function observingCopy(d: DadosDoJev, t: (text: string) => string): string {
 }
 
 /** Card message for decide mode; "partly" also includes tasks that only notify the team. */
-function decidingCopy(d: DadosDoJev, t: (text: string) => string): string {
+function decidingCopy(d: JevData, t: (text: string) => string): string {
   if (!decidesPartly(d)) return t("Deciding — each task below says what Jev decides in it.");
   return runningTasks(d).avisando
     ? t("Partly deciding — each task below says whether Jev decides, only observes, or notifies the team in it.")
@@ -301,22 +301,22 @@ function decidingCopy(d: DadosDoJev, t: (text: string) => string): string {
  * the usual AI (decision B in doc 89). Without it, the turn compares and the
  * card must say the same.
  */
-function routerOnDemand(d: DadosDoJev): boolean {
+function routerOnDemand(d: JevData): boolean {
   return d.config.modo_roteador === "sob_demanda" && d.roteador_tem_ia_de_sempre === true;
 }
 
 /** Origin from the response; if missing (previous image), use the default path. */
-const cardOrigin = (d: DadosDoJev): OrigemDoJev => d.origem ?? "typesafe";
+const cardOrigin = (d: JevData): JevSource => d.origem ?? "typesafe";
 
 /**
  * Credential provider used by THIS origin (`lib/ai/decisao/origem`): Jev's
  * TypeSafe key or the organization's OpenRouter credential.
  */
-const cardCredentialProvider = (d: DadosDoJev): ProvedorComChave =>
-  cardOrigin(d) === "openrouter" ? "openrouter" : PROVEDOR_DO_JEV;
+const cardCredentialProvider = (d: JevData): ProviderWithKey =>
+  cardOrigin(d) === "openrouter" ? "openrouter" : JEV_PROVIDER;
 
-export function jevNoPonto(
-  d: DadosDoJev | null,
+export function isJevReady(
+  d: JevData | null,
   pointId: string,
 ): "observacao" | "sozinho" | { decide: string } | null {
   if (!d?.config.ligado || !d.chave.validada) return null;
@@ -324,19 +324,19 @@ export function jevNoPonto(
   if (!task || !runs(task)) return null;
   // The usual AI is climate's (`tem_ia_de_sempre`), and only climate decides
   // without it (DEC-012 #5).
-  if (!d.tem_ia_de_sempre && task.id === TAREFA_DO_CLIMA.id) return "sozinho";
+  if (!d.tem_ia_de_sempre && task.id === MOOD_TASK.id) return "sozinho";
   if (task.estado !== "decidindo") return "observacao";
   const frase = task.id === "roteador" && routerOnDemand(d)
-    ? ROTEADOR_SOB_DEMANDA : fromRegistry(task.id)?.aoDecidirNoPonto;
+    ? ON_DEMAND_ROUTER : fromRegistry(task.id)?.aoDecidirNoPonto;
   return frase === undefined ? null : { decide: frase };
 }
 
-type Response = { data?: DadosDoJev; error?: { message?: string } };
+type Response = { data?: JevData; error?: { message?: string } };
 
 /** One route read. Its error message is already written for operators. */
 async function fetchJevData(
   t: (text: string) => string,
-): Promise<{ dados: DadosDoJev } | { erro: string }> {
+): Promise<{ dados: JevData } | { erro: string }> {
   try {
     const res = await fetch("/api/v1/ai/jev");
     const json = (await res.json().catch(() => null)) as Response | null;
@@ -348,12 +348,12 @@ async function fetchJevData(
 }
 
 /** Load the card. Kept here because the point card also reads it. */
-export function useDadosDoJev() {
+export function useJevData() {
   const t = useT();
-  const [data, setData] = useState<DadosDoJev | null>(null);
+  const [data, setData] = useState<JevData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const apply = useCallback((r: { dados: DadosDoJev } | { erro: string }) => {
+  const apply = useCallback((r: { dados: JevData } | { erro: string }) => {
     if ("erro" in r) {
       setError(r.erro);
       return;
@@ -379,12 +379,12 @@ export function useDadosDoJev() {
   return { dados: data, erro: error, recarregar: reload };
 }
 
-export function CartaoDoJev({
+export function JevCard({
   dados: data,
   erro: error,
   recarregar: reload,
 }: {
-  dados: DadosDoJev | null;
+  dados: JevData | null;
   erro: string | null;
   recarregar: () => Promise<void>;
 }) {
@@ -480,7 +480,7 @@ function StateBadge({ estado: state, emParte: partly }: { estado: State; emParte
 }
 
 /** WHERE JEV RESPONDS FROM (`lib/ai/decisao/origem`). */
-function ResponseOrigin({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function ResponseOrigin({ dados: data, recarregar: reload }: { dados: JevData; recarregar: () => Promise<void> }) {
   const t = useT();
   const { mudar: change, enviando: submitting } = useChangeJev(reload);
   const origem = cardOrigin(data);
@@ -571,7 +571,7 @@ function ResponseOrigin({ dados: data, recarregar: reload }: { dados: DadosDoJev
   );
 }
 
-function NoKey({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function NoKey({ dados: data, recarregar: reload }: { dados: JevData; recarregar: () => Promise<void> }) {
   const t = useT();
   const [pasting, setPasting] = useState(false);
   const viaOpenRouter = cardOrigin(data) === "openrouter";
@@ -625,14 +625,14 @@ function NoKey({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarre
   );
 }
 
-function KeyProblem({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function KeyProblem({ dados: data, recarregar: reload }: { dados: JevData; recarregar: () => Promise<void> }) {
   const t = useT();
   const [testing, setTesting] = useState(false);
   // Name the rejecting provider according to the credential origin. For
   // OpenRouter, OpenRouter rejected it (issue #2947); blaming TypeSafe would
   // point to the wrong key.
   const viaOpenRouter = cardOrigin(data) === "openrouter";
-  const error = descreverErroDeValidacao(data.chave.erro_de_validacao, cardCredentialProvider(data));
+  const error = describeValidationError(data.chave.erro_de_validacao, cardCredentialProvider(data));
   const motivo = !data.chave.existe
     ? t("Jev is turned on, but without an active key: in the meantime, it doesn’t measure anything.")
     : !data.chave.erro_de_validacao
@@ -733,9 +733,9 @@ function useChangeJev(reload: () => Promise<void>) {
   return { mudar: change, enviando: submitting };
 }
 
-function ReadyToEnable({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function ReadyToEnable({ dados: data, recarregar: reload }: { dados: JevData; recarregar: () => Promise<void> }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const { mudar: change, enviando: submitting } = useChangeJev(reload);
   const [consented, setConsented] = useState(false);
   // Consent belongs to the organization and is requested once (D6): re-enabling does not ask again.
@@ -744,7 +744,7 @@ function ReadyToEnable({ dados: data, recarregar: reload }: { dados: DadosDoJev;
   // Each task specifies how it resumes. The previous single message described
   // climate as if it were all of Jev, which was wrong when tasks differed.
   const tasks = cardTasks(data).map((task) => ({ tarefa: task, aoLigar: stateWhenEnabled(task, data) }));
-  const climate = tasks.find(({ tarefa: task }) => task.id === TAREFA_DO_CLIMA.id);
+  const climate = tasks.find(({ tarefa: task }) => task.id === MOOD_TASK.id);
   const climateAlone = !data.tem_ia_de_sempre && climate !== undefined && climate.aoLigar !== "desligada";
   const climatePausedWithoutAi = !data.tem_ia_de_sempre && climate?.aoLigar === "desligada";
   // What will run when enabled, by family. Keep this message accurate,
@@ -773,7 +773,7 @@ function ReadyToEnable({ dados: data, recarregar: reload }: { dados: DadosDoJev;
                   ? t("Paused")
                   : stopped(task)
                     ? t("Doesn't run")
-                    : task.id === TAREFA_DO_CLIMA.id && climateAlone
+                    : task.id === MOOD_TASK.id && climateAlone
                       ? t("Decides on its own")
                       : onEnable === "decidindo"
                         ? notifiesTeam(task.id)
@@ -904,17 +904,17 @@ function Enabled({
   estado: state,
   recarregar: reload,
 }: {
-  dados: DadosDoJev;
+  dados: JevData;
   estado: State;
   recarregar: () => Promise<void>;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const { mudar: change, enviando: submitting } = useChangeJev(reload);
   // Task whose "Let Jev decide" action requires confirmation. Only deciding
   // requires it; pausing or returning to observe mode only removes Jev from
   // the customer's path.
-  const [pendingConfirmation, setPendingConfirmation] = useState<{ tarefa: TarefaNoCartao; aberto: boolean } | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<{ tarefa: TaskOnCard; aberto: boolean } | null>(null);
   const n = data.numeros;
 
   // `cost_cents` is in US cents, and Jev costs a fraction of a cent per
@@ -932,7 +932,7 @@ function Enabled({
   const running = state === "observando" || state === "decidindo" || state === "em_pausa" || state === "sozinho";
   const allPaused = cardTasks(data).every((t) => t.estado === "desligada");
   const failure = data.ultima_falha;
-  const failureCopy: Readonly<Record<string, string>> = O_QUE_FAZER_DO_JEV;
+  const failureCopy: Readonly<Record<string, string>> = JEV_NEXT_STEPS;
   const whatToDo = failure?.motivo ? failureCopy[failure.motivo] : undefined;
 
   return (
@@ -962,10 +962,10 @@ function Enabled({
         {cardTasks(data).map((task) => {
           const registry = fromRegistry(task.id);
           const onDecide = task.id === "roteador" && routerOnDemand(data)
-            ? ROTEADOR_SOB_DEMANDA : registry?.aoDecidir;
+            ? ON_DEMAND_ROUTER : registry?.aoDecidir;
           const notifies = notifiesTeam(task.id);
-          const climateAlone = state === "sozinho" && task.id === TAREFA_DO_CLIMA.id;
-          const climateWithoutAi = task.id === TAREFA_DO_CLIMA.id && !data.tem_ia_de_sempre;
+          const climateAlone = state === "sozinho" && task.id === MOOD_TASK.id;
+          const climateWithoutAi = task.id === MOOD_TASK.id && !data.tem_ia_de_sempre;
           return (
           <li
             key={task.id}
@@ -1099,7 +1099,7 @@ function Enabled({
               <TaskAgreement
                 tarefa={task}
                 o={taskAgreement(task, data)!}
-                frase={registry?.concordancia ?? TAREFA_DO_CLIMA.concordancia}
+                frase={registry?.concordancia ?? MOOD_TASK.concordancia}
                 formatar={(n) => integerFormatter.format(n)}
               />
             )}
@@ -1187,7 +1187,7 @@ function Enabled({
                   <option value="sob_demanda" disabled={data.roteador_tem_ia_de_sempre !== true}>{t("Jev; usual AI only as fallback")}</option>
                 </select>
                 {data.roteador_tem_ia_de_sempre !== true ? (
-                  <p className="text-muted-foreground" data-testid="jev-modo-roteador-sem-ia">{t(ROTEADOR_SOB_DEMANDA_SEM_IA)}</p>
+                  <p className="text-muted-foreground" data-testid="jev-modo-roteador-sem-ia">{t(ON_DEMAND_ROUTER_WITHOUT_AI)}</p>
                 ) : (
                   <p className="text-muted-foreground">{routerOnDemand(data)
                     ? t("The usual AI is only called if Jev fails or is unsure.")
@@ -1262,7 +1262,7 @@ function Enabled({
         {/* `py-1`: a 28 px touch target (previously 20) that still looks like a link. */}
         <Link
           className="inline-block py-1 text-sm underline underline-offset-4"
-          href={`/app/ai/runs?provider=${PROVEDOR_DO_JEV}`}
+          href={`/app/ai/runs?provider=${JEV_PROVIDER}`}
         >
           {t("See Jev’s decisions")}
         </Link>
@@ -1301,14 +1301,14 @@ function ConfirmDecide({
   aoConfirmar: onConfirm,
 }: {
   modoRoteador?: "comparacao" | "sob_demanda";
-  pedido: { tarefa: TarefaNoCartao; aberto: boolean } | null;
+  pedido: { tarefa: TaskOnCard; aberto: boolean } | null;
   aoFechar: () => void;
-  aoConfirmar: (task: TarefaNoCartao) => void;
+  aoConfirmar: (task: TaskOnCard) => void;
 }) {
   const t = useT();
   const task = request?.tarefa ?? null;
   const effect = task?.id === "roteador" && routerMode === "sob_demanda"
-    ? ROTEADOR_SOB_DEMANDA : task ? fromRegistry(task.id)?.aoConfirmarDecidir : undefined;
+    ? ON_DEMAND_ROUTER : task ? fromRegistry(task.id)?.aoConfirmarDecidir : undefined;
   const notifies = task !== null && notifiesTeam(task.id);
   return (
     <AlertDialog open={request?.aberto === true} onOpenChange={(open) => !open && onClose()}>
@@ -1340,14 +1340,14 @@ function TaskAgreement({
   frase,
   formatar: format,
 }: {
-  tarefa: TarefaNoCartao;
+  tarefa: TaskOnCard;
   o: Agreement;
   /** What the two agreed on—the task's criterion from the registry. */
   frase: { antes: string; depois: string };
   formatar: (n: number) => string;
 }) {
   const t = useT();
-  const climate = task.id === TAREFA_DO_CLIMA.id;
+  const climate = task.id === MOOD_TASK.id;
   // Climate's test ID comes from wave 1; specs rely on it.
   return (
     <p className="text-sm" data-testid={climate ? "jev-concordancia" : `jev-concordancia-${task.id}`}>
@@ -1393,14 +1393,14 @@ function DetectedTask({
   frase,
   formatar: format,
 }: {
-  tarefa: TarefaNoCartao;
-  p: NonNullable<TarefaNoCartao["percebidos"]>;
+  tarefa: TaskOnCard;
+  p: NonNullable<TaskOnCard["percebidos"]>;
   /** Registry copy with `{dias}` and `{n}` (the empty-state copy uses only `{dias}`). */
   frase: { nenhuma: string; uma: string; varias: string };
   formatar: (n: number) => string;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const when = new Intl.DateTimeFormat(tagDoIdioma, {
     day: "2-digit",
     month: "2-digit",

@@ -7,7 +7,7 @@ export interface AgentOperationContext {
   versionId: string;
   revision: string;
 }
-export function mesmaOperacao(
+export function sameOperation(
   a: AgentOperationContext | null | undefined,
   b: AgentOperationContext | null | undefined,
 ): boolean {
@@ -51,17 +51,17 @@ export async function assertAgentOperationPg(db: Queryable, c: AgentOperationCon
   assert(rows[0], c);
 }
 
-export const COLUNAS_DA_OPERACAO_SEM_PAUSA = [
+export const OPERATION_COLUMNS_WITHOUT_PAUSE = [
   "operation_mode",
   "published_version_id",
   "archived_at",
   "config",
   "active_kb_version_id",
 ] as const;
-const IMPRESSION_WITHOUT_PAUSE_SQL = `md5(row(${COLUNAS_DA_OPERACAO_SEM_PAUSA.map((c) => `a.${c}`).join(",")})::text)`;
+const IMPRESSION_WITHOUT_PAUSE_SQL = `md5(row(${OPERATION_COLUMNS_WITHOUT_PAUSE.map((c) => `a.${c}`).join(",")})::text)`;
 
 
-export async function assertAgentOperationComImpressaoPg(db: Queryable, c: AgentOperationContext): Promise<string> {
+export async function assertAgentOperationWithFingerprintPg(db: Queryable, c: AgentOperationContext): Promise<string> {
   const { rows } = await db.query<NonNullable<Parameters<typeof assert>[0]> & { impressao: string }>(
     `select a.published_version_id,a.operation_revision::text,a.operation_mode,a.paused_at,a.archived_at,
             ${IMPRESSION_WITHOUT_PAUSE_SQL} as impressao
@@ -73,7 +73,7 @@ export async function assertAgentOperationComImpressaoPg(db: Queryable, c: Agent
 }
 
 
-export async function operacaoDepoisDaPausa(
+export async function operationAfterPause(
   db: Queryable,
   c: AgentOperationContext,
   impression: string | undefined,

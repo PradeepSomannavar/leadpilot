@@ -1,8 +1,8 @@
 
 import { registerAction } from "@/lib/automation/actions";
-import { portaDaAplicacao } from "@/lib/db";
+import { applicationPort } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { criarTarefaInterna, type AtribuicaoDaTarefa } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask, type TaskAssignment } from "@/lib/tarefas/criar-tarefa";
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
   const title = typeof config.titulo === "string" ? config.titulo : "";
@@ -20,7 +20,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: "create_task", status: "skipped", detail: { reason: "no_target" } };
   }
 
-  const resultado = await criarTarefaInterna(portaDaAplicacao(), {
+  const resultado = await createInternalTask(applicationPort(), {
     organizationId: ctx.organizationId,
     titulo: title,
     venceEmDias: expiresInDays,
@@ -54,7 +54,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 }
 
 
-function assignment(raw: unknown): AtribuicaoDaTarefa | null {
+function assignment(raw: unknown): TaskAssignment | null {
   if (raw === "dono_do_lead") return "dono_do_lead";
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     const userId = (raw as { usuario_id?: unknown }).usuario_id;

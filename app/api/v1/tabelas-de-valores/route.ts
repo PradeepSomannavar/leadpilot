@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
-  criarTabelaDeValores,
-  listarTabelasDeValores,
+  createPriceTable,
+  listPriceTables,
 } from "@/lib/tabela-de-valores/store";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
 
-  const tables = await listarTabelasDeValores(getRequestPool(), authz.organizationId);
+  const tables = await listPriceTables(getRequestPool(), authz.organizationId);
   return ok({ tabelas: tables }, { requestId, headers });
 }
 
@@ -47,9 +47,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const cap = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
+  const cap = await tokenWriteLimit(authz, "tabela_de_valores", requestId);
   if (cap) return cap;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   // As with prospecting imports, creating a price table is a
   // UI operation.
   if (authz.via === "token")
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       details: fields.error.flatten().fieldErrors as Record<string, unknown>,
     });
 
-  const table = await criarTabelaDeValores(
+  const table = await createPriceTable(
     getRequestPool(),
     authz.organizationId,
     fields.data,

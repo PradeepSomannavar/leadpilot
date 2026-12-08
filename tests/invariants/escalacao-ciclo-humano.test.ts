@@ -2,9 +2,9 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  encerrarChamadoPeloAgente,
+  closeTicketAsAgent,
   openCase,
-  registrarNotaDoAgente,
+  recordAgentNote,
   resolveCaseFromHuman,
 } from "@/lib/agent-engine/agent/human-cases";
 import { isLeadInHandoff, performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
@@ -222,7 +222,7 @@ describe("the agent logging and closing a call", () => {
 
   it("registers in the so-called ABERTO, as an agent — never as a person", async () => {
     const caseId = await openCalledLimpo("Registrar no aberto");
-    expect(await registrarNotaDoAgente(pool, GOV_ORG, caseId, "o cliente aceitou 12%")).toBe(true);
+    expect(await recordAgentNote(pool, GOV_ORG, caseId, "o cliente aceitou 12%")).toBe(true);
 
     const events = await eventsOfCalled(caseId);
     const note = events.find((e) => e.kind === "agent_noted");
@@ -237,7 +237,7 @@ describe("the agent logging and closing a call", () => {
     const caseId = await openCalledLimpo("Registrar no fechado");
     expect(await resolveCaseFromHuman(pool, GOV_ORG, caseId, GOV_AGENT_A, "resolvido")).toBe(true);
 
-    expect(await registrarNotaDoAgente(pool, GOV_ORG, caseId, "tarde demais")).toBe(false);
+    expect(await recordAgentNote(pool, GOV_ORG, caseId, "tarde demais")).toBe(false);
     expect(await eventsOfCalled(caseId)).not.toContainEqual(
       expect.objectContaining({ body: "tarde demais" }),
     );
@@ -245,7 +245,7 @@ describe("the agent logging and closing a call", () => {
 
   it("called from ANOTHER organization is invisible to the registry", async () => {
     const caseId = await openCalledLimpo("Registrar cross-org");
-    expect(await registrarNotaDoAgente(pool, OTHER_ORG, caseId, "vizinho bisbilhotando")).toBe(
+    expect(await recordAgentNote(pool, OTHER_ORG, caseId, "vizinho bisbilhotando")).toBe(
       false,
     );
   });
@@ -253,7 +253,7 @@ describe("the agent logging and closing a call", () => {
   it("close as 'resolved' closes the ticket and leaves the outcome written", async () => {
     const caseId = await openCalledLimpo("Encerrar resolvido");
     expect(
-      await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
+      await closeTicketAsAgent(pool, GOV_ORG, caseId, {
         desfecho: "resolvido",
         nota: "desconto aprovado e comunicado",
       }),
@@ -271,7 +271,7 @@ describe("the agent logging and closing a call", () => {
   it("close as 'no_necessity' cancels — doesn't pretend that someone solved it", async () => {
     const caseId = await openCalledLimpo("Encerrar sem necessidade");
     expect(
-      await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
+      await closeTicketAsAgent(pool, GOV_ORG, caseId, {
         desfecho: "sem_necessidade",
         nota: "o cliente desistiu",
       }),
@@ -283,7 +283,7 @@ describe("the agent logging and closing a call", () => {
     const caseId = await openCalledLimpo("Encerrar awaiting_lead");
     await pool.query(`update agent_cases set status = 'awaiting_lead' where id = $1`, [caseId]);
     expect(
-      await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
+      await closeTicketAsAgent(pool, GOV_ORG, caseId, {
         desfecho: "resolvido",
         nota: "o lead respondeu sozinho",
       }),
@@ -293,12 +293,12 @@ describe("the agent logging and closing a call", () => {
 
   it("ending twice does not rewrite the outcome", async () => {
     const caseId = await openCalledLimpo("Encerrar duas vezes");
-    await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
+    await closeTicketAsAgent(pool, GOV_ORG, caseId, {
       desfecho: "resolvido",
       nota: "primeira",
     });
     expect(
-      await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
+      await closeTicketAsAgent(pool, GOV_ORG, caseId, {
         desfecho: "sem_necessidade",
         nota: "segunda",
       }),
@@ -309,7 +309,7 @@ describe("the agent logging and closing a call", () => {
   it("closing a call from ANOTHER organization doesn't change anything", async () => {
     const caseId = await openCalledLimpo("Encerrar cross-org");
     expect(
-      await encerrarChamadoPeloAgente(pool, OTHER_ORG, caseId, {
+      await closeTicketAsAgent(pool, OTHER_ORG, caseId, {
         desfecho: "resolvido",
         nota: "vizinho fechando o que não é dele",
       }),

@@ -16,7 +16,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
 }));
@@ -71,7 +71,7 @@ function resultOf(body: unknown) {
 
 import { POST } from "./route";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { SemChaveDeEmbeddingError } from "@/lib/ai/embed";
+import { MissingEmbeddingKeyError } from "@/lib/ai/embed";
 import { createClient } from "@/lib/supabase/server";
 
 beforeEach(() => {
@@ -182,7 +182,7 @@ describe("asking the library", () => {
 
   it("an organization with no embedding key gets 409 with what to do, not 500", async () => {
     const { embedText } = await import("@/lib/ai/embed");
-    vi.mocked(embedText).mockRejectedValueOnce(new SemChaveDeEmbeddingError(SESSION_ORG));
+    vi.mocked(embedText).mockRejectedValueOnce(new MissingEmbeddingKeyError(SESSION_ORG));
     vi.mocked(createClient).mockResolvedValue(fakeSupabase() as never);
     const res = await resultOf({ pergunta: "qual o horario" });
     expect(res.status).toBe(409);

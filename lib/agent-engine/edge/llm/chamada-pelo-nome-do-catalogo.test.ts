@@ -5,7 +5,7 @@ import { generateText, stepCountIs, tool, type ToolSet } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { chamadaPeloNomeDoCatalogo } from "./chamada-pelo-nome-do-catalogo";
+import { callByCatalogName } from "./chamada-pelo-nome-do-catalogo";
 import { createFakeRegistry } from "./providers";
 
 const USAGE = {
@@ -38,7 +38,7 @@ async function run(name: string, input: Record<string, unknown>, tools: ToolSet)
     prompt: "oi",
     tools,
     stopWhen: stepCountIs(4),
-    repairToolCall: chamadaPeloNomeDoCatalogo,
+    repairToolCall: callByCatalogName,
   });
   return { r, chamadasAoModelo: modelCalls };
 }
@@ -98,7 +98,7 @@ describe("a call using the catalog name goes to the native tool covering it", ()
 describe("wiring: every model call carries the repair", () => {
   it("the generateText and streamText shared options block includes repairToolCall", () => {
     const source = readFileSync(join(__dirname, "run-model-call.ts"), "utf8");
-    const block = source.slice(source.indexOf("const opcoesBase = {"), source.indexOf("if (cfgUsada.provider === PROVEDOR_POR_ASSINATURA)"));
-    expect(block).toContain("repairToolCall: chamadaPeloNomeDoCatalogo,");
+    const block = source.slice(source.indexOf("const opcoesBase = {"), source.indexOf("if (cfgUsada.provider === SUBSCRIPTION_PROVIDER)"));
+    expect(block).toContain("repairToolCall: callByCatalogName,");
   });
 });

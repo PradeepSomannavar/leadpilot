@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { razaoDoBloco } from "@/lib/agenda/grade-interativa";
-import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
+import { blockRatio } from "@/lib/agenda/grade-interativa";
+import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
 
 const ORG = "org-1";
 const OWNER = "u-dona";
@@ -104,9 +104,9 @@ function customerWithRls(whoLooks: string) {
 }
 
 const howCustomer = (falseValue: ReturnType<typeof customerWithRls>["cliente"]) =>
-  falseValue as unknown as Parameters<typeof lerOcupacaoExterna>[0];
+  falseValue as unknown as Parameters<typeof readExternalBusyTimes>[0];
 
-type Blocks = Awaited<ReturnType<typeof lerOcupacaoExterna>>["blocos"];
+type Blocks = Awaited<ReturnType<typeof readExternalBusyTimes>>["blocos"];
 
 
 function sliceBusy(blocks: Blocks, start: string, end: string): boolean {
@@ -121,7 +121,7 @@ describe("readOcupacaoExterna — the owner's occupation reaches those who are n
   it("the Attendant receives the owner's commitment, and nothing is read by the session", async () => {
     const falseValue = customerWithRls(ATTENDANT);
 
-    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [
+    const reading = await readExternalBusyTimes(howCustomer(falseValue.cliente), CROP, [
       OWNER,
       ATTENDANT,
     ]);
@@ -161,7 +161,7 @@ describe("readOcupacaoExterna — the owner's occupation reaches those who are n
   it("Google's 'transparent' commitment does not take up the share", async () => {
     const falseValue = customerWithRls(ATTENDANT);
 
-    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [OWNER]);
+    const reading = await readExternalBusyTimes(howCustomer(falseValue.cliente), CROP, [OWNER]);
 
     expect(reading.blocos.map((block) => block.donoId)).toEqual([OWNER]);
 
@@ -176,7 +176,7 @@ describe("readOcupacaoExterna — the owner's occupation reaches those who are n
   it("no owner on the list, no one is asked and nothing is invented", async () => {
     const falseValue = customerWithRls(ATTENDANT);
 
-    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, []);
+    const reading = await readExternalBusyTimes(howCustomer(falseValue.cliente), CROP, []);
 
     expect(reading).toEqual({ blocos: [], erro: null });
     expect(falseValue.rpcs).toEqual([]);
@@ -186,7 +186,7 @@ describe("readOcupacaoExterna — the owner's occupation reaches those who are n
   it("the failure of one owner does not erase the occupancy of others, and is reported", async () => {
     const falseValue = customerWithRls(ATTENDANT);
 
-    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [
+    const reading = await readExternalBusyTimes(howCustomer(falseValue.cliente), CROP, [
       OWNER,
       OWNER_THAT_FAILURE,
     ]);
@@ -199,7 +199,7 @@ describe("readOcupacaoExterna — the owner's occupation reaches those who are n
 describe("the lock phrase distinguishes 'busy' from 'off the clock'", () => {
   it("with the owner's commitment in sight, the phrase is busy — what the issue charges", async () => {
     const falseValue = customerWithRls(ATTENDANT);
-    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [OWNER]);
+    const reading = await readExternalBusyTimes(howCustomer(falseValue.cliente), CROP, [OWNER]);
 
 
     const busy = sliceBusy(
@@ -209,7 +209,7 @@ describe("the lock phrase distinguishes 'busy' from 'off the clock'", () => {
     );
 
     expect(busy).toBe(true);
-    const reason = razaoDoBloco({ motivo: null, ocupado: busy, passado: false });
+    const reason = blockRatio({ motivo: null, ocupado: busy, passado: false });
     expect(reason).toBe("there's already an appointment at this time");
 
     expect(reason).not.toBe("outside the hours you published");
@@ -218,7 +218,7 @@ describe("the lock phrase distinguishes 'busy' from 'off the clock'", () => {
   it("with no occupation read (the defect state), the same call produces the journey phrase", async () => {
     const falseValue = customerWithRls(ATTENDANT);
 
-    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, []);
+    const reading = await readExternalBusyTimes(howCustomer(falseValue.cliente), CROP, []);
 
     const busy = sliceBusy(
       reading.blocos,
@@ -227,7 +227,7 @@ describe("the lock phrase distinguishes 'busy' from 'off the clock'", () => {
     );
 
     expect(busy).toBe(false);
-    expect(razaoDoBloco({ motivo: null, ocupado: busy, passado: false })).toBe(
+    expect(blockRatio({ motivo: null, ocupado: busy, passado: false })).toBe(
       "outside the hours you published",
     );
   });

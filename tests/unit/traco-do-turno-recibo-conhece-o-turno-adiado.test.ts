@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JobSettledError } from "@/lib/agent-engine/agent/inbound-turn";
-import { reciboDoTraco } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { traceReceipt } from "@/lib/agent-engine/agent/recibo-do-traco";
 
 const ID = "b3201000-0000-4000-8000-000000000001";
 
@@ -40,12 +40,12 @@ describe("dash receipt know shift postponed", () => {
     const error = new JobSettledError("envio fixo vetado pelo sink (is_blocked)");
     expect(error.name).toBe("job_settled");
 
-    const receipt = reciboDoTraco(row({ status: "aborted", error_code: error.name }));
+    const receipt = traceReceipt(row({ status: "aborted", error_code: error.name }));
     expect(receipt.error_code).toBe("job_settled");
   });
 
   it("free text keeps turning internal_error", () => {
-    const receipt = reciboDoTraco(
+    const receipt = traceReceipt(
       row({ status: "failed", error_code: "o cliente pediu desconto e o modelo enrolou" }),
     );
     expect(receipt.error_code).toBe("internal_error");

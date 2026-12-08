@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "../helpers/duble-do-handler";
+import { createHandlerDouble } from "../helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
@@ -39,7 +39,7 @@ function wahaAnswering() {
 }
 
 function double() {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation: {
       id: CONV,
       organization_id: ORG,

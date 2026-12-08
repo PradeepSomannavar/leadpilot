@@ -1,13 +1,13 @@
 
 
 
-export const PREFIXO_TOOL_ID_MCP_EXTERNO = "mcp_externo:";
+export const EXTERNAL_MCP_TOOL_ID_PREFIX = "mcp_externo:";
 
 
-export type MarcaRemota = "leitura" | "escrita";
+export type RemoteMark = "leitura" | "escrita";
 
 
-export interface EscolhaRemota {
+export interface RemoteChoice {
 
   nome: string;
 
@@ -24,16 +24,16 @@ function isNameOfProtocol(name: unknown): name is string {
 }
 
 
-export function toolIdRemoto(name: string, brand: MarcaRemota, serverId?: string): string {
+export function remoteToolId(name: string, brand: RemoteMark, serverId?: string): string {
   return serverId
-    ? `${PREFIXO_TOOL_ID_MCP_EXTERNO}${serverId}:${brand}:${name}`
-    : `${PREFIXO_TOOL_ID_MCP_EXTERNO}${brand}:${name}`;
+    ? `${EXTERNAL_MCP_TOOL_ID_PREFIX}${serverId}:${brand}:${name}`
+    : `${EXTERNAL_MCP_TOOL_ID_PREFIX}${brand}:${name}`;
 }
 
 
-export function lerToolIdRemoto(id: string): EscolhaRemota | null {
-  if (!id.startsWith(PREFIXO_TOOL_ID_MCP_EXTERNO)) return null;
-  const parts = id.slice(PREFIXO_TOOL_ID_MCP_EXTERNO.length).split(":");
+export function readRemoteToolId(id: string): RemoteChoice | null {
+  if (!id.startsWith(EXTERNAL_MCP_TOOL_ID_PREFIX)) return null;
+  const parts = id.slice(EXTERNAL_MCP_TOOL_ID_PREFIX.length).split(":");
 
   // o servidor compartilhado da organização. Qualquer outra forma não é escolha.
   const [serverId, brand, name] =
@@ -47,23 +47,23 @@ export function lerToolIdRemoto(id: string): EscolhaRemota | null {
 }
 
 
-export function ehToolIdRemoto(id: string): boolean {
-  return lerToolIdRemoto(id) !== null;
+export function isRemoteToolId(id: string): boolean {
+  return readRemoteToolId(id) !== null;
 }
 
 
-export function toolIdAceito(id: string, catalog: ReadonlySet<string>): boolean {
-  return catalog.has(id) || ehToolIdRemoto(id);
+export function isToolIdAccepted(id: string, catalog: ReadonlySet<string>): boolean {
+  return catalog.has(id) || isRemoteToolId(id);
 }
 
 /**
  * As escolhas remotas do servidor COMPARTILHADO da organização, na ordem do
  * array e sem duplicatas de nome — a mesma ferramenta marcada leitura E escrita …
  */
-export function escolhasRemotas(toolIds: readonly string[]): EscolhaRemota[] {
-  const byName = new Map<string, EscolhaRemota>();
+export function remoteChoices(toolIds: readonly string[]): RemoteChoice[] {
+  const byName = new Map<string, RemoteChoice>();
   for (const id of toolIds) {
-    const choice = lerToolIdRemoto(id);
+    const choice = readRemoteToolId(id);
     if (choice && !choice.servidorId && !byName.has(choice.nome)) {
       byName.set(choice.nome, choice);
     }
@@ -72,10 +72,10 @@ export function escolhasRemotas(toolIds: readonly string[]): EscolhaRemota[] {
 }
 
 
-export function escolhasDoServidor(toolIds: readonly string[], serverId: string): EscolhaRemota[] {
-  const byName = new Map<string, EscolhaRemota>();
+export function serverChoices(toolIds: readonly string[], serverId: string): RemoteChoice[] {
+  const byName = new Map<string, RemoteChoice>();
   for (const id of toolIds) {
-    const choice = lerToolIdRemoto(id);
+    const choice = readRemoteToolId(id);
     if (choice?.servidorId === serverId && !byName.has(choice.nome)) {
       byName.set(choice.nome, choice);
     }
@@ -84,10 +84,10 @@ export function escolhasDoServidor(toolIds: readonly string[], serverId: string)
 }
 
 
-export function servidoresEscolhidos(toolIds: readonly string[]): Set<string> {
+export function selectedServers(toolIds: readonly string[]): Set<string> {
   const ids = new Set<string>();
   for (const id of toolIds) {
-    const choice = lerToolIdRemoto(id);
+    const choice = readRemoteToolId(id);
     if (choice?.servidorId) ids.add(choice.servidorId);
   }
   return ids;

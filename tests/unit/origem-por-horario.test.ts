@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  casarOrigemPorHorario,
-  escolherCliquePorHorario,
-  esquecerChaveDaOrigemPorHorario,
-  JANELA_DO_CLIQUE_MINUTOS,
-  origemPorHorarioLigada,
-  type CliqueCandidato,
+  matchSourceByTime,
+  chooseClickByTime,
+  forgetTimeBasedSourceKey,
+  CLICK_WINDOW_MINUTES,
+  isTimeBasedSourceEnabled,
+  type CandidateClick,
 } from "@/lib/leads/origem-por-horario";
 
 vi.mock("@/lib/logger", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/lib/logger", () => ({
 
 const NUMBER = "+5511988887777";
 
-function click(over: Partial<CliqueCandidato> = {}): CliqueCandidato {
+function click(over: Partial<CandidateClick> = {}): CandidateClick {
   return {
     id: "c-1",
     utm: { utm_source: "meta", utm_campaign: "Verão", utm_content: "banner-a" },
@@ -27,7 +27,7 @@ function click(over: Partial<CliqueCandidato> = {}): CliqueCandidato {
 
 describe("chooseCliquePorHorario — the decision", () => {
   it("just one candidate: it's his, with all the UTMs", () => {
-    expect(escolherCliquePorHorario([click()], NUMBER)).toEqual({
+    expect(chooseClickByTime([click()], NUMBER)).toEqual({
       cliqueId: "c-1",
       utm: { utm_source: "meta", utm_campaign: "Verão", utm_content: "banner-a" },
       candidatos: 1,
@@ -35,7 +35,7 @@ describe("chooseCliquePorHorario — the decision", () => {
   });
 
   it("multiple candidates: the most recent, and only the UTMs that everyone agrees on", () => {
-    const choice = escolherCliquePorHorario(
+    const choice = chooseClickByTime(
       [
         click({ id: "velho", createdAt: "2026-10-02T13:00:00.000Z" }),
         click({
@@ -53,21 +53,21 @@ describe("chooseCliquePorHorario — the decision", () => {
   });
 
   it("compares number by digits: session saves with and without `+`", () => {
-    expect(escolherCliquePorHorario([click()], "5511988887777")?.cliqueId).toBe("c-1");
+    expect(chooseClickByTime([click()], "5511988887777")?.cliqueId).toBe("c-1");
   });
 
   it("click for ANOTHER organization number does not belong to whoever wrote this", () => {
     expect(
-      escolherCliquePorHorario([click({ numeroDoLink: "+5531977776666" })], NUMBER),
+      chooseClickByTime([click({ numeroDoLink: "+5531977776666" })], NUMBER),
     ).toBeNull();
   });
 
   it("unknown session number does not filter", () => {
-    expect(escolherCliquePorHorario([click()], null)?.cliqueId).toBe("c-1");
+    expect(chooseClickByTime([click()], null)?.cliqueId).toBe("c-1");
   });
 
   it("no candidates, nothing", () => {
-    expect(escolherCliquePorHorario([], NUMBER)).toBeNull();
+    expect(chooseClickByTime([], NUMBER)).toBeNull();
   });
 });
 
@@ -175,21 +175,21 @@ beforeEach(() => {
   reserveReturns = { id: "c-1" };
   errorOfEstampa = null;
   settingsOfCompany = { conversions: { site_origin_by_click_time: true } };
-  esquecerChaveDaOrigemPorHorario();
+  forgetTimeBasedSourceKey();
 });
 
 describe("the company key (doc 259): off from the factory", () => {
   it("absent, null or non-boolean is turned off; only `true` turns on", () => {
-    expect(origemPorHorarioLigada(null)).toBe(false);
-    expect(origemPorHorarioLigada({})).toBe(false);
-    expect(origemPorHorarioLigada({ conversions: {} })).toBe(false);
-    expect(origemPorHorarioLigada({ conversions: { site_origin_by_click_time: "true" } })).toBe(false);
-    expect(origemPorHorarioLigada({ conversions: { site_origin_by_click_time: true } })).toBe(true);
+    expect(isTimeBasedSourceEnabled(null)).toBe(false);
+    expect(isTimeBasedSourceEnabled({})).toBe(false);
+    expect(isTimeBasedSourceEnabled({ conversions: {} })).toBe(false);
+    expect(isTimeBasedSourceEnabled({ conversions: { site_origin_by_click_time: "true" } })).toBe(false);
+    expect(isTimeBasedSourceEnabled({ conversions: { site_origin_by_click_time: true } })).toBe(true);
   });
 
   it("off, no clicks and no printing", async () => {
     settingsOfCompany = {};
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(operations.map((o) => o.tabela)).toEqual(["organizations"]);
     expect(estampa()).toBeUndefined();
@@ -197,8 +197,8 @@ describe("the company key (doc 259): off from the factory", () => {
 
   it("the key is read once and remains in the memo: the second message is not read again", async () => {
     settingsOfCompany = {};
-    await casarOrigemPorHorario(admin, ENTRY);
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(operations.filter((o) => o.tabela === "organizations")).toHaveLength(1);
     expect(operations.filter((o) => o.tabela === "meta_ads_click_refs")).toHaveLength(0);
@@ -207,7 +207,7 @@ describe("the company key (doc 259): off from the factory", () => {
 
 describe("marryOrigemByHorario — with bank", () => {
   it("new contact, without origin, with pending click: prints the origin marked as deduction", async () => {
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(estampa()?.args).toMatchObject({
       p_org: "org-1",
@@ -226,7 +226,7 @@ describe("marryOrigemByHorario — with bank", () => {
 
   it("the search for clicks: only from a traceable link, without owner, from this organization, within the window", async () => {
     const before = Date.now();
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     const search = operations.find((o) => o.tabela === "meta_ads_click_refs" && o.tipo === "select");
     expect(search?.filtros).toEqual(
@@ -239,12 +239,12 @@ describe("marryOrigemByHorario — with bank", () => {
     );
     const since = search?.filtros.find(([m, c]) => m === "gte" && c === "created_at")?.[2] as string;
     const windowMs = before - Date.parse(since);
-    expect(windowMs).toBeGreaterThanOrEqual(JANELA_DO_CLIQUE_MINUTOS * 60_000 - 1000);
-    expect(windowMs).toBeLessThanOrEqual(JANELA_DO_CLIQUE_MINUTOS * 60_000 + 1000);
+    expect(windowMs).toBeGreaterThanOrEqual(CLICK_WINDOW_MINUTES * 60_000 - 1000);
+    expect(windowMs).toBeLessThanOrEqual(CLICK_WINDOW_MINUTES * 60_000 + 1000);
   });
 
   it("reservation records ONLY the contact — `matched_at` is null so the code can still claim", async () => {
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     const [reservation] = updatesOfClick();
     expect(reservation?.payload).toEqual({ contact_id: "contato-1" });
@@ -260,7 +260,7 @@ describe("marryOrigemByHorario — with bank", () => {
 
   it("turned on, the common case — no click pending — costs the key and ONE click query", async () => {
     clicksPending = [];
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(operations.map((o) => o.tabela)).toEqual(["organizations", "meta_ads_click_refs"]);
     expect(estampa()).toBeUndefined();
@@ -268,7 +268,7 @@ describe("marryOrigemByHorario — with bank", () => {
 
   it("contact that ALREADY came from an ad never receives the origin of the website", async () => {
     metadataContact = { ad_platform: "meta_ads", ad_source_id: "ctwa-1" };
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(updatesOfClick()).toHaveLength(0);
     expect(estampa()).toBeUndefined();
@@ -276,20 +276,20 @@ describe("marryOrigemByHorario — with bank", () => {
 
   it("outside of the first message, nothing", async () => {
     firstMessageId = "msg-antiga";
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(updatesOfClick()).toHaveLength(0);
     expect(estampa()).toBeUndefined();
   });
 
   it("redelivery (without message id) nor consultation", async () => {
-    await casarOrigemPorHorario(admin, { ...ENTRY, messageId: null });
+    await matchSourceByTime(admin, { ...ENTRY, messageId: null });
     expect(operations).toHaveLength(0);
   });
 
   it("click link to another number: not from this contact", async () => {
     numberOfSession = "+5531977776666";
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     expect(updatesOfClick()).toHaveLength(0);
     expect(estampa()).toBeUndefined();
@@ -297,13 +297,13 @@ describe("marryOrigemByHorario — with bank", () => {
 
   it("another contact took the click halfway: it doesn't print", async () => {
     reserveReturns = null;
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
     expect(estampa()).toBeUndefined();
   });
 
   it("if the print fails, the click becomes an orphan again", async () => {
     errorOfEstampa = { message: "permission denied" };
-    await casarOrigemPorHorario(admin, ENTRY);
+    await matchSourceByTime(admin, ENTRY);
 
     const [, returnValue] = updatesOfClick();
     expect(returnValue?.payload).toEqual({ contact_id: null });
@@ -318,7 +318,7 @@ describe("marryOrigemByHorario — with bank", () => {
 
   it("bank failure does not drop intake", async () => {
     errorOfClicks = { message: "timeout" };
-    await expect(casarOrigemPorHorario(admin, ENTRY)).resolves.toBeUndefined();
+    await expect(matchSourceByTime(admin, ENTRY)).resolves.toBeUndefined();
     expect(estampa()).toBeUndefined();
   });
 });

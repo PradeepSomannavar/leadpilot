@@ -4,9 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 
-import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
-const COMPONENT = path.join(RAIZ_DO_REPO, "components", "settings", "CabecalhoDaSubTela.tsx");
+const COMPONENT = path.join(REPO_ROOT, "components", "settings", "CabecalhoDaSubTela.tsx");
 
 const INDEX = "app/app/settings/page.tsx";
 
@@ -18,9 +18,9 @@ const REDIRECIONAMENTOS: Record<string, string> = {
 
 
 function pages(): string[] {
-  return arquivosDeCodigo(["app/app/settings"])
+  return sourceFiles(["app/app/settings"])
     .filter((file) => path.basename(file) === "page.tsx")
-    .map(caminhoRelativo)
+    .map(relativePath)
     .sort();
 }
 
@@ -32,7 +32,7 @@ describe("back to the Settings subscreens", () => {
     expect(found.length).toBeGreaterThanOrEqual(20);
     expect(found).toContain(INDEX);
     expect(found).toContain("app/app/settings/tags/page.tsx");
-    expect(fs.existsSync(path.join(RAIZ_DO_REPO, "components", "settings", "CabecalhoDaSubTela.tsx"))).toBe(
+    expect(fs.existsSync(path.join(REPO_ROOT, "components", "settings", "CabecalhoDaSubTela.tsx"))).toBe(
       true,
     );
   });
@@ -41,9 +41,9 @@ describe("back to the Settings subscreens", () => {
     const withoutHeader = pages().filter((file) => {
       if (file === INDEX) return false;
       if (file in REDIRECIONAMENTOS) return false;
-      const source = fs.readFileSync(path.join(RAIZ_DO_REPO, file), "utf8");
+      const source = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
 
-      return !/import\s*\{[^}]*CabecalhoDaSubTela[^}]*\}/.test(source) || !/<CabecalhoDaSubTela[\s>]/.test(source);
+      return !/import\s*\{[^}]*SubpageHeader[^}]*\}/.test(source) || !/<SubpageHeader[\s>]/.test(source);
     });
     expect(
       withoutHeader,
@@ -53,24 +53,24 @@ describe("back to the Settings subscreens", () => {
   });
 
   it("the index didn't get the header — it doesn't point to you", () => {
-    const source = fs.readFileSync(path.join(RAIZ_DO_REPO, INDEX), "utf8");
-    expect(source).not.toMatch(/<CabecalhoDaSubTela[\s>]/);
+    const source = fs.readFileSync(path.join(REPO_ROOT, INDEX), "utf8");
+    expect(source).not.toMatch(/<SubpageHeader[\s>]/);
   });
 
   it("redirects remain redirects", () => {
     for (const [file, reason] of Object.entries(REDIRECIONAMENTOS)) {
-      expect(fs.existsSync(path.join(RAIZ_DO_REPO, file)), `${file} sumiu (${reason})`).toBe(true);
-      const source = fs.readFileSync(path.join(RAIZ_DO_REPO, file), "utf8");
+      expect(fs.existsSync(path.join(REPO_ROOT, file)), `${file} sumiu (${reason})`).toBe(true);
+      const source = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
       expect(source, `${file} deixou de redirecionar (${reason})`).toMatch(/\bredirect\(/);
 
-      expect(source, `${file} virou tela: então ela precisa do cabeçalho`).not.toMatch(/<CabecalhoDaSubTela/);
+      expect(source, `${file} virou tela: então ela precisa do cabeçalho`).not.toMatch(/<SubpageHeader/);
     }
   });
 
   it("the header points to the index and the label leaves the dictionary", () => {
     const source = fs.readFileSync(COMPONENT, "utf8");
     expect(source).toContain('href="/app/settings"');
-    expect(source).toContain('traduzir("Back to Settings", idioma)');
+    expect(source).toContain('translate("Back to Settings", idioma)');
 
     expect(source).not.toMatch(/>\s*Back to Settings\s*</);
   });

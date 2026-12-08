@@ -1,14 +1,14 @@
 
 import { isHolidayBR } from "@/lib/lgpd/holidays-br";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
-import { dataIsoNoFuso, somarDiasNoFuso } from "@/lib/propostas/data-no-fuso";
-import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { isoDateInTimeZone, addDaysInTimeZone } from "@/lib/propostas/data-no-fuso";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/tempo/fusos";
 
 import type { Logger } from "../obs/logger";
 import type { Queryable } from "../queue/queue";
 
 
-export interface FeriadoNoTurno {
+export interface TurnHoliday {
 
   hojeEm: string;
 
@@ -29,23 +29,23 @@ function isHolidayNationalBrazilian(dataIso: string): boolean {
 }
 
 
-export function ehFeriadoNacionalNoFuso(instant: Date, timeZone: string): boolean {
-  return isHolidayNationalBrazilian(dataIsoNoFuso(instant, fusoValido(timeZone) ? timeZone : FUSO_PADRAO));
+export function isNationalHolidayInTimeZone(instant: Date, timeZone: string): boolean {
+  return isHolidayNationalBrazilian(isoDateInTimeZone(instant, validTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE));
 }
 
 
-export function feriadoNacionalNoTurno(
+export function nationalHolidayInTurn(
   now: Date,
   timeZoneLocal: string,
   countryLocal: string | null | undefined,
-): FeriadoNoTurno | null {
+): TurnHoliday | null {
 
 
-  if (perfilDoPais(countryLocal).codigo !== "BR") return null;
+  if (countryProfile(countryLocal).codigo !== "BR") return null;
 
-  const timeZoneInEffect = fusoValido(timeZoneLocal) ? timeZoneLocal : FUSO_PADRAO;
-  const todayIn = dataIsoNoFuso(now, timeZoneInEffect);
-  const tomorrowIn = somarDiasNoFuso(now, 1, timeZoneInEffect);
+  const timeZoneInEffect = validTimeZone(timeZoneLocal) ? timeZoneLocal : DEFAULT_TIME_ZONE;
+  const todayIn = isoDateInTimeZone(now, timeZoneInEffect);
+  const tomorrowIn = addDaysInTimeZone(now, 1, timeZoneInEffect);
 
   return {
     hojeEm: todayIn,
@@ -56,13 +56,13 @@ export function feriadoNacionalNoTurno(
 }
 
 
-export async function lerFeriadoDoTurno(
+export async function readTurnHoliday(
   db: Queryable,
   organizationId: string,
   nowLocal: Date,
   timeZoneLocal2: string,
   log?: Logger,
-): Promise<FeriadoNoTurno | null> {
+): Promise<TurnHoliday | null> {
   let countryLocal2: string | null = null;
   try {
     const { rows } = await db.query<{ country: string | null }>(
@@ -76,11 +76,11 @@ export async function lerFeriadoDoTurno(
     });
     return null;
   }
-  return feriadoNacionalNoTurno(nowLocal, timeZoneLocal2, countryLocal2);
+  return nationalHolidayInTurn(nowLocal, timeZoneLocal2, countryLocal2);
 }
 
 
-export function blocoDoFeriado(f: FeriadoNoTurno | null): string {
+export function holidayBlock(f: TurnHoliday | null): string {
   if (f === null) return "";
 
   const today = `Today (${dayMonthYear(f.hojeEm)})`;

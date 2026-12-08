@@ -6,9 +6,9 @@ import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { AcceptInviteForm } from "./AcceptInviteForm";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +25,10 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const idioma = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   // O gargalo de enumeração é AQUI, não no aceite: a rota é pública e cada
   // GET testa um token.

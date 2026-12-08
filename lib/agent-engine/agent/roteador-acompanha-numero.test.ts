@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { moverRoteadorParaNumero } from "@/lib/ai/agents/mover-roteador-de-numero";
+import { moveRouterToNumber } from "@/lib/ai/agents/mover-roteador-de-numero";
 
 import type { PublishedAgentConfig } from "./agent-config";
 import { resolveTurnAgent } from "./resolve-turn-agent";
@@ -209,7 +209,7 @@ describe("#4340 — turn follows the router to the new number", () => {
   it("after moving, turns on the new number classify using the moved router", async () => {
     const databaseLocal = databaseOfTest();
 
-    const change = await moverRoteadorParaNumero(databaseLocal.supabase, {
+    const change = await moveRouterToNumber(databaseLocal.supabase, {
       organizationId: ORG,
       routerId: ROUTER,
       novoChannelSessionId: NUMBER_NEW,
@@ -234,7 +234,7 @@ describe("#4340 — turn follows the router to the new number", () => {
   it("old archived number stops deciding; router does not remain on both", async () => {
     const databaseLocal2 = databaseOfTest();
 
-    await moverRoteadorParaNumero(databaseLocal2.supabase, {
+    await moveRouterToNumber(databaseLocal2.supabase, {
       organizationId: ORG,
       routerId: ROUTER,
       novoChannelSessionId: NUMBER_NEW,

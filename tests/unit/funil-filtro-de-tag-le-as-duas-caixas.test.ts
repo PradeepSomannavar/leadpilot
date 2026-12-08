@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";
-import { marcadoresDoCard, cardTemMarcador } from "@/lib/kanban/marcadores-do-card";
+import { cardMarkers, cardHasMarker } from "@/lib/kanban/marcadores-do-card";
 import type { Lead } from "@/lib/types/leads";
 
 const base: Lead = {
@@ -41,26 +41,26 @@ const card = (patch: Partial<Lead>): Lead => ({ ...base, ...patch });
 
 describe("markersDoCard — the two boxes in a single list", () => {
   it("combines the deal marker with the contact marker", () => {
-    expect(marcadoresDoCard(card({ tags: ["recompra"], contact_tags: ["vip"] }))).toEqual([
+    expect(cardMarkers(card({ tags: ["recompra"], contact_tags: ["vip"] }))).toEqual([
       "recompra",
       "vip",
     ]);
   });
 
   it("does not repeat the marker that exists in both", () => {
-    expect(marcadoresDoCard(card({ tags: ["vip"], contact_tags: ["vip"] }))).toEqual(["vip"]);
+    expect(cardMarkers(card({ tags: ["vip"], contact_tags: ["vip"] }))).toEqual(["vip"]);
   });
 
   it("also joins the markers of the contact's CONVERSATIONS (owner's decision, 19/09)", () => {
     expect(
-      marcadoresDoCard(
+      cardMarkers(
         card({ tags: ["recompra"], contact_tags: ["vip"], conversation_tags: ["reclamacao", "vip"] }),
       ),
     ).toEqual(["recompra", "vip", "reclamacao"]);
   });
 
   it("contactless business doesn't break — `contact_tags` is optional", () => {
-    expect(marcadoresDoCard(card({ tags: ["recompra"], contact_id: null }))).toEqual(["recompra"]);
+    expect(cardMarkers(card({ tags: ["recompra"], contact_id: null }))).toEqual(["recompra"]);
   });
 });
 
@@ -92,7 +92,7 @@ describe("applyFilters — filter by marker", () => {
   it("marker that does not exist in either of the two does not match", () => {
     const leads = [card({ id: "a", tags: ["recompra"], contact_tags: ["vip"] })];
     expect(filter(leads, "inexistente")).toEqual([]);
-    expect(cardTemMarcador(leads[0]!, "inexistente")).toBe(false);
+    expect(cardHasMarker(leads[0]!, "inexistente")).toBe(false);
   });
 });
 
@@ -118,14 +118,14 @@ describe("the calling points — the rule is only valid if the person using it c
   it("the selector OFFERS the markers by the same rule", () => {
     const source = readFileSync("components/kanban/FilterBar.tsx", "utf8");
     expect(source, "FilterBar não monta as opções com marcadoresDoCard(l)").toContain(
-      "marcadoresDoCard(l)",
+      "cardMarkers(l)",
     );
   });
 
   it("the CASA filter by the same rule", () => {
     const source = readFileSync("lib/kanban/filters.ts", "utf8");
     expect(source, "applyFilters não filtra com a régua das três caixas").toContain(
-      "cardTemMarcador(lead, m)",
+      "cardHasMarker(lead, m)",
     );
   });
 });

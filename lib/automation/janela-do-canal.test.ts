@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { knobsDoCanal, adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import { channelKnobs, deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 
 
@@ -27,7 +27,7 @@ describe("uses the TENANT timezone, not the executor's clock", () => {
               timezone: "America/Sao_Paulo", warmup_daily_caps: null },
       error: null,
     });
-    expect(await adiarAteAJanelaAbrir(knobs, ORG, CHANNEL, INSTANT)).not.toBeNull();
+    expect(await deferUntilWindowOpens(knobs, ORG, CHANNEL, INSTANT)).not.toBeNull();
   });
 
   it("18:00 in Tokyo at the SAME instant → open (send)", async () => {
@@ -37,20 +37,20 @@ describe("uses the TENANT timezone, not the executor's clock", () => {
               timezone: "Asia/Tokyo", warmup_daily_caps: null },
       error: null,
     });
-    expect(await adiarAteAJanelaAbrir(knobs, ORG, CHANNEL, INSTANT)).toBeNull();
+    expect(await deferUntilWindowOpens(knobs, ORG, CHANNEL, INSTANT)).toBeNull();
   });
 });
 
 describe("the two Brasília times misinterpreted by the old rule", () => {
   it("19:30 in Brasília sends — previously held until 04:00", async () => {
-    expect(await adiarAteAJanelaAbrir(WITHOUT_ROW, ORG, CHANNEL, new Date("2026-07-17T22:30:00Z")))
+    expect(await deferUntilWindowOpens(WITHOUT_ROW, ORG, CHANNEL, new Date("2026-07-17T22:30:00Z")))
       .toBeNull();
   });
 
 
 
   it("05:00 in Brasília postpones — previously sent before dawn", async () => {
-    const when = await adiarAteAJanelaAbrir(WITHOUT_ROW, ORG, CHANNEL, new Date("2026-07-17T08:00:00Z"));
+    const when = await deferUntilWindowOpens(WITHOUT_ROW, ORG, CHANNEL, new Date("2026-07-17T08:00:00Z"));
     expect(when).not.toBeNull();
 
     const opening = Date.parse("2026-07-17T10:00:00.000Z");
@@ -69,7 +69,7 @@ describe("the Connections screen configuration takes effect", () => {
       error: null,
     });
 
-    expect(await adiarAteAJanelaAbrir(knobs, ORG, CHANNEL, new Date("2026-07-17T11:00:00Z")))
+    expect(await deferUntilWindowOpens(knobs, ORG, CHANNEL, new Date("2026-07-17T11:00:00Z")))
       .not.toBeNull();
   });
 
@@ -81,14 +81,14 @@ describe("the Connections screen configuration takes effect", () => {
       error: null,
     });
 
-    expect(await adiarAteAJanelaAbrir(knobs, ORG, CHANNEL, new Date("2026-07-19T15:00:00Z")))
+    expect(await deferUntilWindowOpens(knobs, ORG, CHANNEL, new Date("2026-07-19T15:00:00Z")))
       .not.toBeNull();
   });
 });
 
 describe("users who never opened Connections", () => {
   it("no channel_knobs row receives pacing defaults", async () => {
-    expect(await knobsDoCanal(WITHOUT_ROW, ORG, CHANNEL)).toEqual(PACING_DEFAULTS);
+    expect(await channelKnobs(WITHOUT_ROW, ORG, CHANNEL)).toEqual(PACING_DEFAULTS);
   });
 
   it("read errors fail OPEN with defaults, without going silent", async () => {
@@ -96,7 +96,7 @@ describe("users who never opened Connections", () => {
       .mockImplementation(() => {});
     const broken = admin({ data: null, error: { message: "connection reset" } });
 
-    expect(await knobsDoCanal(broken, ORG, CHANNEL)).toEqual(PACING_DEFAULTS);
+    expect(await channelKnobs(broken, ORG, CHANNEL)).toEqual(PACING_DEFAULTS);
 
 
     expect(notice).toHaveBeenCalledOnce();

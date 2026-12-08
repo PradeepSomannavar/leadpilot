@@ -1,18 +1,18 @@
 
 import type {
-  CandidatoNoRastroDoPublico,
-  RastroDoPublico,
+  AudienceTraceCandidate,
+  AudienceTrace,
 } from './agent-config';
 import {
-  avaliarPublico,
-  type DecisaoDoPublico,
-  type FatosDoContato,
-  type PublicoDoAgente,
+  evaluateAudience,
+  type AudienceDecision,
+  type ContactFacts,
+  type AgentAudience,
 } from './publico-do-gatilho';
 import type { LoadedRouter } from './router-config';
 
 
-export class ErroDeLeituraDoPublico extends Error {
+export class AudienceReadError extends Error {
   constructor(causeLocal: unknown) {
     super('couldn\'t read the contact\'s facts for the agent\'s audience (#3722)');
     this.name = 'ErroDeLeituraDoPublico';
@@ -21,7 +21,7 @@ export class ErroDeLeituraDoPublico extends Error {
 }
 
 
-export interface FiltroDoPublicoNoRoteador {
+export interface RouterAudienceFilter {
 
   router: LoadedRouter;
 
@@ -31,16 +31,16 @@ export interface FiltroDoPublicoNoRoteador {
 
   elegiveis: number;
 
-  rastro: RastroDoPublico | null;
+  rastro: AudienceTrace | null;
 }
 
 function candidate(
   agentId: string,
   agentName: string | undefined,
   position: number,
-  audience: PublicoDoAgente | null,
-  decision: DecisaoDoPublico | null,
-): CandidatoNoRastroDoPublico {
+  audience: AgentAudience | null,
+  decision: AudienceDecision | null,
+): AudienceTraceCandidate {
   return {
     agentId,
     agentName: agentName ?? agentId,
@@ -52,26 +52,26 @@ function candidate(
 }
 
 
-export async function filtrarMembrosPeloPublico(
+export async function filterMembersByAudience(
   router: LoadedRouter,
-  readFacts: () => Promise<FatosDoContato>,
-): Promise<FiltroDoPublicoNoRoteador> {
+  readFacts: () => Promise<ContactFacts>,
+): Promise<RouterAudienceFilter> {
   const someDeclared = router.members.some((m) => m.publico != null);
   if (!someDeclared) {
 
     return { router, avaliado: false, barrados: 0, elegiveis: router.members.length, rastro: null };
   }
 
-  let facts: FatosDoContato;
+  let facts: ContactFacts;
   try {
     facts = await readFacts();
   } catch (causeLocal2) {
 
 
-    throw causeLocal2 instanceof ErroDeLeituraDoPublico ? causeLocal2 : new ErroDeLeituraDoPublico(causeLocal2);
+    throw causeLocal2 instanceof AudienceReadError ? causeLocal2 : new AudienceReadError(causeLocal2);
   }
-  const decisions: Array<DecisaoDoPublico | null> = router.members.map((m) =>
-    m.publico == null ? null : avaliarPublico(m.publico, facts),
+  const decisions: Array<AudienceDecision | null> = router.members.map((m) =>
+    m.publico == null ? null : evaluateAudience(m.publico, facts),
   );
   const membersLocal = router.members.filter((_, i) => decisions[i]?.passa !== false);
   const blocked = decisions.filter((d) => d?.passa === false).length;
@@ -96,14 +96,14 @@ export async function filtrarMembrosPeloPublico(
 }
 
 
-export async function avaliarAgentePeloPublico(
+export async function evaluateAgentByAudience(
   agentId: string,
   agentName: string | undefined,
-  audienceLocal: PublicoDoAgente | null | undefined,
-  readFactsLocal: () => Promise<FatosDoContato>,
+  audienceLocal: AgentAudience | null | undefined,
+  readFactsLocal: () => Promise<ContactFacts>,
   positionLocal: number,
-): Promise<CandidatoNoRastroDoPublico | null> {
+): Promise<AudienceTraceCandidate | null> {
   if (audienceLocal == null) return null;
   const factsLocal = await readFactsLocal();
-  return candidate(agentId, agentName, positionLocal, audienceLocal, avaliarPublico(audienceLocal, factsLocal));
+  return candidate(agentId, agentName, positionLocal, audienceLocal, evaluateAudience(audienceLocal, factsLocal));
 }

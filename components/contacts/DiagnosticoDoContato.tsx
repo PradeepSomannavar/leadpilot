@@ -10,33 +10,33 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ListaDeLinks } from "@/components/contacts/ListaDeLinks";
+import { LinksList } from "@/components/contacts/ListaDeLinks";
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import {
-  autoriaDoUsuario,
-  cnpjInvalido,
-  diagnosticoVazio,
-  escritoPelaIA,
-  gravacaoDaAba,
-  lerDiagnostico,
-  TETO_DO_DIAGNOSTICO,
-  textosDoDiagnostico,
-  type CampoDeTexto,
-  type TextosDoDiagnostico,
+  userAuthorship,
+  invalidCnpj,
+  emptyDiagnostic,
+  writtenByAI,
+  tabWrite,
+  readDiagnostic,
+  DIAGNOSTIC_LIMIT,
+  diagnosticTexts,
+  type TextField,
+  type DiagnosticTexts,
 } from "@/lib/contacts/diagnostico-do-contato";
 import {
   EXEMPLO_DE_LINK,
-  lerLinks,
-  linksParaExibir,
-  tiposInvalidos,
+  readLinks,
+  linksToDisplay,
+  invalidTypes,
   TIPOS_DE_LINK,
-  TAMANHO_MAXIMO_DO_LINK,
-  type LinksDoContato,
-  type TipoDeLink,
+  MAX_LINK_LENGTH,
+  type ContactLinks,
+  type LinkType,
 } from "@/lib/leads/links-de-contato";
 import type { Contact } from "@/lib/types/contacts";
 
@@ -46,12 +46,12 @@ interface Props {
   usuarioId: string;
 }
 
-export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, usuarioId: userId }: Props) {
+export function ContactDiagnostics({ contato: contact, podeEditar: canEdit, usuarioId: userId }: Props) {
   const t = useT();
-  const localeOfData = useLocaleDeData();
-  const diagnosis = lerDiagnostico(contact.custom_fields);
-  const links = linksParaExibir(contact.custom_fields);
-  const ofAi = escritoPelaIA(diagnosis);
+  const localeOfData = useDateLocale();
+  const diagnosis = readDiagnostic(contact.custom_fields);
+  const links = linksToDisplay(contact.custom_fields);
+  const ofAi = writtenByAI(diagnosis);
 
   const header = (
     <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +67,7 @@ export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, us
   );
 
   if (!canEdit) {
-    const empty = diagnosticoVazio(diagnosis) && links.length === 0;
+    const empty = emptyDiagnostic(diagnosis) && links.length === 0;
     return (
       <Card className="space-y-4 p-4" data-testid="diagnostico-do-contato">
         {header}
@@ -76,7 +76,7 @@ export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, us
         ) : (
           <dl className="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
             <Row rotulo={t("Segment")} valor={diagnosis.segmento} />
-            <Row rotulo={t("CNPJ")} valor={textosDoDiagnostico(diagnosis).cnpj} />
+            <Row rotulo={t("CNPJ")} valor={diagnosticTexts(diagnosis).cnpj} />
             <Row rotulo={t("Diagnostics")} valor={diagnosis.resumo} largo />
             <Row rotulo={t("Suggested offer")} valor={diagnosis.oferta} largo />
             <Row rotulo={t("Team notes")} valor={diagnosis.observacoes} largo />
@@ -84,7 +84,7 @@ export function DiagnosticoDoContato({ contato: contact, podeEditar: canEdit, us
               <div className="md:col-span-2">
                 <dt className="text-xs uppercase text-muted-foreground">{t("Links")}</dt>
                 <dd className="mt-1">
-                  <ListaDeLinks links={links} />
+                  <LinksList links={links} />
                 </dd>
               </div>
             )}
@@ -120,19 +120,19 @@ function Row({ rotulo: label, valor: valueLocal, largo: wide }: { rotulo: string
 function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { contato: Contact; usuarioId: string }) {
   const t = useT();
   const update = useUpdateContact(contactLocal.id);
-  const [initial] = useState<TextosDoDiagnostico>(() =>
-    textosDoDiagnostico(lerDiagnostico(contactLocal.custom_fields)),
+  const [initial] = useState<DiagnosticTexts>(() =>
+    diagnosticTexts(readDiagnostic(contactLocal.custom_fields)),
   );
-  const [texts, setTexts] = useState<TextosDoDiagnostico>(initial);
-  const [linksInitials] = useState<LinksDoContato>(() => lerLinks(contactLocal.custom_fields));
-  const [links, setLinks] = useState<LinksDoContato>(linksInitials);
+  const [texts, setTexts] = useState<DiagnosticTexts>(initial);
+  const [linksInitials] = useState<ContactLinks>(() => readLinks(contactLocal.custom_fields));
+  const [links, setLinks] = useState<ContactLinks>(linksInitials);
   const [attemptedSave, setAttemptedSave] = useState(false);
   const [rereading, setRereading] = useState(false);
   const busy = rereading || update.isPending;
-  const linksInvalidItems = new Set<TipoDeLink>(tiposInvalidos(links));
-  const cnpjRejected = cnpjInvalido(texts.cnpj);
+  const linksInvalidItems = new Set<LinkType>(invalidTypes(links));
+  const cnpjRejected = invalidCnpj(texts.cnpj);
 
-  function set(field: CampoDeTexto, valueLocal2: string) {
+  function set(field: TextField, valueLocal2: string) {
     setTexts((current) => ({ ...current, [field]: valueLocal2 }));
   }
 
@@ -157,12 +157,12 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
         return;
       }
       await update.mutateAsync({
-        custom_fields: gravacaoDaAba(reread.custom_fields, {
+        custom_fields: tabWrite(reread.custom_fields, {
           inicial: initial,
           editado: texts,
           linksIniciais: linksInitials,
           linksEditados: links,
-          autor: autoriaDoUsuario(userIdLocal),
+          autor: userAuthorship(userIdLocal),
         }),
       });
       toast.success(t("Diagnosis saved."));
@@ -184,7 +184,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
             id="diag-segmento"
             value={texts.segmento}
             onChange={(e) => set("segmento", e.target.value)}
-            maxLength={TETO_DO_DIAGNOSTICO.segmento}
+            maxLength={DIAGNOSTIC_LIMIT.segmento}
             placeholder={t("E.g.: dental clinic")}
           />
         </div>
@@ -196,7 +196,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
             id="diag-cnpj"
             value={texts.cnpj}
             onChange={(e) => set("cnpj", e.target.value)}
-            maxLength={TETO_DO_DIAGNOSTICO.cnpj}
+            maxLength={DIAGNOSTIC_LIMIT.cnpj}
             inputMode="text"
             autoComplete="off"
             aria-invalid={(attemptedSave && cnpjRejected) || undefined}
@@ -214,7 +214,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
           id="diag-resumo"
           value={texts.resumo}
           onChange={(e) => set("resumo", e.target.value)}
-          maxLength={TETO_DO_DIAGNOSTICO.resumo}
+          maxLength={DIAGNOSTIC_LIMIT.resumo}
           placeholder={t("What the company does, what's missing and where we can help")}
         />
       </div>
@@ -226,7 +226,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
           id="diag-oferta"
           value={texts.oferta}
           onChange={(e) => set("oferta", e.target.value)}
-          maxLength={TETO_DO_DIAGNOSTICO.oferta}
+          maxLength={DIAGNOSTIC_LIMIT.oferta}
           placeholder={t("What to offer and why")}
         />
       </div>
@@ -238,7 +238,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
           id="diag-observacoes"
           value={texts.observacoes}
           onChange={(e) => set("observacoes", e.target.value)}
-          maxLength={TETO_DO_DIAGNOSTICO.observacoes}
+          maxLength={DIAGNOSTIC_LIMIT.observacoes}
         />
       </div>
       <fieldset className="space-y-2">
@@ -255,7 +255,7 @@ function FormOfDiagnosis({ contato: contactLocal, usuarioId: userIdLocal }: { co
                   id={`diag-link-${typeLocal.id}`}
                   value={links[typeLocal.id] ?? ""}
                   onChange={(e) => setLinks((currentLocal) => ({ ...currentLocal, [typeLocal.id]: e.target.value }))}
-                  maxLength={TAMANHO_MAXIMO_DO_LINK}
+                  maxLength={MAX_LINK_LENGTH}
                   placeholder={EXEMPLO_DE_LINK}
                   aria-invalid={errorLocal || undefined}
                 />

@@ -2,23 +2,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { configDoGatilhoDeData, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { dateTriggerConfig, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { campoEhDoContato, camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { isContactField, pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 
-export const MENSAGEM_CAMPO_DE_DATA_DO_CONTATO =
+export const CONTACT_DATE_FIELD_MESSAGE =
   "This date field belongs to the contact, and the date trigger only reads deal fields. Choose a deal date field.";
 
 
-export async function campoDoGatilhoDeDataEhDoContato(
+export async function isDateTriggerFieldOnContact(
   supabase: SupabaseClient,
   orgId: string,
   triggerEvent: string,
   triggerConfig: unknown,
 ): Promise<{ erro: string } | { doContato: boolean }> {
   if (triggerEvent !== GATILHO_DE_DATA_DO_FUNIL) return { doContato: false };
-  const config = configDoGatilhoDeData(triggerConfig);
+  const config = dateTriggerConfig(triggerConfig);
 
   if (!config || !z.uuid().safeParse(config.pipeline_id).success) return { doContato: false };
 
@@ -31,19 +31,19 @@ export async function campoDoGatilhoDeDataEhDoContato(
   if (error) return { erro: error.message };
 
   const settings = (data?.settings ?? null) as Record<string, unknown> | null;
-  return { doContato: campoEhDoContato(settings, config.campo) };
+  return { doContato: isContactField(settings, config.campo) };
 }
 
 
-export async function regrasDeDataQuePerdemOCampo(
+export async function dateRulesLosingField(
   supabase: SupabaseClient,
   orgId: string,
   pipelineId: string,
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
 ): Promise<{ erro: string } | { nomes: string[] }> {
-  const becameContact = camposDoFunil(after)
-    .filter((field) => escopoDoCampo(field) === "contato" && !campoEhDoContato(before, field.key))
+  const becameContact = pipelineFields(after)
+    .filter((field) => fieldScope(field) === "contato" && !isContactField(before, field.key))
     .map((field) => field.key);
   if (becameContact.length === 0) return { nomes: [] };
 
@@ -57,7 +57,7 @@ export async function regrasDeDataQuePerdemOCampo(
 
   const names = (data ?? [])
     .filter((rule) => {
-      const config = configDoGatilhoDeData(rule.trigger_config);
+      const config = dateTriggerConfig(rule.trigger_config);
       return config?.pipeline_id === pipelineId && becameContact.includes(config.campo);
     })
     .map((rule) => String(rule.name));
@@ -65,8 +65,8 @@ export async function regrasDeDataQuePerdemOCampo(
 }
 
 
-export function mensagemDasRegrasQuePerdemOCampo(names: string[], language: Idioma): string {
-  const t = (text: string) => traduzir(text, language);
+export function rulesLosingFieldMessage(names: string[], language: Idioma): string {
+  const t = (text: string) => translate(text, language);
   const quoted = names.slice(0, 3).map((name) => `"${name}"`).join(", ");
   const rest = names.length - 3;
   const rules = rest > 0 ? `${quoted} ${t("and {n} more").replace("{n}", String(rest))}` : quoted;

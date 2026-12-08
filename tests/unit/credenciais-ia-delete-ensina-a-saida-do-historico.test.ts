@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { DELETE } from "@/app/api/v1/ai/credentials/[id]/route";
-import { versoesCongeladas, type VersaoQueBloqueia } from "@/lib/ai/credenciais/uso";
+import { frozenVersions, type BlockingVersion } from "@/lib/ai/credenciais/uso";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
@@ -100,7 +100,7 @@ beforeEach(() => {
 });
 
 describe("versoesCongeladas", () => {
-  const row = (status: string | null): VersaoQueBloqueia => ({
+  const row = (status: string | null): BlockingVersion => ({
     versionId: "v",
     versionNumber: 1,
     status,
@@ -108,7 +108,7 @@ describe("versoesCongeladas", () => {
   });
 
   it("only a draft can be responded to; the rest is frozen", () => {
-    const congeladas = versoesCongeladas([
+    const congeladas = frozenVersions([
       row("draft"),
       row("published"),
       row("superseded"),
@@ -119,7 +119,7 @@ describe("versoesCongeladas", () => {
   });
 
   it("unknown status counts as frozen (if in doubt, does not teach the impossible)", () => {
-    expect(versoesCongeladas([row("publicando")]).length).toBe(1);
+    expect(frozenVersions([row("publicando")]).length).toBe(1);
   });
 });
 

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -13,11 +13,11 @@ import { LlmBudgetExceededError, LlmModelNotEnabledError, LlmProviderUnknownErro
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { PdfExtractError, extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import { extractMarkdownText } from "@/lib/ai/rag/extractors/markdown";
-import { resolverExtensao } from "@/lib/ai/rag/ingest/documento";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { gerarModeloDoTexto } from "@/lib/propostas/modelos/importar";
-import { validarModelo } from "@/lib/propostas/modelos/validar-modelo";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { resolveExtension } from "@/lib/ai/rag/ingest/documento";
+import { translate } from "@/lib/i18n/dicionario";
+import { generateTemplateFromText } from "@/lib/propostas/modelos/importar";
+import { validateTemplate } from "@/lib/propostas/modelos/validar-modelo";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -29,12 +29,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledSetting = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   // Allow an extra 64 KB for the multipart envelope; the file size is checked below.
-  const body = await lerCorpoComTeto(req, MAX_SIZE + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 5 MB."),
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (rawExtension === "docx" || rawExtension === "doc") {
     return fail("unsupported_media_type", t("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF."), 415, { requestId });
   }
-  const extension = resolverExtensao(uploadedFile.name, uploadedFile.type);
+  const extension = resolveExtension(uploadedFile.name, uploadedFile.type);
   if (extension !== "pdf" && extension !== "md" && extension !== "txt") {
     return fail("unsupported_media_type", t("Send the proposal as PDF, Markdown (.md) or text (.txt)."), 415, { requestId });
   }
@@ -75,14 +75,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const template = await gerarModeloDoTexto({
+    const template = await generateTemplateFromText({
       texto: sourceText,
       pool: getSkillsPool(),
       cfg: llmEdgeConfigFromEnv(env),
       tenantId: authz.org.orgId,
     });
     if (!template) return ok({ disponivel: true, modelo: null, erros: [] }, { requestId });
-    const validationErrors = validarModelo({ nome: template.nome, descricao: null, sections: template.sections, sectionOrder: template.sectionOrder });
+    const validationErrors = validateTemplate({ nome: template.nome, descricao: null, sections: template.sections, sectionOrder: template.sectionOrder });
     void audit({
       action: "proposal_template.imported",
       actorUserId: authz.user.id,

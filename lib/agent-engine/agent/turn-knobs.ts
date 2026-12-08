@@ -1,8 +1,8 @@
 import type { Env } from '../env';
 import type { InboundTurnKnobs } from './inbound-turn';
 import {
-  modoDeDivulgacaoDaInstalacao,
-  promessaSemanticaDaInstalacao,
+  installationDisclosureMode,
+  installationSemanticPromise,
 } from '../../instalacao/comportamento';
 /** Shared env projection for worker and in-process preview. */
 export function turnKnobsFromEnv(env: Env): InboundTurnKnobs {
@@ -55,11 +55,11 @@ export function turnKnobsFromEnv(env: Env): InboundTurnKnobs {
 
 
     get disclosureMode() {
-      return modoDeDivulgacaoDaInstalacao(env.DISCLOSURE_MODE);
+      return installationDisclosureMode(env.DISCLOSURE_MODE);
     },
     promiseSemantic: {
       get enabled() {
-        return promessaSemanticaDaInstalacao(env.PROMISE_SEMANTIC_ENABLED);
+        return installationSemanticPromise(env.PROMISE_SEMANTIC_ENABLED);
       },
       ...(env.PROMISE_SEMANTIC_MODEL !== undefined ? { model: env.PROMISE_SEMANTIC_MODEL } : {}),
     },

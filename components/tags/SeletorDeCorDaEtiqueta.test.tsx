@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SeletorDeCorDaEtiqueta } from "./SeletorDeCorDaEtiqueta";
+import { TagColorPicker } from "./SeletorDeCorDaEtiqueta";
 
 let roleLocal = "manager";
 
@@ -20,7 +20,7 @@ describe("Tag color selector (#2718)", () => {
 
   it("Does not exist for roles below manager because writing would be rejected", () => {
     roleLocal = "agent";
-    render(<SeletorDeCorDaEtiqueta cor={null} onChange={vi.fn()} />);
+    render(<TagColorPicker cor={null} onChange={vi.fn()} />);
     expect(
       screen.queryByRole("button", { name: "Tag color" }),
     ).not.toBeInTheDocument();
@@ -29,7 +29,7 @@ describe("Tag color selector (#2718)", () => {
   it("manager opens the palette and chooses a tone by NAME, receiving its hex", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<SeletorDeCorDaEtiqueta cor={null} onChange={onChange} />);
+    render(<TagColorPicker cor={null} onChange={onChange} />);
     await user.click(screen.getByRole("button", { name: "Tag color" }));
     expect(screen.getByRole("button", { name: "Yellow" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Amber" })).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("Tag color selector (#2718)", () => {
   it("The no-color option returns null", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<SeletorDeCorDaEtiqueta cor="#ab4aba" onChange={onChange} />);
+    render(<TagColorPicker cor="#ab4aba" onChange={onChange} />);
     await user.click(screen.getByRole("button", { name: "Tag color" }));
     await user.click(screen.getByRole("button", { name: "No color" }));
     expect(onChange).toHaveBeenCalledWith(null);

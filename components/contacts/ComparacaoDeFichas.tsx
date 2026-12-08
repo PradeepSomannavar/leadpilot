@@ -1,14 +1,14 @@
 "use client";
 import { format, type Locale } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { normalizarLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
-import { useCompararFichas, type FichaParaComparar } from "@/hooks/contacts/useCompararFichas";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { normalizeLink, TIPOS_DE_LINK } from "@/lib/leads/links-de-contato";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
+import { useCompareRecords, type RecordForComparison } from "@/hooks/contacts/useCompararFichas";
 
 interface Props {
   ids: [string, string];
@@ -38,7 +38,7 @@ function labelOfSource(source: string, t: (text: string) => string): string {
       return "Nuvemshop";
     case "import_csv":
       return t("Imported (CSV)");
-    case ORIGEM_AGENDA_DO_CELULAR:
+    case PHONE_ADDRESS_BOOK_SOURCE:
       return t("Phone contacts");
     case "meta_ads":
       return t("Meta ad");
@@ -72,15 +72,15 @@ function uniqueItems(values: (string | null | undefined)[]): string[] {
 }
 
 function withLink(valuesLocal: string[]): Item[] {
-  return valuesLocal.map((textLocal2) => ({ texto: textLocal2, href: normalizarLink(textLocal2) }));
+  return valuesLocal.map((textLocal2) => ({ texto: textLocal2, href: normalizeLink(textLocal2) }));
 }
 
 function rowsOfComparison(
-  [a, b]: [FichaParaComparar, FichaParaComparar],
+  [a, b]: [RecordForComparison, RecordForComparison],
   t: (textLocal3: string) => string,
   localeOfData: Locale,
 ): Row[] {
-  const byRecord = (f: FichaParaComparar): Record<string, Item[]> => {
+  const byRecord = (f: RecordForComparison): Record<string, Item[]> => {
     const phone = uniqueItems([
       f.phone_number ? phoneForDisplay(f.phone_number) : null,
       ...f.prospeccao.telefones,
@@ -95,7 +95,7 @@ function rowsOfComparison(
       endereco: uniqueItems(f.prospeccao.enderecos).map((textLocal7) => ({ texto: textLocal7 })),
       site: withLink(uniqueItems(f.prospeccao.sites)),
       redes: withLink(uniqueItems(f.prospeccao.redes)),
-      maps: maps.map((textLocal8) => ({ texto: textLocal8, href: normalizarLink(textLocal8) })),
+      maps: maps.map((textLocal8) => ({ texto: textLocal8, href: normalizeLink(textLocal8) })),
       origem: f.source ? [{ texto: labelOfSource(f.source, t) }] : [],
       criada: [{ texto: format(new Date(f.created_at), "dd/MM/yyyy", { locale: localeOfData }) }],
       conversas: [{ texto: String(f.conversas) }],
@@ -127,8 +127,8 @@ function rowsOfComparison(
 
   const rows: Row[] = [];
   for (const d of definitions) {
-    const cellA = d.chave === "nome" ? [{ texto: rotuloDoContato(a, t) }] : of[d.chave]!;
-    const cellB = d.chave === "nome" ? [{ texto: rotuloDoContato(b, t) }] : db[d.chave]!;
+    const cellA = d.chave === "nome" ? [{ texto: contactLabel(a, t) }] : of[d.chave]!;
+    const cellB = d.chave === "nome" ? [{ texto: contactLabel(b, t) }] : db[d.chave]!;
     if (!d.sempreMostra && cellA.length === 0 && cellB.length === 0) continue;
     rows.push({ rotulo: d.rotulo, celulas: [cellA, cellB] });
   }
@@ -166,10 +166,10 @@ function Values({ itens: items }: { itens: Item[] }) {
   );
 }
 
-export function ComparacaoDeFichas({ ids, principalId: primaryId, onEscolherPrincipal: onChoosePrimary }: Props) {
+export function RecordComparison({ ids, principalId: primaryId, onEscolherPrincipal: onChoosePrimary }: Props) {
   const t = useT();
-  const localeOfDataLocal = useLocaleDeData();
-  const q = useCompararFichas(ids);
+  const localeOfDataLocal = useDateLocale();
+  const q = useCompareRecords(ids);
 
   if (q.isLoading) {
     return (
@@ -193,8 +193,8 @@ export function ComparacaoDeFichas({ ids, principalId: primaryId, onEscolherPrin
 
   const records = q.data.data.contatos;
   if (records.length !== 2) return null;
-  const [fa, fb] = records as [FichaParaComparar, FichaParaComparar];
-  const names: [string, string] = [rotuloDoContato(fa, t), rotuloDoContato(fb, t)];
+  const [fa, fb] = records as [RecordForComparison, RecordForComparison];
+  const names: [string, string] = [contactLabel(fa, t), contactLabel(fb, t)];
   const rowsLocal = rowsOfComparison([fa, fb], t, localeOfDataLocal);
   const selectable = Boolean(onChoosePrimary);
   const groupOfRadio = `principal-comparacao-${fa.id}-${fb.id}`;

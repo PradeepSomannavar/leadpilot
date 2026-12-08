@@ -18,26 +18,26 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
 vi.mock("@/lib/branding/instalacao", () => ({
-  marcaDaInstalacao: mocks.marcaDaInstalacao,
-  registrarEstadoDaMarca: vi.fn(),
-  motivoDoFallback: () => [],
+  installationBranding: mocks.marcaDaInstalacao,
+  recordBrandingState: vi.fn(),
+  fallbackReason: () => [],
 }));
 vi.mock("@/lib/branding/css-personalizado", () => ({
-  cssPersonalizadoDaInstalacao: mocks.cssPersonalizadoDaInstalacao,
+  installationCustomCss: mocks.cssPersonalizadoDaInstalacao,
 
 
-  cssPersonalizadoEscuroDaInstalacao: mocks.cssPersonalizadoEscuroDaInstalacao,
-  validarCssPersonalizado: () => ({ css: null, erro: null, regras: 0, declaracoes: 0 }),
+  installationCustomDarkCss: mocks.cssPersonalizadoEscuroDaInstalacao,
+  validateCustomCss: () => ({ css: null, erro: null, regras: 0, declaracoes: 0 }),
 }));
 vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
-  temasInstaladosDaPlataforma: mocks.temasInstaladosDaPlataforma,
-  idDoTemaDaPlataforma: mocks.idDoTemaDaPlataforma,
+  installedPlatformThemes: mocks.temasInstaladosDaPlataforma,
+  platformThemeId: mocks.idDoTemaDaPlataforma,
 }));
 vi.mock("@/app/admin/(protected)/marca/_form", () => ({
-  FormularioDaMarca: () => <form data-testid="formulario-da-marca" />,
+  BrandingForm: () => <form data-testid="formulario-da-marca" />,
 }));
 vi.mock("@/app/admin/(protected)/marca/_css-personalizado", () => ({
-  CssPersonalizado: () => <form data-testid="css-personalizado" />,
+  CustomCss: () => <form data-testid="css-personalizado" />,
 }));
 
 import Page from "@/app/admin/(protected)/marca/page";

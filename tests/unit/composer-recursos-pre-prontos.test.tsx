@@ -67,7 +67,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: RESOURCES, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -82,25 +82,25 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
-import { recursosDaBarra, type Recurso } from "@/lib/inbox/recursos";
-import { lerRespostaRapidaGravada } from "@/lib/inbox/resposta-rapida";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
+import { barFeatures, type Feature } from "@/lib/inbox/recursos";
+import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import {
-  RECURSOS_VISIVEIS_RECOLHIDA,
-  chaveDaBarra,
-  gravarBarraAberta,
-  lerBarraAberta,
-  recursosVisiveis,
+  COLLAPSED_VISIBLE_FEATURES,
+  barKey,
+  saveBarOpen,
+  readBarOpen,
+  visibleFeatures,
 } from "@/lib/inbox/barra-de-respostas";
 
 const CONV = "aaaaaaaa-3333-4000-8000-000000000001";
-const text = RESOURCES[0] as unknown as Recurso;
-const audio = RESOURCES[1] as unknown as Recurso;
-const image = RESOURCES[2] as unknown as Recurso;
+const text = RESOURCES[0] as unknown as Feature;
+const audio = RESOURCES[1] as unknown as Feature;
+const image = RESOURCES[2] as unknown as Feature;
 
 function renderComposer(props: Record<string, unknown> = {}) {
   const qc = new QueryClient();
@@ -129,13 +129,13 @@ beforeEach(() => {
 describe("the type ruler (ex-`ehRecursoDeAudio`, #3009)", () => {
   it("who decides is the PATH, not the `media_mime` of the line", () => {
     expect(
-      lerRespostaRapidaGravada({
+      readSavedQuickReply({
         body: "",
         midias: [{ storage_path: AUDIO_PATH, media_mime: "image/jpeg", media_size_bytes: 1 }],
       }),
     ).toMatchObject({ ok: true, tipo: "audio", audios: 1, imagens: 0 });
     expect(
-      lerRespostaRapidaGravada({
+      readSavedQuickReply({
         body: "Olha a tabela",
         midias: [{ storage_path: IMAGE_PATH, media_mime: "audio/ogg", media_size_bytes: 1 }],
       }),
@@ -146,7 +146,7 @@ describe("the type ruler (ex-`ehRecursoDeAudio`, #3009)", () => {
 describe("BarraDeRecursos", () => {
   it("one button per title and click chooses the resource", () => {
     const onChoose = vi.fn();
-    render(<BarraDeRecursos recursos={[text, audio, image]} onEscolher={onChoose} />);
+    render(<ToolsBar recursos={[text, audio, image]} onEscolher={onChoose} />);
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
     expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ id: TEXT_ID }));
   });
@@ -231,14 +231,14 @@ const MANY = Array.from({ length: 8 }, (_, i) => ({
   shortcut: null,
   owner_user_id: null,
   midias: [],
-})) as unknown as Recurso[];
+})) as unknown as Feature[];
 
 describe("resourcesOfBar — ticking off leaves the bar, not the response", () => {
-  const withKey = (show_in_bar: boolean | null | undefined, id: string): Recurso =>
-    ({ id, title: id, body: "", midias: [], mostrar_na_barra: show_in_bar }) as unknown as Recurso;
+  const withKey = (show_in_bar: boolean | null | undefined, id: string): Feature =>
+    ({ id, title: id, body: "", midias: [], mostrar_na_barra: show_in_bar }) as unknown as Feature;
 
   it("unchecked (`false` EXPLICIT) leaves the bar", () => {
-    const ofBar = recursosDaBarra([
+    const ofBar = barFeatures([
       withKey(true, "ligada"),
       withKey(false, "desligada"),
       withKey(null, "sem-valor"),
@@ -253,26 +253,26 @@ describe("resourcesOfBar — ticking off leaves the bar, not the response", () =
     const old = [
       { id: "a", title: "a", body: "" },
       { id: "b", title: "b", body: "", mostrar_na_barra: null },
-    ] as unknown as Recurso[];
-    expect(recursosDaBarra(old)).toHaveLength(2);
+    ] as unknown as Feature[];
+    expect(barFeatures(old)).toHaveLength(2);
   });
 });
 
 describe("Visible resources — the collection count", () => {
   it("collected with more than one line: shows the line and counts the rest", () => {
-    const { visiveis: visible, restantes } = recursosVisiveis(MANY, false);
-    expect(visible).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA);
-    expect(restantes).toBe(MANY.length - RECURSOS_VISIVEIS_RECOLHIDA);
+    const { visiveis: visible, restantes } = visibleFeatures(MANY, false);
+    expect(visible).toHaveLength(COLLAPSED_VISIBLE_FEATURES);
+    expect(restantes).toBe(MANY.length - COLLAPSED_VISIBLE_FEATURES);
   });
 
   it("open shows them all and there is nothing left to tell", () => {
-    const { visiveis: visible, restantes } = recursosVisiveis(MANY, true);
+    const { visiveis: visible, restantes } = visibleFeatures(MANY, true);
     expect(visible).toHaveLength(MANY.length);
     expect(restantes).toBe(0);
   });
 
   it("fits the line: nothing to open — avoids 'more (0)'", () => {
-    const { visiveis: visible, restantes } = recursosVisiveis(MANY.slice(0, 3), false);
+    const { visiveis: visible, restantes } = visibleFeatures(MANY.slice(0, 3), false);
     expect(visible).toHaveLength(3);
     expect(restantes).toBe(0);
   });
@@ -297,11 +297,11 @@ describe("BarraDeRecursos — marking and collection on the screen (#3282)", () 
 
   it("collapsed shows a line with 'more (N)', and the open survives on reload for the SAME user", () => {
     const { unmount } = render(
-      <BarraDeRecursos recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />,
+      <ToolsBar recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />,
     );
     const bar = screen.getByTestId("barra-de-recursos");
 
-    expect(within(bar).getAllByRole("button")).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA + 1);
+    expect(within(bar).getAllByRole("button")).toHaveLength(COLLAPSED_VISIBLE_FEATURES + 1);
     const more = within(bar).getByRole("button", { name: "more (2)" });
     expect(within(bar).queryByRole("button", { name: /Resposta 8/i })).toBeNull();
 
@@ -313,7 +313,7 @@ describe("BarraDeRecursos — marking and collection on the screen (#3282)", () 
 
 
     unmount();
-    render(<BarraDeRecursos recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />);
+    render(<ToolsBar recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />);
     const recarregada = screen.getByTestId("barra-de-recursos");
     expect(within(recarregada).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
     expect(within(recarregada).queryByRole("button", { name: /mais \(/i })).toBeNull();
@@ -321,9 +321,9 @@ describe("BarraDeRecursos — marking and collection on the screen (#3282)", () 
 
   it("pickup memory is PER user", () => {
 
-    gravarBarraAberta(window.localStorage, chaveDaBarra("u-1"), true);
-    expect(lerBarraAberta(window.localStorage, chaveDaBarra("u-1"))).toBe(true);
-    expect(lerBarraAberta(window.localStorage, chaveDaBarra("u-2"))).toBe(false);
+    saveBarOpen(window.localStorage, barKey("u-1"), true);
+    expect(readBarOpen(window.localStorage, barKey("u-1"))).toBe(true);
+    expect(readBarOpen(window.localStorage, barKey("u-2"))).toBe(false);
   });
 });
 

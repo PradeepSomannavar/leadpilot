@@ -5,16 +5,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { cabecalhoDeDownload, urlAssinadaParaDownload } from "@/lib/messaging/media/download-com-nome";
-import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
-import { nomeOriginalDaMensagem } from "@/lib/messaging/media/nome-de-arquivo";
+import { downloadHeader, signedDownloadUrl } from "@/lib/messaging/media/download-com-nome";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
+import { originalMessageFilename } from "@/lib/messaging/media/nome-de-arquivo";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
-import { ConversorOcupado, TETO_REPRODUCAO_BYTES, paraReproducaoAac } from "@/lib/messaging/media/voice-transcode";
+import { ConverterBusy, PLAYBACK_CAP_BYTES, toAacForPlayback } from "@/lib/messaging/media/voice-transcode";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,
@@ -24,8 +24,8 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nomeParaBaixar } from "@/lib/messaging/media/nome-para-baixar";
-import { fusoDaOrganizacao } from "@/lib/propostas/data-no-fuso";
+import { downloadName } from "@/lib/messaging/media/nome-para-baixar";
+import { organizationTimeZone } from "@/lib/propostas/data-no-fuso";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -96,8 +96,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const active = await orgAtivaDaApi(authUser, requestId);
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
+  const active = await apiActiveOrganization(authUser, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
   if (!activeOrg) {
@@ -159,10 +159,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // The file name only on the download request — the preview opens as usual.
   // The original stored by ingestion (#2613) wins;
-  const originalName = download ? nomeOriginalDaMensagem(msg.metadata) : null;
+  const originalName = download ? originalMessageFilename(msg.metadata) : null;
   const fileName = !download
     ? null
-    : nomeParaBaixar(
+    : downloadName(
         {
           id: msg.id,
           nomeOriginal: originalName,
@@ -170,7 +170,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           media_storage_path: msg.media_storage_path,
           sent_at: (msg as { sent_at?: string | null }).sent_at ?? null,
         },
-        originalName ? "UTC" : await fusoDaOrganizacao(supabase, activeOrg.orgId),
+        originalName ? "UTC" : await organizationTimeZone(supabase, activeOrg.orgId),
       );
   if (!msg.media_storage_path && !msg.media_url) {
     // The media was pruned by retention (the `expired` marker from migration 0557 is
@@ -206,12 +206,12 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .from("whatsapp-media")
       .createSignedUrl(
         msg.media_storage_path,
-        VALIDADE_DO_LINK_DE_MIDIA_S,
+        MEDIA_LINK_TTL_S,
         fileName ? { download: fileName } : undefined,
       );
     if (!signErr && signed?.signedUrl) {
-      const response = comIdDaRequisicao(NextResponse.redirect(
-        fileName ? urlAssinadaParaDownload(signed.signedUrl, fileName) : signed.signedUrl,
+      const response = withRequestId(NextResponse.redirect(
+        fileName ? signedDownloadUrl(signed.signedUrl, fileName) : signed.signedUrl,
         302,
       ), requestId);
       response.headers.set("X-Request-Id", requestId);
@@ -235,14 +235,14 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         // the truth ("there's nothing to serve"); 502 would accuse a failure that doesn't exist.
         return fail("not_found", t("Message has no media."), 404, { requestId });
       }
-      return comIdDaRequisicao(new Response(new Uint8Array(media.buffer), {
+      return withRequestId(new Response(new Uint8Array(media.buffer), {
         status: 200,
         headers: {
           "Content-Type": media.mime,
           "Cache-Control": "private, max-age=60",
           // Same name as the persisted path, via the header: here the bytes
           // leave from OUR response (the worker hasn't uploaded to Storage yet), and …
-          ...(fileName ? { "Content-Disposition": cabecalhoDeDownload(fileName) } : {}),
+          ...(fileName ? { "Content-Disposition": downloadHeader(fileName) } : {}),
           "X-Request-Id": requestId,
         },
       }), requestId);
@@ -267,7 +267,7 @@ async function convertForPlayback(
   }
   const tooLarge = () =>
     fail("payload_too_large", t("Could not prepare the audio for this device."), 413, { requestId });
-  if ((msg.media_size_bytes ?? 0) > TETO_REPRODUCAO_BYTES) return tooLarge();
+  if ((msg.media_size_bytes ?? 0) > PLAYBACK_CAP_BYTES) return tooLarge();
 
   let bytes: Buffer;
   try {
@@ -285,13 +285,13 @@ async function convertForPlayback(
   } catch {
     return fail("bad_gateway", t("Media unavailable right now."), 502, { requestId });
   }
-  if (bytes.length > TETO_REPRODUCAO_BYTES) return tooLarge();
+  if (bytes.length > PLAYBACK_CAP_BYTES) return tooLarge();
 
   let aac: Buffer;
   try {
-    aac = await paraReproducaoAac(bytes, orgId);
+    aac = await toAacForPlayback(bytes, orgId);
   } catch (err) {
-    if (err instanceof ConversorOcupado) {
+    if (err instanceof ConverterBusy) {
       return fail("conversor_ocupado", t("Many audio files are being prepared right now. Try again in a few seconds."), 503, {
         requestId,
         headers: { "Retry-After": String(CONVERSION_BUSY_WAIT_S) },

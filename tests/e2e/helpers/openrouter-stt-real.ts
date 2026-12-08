@@ -8,10 +8,10 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, type TestInfo } from "./test";
 
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
-import { PONTO_TRANSCRICAO_DE_AUDIO } from "@/lib/ai/pontos/registro";
+import { AUDIO_TRANSCRIPTION_POINT } from "@/lib/ai/pontos/registro";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 
-export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): Promise<void> {
+export async function verifyOpenRouterTranscription(page: Page, info: TestInfo): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   expect(["127.0.0.1", "localhost", "[::1]"]).toContain(new URL(url).hostname);
   expect(Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)).toBe(true);
@@ -100,13 +100,13 @@ export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): P
     await page.goto("/app/ai/providers");
     await expect(page.getByTestId("painel-de-provedores")).toBeVisible();
     await page.getByTestId("avancado-perceber").click();
-    const card = page.getByTestId(`ponto-${PONTO_TRANSCRICAO_DE_AUDIO}`);
+    const card = page.getByTestId(`ponto-${AUDIO_TRANSCRIPTION_POINT}`);
     await expect(card).toBeVisible();
     await expect(card).toContainText("openai/whisper-large-v3");
-    await expect(page.getByTestId(`origem-${PONTO_TRANSCRICAO_DE_AUDIO}`)).toContainText(
+    await expect(page.getByTestId(`origem-${AUDIO_TRANSCRIPTION_POINT}`)).toContainText(
       "this organization's conversation provider is OpenRouter, which transcribes in its own API with the same key",
     );
-    await expect(page.getByTestId(`provider-${PONTO_TRANSCRICAO_DE_AUDIO}`)).toHaveCount(0);
+    await expect(page.getByTestId(`provider-${AUDIO_TRANSCRIPTION_POINT}`)).toHaveCount(0);
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(evidence, "anuncio-da-transcricao.png") });
   } finally {

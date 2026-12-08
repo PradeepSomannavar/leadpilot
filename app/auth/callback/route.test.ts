@@ -4,29 +4,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
-import { ensureTenantForUser, vinculoAtivo } from "@/lib/auth/provision";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
-import { reconhecerDispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
+import { applyInvitation } from "@/lib/auth/aplicar-convite";
+import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { ensureTenantForUser, activeLink } from "@/lib/auth/provision";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
+import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ reconhecerDispositivoConfiavel: vi.fn(async () => false) }));
-vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
-vi.mock("@/lib/auth/convite-no-signup", () => ({ decidirConviteDoSignup: vi.fn() }));
+vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ recognizeTrustedDevice: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/aplicar-convite", () => ({ applyInvitation: vi.fn() }));
+vi.mock("@/lib/auth/convite-no-signup", () => ({ decideSignupInvitation: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({
   ensureTenantForUser: vi.fn(async () => ({ provisioned: true })),
-  vinculoAtivo: vi.fn(async () => null),
+  activeLink: vi.fn(async () => null),
 }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: vi.fn(async () => "aberto") }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: vi.fn(async () => false) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 // A marca da ponte vem do banco (instalação → `.env` → padrão). Aqui é fixa:
 // o caso é da PONTE, e sem o mock cada teste esperava a leitura que não responde.
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: vi.fn(async () => ({ nome: "Central de Teste" })),
+  outputBranding: vi.fn(async () => ({ nome: "Central de Teste" })),
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));
 
@@ -83,27 +83,27 @@ async function comSupabase(c: Cenario) {
 describe("GET /auth/callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" });
-    vi.mocked(vinculoAtivo).mockResolvedValue(null);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(false);
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
+    vi.mocked(decideSignupInvitation).mockReturnValue({ tipo: "provisionar" });
+    vi.mocked(activeLink).mockResolvedValue(null);
+    vi.mocked(signupMode).mockResolvedValue("aberto");
+    vi.mocked(wasAccessRevoked).mockResolvedValue(false);
   });
 
   it("new account with an invitation in the URL: saves membership and enters the app without a new company", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "convite",
       token: "tok",
       payload: PAYLOAD,
-    } as ReturnType<typeof decidirConviteDoSignup>);
+    } as ReturnType<typeof decideSignupInvitation>);
 
     const res = await GET(requisicao("code=abc&convite=tok"));
 
     // O convite da URL precisa CHEGAR à decisão: sem isto, quem foi convidado
     // e entrou com Google ganha uma organização própria.
-    expect(vi.mocked(decidirConviteDoSignup)).toHaveBeenCalledWith(USUARIO, "tok");
-    expect(vi.mocked(aplicarConvite)).toHaveBeenCalledWith(
+    expect(vi.mocked(decideSignupInvitation)).toHaveBeenCalledWith(USUARIO, "tok");
+    expect(vi.mocked(applyInvitation)).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USUARIO.id, payload: PAYLOAD }),
     );
     expect(await destino(res)).toBe("/app");
@@ -112,20 +112,20 @@ describe("GET /auth/callback", () => {
 
   it("an EXISTING member enters: goes to the requested destination, outside signup-policy restrictions", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
     // Instalação fechada: quem já é de casa continua entrando.
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
 
     const res = await GET(requisicao("code=abc&next=%2Fapp%2Finbox"));
 
     expect(await destino(res)).toBe("/app/inbox");
-    expect(vi.mocked(decidirConviteDoSignup)).not.toHaveBeenCalled();
+    expect(vi.mocked(decideSignupInvitation)).not.toHaveBeenCalled();
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
   it("new account without an invitation on a so_convite installation: policy rejects without provisioning", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
 
     const res = await GET(requisicao("code=abc"));
 
@@ -137,7 +137,7 @@ describe("GET /auth/callback", () => {
     // Recorte do PR #714 (migration 0383). A empresa nasce só na aprovação do
     // administrador da instalação; a volta do Google não pode ser o atalho.
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
 
     const res = await GET(requisicao("code=abc"));
 
@@ -147,7 +147,7 @@ describe("GET /auth/callback", () => {
 
   it("invalid invitation: FAILS CLOSED — does not provision and explains why", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "recusar",
       motivo: "email_divergente",
     });
@@ -185,8 +185,8 @@ describe("GET /auth/callback", () => {
   });
 
   it("verified TOTP on a trusted device: enters without the code", async () => {
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-1");
-    vi.mocked(reconhecerDispositivoConfiavel).mockResolvedValueOnce(true);
+    vi.mocked(activeLink).mockResolvedValue("org-1");
+    vi.mocked(recognizeTrustedDevice).mockResolvedValueOnce(true);
     const { GET } = await comSupabase({
       troca: { data: { user: USUARIO, session: { access_token: "jwt-da-troca" } }, error: null },
       fatores: [{ id: "factor-1", status: "verified" }],
@@ -194,7 +194,7 @@ describe("GET /auth/callback", () => {
 
     const res = await GET(requisicao("code=abc&next=%2Fapp%2Finbox"));
 
-    expect(vi.mocked(reconhecerDispositivoConfiavel)).toHaveBeenCalledWith(USUARIO.id, "factor-1", "jwt-da-troca");
+    expect(vi.mocked(recognizeTrustedDevice)).toHaveBeenCalledWith(USUARIO.id, "factor-1", "jwt-da-troca");
     expect(await destino(res)).toBe("/app/inbox");
   });
 
@@ -207,7 +207,7 @@ describe("GET /auth/callback", () => {
 
     expect(await destino(res)).toBe("/login?error=entrada_com_google");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(vinculoAtivo)).not.toHaveBeenCalled();
+    expect(vi.mocked(activeLink)).not.toHaveBeenCalled();
   });
 
   it("canceling at Google: dedicated message and no code exchange", async () => {
@@ -239,13 +239,13 @@ describe("GET /auth/callback", () => {
 
   it("a revoked member does not become a new tenant admin: stops at the entry and explains why", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(true);
+    vi.mocked(wasAccessRevoked).mockResolvedValue(true);
 
     const res = await GET(requisicao("code=abc"));
 
     expect(await destino(res)).toBe("/login?error=acesso_revogado");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
+    expect(vi.mocked(applyInvitation)).not.toHaveBeenCalled();
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "auth.signup_provision_recusado",
@@ -257,19 +257,19 @@ describe("GET /auth/callback", () => {
 
   it("the revoked-member guard comes BEFORE the invitation decision: the audited reason is the actual one", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(true);
+    vi.mocked(wasAccessRevoked).mockResolvedValue(true);
 
     const res = await GET(requisicao("code=abc&convite=de-outra-pessoa"));
 
     // Fora desta ordem a rota auditaria `convite_invalido` — motivo que não é a
     // verdade sobre o que aconteceu com quem foi revogado.
-    expect(vi.mocked(decidirConviteDoSignup)).not.toHaveBeenCalled();
+    expect(vi.mocked(decideSignupInvitation)).not.toHaveBeenCalled();
     expect(await destino(res)).toBe("/login?error=acesso_revogado");
   });
 
   it("membership read failed: FAILS CLOSED — no provisioning, and the screen explains why", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockRejectedValueOnce(new Error("sem banco"));
+    vi.mocked(activeLink).mockRejectedValueOnce(new Error("sem banco"));
 
     const res = await GET(requisicao("code=abc"));
 
@@ -277,7 +277,7 @@ describe("GET /auth/callback", () => {
     // provisionamento por causa de um tropeço de leitura.
     expect(await destino(res)).toBe("/login?error=entrada_com_google");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(decidirConviteDoSignup)).not.toHaveBeenCalled();
+    expect(vi.mocked(decideSignupInvitation)).not.toHaveBeenCalled();
   });
 
   it("the anonymous branch writes no trace: without `code`, no audit row", async () => {
@@ -303,22 +303,22 @@ describe("GET /auth/callback", () => {
   const CENARIOS_AUTENTICADOS: Array<[string, () => void, string]> = [
     [
       "entrada de quem já tem vínculo",
-      () => vi.mocked(vinculoAtivo).mockResolvedValue("org-existente"),
+      () => vi.mocked(activeLink).mockResolvedValue("org-existente"),
       "/app",
     ],
     [
       "convite aceito na volta",
       () =>
-        vi.mocked(decidirConviteDoSignup).mockReturnValue({
+        vi.mocked(decideSignupInvitation).mockReturnValue({
           tipo: "convite",
           token: "tok",
           payload: PAYLOAD,
-        } as ReturnType<typeof decidirConviteDoSignup>),
+        } as ReturnType<typeof decideSignupInvitation>),
       "/app",
     ],
     [
       "cadastro com aprovação",
-      () => vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao"),
+      () => vi.mocked(signupMode).mockResolvedValue("com_aprovacao"),
       "/get-started",
     ],
     ["cadastro provisionado", () => {}, "/onboarding/welcome"],
@@ -343,7 +343,7 @@ describe("GET /auth/callback", () => {
 
   it("the bridge returns 200 with a matching CSP hash and no `Location`", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
 
     const res = await GET(requisicao("code=abc&next=%2Fapp%2Finbox"));
     const html = await res.clone().text();
@@ -364,7 +364,7 @@ describe("GET /auth/callback", () => {
 
   it("the bridge does not reflect raw `next`: an external destination becomes /app and none of it enters the document", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
 
     const res = await GET(
       requisicao(`code=abc&next=${encodeURIComponent("https://evil.example/app")}`),
@@ -378,7 +378,7 @@ describe("GET /auth/callback", () => {
 
   it("`next` containing `</script>` does not break the bridge: one script, with the value escaped", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
     const sujo = "/app/</script><script>alert(1)</script>";
 
     const res = await GET(requisicao(`code=abc&next=${encodeURIComponent(sujo)}`));
@@ -409,8 +409,8 @@ describe("GET /auth/callback", () => {
   });
 
   it("verified TOTP on a trusted device: follows the success destination, also through the bridge", async () => {
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-1");
-    vi.mocked(reconhecerDispositivoConfiavel).mockResolvedValueOnce(true);
+    vi.mocked(activeLink).mockResolvedValue("org-1");
+    vi.mocked(recognizeTrustedDevice).mockResolvedValueOnce(true);
     const { GET } = await comSupabase({
       troca: { data: { user: USUARIO, session: { access_token: "jwt-da-troca" } }, error: null },
       fatores: [{ id: "factor-1", status: "verified" }],

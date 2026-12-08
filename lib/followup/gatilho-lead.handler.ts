@@ -1,40 +1,40 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { avisarSequenciaParada } from "@/lib/automation/parada-no-assistido";
+import { notifyPausedSequence } from "@/lib/automation/parada-no-assistido";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
-  EVENTO_DE_LEAD_CRIADO,
-  aplicaGatilhoDeLead,
-  createSupabaseGatilhoLeadDb,
+  LEAD_CREATED_EVENT,
+  applyLeadTrigger,
+  createSupabaseLeadTriggerDb,
 } from "@/lib/followup/gatilho-lead";
 
-export const FOLLOWUP_GATILHO_LEAD_HANDLER_KEY = "followup-gatilho-lead.v1";
+export const FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY = "followup-gatilho-lead.v1";
 
-export const followupGatilhoLeadHandler: EventHandler = {
-  key: FOLLOWUP_GATILHO_LEAD_HANDLER_KEY,
+export const followupLeadTriggerHandler: EventHandler = {
+  key: FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [EVENTO_DE_LEAD_CRIADO],
+  events: [LEAD_CREATED_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const summary = await aplicaGatilhoDeLead(
+      const summary = await applyLeadTrigger(
         {
-          db: createSupabaseGatilhoLeadDb(admin),
+          db: createSupabaseLeadTriggerDb(admin),
           gateDb: createSupabaseFollowupGateDb(admin),
           clock: () => new Date(),
         },
         row,
       );
       if (summary.parados_no_assistido && row.entity_id) {
-        await avisarSequenciaParada(admin, {
+        await notifyPausedSequence(admin, {
           organizationId: row.organization_id,
           leadId: row.entity_id,
           quantas: summary.parados_no_assistido,
         });
       }
       return {
-        consumer_key: FOLLOWUP_GATILHO_LEAD_HANDLER_KEY,
+        consumer_key: FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY,
         status: summary.matched && summary.enrolled > 0 ? "ok" : "skipped",
         detail:
           `armados=${summary.pointers_armados} enrolled=${summary.enrolled} ` +
@@ -45,7 +45,7 @@ export const followupGatilhoLeadHandler: EventHandler = {
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: FOLLOWUP_GATILHO_LEAD_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: FOLLOWUP_LEAD_TRIGGER_HANDLER_KEY, status: "error", detail };
     }
   },
 };

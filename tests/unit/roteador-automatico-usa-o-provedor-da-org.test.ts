@@ -3,7 +3,7 @@ import type pg from "pg";
 
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent } from "@/lib/agent-engine/agent/intent-classifier";
-import { decidirBinding } from "@/lib/ai/pontos/resolver";
+import { decideBinding } from "@/lib/ai/pontos/resolver";
 
 function poolRouter(config: Record<string, unknown>): pg.Pool {
   const query = vi
@@ -26,7 +26,7 @@ async function templateDecided(config: Record<string, unknown>) {
   );
   const input = runModelCall.mock.calls[0]![2] as { model?: string };
 
-  return decidirBinding({
+  return decideBinding({
     pontoId: "intent_router",
     binding: null,
     agentePublicado: null,

@@ -3,9 +3,9 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  avaliarDevolucao,
-  lerPrazoDeDevolucaoMinutos,
-  type ConversaEmHandoff,
+  assessReturn,
+  readReturnDeadlineMinutes,
+  type ConversationInHandoff,
 } from "@/lib/escalacao/devolucao-automatica";
 
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
@@ -82,7 +82,7 @@ async function state(conversation: string) {
   );
   const r = rows[0];
   const iso = (v: Date | null) => (v ? new Date(v).toISOString() : null);
-  const conversationLocal: ConversaEmHandoff = {
+  const conversationLocal: ConversationInHandoff = {
     id: r.id,
     organization_id: r.organization_id,
     channel_session_id: r.channel_session_id,
@@ -96,7 +96,7 @@ async function state(conversation: string) {
     status_changed_at: iso(r.status_changed_at),
     metadata: r.metadata,
   };
-  const deadline = lerPrazoDeDevolucaoMinutos(r.settings);
+  const deadline = readReturnDeadlineMinutes(r.settings);
   expect(deadline, "o prazo de devolução precisa estar ligado nesta organização").toBe(DEADLINE_MINUTES);
   const sel = (nowMs: number) => ({
     prazoPorOrg: new Map([[GOV_ORG, deadline!]]),
@@ -117,7 +117,7 @@ describe("reopening with last attendant and automatic return linked together", (
       assigned_to_user_id: GOV_AGENT_A,
       bot_silenced_until: "infinity",
     });
-    expect(avaliarDevolucao(conversationLocal, sel(nowMs))).toEqual({
+    expect(assessReturn(conversationLocal, sel(nowMs))).toEqual({
       devolver: false,
       motivo: "dentro_do_prazo",
     });
@@ -128,7 +128,7 @@ describe("reopening with last attendant and automatic return linked together", (
     await customerWrites(contact, conversation);
     const { conversa: conversationLocal, agoraMs: nowMs, sel } = await state(conversation);
 
-    expect(avaliarDevolucao(conversationLocal, sel(nowMs + (DEADLINE_MINUTES + 1) * 60_000))).toEqual({
+    expect(assessReturn(conversationLocal, sel(nowMs + (DEADLINE_MINUTES + 1) * 60_000))).toEqual({
       devolver: true,
       minutos: DEADLINE_MINUTES,
     });

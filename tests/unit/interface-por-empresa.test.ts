@@ -2,44 +2,44 @@ import { describe, expect, it } from "vitest";
 
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 import {
-  combinarInterfaces,
-  destinosDaInterface,
-  essencial,
+  combineInterfaces,
+  interfaceDestinations,
+  isEssential,
   interfaceSettingsSchema,
-  interfaceTemDestino,
-  PORTAS_ESSENCIAIS,
-  INTERFACE_COMPLETA,
-  lerInterface,
+  interfaceHasDestination,
+  ESSENTIAL_ENTRY_POINTS,
+  FULL_INTERFACE,
+  readInterface,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
-import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
+import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
 
 const complete = { preset: "completa" } as const;
 const simplified = { preset: "simplificada" } as const;
 
 const hrefs = (settings: unknown, role: "agent" | "admin" = "admin") =>
-  destinosDaInterface(settings, false, role).map((d) => d.href);
+  interfaceDestinations(settings, false, role).map((d) => d.href);
 
 const itemsInMenuSide = (settings: unknown, role: "agent" | "admin" = "admin") =>
   sidebarGroups(false, role, settings as InterfaceSettings | undefined)
-    .filter((group) => group.group.id !== GRUPO_NO_RODAPE)
+    .filter((group) => group.group.id !== FOOTER_GROUP)
     .reduce((total, group) => total + group.items.length, 0);
 
 const essential = (role: "agent" | "admin" = "admin") =>
-  NAV_CATALOG.filter((d) => essencial(d, role)).map((d) => d.href);
+  NAV_CATALOG.filter((d) => isEssential(d, role)).map((d) => d.href);
 
 describe("ports per company (issue #1341)", () => {
   it("without a choice on either side, nothing changes: the complete company remains complete", () => {
-    expect(combinarInterfaces(complete, complete)).toEqual(INTERFACE_COMPLETA);
-    expect(combinarInterfaces(undefined, null).destinos).toBeUndefined();
-    expect(hrefs(combinarInterfaces(complete, complete))).toEqual(NAV_CATALOG.filter((d) => !("agenciaOnly" in d && d.agenciaOnly)).map((d) => d.href));
+    expect(combineInterfaces(complete, complete)).toEqual(FULL_INTERFACE);
+    expect(combineInterfaces(undefined, null).destinos).toBeUndefined();
+    expect(hrefs(combineInterfaces(complete, complete))).toEqual(NAV_CATALOG.filter((d) => !("agenciaOnly" in d && d.agenciaOnly)).map((d) => d.href));
   });
 
   it("the bond does NOT open doors that the company does not offer", () => {
 
 
     const ofCompany = { preset: "completa", destinos: ["/app/inbox", "/app/contacts"] } as const;
-    const result = hrefs(combinarInterfaces(ofCompany, complete));
+    const result = hrefs(combineInterfaces(ofCompany, complete));
     expect(result).toContain("/app/inbox");
     expect(result).toContain("/app/contacts");
     expect(result).not.toContain("/app/products");
@@ -52,13 +52,13 @@ describe("ports per company (issue #1341)", () => {
       destinos: ["/app/inbox", "/app/contacts", "/app/products", "/app/ai/agents"],
     } as const;
     const doBond = { preset: "completa", destinos: ["/app/inbox", "/app/products"] } as const;
-    expect(hrefs(combinarInterfaces(ofCompany, doBond)).sort()).toEqual(
+    expect(hrefs(combineInterfaces(ofCompany, doBond)).sort()).toEqual(
       [...essential(), "/app/inbox", "/app/products"].sort(),
     );
   });
 
   it("simplified company narrows the complete link (the limit applies to both sides)", () => {
-    const onlyCompany = hrefs(combinarInterfaces(simplified, complete));
+    const onlyCompany = hrefs(combineInterfaces(simplified, complete));
     expect(onlyCompany).toEqual(hrefs(simplified));
     expect(onlyCompany).not.toContain("/app/products");
   });
@@ -69,20 +69,20 @@ describe("ports per company (issue #1341)", () => {
     );
     const ofCompany = { preset: "completa", destinos: ["/app/inbox"] } as const;
     const doBond = { preset: "completa", destinos: ["/app/products"] } as const;
-    const result = combinarInterfaces(ofCompany, doBond);
+    const result = combineInterfaces(ofCompany, doBond);
     expect(result.destinos).not.toEqual([]);
     expect(interfaceSettingsSchema.safeParse(result).success).toBe(true);
-    expect(lerInterface(result).settings.destinos).toEqual(result.destinos);
+    expect(readInterface(result).settings.destinos).toEqual(result.destinos);
     expect(hrefs(result).sort()).toEqual(essential().sort());
   });
 
   it("PAPEL continues to rule over both choices (negative control)", () => {
-    const toAgent = hrefs(combinarInterfaces(complete, complete), "agent");
-    const toAdmin = hrefs(combinarInterfaces(complete, complete));
+    const toAgent = hrefs(combineInterfaces(complete, complete), "agent");
+    const toAdmin = hrefs(combineInterfaces(complete, complete));
 
     expect(toAgent).not.toContain("/app/settings/tenant");
 
-    const withAdminMarcado = combinarInterfaces(
+    const withAdminMarcado = combineInterfaces(
       { preset: "completa", destinos: ["/app/settings/tenant", "/app/inbox"] },
       complete,
     );
@@ -100,8 +100,8 @@ describe("the organization cannot lock itself out", () => {
     const hostis: unknown[] = [
       { preset: "simplificada" },
       { preset: "completa", destinos: ["/app/inbox"] },
-      combinarInterfaces({ preset: "completa", destinos: ["/app/inbox"] }, { preset: "completa", destinos: ["/app/kanban"] }),
-      combinarInterfaces({ preset: "simplificada" }, { preset: "completa", destinos: ["/app/tasks"] }),
+      combineInterfaces({ preset: "completa", destinos: ["/app/inbox"] }, { preset: "completa", destinos: ["/app/kanban"] }),
+      combineInterfaces({ preset: "simplificada" }, { preset: "completa", destinos: ["/app/tasks"] }),
     ];
     for (const choice of hostis) {
       expect(
@@ -112,18 +112,18 @@ describe("the organization cannot lock itself out", () => {
   });
 
   it("and it is essential because of BELONGING to the list, not because of position on it", () => {
-    for (const port of PORTAS_ESSENCIAIS) {
+    for (const port of ESSENTIAL_ENTRY_POINTS) {
       const d = NAV_CATALOG.find((item) => item.href === port);
       expect(d, `${port} está em PORTAS_ESSENCIAIS e não existe no catálogo`).toBeDefined();
-      expect(essencial(d!, "admin"), `${port} está na lista e não é tratada como essencial`).toBe(true);
+      expect(isEssential(d!, "admin"), `${port} está na lista e não é tratada como essencial`).toBe(true);
     }
   });
 
   it("Being on the list DOES NOT grant access: those who do not manage it still cannot see it", () => {
     const screen = NAV_CATALOG.find((d) => d.href === SCREEN_OF_CHOICE)!;
     expect(hrefs({ preset: "simplificada" }, "agent")).not.toContain(SCREEN_OF_CHOICE);
-    expect(essencial(screen, "agent")).toBe(false);
-    expect(essencial(screen, "admin")).toBe(true);
+    expect(isEssential(screen, "agent")).toBe(false);
+    expect(isEssential(screen, "admin")).toBe(true);
   });
 
   it("control: a common door remains concealable — otherwise the guarantee would be emptiness", () => {
@@ -134,24 +134,24 @@ describe("the organization cannot lock itself out", () => {
 
 describe("clearance measurement (accepted question from issue #1341)", () => {
   it("today: 15 items in side menu, gap 0 (it's the fold ceiling at 1280x900)", () => {
-    expect(itemsInMenuSide(INTERFACE_COMPLETA)).toBe(15);
+    expect(itemsInMenuSide(FULL_INTERFACE)).toBe(15);
 
     expect(itemsInMenuSide(undefined)).toBe(15);
   });
 
   it("FULL configuration (no one chose): 15 items, 0 clearance — same as today", () => {
-    expect(itemsInMenuSide(combinarInterfaces(complete, complete))).toBe(15);
+    expect(itemsInMenuSide(combineInterfaces(complete, complete))).toBe(15);
   });
 
   it("SIMPLIFIED configuration (company chooses the preset): 6 items, clearance 9", () => {
-    const items = itemsInMenuSide(combinarInterfaces(simplified, complete));
+    const items = itemsInMenuSide(combineInterfaces(simplified, complete));
     expect(items).toBe(6);
     expect(15 - items).toBe(9);
   });
 
   it("MINIMUM configuration (company chooses 1 door): 1 item, clearance 14", () => {
-    const minimal = combinarInterfaces({ preset: "completa", destinos: ["/app/inbox"] }, complete);
-    expect(interfaceTemDestino(minimal, "admin")).toBe(true);
+    const minimal = combineInterfaces({ preset: "completa", destinos: ["/app/inbox"] }, complete);
+    expect(interfaceHasDestination(minimal, "admin")).toBe(true);
     const items = itemsInMenuSide(minimal);
     expect(items).toBe(1);
     expect(15 - items).toBe(14);
@@ -166,7 +166,7 @@ describe("clearance measurement (accepted question from issue #1341)", () => {
     ];
     for (const ofCompany of cases) {
       for (const doBond of [complete, simplified, undefined]) {
-        expect(itemsInMenuSide(combinarInterfaces(ofCompany, doBond))).toBeLessThanOrEqual(15);
+        expect(itemsInMenuSide(combineInterfaces(ofCompany, doBond))).toBeLessThanOrEqual(15);
       }
     }
   });
@@ -188,7 +188,7 @@ describe("the four personal ports survive the simplified interface (issue #3295)
   });
 
   it("and continue to stand even against a HOSTILE bond (the guarantee applies to all bonds)", () => {
-    const hostil = combinarInterfaces(
+    const hostil = combineInterfaces(
       { preset: "completa", destinos: ["/app/inbox"] },
       { preset: "completa", destinos: ["/app/inbox"] },
     );
@@ -203,8 +203,8 @@ describe("the four personal ports survive the simplified interface (issue #3295)
     for (const port of PERSONAL) {
       const d = NAV_CATALOG.find((item) => item.href === port)!;
       expect(d, `${port} está nas pessoais e não existe no catálogo`).toBeDefined();
-      expect(essencial(d, "agent"), `${port} deixou de valer para todo vínculo`).toBe(true);
-      expect(essencial(d, "admin"), `${port} deixou de valer para todo vínculo`).toBe(true);
+      expect(isEssential(d, "agent"), `${port} deixou de valer para todo vínculo`).toBe(true);
+      expect(isEssential(d, "admin"), `${port} deixou de valer para todo vínculo`).toBe(true);
     }
 
     expect(visible).not.toContain("/app/settings/tenant");

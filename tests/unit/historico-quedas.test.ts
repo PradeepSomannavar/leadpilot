@@ -13,14 +13,14 @@ vi.mock("@/lib/audit", () => ({ audit: auditSpy }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const noticeSpy = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@/lib/channels/historico/avisos-da-queda", () => ({
-  avisarResumoDaRecuperacao: noticeSpy,
-  fecharAvisosDeClienteRespondido: vi.fn(async () => 0),
+  notifyRecoverySummary: noticeSpy,
+  closeAnsweredCustomerNotices: vi.fn(async () => 0),
 }));
 vi.mock("@/lib/waha/client", () => ({
   getWahaClient: () => (h.waha ? { getVerifiedSession: h.verificar } : null),
 }));
 
-const { abrirRecuperacoesDasQuedas: openRecoveriesFalls, prepararRecuperacoesAguardando: prepareRecoveriesWaiting, quedasDosEventos: fallsOfEvents, DURACAO_MINIMA_MS: DURATION_MINIMAL_MS, MARGEM_ANTES_MS: MARGEM_BEFORE_MS, OLHAR_PARA_TRAS_MS: LOOK_TO_BEHIND_MS } =
+const { openDisconnectionRecoveries: openRecoveriesFalls, preparePendingRecoveries: prepareRecoveriesWaiting, disconnectionsFromEvents: fallsOfEvents, MIN_DURATION_MS: DURATION_MINIMAL_MS, BEFORE_MARGIN_MS: MARGEM_BEFORE_MS, LOOKBACK_MS: LOOK_TO_BEHIND_MS } =
   await import("@/lib/channels/historico/quedas");
 
 const ORG = "11111111-1111-4111-8111-111111111111";

@@ -18,20 +18,20 @@ vi.mock("@/hooks/ai/useGuardrailLayers", () => ({
   useSetGuardrailLayer: () => ({ mutate: write, isPending: false }),
 }));
 
-import { PainelDeSeguranca } from "@/app/app/ai/agents/[id]/_components/PainelDeSeguranca";
-import { CONFERENCIA_DE_ENTRADA, CONFERENCIAS_DE_SAIDA } from "@/lib/ai/guardrails/lista-de-conferencia";
+import { SecurityPanel } from "@/app/app/ai/agents/[id]/_components/PainelDeSeguranca";
+import { INPUT_CHECK, OUTPUT_CHECKS } from "@/lib/ai/guardrails/lista-de-conferencia";
 
 function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <PainelDeSeguranca />
+      <SecurityPanel />
     </QueryClientProvider>,
   );
 }
 
 
-const WITH_CHOICE = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].filter(
+const WITH_CHOICE = [...OUTPUT_CHECKS, INPUT_CHECK].filter(
   (c) => c.camada !== null,
 );
 

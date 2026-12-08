@@ -5,30 +5,30 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { listaAgendamentos, type AgendamentoListado } from "@/lib/agenda/consulta";
-import { MAXIMO_DE_CONVIDADOS_DA_EQUIPE } from "@/lib/agenda/convidados-da-equipe";
-import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN } from "@/lib/agenda/duracao-escolhida";
-import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
-import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { listAppointments, type ListedAppointment } from "@/lib/agenda/consulta";
+import { MAX_TEAM_GUESTS } from "@/lib/agenda/convidados-da-equipe";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/agenda/duracao-escolhida";
+import { calendarOwners } from "@/lib/agenda/donos-da-agenda";
+import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import type { Actor } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 import {
-  alterarAgendamentoHandler,
-  cancelarAgendamentoHandler,
-  marcarAgendamentoHandler,
+  updateAppointmentHandler,
+  cancelAppointmentHandler,
+  bookAppointmentHandler,
 } from "./_handler";
 
 /** What THIS ROUTE returns — the list's contract plus the ORIGIN. */
-type AppointmentInResponse = AgendamentoListado & { origem?: "google_sync" };
+type AppointmentInResponse = ListedAppointment & { origem?: "google_sync" };
 
 const listSchema = z.object({
   collective_only: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
@@ -63,7 +63,7 @@ const appointmentTitleSchema = z.preprocess(
 /** THE TEAM GUESTS (#4006) — ids of members of this organization. */
 const teamGuestsSchema = z
   .array(z.string().uuid())
-  .max(MAXIMO_DE_CONVIDADOS_DA_EQUIPE)
+  .max(MAX_TEAM_GUESTS)
   .optional();
 
 const bookSchema = z.object({
@@ -79,7 +79,7 @@ const bookSchema = z.object({
   guest_email: guestEmailSchema.optional(),
   team_guest_user_ids: teamGuestsSchema,
   /** The duration of THIS appointment, in minutes (issue #3709) — absent, the type's. */
-  duration_minutes: z.number().int().min(DURACAO_MINIMA_MIN).max(DURACAO_MAXIMA_MIN).optional(),
+  duration_minutes: z.number().int().min(MIN_DURATION_MIN).max(MAX_DURATION_MIN).optional(),
   participant_name: z.string().trim().min(1).max(120).optional(),
   participants: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional(),
   /**
@@ -113,7 +113,7 @@ const changeSchema = z
      * The duration the person chose (#4450) — the second door to the
      * #3709 field. Without this line the PATCH DISCARDED the number silently:
      */
-    duration_minutes: z.number().int().min(DURACAO_MINIMA_MIN).max(DURACAO_MAXIMA_MIN).optional(),
+    duration_minutes: z.number().int().min(MIN_DURATION_MIN).max(MAX_DURATION_MIN).optional(),
   })
   .refine(
     (c) =>
@@ -147,7 +147,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // `viewer`: looking at the calendar is this feature's least privilege.
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -170,7 +170,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const result = await listaAgendamentos(supabase, activeOrg.orgId, {
+  const result = await listAppointments(supabase, activeOrg.orgId, {
     ...(parsed.data.collective_only !== undefined ? { somenteColetivas: parsed.data.collective_only } : {}),
     contactId: parsed.data.contact_id ?? null,
     leadId: parsed.data.lead_id ?? null,
@@ -204,7 +204,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (parsed.data.de && parsed.data.ate) {
     // SINGLE read of the screen's occupancy (`lib/agenda/ocupacao-externa`): the
     // server seed asks the SAME question and gets the SAME answer.
-    const { donos: owners, erro: ownersError } = await donosDaAgenda(activeOrg.orgId);
+    const { donos: owners, erro: ownersError } = await calendarOwners(activeOrg.orgId);
     if (ownersError) {
       logger.warn("[agenda.agendamentos] donos da agenda não vieram", {
         erro: ownersError,
@@ -212,7 +212,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       });
     }
 
-    const { blocos: blocks, erro: error } = await lerOcupacaoExterna(
+    const { blocos: blocks, erro: error } = await readExternalBusyTimes(
       supabase,
       {
         organizationId: activeOrg.orgId,
@@ -255,21 +255,21 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return dispatch(req, bookSchema, marcarAgendamentoHandler, 201, true);
+  return dispatch(req, bookSchema, bookAppointmentHandler, 201, true);
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return dispatch(req, changeSchema, alterarAgendamentoHandler, 200);
+  return dispatch(req, changeSchema, updateAppointmentHandler, 200);
 }
 
 export async function DELETE(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return dispatch(req, cancelSchema, cancelarAgendamentoHandler, 200);
+  return dispatch(req, cancelSchema, cancelAppointmentHandler, 200);
 }
 
 /** The three verbs' common path: identity, shape, handler, translation. */
@@ -298,15 +298,15 @@ async function dispatch<T>(
   if (!authz.ok) return authz.response;
   // `idioma` only comes in the session branch (`resolveAuthDual`); the token branch has
   // no person's language preference — it degrades to the default.
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const { supabase, organizationId, actor } = authz;
 
-  const idempotencyKey = acceptsIdempotencyKey ? chaveDaRequisicao(req) : null;
+  const idempotencyKey = acceptsIdempotencyKey ? requestKey(req) : null;
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_failed", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
-  const capExceeded = await tetoDeEscritaDoToken(authz, "agenda", requestId);
+  const capExceeded = await tokenWriteLimit(authz, "agenda", requestId);
   if (capExceeded) return capExceeded;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));

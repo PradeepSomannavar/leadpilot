@@ -1,18 +1,18 @@
 
-import type { MotivoComRede, MotivoDaAusencia } from "./cliente";
-import { TAREFA_DO_CLIMA } from "./tarefas";
+import type { ReasonWithNetwork, AbsenceReason } from "./cliente";
+import { MOOD_TASK } from "./tarefas";
 
-export function codigoDoErroDoJev<M extends MotivoDaAusencia>(reason: M): `jev_${M}` {
+export function jevErrorCode<M extends AbsenceReason>(reason: M): `jev_${M}` {
   return `jev_${reason}`;
 }
 
 
-export const CODIGOS_SEM_REDE: ReadonlySet<string> = new Set([
-  codigoDoErroDoJev("sem_credencial"),
-  codigoDoErroDoJev("disjuntor_aberto"),
+export const NETWORK_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
+  jevErrorCode("sem_credencial"),
+  jevErrorCode("disjuntor_aberto"),
 ]);
 
-export const O_QUE_FAZER_DO_JEV: Readonly<Record<`jev_${MotivoDaAusencia}`, string>> = {
+export const JEV_NEXT_STEPS: Readonly<Record<`jev_${AbsenceReason}`, string>> = {
   jev_credencial_invalida:
     "TypeSafe didn't accept Jev's key. Check in Credentials whether it's still valid, or paste a new one.",
   jev_sem_credito:
@@ -33,15 +33,15 @@ export const O_QUE_FAZER_DO_JEV: Readonly<Record<`jev_${MotivoDaAusencia}`, stri
 };
 
 
-export const JEV_FALHOU_SEM_RESERVA =
+export const JEV_FAILED_WITHOUT_FALLBACK =
   "Jev was on and didn't respond, and there was no other AI to measure in its place.";
-export const JEV_FALHOU_AO_LADO =
+export const JEV_FAILED_IN_PARALLEL =
   "Jev didn't respond, and nothing depended solely on it: what counted was what your regular AI decided or, without it, the previous rule.";
 
-export const JEV_FALHOU_E_A_IA_COBRIU = "Jev decides this task and didn't respond: your regular AI decided in its place.";
+export const JEV_FAILED_AI_TOOK_OVER = "Jev decides this task and didn't respond: your regular AI decided in its place.";
 
 
-export const AO_EXCLUIR_A_CHAVE_DO_JEV = {
+export const ON_DELETING_JEV_KEY = {
   outraChave: "Jev uses this key. Without it, it switches to its other key that already passed the test.",
   usada: "Jev uses this key. Without it, Jev turns off and the tasks in “Used in” stop.",
   nenhumaTarefa: "Jev is on, but none of its tasks use this key right now. Without it, Jev turns off.",
@@ -50,20 +50,20 @@ export const AO_EXCLUIR_A_CHAVE_DO_JEV = {
 } as const;
 
 
-export function avisoAoExcluirAChaveDoJev(c: {
+export function jevKeyDeletionNotice(c: {
   temOutraChave: boolean;
   tarefas: readonly string[];
   temIaPrincipal: boolean;
 }): string[] {
-  const t = AO_EXCLUIR_A_CHAVE_DO_JEV;
+  const t = ON_DELETING_JEV_KEY;
   if (c.temOutraChave) return [t.outraChave];
   if (c.tarefas.length === 0) return [t.nenhumaTarefa];
-  if (!c.tarefas.includes(TAREFA_DO_CLIMA.rotulo)) return [t.usada];
+  if (!c.tarefas.includes(MOOD_TASK.rotulo)) return [t.usada];
   return [t.usada, c.temIaPrincipal ? t.climaComIa : t.climaSemIa];
 }
 
 
-export const AVISO_DO_JEV = {
+export const JEV_NOTICE = {
   titulo: "Jev stopped working",
   comReserva: "In the meantime, your regular AI measures the mood in its place.",
   semReserva:
@@ -75,21 +75,21 @@ export const AVISO_DO_JEV = {
 } as const;
 
 
-export const TITULOS_ANTIGOS_DO_AVISO_DO_JEV: readonly string[] = ["Jev stopped measuring the mood of conversations"];
+export const LEGACY_JEV_NOTICE_TITLES: readonly string[] = ["Jev stopped measuring the mood of conversations"];
 
-export function avisoDoJevNaCentral(
-  reason: MotivoComRede,
+export function jevInboxNotice(
+  reason: ReasonWithNetwork,
   hasFallback: boolean,
   translateText: (text: string) => string,
   sustainedDrop = false,
 ): { title: string; body: string } {
   return {
-    title: translateText(AVISO_DO_JEV.titulo),
+    title: translateText(JEV_NOTICE.titulo),
     body: [
-      O_QUE_FAZER_DO_JEV[codigoDoErroDoJev(reason)],
-      hasFallback ? AVISO_DO_JEV.comReserva : AVISO_DO_JEV.semReserva,
-      ...(sustainedDrop ? [AVISO_DO_JEV.quedaSustentada] : []),
-      AVISO_DO_JEV.rearme,
+      JEV_NEXT_STEPS[jevErrorCode(reason)],
+      hasFallback ? JEV_NOTICE.comReserva : JEV_NOTICE.semReserva,
+      ...(sustainedDrop ? [JEV_NOTICE.quedaSustentada] : []),
+      JEV_NOTICE.rearme,
     ]
       .map(translateText)
       .join(" "),

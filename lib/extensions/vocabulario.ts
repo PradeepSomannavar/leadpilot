@@ -19,15 +19,15 @@ export const EXTENSION_OPERATION_STATUSES = [
 ] as const;
 export type ExtensionOperationStatus = (typeof EXTENSION_OPERATION_STATUSES)[number];
 
-export function ehTipoDeOperacao(valor: unknown): valor is ExtensionOperationKind {
+export function isOperationType(valor: unknown): valor is ExtensionOperationKind {
   return (EXTENSION_OPERATION_KINDS as readonly unknown[]).includes(valor);
 }
 
-export function ehEstadoDeOperacao(valor: unknown): valor is ExtensionOperationStatus {
+export function isOperationStatus(valor: unknown): valor is ExtensionOperationStatus {
   return (EXTENSION_OPERATION_STATUSES as readonly unknown[]).includes(valor);
 }
 
 
-export function ehOperacaoDaPlataforma(kind: ExtensionOperationKind): boolean {
+export function isPlatformOperation(kind: ExtensionOperationKind): boolean {
   return kind !== "configure";
 }

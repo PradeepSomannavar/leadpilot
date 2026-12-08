@@ -4,7 +4,7 @@ import pg from "pg";
 import { patchContactHandler } from "@/app/api/v1/contacts/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -16,7 +16,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 3,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "c05e7a00-0000-4000-8000-000000000001";
 const USER = "c05e7a00-0000-4000-8000-0000000000u1".replace("u", "a");

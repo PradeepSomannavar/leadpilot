@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizar } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
-import { valorDaFonte } from "@/lib/channels/meta/variaveis-do-fluxo";
-import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
+import { sourceValue } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { resolveVariables } from "@/lib/variaveis/resolvedor";
 
 const CONTACT = {
   id: "c1",
@@ -38,8 +38,8 @@ function inFourScreens(phrase: string): Record<string, string> {
   return {
     inbox: interpolateTemplate(phrase, { name: "Ana Souza", displayName: null }, NOW),
     automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW),
-    followup: renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }, NOW),
-    campanha: renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
+    followup: renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }, NOW),
+    campanha: render(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
   };
 }
 
@@ -65,8 +65,8 @@ describe("the same sentence, the same contact, the four screens", () => {
     const exits = {
       inbox: interpolateTemplate(phrase, { name: "Ana Souza" }),
       automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }),
-      followup: renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }),
-      campanha: renderizar(phrase, { nome: "Ana Souza" }).texto,
+      followup: renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }),
+      campanha: render(phrase, { nome: "Ana Souza" }).texto,
     };
     expect(new Set(Object.values(exits)).size).toBe(1);
     expect(exits.campanha).toBe("{{saudacao}}, Ana!");
@@ -77,8 +77,8 @@ describe("the same sentence, the same contact, the four screens", () => {
     expect({
       inbox: interpolateTemplate(withoutName, { name: null }),
       automacao: renderTemplate(withoutName, { contact: { name: null } }),
-      followup: renderizarTextoDeFollowup(withoutName, { contact: { name: null } }),
-      campanha: renderizar(withoutName, { nome: null }).texto,
+      followup: renderFollowupText(withoutName, { contact: { name: null } }),
+      campanha: render(withoutName, { nome: null }).texto,
     }).toEqual({
       inbox: "Oi aluno!",
       automacao: "Oi aluno!",
@@ -95,23 +95,23 @@ describe("the same sentence, the same contact, the four screens", () => {
 
 describe("the unique resolver: what each source does with what has no value", () => {
   it("`quandoVazio: vazio` returns empty string (automation)", () => {
-    const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "automacao", quandoVazio: "vazio" });
+    const r = resolveVariables("Olá, {{nome}}!", {}, { fonte: "automacao", quandoVazio: "vazio" });
     expect(r).toEqual({ texto: "Olá, !", vazias: ["nome"], desconhecidas: [], pular: false });
   });
 
   it("`quandoVazio: literal` holds the token (Inbox)", () => {
-    const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "inbox", quandoVazio: "literal" });
+    const r = resolveVariables("Olá, {{nome}}!", {}, { fonte: "inbox", quandoVazio: "literal" });
     expect(r.texto).toBe("Olá, {{nome}}!");
     expect(r.vazias).toEqual(["nome"]);
   });
 
   it("`quandoVazio: remover` removes the marking and the neighboring space (follow-up)", () => {
-    const r = resolverVariaveis("Oi {{primeiro_nome}}!", {}, { fonte: "automacao", quandoVazio: "remover" });
+    const r = resolveVariables("Oi {{primeiro_nome}}!", {}, { fonte: "automacao", quandoVazio: "remover" });
     expect(r.texto).toBe("Oi!");
   });
 
   it("`quandoVazio: pular` keeps the token and tags the person (campaign)", () => {
-    const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "campanha", quandoVazio: "pular" });
+    const r = resolveVariables("Olá, {{nome}}!", {}, { fonte: "campanha", quandoVazio: "pular" });
     expect(r).toEqual({ texto: "Olá, {{nome}}!", vazias: ["nome"], desconhecidas: [], pular: true });
   });
 });
@@ -121,8 +121,8 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const phrase = "Oi, {{variavel_que_nao_existe}}!";
     const inbox = interpolateTemplate(phrase, { name: "Ana Souza" }, NOW);
     const automation = renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW);
-    const followUp = renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }, NOW);
-    const campaign = renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE });
+    const followUp = renderFollowupText(phrase, { contact: CONTACT, lead: DEAL }, NOW);
+    const campaign = render(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE });
 
 
     expect(inbox).toBe("Oi, {{variavel_que_nao_existe}}!");
@@ -140,8 +140,8 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const phrase = "Na {{lead.empresa}}.";
     const exits = [
       renderTemplate(phrase, withoutCompany),
-      renderizarTextoDeFollowup(phrase, withoutCompany),
-      renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
+      renderFollowupText(phrase, withoutCompany),
+      render(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
       interpolateTemplate(phrase, { name: "Ana Souza" }),
     ];
     for (const output of exits) {
@@ -153,14 +153,14 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
   });
 
   it("(c) ALREADY RECORDED automation with the positional map continues to solve the same", () => {
-    expect(valorDaFonte({ kind: "contact_name" }, DATA_DO_FLOW)).toBe("Ana Souza");
-    expect(valorDaFonte({ kind: "contact_first_name" }, DATA_DO_FLOW)).toBe("Ana");
-    expect(valorDaFonte({ kind: "lead_custom", key: "servico" }, DATA_DO_FLOW)).toBe(
+    expect(sourceValue({ kind: "contact_name" }, DATA_DO_FLOW)).toBe("Ana Souza");
+    expect(sourceValue({ kind: "contact_first_name" }, DATA_DO_FLOW)).toBe("Ana");
+    expect(sourceValue({ kind: "lead_custom", key: "servico" }, DATA_DO_FLOW)).toBe(
       "Site institucional",
     );
 
 
-    expect(valorDaFonte({ kind: "variavel", chave: "saudacao" }, DATA_DO_FLOW)).toBeNull();
+    expect(sourceValue({ kind: "variavel", chave: "saudacao" }, DATA_DO_FLOW)).toBeNull();
   });
 
   it("(d) value with `{{` in the middle DOES NOT go into a loop: it solves once and stops", () => {
@@ -168,10 +168,10 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
     const nameWithKeys = "Ana {{primeiro_nome}} Souza";
     const contact = { contact: { name: nameWithKeys }, lead: {} };
     expect(renderTemplate("Oi, {{nome}}!", contact)).toBe("Oi, Ana {{primeiro_nome}} Souza!");
-    expect(renderizarTextoDeFollowup("Oi, {{nome}}!", contact)).toBe(
+    expect(renderFollowupText("Oi, {{nome}}!", contact)).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
-    expect(renderizar("Oi, {{nome}}!", { nome: nameWithKeys }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
+    expect(render("Oi, {{nome}}!", { nome: nameWithKeys }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
     expect(interpolateTemplate("Oi, {{nome}}!", { name: nameWithKeys })).toBe(
@@ -187,7 +187,7 @@ describe("the opposing sides: what happens when it doesn't work out", () => {
 
     expect(renderTemplate("{{nome}}", org)).toBe("Ana Souza");
     expect(interpolateTemplate("{{nome}}", { name: "Carla Dias" })).toBe("Carla Dias");
-    expect(renderizar("{{nome}}", { nome: "Davi" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
+    expect(render("{{nome}}", { nome: "Davi" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
       "Davi",
     );
   });

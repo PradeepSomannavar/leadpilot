@@ -1,12 +1,12 @@
 
 import type pg from 'pg';
 
-import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
-import { contextoDoClassificador, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { classifierContext, type ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
 import type { Logger } from '../obs/logger';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { CABECALHO_DOS_FATOS_NO_PROMPT, formatarFatosDoCrm, type FatosDoCrm } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { PROMPT_FACTS_HEADER, formatCrmFacts, type CrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
 import type { LoadedRouter, RouterMember } from './router-config';
 
 export interface IntentVerdict {
@@ -28,7 +28,7 @@ export function buildClassifierPrompt(
   signal: string,
   recentMessages: ClassifierContextMessage[] = [],
 
-  factsOfCrm?: FatosDoCrm | null,
+  factsOfCrm?: CrmFacts | null,
 ): string {
   const list = members
     .map((m) => {
@@ -41,18 +41,18 @@ export function buildClassifierPrompt(
       ? [
           '',
           'Recent conversation context (oldest first — only to disambiguate, it\'s NOT what to classify):',
-          ...contextoDoClassificador(recentMessages, 16).map((m) => `${m.direction === 'inbound' ? 'Lead' : 'Agent'}: ${m.body}`),
+          ...classifierContext(recentMessages, 16).map((m) => `${m.direction === 'inbound' ? 'Lead' : 'Agent'}: ${m.body}`),
         ]
       : [];
 
 
-  const textOfFacts = formatarFatosDoCrm(factsOfCrm);
+  const textOfFacts = formatCrmFacts(factsOfCrm);
   const facts =
     textOfFacts === ''
       ? []
       : [
           '',
-          CABECALHO_DOS_FATOS_NO_PROMPT,
+          PROMPT_FACTS_HEADER,
           textOfFacts,
         ];
   return [
@@ -74,7 +74,7 @@ export function buildClassifierPrompt(
 export function parseIntentVerdict(text: string, members: RouterMember[]): IntentVerdict {
   const nullVerdict: IntentVerdict = { intentName: null, confidence: 0, falhou: true };
 
-  const parsed = extrairObjetoJsonDoTexto(text);
+  const parsed = extractJsonObjectFromText(text);
   if (parsed === null || typeof parsed !== 'object') {
     return nullVerdict;
   }
@@ -110,7 +110,7 @@ export async function classifyIntent(
 
     recentMessages?: ClassifierContextMessage[];
 
-    fatosDoCrm?: FatosDoCrm | null;
+    fatosDoCrm?: CrmFacts | null;
   },
   deps: ClassifyIntentDeps,
 ): Promise<IntentVerdict | null> {

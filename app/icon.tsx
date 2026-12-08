@@ -1,9 +1,9 @@
 import { ImageResponse } from "next/og";
 
-import { marcaEhADoProduto } from "@/lib/branding";
-import { CORES_DA_MARCA, SIMBOLO } from "@/lib/branding/desenho";
-import { letraDoIcone } from "@/lib/branding/icone";
-import { marcaDaSaida, NEUTROS_DE_SAIDA } from "@/lib/branding/saida";
+import { isProductBranding } from "@/lib/branding";
+import { BRAND_COLORS, SYMBOL } from "@/lib/branding/desenho";
+import { iconLetter } from "@/lib/branding/icone";
+import { outputBranding, OUTPUT_NEUTRALS } from "@/lib/branding/saida";
 
 /** O ícone da aba, DESENHADO em runtime com a marca da instalação. */
 
@@ -14,9 +14,9 @@ export const size = { width: 64, height: 64 };
 export const contentType = "image/png";
 
 export default async function Icon() {
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
 
-  if (marcaEhADoProduto({ name: marca.nome, logoUrl: marca.logoUrl })) {
+  if (isProductBranding({ name: marca.nome, logoUrl: marca.logoUrl })) {
     // 78% da aresta: o D ocupa ~75% do próprio viewBox, então sobra o mesmo
     // respiro que a letra tem no ramo de baixo.
     const lado = Math.round(size.width * 0.78);
@@ -29,13 +29,13 @@ export default async function Icon() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: NEUTROS_DE_SAIDA.fundo,
+            background: OUTPUT_NEUTRALS.fundo,
           }}
         >
-          <svg viewBox={SIMBOLO.viewBox} width={lado} height={lado}>
-            <g fill={CORES_DA_MARCA.claro.simbolo} transform={SIMBOLO.transform}>
-              <path d={SIMBOLO.d} />
-              <rect {...SIMBOLO.modulo} />
+          <svg viewBox={SYMBOL.viewBox} width={lado} height={lado}>
+            <g fill={BRAND_COLORS.claro.simbolo} transform={SYMBOL.transform}>
+              <path d={SYMBOL.d} />
+              <rect {...SYMBOL.modulo} />
             </g>
           </svg>
         </div>
@@ -44,7 +44,7 @@ export default async function Icon() {
     );
   }
 
-  const letra = letraDoIcone(marca.nome);
+  const letra = iconLetter(marca.nome);
 
   return new ImageResponse(
     (

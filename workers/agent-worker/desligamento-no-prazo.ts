@@ -8,9 +8,9 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 
 
-export type FimDoDesligamento = "encerrado" | "prazo-estourado";
+export type ShutdownOutcome = "encerrado" | "prazo-estourado";
 
-export interface DepsDoDesligamento {
+export interface ShutdownDeps {
 
   prazoMs: number;
 
@@ -32,7 +32,7 @@ export interface DepsDoDesligamento {
   agora?: () => number;
 }
 
-export async function desligarNoPrazo(deps: DepsDoDesligamento): Promise<FimDoDesligamento> {
+export async function shutdownWithinDeadline(deps: ShutdownDeps): Promise<ShutdownOutcome> {
   const now = deps.agora ?? ((): number => Date.now());
   const start = now();
 

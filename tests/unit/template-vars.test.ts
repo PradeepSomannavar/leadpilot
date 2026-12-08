@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { faltouNomeDeContato, interpolateTemplate, MOTIVO_CURINGA_LITERAL, motivoDoCuringaLiteral } from "@/lib/inbox/template-vars";
+import { isContactNameMissing, interpolateTemplate, LITERAL_PLACEHOLDER_REASON, literalPlaceholderReason } from "@/lib/inbox/template-vars";
 
 describe("interpolateTemplate", () => {
   it("replaces name and first_name", () => {
@@ -64,7 +64,7 @@ describe("technical identifier does not become a name (ContactName rule)", () =>
   it("technical display_name → keeps the literal and warns", () => {
     const contact = { name: null, displayName: "Contato 543134@lid" };
     expect(interpolateTemplate("Oi {{primeiro_nome}}!", contact)).toBe("Oi {{primeiro_nome}}!");
-    expect(faltouNomeDeContato("Oi {{primeiro_nome}}!", contact)).toBe(true);
+    expect(isContactNameMissing("Oi {{primeiro_nome}}!", contact)).toBe(true);
   });
   it("technical name falls into people's display_name", () => {
     expect(
@@ -75,50 +75,50 @@ describe("technical identifier does not become a name (ContactName rule)", () =>
 
 describe("faltouNomeDeContato", () => {
   it("true: has a name variable and the contact has no name", () => {
-    expect(faltouNomeDeContato("Hi {{nome}}, how are you?", { name: null })).toBe(true);
-    expect(faltouNomeDeContato("Oi {{primeiro_nome}}!", { name: "", displayName: null })).toBe(true);
+    expect(isContactNameMissing("Hi {{nome}}, how are you?", { name: null })).toBe(true);
+    expect(isContactNameMissing("Oi {{primeiro_nome}}!", { name: "", displayName: null })).toBe(true);
   });
   it("false: displayName covers the variable", () => {
     expect(
-      faltouNomeDeContato("Oi {{nome}}", { name: null, displayName: "Rafael Melgaço" }),
+      isContactNameMissing("Oi {{nome}}", { name: null, displayName: "Rafael Melgaço" }),
     ).toBe(false);
   });
   it("false: filled name covers the variable", () => {
-    expect(faltouNomeDeContato("Oi {{nome}}", { name: "Rafael" })).toBe(false);
+    expect(isContactNameMissing("Oi {{nome}}", { name: "Rafael" })).toBe(false);
   });
   it("false: unknown variable is not a name problem", () => {
-    expect(faltouNomeDeContato("Cupom {{codigo}}", { name: null })).toBe(false);
+    expect(isContactNameMissing("Cupom {{codigo}}", { name: null })).toBe(false);
   });
   it("tolerates spaces and case in the key", () => {
-    expect(faltouNomeDeContato("Oi {{ Primeiro_Nome }}!", { name: null })).toBe(true);
+    expect(isContactNameMissing("Oi {{ Primeiro_Nome }}!", { name: null })).toBe(true);
   });
 });
 
 describe("motivoDoCuringaLiteral (#2744)", () => {
   it("surviving literal name wildcard → the fixed reason (slash the answer)", () => {
-    expect(motivoDoCuringaLiteral("Hi {{nome}}, how are you?", { name: null })).toBe(
-      MOTIVO_CURINGA_LITERAL,
+    expect(literalPlaceholderReason("Hi {{nome}}, how are you?", { name: null })).toBe(
+      LITERAL_PLACEHOLDER_REASON,
     );
     expect(
-      motivoDoCuringaLiteral("Oi {{primeiro_nome}}!", { name: "", displayName: null }),
-    ).toBe(MOTIVO_CURINGA_LITERAL);
+      literalPlaceholderReason("Oi {{primeiro_nome}}!", { name: "", displayName: null }),
+    ).toBe(LITERAL_PLACEHOLDER_REASON);
   });
   it("contact WITH name → null: nothing barred, the wildcard resolves", () => {
-    expect(motivoDoCuringaLiteral("Oi {{nome}}", { name: "Rafael" })).toBeNull();
+    expect(literalPlaceholderReason("Oi {{nome}}", { name: "Rafael" })).toBeNull();
     expect(
-      motivoDoCuringaLiteral("Oi {{nome}}", { name: null, displayName: "Rafael Melgaço" }),
+      literalPlaceholderReason("Oi {{nome}}", { name: null, displayName: "Rafael Melgaço" }),
     ).toBeNull();
   });
   it("technical name (Contact …@lid) does not cover the variable → reason (slash)", () => {
     expect(
-      motivoDoCuringaLiteral("Oi {{primeiro_nome}}!", {
+      literalPlaceholderReason("Oi {{primeiro_nome}}!", {
         name: null,
         displayName: "Contato 543134@lid",
       }),
-    ).toBe(MOTIVO_CURINGA_LITERAL);
+    ).toBe(LITERAL_PLACEHOLDER_REASON);
   });
   it("unknown key → null: raw `{{codigo}}` is not name problem", () => {
-    expect(motivoDoCuringaLiteral("Cupom {{codigo}}", { name: null })).toBeNull();
+    expect(literalPlaceholderReason("Cupom {{codigo}}", { name: null })).toBeNull();
   });
 });
 
@@ -131,8 +131,8 @@ describe("interpolateTemplate: reservation text", () => {
     expect(interpolateTemplate('Oi {{primeiro_nome|"aluno"}}', { name: "Ana Paula" })).toBe("Oi Ana");
   });
   it("reserve covers miss: literal wildcard warning does not fire", () => {
-    expect(faltouNomeDeContato('Oi {{primeiro_nome|"aluno"}}', { name: null })).toBe(false);
-    expect(faltouNomeDeContato("Oi {{primeiro_nome}}", { name: null })).toBe(true);
+    expect(isContactNameMissing('Oi {{primeiro_nome|"aluno"}}', { name: null })).toBe(false);
+    expect(isContactNameMissing("Oi {{primeiro_nome}}", { name: null })).toBe(true);
   });
   it("unknown variable with reservation becomes literal", () => {
     expect(interpolateTemplate('Cupom {{codigo|"x"}}', { name: "X" })).toBe('Cupom {{codigo|"x"}}');

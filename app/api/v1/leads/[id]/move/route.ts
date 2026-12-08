@@ -9,23 +9,23 @@ import { requireRole } from "@/lib/auth/require-role";
 import { moveLeadSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
-  decideMotivoDaPerda,
-  recusaDeMotivoDaPerdaPeloBanco,
+  decideLossReason,
+  databaseLossReasonRejection,
 } from "@/lib/leads/motivo-da-perda";
-import { RECUSA_DE_TROCA_DE_FUNIL } from "@/lib/leads/clonar-para-funil";
-import { posicaoDeEntradaNaEtapa } from "@/lib/kanban/entrada-na-etapa";
+import { PIPELINE_CHANGE_REJECTION } from "@/lib/leads/clonar-para-funil";
+import { stageEntryPosition } from "@/lib/kanban/entrada-na-etapa";
 import { modoDeReabertura, recusaReabertura } from "@/lib/leads/reabertura";
-import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  recusaDeMotivoDoGanho,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  winReasonRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function POST(
   // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
 
   let input;
@@ -90,7 +90,7 @@ export async function POST(
   if (stage.pipeline_id !== lead.pipeline_id) {
     return fail(
       "pipeline_immutable_use_clone",
-      t(RECUSA_DE_TROCA_DE_FUNIL),
+      t(PIPELINE_CHANGE_REJECTION),
       422,
       { requestId, details: { use: "/api/v1/leads/{id}/clone" } },
     );
@@ -98,7 +98,7 @@ export async function POST(
 
   // Drag-and-drop is ONE of four paths; the other three (bulk, AI, automation and
   // MCP) go through `moveLeadHandler`, which asks the SAME question with the same …
-  const settings = await settingsDoFunil(supabase, lead.pipeline_id);
+  const settings = await pipelineSettings(supabase, lead.pipeline_id);
   const recusa = recusaReabertura({
     modo: modoDeReabertura(settings),
     statusAtual: (lead as { status?: string }).status,
@@ -121,10 +121,10 @@ export async function POST(
   // The same question as the other five paths, answered by the SAME function:
   const fieldVerdict = sameStage
     ? { faltando: [] }
-    : validaCamposExigidos({
+    : validateRequiredFields({
         lead: lead as Record<string, unknown>,
         settingsDoFunil: settings,
-        camposComAnexo: await camposComAnexo(supabase, settings, lead.organization_id, lead.id),
+        camposComAnexo: await fieldsWithAttachment(supabase, settings, lead.organization_id, lead.id),
         destino: {
           stageId: stage.id,
           desfecho: stage.is_won ? "won" : stage.is_lost ? "lost" : null,
@@ -133,7 +133,7 @@ export async function POST(
         customFieldsPropostos: input.custom_fields ?? null,
       });
   if (fieldVerdict.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, user.idioma);
+    const recusa = requiredFieldsRejection(fieldVerdict.faltando, user.idioma);
     return fail(recusa.codigo, recusa.mensagem, 422, {
       requestId,
       details: { faltando: fieldVerdict.faltando },
@@ -143,7 +143,7 @@ export async function POST(
   // THE WIN REASON (#1536): pipeline vocabulary when a list exists, and
   // opt-in requirement (`settings.won_reason_required`) when the pipeline asks for it.
   if (stage.is_won) {
-    const recusaVocabulario = recusaDeMotivoDoGanho({
+    const recusaVocabulario = winReasonRejection({
       motivo: input.won_reason,
       settingsDoFunil: settings,
       idioma: user.idioma,
@@ -157,7 +157,7 @@ export async function POST(
 
   // Is the destination stage a loss stage? Then this write closes the deal, and the database
   // requires a reason.
-  const verdict = decideMotivoDaPerda({
+  const verdict = decideLossReason({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
     motivoAtual: (lead as { lost_reason?: string | null }).lost_reason ?? null,
@@ -184,7 +184,7 @@ export async function POST(
       ? edgeValue == null
         ? 1000
         : edgeValue + 1000
-      : posicaoDeEntradaNaEtapa(edgeValue);
+      : stageEntryPosition(edgeValue);
   }
   const { data: updated, error: updErr } = await supabase
     .from("crm_leads")
@@ -218,7 +218,7 @@ export async function POST(
   if (updErr) {
     // Safety net (issue #917): if the database refuses for a loss-reason issue even
     // after our decision, the screen gets a business refusal.
-    const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, user.idioma);
+    const recusa = databaseLossReasonRejection(updErr, user.idioma);
     if (recusa) return fail(recusa.codigo, recusa.mensagem, 422, { requestId });
     return fail("internal_error", updErr.message, 500, { requestId });
   }
@@ -267,7 +267,7 @@ export async function POST(
   if (!activity.ok) {
     // Same policy as the handler: an already-completed mutation doesn't block, but a lost trail
     // is counted instead of disappearing into a process log.
-    await registraFalhaDeAtividade(supabase, {
+    await recordActivityFailure(supabase, {
       organizationId: lead.organization_id,
       leadId,
       tipo: "stage_changed",
@@ -320,5 +320,5 @@ export async function POST(
     },
   });
 
-  return ok(ocultarProvaMetaNaResposta(finalLead as Record<string, unknown>), { requestId });
+  return ok(hideMetaProofInResponse(finalLead as Record<string, unknown>), { requestId });
 }

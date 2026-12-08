@@ -10,9 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { PROVEDORES, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { ehVarianteEmLote } from "@/lib/ai/catalogo/variante-em-lote";
-import { formatarDolaresPorMilhao } from "@/lib/ai/catalogo/preco-do-modelo";
+import { CONVERSATION_PROVIDERS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { isBatchVariant } from "@/lib/ai/catalogo/variante-em-lote";
+import { formatDollarsPerMillion } from "@/lib/ai/catalogo/preco-do-modelo";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
@@ -21,7 +21,7 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
  * Derived from `lib/ai/pontos/provedores.ts` — the same single list used by the
  * Credentials screen and the route.
  */
-export type Provider = (typeof PROVEDORES)[number]["id"];
+export type Provider = (typeof CONVERSATION_PROVIDERS)[number]["id"];
 
 export interface ModelOption {
   provider: Provider;
@@ -61,7 +61,7 @@ function failureNotice(
   t: (text: string) => string,
 ): string | null {
   if (!error) return null;
-  if (provider === PROVEDOR_POR_ASSINATURA && error instanceof ApiError) {
+  if (provider === SUBSCRIPTION_PROVIDER && error instanceof ApiError) {
     if (error.status === 409) {
       return t("Connect the ChatGPT subscription in AI › Credentials to list the models.");
     }
@@ -100,7 +100,7 @@ function ModelPrice({ modelo: model }: { modelo: ModelOption }) {
 
   const label = (cents: number | null | undefined): string => {
     if (cents === 0) return t("Free");
-    return formatarDolaresPorMilhao(cents, idioma) ?? t("Price not provided");
+    return formatDollarsPerMillion(cents, idioma) ?? t("Price not provided");
   };
   const entrada = label(model.input_price_per_million_cents);
   const saida = label(model.output_price_per_million_cents);
@@ -172,7 +172,7 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
           {notice}
         </p>
       ) : null}
-      {ehVarianteEmLote(value) ? (
+      {isBatchVariant(value) ? (
         <p role="alert" className="text-sm text-destructive">
           {t("This model is the batch variant and doesn't reply in chat. Choose another one from the list.")}
         </p>

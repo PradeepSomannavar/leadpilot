@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { PAIS_PADRAO, perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
 import {
   Dialog,
   DialogContent,
@@ -24,25 +24,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import {
-  CAMPOS_DO_ENDERECO,
-  type EnderecoDoContato,
+  ADDRESS_FIELDS,
+  type ContactAddress,
 } from "@/lib/contacts/endereco-por-cep";
-import { camposQueMudaram, mensagemDaRecusa, recusasDePadrao } from "@/lib/leads/padrao-do-campo";
+import { fieldsThatChanged, rejectionMessage, patternRejections } from "@/lib/leads/padrao-do-campo";
 import {
-  contactPatchSchemaDoPais,
-  CONTACT_TIPOS,
+  contactPatchSchemaForCountry,
+  CONTACT_TYPES,
   type ContactPatch,
   type ContactType,
 } from "@/lib/schemas/contacts";
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
-import { CamposDeEndereco } from "@/components/contacts/CamposDeEndereco";
+import { AddressFields } from "@/components/contacts/CamposDeEndereco";
 
-import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
-import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
+import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
 import type { Contact } from "@/lib/types/contacts";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
@@ -87,9 +87,9 @@ export function EditContactDialog({
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const profile = perfilDoPais(org?.country);
+  const profile = countryProfile(org?.country);
   const update = useUpdateContact(contact.id);
-  const { definirCor: setColor } = useDefinirCorDaEtiqueta();
+  const { definirCor: setColor } = useSetTagColor();
   const canSetColor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -116,8 +116,8 @@ export function EditContactDialog({
   const tags = useWatch({ control: form.control, name: "tags" }) ?? [];
   const typeOfContact = useWatch({ control: form.control, name: "contact_type" }) ?? "cliente";
   const [zipCode, street, number, complement, district, city, state] =
-    useWatch({ control: form.control, name: CAMPOS_DO_ENDERECO }) ?? [];
-  const address: EnderecoDoContato = {
+    useWatch({ control: form.control, name: ADDRESS_FIELDS }) ?? [];
+  const address: ContactAddress = {
     zip_code: zipCode ?? "",
     street: street ?? "",
     number: number ?? "",
@@ -167,16 +167,16 @@ export function EditContactDialog({
   async function onSubmit(values: FormShape) {
     setServerError(null);
 
-    const rejections = recusasDePadrao(
+    const rejections = patternRejections(
       customFieldDefs,
-      camposQueMudaram(values.custom_fields, contact.custom_fields),
+      fieldsThatChanged(values.custom_fields, contact.custom_fields),
     );
     if (rejections.length > 0) {
-      setServerError(mensagemDaRecusa(rejections[0]!, t));
+      setServerError(rejectionMessage(rejections[0]!, t));
       return;
     }
 
-    const tags = normalizarTags([
+    const tags = normalizeTags([
       ...(values.tags ?? []),
       ...(tagPending ? [tagPending] : []),
     ]);
@@ -186,7 +186,7 @@ export function EditContactDialog({
     if (values.email?.trim()) payload.email = values.email.trim();
     if (values.phone_number?.trim()) payload.phone_number = values.phone_number.trim();
     if (values.birthdate?.trim()) payload.birthdate = values.birthdate.trim();
-    for (const field of CAMPOS_DO_ENDERECO) {
+    for (const field of ADDRESS_FIELDS) {
       const valueLocal = values[field]?.trim();
       if (valueLocal) payload[field] = valueLocal;
       else if (contact[field]) payload[field] = null;
@@ -195,7 +195,7 @@ export function EditContactDialog({
     payload.tags = tags;
     payload.custom_fields = values.custom_fields ?? {};
 
-    const parsed = contactPatchSchemaDoPais(profile).safeParse(payload);
+    const parsed = contactPatchSchemaForCountry(profile).safeParse(payload);
     if (!parsed.success) {
       setServerError(parsed.error.issues[0]?.message ?? t("Invalid data"));
       return;
@@ -227,7 +227,7 @@ export function EditContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-phone">
-              {profile.codigo === PAIS_PADRAO
+              {profile.codigo === DEFAULT_COUNTRY
                 ? t("Phone (area code + number)")
                 : t("Phone (E.164)")}
             </Label>
@@ -237,11 +237,11 @@ export function EditContactDialog({
             <Label htmlFor="ec-birthdate">{t("Date of birth")}</Label>
             <Input id="ec-birthdate" type="date" {...form.register("birthdate")} />
           </div>
-          <CamposDeEndereco
+          <AddressFields
             idPrefix="ec"
             valores={address}
             onCampo={(fieldLocal, valueLocal2) => form.setValue(fieldLocal, valueLocal2, { shouldDirty: true })}
-            consultarCep={profile.codigo === PAIS_PADRAO}
+            consultarCep={profile.codigo === DEFAULT_COUNTRY}
             disabled={update.isPending}
           />
           <div className="space-y-2">
@@ -257,7 +257,7 @@ export function EditContactDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CONTACT_TIPOS.map((typeLocal) => (
+                {CONTACT_TYPES.map((typeLocal) => (
                   <SelectItem key={typeLocal} value={typeLocal}>
                     {t(LABEL_OF_TYPE[typeLocal])}
                   </SelectItem>
@@ -270,7 +270,7 @@ export function EditContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-tags">{t("Tags")}</Label>
-            <EtiquetasDoContato
+            <ContactTags
               inputId="ec-tags"
               value={tags}
               onPendente={setTagPending}

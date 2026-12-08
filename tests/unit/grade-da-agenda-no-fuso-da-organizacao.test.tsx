@@ -2,12 +2,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  ALTURA_DA_HORA_PX,
-  GradeDaAgenda,
-  JANELA_DA_GRADE,
+  HOUR_HEIGHT_PX,
+  CalendarGrid,
+  GRID_WINDOW,
 } from "@/components/agenda/GradeDaAgenda";
-import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
-import { partesNoFuso } from "@/lib/agenda/fuso";
+import type { Appointment, Person } from "@/components/agenda/tipos";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
 
 afterEach(cleanup);
 
@@ -23,17 +23,17 @@ const CANDIDATES = [
   "UTC",
 ];
 const IN_GRID = (f: string) => {
-  const h = partesNoFuso(NOW, f).hora;
-  return h >= JANELA_DA_GRADE.primeira && h <= JANELA_DA_GRADE.ultima;
+  const h = partsInTimeZone(NOW, f).hora;
+  return h >= GRID_WINDOW.primeira && h <= GRID_WINDOW.ultima;
 };
 const TIMEZONE =
   CANDIDATES.find(
-    (f) => IN_GRID(f) && partesNoFuso(NOW, f).hora !== NOW.getHours(),
+    (f) => IN_GRID(f) && partsInTimeZone(NOW, f).hora !== NOW.getHours(),
   ) ?? "UTC";
 
-const PEOPLE: Pessoa[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
+const PEOPLE: Person[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
 
-const COMMITMENT: Agendamento = {
+const COMMITMENT: Appointment = {
   id: "a1",
   titulo: "Consultation",
   responsavelId: "p1",
@@ -46,9 +46,9 @@ const COMMITMENT: Agendamento = {
 
 
 function topExpected(instant: Date, timezone: string): string {
-  const p = partesNoFuso(instant, timezone);
-  const minutes = (p.hora - JANELA_DA_GRADE.primeira) * 60 + p.minuto;
-  return `${(minutes / 60) * ALTURA_DA_HORA_PX}px`;
+  const p = partsInTimeZone(instant, timezone);
+  const minutes = (p.hora - GRID_WINDOW.primeira) * 60 + p.minuto;
+  return `${(minutes / 60) * HOUR_HEIGHT_PX}px`;
 }
 
 function clockEnvironment(): string {
@@ -57,7 +57,7 @@ function clockEnvironment(): string {
 
 function desenhar(timezone: string) {
   return render(
-    <GradeDaAgenda
+    <CalendarGrid
       visao="dia"
 
 
@@ -77,7 +77,7 @@ function labelCard(): string {
 describe("grid on the organization spindle", () => {
   it("choose a time zone that actually differs from the environment — without this nothing is proven", () => {
     expect(TIMEZONE).not.toBe(clockEnvironment());
-    expect(partesNoFuso(NOW, TIMEZONE).hora).not.toBe(NOW.getHours());
+    expect(partsInTimeZone(NOW, TIMEZONE).hora).not.toBe(NOW.getHours());
   });
 
   it("the now ruler points to the ORGANIZATION time, not the browser time", () => {
@@ -92,7 +92,7 @@ describe("grid on the organization spindle", () => {
 
   it("the card shows the organization's wall time", () => {
     desenhar(TIMEZONE);
-    const p = partesNoFuso(new Date(COMMITMENT.comeca), TIMEZONE);
+    const p = partsInTimeZone(new Date(COMMITMENT.comeca), TIMEZONE);
     const two = (n: number) => String(n).padStart(2, "0");
     const expected = `${two(p.hora)}:${two(p.minuto)}`;
 

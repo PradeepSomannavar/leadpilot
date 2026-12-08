@@ -35,7 +35,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
-import { recusaDeMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
+import { lossReasonRejection } from "@/lib/leads/motivo-da-perda";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -95,7 +95,7 @@ function supabaseThatRefusalInInsert(refusal: RefusalDatabase | null) {
 }
 
 
-const MESSAGE_TRADUZIDA = recusaDeMotivoDaPerda("en").mensagem;
+const MESSAGE_TRADUZIDA = lossReasonRejection("en").mensagem;
 
 beforeEach(() => {
   vi.clearAllMocks();

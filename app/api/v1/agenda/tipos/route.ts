@@ -4,15 +4,15 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { listaTiposDeAtendimento } from "@/lib/agenda/consulta";
-import { TETO_DE_LEMBRETES_EXTRAS } from "@/lib/agenda/lembretes";
-import { variaveisQueOLembretePreenche } from "@/lib/agenda/lembrete-por-modelo";
-import { transportaMensagem } from "@/lib/channels/capabilities";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { listServiceTypes } from "@/lib/agenda/consulta";
+import { MAX_EXTRA_REMINDERS } from "@/lib/agenda/lembretes";
+import { reminderFilledVariables } from "@/lib/agenda/lembrete-por-modelo";
+import { carriesMessages } from "@/lib/channels/capabilities";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -80,8 +80,8 @@ const camposDoTipo = {
         .min(15, { message: "The reminder needs to go out at least 15 minutes before the appointment." })
         .max(10_080, { message: "The reminder can't go out more than 7 days (10080 minutes) in advance." }),
     )
-    .max(TETO_DE_LEMBRETES_EXTRAS, {
-      message: `At most ${TETO_DE_LEMBRETES_EXTRAS} additional reminders per type.`,
+    .max(MAX_EXTRA_REMINDERS, {
+      message: `At most ${MAX_EXTRA_REMINDERS} additional reminders per type.`,
     })
     // A duplicate is noise, not a user error: identical steps would send the
     // same reminder twice if a reader ever skipped deduplication. Remove it
@@ -152,7 +152,7 @@ async function reminderTemplateRejection(
     return fail("validation_failed", t("Choose an approved template from this organization."), 422, {
       requestId,
     });
-  if (variaveisQueOLembretePreenche(template) === null)
+  if (reminderFilledVariables(template) === null)
     return fail(
       "validation_failed",
       t(
@@ -199,7 +199,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The SAME collector used by the MCP tool. This query used to be inline here,
   // with three more duplicates in the repo — the screen and AI gave inconsistent subsets …
-  const r = await listaTiposDeAtendimento(createAdminClient(), authz.organizationId, {
+  const r = await listServiceTypes(createAdminClient(), authz.organizationId, {
     incluirInativos: true,
   });
   if (!r.ok) return fail("internal_error", r.motivoParaOperador, 500, { requestId });
@@ -252,9 +252,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
 
-  const limit = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
+  const limit = await tokenWriteLimit(authz, "agenda_tipos", requestId ?? "");
   if (limit) return limit;
 
   const readResult = createDraftSchema.safeParse(await req.json().catch(() => ({})));
@@ -277,7 +277,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
-    if (!channel || channel.archived_at || !transportaMensagem(channel.provider)) {
+    if (!channel || channel.archived_at || !carriesMessages(channel.provider)) {
       return fail(
         "validation_failed",
         t("Choose a non-archived messaging channel from this organization."),
@@ -333,9 +333,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
 
-  const limit = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
+  const limit = await tokenWriteLimit(authz, "agenda_tipos", requestId ?? "");
   if (limit) return limit;
 
   const readResult = updateSchema.safeParse(await req.json().catch(() => ({})));
@@ -366,7 +366,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
-    if (!channel || channel.archived_at || !transportaMensagem(channel.provider)) {
+    if (!channel || channel.archived_at || !carriesMessages(channel.provider)) {
       return fail(
         "validation_failed",
         t("Choose a non-archived messaging channel from this organization."),
@@ -412,9 +412,9 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
 
-  const limit = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
+  const limit = await tokenWriteLimit(authz, "agenda_tipos", requestId ?? "");
   if (limit) return limit;
 
   const readResult = deactivateSchema.safeParse(await req.json().catch(() => ({})));

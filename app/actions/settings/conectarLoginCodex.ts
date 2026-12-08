@@ -5,26 +5,26 @@ import { headers } from "next/headers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
 
-import { desconectarLoginCodex, guardarLoginCodex, lerLoginCodex } from "@/lib/ai/credenciais/login-codex";
-import { fecharAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { disconnectCodexLogin, saveCodexLogin, readCodexLogin } from "@/lib/ai/credenciais/login-codex";
+import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
 import {
-  FalhaAoListarModelosDaAssinatura,
-  listarModelosDaAssinatura,
+  SubscriptionModelListError,
+  listSubscriptionModels,
 } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { logger } from "@/lib/logger";
-import { lerOuCriarHostIdSiwc } from "@/lib/ai/credenciais/host-siwc";
+import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
 import {
-  CLIENTE_DINAMICO_SIWC,
-  ENDPOINT_DE_JWKS,
-  lerRetornoColado,
-  trocarCodigoPorTokens,
+  SIWC_DYNAMIC_CLIENT,
+  JWKS_ENDPOINT,
+  readPastedCallback,
+  exchangeCodeForTokens,
 } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { verificarEstado } from "@/lib/agenda/google/estado";
+import { verifyState } from "@/lib/agenda/google/estado";
 import { audit } from "@/lib/audit";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { env } from "@/lib/env";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -34,30 +34,30 @@ const entradaSchema = z.object({
   codeVerifier: z.string().min(43).max(128),
 });
 
-export type ConectarLoginCodexResult = { ok: true } | { ok: false; error: string };
+export type ConnectCodexLoginResult = { ok: true } | { ok: false; error: string };
 
-export async function conectarLoginCodex(
+export async function connectCodexLogin(
   input: z.infer<typeof entradaSchema>,
-): Promise<ConectarLoginCodexResult> {
+): Promise<ConnectCodexLoginResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
+  if (!canManageCompany(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
   // Read-only or ended support sessions cannot write or delete the company account.
   if (supportWriteError(authUser.support)) return { ok: false, error: "somente_leitura" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
-  const retorno = lerRetornoColado(parsed.data.codigo);
+  const retorno = readPastedCallback(parsed.data.codigo);
   if (!retorno) return { ok: false, error: "retorno_sem_estado" };
   if (retorno.error === "access_denied") return { ok: false, error: "consentimento_recusado" };
   if (!retorno.code) return { ok: false, error: "retorno_sem_estado" };
-  let state: ReturnType<typeof verificarEstado> = null;
+  let state: ReturnType<typeof verifyState> = null;
   try {
-    state = verificarEstado(retorno.state, { segredo: env.INTERNAL_SECRET, agora: new Date() });
+    state = verifyState(retorno.state, { segredo: env.INTERNAL_SECRET, agora: new Date() });
   } catch {
     // Missing or short secret: reject because the callback cannot be verified without it.
     state = null;
@@ -68,12 +68,12 @@ export async function conectarLoginCodex(
 
   const expectedClientId = state.authSessionId;
   if (!expectedClientId) return { ok: false, error: "estado_invalido" };
-  const clientId = expectedClientId === CLIENTE_DINAMICO_SIWC ? retorno.clientId : expectedClientId;
+  const clientId = expectedClientId === SIWC_DYNAMIC_CLIENT ? retorno.clientId : expectedClientId;
   if (!clientId || (retorno.clientId && retorno.clientId !== clientId)) {
     return { ok: false, error: "registro_incompleto" };
   }
   const admin = createAdminClient();
-  const extAgentHostId = await lerOuCriarHostIdSiwc(admin);
+  const extAgentHostId = await readOrCreateSiwcHostId(admin);
   if (!extAgentHostId) return { ok: false, error: "host_siwc" };
 
   // The callback is valid ONCE: consume the `state` nonce BEFORE exchange,
@@ -86,9 +86,9 @@ export async function conectarLoginCodex(
   });
   if (nonceError) return { ok: false, error: nonceError.code === "23505" ? "estado_invalido" : "banco" };
 
-  let tokens: Awaited<ReturnType<typeof trocarCodigoPorTokens>>;
+  let tokens: Awaited<ReturnType<typeof exchangeCodeForTokens>>;
   try {
-    tokens = await trocarCodigoPorTokens({
+    tokens = await exchangeCodeForTokens({
       code: retorno.code,
       codeVerifier: parsed.data.codeVerifier,
       clientId,
@@ -108,7 +108,7 @@ export async function conectarLoginCodex(
 
   let identity: { subject: string; email?: string };
   try {
-    const jwks = createRemoteJWKSet(new URL(ENDPOINT_DE_JWKS));
+    const jwks = createRemoteJWKSet(new URL(JWKS_ENDPOINT));
     const verificado = await jwtVerify(tokens.id_token, jwks, {
       issuer: "https://auth.openai.com",
       audience: clientId,
@@ -127,7 +127,7 @@ export async function conectarLoginCodex(
     return { ok: false, error: "identidade_invalida" };
   }
 
-  const previousCredential = await lerLoginCodex({ admin, orgId: activeOrg.orgId });
+  const previousCredential = await readCodexLogin({ admin, orgId: activeOrg.orgId });
   if (previousCredential?.subject && previousCredential.subject !== identity.subject) {
     return { ok: false, error: "conta_diferente" };
   }
@@ -140,7 +140,7 @@ export async function conectarLoginCodex(
     token_type: tokens.token_type ?? "Bearer",
   };
 
-  const saved = await guardarLoginCodex({
+  const saved = await saveCodexLogin({
     admin,
     orgId: activeOrg.orgId,
     userId: authUser.id,
@@ -150,11 +150,11 @@ export async function conectarLoginCodex(
 
   // This is the "Reconnect" button path, also used by the alerts dashboard. Two
   // things happen here, both best effort:
-  await fecharAvisoDaAssinatura(admin, activeOrg.orgId).catch(() => "falhou");
-  await listarModelosDaAssinatura(activeOrg.orgId).catch((failure) => {
+  await closeSubscriptionNotice(admin, activeOrg.orgId).catch(() => "falhou");
+  await listSubscriptionModels(activeOrg.orgId).catch((failure) => {
     logger.warn("[ai.credentials] a conta voltou, mas a listagem de modelos falhou", {
       organizationId: activeOrg.orgId,
-      motivo: failure instanceof FalhaAoListarModelosDaAssinatura ? failure.motivo : "desconhecido",
+      motivo: failure instanceof SubscriptionModelListError ? failure.motivo : "desconhecido",
     });
     return null;
   });
@@ -170,7 +170,7 @@ export async function conectarLoginCodex(
     resourceId: saved.id,
     metadata: { provedor: "openai-assinatura" },
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 
@@ -178,18 +178,18 @@ export async function conectarLoginCodex(
   return { ok: true };
 }
 
-export type DesconectarLoginCodexResult = { ok: true } | { ok: false; error: string };
+export type DisconnectCodexLoginResult = { ok: true } | { ok: false; error: string };
 
 /** DISCONNECT the company account by deleting its row. */
-export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCodexResult> {
+export async function disconnectCodexLoginNow(): Promise<DisconnectCodexLoginResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
+  if (!canManageCompany(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
   // Read-only or ended support sessions cannot write or delete the company account.
   if (supportWriteError(authUser.support)) return { ok: false, error: "somente_leitura" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const { data: row } = await admin
@@ -200,7 +200,7 @@ export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCode
     .eq("is_active", true)
     .maybeSingle();
 
-  const deleted = await desconectarLoginCodex({ admin, orgId: activeOrg.orgId });
+  const deleted = await disconnectCodexLogin({ admin, orgId: activeOrg.orgId });
   if (!deleted) return { ok: false, error: "banco" };
 
   if (row?.id) {
@@ -213,7 +213,7 @@ export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCode
       resourceId: row.id,
       metadata: { provedor: "openai-assinatura" },
       requestId: hdrs.get("x-request-id"),
-      ip: ipDoCliente(hdrs),
+      ip: clientIpFromHeaders(hdrs),
       userAgent: hdrs.get("user-agent"),
     });
   }

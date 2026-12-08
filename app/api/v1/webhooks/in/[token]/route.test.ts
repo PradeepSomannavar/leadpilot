@@ -2,14 +2,14 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  argumentos,
-  bancoFalso,
-  filtros,
-  operacao,
-  valorDoFiltro,
-  type BancoFalso,
-  type Cadeia,
-  type Resposta,
+  args,
+  fakeDb,
+  filters,
+  operation,
+  filterValue,
+  type FakeDb,
+  type Chain,
+  type Answer,
 } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   criarLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-novo" })),
   atualizarLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-whatsapp" })),
   moverLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-whatsapp" })),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
@@ -27,7 +27,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   createLeadHandler: h.criarLead,
@@ -95,9 +95,9 @@ let m: World;
 const FAKE_COLUMNS = new Set(["source", "webhook_source_id", "external_id"]);
 
 /** The fake row matches when ALL the chain's filters match. */
-function matchesFilters(c: Cadeia, row: Record<string, unknown> | null): boolean {
+function matchesFilters(c: Chain, row: Record<string, unknown> | null): boolean {
   if (!row) return false;
-  return filtros(c).every(([metodo, column, value]) => {
+  return filters(c).every(([metodo, column, value]) => {
     if (!FAKE_COLUMNS.has(String(column))) return true;
     if (metodo === "eq") return row[String(column)] === value;
     if (metodo === "is") return (row[String(column)] ?? null) === value;
@@ -105,20 +105,20 @@ function matchesFilters(c: Cadeia, row: Record<string, unknown> | null): boolean
   });
 }
 
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "webhook_sources") return { data: m.fonte };
   if (c.tabela === "contacts") {
-    const columns = String(argumentos(c, "select")?.[0] ?? "");
+    const columns = String(args(c, "select")?.[0] ?? "");
     if (columns.includes("is_anonymized")) return { data: { is_anonymized: false } };
     return { data: m.contato ? [m.contato] : [] };
   }
   if (c.tabela === "crm_stages") return { data: STAGES };
   if (c.tabela === "crm_leads") {
-    if (operacao(c) === "update") return { data: null };
-    if (operacao(c) === "insert") return { data: { id: "lead-novo" } };
+    if (operation(c) === "update") return { data: null };
+    if (operation(c) === "insert") return { data: { id: "lead-novo" } };
     // The lookups by id (the #2316 fast-path and read 2 of the stamp) filter
     // `external_id` — and now also honor whatever came along with it.
-    if (valorDoFiltro(c, "eq", "external_id") !== undefined)
+    if (filterValue(c, "eq", "external_id") !== undefined)
       return { data: matchesFilters(c, m.porExternalId) ? m.porExternalId : null };
     return { data: m.cardAberto };
   }
@@ -139,15 +139,15 @@ const openCardReads = () =>
   h.banco.cadeias.filter(
     (c) =>
       c.tabela === "crm_leads" &&
-      operacao(c) === "select" &&
-      valorDoFiltro(c, "eq", "status") === "open",
+      operation(c) === "select" &&
+      filterValue(c, "eq", "status") === "open",
   );
 
 /** The UPDATEs that stamp the submission id onto the card (the column only exists on them). */
 const carimbos = () =>
   h.banco.cadeias.filter((c) => {
-    if (c.tabela !== "crm_leads" || operacao(c) !== "update") return false;
-    const payload = argumentos(c, "update")?.[0] as Record<string, unknown> | undefined;
+    if (c.tabela !== "crm_leads" || operation(c) !== "update") return false;
+    const payload = args(c, "update")?.[0] as Record<string, unknown> | undefined;
     return !!payload && "external_id" in payload;
   });
 
@@ -175,7 +175,7 @@ beforeEach(() => {
     cardAberto: { ...OPEN_CARD },
     contato: { ...CONTACT },
   };
-  h.banco = bancoFalso(responder, () => ({}));
+  h.banco = fakeDb(responder, () => ({}));
 });
 
 describe("first submission with a brand-new external_id adopts the open card (#3357)", () => {
@@ -192,11 +192,11 @@ describe("first submission with a brand-new external_id adopts the open card (#3
     // The submission id now points to the card the team is already working on.
     const feitos = carimbos();
     expect(feitos).toHaveLength(1);
-    expect(argumentos(feitos[0]!, "update")?.[0]).toEqual({
+    expect(args(feitos[0]!, "update")?.[0]).toEqual({
       external_id: "conta-3357",
       webhook_source_id: "fonte-1",
     });
-    expect(filtros(feitos[0]!)).toEqual([
+    expect(filters(feitos[0]!)).toEqual([
       ["eq", "organization_id", ORG],
       ["eq", "id", CONVERSATION_CARD],
       ["is", "external_id", null],
@@ -230,12 +230,12 @@ describe("first submission with a brand-new external_id adopts the open card (#3
     const lookups = h.banco.cadeias.filter(
       (c) =>
         c.tabela === "crm_leads" &&
-        operacao(c) === "select" &&
-        valorDoFiltro(c, "eq", "external_id") !== undefined,
+        operation(c) === "select" &&
+        filterValue(c, "eq", "external_id") !== undefined,
     );
     expect(lookups).toHaveLength(2);
-    expect(valorDoFiltro(lookups[0]!, "eq", "source")).toBe("webhook");
-    expect(valorDoFiltro(lookups[1]!, "eq", "webhook_source_id")).toBe("fonte-1");
+    expect(filterValue(lookups[0]!, "eq", "source")).toBe("webhook");
+    expect(filterValue(lookups[1]!, "eq", "webhook_source_id")).toBe("fonte-1");
 
     expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CONVERSATION_CARD);
     expect(h.atualizarLead.mock.calls[0]?.[3]).toEqual({
@@ -273,8 +273,8 @@ describe("regressions of the external_id path (#3357)", () => {
       h.banco.cadeias.filter(
         (c) =>
           c.tabela === "crm_leads" &&
-          operacao(c) === "select" &&
-          valorDoFiltro(c, "eq", "external_id") !== undefined,
+          operation(c) === "select" &&
+          filterValue(c, "eq", "external_id") !== undefined,
       ),
       "o card `source: \"webhook\"` foi achado na leitura de sempre: a do carimbo não roda",
     ).toHaveLength(1);
@@ -368,7 +368,7 @@ describe("regressions of the external_id path (#3357)", () => {
     const feitos = carimbos();
     expect(feitos).toHaveLength(1);
     expect(
-      filtros(feitos[0]!),
+      filters(feitos[0]!),
       "sem o compare-and-set o segundo envio simultâneo sobrescreveria o id do vencedor — o retry do outro abriria um terceiro card",
     ).toContainEqual(["is", "external_id", null]);
   });

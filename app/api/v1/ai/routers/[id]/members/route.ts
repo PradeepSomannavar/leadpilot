@@ -8,14 +8,14 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 import type { PoolClient } from "pg";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { writeRouterMembers } from "@/lib/ai/agents/router-members";
 import { replaceRouterMembersHttp } from "@/lib/ai/agents/router-members-http";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -62,10 +62,10 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
   if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 

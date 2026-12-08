@@ -1,30 +1,30 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { acoesQueFechamLaco, MENSAGEM_DO_LACO_DE_LEAD } from "@/lib/schemas/webhooks";
+import { actionsThatCloseLoop, LEAD_LOOP_MESSAGE } from "@/lib/schemas/webhooks";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
-import { ACTION_LABELS, acaoOferecida, type ActionType } from "@/app/app/webhooks/_components/labels";
-import { useModulosLigados } from "@/hooks/auth/AuthProvider";
+import { ACTION_LABELS, offeredAction, type ActionType } from "@/app/app/webhooks/_components/labels";
+import { useEnabledModules } from "@/hooks/auth/AuthProvider";
 
-import { ACOES_DA_PALETA, VISUAL_DAS_CONDICOES, VISUAL_DA_ACAO, type VisualDaCaixa } from "./visual";
+import { PALETTE_ACTIONS, CONDITIONS_VISUAL, ACTION_VISUAL, type BoxVisual } from "./visual";
 
-export const DND_DA_AUTOMACAO = "application/x-automacao-caixa";
-export type ItemDaPaleta = ActionType | "condicoes";
+export const AUTOMATION_DND = "application/x-automacao-caixa";
+export type PaletteItem = ActionType | "condicoes";
 
 interface Props {
   evento: string;
   temCondicoes: boolean;
-  onAdd: (tipo: ItemDaPaleta) => void;
+  onAdd: (tipo: PaletteItem) => void;
   variant?: "desktop" | "mobile";
 }
 
 /** A paleta do designer — o mesmo formato da do construtor de follow-up. */
-export function PaletaDaAutomacao({ evento, temCondicoes, onAdd, variant = "desktop" }: Props) {
+export function AutomationPalette({ evento, temCondicoes, onAdd, variant = "desktop" }: Props) {
   const t = useT();
-  const modulosLigados = useModulosLigados();
+  const modulosLigados = useEnabledModules();
   const mobile = variant === "mobile";
-  const item = (tipo: ItemDaPaleta, visual: VisualDaCaixa, titulo: string, travado: string | null) => {
+  const item = (tipo: PaletteItem, visual: BoxVisual, titulo: string, travado: string | null) => {
     const Icone = visual.icon;
     return (
       <Button
@@ -37,7 +37,7 @@ export function PaletaDaAutomacao({ evento, temCondicoes, onAdd, variant = "desk
         disabled={!!travado}
         title={travado ?? titulo}
         onDragStart={(e) => {
-          e.dataTransfer.setData(DND_DA_AUTOMACAO, tipo);
+          e.dataTransfer.setData(AUTOMATION_DND, tipo);
           e.dataTransfer.effectAllowed = "move";
         }}
         onClick={() => onAdd(tipo)}
@@ -61,17 +61,17 @@ export function PaletaDaAutomacao({ evento, temCondicoes, onAdd, variant = "desk
       <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Filter")}</h2>
       {item(
         "condicoes",
-        VISUAL_DAS_CONDICOES,
+        CONDITIONS_VISUAL,
         t("Terms"),
         temCondicoes ? t("Conditions go in a single box, and it's already in the diagram.") : null,
       )}
       <h2 className="px-1 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Actions")}</h2>
-      {ACOES_DA_PALETA.filter((tipo) => acaoOferecida(tipo, modulosLigados)).map((tipo) =>
+      {PALETTE_ACTIONS.filter((tipo) => offeredAction(tipo, modulosLigados)).map((tipo) =>
         item(
           tipo,
-          VISUAL_DA_ACAO[tipo],
+          ACTION_VISUAL[tipo],
           t(ACTION_LABELS[tipo]),
-          acoesQueFechamLaco(evento, [{ type: tipo }]).length > 0 ? t(MENSAGEM_DO_LACO_DE_LEAD) : null,
+          actionsThatCloseLoop(evento, [{ type: tipo }]).length > 0 ? t(LEAD_LOOP_MESSAGE) : null,
         ),
       )}
       <p className="px-1 pt-3 text-xs text-text-muted">

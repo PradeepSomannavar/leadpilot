@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ipDoCliente, ipDoClienteParaInet } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders, clientIpForInet } from "@/lib/http/ip-do-cliente";
 
 const FIRST_JUMP = "6.6.6.6";
 const REAL = "203.0.113.7";
@@ -22,28 +22,28 @@ afterEach(() => {
 describe("ipDoCliente — topology declared by the edge", () => {
   it("with IP_DO_CLIENTE_HEADER, returns the address that the edge wrote, not the 1st hop of x-forwarded-for", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "cf-connecting-ip");
-    expect(ipDoCliente(behindDoTunel(REAL))).toBe(REAL);
-    expect(ipDoClienteParaInet(behindDoTunel(REAL))).toBe(REAL);
+    expect(clientIpFromHeaders(behindDoTunel(REAL))).toBe(REAL);
+    expect(clientIpForInet(behindDoTunel(REAL))).toBe(REAL);
   });
 
   it("with the variable, missing header or that is not IP falls within the usual rule", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "cf-connecting-ip");
-    expect(ipDoCliente(behindDoTunel(null))).toBe(FIRST_JUMP);
-    expect(ipDoCliente(behindDoTunel("nao-e-ip"))).toBe(FIRST_JUMP);
-    expect(ipDoCliente(behindDoTunel(`${REAL}, 1.1.1.1`))).toBe(FIRST_JUMP);
+    expect(clientIpFromHeaders(behindDoTunel(null))).toBe(FIRST_JUMP);
+    expect(clientIpFromHeaders(behindDoTunel("nao-e-ip"))).toBe(FIRST_JUMP);
+    expect(clientIpFromHeaders(behindDoTunel(`${REAL}, 1.1.1.1`))).toBe(FIRST_JUMP);
   });
 
   it("without the variable, cf-connecting-ip is ignored — in Caddy mode, the client writes it", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "");
-    expect(ipDoCliente(behindDoTunel(REAL))).toBe(FIRST_JUMP);
-    expect(ipDoCliente(new Headers({ "cf-connecting-ip": REAL }))).toBeNull();
+    expect(clientIpFromHeaders(behindDoTunel(REAL))).toBe(FIRST_JUMP);
+    expect(clientIpFromHeaders(new Headers({ "cf-connecting-ip": REAL }))).toBeNull();
   });
 
   it("without the variable, today's ruler: 1st hop of XFF, then x-real-ip, then null", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "");
-    expect(ipDoCliente(new Headers({ "x-forwarded-for": ` ${REAL} , 10.0.0.1` }))).toBe(REAL);
-    expect(ipDoCliente(new Headers({ "x-real-ip": REAL }))).toBe(REAL);
-    expect(ipDoCliente(new Headers())).toBeNull();
+    expect(clientIpFromHeaders(new Headers({ "x-forwarded-for": ` ${REAL} , 10.0.0.1` }))).toBe(REAL);
+    expect(clientIpFromHeaders(new Headers({ "x-real-ip": REAL }))).toBe(REAL);
+    expect(clientIpFromHeaders(new Headers())).toBeNull();
   });
 });
 

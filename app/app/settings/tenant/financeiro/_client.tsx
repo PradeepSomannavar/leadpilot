@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-import { RegrasDeComissao, type Pessoa, type Regra, type Servico } from "./_comissao";
-import { Recorrencias, type Recorrencia } from "./_recorrencias";
+import { CommissionRules, type Person, type Rule, type Service } from "./_comissao";
+import { Recurrences, type Recurrence } from "./_recorrencias";
 
 type Conta = {
   id: string;
@@ -36,7 +36,7 @@ function useCatalogo<T>(tipo: string, enabled = true) {
   });
 }
 
-export function CatalogoFinanceiro({
+export function FinanceCatalog({
   podeEditar,
   comissaoDisponivel = false,
 }: {
@@ -49,18 +49,18 @@ export function CatalogoFinanceiro({
   const contas = useCatalogo<Conta>("contas");
   const formas = useCatalogo<Forma>("formas_de_pagamento");
   const planos = useCatalogo<Plano>("planos_de_conta");
-  const regras = useCatalogo<Regra>("regras_de_comissao", comissaoDisponivel);
-  const recorrencias = useCatalogo<Recorrencia>("recorrencias");
+  const regras = useCatalogo<Rule>("regras_de_comissao", comissaoDisponivel);
+  const recorrencias = useCatalogo<Recurrence>("recorrencias");
 
   // A regra guarda IDs; a lista precisa de nomes. Buscar aqui evita que o
   // catálogo genérico no servidor tenha de conhecer equipe e agenda.
   const pessoas = useQuery({
     queryKey: ["team", "assignable"],
-    queryFn: async () => (await apiClient.get<{ data: Pessoa[] }>("/api/v1/team/assignable")).data,
+    queryFn: async () => (await apiClient.get<{ data: Person[] }>("/api/v1/team/assignable")).data,
   });
   const servicos = useQuery({
     queryKey: ["agenda", "tipos"],
-    queryFn: async () => (await apiClient.get<{ data: Servico[] }>("/api/v1/agenda/tipos")).data,
+    queryFn: async () => (await apiClient.get<{ data: Service[] }>("/api/v1/agenda/tipos")).data,
   });
 
   const invalidar = (tipo: string) =>
@@ -364,7 +364,7 @@ export function CatalogoFinanceiro({
       </section>
 
       {comissaoDisponivel && (
-        <RegrasDeComissao
+        <CommissionRules
           regras={regras.data ?? []}
           pessoas={pessoas.data ?? []}
           servicos={servicos.data ?? []}
@@ -378,7 +378,7 @@ export function CatalogoFinanceiro({
         />
       )}
 
-      <Recorrencias
+      <Recurrences
         recorrencias={recorrencias.data ?? []}
         contas={(contas.data ?? []).map((c) => ({ id: c.id, name: c.name }))}
         podeEditar={podeEditar}

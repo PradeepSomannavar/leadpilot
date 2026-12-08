@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { nomeDoOperador, resolverOperador } from "@/lib/legal/operador";
+import { operatorName, resolverOperador } from "@/lib/legal/operador";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function PrivacyPage() {
   // `privacy_policy_url` da tela de Organização continuaria sendo um controle …
   if (op.politicaPropria) redirect(op.politicaPropria);
 
-  const operador = nomeDoOperador(op);
+  const operador = operatorName(op);
 
   // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
   // resolve o idioma direto, como `admin/forbidden/page.tsx`.
@@ -25,10 +25,10 @@ export default async function PrivacyPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const idioma = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   // O vocabulário legal desta política é o do PAÍS da organização ativa
   // (issue #2344): no Brasil "controlador", "CNPJ" e "LGPD";

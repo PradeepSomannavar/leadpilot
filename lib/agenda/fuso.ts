@@ -1,6 +1,6 @@
 import { localMoment } from "@/lib/routing/eligibility";
 
-export interface HoraDeParede {
+export interface WallTime {
   ano: number;
   mes: number;
   dia: number;
@@ -9,7 +9,7 @@ export interface HoraDeParede {
   segundo?: number;
 }
 
-export type ParedeLida = Required<HoraDeParede>;
+export type ParsedWallTime = Required<WallTime>;
 
 const FORMATTERS = new Map<string, Intl.DateTimeFormat>();
 
@@ -30,7 +30,7 @@ function formatter(timezone: string): Intl.DateTimeFormat {
   return newValue;
 }
 
-export function partesNoFuso(instant: Date, timezone: string): ParedeLida {
+export function partsInTimeZone(instant: Date, timezone: string): ParsedWallTime {
   const parts = formatter(timezone).formatToParts(instant);
   const number = (type: Intl.DateTimeFormatPartTypes): number =>
     Number(parts.find((p) => p.type === type)?.value ?? 0);
@@ -44,14 +44,14 @@ export function partesNoFuso(instant: Date, timezone: string): ParedeLida {
   };
 }
 
-export function offsetEmMinutos(instant: Date, timezone: string): number {
-  const p = partesNoFuso(instant, timezone);
+export function offsetInMinutes(instant: Date, timezone: string): number {
+  const p = partsInTimeZone(instant, timezone);
   const asIfUtc = Date.UTC(p.ano, p.mes - 1, p.dia, p.hora, p.minuto, p.segundo);
   const instantInSeconds = Math.floor(instant.getTime() / 1000) * 1000;
   return (asIfUtc - instantInSeconds) / 60_000;
 }
 
-function full(wallTime: HoraDeParede): Required<HoraDeParede> {
+function full(wallTime: WallTime): Required<WallTime> {
   return {
     ano: wallTime.ano,
     mes: wallTime.mes,
@@ -62,8 +62,8 @@ function full(wallTime: HoraDeParede): Required<HoraDeParede> {
   };
 }
 
-function isRequestedTime(instant: Date, timezone: string, wallTime: Required<HoraDeParede>): boolean {
-  const read = partesNoFuso(instant, timezone);
+function isRequestedTime(instant: Date, timezone: string, wallTime: Required<WallTime>): boolean {
+  const read = partsInTimeZone(instant, timezone);
   return (
     read.ano === wallTime.ano &&
     read.mes === wallTime.mes &&
@@ -73,7 +73,7 @@ function isRequestedTime(instant: Date, timezone: string, wallTime: Required<Hor
   );
 }
 
-export function instanteDe(requestedWallTime: HoraDeParede, timezone: string): Date {
+export function instantFor(requestedWallTime: WallTime, timezone: string): Date {
   const wallTime = full(requestedWallTime);
   const target = Date.UTC(
     wallTime.ano,
@@ -84,26 +84,26 @@ export function instanteDe(requestedWallTime: HoraDeParede, timezone: string): D
     wallTime.segundo,
   );
 
-  const first = target - offsetEmMinutos(new Date(target), timezone) * 60_000;
+  const first = target - offsetInMinutes(new Date(target), timezone) * 60_000;
   if (isRequestedTime(new Date(first), timezone, wallTime)) return new Date(first);
 
-  const second = target - offsetEmMinutos(new Date(first), timezone) * 60_000;
+  const second = target - offsetInMinutes(new Date(first), timezone) * 60_000;
   if (isRequestedTime(new Date(second), timezone, wallTime)) return new Date(second);
 
   return new Date(Math.max(first, second));
 }
 
-export function dataDeParede(instant: Date, timezone: string): Date {
-  const p = partesNoFuso(instant, timezone);
+export function wallDate(instant: Date, timezone: string): Date {
+  const p = partsInTimeZone(instant, timezone);
   return new Date(p.ano, p.mes - 1, p.dia, p.hora, p.minuto, p.segundo);
 }
 
-export function diaLocalISO(instant: Date, timezone: string): string {
-  const p = partesNoFuso(instant, timezone);
+export function localDayISO(instant: Date, timezone: string): string {
+  const p = partsInTimeZone(instant, timezone);
   const two = (n: number) => String(n).padStart(2, "0");
   return `${p.ano}-${two(p.mes)}-${two(p.dia)}`;
 }
 
-export function diaDaSemanaLocal(instant: Date, timezone: string): number {
+export function localDayOfWeek(instant: Date, timezone: string): number {
   return localMoment(instant, timezone).dow;
 }

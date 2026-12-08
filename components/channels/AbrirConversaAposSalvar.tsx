@@ -4,23 +4,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import {
-  type AlvoDeConversa,
-  useConversaNovaComEscolhaDeCanal,
+  type ConversationTarget,
+  useNewConversationWithChannelChoice,
 } from "@/components/channels/SeletorDeCanalParaConversa";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { assumirConversaAoAbrir } from "@/lib/inbox/assumir-conversa-ao-abrir";
+import { takeOverConversationOnOpen } from "@/lib/inbox/assumir-conversa-ao-abrir";
 
-export function AbrirConversaAposSalvar({ alvo: target }: { alvo: AlvoDeConversa }) {
+export function OpenConversationAfterSave({ alvo: target }: { alvo: ConversationTarget }) {
   const t = useT();
   const { user } = useAuth();
   const router = useRouter();
   const qc = useQueryClient();
-  const lastTarget = useRef<AlvoDeConversa | null>(null);
+  const lastTarget = useRef<ConversationTarget | null>(null);
 
-  const { iniciarConversa: startConversation, seletor: selector } = useConversaNovaComEscolhaDeCanal({
+  const { iniciarConversa: startConversation, seletor: selector } = useNewConversationWithChannelChoice({
     aoAbrir: async (conversationId) => {
-      await assumirConversaAoAbrir(conversationId, { userId: user.id, t });
+      await takeOverConversationOnOpen(conversationId, { userId: user.id, t });
       await qc.invalidateQueries({ queryKey: ["conversations"] });
       router.push(`/app/inbox?id=${conversationId}`);
     },

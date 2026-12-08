@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
 import * as zlib from "node:zlib";
 
-import { esperarARevelacaoNasCargas, test, expect, type Locator, type Page, type TestInfo } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Locator, type Page, type TestInfo } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-const creds = lerCreds();
+const creds = readCredentials();
 const WAIT = 30_000;
 const CODE = `E2E-FOTO-${Date.now().toString(36)}`;
 let productId: string | null = null;
@@ -205,7 +205,7 @@ test("presentation turned off does not appear to the manager, and the route refu
 });
 
 test("admin turns on catalog presentation in Settings", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
   await page.goto("/app/settings/tenant");
   await page.getByTestId("catalogo-apresentacao-ligada").check();
   const saved = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().endsWith("/api/v1/settings/catalogo"));
@@ -265,7 +265,7 @@ test("manager creates the first presentation, persists and does not overwrite wi
 test.afterAll(async ({ browser }, info) => {
   if (!productId) return;
   const page = await browser.newPage({ baseURL: info.project.use.baseURL });
-  esperarARevelacaoNasCargas(page);
+  waitForRevealOnLoads(page);
   await signIn(page, "manager");
   expect((await page.request.delete(`/api/v1/products/${productId}`)).ok()).toBe(true);
   await page.close();

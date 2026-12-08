@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
-import { useDecidirProximaAcao } from "@/hooks/kanban/useNextAction";
+import { useDecideNextAction } from "@/hooks/kanban/useNextAction";
 
 interface NextActionSlotProps {
   label: string;
@@ -19,7 +19,7 @@ export function NextActionSlot({
   pipelineId,
 }: NextActionSlotProps) {
   const t = useT();
-  const decideLocal = useDecidirProximaAcao(pipelineId);
+  const decideLocal = useDecideNextAction(pipelineId);
 
   const decide = (e: MouseEvent<HTMLButtonElement>, decision: "approve" | "dismiss") => {
     e.stopPropagation();

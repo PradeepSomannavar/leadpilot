@@ -1,7 +1,7 @@
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 
-export type SugestaoDaConversa = {
+export type ConversationSuggestion = {
   id: string;
   revision: string;
   original_body: string | null;
@@ -15,12 +15,12 @@ export type SugestaoDaConversa = {
 };
 
 
-export async function listarSugestoesDaConversa(
+export async function listConversationSuggestions(
   db: Queryable,
   organizationId: string,
   conversationId: string,
-): Promise<SugestaoDaConversa[]> {
-  const { rows } = await db.query<SugestaoDaConversa>(
+): Promise<ConversationSuggestion[]> {
+  const { rows } = await db.query<ConversationSuggestion>(
     `select d.id, d.revision::text, d.original_body, d.edited_body, d.approved_body, d.proposals, d.feedback, d.error_code, d.created_at,
   case
     when d.status in ('generating','pending','approved')

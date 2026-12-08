@@ -1,13 +1,13 @@
 import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
 import type {
-  LeituraDaTabelaDeValores,
-  LinhaDaTabela,
-  LinhaRecusada,
-  MotivoDeRecusa,
+  PriceTableReadResult,
+  TableRow,
+  RejectedRow,
+  RejectionReason,
 } from "@/lib/tabela-de-valores/tipos";
 import {
-  TEXTO_DO_MOTIVO,
-  TABELA_MAX_LINHAS,
+  REASON_TEXT,
+  TABLE_MAX_ROWS,
 } from "@/lib/tabela-de-valores/tipos";
 
 
@@ -35,7 +35,7 @@ function normalizeLocal(text: string): string {
 const WORDS_US = new Set(["us", "usd", "dolar", "dolares", "dollar", "dollars"]);
 const WORDS_BRL = new Set(["brl", "r", "real", "reais"]);
 
-export function campoDoCabecalho(title: string): Field | null {
+export function fieldFromHeader(title: string): Field | null {
   const words = normalizeLocal(title).split(" ").filter(Boolean);
   if (words.length === 0) return null;
   const together = words.join(" ");
@@ -62,7 +62,7 @@ export function campoDoCabecalho(title: string): Field | null {
   return `${currency ?? "brl"}_${endpoint}` as Field;
 }
 
-export function centavosDe(raw: string): number | null {
+export function centsFrom(raw: string): number | null {
   let t = raw.replace(/\u00a0/g, " ").trim();
   if (!t) return null;
   t = t
@@ -100,18 +100,18 @@ export function centavosDe(raw: string): number | null {
   return cents > MAX_CENTS ? null : cents;
 }
 
-type ReadOk = LeituraDaTabelaDeValores;
+type ReadOk = PriceTableReadResult;
 type ReadWithError = { erro: string };
 
-export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): ReadOk | ReadWithError {
-  if (sheet.rows.length > TABELA_MAX_LINHAS) {
-    return { erro: `At most ${TABELA_MAX_LINHAS} data rows per spreadsheet.` };
+export function readPriceTableSpreadsheet(sheet: SheetMatrix): ReadOk | ReadWithError {
+  if (sheet.rows.length > TABLE_MAX_ROWS) {
+    return { erro: `At most ${TABLE_MAX_ROWS} data rows per spreadsheet.` };
   }
 
   const columns = new Map<Field, number>();
   const columnsIgnored: string[] = [];
   sheet.headers.forEach((titleLocal, i) => {
-    const field = campoDoCabecalho(titleLocal);
+    const field = fieldFromHeader(titleLocal);
     if (field && !columns.has(field)) columns.set(field, i);
     else if (titleLocal.trim() !== "") columnsIgnored.push(titleLocal.trim());
   });
@@ -136,8 +136,8 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): ReadOk | ReadW
   const cell = (row: string[], fieldLocal: Field): string =>
     columns.has(fieldLocal) ? (row[columns.get(fieldLocal)!] ?? "").trim() : "";
 
-  const items: LinhaDaTabela[] = [];
-  const outside: LinhaRecusada[] = [];
+  const items: TableRow[] = [];
+  const outside: RejectedRow[] = [];
   const codesSeenItems = new Map<string, number>();
 
   sheet.rows.forEach((rawLocal, i) => {
@@ -146,11 +146,11 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): ReadOk | ReadW
 
     const code = cell(rawLocal, "codigo").slice(0, 60);
     const description = cell(rawLocal, "descricao").replace(/\s+/g, " ").slice(0, 300);
-    const reject = (codeOfReason: MotivoDeRecusa, detail?: string) => {
+    const reject = (codeOfReason: RejectionReason, detail?: string) => {
       outside.push({
         linha: rowLocal,
         codigo: codeOfReason,
-        motivo: TEXTO_DO_MOTIVO[codeOfReason],
+        motivo: REASON_TEXT[codeOfReason],
         ...(code ? { codigo_do_procedimento: code } : {}),
         ...(detail ? { detalhe: detail } : {}),
       });
@@ -166,7 +166,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): ReadOk | ReadW
         readItems[fieldLocal2] = null;
         continue;
       }
-      const cents = centavosDe(rawLocal2);
+      const cents = centsFrom(rawLocal2);
       if (cents === null) {
         return reject("valor_invalido", `${fieldLocal2.startsWith("us") ? "US" : "R$"}: "${rawLocal2}"`);
       }

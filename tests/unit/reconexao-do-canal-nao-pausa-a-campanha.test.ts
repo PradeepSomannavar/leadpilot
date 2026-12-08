@@ -61,7 +61,7 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
 });
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: mocks.generate,
+  generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
 vi.mock("@/lib/atendimento/origem", () => ({
@@ -69,9 +69,9 @@ vi.mock("@/lib/atendimento/origem", () => ({
   beginServiceAtOrigin: vi.fn(),
 }));
 vi.mock("@/lib/atendimento/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: mocks.authorize }));
+vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: mocks.authorize }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: mocks.preflight,
+  decideChannelPreGoLiveViaSupabase: mocks.preflight,
 }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
   loadChannelKnobs: mocks.knobs,
@@ -79,11 +79,11 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
-  janelaDeEnvioAberta: mocks.open,
-  janelaDeProspeccaoAberta: () => true,
-  proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
+  isSendWindowOpen: mocks.open,
+  isProspectingWindowOpen: () => true,
+  nextProspectingOpening: () => new Date(Date.now() + 3600000),
   decidePacing: () => ({ allow: true, waitMs: 0 }),
-  proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
+  nextWindowOpening: () => new Date(Date.now() + 3600000),
   warmupCapFor: (
     age: number,
     steps: Array<{ minAgeDays: number; cap: number | null }>,
@@ -96,7 +96,7 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
-  idsDeOrgsParadas: mocks.paradas,
+  inactiveOrgIds: mocks.paradas,
 }));
 
 
@@ -109,19 +109,19 @@ vi.mock("@/lib/agent-engine/agent/agent-config", () => ({
 vi.mock("@/lib/prospecting/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/prospecting/store")>()),
   withProspectingLock: vi.fn(),
-  prepararCandidatoNoEnvio: mocks.prepare,
+  prepareCandidateAtSend: mocks.prepare,
 }));
 
 import { CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
-import { CanalReconectandoError, ProspectingError } from "@/lib/prospecting/provider";
+import { ChannelReconnectingError, ProspectingError } from "@/lib/prospecting/provider";
 import {
-  MSG_CANAL_DESCONECTADO,
-  MSG_CANAL_RECONECTANDO,
+  MSG_CHANNEL_DISCONNECTED,
+  MSG_CHANNEL_RECONNECTING,
   validateConfig,
   withProspectingLock,
 } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
-import { TETO_DO_ADIAMENTO_MS, tickProspecting } from "@/lib/prospecting/worker";
+import { DEFERRAL_CAP_MS, tickProspecting } from "@/lib/prospecting/worker";
 
 
 function customerSupa() {
@@ -388,7 +388,7 @@ describe("seconds reconnection does not pause the campaign (issue #3073)", () =>
     expect(
       reasonOfPause(db),
       "a espera passou do teto e a campanha continuou ativa sem enviar",
-    ).toBe(MSG_CANAL_DESCONECTADO);
+    ).toBe(MSG_CHANNEL_DISCONNECTED);
 
 
     expect(paramsOf(db, "channel_down_since=coalesce(channel_down_since,now())"), "pausou pelo teto mas ainda adiou").toBeNull();
@@ -420,8 +420,8 @@ describe("seconds reconnection does not pause the campaign (issue #3073)", () =>
       expect(
         pausedInMinute,
         "a campanha pausou ANTES do teto (ou depois dele) com o canal só reconectando",
-      ).toBe(TETO_DO_ADIAMENTO_MS / 60_000);
-      expect(reason).toBe(MSG_CANAL_DESCONECTADO);
+      ).toBe(DEFERRAL_CAP_MS / 60_000);
+      expect(reason).toBe(MSG_CHANNEL_DISCONNECTED);
 
       expect(campaign.channel_down_since).toBeNull();
     } finally {
@@ -451,16 +451,16 @@ describe("the activation and resumption phrase is the same (issue #3073)", () =>
       (e: unknown) => e,
     );
 
-    expect(error).toBeInstanceOf(CanalReconectandoError);
-    expect((error as ProspectingError).message).toBe(MSG_CANAL_RECONECTANDO);
+    expect(error).toBeInstanceOf(ChannelReconnectingError);
+    expect((error as ProspectingError).message).toBe(MSG_CHANNEL_RECONNECTING);
     expect((error as ProspectingError).message).toContain("Try again in a moment.");
 
     expect((error as ProspectingError).message).not.toContain("o envio sai quando ela voltar");
   });
 
   it("the ceiling is 30 minutes and the short delay (1 min) remains short", async () => {
-    expect(TETO_DO_ADIAMENTO_MS).toBe(30 * 60_000);
-    expect(new CanalReconectandoError(MSG_CANAL_RECONECTANDO).retomarEmMs).toBe(60_000);
+    expect(DEFERRAL_CAP_MS).toBe(30 * 60_000);
+    expect(new ChannelReconnectingError(MSG_CHANNEL_RECONNECTING).retomarEmMs).toBe(60_000);
   });
 });
 
@@ -479,9 +479,9 @@ describe("the channel check separates the three reasons (store.validateConfig)",
     for (const status of ["STARTING", "STOPPED"]) {
       const error = await validate(status);
       expect(error, `${status} deixou de ser reconhecido como reconexão`).toBeInstanceOf(
-        CanalReconectandoError,
+        ChannelReconnectingError,
       );
-      expect((error as CanalReconectandoError).retomarEmMs).toBeGreaterThan(0);
+      expect((error as ChannelReconnectingError).retomarEmMs).toBeGreaterThan(0);
 
       expect((error as ProspectingError).message).not.toContain("Choose an active connection");
     }
@@ -491,7 +491,7 @@ describe("the channel check separates the three reasons (store.validateConfig)",
     for (const status of ["SCAN_QR_CODE", "FAILED"]) {
       const error = await validate(status);
       expect(error, `${status} passou a adiar em vez de recusar`).not.toBeInstanceOf(
-        CanalReconectandoError,
+        ChannelReconnectingError,
       );
       expect(error).toBeInstanceOf(ProspectingError);
       expect((error as ProspectingError).message).toBe(

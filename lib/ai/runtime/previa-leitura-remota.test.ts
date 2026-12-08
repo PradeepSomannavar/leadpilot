@@ -10,9 +10,9 @@ import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
-import { declarouSomenteLeitura, type FerramentaRemota } from "@/lib/mcp/servidor-externo/chamada";
-import type { ServidorDoAgenteNoTurno } from "@/lib/mcp/servidor-externo/do-agente/carregar";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+import { declaredReadOnly, type RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
+import type { AgentServerForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const SERVER_ID = "5e5e5e5e-0000-4000-8000-000000000748";
@@ -21,15 +21,15 @@ function announced(
   name: string,
   description: string,
   annotations?: { readOnlyHint?: unknown },
-): FerramentaRemota {
+): RemoteTool {
   return {
     name,
     description,
-    ...(declarouSomenteLeitura(annotations) ? { somenteLeitura: true as const } : {}),
+    ...(declaredReadOnly(annotations) ? { somenteLeitura: true as const } : {}),
   };
 }
 
-const TOOLS: FerramentaRemota[] = [
+const TOOLS: RemoteTool[] = [
 
   announced("consultar_pedido", "Consulta um pedido", { readOnlyHint: true }),
 
@@ -40,16 +40,16 @@ const TOOLS: FerramentaRemota[] = [
 ];
 
 const TOOL_IDS = [
-  toolIdRemoto("consultar_pedido", "leitura", SERVER_ID),
-  toolIdRemoto("consultar_saldo", "leitura", SERVER_ID),
-  toolIdRemoto("alterar_pedido", "leitura", SERVER_ID),
+  remoteToolId("consultar_pedido", "leitura", SERVER_ID),
+  remoteToolId("consultar_saldo", "leitura", SERVER_ID),
+  remoteToolId("alterar_pedido", "leitura", SERVER_ID),
 ];
 
 const previewFetch = vi.fn(async () => {
   throw new Error("a prévia não deveria falar com o servidor neste teste");
 }) as unknown as FetchLike & ReturnType<typeof vi.fn>;
 
-function agentServer(): ServidorDoAgenteNoTurno {
+function agentServer(): AgentServerForTurn {
   return {
     estado: "pronto",
     servidor: {
@@ -200,7 +200,7 @@ describe("#4317 — agent MCP-server queries in preview", () => {
         supabase,
       } as unknown as McpContext,
       auth,
-      toolIds: [toolIdRemoto("consultar_pedido", "escrita", SERVER_ID)],
+      toolIds: [remoteToolId("consultar_pedido", "escrita", SERVER_ID)],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       servidoresDoAgente: [agentServer()],

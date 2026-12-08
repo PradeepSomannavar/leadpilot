@@ -14,7 +14,7 @@ import {
 export type CacheTtl = '5m' | '1h';
 
 
-export const ESQUEMA_SEM_PADRAO_PADRAO = false;
+export const DEFAULT_SCHEMA_WITHOUT_DEFAULTS = false;
 
 
 const SUBSCHEMA = new Set([
@@ -57,7 +57,7 @@ function trimSchema(no: unknown, withoutPattern: boolean): unknown {
 }
 
 
-export async function esquemaParaOProvedor(
+export async function schemaForProvider(
   schema: FlexibleSchema<unknown> | undefined,
   options: { semPadrao: boolean },
 ): Promise<JSONSchema7> {
@@ -94,7 +94,7 @@ export function buildStablePrefix(input: {
 
   esquemaSemPadrao?: boolean | undefined;
 }): StablePrefix {
-  const withoutPattern = input.esquemaSemPadrao ?? ESQUEMA_SEM_PADRAO_PADRAO;
+  const withoutPattern = input.esquemaSemPadrao ?? DEFAULT_SCHEMA_WITHOUT_DEFAULTS;
   let tools: ToolSet | undefined;
   if (input.tools !== undefined && Object.keys(input.tools).length > 0) {
     const names = Object.keys(input.tools).sort();
@@ -108,7 +108,7 @@ export function buildStablePrefix(input: {
           ? t
           : {
               ...t,
-              inputSchema: jsonSchema(() => esquemaParaOProvedor(t.inputSchema, { semPadrao: withoutPattern }), {
+              inputSchema: jsonSchema(() => schemaForProvider(t.inputSchema, { semPadrao: withoutPattern }), {
                 validate: async (value) => {
                   const validate = asSchema(t.inputSchema).validate;
                   return validate ? validate(value) : { success: true, value };
@@ -142,12 +142,12 @@ export async function serializeStablePrefix(input: {
   tools?: ToolSet | undefined;
   esquemaSemPadrao?: boolean | undefined;
 }): Promise<string> {
-  const withoutPattern = input.esquemaSemPadrao ?? ESQUEMA_SEM_PADRAO_PADRAO;
+  const withoutPattern = input.esquemaSemPadrao ?? DEFAULT_SCHEMA_WITHOUT_DEFAULTS;
   const parts: string[] = [];
   if (input.tools !== undefined) {
     for (const name of Object.keys(input.tools).sort()) {
       const t = input.tools[name]!;
-      const schema = await esquemaParaOProvedor(t.inputSchema, { semPadrao: withoutPattern });
+      const schema = await schemaForProvider(t.inputSchema, { semPadrao: withoutPattern });
       parts.push(
         `=== tool:${name} ===\n${JSON.stringify({ description: t.description ?? null, inputSchema: schema })}`,
       );

@@ -5,17 +5,17 @@ import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secre
 
 export type SmtpSecurity = "starttls" | "tls" | "none";
 
-export const FONTE_DO_FORMATO_DO_ENDERECO = "^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$";
+export const ADDRESS_FORMAT_SOURCE = "^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$";
 
-export const FORMATO_DO_ENDERECO_DE_SERVIDOR = new RegExp(FONTE_DO_FORMATO_DO_ENDERECO);
+export const SERVER_ADDRESS_FORMAT = new RegExp(ADDRESS_FORMAT_SOURCE);
 
-export const MENSAGEM_DO_ENDERECO_DE_SERVIDOR =
+export const SERVER_ADDRESS_MESSAGE =
   "Invalid server address. Use the machine name, such as smtp.yourcompany.com or meu_relay — no spaces, no slashes, and no http://.";
 
-export const MENSAGEM_DO_REMETENTE_INVALIDO =
+export const INVALID_SENDER_MESSAGE =
   "The sender email is in an invalid format. Use something like support@yourcompany.com.";
 
-export const MENSAGEM_DA_FALHA_AO_SALVAR_SMTP =
+export const SMTP_SAVE_FAILURE_MESSAGE =
   "Could not save the email server. Nothing was saved; try again in a moment.";
 
 export interface SmtpConfig {
@@ -41,10 +41,10 @@ const EMPTY: SmtpConfig = {
 };
 
 export async function getSmtpConfig(): Promise<SmtpConfig> {
-  return (await lerSmtp()).config;
+  return (await readSmtp()).config;
 }
 
-export async function lerSmtp(): Promise<{ config: SmtpConfig; bancoRespondeu: boolean }> {
+export async function readSmtp(): Promise<{ config: SmtpConfig; bancoRespondeu: boolean }> {
   let databaseResponded = false;
   try {
     const { data, error } = await createAdminClient()
@@ -121,7 +121,7 @@ export async function saveSmtpConfig(input: Omit<SmtpConfig, "source"> & { updat
 
       return {
         ok: false as const,
-        error: MENSAGEM_DA_FALHA_AO_SALVAR_SMTP,
+        error: SMTP_SAVE_FAILURE_MESSAGE,
       };
     }
 
@@ -149,10 +149,10 @@ export async function saveSmtpConfig(input: Omit<SmtpConfig, "source"> & { updat
       detail: error.message,
     });
     const messageLocal = error.message.includes("platform_smtp_settings_host")
-      ? MENSAGEM_DO_ENDERECO_DE_SERVIDOR
+      ? SERVER_ADDRESS_MESSAGE
       : error.message.includes("platform_smtp_settings_from_email")
-        ? MENSAGEM_DO_REMETENTE_INVALIDO
-        : MENSAGEM_DA_FALHA_AO_SALVAR_SMTP;
+        ? INVALID_SENDER_MESSAGE
+        : SMTP_SAVE_FAILURE_MESSAGE;
     return { ok: false as const, error: messageLocal };
   }
   return { ok: true as const };

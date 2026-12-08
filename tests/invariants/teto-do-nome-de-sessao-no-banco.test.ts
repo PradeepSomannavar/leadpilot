@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { TETO_NOME_DE_SESSAO_WAHA } from "../../lib/channels/nome-da-sessao";
+import { WAHA_SESSION_NAME_LIMIT } from "../../lib/channels/nome-da-sessao";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode via pnpm test:db");
 const pool = new Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres` });
@@ -39,13 +39,13 @@ async function refusalOfDatabase(run: () => Promise<unknown>): Promise<string> {
 
 describe("bank refuses WAHA session name above ceiling", () => {
   it("the ceiling is the same 54 that the code uses", () => {
-    expect(TETO_NOME_DE_SESSAO_WAHA).toBe(54);
+    expect(WAHA_SESSION_NAME_LIMIT).toBe(54);
   });
 
   it("54 passes, 55 falls — the limit is inclusive equal to WAHA's @MaxLength", async () => {
     const org = await newOrg();
-    await insertsChannel(org, "x".repeat(TETO_NOME_DE_SESSAO_WAHA));
-    const refusal = await refusalOfDatabase(() => insertsChannel(org, "x".repeat(TETO_NOME_DE_SESSAO_WAHA + 1)));
+    await insertsChannel(org, "x".repeat(WAHA_SESSION_NAME_LIMIT));
+    const refusal = await refusalOfDatabase(() => insertsChannel(org, "x".repeat(WAHA_SESSION_NAME_LIMIT + 1)));
     expect(refusal).toContain("22023");
     expect(refusal).toContain("waha_session_name_acima_do_teto");
     expect(refusal).toContain("no máximo 54");
@@ -55,7 +55,7 @@ describe("bank refuses WAHA session name above ceiling", () => {
     const org = await newOrg();
     const name = `org_${org.replaceAll("-", "").slice(0, 8)}_${randomUUID().replaceAll("-", "")}`;
     expect(name).toHaveLength(45);
-    expect(name.length).toBeLessThanOrEqual(TETO_NOME_DE_SESSAO_WAHA);
+    expect(name.length).toBeLessThanOrEqual(WAHA_SESSION_NAME_LIMIT);
     await insertsChannel(org, name);
   });
 });

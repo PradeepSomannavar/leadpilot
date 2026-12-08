@@ -26,10 +26,10 @@ import { processMessageReceived } from "@/workers/ai-response-worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logInvocation } from "@/lib/ai/log-invocation";
 import { computeCost } from "@/lib/ai/cost";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
-vi.mock("@/lib/ai/gateway-binding", () => ({ resolverModeloDoPonto: vi.fn() }));
+vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const CONV_ID = "44444444-4444-4444-8444-444444444444";
@@ -166,10 +166,10 @@ beforeEach(() => {
   );
 
 
-  vi.mocked(resolverModeloDoPonto).mockResolvedValue({
+  vi.mocked(resolvePointModel).mockResolvedValue({
     model: createAnthropic({ apiKey: "sk-ant-teste" })("claude-sonnet-4-6"),
     modelId: TEMPLATE_PANEL,
-  } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
+  } as unknown as Awaited<ReturnType<typeof resolvePointModel>>);
 });
 
 afterEach(() => {

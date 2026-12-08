@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { tabelaDoObjeto } from "@/lib/modulos/dados/tabela";
+import { objectTable } from "@/lib/modulos/dados/tabela";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function GET(
     return fail("invalid_request", "Invalid request.", 400);
   }
 
-  const target = await tabelaDoObjeto(moduleId, objectId);
+  const target = await objectTable(moduleId, objectId);
   const admin = createAdminClient();
 
   /**

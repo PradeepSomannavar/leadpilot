@@ -9,15 +9,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  lerPrazoDeDevolucaoMinutos,
-  selecionarVencidas,
-  type ConversaEmHandoff,
+  readReturnDeadlineMinutes,
+  selectOverdue,
+  type ConversationInHandoff,
 } from "@/lib/escalacao/devolucao-automatica";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ const SCAN_LIMIT = 500;
 /** What acts is the product, not a person — `emitLeadActivity` writes as the system. */
 const CRON_ACTOR = { type: "webhook_source", id: "cron:handoff-devolucao" } as const;
 
-export interface DevolucaoResultado {
+export interface HandoffReturnResult {
   organizacoes: number;
   examinadas: number;
   devolvidas: number;
@@ -43,7 +43,7 @@ async function deadlinesByOrganization(admin: SupabaseClient): Promise<Map<strin
   if (error) throw new Error(`organizations: ${error.message}`);
   const deadlines = new Map<string, number>();
   for (const row of (data ?? []) as Array<{ id: string; settings: unknown }>) {
-    const minutes = lerPrazoDeDevolucaoMinutos(row.settings);
+    const minutes = readReturnDeadlineMinutes(row.settings);
     if (minutes !== null) deadlines.set(row.id, minutes);
   }
   return deadlines;
@@ -95,11 +95,11 @@ async function sessionsWithAgent(
   return out;
 }
 
-export async function devolverHandoffsVencidos(
+export async function returnExpiredHandoffs(
   admin: SupabaseClient,
   requestId: string,
   now: Date = new Date(),
-): Promise<DevolucaoResultado> {
+): Promise<HandoffReturnResult> {
   const deadlineByOrg = await deadlinesByOrganization(admin);
   if (deadlineByOrg.size === 0) return { organizacoes: 0, examinadas: 0, devolvidas: 0, falhas: 0 };
   const orgIds = [...deadlineByOrg.keys()];
@@ -117,9 +117,9 @@ export async function devolverHandoffsVencidos(
     .or("bot_silenced_until.eq.infinity,assignee_kind.eq.user,assigned_to_user_id.not.is.null")
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`conversations: ${error.message}`);
-  const conversations = (data ?? []) as ConversaEmHandoff[];
+  const conversations = (data ?? []) as ConversationInHandoff[];
 
-  const overdue = selecionarVencidas(conversations, {
+  const overdue = selectOverdue(conversations, {
     prazoPorOrg: deadlineByOrg,
     sessoesComAgente: await sessionsWithAgent(admin, orgIds),
     agoraMs: now.getTime(),
@@ -128,7 +128,7 @@ export async function devolverHandoffsVencidos(
   let returned = 0;
   let failures = 0;
   for (const { conversa: conversation, minutos: minutes } of overdue) {
-    const r = await devolverAtendimentoAoAgente(
+    const r = await returnCustomerServiceToAgent(
       { supabase: admin, organizationId: conversation.organization_id, actor: CRON_ACTOR, requestId },
       { conversationId: conversation.id, origem: { automatica: { minutos: minutes } } },
     );
@@ -174,16 +174,16 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   // THE IDLE FLOOR (#3731): with no conversation in human service there is no handoff to return.
-  if (await recursoOcioso("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let resultado: DevolucaoResultado;
+  let resultado: HandoffReturnResult;
   try {
-    resultado = await devolverHandoffsVencidos(createAdminClient(), requestId);
+    resultado = await returnExpiredHandoffs(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[handoff-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),

@@ -8,21 +8,21 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useNotificationPermission } from "@/hooks/notifications/useNotificationPermission";
 import {
-  ehMotivoDoAparelho,
-  encerrarPushDesteAparelho,
-  pushNaoEntrega,
+  isDeviceReason,
+  endPushOnThisDevice,
+  pushDoesNotDeliver,
   syncPushSubscription,
-  type ResultadoDaInscricao,
+  type PushSubscriptionResult,
 } from "@/lib/notifications/push_client";
 import {
   NOTIFY_UI_CATEGORIES,
-  SO_NO_CELULAR,
-  algumPushLigado,
-  assinarPrefs,
+  MOBILE_ONLY,
+  isAnyPushEnabled,
+  subscribeToPrefs,
   getPrefsSnapshot,
-  getPrefsSnapshotDoServidor,
-  gravarCanal,
-  pushEfetivo,
+  getServerPrefsSnapshot,
+  saveChannel,
+  effectivePush,
   type NotifyCategory,
   type NotifyChannelPref,
 } from "@/lib/notifications/prefs";
@@ -41,16 +41,16 @@ const LABELS: Record<NotifyCategory, string> = {
 export function NotificationPrefsClient() {
   const t = useT();
   const { permission, request } = useNotificationPermission();
-  const prefs = useSyncExternalStore(assinarPrefs, getPrefsSnapshot, getPrefsSnapshotDoServidor);
+  const prefs = useSyncExternalStore(subscribeToPrefs, getPrefsSnapshot, getServerPrefsSnapshot);
   const denied = permission === "denied";
   const unsupported = permission === "unsupported";
   // A inscrição que não pegou (issues #3116 e #3164). `null` = nada a dizer.
-  const [recusaDoPush, setRecusaDoPush] = useState<ResultadoDaInscricao | null>(null);
+  const [recusaDoPush, setRecusaDoPush] = useState<PushSubscriptionResult | null>(null);
   // A linha cujo interruptor produziu a recusa: a frase aparece embaixo dela.
   const [linhaDaRecusa, setLinhaDaRecusa] = useState<NotifyCategory>("message");
 
   /** A FRASE, POR CAUSA (issue #3164). */
-  function textoDaInscricao(r: ResultadoDaInscricao): string | null {
+  function textoDaInscricao(r: PushSubscriptionResult): string | null {
     if (r.situacao === "sem_rede")
       return t(
         "I couldn't reach the server, so this device wasn't subscribed: check the internet and turn Push on again.",
@@ -59,7 +59,7 @@ export function NotificationPrefsClient() {
       return t(
         "The server rejected this device's subscription, so alerts won't arrive: the Push switch went back to off.",
       );
-    if (r.situacao !== "ignorado" || !ehMotivoDoAparelho(r.motivo)) return null;
+    if (r.situacao !== "ignorado" || !isDeviceReason(r.motivo)) return null;
     switch (r.motivo) {
       case "sem_service_worker":
         return t(
@@ -85,20 +85,20 @@ export function NotificationPrefsClient() {
         if (next !== "granted") return;
       }
     }
-    const prefsNovas = gravarCanal(category, channel, on);
+    const prefsNovas = saveChannel(category, channel, on);
     if (channel !== "push") return;
     // Cada tipo é um interruptor próprio. O aparelho só sai do push quando
     // todos estão desligados;
-    if (!algumPushLigado(prefsNovas)) {
+    if (!isAnyPushEnabled(prefsNovas)) {
       setRecusaDoPush(null);
-      await encerrarPushDesteAparelho();
+      await endPushOnThisDevice();
       return;
     }
     const resultado = await syncPushSubscription();
     setLinhaDaRecusa(category);
     // ⚠️ DIZER e DESLIGAR são decisões separadas (#3157). Quem decide se o
     // interruptor volta a desligar é `pushNaoEntrega`, pela CAUSA:
-    if (on && pushNaoEntrega(resultado)) gravarCanal(category, "push", false);
+    if (on && pushDoesNotDeliver(resultado)) saveChannel(category, "push", false);
     setRecusaDoPush(resultado && textoDaInscricao(resultado) ? resultado : null);
   }
 
@@ -132,14 +132,14 @@ export function NotificationPrefsClient() {
                 ) : null}
                 {cat === linhaDaRecusa && recusaDoPush !== null ? (
                   <div
-                    className={`mt-1 text-xs ${pushNaoEntrega(recusaDoPush) ? "text-destructive" : "text-muted-foreground"}`}
+                    className={`mt-1 text-xs ${pushDoesNotDeliver(recusaDoPush) ? "text-destructive" : "text-muted-foreground"}`}
                     data-testid="push-recusado"
                     data-motivo={
                       recusaDoPush.situacao === "ignorado"
                         ? recusaDoPush.motivo
                         : recusaDoPush.situacao
                     }
-                    role={pushNaoEntrega(recusaDoPush) ? "alert" : "status"}
+                    role={pushDoesNotDeliver(recusaDoPush) ? "alert" : "status"}
                   >
                     <p>{textoDaInscricao(recusaDoPush)}</p>
                     {recusaDoPush.situacao === "recusado" && recusaDoPush.motivo ? (
@@ -152,7 +152,7 @@ export function NotificationPrefsClient() {
                 <Switch checked={false} disabled aria-label={`${t(LABELS[cat])} via email`} />
               </td>
               <td className="px-4 py-3 text-center">
-                {SO_NO_CELULAR.has(cat) ? (
+                {MOBILE_ONLY.has(cat) ? (
                   // Dentro do app este aviso é o da Central, com som próprio.
                   <span className="text-muted-foreground" title={t("Inside the app, this alert shows up in the Alerts center.")}>
                     —
@@ -167,7 +167,7 @@ export function NotificationPrefsClient() {
               </td>
               <td className="px-4 py-3 text-center">
                 <Switch
-                  checked={pushEfetivo(prefs, cat, "push")}
+                  checked={effectivePush(prefs, cat, "push")}
                   disabled={denied || unsupported}
                   onCheckedChange={(on) => void onToggle(cat, "push", on)}
                   aria-label={`${t(LABELS[cat])} via push`}

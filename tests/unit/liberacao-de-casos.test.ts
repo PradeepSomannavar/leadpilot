@@ -5,9 +5,9 @@ const errorOfLog = vi.fn();
 vi.mock("@/lib/logger", () => ({ logger: { error: (...args: unknown[]) => errorOfLog(...args) } }));
 
 import {
-  avisoDeVazioDeCasos,
-  lerLiberacaoDeCasos,
-  LIBERACAO_INDEFINIDA,
+  emptyCasesNotice,
+  readCaseAvailability,
+  UNKNOWN_CASE_AVAILABILITY,
 } from "@/lib/ai/cases/liberacao-de-casos";
 
 function customerFalse(tables: Record<string, { data: unknown; error: { message: string } | null }>) {
@@ -55,11 +55,11 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       },
     });
 
-    const release = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await readCaseAvailability(client, "org-1");
 
     expect(release.estado).toBe("ligada");
 
-    expect(avisoDeVazioDeCasos(release, ADMIN)).toBeNull();
+    expect(emptyCasesNotice(release, ADMIN)).toBeNull();
   });
 
   it("all off: Off, with the single agent as the direct link target", async () => {
@@ -68,8 +68,8 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       ai_agent_versions: { data: [version("v1", "a1", "published", false)], error: null },
     });
 
-    const release = await lerLiberacaoDeCasos(client, "org-1");
-    const notice = avisoDeVazioDeCasos(release, ADMIN);
+    const release = await readCaseAvailability(client, "org-1");
+    const notice = emptyCasesNotice(release, ADMIN);
 
     expect(release).toMatchObject({ estado: "desligada", rascunhoLigado: false, agenteUnicoId: "a1", agentes: 1 });
     expect(notice).toEqual({
@@ -89,7 +89,7 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       },
     });
 
-    const notice = avisoDeVazioDeCasos(await lerLiberacaoDeCasos(client, "org-1"), ADMIN);
+    const notice = emptyCasesNotice(await readCaseAvailability(client, "org-1"), ADMIN);
 
     expect(notice).toMatchObject({ motivo: "chave_desligada", alvo: "lista", href: "/app/ai/agents" });
   });
@@ -103,11 +103,11 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       },
     });
 
-    const release = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await readCaseAvailability(client, "org-1");
 
     expect(release.estado).toBe("desligada");
     expect(release.rascunhoLigado).toBe(true);
-    expect(avisoDeVazioDeCasos(release, ADMIN)?.motivo).toBe("falta_publicar");
+    expect(emptyCasesNotice(release, ADMIN)?.motivo).toBe("falta_publicar");
   });
 
   it("archived agent does not count: neither his published nor his draft", async () => {
@@ -119,7 +119,7 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       },
     });
 
-    const release = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await readCaseAvailability(client, "org-1");
 
     expect(release.estado).toBe("desligada");
     expect(release.agenteUnicoId).toBe("a2");
@@ -131,7 +131,7 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       ai_agent_versions: { data: [], error: null },
     });
 
-    const notice = avisoDeVazioDeCasos(await lerLiberacaoDeCasos(client, "org-1"), ADMIN);
+    const notice = emptyCasesNotice(await readCaseAvailability(client, "org-1"), ADMIN);
 
     expect(notice?.motivo).toBe("sem_agente");
   });
@@ -142,10 +142,10 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       ai_agents: { data: null, error: { message: "relation does not exist" } },
     });
 
-    const release = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await readCaseAvailability(client, "org-1");
 
-    expect(release).toEqual(LIBERACAO_INDEFINIDA);
-    expect(avisoDeVazioDeCasos(release, ADMIN)).toBeNull();
+    expect(release).toEqual(UNKNOWN_CASE_AVAILABILITY);
+    expect(emptyCasesNotice(release, ADMIN)).toBeNull();
     expect(errorOfLog).toHaveBeenCalledTimes(1);
   });
 
@@ -155,10 +155,10 @@ describe("readLiberacaoDeCasos — who can open a case in this organization", ()
       ai_agent_versions: { data: [version("v1", "a1", "published", false)], error: null },
     });
 
-    const release = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await readCaseAvailability(client, "org-1");
 
-    expect(avisoDeVazioDeCasos(release, ATTENDANT)).toMatchObject({ href: null, podeEditar: false });
-    expect(avisoDeVazioDeCasos(release, MANAGER)).toMatchObject({
+    expect(emptyCasesNotice(release, ATTENDANT)).toMatchObject({ href: null, podeEditar: false });
+    expect(emptyCasesNotice(release, MANAGER)).toMatchObject({
       href: "/app/ai/agents/a1#cases_enabled",
       podeEditar: false,
     });

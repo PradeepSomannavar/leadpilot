@@ -1,5 +1,5 @@
 
-import { fusoValido } from '@/lib/tempo/fusos';
+import { validTimeZone } from '@/lib/tempo/fusos';
 
 import type { Logger } from '../obs/logger';
 import type { Queryable } from '../queue/queue';
@@ -34,13 +34,13 @@ interface ChannelKnobsRow {
  * O fuso em que a janela de envio é avaliada: o do NÚMERO, se alguém o escolheu
  * em Conexões › Proteção de envio; senão o da ORGANIZAÇÃO; senão o padrão.
  */
-export function fusoDaJanela(
+export function windowTimeZone(
   fromChannel: string | null | undefined,
   fromOrganization: string | null | undefined,
 ): string {
   if (fromChannel) return fromChannel;
   const tz = fromOrganization?.trim() ?? '';
-  return tz !== '' && fusoValido(tz) ? tz : PACING_DEFAULTS.timezone;
+  return tz !== '' && validTimeZone(tz) ? tz : PACING_DEFAULTS.timezone;
 }
 
 
@@ -58,7 +58,7 @@ export function parseWarmupCaps(value: unknown): WarmupStep[] | null {
 }
 
 
-export function parseDiasDaProspeccao(value: unknown): number[] | null {
+export function parseProspectingDays(value: unknown): number[] | null {
   if (!Array.isArray(value)) return null;
   const days = [
     ...new Set(
@@ -133,7 +133,7 @@ export async function loadChannelKnobs(
 
 
       prospeccaoDias: (() => {
-        const days = parseDiasDaProspeccao(row.prospeccao_dias);
+        const days = parseProspectingDays(row.prospeccao_dias);
         if (days) return days;
         if (row.prospeccao_dias !== null && row.prospeccao_dias !== undefined) {
           logger?.warn('prospeccao_dias inválido em channel_knobs — usando a regra antiga', {
@@ -144,7 +144,7 @@ export async function loadChannelKnobs(
         const sunday = row.allow_sunday ?? PACING_DEFAULTS.allowSunday;
         return sunday ? [...PACING_DEFAULTS.prospeccaoDias] : [1, 2, 3, 4, 5, 6];
       })(),
-      timezone: fusoDaJanela(row.timezone, row.org_timezone),
+      timezone: windowTimeZone(row.timezone, row.org_timezone),
       warmupDailyCaps,
     },
     numberActivatedAt: row.number_activated_at,

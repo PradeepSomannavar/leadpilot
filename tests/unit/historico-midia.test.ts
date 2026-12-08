@@ -39,8 +39,8 @@ vi.mock("@/lib/waha/client", () => ({
   }),
 }));
 
-import { rodarUmaRodada } from "@/lib/channels/historico/rodada";
-import { MARGEM_PARA_CHAMADA_MS, TETO_DO_DOWNLOAD_MS } from "@/lib/channels/historico/prazo";
+import { runRound } from "@/lib/channels/historico/rodada";
+import { CALL_MARGIN_MS, MAX_DOWNLOAD_MS } from "@/lib/channels/historico/prazo";
 
 const ORG = "org-1";
 const IMP = "imp-1";
@@ -195,7 +195,7 @@ describe("historical media", () => {
     channel.midia[idChannel("I1")] = { url: "http://canal/files/i1.jpg", erro: false };
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
 
     expect(r.status).toBe("concluida");
     expect(channel.baixadas).toEqual([["nome-no-canal", TEL, idChannel("I1")]]);
@@ -221,7 +221,7 @@ describe("historical media", () => {
     channel.midia[idChannel("I2")] = { url: "http://canal/files/i2.jpg", erro: false };
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
 
     expect(r.status).toBe("concluida");
     const n1 = db.messages.find((m) => m.external_id === idChannel("A1"))!;
@@ -233,7 +233,7 @@ describe("historical media", () => {
 
     channel.baixadas = [];
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(channel.baixadas).toEqual([]);
     expect(emits(db)).toHaveLength(1);
   });
@@ -251,7 +251,7 @@ describe("historical media", () => {
     }));
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(db.messages).toHaveLength(3);
     expect(db.messages.every((m) => (m.metadata as Row).media_status === "fora_do_escopo")).toBe(true);
     expect(channel.baixadas).toEqual([]);
@@ -263,7 +263,7 @@ describe("historical media", () => {
     channel.midia[idChannel("I3")] = "lanca";
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(db.importacoes.get(IMP)!.erro).toContain("waha_media_500");
     expect(db.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 0, offsetMensagens: 0 });
@@ -271,7 +271,7 @@ describe("historical media", () => {
     expect((db.messages[0]!.metadata as Row).media_status).toBe("pendente");
     channel.midia[idChannel("I3")] = { url: "http://canal/files/i3.jpg", erro: false };
     db.importacoes.set(IMP, { ...db.importacoes.get(IMP)!, status: "rodando" });
-    const r2 = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r2 = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r2.status).toBe("concluida");
     expect(db.messages).toHaveLength(1);
     expect(db.messages[0]!.media_url).toBe("http://canal/files/i3.jpg");
@@ -287,7 +287,7 @@ describe("historical media", () => {
     const reconnect = () => db.importacoes.set(IMP, { ...db.importacoes.get(IMP)!, status: "rodando" });
 
     for (const n of [1, 2]) {
-      const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+      const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
       expect(r.status).toBe("erro");
       expect((q1().metadata as Row).tentativas_midia).toBe(n);
       expect((q1().metadata as Row).media_status).toBe("pendente");
@@ -295,7 +295,7 @@ describe("historical media", () => {
       expect(db.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 0, offsetMensagens: 0 });
       reconnect();
     }
-    const r3 = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r3 = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r3.status).toBe("concluida");
     expect((q1().metadata as Row).media_status).toBe("indisponivel");
     expect(q1().media_url).toBeNull();
@@ -309,10 +309,10 @@ describe("historical media", () => {
     channel.midia[idChannel("R1")] = "lanca";
     const db = databaseOfLie();
     newImport(db);
-    expect((await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING)).status).toBe("erro");
+    expect((await runRound(db.admin as never, IMP, WITHOUT_CEILING)).status).toBe("erro");
     channel.midia[idChannel("R1")] = { url: "http://canal/files/r1.jpg", erro: false };
     db.importacoes.set(IMP, { ...db.importacoes.get(IMP)!, status: "rodando" });
-    expect((await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING)).status).toBe("concluida");
+    expect((await runRound(db.admin as never, IMP, WITHOUT_CEILING)).status).toBe("concluida");
     expect(db.messages[0]!.metadata).toMatchObject({ media_status: "solicitada", historico_importado: "true" });
     expect(emits(db)).toHaveLength(1);
 
@@ -326,7 +326,7 @@ describe("historical media", () => {
     newImport(db);
 
     const ceiling = { conversas: 10, mensagens: 300, chamadas: 5 };
-    const r1 = await rodarUmaRodada(db.admin as never, IMP, ceiling);
+    const r1 = await runRound(db.admin as never, IMP, ceiling);
     expect(r1.status).toBe("rodando");
     expect(channel.baixadas).toHaveLength(1);
     expect(db.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 0, offsetMensagens: 0, conferida: true });
@@ -335,7 +335,7 @@ describe("historical media", () => {
 
     let last = r1;
     for (let i = 0; i < 6 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(db.admin as never, IMP, ceiling);
+      last = await runRound(db.admin as never, IMP, ceiling);
     }
     expect(last.status).toBe("concluida");
 
@@ -363,9 +363,9 @@ describe("historical media", () => {
 
     db.messages.push({ id: "m-vivo", organization_id: ORG, external_id: idChannel("T1"), metadata: {} });
     const ceiling = { conversas: 10, mensagens: 300, chamadas: 3 };
-    let last = await rodarUmaRodada(db.admin as never, IMP, ceiling);
+    let last = await runRound(db.admin as never, IMP, ceiling);
     for (let i = 0; i < 6 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(db.admin as never, IMP, ceiling);
+      last = await runRound(db.admin as never, IMP, ceiling);
     }
     expect(last.status).toBe("concluida");
     expect(db.messages).toHaveLength(3);
@@ -385,7 +385,7 @@ describe("historical media", () => {
     newImport(db);
     const round = () => {
       const deadline = clock + 45_000;
-      return rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING, { prazo: deadline, relogio: () => clock }).then((r) => ({
+      return runRound(db.admin as never, IMP, WITHOUT_CEILING, { prazo: deadline, relogio: () => clock }).then((r) => ({
         r,
         prazo: deadline,
       }));
@@ -398,8 +398,8 @@ describe("historical media", () => {
     expect(channel.baixadas.length).toBeGreaterThan(0);
     expect(channel.baixadas.length).toBeLessThan(names.length);
 
-    expect(channel.opcoesDoDownload.every((o) => o?.tetoMs === TETO_DO_DOWNLOAD_MS)).toBe(true);
-    expect(TETO_DO_DOWNLOAD_MS).toBeLessThanOrEqual(MARGEM_PARA_CHAMADA_MS);
+    expect(channel.opcoesDoDownload.every((o) => o?.tetoMs === MAX_DOWNLOAD_MS)).toBe(true);
+    expect(MAX_DOWNLOAD_MS).toBeLessThanOrEqual(CALL_MARGIN_MS);
 
     expect(db.importacoes.get(IMP)!.cursor).toMatchObject({ indiceConversa: 0, offsetMensagens: 0 });
 
@@ -423,8 +423,8 @@ describe("historical media", () => {
     channel.mensagens = [image("E1", now - 86_400)];
     const db = databaseOfLie();
     newImport(db, { cursor: { indiceConversa: 0, offsetMensagens: 0, desde: now - 30 * 86_400 } });
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING, {
-      prazo: 1_000 + MARGEM_PARA_CHAMADA_MS - 1,
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING, {
+      prazo: 1_000 + CALL_MARGIN_MS - 1,
       relogio: () => 1_000,
     });
     expect(r.status).toBe("rodando");
@@ -443,9 +443,9 @@ describe("historical media", () => {
     };
     const db = databaseOfLie();
     newImport(db);
-    let last = { status: "rodando" } as Awaited<ReturnType<typeof rodarUmaRodada>>;
+    let last = { status: "rodando" } as Awaited<ReturnType<typeof runRound>>;
     for (let i = 0; i < 30 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING, { prazo: clock + 45_000, relogio: () => clock });
+      last = await runRound(db.admin as never, IMP, WITHOUT_CEILING, { prazo: clock + 45_000, relogio: () => clock });
     }
     expect(last.status).toBe("concluida");
     for (const n of names) {
@@ -462,7 +462,7 @@ describe("historical media", () => {
     channel.midia[idChannel("T2")] = { url: "http://canal/files/t2.jpg", erro: false };
     const db = databaseOfLie();
     newImport(db);
-    const r1 = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r1 = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r1.status).not.toBe("erro");
     expect(db.importacoes.get(IMP)!.erro ?? null).toBeNull();
     const t1 = () => db.messages.find((m) => m.external_id === idChannel("T1"))!;
@@ -472,7 +472,7 @@ describe("historical media", () => {
 
     let last = r1;
     for (let i = 0; i < 6 && last.status === "rodando"; i++) {
-      last = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+      last = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
       expect(last.status).not.toBe("erro");
     }
     expect(last.status).toBe("concluida");
@@ -485,7 +485,7 @@ describe("historical media", () => {
     channel.midia[idChannel("F1")] = "lanca";
     const db = databaseOfLie();
     newImport(db);
-    const r = await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    const r = await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(r.status).toBe("erro");
     expect(db.importacoes.get(IMP)!.erro).toContain("waha_media_500");
   });
@@ -495,7 +495,7 @@ describe("historical media", () => {
     channel.midia[idChannel("I4")] = { url: "http://canal/files/i4.jpg", erro: false };
     const db = databaseOfLie();
     newImport(db);
-    await rodarUmaRodada(db.admin as never, IMP, WITHOUT_CEILING);
+    await runRound(db.admin as never, IMP, WITHOUT_CEILING);
     expect(new Set(db.rpcs.map((r) => r.fn))).toEqual(
       new Set(["fn_titular_apagado_a_pedido", "fn_upsert_wa_contact", "fn_upsert_wa_conversation_importada", "emit_event"]),
     );

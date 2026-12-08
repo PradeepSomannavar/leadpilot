@@ -8,11 +8,11 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { translate } from "@/lib/i18n/dicionario";
 import { listMessagesQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { comNomeDeQuemEnviou } from "@/lib/users/nome-de-quem-enviou";
+import { withSenderName } from "@/lib/users/nome-de-quem-enviou";
 
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 
@@ -36,8 +36,8 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   }
 
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const activeOrganizationResult = await orgAtivaDaApi(authUser, requestId);
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
+  const activeOrganizationResult = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
   const activeOrg = activeOrganizationResult.org;
   if (!activeOrg) {
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
       qsParsed.data,
     );
     // #4031 — Include the name of the team member who sent each message in the payload.
-    const messagesWithSenderName = await comNomeDeQuemEnviou(messages, activeOrg.orgId);
+    const messagesWithSenderName = await withSenderName(messages, activeOrg.orgId);
     return ok(messagesWithSenderName, { requestId, meta: { cursor, has_more } });
   } catch (error) {
     if (error instanceof ApiError) {

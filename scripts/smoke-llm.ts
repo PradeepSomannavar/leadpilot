@@ -11,10 +11,10 @@ import {
   llmEdgeConfigFromEnv,
   LlmBudgetExceededError,
 } from '@/lib/agent-engine/edge/llm/run-model-call';
-import { custoInformadoPeloOpenRouter } from '@/lib/agent-engine/edge/llm/pricing';
+import { costReportedByOpenRouter } from '@/lib/agent-engine/edge/llm/pricing';
 import { stablePrefixHash } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
-import { passoSeguinteLeuOCache } from './lib/cache-do-laco';
+import { didNextStepReadCache } from './lib/cache-do-laco';
 
 const DB_URL = process.env.SMOKE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54329/postgres';
 const MODEL = process.env.SMOKE_MODEL ?? 'claude-haiku-4-5';
@@ -325,14 +325,14 @@ async function smokeOpenRouter(db: pg.Pool): Promise<void> {
   });
   const stepsLocal = c3.result.steps ?? [];
   check(stepsLocal.length >= 2, `OpenRouter: o laço rodou ${stepsLocal.length} passos`);
-  const tail = stepsLocal[0] && stepsLocal[1] ? passoSeguinteLeuOCache(stepsLocal[0].usage, stepsLocal[1].usage) : null;
+  const tail = stepsLocal[0] && stepsLocal[1] ? didNextStepReadCache(stepsLocal[0].usage, stepsLocal[1].usage) : null;
   check(
     tail?.ok === true,
     `OpenRouter: o passo 2 leu do cache tudo o que o passo 1 deixou nele (${tail?.lido ?? '?'} ≥ ${tail?.deixado ?? '?'})`,
   );
 
   for (const [i, c] of [c1, c2, c3].entries()) {
-    const invoice = custoInformadoPeloOpenRouter(c.result);
+    const invoice = costReportedByOpenRouter(c.result);
     check(invoice !== undefined && invoice > 0, `OpenRouter: chamada ${i + 1} trouxe usage.cost (${invoice}c)`);
     const { rows } = await db.query<{ cost: number }>(`select cost_cents::float8 as cost from llm_calls where id = $1`, [c.callId]);
     check(

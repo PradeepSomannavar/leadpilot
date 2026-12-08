@@ -2,25 +2,25 @@
 
 import { z } from "zod";
 
-import { ehHexValido, normalizarHex } from "./rampa";
+import { isValidHex, normalizeHex } from "./rampa";
 
 
-export const FORMATO_ATUAL = 1;
+export const CURRENT_FORMAT = 1;
 
 
-export const ALGORITMO_ATUAL = 1;
+export const CURRENT_ALGORITHM = 1;
 
 
-export const PAPEIS_DA_SEMENTE = ["accent", "marca"] as const;
-export type PapelDaSemente = (typeof PAPEIS_DA_SEMENTE)[number];
+export const SEED_ROLES = ["accent", "marca"] as const;
+export type SeedRole = (typeof SEED_ROLES)[number];
 
-export function ehPapelConhecido(role: string): role is PapelDaSemente {
-  return (PAPEIS_DA_SEMENTE as readonly string[]).includes(role);
+export function isKnownRole(role: string): role is SeedRole {
+  return (SEED_ROLES as readonly string[]).includes(role);
 }
 
-export const CAMINHO_DA_SEMENTE = "semente_hex";
+export const SEED_PATH = "semente_hex";
 
-export const esquemaDaCorDaMarca = z
+export const brandingColorSchema = z
   .object({
     format: z.number().int().min(1),
     algo: z.number().int().min(1),
@@ -29,24 +29,24 @@ export const esquemaDaCorDaMarca = z
 
 
 
-      .refine(ehHexValido, { message: "semente_hex isn't a color hex" }),
+      .refine(isValidHex, { message: "semente_hex isn't a color hex" }),
     papel_da_semente: z.string().min(1).default("accent"),
   })
   .catchall(z.unknown());
 
-export type CorDaMarca = z.infer<typeof esquemaDaCorDaMarca>;
+export type BrandingColor = z.infer<typeof brandingColorSchema>;
 
 
-export function envelopeDeSemente(
+export function seedEnvelope(
   hex: string,
-  role: PapelDaSemente = "accent",
-): CorDaMarca {
+  role: SeedRole = "accent",
+): BrandingColor {
   const raw = hex.trim();
   return {
-    format: FORMATO_ATUAL,
-    algo: ALGORITMO_ATUAL,
+    format: CURRENT_FORMAT,
+    algo: CURRENT_ALGORITHM,
 
-    semente_hex: ehHexValido(raw) ? normalizarHex(raw) : raw,
+    semente_hex: isValidHex(raw) ? normalizeHex(raw) : raw,
     papel_da_semente: role,
   };
 }

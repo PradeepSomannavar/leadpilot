@@ -4,16 +4,16 @@ import { useCallback, useRef, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useRefetchDeSeguranca, type RefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
+import { useSafetyRefetch, type SafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
-export interface TimelineAoVivo {
+export interface LiveTimeline {
   itens: TimelineItemView[];
   isLoading: boolean;
   isError: boolean;
   chegouAoVivo: Set<string>;
   realtimeStatus: string;
-  seguranca: RefetchDeSeguranca;
+  seguranca: SafetyRefetch;
 }
 
 async function fetchTimeline(leadId: string): Promise<TimelineItemView[]> {
@@ -35,7 +35,7 @@ function eventId(payload: unknown): string | null {
 export function useLeadTimeline(
   leadId: string | null,
   contactId: string | null,
-): TimelineAoVivo {
+): LiveTimeline {
   const qc = useQueryClient();
   const queryKey = ["timeline", leadId] as const;
   const [arrivedLive, setArrivedLive] = useState<Set<string>>(new Set());
@@ -73,7 +73,7 @@ export function useLeadTimeline(
   });
   void contactId;
 
-  const security = useRefetchDeSeguranca<TimelineItemView[]>({
+  const security = useSafetyRefetch<TimelineItemView[]>({
     queryKey,
     assinatura: (d) => `${d?.length ?? 0}:${d?.[0]?.id ?? ""}`,
     ultimaEntrega: lastDelivery,

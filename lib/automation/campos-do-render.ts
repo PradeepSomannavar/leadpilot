@@ -1,23 +1,23 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
 export const CAMPOS_DO_FUNIL_NO_CONTEXTO = "campos-do-funil";
 
 
-export const SEPARADOR_DAS_OPCOES = ", ";
+export const OPTION_SEPARATOR = ", ";
 
 
-export interface OpcaoDaLista {
+export interface ListOption {
   value: string;
   label: string;
 }
 
 
-export function anexarCamposDoFunil(
+export function attachPipelineFields(
   context: Record<string, unknown>,
   fields: readonly CustomFieldDef[],
 ): void {
@@ -26,10 +26,10 @@ export function anexarCamposDoFunil(
 }
 
 
-export function opcoesDoCampoNoContexto(
+export function fieldOptionsInContext(
   context: Record<string, unknown>,
   key: string,
-): readonly OpcaoDaLista[] | null {
+): readonly ListOption[] | null {
   const fields = context[CAMPOS_DO_FUNIL_NO_CONTEXTO];
   if (!Array.isArray(fields)) return null;
   for (const field of fields) {
@@ -39,7 +39,7 @@ export function opcoesDoCampoNoContexto(
     if (!Array.isArray(options) || options.length === 0) return null;
 
     const valid = options.filter(
-      (option): option is OpcaoDaLista =>
+      (option): option is ListOption =>
         !!option &&
         typeof option === "object" &&
         typeof (option as { value?: unknown }).value === "string" &&
@@ -51,25 +51,25 @@ export function opcoesDoCampoNoContexto(
 }
 
 
-export function valorComRotulo(
+export function valueWithLabel(
   context: Record<string, unknown>,
   key: string,
   value: unknown,
 ): unknown {
-  const options = opcoesDoCampoNoContexto(context, key);
+  const options = fieldOptionsInContext(context, key);
   if (!options) {
 
-    return Array.isArray(value) ? value.join(SEPARADOR_DAS_OPCOES) : value;
+    return Array.isArray(value) ? value.join(OPTION_SEPARATOR) : value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => labelOfOneValue(options, item)).join(SEPARADOR_DAS_OPCOES);
+    return value.map((item) => labelOfOneValue(options, item)).join(OPTION_SEPARATOR);
   }
   if (typeof value !== "string") return value;
   return labelOfOneValue(options, value);
 }
 
 
-function labelOfOneValue(options: readonly OpcaoDaLista[], value: unknown): string {
+function labelOfOneValue(options: readonly ListOption[], value: unknown): string {
   const text = typeof value === "string" ? value : String(value ?? "");
 
 
@@ -83,7 +83,7 @@ interface ContextLead {
 }
 
 
-export async function hidratarCamposDoFunil(
+export async function hydratePipelineFields(
   context: Record<string, unknown>,
   admin: SupabaseClient,
   organizationId: string,
@@ -107,5 +107,5 @@ export async function hidratarCamposDoFunil(
     .maybeSingle();
 
   const settings = (data as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
-  anexarCamposDoFunil(context, camposDoFunil(settings));
+  attachPipelineFields(context, pipelineFields(settings));
 }

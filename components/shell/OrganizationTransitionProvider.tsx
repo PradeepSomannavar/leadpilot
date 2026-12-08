@@ -4,11 +4,11 @@ import { resetRealtimeAuthentication } from "@/lib/supabase/browser";
 import { createPortal } from "react-dom";
 
 const Context = createContext<{ begin: (label: string) => void; cancel: () => void } | null>(null);
-export const AVISO = "support-context-transition";
+export const NOTICE = "support-context-transition";
 
 function noticeSubsequentOnDocument() {
   let notice: string | null, thisLocal: string | null;
-  try { notice = localStorage.getItem(AVISO); thisLocal = sessionStorage.getItem(AVISO); } catch { return false; }
+  try { notice = localStorage.getItem(NOTICE); thisLocal = sessionStorage.getItem(NOTICE); } catch { return false; }
   if (notice === thisLocal) return false;
   return Number(notice) > Date.now() - performance.now();
 }
@@ -21,14 +21,14 @@ export function OrganizationTransitionProvider({ children }: { children: ReactNo
     if (parent) return;
     const reload = () => {
       try {
-        const consumed = localStorage.getItem(AVISO);
-        if (consumed !== null) sessionStorage.setItem(AVISO, consumed);
+        const consumed = localStorage.getItem(NOTICE);
+        if (consumed !== null) sessionStorage.setItem(NOTICE, consumed);
       } catch { /* armazenamento bloqueado: a aba segue sem o carimbo */ }
       resetRealtimeAuthentication();
       setPending("Updating support session…");
       window.location.reload();
     };
-    const changed = (event: StorageEvent) => { if (event.key === AVISO) reload(); };
+    const changed = (event: StorageEvent) => { if (event.key === NOTICE) reload(); };
     window.addEventListener("storage", changed);
     if (noticeSubsequentOnDocument()) reload();
     return () => window.removeEventListener("storage", changed);

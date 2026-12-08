@@ -7,12 +7,12 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import type { Conversation } from "@/lib/types/messaging";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
   // Spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
 
   const { data, error } = await supabase.rpc("fn_conversation_assign", {
@@ -65,7 +65,7 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
 
   // Releasing has returned control to automation since 0173 (the RPC clears
   // `bot_silenced_until`), so the timeline entry is not decoration:
-  await registrarTrocaDeComando({
+  await recordControlChange({
     supabase,
     organizationId: conversation.organization_id,
     conversationId: conversation.id,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { FAIXA_LIMITES, resolveBand, type ScoreBand } from "../../lib/kanban/score-band";
+import { BAND_LIMITS, resolveBand, type ScoreBand } from "../../lib/kanban/score-band";
 
 function defOfConstraint(name: string): string {
   return sql(
@@ -21,7 +21,7 @@ describe("track × score coherence (migration 0074)", () => {
 
 
 
-    for (const [range, lim] of Object.entries(FAIXA_LIMITES) as Array<
+    for (const [range, lim] of Object.entries(BAND_LIMITS) as Array<
       [ScoreBand, { min: number; max: number }]
     >) {
       const excerpt = new RegExp(`'${range}'::text\\)[^)]*?\\)`, "s").test(def);
@@ -44,7 +44,7 @@ describe("track × score coherence (migration 0074)", () => {
     for (let score = 0; score <= 100; score++) {
       for (const previousLocal of previous) {
         const range = resolveBand(score, previousLocal);
-        const lim = FAIXA_LIMITES[range];
+        const lim = BAND_LIMITS[range];
         expect(
           score >= lim.min && score <= lim.max,
           `resolveBand(${score}, ${previousLocal}) devolveu '${range}', que o CHECK recusaria ` +

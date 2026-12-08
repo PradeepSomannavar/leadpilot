@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  TAMANHO_MAXIMO_DO_TEXTO,
-  enviaAvisoForaDoHorario,
-  lerTextoDoAvisoDeFeriadoForaDoHorario,
-  lerTextoDoAvisoForaDoHorario,
-  textoDoAvisoHoje,
-  type ContatoDoAviso,
-  type PortasDoAviso,
+  MAX_TEXT_LENGTH,
+  sendAfterHoursNotice,
+  readHolidayAfterHoursNoticeText,
+  readAfterHoursNoticeText,
+  todayNoticeText,
+  type NoticeContact,
+  type NoticePorts,
 } from "@/lib/agent-engine/agent/aviso-fora-do-horario";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -36,7 +36,7 @@ const NOTICE_HOLIDAY =
   "Hoje é feriado nacional e não estamos atendendo. Recebemos sua mensagem e respondemos no próximo dia útil.";
 
 interface Cenario {
-  contato?: Partial<ContatoDoAviso>;
+  contato?: Partial<NoticeContact>;
 
   feriadoHoje?: boolean;
   jaAvisado?: boolean;
@@ -45,7 +45,7 @@ interface Cenario {
 
 function scenario(options: Cenario = {}) {
   const sent: { body: string; chave: string }[] = [];
-  const ports: PortasDoAviso = {
+  const ports: NoticePorts = {
     async leContato() {
       return {
         isBlocked: false,
@@ -87,7 +87,7 @@ async function triggers(inputLocal: {
   cenario?: Cenario;
 }) {
   const c = scenario(inputLocal.cenario);
-  const decision = await enviaAvisoForaDoHorario(c.portas, {
+  const decision = await sendAfterHoursNotice(c.portas, {
     organizationId: ORG,
     conversationId: CONVERSATION,
     contactId: CONTACT,
@@ -132,7 +132,7 @@ describe("out-of-hours notice on a national holiday (#3877)", () => {
 
   it("national holiday WITHOUT custom text: today's notice, byte for byte", async () => {
     const triggerConfig = { filters: { business_hours: { ...WINDOW, notice: NOTICE } } };
-    const ofConfig = lerTextoDoAvisoForaDoHorario(triggerConfig);
+    const ofConfig = readAfterHoursNoticeText(triggerConfig);
     expect(ofConfig).toBe(NOTICE);
 
     const { decisao: decisionLocal2, enviados: sentLocal3 } = await triggers({
@@ -266,33 +266,33 @@ describe("notice_feriado in trigger_config (#3877)", () => {
   it("reads only the notice's sibling key", () => {
     const cfg = config({ ...WINDOW, notice: NOTICE, notice_feriado: NOTICE_HOLIDAY });
 
-    expect(lerTextoDoAvisoForaDoHorario(cfg)).toBe(NOTICE);
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(cfg)).toBe(NOTICE_HOLIDAY);
+    expect(readAfterHoursNoticeText(cfg)).toBe(NOTICE);
+    expect(readHolidayAfterHoursNoticeText(cfg)).toBe(NOTICE_HOLIDAY);
   });
 
   it("missing, empty, whitespace-only or wrong type: null, with nothing invented", () => {
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice: NOTICE }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: "" }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: "   " }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: 42 }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(null)).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice: NOTICE }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: "" }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: "   " }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: 42 }))).toBeNull();
+    expect(readHolidayAfterHoursNoticeText(null)).toBeNull();
   });
 
   it("respects the notice's same 1000-character cap", () => {
-    const huge = "x".repeat(TAMANHO_MAXIMO_DO_TEXTO + 500);
-    const read = lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: huge }));
+    const huge = "x".repeat(MAX_TEXT_LENGTH + 500);
+    const read = readHolidayAfterHoursNoticeText(config({ ...WINDOW, notice_feriado: huge }));
 
-    expect(read).toHaveLength(TAMANHO_MAXIMO_DO_TEXTO);
+    expect(read).toHaveLength(MAX_TEXT_LENGTH);
   });
 
   it("textoDoAvisoHoje selects by the day's fact without rewriting", () => {
-    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
+    expect(todayNoticeText({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
       NOTICE_HOLIDAY,
     );
-    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: false })).toBe(NOTICE);
-    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: null, ehFeriadoNacional: true })).toBe(NOTICE);
-    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: "  ", ehFeriadoNacional: true })).toBe(NOTICE);
-    expect(textoDoAvisoHoje({ texto: null, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
+    expect(todayNoticeText({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: false })).toBe(NOTICE);
+    expect(todayNoticeText({ texto: NOTICE, textoDeFeriado: null, ehFeriadoNacional: true })).toBe(NOTICE);
+    expect(todayNoticeText({ texto: NOTICE, textoDeFeriado: "  ", ehFeriadoNacional: true })).toBe(NOTICE);
+    expect(todayNoticeText({ texto: null, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
       NOTICE_HOLIDAY,
     );
   });

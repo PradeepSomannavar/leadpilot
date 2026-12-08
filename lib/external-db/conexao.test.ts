@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fecharPool, fecharTodosOsPools, obterPool } from "./conexao";
-import type { ConexaoExterna } from "./types";
+import { closePool, closeAllPools, getPool } from "./conexao";
+import type { ExternalConnection } from "./types";
 
-function connection(over: Partial<ConexaoExterna> = {}): ConexaoExterna {
+function connection(over: Partial<ExternalConnection> = {}): ExternalConnection {
   return {
     id: "conn-1",
     organizationId: "org-1",
@@ -27,35 +27,35 @@ function connection(over: Partial<ConexaoExterna> = {}): ConexaoExterna {
 }
 
 afterEach(async () => {
-  await fecharTodosOsPools();
+  await closeAllPools();
 });
 
 describe("obterPool — cache and invalidation", () => {
   it("reuses the SAME pool for the same connection", () => {
-    expect(obterPool(connection())).toBe(obterPool(connection()));
+    expect(getPool(connection())).toBe(getPool(connection()));
   });
 
   it("recreates pool when updated_at changes after credential edits", () => {
-    const before = obterPool(connection());
-    const after = obterPool(connection({ versao: "2026-09-12T00:00:00.000Z" }));
+    const before = getPool(connection());
+    const after = getPool(connection({ versao: "2026-09-12T00:00:00.000Z" }));
     expect(after).not.toBe(before);
   });
 
   it("recreates pool when the same connection changes host", () => {
-    const beforeLocal = obterPool(connection());
-    const afterLocal = obterPool(connection({ host: "outro.exemplo.com" }));
+    const beforeLocal = getPool(connection());
+    const afterLocal = getPool(connection({ host: "outro.exemplo.com" }));
     expect(afterLocal).not.toBe(beforeLocal);
   });
 
   it("fecharPool discards cache; next use opens another pool", async () => {
-    const beforeLocal2 = obterPool(connection());
-    await fecharPool("conn-1");
-    expect(obterPool(connection())).not.toBe(beforeLocal2);
+    const beforeLocal2 = getPool(connection());
+    await closePool("conn-1");
+    expect(getPool(connection())).not.toBe(beforeLocal2);
   });
 
   it("different connections have different pools", () => {
-    const a = obterPool(connection({ id: "a" }));
-    const b = obterPool(connection({ id: "b" }));
+    const a = getPool(connection({ id: "a" }));
+    const b = getPool(connection({ id: "b" }));
     expect(a).not.toBe(b);
   });
 });

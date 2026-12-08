@@ -3,9 +3,9 @@ import path from "node:path";
 
 const FILE = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "lib", "admin", "navegacao.ts");
 
-export type ItemDoAdmin = { href: string; rotulo: string };
+export type AdminMenuItem = { href: string; rotulo: string };
 
-export function menuDoAdmin(): ItemDoAdmin[] {
+export function adminMenu(): AdminMenuItem[] {
   const source = readFileSync(FILE, "utf8");
   const items = [...source.matchAll(/\{\s*href:\s*"(\/admin\/[a-z0-9/-]+)",\s*label:\s*"([^"]+)"/g)].map((m) => ({
     href: m[1]!,

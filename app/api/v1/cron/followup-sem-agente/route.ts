@@ -6,11 +6,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   createSupabaseFollowupGateDb,
-  exigeAgente,
-  fluxoPedeAgente,
+  requiresAgent,
+  flowRequiresAgent,
   type FollowupGateDb,
 } from "@/lib/followup/agent-followup-gate";
 
@@ -39,7 +39,7 @@ interface UnarmedPointer {
   active_version_id: string | null;
 }
 
-export function corpoDoAviso(name: string, kind: string): string {
+export function noticeBody(name: string, kind: string): string {
   const when = HOW_IT_TRIGGERS[kind] ?? "by the configured trigger";
   return (
     `The «${name}» flow is published and would trigger ${when} — but no published agent arms it, so no contact enters. Open AI › Agents, choose the agent that serves this number, check «${name}» under "follow-ups it arms" and publish the version. This warning resolves itself once the link exists.`
@@ -51,13 +51,13 @@ function pointerStillNeedsAgent(graph: unknown | undefined): boolean {
   if (graph == null || typeof graph !== "object") return true;
   const nodes = (graph as { nodes?: unknown }).nodes;
   if (!Array.isArray(nodes)) return true;
-  return fluxoPedeAgente({ nodes });
+  return flowRequiresAgent({ nodes });
 }
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -79,7 +79,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const candidates: UnarmedPointer[] = (data ?? []).flatMap((row) => {
     const cfg = row.trigger_config as { kind?: unknown } | null;
     const kind = typeof cfg?.kind === "string" ? cfg.kind : "manual";
-    return exigeAgente(kind)
+    return requiresAgent(kind)
       ? [{
           id: row.id as string,
           organization_id: row.organization_id as string,
@@ -181,7 +181,7 @@ async function handle(req: NextRequest): Promise<Response> {
       // is.
       severity: "warn",
       title: `The «${pointer.name}» follow-up isn't triggering`,
-      body: corpoDoAviso(pointer.name, pointer.kind),
+      body: noticeBody(pointer.name, pointer.kind),
       ref_kind: "followup_flow",
       ref_id: pointer.id,
     });

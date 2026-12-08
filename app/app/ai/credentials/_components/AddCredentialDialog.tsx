@@ -32,13 +32,13 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { credentialsListQueryKey, type CredentialRow, type ServiceProvider } from "@/hooks/ai/useCredentials";
 import {
-  IDS_COM_CHAVE,
-  PROVEDORES_COM_CHAVE,
-  PROVEDOR_POR_ASSINATURA,
-  type ProvedorComChave,
+  IDS_WITH_KEYS,
+  PROVIDERS_WITH_KEYS,
+  SUBSCRIPTION_PROVIDER,
+  type ProviderWithKey,
 } from "@/lib/ai/pontos/provedores";
-import { IDS_DE_SERVICO, PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
-import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
+import { SERVICE_IDS, SERVICE_PROVIDERS } from "@/lib/ai/pontos/provedores-de-servico";
+import { describeValidationError } from "@/lib/ai/credenciais/erro-de-validacao";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
@@ -50,7 +50,7 @@ const SUBSCRIPTION_MESSAGE =
 
 const formSchema = z.object({
   // Derive from the same lists as the route (`lib/ai/pontos/provedores.ts` and `provedores-de-servico.ts`).
-  provider: z.enum([...IDS_COM_CHAVE, ...IDS_DE_SERVICO]),
+  provider: z.enum([...IDS_WITH_KEYS, ...SERVICE_IDS]),
   // Let people paste only the key. If the name is blank, use the provider name
   // (see `onSubmit`): the database requires one, but users need not invent one.
   label: z.string().trim().max(80),
@@ -77,7 +77,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The Jev card opens the dialog with Jev selected; Credentials defaults to Anthropic. */
-  providerInicial?: ProvedorComChave;
+  providerInicial?: ProviderWithKey;
   /** Runs after saving so callers outside Credentials can refresh their data. */
   aoSalvar?: () => void;
 }
@@ -86,7 +86,7 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
   const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
-  const [provider, setProvider] = useState<ProvedorComChave | ServiceProvider>(initialProvider);
+  const [provider, setProvider] = useState<ProviderWithKey | ServiceProvider>(initialProvider);
   const [label, setLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
   /** OpenAI-compatible API address, used only by the custom provider. */
@@ -98,11 +98,11 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
   const providerInfo =
-    PROVEDORES_COM_CHAVE.find((p) => p.id === provider) ??
-    PROVEDORES_DE_SERVICO.find((p) => p.id === provider) ??
-    PROVEDORES_COM_CHAVE[0];
+    PROVIDERS_WITH_KEYS.find((p) => p.id === provider) ??
+    SERVICE_PROVIDERS.find((p) => p.id === provider) ??
+    PROVIDERS_WITH_KEYS[0];
   /** Connect the ChatGPT account by signing in, not by pasting a key (#2952). */
-  const isSubscription = provider === PROVEDOR_POR_ASSINATURA;
+  const isSubscription = provider === SUBSCRIPTION_PROVIDER;
 
   const reset = () => {
     setProvider(initialProvider);
@@ -201,14 +201,14 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
         if (justCreated?.models_available != null) {
           // "Models" does not describe a voice provider's catalog. The key
           // returns the account's voices, not chat models.
-          const substantivo = PROVEDORES_DE_SERVICO.some((p) => p.id === justCreated.provider)
+          const substantivo = SERVICE_PROVIDERS.some((p) => p.id === justCreated.provider)
             ? t("voices available.")
             : t("models available.");
           toast.success(
             `${t("Validated")} — ${justCreated.models_available.length} ${substantivo}`,
           );
         } else if (justCreated?.validation_error) {
-          const validationError = descreverErroDeValidacao(justCreated.validation_error, justCreated.provider);
+          const validationError = describeValidationError(justCreated.validation_error, justCreated.provider);
           toast.error(
             validationError.generico
               ? `${t("Validation failed")} (${justCreated.validation_error}).`
@@ -245,13 +245,13 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="cred-provider">{t("Provider")}</Label>
-            <Select value={provider} onValueChange={(v) => setProvider(v as ProvedorComChave | ServiceProvider)}>
+            <Select value={provider} onValueChange={(v) => setProvider(v as ProviderWithKey | ServiceProvider)}>
               <SelectTrigger id="cred-provider">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  {PROVEDORES_COM_CHAVE.map((p) => (
+                  {PROVIDERS_WITH_KEYS.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.rotulo}
                     </SelectItem>
@@ -260,7 +260,7 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
                 <SelectSeparator />
                 <SelectGroup>
                   <SelectLabel>{t("Voice services")}</SelectLabel>
-                  {PROVEDORES_DE_SERVICO.map((p) => (
+                  {SERVICE_PROVIDERS.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.rotulo}
                     </SelectItem>
@@ -294,7 +294,7 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
                   {connection.erro === null
                     ? ""
                     : (() => {
-                        const described = descreverErroDeValidacao(connection.erro, provider);
+                        const described = describeValidationError(connection.erro, provider);
                         return described.generico
                           ? `${t("Validation failed")} (${connection.erro}).`
                           : t(described.frase);

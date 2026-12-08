@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { formatCents, formatSomaPorMoeda, somaPorMoeda } from "@/lib/money";
+import { formatCents, formatSumByCurrency, sumByCurrency } from "@/lib/money";
 
-export type Pendente = {
+export type PendingOrder = {
   appointment_id: string;
   title: string;
   starts_at: string;
@@ -17,9 +17,9 @@ export type Pendente = {
   currency?: string | null;
 };
 
-export type FormaDePagamento = { id: string; name: string; account_id: string | null };
+export type PaymentMethod = { id: string; name: string; account_id: string | null };
 
-export function AtendimentosSemComanda({
+export function CustomerServiceWithoutOrderTickets({
   pendentes: pendingAppointments,
   formas: paymentMethods,
   moeda: currency,
@@ -27,8 +27,8 @@ export function AtendimentosSemComanda({
   pendenteDeEnvio: sending,
   onFaturar: onBill,
 }: {
-  pendentes: Pendente[];
-  formas: FormaDePagamento[];
+  pendentes: PendingOrder[];
+  formas: PaymentMethod[];
   /**
    * The organization's currency (#1531): used for EVERY current suggested price
    * (`calendar_event_types` has no currency column — 0358) and the rule for …
@@ -59,7 +59,7 @@ export function AtendimentosSemComanda({
   );
   // SUM BY CURRENCY (#1531): R$ 5.000,00 plus 5.000,00 € is not 10.000 of
   // anything.
-  const total = somaPorMoeda(
+  const total = sumByCurrency(
     selectedWithPrice,
     (p) => p.suggested_price_cents,
     (p) => p.currency ?? currency,
@@ -134,7 +134,7 @@ export function AtendimentosSemComanda({
           >
             {t("Bill")}{" "}
             {total.size > 0
-              ? `(${formatSomaPorMoeda(total, formatCents, { primeira: currency })})`
+              ? `(${formatSumByCurrency(total, formatCents, { primeira: currency })})`
               : ""}
           </Button>
 

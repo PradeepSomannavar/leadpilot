@@ -2,15 +2,15 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { erroTecnicoConhecido } from "@/lib/automation/resultado-para-recibo";
+import { knownTechnicalError } from "@/lib/automation/resultado-para-recibo";
 
 import {
-  cobrarFrases,
-  descrever,
-  lerMapaDeMotivos,
-  literaisDoProdutor,
-  varrerMotivosDeParada,
-  type DeclaracaoDeOrigem,
+  requirePhrases,
+  describeStopReasonOccurrence,
+  readReasonMap,
+  producerLiterals,
+  scanStopReasons,
+  type SourceDeclaration,
 } from "./helpers/motivos-de-parada";
 
 const ROOT = join(__dirname, "..", "..");
@@ -27,7 +27,7 @@ const HOW_CONSERTAR =
   "Se o motivo não deveria chegar à tela (identificador de wire), tire-o do `detail.reason`. " +
   "Confira com: pnpm test:unit tests/unit/motivo-de-parada-tem-frase.test.ts";
 
-const ORIGENS: DeclaracaoDeOrigem[] = [
+const ORIGENS: SourceDeclaration[] = [
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",
     expressao: "guarda.reason",
@@ -136,9 +136,9 @@ const ORIGENS: DeclaracaoDeOrigem[] = [
 ];
 
 describe("the phrase map and the code that emits the reasons cannot diverge", () => {
-  const map = lerMapaDeMotivos(ROOT, SCREEN);
-  const scan = varrerMotivosDeParada({ raizDoProjeto: ROOT, raizes: AREAS_THAT_EMITEM });
-  const billing = cobrarFrases(scan, map, ORIGENS, ROOT);
+  const map = readReasonMap(ROOT, SCREEN);
+  const scan = scanStopReasons({ raizDoProjeto: ROOT, raizes: AREAS_THAT_EMITEM });
+  const billing = requirePhrases(scan, map, ORIGENS, ROOT);
 
   const reasonsMap = [...map.keys()];
 
@@ -159,7 +159,7 @@ describe("the phrase map and the code that emits the reasons cannot diverge", ()
   });
 
   it("no reason issued by the actions reaches the screen without phrase on the map", () => {
-    const withoutPhrase = descrever(billing.faltando);
+    const withoutPhrase = describeStopReasonOccurrence(billing.faltando);
     expect(
       billing.faltando.length,
       `${billing.faltando.length} motivo(s) sem frase: quem opera lê o CÓDIGO cru na aba Atividade.\n` +
@@ -181,13 +181,13 @@ describe("the phrase map and the code that emits the reasons cannot diverge", ()
   it("every reason with a phrase survives the receipt (it is in CODIGOS_DAS_ACOES)", () => {
     const emitidos = [
       ...scan.literais,
-      ...ORIGENS.flatMap((o) => (o.produtor ? literaisDoProdutor(ROOT, o.produtor.arquivo) : [])),
+      ...ORIGENS.flatMap((o) => (o.produtor ? producerLiterals(ROOT, o.produtor.arquivo) : [])),
     ];
-    const deleted = emitidos.filter((o) => map.has(o.motivo) && !erroTecnicoConhecido(o.motivo));
+    const deleted = emitidos.filter((o) => map.has(o.motivo) && !knownTechnicalError(o.motivo));
     expect(
       deleted.length,
       `${deleted.length} motivo(s) com frase que o recibo troca por internal_error:\n` +
-        `${descrever(deleted)}\nConserto: acrescente o código a CODIGOS_DAS_ACOES em ` +
+        `${describeStopReasonOccurrence(deleted)}\nConserto: acrescente o código a CODIGOS_DAS_ACOES em ` +
         "lib/automation/resultado-para-recibo.ts.",
     ).toBe(0);
   });
@@ -206,10 +206,10 @@ describe("the phrase map and the code that emits the reasons cannot diverge", ()
 });
 
 describe("ratchet tooth: the fixture tests both sides", () => {
-  const map = lerMapaDeMotivos(ROOT, SCREEN);
+  const map = readReasonMap(ROOT, SCREEN);
 
   it("GREEN fixture passes: motif with phrase on the map and ending that brings the phrase itself", () => {
-    const scan = varrerMotivosDeParada({
+    const scan = scanStopReasons({
       raizDoProjeto: ROOT,
       raizes: [`${ROOT_OF_FIXTURES}/verde`],
     });
@@ -221,15 +221,15 @@ describe("ratchet tooth: the fixture tests both sides", () => {
       scan.resultados,
       "a fixture verde não produziu resultado de ação: a regra sob teste não foi exercitada",
     ).toBe(2);
-    expect(cobrarFrases(scan, map, [], ROOT).faltando).toEqual([]);
+    expect(requirePhrases(scan, map, [], ROOT).faltando).toEqual([]);
   });
 
   it("RED fixture fails new motif without phrase, with file:line", () => {
-    const scan = varrerMotivosDeParada({
+    const scan = scanStopReasons({
       raizDoProjeto: ROOT,
       raizes: [`${ROOT_OF_FIXTURES}/vermelha`],
     });
-    const missing = cobrarFrases(scan, map, [], ROOT).faltando;
+    const missing = requirePhrases(scan, map, [], ROOT).faltando;
     expect(missing.map((o) => o.motivo).sort()).toEqual([
       "motivo_novo_sem_frase",
       "outro_motivo_sem_frase",

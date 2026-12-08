@@ -4,11 +4,11 @@ import * as React from "react";
 
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { lerEscolhaNoEnvio, type EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
+import { readSendChoice, type SendChoice } from "@/lib/agenda/escolha-no-envio";
 
 /** #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?". */
-export const ESCOLHAS_DA_AGENDA: Array<{
-  valor: EscolhaNoEnvio;
+export const CALENDAR_CHOICES: Array<{
+  valor: SendChoice;
   rotulo: string;
   ajuda: string;
 }> = [
@@ -32,14 +32,14 @@ export const ESCOLHAS_DA_AGENDA: Array<{
   },
 ];
 
-export function EscolhaQuandoHaCompromisso({
+export function ExistingAppointmentChoice({
   escolha,
   onChange,
   disabled,
 }: {
-  /** O valor JÁ lido com `lerEscolhaNoEnvio` — quem chama não reimplementa a leitura. */
-  escolha: EscolhaNoEnvio;
-  onChange: (escolha: EscolhaNoEnvio) => void;
+  /** O valor JÁ lido com `readSendChoice` — quem chama não reimplementa a leitura. */
+  escolha: SendChoice;
+  onChange: (escolha: SendChoice) => void;
   /**
    * Desligado quando o dono do envio está desligado (follow-up parado, por
    * exemplo): oferecer a escolha ali prometeria um efeito que não acontece.
@@ -58,7 +58,7 @@ export function EscolhaQuandoHaCompromisso({
         )}
       </p>
       <div role="radiogroup" aria-labelledby={`${grupo}-rotulo`} className="space-y-1">
-        {ESCOLHAS_DA_AGENDA.map((opcao) => (
+        {CALENDAR_CHOICES.map((opcao) => (
           <label
             key={opcao.valor}
             className="flex cursor-pointer items-start gap-2 rounded-md border p-3"
@@ -87,4 +87,4 @@ export function EscolhaQuandoHaCompromisso({
  * Reexporta a leitura para quem já importa o componente e precisa do valor
  * tolerante (a chave ausente vale `adiar`):
  */
-export { lerEscolhaNoEnvio };
+export { readSendChoice };

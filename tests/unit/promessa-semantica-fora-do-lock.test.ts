@@ -8,7 +8,7 @@ import {
   type RunBeforeSendArgs,
 } from '@/lib/agent-engine/guardrails/before-send';
 import {
-  memoizarPorCandidata,
+  memoizeByCandidate,
   type PromiseClassification,
 } from '@/lib/agent-engine/guardrails/promise/semantic';
 
@@ -158,7 +158,7 @@ describe('semantic conference runs out of number lock possession', () => {
 describe('memoizeByCandidate — the same phrase is not paid twice in a shift', () => {
   it('fail-safe re-run with the same body reuses classification', async () => {
     const sort = vi.fn(async (cLocal: string): Promise<PromiseClassification> => NOT_AND_PROMISE);
-    const memo = memoizarPorCandidata(sort);
+    const memo = memoizeByCandidate(sort);
     await memo('frase A');
     await memo('frase A');
     await memo('frase B');
@@ -167,7 +167,7 @@ describe('memoizeByCandidate — the same phrase is not paid twice in a shift', 
 
   it('failure is not left in the memo — the next pass tries again', async () => {
     let time = 0;
-    const memo = memoizarPorCandidata(async () => {
+    const memo = memoizeByCandidate(async () => {
       time += 1;
       if (time === 1) throw new Error('upstream 503');
       return NOT_AND_PROMISE;
@@ -182,7 +182,7 @@ describe('memoizarByCandidata — new evidence invalidates the previous verdict'
   it('the same sentence after the model queries the price is classified again', async () => {
     let evidencias: string[] = [];
     const sort = vi.fn(async (cLocal: string): Promise<PromiseClassification> => NOT_AND_PROMISE);
-    const memo = memoizarPorCandidata(sort, () => JSON.stringify(evidencias));
+    const memo = memoizeByCandidate(sort, () => JSON.stringify(evidencias));
     await memo('faço por R$ 90');
     await memo('faço por R$ 90');
     evidencias = ['catalogo:produto-1'];

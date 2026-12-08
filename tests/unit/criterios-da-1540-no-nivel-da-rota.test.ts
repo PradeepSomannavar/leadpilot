@@ -18,16 +18,16 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => dubles.adminAt
 
 vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/agenda/protecao-followup")>()),
-  protecaoAgendaSupabase: dubles.protecao,
+  calendarProtectionSupabase: dubles.protecao,
 }));
 
 vi.mock("@/lib/notifications/web_push", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notifications/web_push")>()),
-  enviarPushAoUsuario: vi.fn(async () => undefined),
+  sendPushToUser: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
-  portaDaAplicacao: () => portWorld(dubles.adminAtual.valor as WorldFalse),
+  applicationPort: () => portWorld(dubles.adminAtual.valor as WorldFalse),
 }));
 
 import "@/lib/automation/actions/register-all";

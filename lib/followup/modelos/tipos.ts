@@ -6,19 +6,19 @@ import type { TriggerConfig } from "@/lib/followup/api-schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
 
-export const NICHOS_DE_MODELO = ["clinica"] as const;
-export type NichoDeModelo = (typeof NICHOS_DE_MODELO)[number];
+export const TEMPLATE_NICHES = ["clinica"] as const;
+export type TemplateNiche = (typeof TEMPLATE_NICHES)[number];
 
 
-export interface EntradaDoModelo {
+export interface TemplateInput {
 
   stageId?: string;
 }
 
-export interface ModeloDeFollowup {
+export interface FollowupTemplate {
 
   id: string;
-  nicho: NichoDeModelo;
+  nicho: TemplateNiche;
 
   nome: string;
 
@@ -31,17 +31,17 @@ export interface ModeloDeFollowup {
   pedeEtapa: boolean;
   handoffPolicy: "pause" | "cancel" | "allow";
 
-  gatilho(input: EntradaDoModelo): TriggerConfig;
+  gatilho(input: TemplateInput): TriggerConfig;
   grafo: FlowGraph;
 }
 
 
-export function toquesDoModelo(graph: FlowGraph): number {
+export function templateTouches(graph: FlowGraph): number {
   return graph.nodes.filter((n) => n.type === "action").length;
 }
 
 
-export function horizonteDoModeloMs(graphLocal: FlowGraph): number {
+export function templateHorizonMs(graphLocal: FlowGraph): number {
   const outputs = new Map<string, string[]>();
   for (const e of graphLocal.edges) outputs.set(e.source, [...(outputs.get(e.source) ?? []), e.target]);
   const byId = new Map(graphLocal.nodes.map((n) => [n.id, n]));

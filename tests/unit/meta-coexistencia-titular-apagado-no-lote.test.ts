@@ -10,23 +10,23 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => state.contato,
-  encontrarContatoPorTelefoneComAnonimizacao: async () => state.contato,
+  findContactByPhone: async () => state.contato,
+  findContactByPhoneWithAnonymization: async () => state.contato,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehNumeroInternoDeAviso: async () => false,
-  registrarMensagemIgnorada: async () => undefined,
+  isInternalNoticeNumber: async () => false,
+  recordIgnoredMessage: async () => undefined,
 }));
-vi.mock("@/lib/channels/marcar-conversa", () => ({ marcarConversaComMensagem: async () => undefined }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pausarIaPorAtendimentoManual: async () => true }));
+vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: async () => undefined }));
+vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pauseAiForManualCustomerService: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import {
-  MOTIVO_CONTATO_ANONIMIZADO,
-  MOTIVO_TITULAR_APAGADO,
-  perguntarTitularesApagadosNoLote,
-  telefonesDoLote,
+  ANONYMIZED_CONTACT_REASON,
+  DELETED_DATA_SUBJECT_REASON,
+  askDeletedBatchDataSubjects,
+  batchPhones,
 } from "@/lib/channels/meta/titular-apagado";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -105,7 +105,7 @@ describe("perguntarTitularesApagadosNoLote", () => {
   it("canonicalizes, takes duplicates and makes ONE query with the entire batch", async () => {
     state.lote = { data: [canonicalPhoneBR(PHONE)], error: null };
 
-    const r = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", [
+    const r = await askDeletedBatchDataSubjects(adminFalse(), "org-1", [
       PHONE,
       PHONE,
       OTHER,
@@ -122,7 +122,7 @@ describe("perguntarTitularesApagadosNoLote", () => {
   });
 
   it("lot without phone doesn't consult anything", async () => {
-    const r = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", []);
+    const r = await askDeletedBatchDataSubjects(adminFalse(), "org-1", []);
 
     expect(state.rpcs).toEqual([]);
     expect([...r.apagados]).toEqual([]);
@@ -130,16 +130,16 @@ describe("perguntarTitularesApagadosNoLote", () => {
 
   it("error and response outside the contract did NOT see 'no one deleted' in silence", async () => {
     state.lote = { data: null, error: { message: "boom" } };
-    const withError = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", [PHONE]);
+    const withError = await askDeletedBatchDataSubjects(adminFalse(), "org-1", [PHONE]);
     expect(withError.erro).toBe("boom");
 
     state.lote = { data: null, error: null };
-    const withoutList = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", [PHONE]);
+    const withoutList = await askDeletedBatchDataSubjects(adminFalse(), "org-1", [PHONE]);
     expect(withoutList.erro).toBe("response without a list");
   });
 
   it("phonesDoLote resolves variants for the canonical form of CRM", () => {
-    expect(telefonesDoLote([OTHER, WITHOUT_NONO])).toEqual([canonicalPhoneBR(OTHER)]);
+    expect(batchPhones([OTHER, WITHOUT_NONO])).toEqual([canonicalPhoneBR(OTHER)]);
   });
 });
 
@@ -152,7 +152,7 @@ describe("synchronizing contacts with the batch already responded to", () => {
 
     expect(createdContact()).toBe(0);
     expect(state.gravacoes).toEqual([]);
-    expect(r).toEqual({ status: "ignored", reason: MOTIVO_TITULAR_APAGADO });
+    expect(r).toEqual({ status: "ignored", reason: DELETED_DATA_SUBJECT_REASON });
 
     expect(calls("fn_titular_apagado_a_pedido")).toEqual([]);
   });
@@ -161,7 +161,7 @@ describe("synchronizing contacts with the batch already responded to", () => {
     const phones = [PHONE, OTHER, "5519977776666", "5519966665555", "5519955554444"];
     const admin = adminFalse();
 
-    const batch = await perguntarTitularesApagadosNoLote(admin, "org-1", phones);
+    const batch = await askDeletedBatchDataSubjects(admin, "org-1", phones);
     const outcomes = [];
     for (const phone of phones) {
       outcomes.push(await ingestMetaAppContactSync(admin, event(phone, "Ana Souza"), OWNER, batch.apagados));
@@ -185,7 +185,7 @@ describe("synchronizing contacts with the batch already responded to", () => {
 
     expect(createdContact()).toBe(0);
     expect(state.gravacoes).toEqual([]);
-    expect(r).toEqual({ status: "ignored", reason: MOTIVO_CONTATO_ANONIMIZADO });
+    expect(r).toEqual({ status: "ignored", reason: ANONYMIZED_CONTACT_REASON });
   });
 
   it("existing normal record continues to receive the name of the agenda", async () => {
@@ -205,7 +205,7 @@ describe("synchronizing contacts with the batch already responded to", () => {
     state.lote = { data: [], error: null };
     const admin = adminFalse("org-2");
 
-    const batch = await perguntarTitularesApagadosNoLote(admin, "org-2", [PHONE]);
+    const batch = await askDeletedBatchDataSubjects(admin, "org-2", [PHONE]);
     const r = await ingestMetaAppContactSync(admin, event(PHONE), { organizationId: "org-2" } as never, batch.apagados);
 
     expect(calls("fn_titulares_apagados_a_pedido")[0]?.args).toMatchObject({ p_org: "org-2" });
@@ -214,7 +214,7 @@ describe("synchronizing contacts with the batch already responded to", () => {
   });
 
   it("batch with error: falls into the individual question, failed closed, and NOT to the queue", async () => {
-    const batch = await perguntarTitularesApagadosNoLote(
+    const batch = await askDeletedBatchDataSubjects(
       { rpc: async () => ({ data: null, error: { message: "sem função" } }) } as unknown as SupabaseClient,
       "org-1",
       [PHONE, OTHER],
@@ -239,7 +239,7 @@ describe("idempotence", () => {
   it("the same batch run twice gives the same result", async () => {
     state.lote = { data: [canonicalPhoneBR(PHONE)], error: null };
     const admin = adminFalse();
-    const batch = await perguntarTitularesApagadosNoLote(admin, "org-1", [PHONE, OTHER]);
+    const batch = await askDeletedBatchDataSubjects(admin, "org-1", [PHONE, OTHER]);
 
     const firstLocal = [];
     for (const phone of [PHONE, OTHER]) {
@@ -254,7 +254,7 @@ describe("idempotence", () => {
     }
 
     expect(secondLocal).toEqual(firstLocal);
-    expect(secondLocal[0]).toEqual({ status: "ignored", reason: MOTIVO_TITULAR_APAGADO });
+    expect(secondLocal[0]).toEqual({ status: "ignored", reason: DELETED_DATA_SUBJECT_REASON });
     expect(afterOfFirst).toBe(1);
     expect(createdContact()).toBe(1);
   });

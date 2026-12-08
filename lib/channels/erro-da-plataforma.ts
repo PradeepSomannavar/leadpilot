@@ -28,7 +28,7 @@ const CODE_OF_PARTNER =
   /\b(INVALID_TEMPLATE_PARAMS|INVALID_TEMPLATE_HEADER|INVALID_TEMPLATE_BUTTON_PARAM|TEMPLATE_REQUIRED|message_allowance_exceeded)\b/;
 const CODE_OF_PRE_FLIGHT = /^(template_not_approved|template_missing_values)\b/;
 
-export function codigoDaPlataforma(
+export function platformCode(
   errorCode: string | null | undefined,
   errorMessage: string | null | undefined,
 ): string | null {
@@ -50,7 +50,7 @@ export function codigoDaPlataforma(
 
 const REJECTION_OF_TEMPLATE = /^(?:[a-z]+_(\d{1,6}|erro)|(template_missing|template_stale)):\s*/;
 
-export function recusaDoEnvioDeModelo(
+export function templateSendRejection(
   errorMessage: string | null | undefined,
 ): { codigo: string; textoDoProvedor: string } | null {
   const textLocal = (errorMessage ?? "").trim();
@@ -59,17 +59,17 @@ export function recusaDoEnvioDeModelo(
   return { codigo: (found[1] ?? found[2])!, textoDoProvedor: textLocal.slice(found[0].length).slice(0, 300) };
 }
 
-export function falhaDoEnvioInteiro(codeLocal: string | null): boolean {
+export function wholeSendFailure(codeLocal: string | null): boolean {
   return codeLocal !== null && OF_SENDING_WHOLE.has(codeLocal);
 }
 
-export function ehLimiteDeVelocidade(codeLocal2: string | null, message: string | null | undefined): boolean {
+export function isRateLimit(codeLocal2: string | null, message: string | null | undefined): boolean {
   if (codeLocal2 === "130429") return true;
   const textLocal2 = message ?? "";
   return /\brate_limited\b/i.test(textLocal2) || /^zernio_[a-z_]+: 429\b/.test(textLocal2);
 }
 
-export const FRASES_DA_PLATAFORMA: Record<string, string> = {
+export const PLATFORM_PHRASES: Record<string, string> = {
   "131050": "The person turned off this company's marketing messages on WhatsApp. Don't try again.",
   "131049":
     "WhatsApp limited how many promotions this person receives. You can try again after 24 hours.",
@@ -108,24 +108,24 @@ export const FRASES_DA_PLATAFORMA: Record<string, string> = {
   "4": "The connection with the Official WhatsApp reached its request limit for now. Try again later.",
 };
 
-export function fraseDaFalha(codeLocal3: string | null, textRaw: string | null | undefined): string | null {
-  if (codeLocal3 !== null && Object.hasOwn(FRASES_DA_PLATAFORMA, codeLocal3)) return FRASES_DA_PLATAFORMA[codeLocal3]!;
+export function failurePhrase(codeLocal3: string | null, textRaw: string | null | undefined): string | null {
+  if (codeLocal3 !== null && Object.hasOwn(PLATFORM_PHRASES, codeLocal3)) return PLATFORM_PHRASES[codeLocal3]!;
   const raw = (textRaw ?? "").trim();
   return raw === "" ? null : raw.slice(0, 300);
 }
 
 const BRAND_OF_WAIT = /\[espera:(\d{1,6})s\]/;
 
-export function marcaDeEspera(seconds: number | null): string {
+export function waitMarker(seconds: number | null): string {
   return seconds !== null && Number.isFinite(seconds) && seconds > 0 ? ` [espera:${Math.ceil(seconds)}s]` : "";
 }
 
-export function esperaPedidaPeloCanal(error: string | null | undefined): number | null {
+export function channelRequestedWait(error: string | null | undefined): number | null {
   const foundLocal = BRAND_OF_WAIT.exec(error ?? "");
   return foundLocal ? Number(foundLocal[1]) * 1000 : null;
 }
 
-export function segundosDoRetryAfter(value: string | null | undefined, nowLocal: number = Date.now()): number | null {
+export function retryAfterSeconds(value: string | null | undefined, nowLocal: number = Date.now()): number | null {
   const rawLocal = (value ?? "").trim();
   if (rawLocal === "") return null;
   if (/^\d+$/.test(rawLocal)) return Number(rawLocal);

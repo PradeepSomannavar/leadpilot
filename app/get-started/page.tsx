@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { RecoverOrganizationForm } from "@/components/auth/RecoverOrganizationForm";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { estadoDoPedido } from "@/lib/auth/registration-requests";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { requestState } from "@/lib/auth/registration-requests";
+import { translate } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { lerCadastroNaTela, planoInicialDoSeletor } from "@/lib/cobranca/cadastro";
+import { readSignupView, initialSelectorPlan } from "@/lib/cobranca/cadastro";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -34,26 +34,26 @@ export default async function GetStartedPage() {
 
   // Fora da árvore de `app/app/layout.tsx`, como as telas públicas: o idioma
   // vem do próprio usuário, e o formulário precisa do provider para o `useT()`.
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
 
   // COM APROVAÇÃO (migration 0383): a mesma tela vira o pedido. A tabela só é
   // lida nesse modo — com a chave desligada, esta tela faz exatamente o que …
-  const comAprovacao = (await modoDeCadastro()) === "com_aprovacao";
-  const pedido = comAprovacao ? await estadoDoPedido(user.id) : null;
+  const comAprovacao = (await signupMode()) === "com_aprovacao";
+  const pedido = comAprovacao ? await requestState(user.id) : null;
   const aguardando = pedido === "pending" || pedido === "rejected";
 
   // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do
   // `branding()` — o banco vence e o `.env` é o piso.
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
 
   // Os planos do cadastro (#2846): quem chega aqui sem plano escolhido (conta
   // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora.
-  const cadastro = aguardando ? null : await lerCadastroNaTela(createAdminClient());
+  const cadastro = aguardando ? null : await readSignupView(createAdminClient());
   const planos = cadastro?.oferecidos ?? [];
   const escolhido = authUser?.user_metadata?.cobranca_plan_id;
   const planoInicial = planos.some((p) => p.id === escolhido)
     ? (escolhido as string)
-    : planoInicialDoSeletor(planos, cadastro?.padraoId ?? null);
+    : initialSelectorPlan(planos, cadastro?.padraoId ?? null);
 
   return (
     <IdiomaProvider locale={user.idioma}>

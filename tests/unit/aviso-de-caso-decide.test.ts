@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  EVENTO_CASO_ABERTO,
-  EVENTO_CASO_FECHADO,
-  IDADE_MAXIMA_DO_EVENTO_MS,
-  aplicaAvisoDeCaso,
-  type AvisoDeps,
+  CASE_OPENED_EVENT,
+  CASE_CLOSED_EVENT,
+  MAX_EVENT_AGE_MS,
+  applyCaseNotice,
+  type NoticeDeps,
 } from "@/lib/escalacao/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
@@ -20,7 +20,7 @@ function event(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "66666666-6666-4666-8666-666666666666",
     organization_id: ORG,
-    event_type: EVENTO_CASO_ABERTO,
+    event_type: CASE_OPENED_EVENT,
     entity_kind: "agent_case",
     entity_id: CASE,
     payload: { case_id: CASE, conversation_id: CONVERSATION, contact_id: CONTACT, source: "agent" },
@@ -50,7 +50,7 @@ interface State {
   canceladas: number;
 }
 
-function builds(over: Partial<State> = {}, deps: Partial<AvisoDeps> = {}) {
+function builds(over: Partial<State> = {}, deps: Partial<NoticeDeps> = {}) {
   const e: State = {
     cfg: {
       organization_id: ORG,
@@ -85,7 +85,7 @@ function builds(over: Partial<State> = {}, deps: Partial<AvisoDeps> = {}) {
     ...over,
   };
 
-  const base: AvisoDeps = {
+  const base: NoticeDeps = {
     clock: () => NOW,
     urlPublica: "https://crm.exemplo.com.br",
     origemDoDreno: () => "worker",
@@ -177,13 +177,13 @@ afterEach(() => {
 describe("notice to support — no outcome is `error`", () => {
   it("event of another type exits `skipped`", async () => {
     const { deps } = builds();
-    const r = await aplicaAvisoDeCaso(deps, event({ event_type: "message.received" }));
+    const r = await applyCaseNotice(deps, event({ event_type: "message.received" }));
     expect(r.status).toBe("skipped");
   });
 
   it("without configuration (the path of ALL installation that never turned on) comes out `skipped`", async () => {
     const { deps, estado: state } = builds({ cfg: null });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("skipped");
     expect(r.detail).toContain("sem_configuracao");
     expect(state.enviados).toHaveLength(0);
@@ -191,7 +191,7 @@ describe("notice to support — no outcome is `error`", () => {
 
   it("Off configuration leaves `skipped`, without touching the network", async () => {
     const { deps, estado: state } = builds({ cfg: { channel_session_id: CHANNEL, telefone_destino: "+5531998966398", ligado: false } });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("skipped");
     expect(state.enviados).toHaveLength(0);
   });
@@ -211,7 +211,7 @@ describe("notice to support — no outcome is `error`", () => {
     ];
     for (const world of mundos) {
       const { deps } = builds(world);
-      const r = await aplicaAvisoDeCaso(deps, event());
+      const r = await applyCaseNotice(deps, event());
       expect(r.status, JSON.stringify(world)).not.toBe("error");
     }
   });
@@ -220,7 +220,7 @@ describe("notice to support — no outcome is `error`", () => {
 describe("notice to support — which prevents shipping", () => {
   it("the destination is now an organization number again → DOES NOT send, and is registered", async () => {
     const { deps, estado: state } = builds({ destinoEhDaPropriaOrg: true });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
 
     expect(r.status).toBe("skipped");
     expect(r.detail).toContain("destino_da_propria_organizacao");
@@ -238,7 +238,7 @@ describe("notice to support — which prevents shipping", () => {
 
 
     const { deps, estado: state } = builds();
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("ok");
     expect(state.enviados).toHaveLength(1);
   });
@@ -247,7 +247,7 @@ describe("notice to support — which prevents shipping", () => {
     const { deps, estado: state } = builds({
       caso: { id: CASE, organization_id: ORG, source: "agent", status: "resolved", conversation_id: CONVERSATION },
     });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.detail).toContain("caso_fechado");
     expect(state.enviados).toHaveLength(0);
   });
@@ -256,7 +256,7 @@ describe("notice to support — which prevents shipping", () => {
     const { deps, estado: state } = builds({
       caso: { id: CASE, organization_id: ORG, source: "mcp_externo", status: "awaiting_human", conversation_id: CONVERSATION },
     });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.detail).toContain("origem_nao_aceita");
     expect(state.enviados).toHaveLength(0);
   });
@@ -264,9 +264,9 @@ describe("notice to support — which prevents shipping", () => {
   it("event older than ceiling → discarded, and discard APPEARS", async () => {
     const { deps, estado: state } = builds();
     const old = event({
-      created_at: new Date(NOW.getTime() - IDADE_MAXIMA_DO_EVENTO_MS - 1000).toISOString(),
+      created_at: new Date(NOW.getTime() - MAX_EVENT_AGE_MS - 1000).toISOString(),
     });
-    const r = await aplicaAvisoDeCaso(deps, old);
+    const r = await applyCaseNotice(deps, old);
     expect(r.status).toBe("skipped");
     expect(r.detail).toContain("evento_velho");
     expect(state.enviados).toHaveLength(0);
@@ -276,13 +276,13 @@ describe("notice to support — which prevents shipping", () => {
     const { deps, estado: state } = builds();
     const withoutDate = event();
     delete (withoutDate as { created_at?: string }).created_at;
-    await aplicaAvisoDeCaso(deps, withoutDate);
+    await applyCaseNotice(deps, withoutDate);
     expect(state.enviados).toHaveLength(1);
   });
 
   it("anonymized holder → cancels delivery and DOES NOT open item in Central", async () => {
     const { deps, estado: state } = builds({ anonimizado: true });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(state.enviados).toHaveLength(0);
     expect(state.central).toHaveLength(0);
     expect(state.patches.at(-1)).toMatchObject({
@@ -294,7 +294,7 @@ describe("notice to support — which prevents shipping", () => {
 
   it("installation without public address → delivery fails instead of sending a notice without a link", async () => {
     const { deps, estado: state } = builds({}, { urlPublica: "http://localhost:3000" });
-    await aplicaAvisoDeCaso(deps, event());
+    await applyCaseNotice(deps, event());
     expect(state.enviados).toHaveLength(0);
     expect(state.patches.at(-1)).toMatchObject({
       status: "falhou",
@@ -307,7 +307,7 @@ describe("notice to support — which prevents shipping", () => {
     const { deps, estado: state } = builds({
       canal: { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: false },
     });
-    await aplicaAvisoDeCaso(deps, event());
+    await applyCaseNotice(deps, event());
     expect(state.patches.at(-1)).toMatchObject({ erro_codigo: "canal_nao_aceita_aviso_livre" });
   });
 
@@ -343,7 +343,7 @@ describe("notice to support — which prevents shipping", () => {
 
     it("shipped INSIDE the model, checked upon shipping", async () => {
       const { deps, estado: state, chamadas: calls, opcoes: options } = withTemplate(TEMPLATE);
-      const r = await aplicaAvisoDeCaso(deps, event());
+      const r = await applyCaseNotice(deps, event());
       expect(r.status).toBe("ok");
       expect(calls).toEqual([{ org: ORG, canal: CHANNEL, modeloId: TEMPLATE_ID }]);
       expect(state.enviados).toHaveLength(1);
@@ -353,14 +353,14 @@ describe("notice to support — which prevents shipping", () => {
 
     it("the model that no longer serves condemns with the usual code — and does not send", async () => {
       const { deps, estado: state } = withTemplate(null);
-      await aplicaAvisoDeCaso(deps, event());
+      await applyCaseNotice(deps, event());
       expect(state.enviados).toHaveLength(0);
       expect(state.patches.at(-1)).toMatchObject({ erro_codigo: "canal_nao_aceita_aviso_livre" });
     });
 
     it("reading the model that FAILED comes back later — does not condemn the warning", async () => {
       const { deps, estado: state } = withTemplate("indeterminado");
-      const r = await aplicaAvisoDeCaso(deps, event());
+      const r = await applyCaseNotice(deps, event());
       expect(r.status).toBe("retry");
       expect(state.enviados).toHaveLength(0);
       expect(state.patches.at(-1)).toMatchObject({ erro_codigo: "indeterminado" });
@@ -385,7 +385,7 @@ describe("notice to support — which prevents shipping", () => {
         options.push(op);
         return { externalId: "modelo.DEF" };
       };
-      const r = await aplicaAvisoDeCaso(mounted.deps, event());
+      const r = await applyCaseNotice(mounted.deps, event());
       expect(r.status).toBe("ok");
       expect(mounted.estado.enviados.map((e) => e.to)).toEqual(["5531988881111@c.us"]);
       expect(options).toEqual([{ modelo: TEMPLATE }]);
@@ -404,7 +404,7 @@ describe("notice to support — which prevents shipping", () => {
         options.push(rest.length);
         return { externalId: "wamid.ABC" };
       };
-      await aplicaAvisoDeCaso(mounted.deps, event());
+      await applyCaseNotice(mounted.deps, event());
       expect(consulted).toBe(false);
       expect(mounted.estado.enviados).toHaveLength(1);
 
@@ -416,7 +416,7 @@ describe("notice to support — which prevents shipping", () => {
     const { deps, estado: state } = builds({
       canal: { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true, desativado: true },
     });
-    await aplicaAvisoDeCaso(deps, event());
+    await applyCaseNotice(deps, event());
     expect(state.enviados).toHaveLength(0);
     expect(state.patches.at(-1)).toMatchObject({ status: "falhou", erro_codigo: "canal_desativado" });
     expect(state.central).toHaveLength(1);
@@ -426,7 +426,7 @@ describe("notice to support — which prevents shipping", () => {
     const { deps, estado: state } = builds({
       canal: { id: CHANNEL, status: "STOPPED", archived_at: null, aceitaMensagemLivre: true },
     });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("retry");
     expect(r.retry_at).toBeTruthy();
     expect(state.enviados).toHaveLength(0);
@@ -446,7 +446,7 @@ describe("notice to support — which prevents shipping", () => {
         updated_at: new Date(NOW.getTime() - 10 * 60_000).toISOString(),
       },
     });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("skipped");
     expect(state.patches.at(-1)).toMatchObject({
       status: "falhou",
@@ -461,7 +461,7 @@ describe("notice to support — the time window does NOT hold the notice (owner'
 
 
     const { deps, estado: state } = builds();
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("ok");
     expect(state.enviados).toHaveLength(1);
   });
@@ -480,7 +480,7 @@ describe("notice to support — the time window does NOT hold the notice (owner'
       },
     );
     const wait = vi.spyOn(globalThis, "setTimeout");
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("retry");
     expect(r.retry_at).toBe(releasesIn.toISOString());
     expect(state.enviados).toHaveLength(0);
@@ -500,7 +500,7 @@ describe("notice to support — the time window does NOT hold the notice (owner'
         },
       },
     );
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("retry");
     expect(state.patches.at(-1)).toMatchObject({ erro_codigo: "teto_diario_do_numero" });
   });
@@ -509,7 +509,7 @@ describe("notice to support — the time window does NOT hold the notice (owner'
 describe("notice to support — the drain within the request does not touch the network", () => {
   it("defer instead of sending, and the event continues `pending` without wasting attempt", async () => {
     const { deps, estado: state } = builds({}, { origemDoDreno: () => "request" });
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("retry");
     expect(state.enviados).toHaveLength(0);
 
@@ -520,7 +520,7 @@ describe("notice to support — the drain within the request does not touch the 
 describe("notice to support — submission successful", () => {
   it("records the delivery, counts it in the ledger, records the JID, marks the timeline and audits", async () => {
     const { deps, estado: state } = builds();
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
 
     expect(r.status).toBe("ok");
     expect(state.enviados[0]?.to).toBe("5531998966398@c.us");
@@ -536,7 +536,7 @@ describe("notice to support — submission successful", () => {
 
   it("the BODY of the notice is never saved — only the cryptographic summary of it", async () => {
     const { deps, estado: state } = builds();
-    await aplicaAvisoDeCaso(deps, event());
+    await applyCaseNotice(deps, event());
     const patch = state.patches.at(-1) as Record<string, unknown>;
     for (const value of Object.values(patch)) {
       if (typeof value === "string") expect(value).not.toContain("Desconto acima da política");
@@ -557,7 +557,7 @@ describe("notice to support — submission successful", () => {
         },
       },
     });
-    await aplicaAvisoDeCaso(deps, event());
+    await applyCaseNotice(deps, event());
     expect(state.patches.at(-1)).toMatchObject({ erro_codigo: "destino_invalido" });
   });
 });
@@ -565,14 +565,14 @@ describe("notice to support — submission successful", () => {
 describe("notice to support — the loop closes when the case closes", () => {
   it("`ai.case_closed` cancels pending deliveries for that case", async () => {
     const { deps } = builds({ canceladas: 2 });
-    const r = await aplicaAvisoDeCaso(deps, event({ event_type: EVENTO_CASO_FECHADO }));
+    const r = await applyCaseNotice(deps, event({ event_type: CASE_CLOSED_EVENT }));
     expect(r.status).toBe("ok");
     expect(r.detail).toContain("2");
   });
 
   it("closing with nothing pending exits `skipped`, not `error`", async () => {
     const { deps } = builds({ canceladas: 0 });
-    const r = await aplicaAvisoDeCaso(deps, event({ event_type: EVENTO_CASO_FECHADO }));
+    const r = await applyCaseNotice(deps, event({ event_type: CASE_CLOSED_EVENT }));
     expect(r.status).toBe("skipped");
   });
 });
@@ -604,7 +604,7 @@ describe("notice to support — REPLY/ASK only for company number (#3803)", () =
 
   it("Notice to the seller does NOT teach the command, and says to open the link", async () => {
     const { deps, estado: state } = withAnswer("responsavel");
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("ok");
     expect(state.enviados).toHaveLength(1);
     expect(state.enviados[0]?.to).toBe("5531988881111@c.us");
@@ -614,7 +614,7 @@ describe("notice to support — REPLY/ASK only for company number (#3803)", () =
 
   it("notice for company number continues teaching command", async () => {
     const { deps, estado: state } = withAnswer("fixo");
-    const r = await aplicaAvisoDeCaso(deps, event());
+    const r = await applyCaseNotice(deps, event());
     expect(r.status).toBe("ok");
     expect(state.enviados[0]?.to).toBe("5531998966398@c.us");
     expect(state.enviados[0]?.body).toContain(`RESPONDER ${CASE}`);
@@ -652,7 +652,7 @@ describe("notice to support — REPLY/ASK only for company number (#3803)", () =
 
     it("goes to the cell phone of the person responsible, without teaching command, and the delivery is born with the response id", async () => {
       const { deps, estado: state, reivindicadas } = withReturn("responsavel");
-      expect((await aplicaAvisoDeCaso(deps, returnValue())).status).toBe("ok");
+      expect((await applyCaseNotice(deps, returnValue())).status).toBe("ok");
       expect(reivindicadas).toMatchObject([{ destino: PHONE_OF_VENDEDOR, caseEventId: ANSWER }]);
       expect(state.enviados[0]?.to).toBe("5531988881111@c.us");
       expect(state.enviados[0]?.body).toContain("Prefiro a segunda opção");
@@ -669,14 +669,14 @@ describe("notice to support — REPLY/ASK only for company number (#3803)", () =
         contato: null,
         whatsapps: new Map(),
       });
-      expect((await aplicaAvisoDeCaso(deps, returnValue())).status).toBe("ok");
+      expect((await applyCaseNotice(deps, returnValue())).status).toBe("ok");
       expect(state.enviados[0]?.to).toBe("5531998966398@c.us");
       expect(state.enviados[0]?.body).toContain(`RESPONDER ${CASE} ATUALIZACAO ${ANSWER}`);
     });
 
     it("in fixed mode go to the company number with the command attached to the answer", async () => {
       const { deps, estado: state } = withReturn("fixo");
-      expect((await aplicaAvisoDeCaso(deps, returnValue())).status).toBe("ok");
+      expect((await applyCaseNotice(deps, returnValue())).status).toBe("ok");
       expect(state.enviados[0]?.to).toBe("5531998966398@c.us");
       expect(state.enviados[0]?.body).toContain(`PERGUNTAR ${CASE} ATUALIZACAO ${ANSWER}`);
     });
@@ -694,7 +694,7 @@ describe("notice to support — REPLY/ASK only for company number (#3803)", () =
               contato: null,
               whatsapps: new Map(),
             };
-      expect((await aplicaAvisoDeCaso(deps, returnValue())).detail).toBe("envio_superado");
+      expect((await applyCaseNotice(deps, returnValue())).detail).toBe("envio_superado");
       expect(state.enviados).toHaveLength(0);
     });
   });

@@ -2,12 +2,12 @@
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/hooks/i18n/useT";
 import { CheckCircle, Clock, Pause, PaperPlaneTilt, Warning, X } from "@/lib/ui/icons";
-import type { StatusDaCampanha } from "@/lib/campanhas/tipos";
+import type { CampaignStatus } from "@/lib/campanhas/tipos";
 
 type Variant = "default" | "neutral" | "success" | "warning" | "error" | "info";
 
 const APPEARANCE: Record<
-  StatusDaCampanha,
+  CampaignStatus,
   { rotulo: string; variante: Variant; Icone: typeof Clock }
 > = {
   draft: { rotulo: "Draft", variante: "neutral", Icone: Clock },
@@ -21,7 +21,7 @@ const APPEARANCE: Record<
   failed: { rotulo: "Failed", variante: "error", Icone: Warning },
 };
 
-export function EstadoDaCampanha({ status }: { status: StatusDaCampanha }) {
+export function CampaignState({ status }: { status: CampaignStatus }) {
   const t = useT();
   const a = APPEARANCE[status];
   if (!a) return <Badge variant="neutral">{status}</Badge>;
@@ -34,6 +34,6 @@ export function EstadoDaCampanha({ status }: { status: StatusDaCampanha }) {
   );
 }
 
-export function rotuloDoEstado(status: StatusDaCampanha): string {
+export function stateLabel(status: CampaignStatus): string {
   return APPEARANCE[status]?.rotulo ?? status;
 }

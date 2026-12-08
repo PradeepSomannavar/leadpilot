@@ -2,7 +2,7 @@ const t = (text: string) => text;
 
 const LABELS: Record<string, string> = { receita: "Receita do mês" };
 
-export function PainelDoIndicador({ indicador }: { indicador: string }) {
+export function IndicatorDashboard({ indicador }: { indicador: string }) {
   const label = LABELS[indicador] ?? indicador;
   return (
     <div>

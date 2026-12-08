@@ -1,13 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 
-import { esperarARevelacaoNasCargas, test, expect, type BrowserContext } from "./helpers/test";
-import { extractAuthConfirmLink, seguirLinkDeAcesso, uniqueEmail, waitForEmail } from "./helpers/auth";
+import { waitForRevealOnLoads, test, expect, type BrowserContext } from "./helpers/test";
+import { extractAuthConfirmLink, followAccessLink, uniqueEmail, waitForEmail } from "./helpers/auth";
 import {
-  assinaturaDe, contarAuditoria, criarPessoa, db, diasAtras, drenarAte, entrar, estadoDaOrg, fotografarChaves,
-  horasAtras, inserir, recuar, restaurarChaves, rodarCronDaCobranca, saidasDe, senha, type FotoDasChaves,
+  subscriptionFor, countAuditEntries, createPerson, db, daysAgo, drainUntil, signIn, organizationState, snapshotKeys,
+  hoursAgo, insert, rollBack, restoreKeys, runBillingCron, outputsFor, password, type KeySnapshot,
 } from "./helpers/cobranca";
-import { portaDoDubleDaCobranca, subirProvedorDeCobranca, type ProvedorDeCobrancaFalso } from "./fixtures/provedor-de-cobranca";
+import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/provedor-de-cobranca";
 
 const suffix = randomUUID().slice(0, 8);
 const EVIDENCE = "evidence/cobranca-revendedor";
@@ -24,28 +24,28 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
   const people: string[] = [];
   const orgs: string[] = [];
   const contexts: BrowserContext[] = [];
-  let double: ProvedorDeCobrancaFalso | null = null;
+  let double: FakeBillingProvider | null = null;
   let failureOfScenario: unknown;
-  const photo: FotoDasChaves = await fotografarChaves();
+  const photo: KeySnapshot = await snapshotKeys();
 
   try {
-    expect(portaDoDubleDaCobranca(), "o servidor sob teste não nasceu apontado para o dublê").toBe(3995);
+    expect(billingDoublePort(), "o servidor sob teste não nasceu apontado para o dublê").toBe(3995);
     const padrao = await db.from("cobranca_planos").select("id", { count: "exact", head: true }).eq("padrao_no_cadastro", true).is("arquivado_em", null);
     expect(padrao.count, "já existe plano do cadastro: outra spec vazou estado").toBe(0);
-    double = await subirProvedorDeCobranca({ porta: portaDoDubleDaCobranca() });
+    double = await startBillingProvider({ porta: billingDoublePort() });
     const clears = await db.from("platform_config").delete().eq("chave", "MODULO_COBRANCA");
     if (clears.error) throw clears.error;
 
-    const owner = await criarPessoa("dono", suffix);
+    const owner = await createPerson("dono", suffix);
     people.push(owner.id);
-    const orgOfOwner = await inserir("organizations", { slug: `cob-dono-${suffix}`, display_name: `Casa do dono ${suffix}`, legal_name: "Casa do dono", onboarded_at: new Date().toISOString() });
+    const orgOfOwner = await insert("organizations", { slug: `cob-dono-${suffix}`, display_name: `Casa do dono ${suffix}`, legal_name: "Casa do dono", onboarded_at: new Date().toISOString() });
     orgs.push(orgOfOwner);
     const vinc = await db.from("user_organizations").insert({ organization_id: orgOfOwner, user_id: owner.id, role: "admin", accepted_at: new Date().toISOString() });
     if (vinc.error) throw vinc.error;
     const pa = await db.from("platform_admins").insert({ user_id: owner.id, granted_by: owner.id, scope: "full", mfa_required: false, reason: "E2E cobrança P0" });
     if (pa.error) throw pa.error;
 
-    await entrar(page, owner.email);
+    await signIn(page, owner.email);
     await page.goto("/admin/sistema");
     const switchValue = page.getByRole("switch", { name: "Billing your customers" });
     await expect(switchValue).toHaveAttribute("aria-checked", "false");
@@ -104,7 +104,7 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     const idProfessional = plans.data.find((p) => p.nome === PROFESSIONAL)!.id as string;
 
     const ctxB = await browser.newContext();
-    ctxB.on("page", esperarARevelacaoNasCargas);
+    ctxB.on("page", waitForRevealOnLoads);
     contexts.push(ctxB);
     const pB = await ctxB.newPage();
     pB.setDefaultTimeout(20_000);
@@ -113,24 +113,24 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await pB.getByRole("link", { name: "Create account" }).click();
     await pB.getByLabel("Company name").fill(COMPANY);
     await pB.getByLabel("Email").fill(emailB);
-    await pB.getByLabel("Password", { exact: true }).fill(senha);
-    await pB.getByLabel("Confirm password").fill(senha);
+    await pB.getByLabel("Password", { exact: true }).fill(password);
+    await pB.getByLabel("Confirm password").fill(password);
     await pB.getByRole("button", { name: "Create account" }).click();
     await expect(pB.getByText("Confirm your email")).toBeVisible();
     const confirmation = extractAuthConfirmLink(await waitForEmail(emailB, "Confirm your email"), test.info().project.use.baseURL!);
-    await seguirLinkDeAcesso(pB, confirmation);
+    await followAccessLink(pB, confirmation);
     await pB.waitForURL(/\/onboarding\//);
     const newValue = await db.from("organizations").select("id, created_by").or(`display_name.eq.${COMPANY},legal_name.eq.${COMPANY}`).single();
     if (newValue.error) throw newValue.error;
     const orgB = newValue.data.id as string;
     orgs.push(orgB);
     if (newValue.data.created_by) people.push(newValue.data.created_by as string);
-    expect(await assinaturaDe(orgB)).toMatchObject({ estado: "trial", plano_id: idEssential, provedor: null });
+    expect(await subscriptionFor(orgB)).toMatchObject({ estado: "trial", plano_id: idEssential, provedor: null });
     const jump = await db.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", orgB);
     if (jump.error) throw jump.error;
-    const channel = await inserir("channel_sessions", { organization_id: orgB, waha_session_name: `cob-${randomUUID()}`, display_name: "Canal B", status: "STOPPED", webhook_secret_encrypted: "\\x00" });
-    const contact = await inserir("contacts", { organization_id: orgB, name: `Cliente B ${suffix}`, display_name: `Cliente B ${suffix}` });
-    const conversation = await inserir("conversations", { organization_id: orgB, contact_id: contact, channel_session_id: channel, status: "open" });
+    const channel = await insert("channel_sessions", { organization_id: orgB, waha_session_name: `cob-${randomUUID()}`, display_name: "Canal B", status: "STOPPED", webhook_secret_encrypted: "\\x00" });
+    const contact = await insert("contacts", { organization_id: orgB, name: `Cliente B ${suffix}`, display_name: `Cliente B ${suffix}` });
+    const conversation = await insert("conversations", { organization_id: orgB, contact_id: contact, channel_session_id: channel, status: "open" });
 
     await pB.goto("/app");
     const range = pB.getByRole("status").filter({ hasText: /Seu teste grátis termina em [67] dias\./ });
@@ -148,7 +148,7 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await pB.screenshot({ path: `${EVIDENCE}/billing-cobranca-agendada.png`, fullPage: true });
     const customer = double.clienteDaOrg(orgB);
     expect(customer).toMatch(/^cus_/);
-    await expect.poll(async () => assinaturaDe(orgB)).toMatchObject({ estado: "trial", provedor: "stripe", modo: "teste", provedor_cliente_id: customer, checkout_url: null });
+    await expect.poll(async () => subscriptionFor(orgB)).toMatchObject({ estado: "trial", provedor: "stripe", modo: "teste", provedor_cliente_id: customer, checkout_url: null });
     await page.goto("/admin/cobranca");
     await expect(page.locator('[data-passo="compra"]')).toHaveAttribute("data-feito", "true");
 
@@ -167,7 +167,7 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     expect(await double.enviarAvisoForjado(customer!), "aviso com assinatura errada foi aceito").toBe(401);
 
     await double.cobrarAgora(customer!);
-    await drenarAte(request, "assinatura ativa", async () => (await assinaturaDe(orgB)).estado === "ativa");
+    await drainUntil(request, "assinatura ativa", async () => (await subscriptionFor(orgB)).estado === "ativa");
     await pB.goto("/app/settings/billing");
     await expect(pB.getByText("Up to date", { exact: true })).toBeVisible();
     await pB.screenshot({ path: `${EVIDENCE}/billing-em-dia.png`, fullPage: true });
@@ -188,12 +188,12 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await pB.waitForURL((url) => url.origin === double!.base && url.pathname.startsWith("/checkout/"));
     await expect(pB.getByRole("heading", { name: "Checkout de teste" })).toBeVisible();
     await expect(pB.getByText("(pagamento único)")).toBeVisible();
-    expect(await assinaturaDe(orgB)).toMatchObject({ plano_id: idEssential, plano_agendado_id: null });
+    expect(await subscriptionFor(orgB)).toMatchObject({ plano_id: idEssential, plano_agendado_id: null });
     expect(double.assinaturaPrincipal(customer!)?.unit_amount).toBe(4990);
     await pB.getByRole("button", { name: "Pagar com cartão de teste" }).click();
     await pB.waitForURL(/\/app\/settings\/billing\?voltou=1/);
     await expect(pB.getByText("Payment confirmed. Thank you!")).toBeVisible({ timeout: 60_000 });
-    await expect.poll(async () => assinaturaDe(orgB)).toMatchObject({ plano_id: idProfessional, plano_agendado_id: null });
+    await expect.poll(async () => subscriptionFor(orgB)).toMatchObject({ plano_id: idProfessional, plano_agendado_id: null });
     await expect.poll(() => double!.assinaturaPrincipal(customer!)?.unit_amount).toBe(9990);
     await pB.screenshot({ path: `${EVIDENCE}/billing-upgrade-proporcional-pago.png`, fullPage: true });
 
@@ -201,13 +201,13 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await pB.getByLabel("New plan").selectOption(idEssential);
     await pB.getByRole("button", { name: "Confirm change" }).click();
     await expect(pB.getByText(/O novo plano vale a partir de \d{2}\/\d{2}/)).toBeVisible();
-    expect(await assinaturaDe(orgB)).toMatchObject({ plano_id: idProfessional, plano_agendado_id: idEssential });
+    expect(await subscriptionFor(orgB)).toMatchObject({ plano_id: idProfessional, plano_agendado_id: idEssential });
     expect(double.assinaturaPrincipal(customer!)).toMatchObject({ unit_amount: 4990, proration_behavior: "none" });
     await pB.screenshot({ path: `${EVIDENCE}/billing-downgrade-agendado.png`, fullPage: true });
 
     const linkOfInvoice = await double.atrasar(customer!);
-    await drenarAte(request, "em atraso com aviso", async () => {
-      const a = await assinaturaDe(orgB);
+    await drainUntil(request, "em atraso com aviso", async () => {
+      const a = await subscriptionFor(orgB);
       return a.estado === "em_atraso" && a.ultimo_aviso === "venceu";
     });
     await pB.goto("/app/ai/inbox");
@@ -219,18 +219,18 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await expect(pB.getByRole("link", { name: "Pay now" }).first()).toHaveAttribute("href", linkOfInvoice);
     await pB.screenshot({ path: `${EVIDENCE}/faixa-em-atraso.png`, fullPage: true });
 
-    await recuar(orgB, { vencida_desde: diasAtras(4) });
-    await rodarCronDaCobranca(request);
-    expect((await assinaturaDe(orgB)).ultimo_aviso).toBe("suspende_em_breve");
-    expect((await estadoDaOrg(orgB)).status).toBe("active");
+    await rollBack(orgB, { vencida_desde: daysAgo(4) });
+    await runBillingCron(request);
+    expect((await subscriptionFor(orgB)).ultimo_aviso).toBe("suspende_em_breve");
+    expect((await organizationState(orgB)).status).toBe("active");
     await pB.goto("/app/ai/inbox");
     await expect(pB.getByTestId("inbox-item").filter({ hasText: "será suspensa em" })).toHaveCount(1);
     await pB.screenshot({ path: `${EVIDENCE}/central-aviso-final.png`, fullPage: true });
 
-    await recuar(orgB, { vencida_desde: diasAtras(6), ultimo_aviso_em: horasAtras(49) });
-    await rodarCronDaCobranca(request);
-    expect(await estadoDaOrg(orgB)).toEqual({ status: "suspended", suspended_kind: "cobranca" });
-    expect(await contarAuditoria("cobranca.org_suspensa", orgB)).toBeGreaterThanOrEqual(1);
+    await rollBack(orgB, { vencida_desde: daysAgo(6), ultimo_aviso_em: hoursAgo(49) });
+    await runBillingCron(request);
+    expect(await organizationState(orgB)).toEqual({ status: "suspended", suspended_kind: "cobranca" });
+    expect(await countAuditEntries("cobranca.org_suspensa", orgB)).toBeGreaterThanOrEqual(1);
     const brand = await db.rpc("fn_mark_conversation_message", { p_conv: conversation, p_direction: "inbound", p_preview: "Oi, tem alguém aí?", p_at: new Date().toISOString() });
     if (brand.error) throw brand.error;
 
@@ -241,18 +241,18 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
     await pB.screenshot({ path: `${EVIDENCE}/hub-pagar-agora.png`, fullPage: true });
     await pB.getByRole("button", { name: "I've paid" }).click();
     await expect(pB.getByText(/Ainda não identificamos o pagamento/)).toBeVisible({ timeout: 30_000 });
-    expect((await estadoDaOrg(orgB)).status).toBe("suspended");
+    expect((await organizationState(orgB)).status).toBe("suspended");
     const hrefOfInvoice = (await pay.getAttribute("href")) ?? "";
     await pB.goto(hrefOfInvoice);
     await pB.getByRole("button", { name: "Pagar fatura" }).click();
     await expect(pB.getByText("Fatura paga")).toBeVisible();
-    await drenarAte(request, "reativada sozinha", async () => (await estadoDaOrg(orgB)).status === "active");
-    expect(await assinaturaDe(orgB)).toMatchObject({ estado: "ativa", ultimo_aviso: null, plano_id: idEssential, plano_agendado_id: null });
-    expect(await saidasDe(orgB)).toEqual({ llm: 0, outbound: 0 });
+    await drainUntil(request, "reativada sozinha", async () => (await organizationState(orgB)).status === "active");
+    expect(await subscriptionFor(orgB)).toMatchObject({ estado: "ativa", ultimo_aviso: null, plano_id: idEssential, plano_agendado_id: null });
+    expect(await outputsFor(orgB)).toEqual({ llm: 0, outbound: 0 });
     const review = await db.from("agent_inbox_items").select("id").eq("organization_id", orgB).eq("kind", "org_reativada");
     if (review.error) throw review.error;
     expect(review.data).toHaveLength(1);
-    expect(await contarAuditoria("cobranca.org_reativada", orgB)).toBeGreaterThanOrEqual(1);
+    expect(await countAuditEntries("cobranca.org_reativada", orgB)).toBeGreaterThanOrEqual(1);
     await pB.goto("/app/inbox");
     await expect(pB).toHaveURL(/\/app\/inbox/);
     await pB.screenshot({ path: `${EVIDENCE}/reativada-sem-rajada.png`, fullPage: true });
@@ -266,7 +266,7 @@ test("[P0] first charge: connect, sign, delay, suspend and return alone when pay
   } finally {
     const errorsOfCleanup: unknown[] = [];
     try {
-      await restaurarChaves(photo);
+      await restoreKeys(photo);
     } catch (e) {
       errorsOfCleanup.push(e);
     }

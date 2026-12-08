@@ -125,7 +125,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
 
 
 vi.mock("@/lib/escalacao/retomada", () => ({
-  devolverAtendimentoAoAgente: returnMock,
+  returnCustomerServiceToAgent: returnMock,
 }));
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";

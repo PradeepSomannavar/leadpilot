@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { WARMUP_PULADO } from "@/lib/ai/pacing-knobs";
+import { WARMUP_SKIPPED } from "@/lib/ai/pacing-knobs";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
 
@@ -161,7 +161,7 @@ describe("o escritor de warmup_started_at (#2432)", () => {
 
   it("'skip heating' on stays warm since day 0", async () => {
     restart();
-    knobs = { number_activated_at: daysBehind(0), warmup_daily_caps: WARMUP_PULADO };
+    knobs = { number_activated_at: daysBehind(0), warmup_daily_caps: WARMUP_SKIPPED };
     await despacha("WORKING");
 
     expect(row.is_warmup_complete, "o dono pulou o aquecimento e a marca ignorou").toBe(true);

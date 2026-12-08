@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { TETO_PADRAO_MS, TETO_DE_MIDIA_MS, WahaClient } from "./client";
+import { DEFAULT_TIMEOUT_MS, MEDIA_TIMEOUT_CAP_MS, WahaClient } from "./client";
 
 let muted: Server;
 let urlMuted = "";
@@ -47,11 +47,11 @@ async function measure(fn: () => Promise<unknown>): Promise<{ ms: number; erro: 
 
 describe("Timeout constants match the specification", () => {
   it("Default timeout is 15s as specified in docs/specs/03-spec-whatsapp-waha.md:636", () => {
-    expect(TETO_PADRAO_MS).toBe(15_000);
+    expect(DEFAULT_TIMEOUT_MS).toBe(15_000);
   });
 
   it("Media timeout is LONGER because convert=true runs ffmpeg before responding", () => {
-    expect(TETO_DE_MIDIA_MS).toBeGreaterThan(TETO_PADRAO_MS);
+    expect(MEDIA_TIMEOUT_CAP_MS).toBeGreaterThan(DEFAULT_TIMEOUT_MS);
   });
 });
 
@@ -86,7 +86,7 @@ describe("A socket accepting without responding times out instead of hanging", (
 
   it("The optionless client uses the default timeout, never unlimited", () => {
     const c = customer() as unknown as { tetoMs: number };
-    expect(c.tetoMs).toBe(TETO_PADRAO_MS);
+    expect(c.tetoMs).toBe(DEFAULT_TIMEOUT_MS);
   });
 });
 

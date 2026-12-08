@@ -1,26 +1,26 @@
 import type { ScheduleWindow } from "@/lib/schemas/routing";
 
-import { diaDaSemanaLocal, diaLocalISO, instanteDe, type HoraDeParede } from "./fuso";
-import { duracaoEscolhidaValida } from "./duracao-escolhida";
+import { localDayOfWeek, localDayISO, instantFor, type WallTime } from "./fuso";
+import { isSelectedDurationValid } from "./duracao-escolhida";
 
-export interface JornadaDaAgenda {
+export interface CalendarWorkingHours {
   timezone: string;
   windows: ScheduleWindow[];
 }
 
-export interface ExcecaoDeData {
+export interface DateException {
   data: string;
   indisponivel: boolean;
   inicioMinuto: number;
   fimMinuto: number;
 }
 
-export interface Ocupado {
+export interface BusyTime {
   inicio: Date;
   fim: Date;
 }
 
-export interface TipoDeAgendamento {
+export interface AppointmentType {
   duracaoMin: number;
   bufferAntesMin: number;
   bufferDepoisMin: number;
@@ -34,11 +34,11 @@ export interface Slot {
   fim: Date;
 }
 
-export interface EntradaDeHorariosLivres {
-  jornada: JornadaDaAgenda;
-  excecoes: ExcecaoDeData[];
-  ocupados: Ocupado[];
-  tipo: TipoDeAgendamento;
+export interface AvailableSlotsInput {
+  jornada: CalendarWorkingHours;
+  excecoes: DateException[];
+  ocupados: BusyTime[];
+  tipo: AppointmentType;
   duracaoMin?: number | null;
   de: Date;
   ate: Date;
@@ -48,12 +48,12 @@ export interface EntradaDeHorariosLivres {
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-export interface FaixaEmMinutos {
+export interface MinuteRange {
   inicio: number;
   fim: number;
 }
 
-export interface FaixaEmInstantes {
+export interface InstantRange {
   inicio: number;
   fim: number;
 }
@@ -63,7 +63,7 @@ function hhmmToMinutes(hhmm: string): number {
   return Number(h) * 60 + Number(m);
 }
 
-export function paredeDeMinutos(year: number, month: number, day: number, minute: number): HoraDeParede {
+export function minutesToWallTime(year: number, month: number, day: number, minute: number): WallTime {
   const base = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
   base.setUTCMinutes(base.getUTCMinutes() + minute);
   return {
@@ -75,12 +75,12 @@ export function paredeDeMinutos(year: number, month: number, day: number, minute
   };
 }
 
-export function unirFaixas(ranges: FaixaEmMinutos[]): FaixaEmMinutos[] {
+export function mergeRanges(ranges: MinuteRange[]): MinuteRange[] {
   const sorted = [...ranges]
     .filter((f) => f.fim > f.inicio)
     .sort((a, b) => a.inicio - b.inicio || a.fim - b.fim);
 
-  const joined: FaixaEmMinutos[] = [];
+  const joined: MinuteRange[] = [];
   for (const range of sorted) {
     const last = joined[joined.length - 1];
     if (last && range.inicio <= last.fim) {
@@ -93,73 +93,73 @@ export function unirFaixas(ranges: FaixaEmMinutos[]): FaixaEmMinutos[] {
 }
 
 function windowsOfDay(
-  journey: JornadaDaAgenda,
-  dayExceptions: ExcecaoDeData[],
+  journey: CalendarWorkingHours,
+  dayExceptions: DateException[],
   dow: number,
-): FaixaEmMinutos[] {
+): MinuteRange[] {
   const available = dayExceptions.filter((e) => !e.indisponivel);
 
-  const base: FaixaEmMinutos[] =
+  const base: MinuteRange[] =
     available.length > 0
       ? available.map((e) => ({ inicio: e.inicioMinuto, fim: e.fimMinuto }))
       : journey.windows
           .filter((w) => w.dow === dow)
           .map((w) => ({ inicio: hhmmToMinutes(w.start), fim: hhmmToMinutes(w.end) }));
 
-  return unirFaixas(base);
+  return mergeRanges(base);
 }
 
-function inflatedSlot(start: number, end: number, type: TipoDeAgendamento): FaixaEmInstantes {
+function inflatedSlot(start: number, end: number, type: AppointmentType): InstantRange {
   return {
     inicio: start - type.bufferAntesMin * MINUTE,
     fim: end + type.bufferDepoisMin * MINUTE,
   };
 }
 
-export function colide(start: number, end: number, range: FaixaEmInstantes): boolean {
+export function overlaps(start: number, end: number, range: InstantRange): boolean {
   return start < range.fim && end > range.inicio;
 }
 
-export function horariosLivres(entry: EntradaDeHorariosLivres): Slot[] {
+export function availableSlots(entry: AvailableSlotsInput): Slot[] {
   const { jornada: journey, excecoes: exceptions, ocupados: busy, tipo: type, de: from, ate: until, agora: now } = entry;
   const timezone = journey.timezone;
   const step = type.intervaloMin ?? type.duracaoMin;
-  const duration = duracaoEscolhidaValida(entry.duracaoMin) ? entry.duracaoMin : type.duracaoMin;
+  const duration = isSelectedDurationValid(entry.duracaoMin) ? entry.duracaoMin : type.duracaoMin;
   if (step <= 0 || duration <= 0) return [];
 
   const notBefore = Math.max(from.getTime(), now.getTime() + type.avisoMinimoMin * MINUTE);
   const notAfter = Math.min(until.getTime(), now.getTime() + type.janelaDias * DAY);
   if (notBefore > notAfter) return [];
 
-  const appointments: FaixaEmInstantes[] = busy.map((o) => ({
+  const appointments: InstantRange[] = busy.map((o) => ({
     inicio: o.inicio.getTime(),
     fim: o.fim.getTime(),
   }));
 
-  const exceptionsByDate = new Map<string, ExcecaoDeData[]>();
+  const exceptionsByDate = new Map<string, DateException[]>();
   for (const e of exceptions) {
     const ofDay = exceptionsByDate.get(e.data);
     if (ofDay) ofDay.push(e);
     else exceptionsByDate.set(e.data, [e]);
   }
 
-  const first = diaLocalISO(new Date(notBefore - DAY), timezone);
-  const lastLocal = diaLocalISO(new Date(notAfter + DAY), timezone);
+  const first = localDayISO(new Date(notBefore - DAY), timezone);
+  const lastLocal = localDayISO(new Date(notAfter + DAY), timezone);
 
   const slots: Slot[] = [];
   for (let isoDate = first; isoDate <= lastLocal; isoDate = nextDay(isoDate)) {
     const { ano: year, mes: month, dia: day } = civilDate(isoDate);
 
-    const noon = instanteDe({ ano: year, mes: month, dia: day, hora: 12, minuto: 0 }, timezone);
-    const dow = diaDaSemanaLocal(noon, timezone);
+    const noon = instantFor({ ano: year, mes: month, dia: day, hora: 12, minuto: 0 }, timezone);
+    const dow = localDayOfWeek(noon, timezone);
 
     const dayExceptions = exceptionsByDate.get(isoDate) ?? [];
-    const atInstants = (f: FaixaEmMinutos | ExcecaoDeData): FaixaEmInstantes => {
+    const atInstants = (f: MinuteRange | DateException): InstantRange => {
       const start = "inicio" in f ? f.inicio : f.inicioMinuto;
       const end = "inicio" in f ? f.fim : f.fimMinuto;
       return {
-        inicio: instanteDe(paredeDeMinutos(year, month, day, start), timezone).getTime(),
-        fim: instanteDe(paredeDeMinutos(year, month, day, end), timezone).getTime(),
+        inicio: instantFor(minutesToWallTime(year, month, day, start), timezone).getTime(),
+        fim: instantFor(minutesToWallTime(year, month, day, end), timezone).getTime(),
       };
     };
 
@@ -169,10 +169,10 @@ export function horariosLivres(entry: EntradaDeHorariosLivres): Slot[] {
     ];
 
     for (const range of windowsOfDay(journey, dayExceptions, dow)) {
-      const endOfRange = instanteDe(paredeDeMinutos(year, month, day, range.fim), timezone).getTime();
+      const endOfRange = instantFor(minutesToWallTime(year, month, day, range.fim), timezone).getTime();
 
       for (let minute = range.inicio; ; minute += step) {
-        const start = instanteDe(paredeDeMinutos(year, month, day, minute), timezone).getTime();
+        const start = instantFor(minutesToWallTime(year, month, day, minute), timezone).getTime();
         const end = start + duration * MINUTE;
 
         if (end > endOfRange) break;
@@ -181,7 +181,7 @@ export function horariosLivres(entry: EntradaDeHorariosLivres): Slot[] {
         if (start > notAfter) break;
 
         const withSlack = inflatedSlot(start, end, type);
-        if (dayBlocks.some((b) => colide(withSlack.inicio, withSlack.fim, b))) continue;
+        if (dayBlocks.some((b) => overlaps(withSlack.inicio, withSlack.fim, b))) continue;
 
         slots.push({ inicio: new Date(start), fim: new Date(end) });
       }

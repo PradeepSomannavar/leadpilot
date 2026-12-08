@@ -2,10 +2,10 @@ import { createHmac } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { describe, it, expect, afterEach } from "vitest";
 import {
-  assinaturaComCarimbo,
+  timestampedSignature,
   executeCallWebhook,
-  idDaEntrega,
-  tentativasRegistradas,
+  deliveryId,
+  recordedAttempts,
   uuidV5,
 } from "@/lib/automation/actions/call-webhook";
 import type { ActionCtx } from "@/lib/automation/types";
@@ -79,7 +79,7 @@ describe("executeCallWebhook", () => {
     expect(received!.headers["x-deskcomm-signature"]).toBeUndefined();
 
     expect(received!.headers["x-webhook-signature"]).toBeUndefined();
-    expect(received!.headers["x-webhook-delivery"]).toBe(idDaEntrega("evt-1", "rule-1", 0, []));
+    expect(received!.headers["x-webhook-delivery"]).toBe(deliveryId("evt-1", "rule-1", 0, []));
     expect(received!.headers["x-webhook-attempt"]).toBe("1");
     expect(received!.headers["x-webhook-timestamp"]).toMatch(/^\d{10}$/);
 
@@ -545,7 +545,7 @@ function checkV2(r: Received, secret: string): void {
 
 describe("outbound webhook — identified delivery and timestamped signature (#1529)", () => {
   it("fixed vector: v1 = HMAC(secret, \"<t>.<delivery>.<body>\")", () => {
-    expect(assinaturaComCarimbo(VECTOR.segredo, VECTOR.carimbo, VECTOR.entrega, VECTOR.corpo)).toBe(
+    expect(timestampedSignature(VECTOR.segredo, VECTOR.carimbo, VECTOR.entrega, VECTOR.corpo)).toBe(
       `t=${VECTOR.carimbo},v1=${VECTOR.v1}`,
     );
 
@@ -559,28 +559,28 @@ describe("outbound webhook — identified delivery and timestamped signature (#1
   });
 
   it("delivery ID vector: event + rule + action position + action list", () => {
-    expect(idDaEntrega(VECTOR.eventId, VECTOR.ruleId, VECTOR.indiceDaAcao, VECTOR.acoes)).toBe(VECTOR.entrega);
+    expect(deliveryId(VECTOR.eventId, VECTOR.ruleId, VECTOR.indiceDaAcao, VECTOR.acoes)).toBe(VECTOR.entrega);
 
-    expect(idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 0, VECTOR.acoes)).not.toBe(VECTOR.entrega);
+    expect(deliveryId(VECTOR.eventId, VECTOR.ruleId, 0, VECTOR.acoes)).not.toBe(VECTOR.entrega);
   });
 
   it("changing only the secret or config key order preserves the ID", () => {
     const [tag, webhook] = VECTOR.acoes;
     const otherSecret = [tag, { type: "call_webhook", config: { secret_enc: "cifrado", url: webhook.config.url } }];
-    expect(idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 1, otherSecret)).toBe(VECTOR.entrega);
+    expect(deliveryId(VECTOR.eventId, VECTOR.ruleId, 1, otherSecret)).toBe(VECTOR.entrega);
   });
 
   it("action removed before retry: inheriting its position does NOT inherit its ID", () => {
     const a = { type: "call_webhook", config: { url: "https://x.test/hook", include_owner: true } };
     const b = { type: "call_webhook", config: { url: "https://x.test/hook" } };
-    const idOfA = idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 0, [a, b]);
-    const idOfB = idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 1, [a, b]);
-    const bAlone = idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 0, [b]);
+    const idOfA = deliveryId(VECTOR.eventId, VECTOR.ruleId, 0, [a, b]);
+    const idOfB = deliveryId(VECTOR.eventId, VECTOR.ruleId, 1, [a, b]);
+    const bAlone = deliveryId(VECTOR.eventId, VECTOR.ruleId, 0, [b]);
     expect(bAlone).not.toBe(idOfA);
 
-    expect(idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 0, [b])).not.toBe(idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 0, [b, b]));
+    expect(deliveryId(VECTOR.eventId, VECTOR.ruleId, 0, [b])).not.toBe(deliveryId(VECTOR.eventId, VECTOR.ruleId, 0, [b, b]));
 
-    expect(idDaEntrega(VECTOR.eventId, VECTOR.ruleId, 1, [a, b])).toBe(idOfB);
+    expect(deliveryId(VECTOR.eventId, VECTOR.ruleId, 1, [a, b])).toBe(idOfB);
   });
 
   it("every delivery with a secret includes all four new headers AND the legacy one", async () => {
@@ -622,10 +622,10 @@ describe("outbound webhook — identified delivery and timestamped signature (#1
     await r.close();
 
     expect(result.status).toBe("failed");
-    expect(result.detail).toMatchObject({ attempts: 3, attempt: 3, delivery_id: idDaEntrega("evt-1", "rule-1", 0, []) });
+    expect(result.detail).toMatchObject({ attempts: 3, attempt: 3, delivery_id: deliveryId("evt-1", "rule-1", 0, []) });
     expect(r.recebidas).toHaveLength(3);
     const deliveries = new Set(r.recebidas.map((x) => header(x, "x-webhook-delivery")));
-    expect([...deliveries]).toEqual([idDaEntrega("evt-1", "rule-1", 0, [])]);
+    expect([...deliveries]).toEqual([deliveryId("evt-1", "rule-1", 0, [])]);
     expect(r.recebidas.map((x) => header(x, "x-webhook-attempt"))).toEqual(["1", "2", "3"]);
 
     expect(new Set(r.recebidas.map((x) => x.body)).size).toBe(1);
@@ -641,10 +641,10 @@ describe("outbound webhook — identified delivery and timestamped signature (#1
     );
     await r.close();
 
-    expect(result.detail).toMatchObject({ attempt: 4, delivery_id: idDaEntrega("evt-1", "rule-1", 0, []) });
+    expect(result.detail).toMatchObject({ attempt: 4, delivery_id: deliveryId("evt-1", "rule-1", 0, []) });
     const [receivedLocal1] = r.recebidas;
     if (!receivedLocal1) throw new Error("nada chegou");
-    expect(header(receivedLocal1, "x-webhook-delivery")).toBe(idDaEntrega("evt-1", "rule-1", 0, []));
+    expect(header(receivedLocal1, "x-webhook-delivery")).toBe(deliveryId("evt-1", "rule-1", 0, []));
     expect(header(receivedLocal1, "x-webhook-attempt")).toBe("4");
   });
 
@@ -693,11 +693,11 @@ describe("outbound webhook — identified delivery and timestamped signature (#1
   });
 
   it("tentativasRegistradas: only the requested delivery, including legacy results but not other actions", () => {
-    const delivery = idDaEntrega("evt-1", "rule-1", 1, []);
-    const other = idDaEntrega("evt-1", "rule-1", 2, []);
-    expect(tentativasRegistradas([], delivery)).toBe(0);
+    const delivery = deliveryId("evt-1", "rule-1", 1, []);
+    const other = deliveryId("evt-1", "rule-1", 2, []);
+    expect(recordedAttempts([], delivery)).toBe(0);
     expect(
-      tentativasRegistradas(
+      recordedAttempts(
         [
           { actions_result: [{ type: "call_webhook", status: "success", detail: { attempt: 2, delivery_id: delivery } }] },
           { actions_result: [{ type: "call_webhook", status: "success", detail: { attempt: 9, delivery_id: other } }] },
@@ -708,12 +708,12 @@ describe("outbound webhook — identified delivery and timestamped signature (#1
     ).toBe(2);
 
     expect(
-      tentativasRegistradas(
+      recordedAttempts(
         [{ actions_result: [{ type: "call_webhook", status: "failed", detail: { response_status: 500, attempts: 3 } }] }],
         delivery,
       ),
     ).toBe(3);
 
-    expect(tentativasRegistradas([{ actions_result: null }, { actions_result: ["x", 1] }], delivery)).toBe(0);
+    expect(recordedAttempts([{ actions_result: null }, { actions_result: ["x", 1] }], delivery)).toBe(0);
   });
 });

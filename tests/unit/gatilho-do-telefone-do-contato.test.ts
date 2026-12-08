@@ -158,7 +158,7 @@ describe("contact.phone_added — the ORDER of effects", () => {
 describe("the new trigger rule sees the newly recorded phone number (contact guard)", () => {
   it("⭐ the line AFTER recording passes the guard — the rule sees the phone", async () => {
     const after = await patch({ phone_number: "+5511988887777" });
-    const { checarGuardasDeContato: checkGuardsOfContact } = await import("@/lib/automation/guarda-do-contato");
+    const { checkContactGuards: checkGuardsOfContact } = await import("@/lib/automation/guarda-do-contato");
 
     const r = checkGuardsOfContact({
       admin: {} as never,
@@ -174,7 +174,7 @@ describe("the new trigger rule sees the newly recorded phone number (contact gua
   });
 
   it("regression: contact WITHOUT phone remains `no_phone` (old path has not changed)", async () => {
-    const { checarGuardasDeContato: checkGuardsOfContact } = await import("@/lib/automation/guarda-do-contato");
+    const { checkContactGuards: checkGuardsOfContact } = await import("@/lib/automation/guarda-do-contato");
 
     const r = checkGuardsOfContact({
       admin: {} as never,

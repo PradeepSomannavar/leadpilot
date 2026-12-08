@@ -4,16 +4,16 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { BulkLeadActionInput } from "@/lib/schemas/leads";
-import { liberarEcoLocal, marcarEcoLocal } from "@/lib/kanban/local-echo";
-import { lotesDeIds } from "@/lib/kanban/selecao";
+import { releaseLocalEcho, markLocalEcho } from "@/lib/kanban/local-echo";
+import { idBatches } from "@/lib/kanban/selecao";
 
 export function useBulkAction(pipelineId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: BulkLeadActionInput) => {
-      for (const leadId of input.lead_ids) marcarEcoLocal(leadId);
+      for (const leadId of input.lead_ids) markLocalEcho(leadId);
 
-      const batches = lotesDeIds(input.lead_ids);
+      const batches = idBatches(input.lead_ids);
       let applied = 0;
       for (const lead_ids of batches) {
         try {
@@ -35,7 +35,7 @@ export function useBulkAction(pipelineId: string) {
     },
     onError: showApiError,
     onSettled: (_data, _err, input) => {
-      for (const leadId of input.lead_ids) liberarEcoLocal(leadId);
+      for (const leadId of input.lead_ids) releaseLocalEcho(leadId);
       qc.invalidateQueries({ queryKey: ["board", pipelineId] });
     },
   });

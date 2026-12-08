@@ -1,6 +1,6 @@
 "use client";
-import { MeetDoCompromisso, type MeetingDetail } from "./MeetDoCompromisso";
-import { SincronizacaoDoCompromisso, type SyncDetail } from "./SincronizacaoDoCompromisso";
+import { AppointmentMeet, type MeetingDetail } from "./MeetDoCompromisso";
+import { AppointmentSync, type SyncDetail } from "./SincronizacaoDoCompromisso";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -8,9 +8,9 @@ import { apiClient } from "@/lib/api/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { rotuloDoLocal } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/agenda/locais";
 
 type Detalhe = {
   meeting?: MeetingDetail | null;
@@ -51,7 +51,7 @@ const RESULTS: Record<string, string> = {
   stale: "Not started: the support case or the client's reply changed.",
   no_contact: "No linked contact. This appointment doesn't start a recovery.",
 };
-export function DetalheDoCompromisso({
+export function AppointmentDetail({
   id,
   onClose,
   podeEditar = true,
@@ -61,7 +61,7 @@ export function DetalheDoCompromisso({
   podeEditar?: boolean;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const qc = useQueryClient();
   const [evidence, setEvidence] = useState("");
   const [reason, setReason] = useState("");
@@ -136,7 +136,7 @@ export function DetalheDoCompromisso({
           <SheetTitle>{a?.title ?? t("Appointment")}</SheetTitle>
         </SheetHeader>
         {a?.google_sync && (
-          <SincronizacaoDoCompromisso
+          <AppointmentSync
             key={a.id}
             id={a.id}
             sync={a.google_sync}
@@ -144,7 +144,7 @@ export function DetalheDoCompromisso({
           />
         )}
         {a?.meeting && (
-          <MeetDoCompromisso
+          <AppointmentMeet
             id={a.id}
             revision={a.google_sync?.revision ?? String(a.revision)}
             meeting={a.meeting}
@@ -163,9 +163,9 @@ export function DetalheDoCompromisso({
             <p data-testid="compromisso-horario">
               {formatoDeData.formatRange(new Date(a.starts_at), new Date(a.ends_at))}
             </p>
-            {rotuloDoLocal(a.location_kind, a.location_details) ? (
+            {locationLabel(a.location_kind, a.location_details) ? (
               <p data-testid="compromisso-local">
-                {rotuloDoLocal(a.location_kind, a.location_details)}
+                {locationLabel(a.location_kind, a.location_details)}
               </p>
             ) : null}
             {a.description?.trim() ? (

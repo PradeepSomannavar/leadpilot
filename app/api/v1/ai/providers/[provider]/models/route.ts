@@ -5,13 +5,13 @@ import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { ehProvedorSuportado, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
-  FalhaAoListarModelosDaAssinatura,
-  listarModelosDaAssinatura,
-  type ModeloDaAssinatura,
+  SubscriptionModelListError,
+  listSubscriptionModels,
+  type SubscriptionModel,
 } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { ehVarianteEmLote } from "@/lib/ai/catalogo/variante-em-lote";
+import { isBatchVariant } from "@/lib/ai/catalogo/variante-em-lote";
 
 export const dynamic = "force-dynamic";
 
@@ -34,20 +34,20 @@ export async function GET(
   if (!authz.ok) return authz.response;
   const activeOrg = authz.org;
 
-  if (!ehProvedorSuportado(provider)) {
+  if (!isSupportedProvider(provider)) {
     return fail("not_found", "Unknown provider.", 404, { requestId });
   }
 
   // The subscription catalog is per ACCOUNT, not global like `ai_models`.
-  if (provider === PROVEDOR_POR_ASSINATURA) {
-    let models: ModeloDaAssinatura[] | null;
+  if (provider === SUBSCRIPTION_PROVIDER) {
+    let models: SubscriptionModel[] | null;
     try {
-      models = await listarModelosDaAssinatura(activeOrg.orgId);
+      models = await listSubscriptionModels(activeOrg.orgId);
     } catch (error) {
       // The account IS connected and the listing failed (#2602): saying "Connect the
       // subscription" here would lie to the operator — the editor showed a …
       const reason =
-        error instanceof FalhaAoListarModelosDaAssinatura ? error.motivo : "erro_inesperado";
+        error instanceof SubscriptionModelListError ? error.motivo : "erro_inesperado";
       return fail(
         "internal_error",
         `Couldn't list the models of the ChatGPT subscription (${reason}). The account is still connected; try again or reconnect it in AI › Credentials.`,
@@ -78,7 +78,7 @@ export async function GET(
 
   // A SEARCH MODEL IS NOT AN ATTENDANT.
   const models = (data ?? []).filter(
-    (m) => m.supports_tools === true && !ehVarianteEmLote(m.model_id),
+    (m) => m.supports_tools === true && !isBatchVariant(m.model_id),
   );
 
   return ok({ models }, { requestId });

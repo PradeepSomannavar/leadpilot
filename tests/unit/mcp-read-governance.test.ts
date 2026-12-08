@@ -15,7 +15,7 @@ import {
 } from "@/lib/mcp/tools/conversations";
 import { crmListLeads, crmGetLead } from "@/lib/mcp/tools/leads";
 import type { McpContext } from "@/lib/mcp/types";
-import { comandoDaConversa } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl } from "@/lib/inbox/comando-da-conversa";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -162,7 +162,7 @@ function convRow(over: Record<string, unknown>): Record<string, unknown> {
   };
   return {
     ...base,
-    comando_da_conversa: comandoDaConversa(
+    comando_da_conversa: conversationControl(
       {
         status: String(base.status),
         assigned_to_user_id: (base.assigned_to_user_id as string | null) ?? null,

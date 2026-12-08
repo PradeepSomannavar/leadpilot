@@ -1,7 +1,7 @@
 
 
 
-export function textoEstavel(value: unknown): string {
+export function stableText(value: unknown): string {
   return JSON.stringify(canonical(value));
 }
 
@@ -18,6 +18,6 @@ function canonical(value: unknown): unknown {
 }
 
 
-export function mesmoRascunho(a: unknown, b: unknown): boolean {
-  return textoEstavel(a) === textoEstavel(b);
+export function sameDraft(a: unknown, b: unknown): boolean {
+  return stableText(a) === stableText(b);
 }

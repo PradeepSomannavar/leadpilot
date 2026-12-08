@@ -1,19 +1,19 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 
-import { esperarARevelacaoNasCargas, test, expect, type BrowserContext, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type BrowserContext, type Page } from "./helpers/test";
 import {
-  assinaturaDe, criarPessoa, db, drenarAte, entrar, fotografarChaves, inserir, restaurarChaves, type FotoDasChaves,
+  subscriptionFor, createPerson, db, drainUntil, signIn, snapshotKeys, insert, restoreKeys, type KeySnapshot,
 } from "./helpers/cobranca";
-import { portaDoDubleDaCobranca, subirProvedorDeCobranca, type ProvedorDeCobrancaFalso } from "./fixtures/provedor-de-cobranca";
-import { gerarCpf } from "./fixtures/provedor-de-cobranca-asaas";
+import { billingDoublePort, startBillingProvider, type FakeBillingProvider } from "./fixtures/provedor-de-cobranca";
+import { generateCpf } from "./fixtures/provedor-de-cobranca-asaas";
 
 const suffix = randomUUID().slice(0, 8);
 const EVIDENCE = "evidence/cobranca-link-pelo-dono";
 const KEY = ["$aact", "hmlg", `000${randomBytes(24).toString("hex")}`].join("_");
 const PLAN = `Mensal Link E2E ${suffix}`;
 const COMPANY = `Loja-Link-${suffix}`;
-const CPF = gerarCpf();
+const CPF = generateCpf();
 const CPF_WITH_MASK = `${CPF.slice(0, 3)}.${CPF.slice(3, 6)}.${CPF.slice(6, 9)}-${CPF.slice(9)}`;
 const START = new Date().toISOString();
 
@@ -39,33 +39,33 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
   const people: string[] = [];
   const orgs: string[] = [];
   const contexts: BrowserContext[] = [];
-  let double: ProvedorDeCobrancaFalso | null = null;
+  let double: FakeBillingProvider | null = null;
   let failureOfScenario: unknown;
-  const photo: FotoDasChaves = await fotografarChaves();
+  const photo: KeySnapshot = await snapshotKeys();
 
   try {
-    expect(portaDoDubleDaCobranca(), "o servidor sob teste não nasceu apontado para o dublê").toBe(3995);
-    double = await subirProvedorDeCobranca({ porta: portaDoDubleDaCobranca() });
+    expect(billingDoublePort(), "o servidor sob teste não nasceu apontado para o dublê").toBe(3995);
+    double = await startBillingProvider({ porta: billingDoublePort() });
     const call = await db.from("platform_config").upsert(
       { chave: "MODULO_COBRANCA", valor: "ligado", eh_segredo: false, semeado_do_env: false },
       { onConflict: "chave" },
     );
     if (call.error) throw call.error;
 
-    const owner = await criarPessoa("dono-link", suffix);
+    const owner = await createPerson("dono-link", suffix);
     people.push(owner.id);
-    const orgOfOwner = await inserir("organizations", { slug: `cob-link-dono-${suffix}`, display_name: `Casa do dono ${suffix}`, legal_name: "Casa do dono", onboarded_at: new Date().toISOString() });
+    const orgOfOwner = await insert("organizations", { slug: `cob-link-dono-${suffix}`, display_name: `Casa do dono ${suffix}`, legal_name: "Casa do dono", onboarded_at: new Date().toISOString() });
     orgs.push(orgOfOwner);
     const vincOwner = await db.from("user_organizations").insert({ organization_id: orgOfOwner, user_id: owner.id, role: "admin", accepted_at: new Date().toISOString() });
     if (vincOwner.error) throw vincOwner.error;
     const pa = await db.from("platform_admins").insert({ user_id: owner.id, granted_by: owner.id, scope: "full", mfa_required: false, reason: "E2E link pelo dono" });
     if (pa.error) throw pa.error;
 
-    const adminB = await criarPessoa("admin-link", suffix);
+    const adminB = await createPerson("admin-link", suffix);
     people.push(adminB.id);
-    const provisional = await criarPessoa("provisorio-link", suffix);
+    const provisional = await createPerson("provisorio-link", suffix);
     people.push(provisional.id);
-    const orgB = await inserir("organizations", { slug: `cob-link-b-${suffix}`, display_name: COMPANY, legal_name: COMPANY, onboarded_at: new Date().toISOString() });
+    const orgB = await insert("organizations", { slug: `cob-link-b-${suffix}`, display_name: COMPANY, legal_name: COMPANY, onboarded_at: new Date().toISOString() });
     orgs.push(orgB);
     const hoursBehind = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const vincB = await db.from("user_organizations").insert([
@@ -74,9 +74,9 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
       { organization_id: orgB, user_id: adminB.id, role: "admin", accepted_at: hoursBehind(0), created_at: hoursBehind(0), provisional_until_handover: false },
     ]);
     if (vincB.error) throw vincB.error;
-    await inserir("cobranca_planos", { nome: PLAN, preco_cents: 4990, intervalo: "mes", trial_dias: 7, updated_by: owner.id });
+    await insert("cobranca_planos", { nome: PLAN, preco_cents: 4990, intervalo: "mes", trial_dias: 7, updated_by: owner.id });
 
-    await entrar(page, owner.email);
+    await signIn(page, owner.email);
     await page.goto("/admin/cobranca");
     await page.getByRole("tab", { name: "Connection" }).click();
     await page.getByLabel("Provider").selectOption("asaas");
@@ -89,7 +89,7 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
     await page.locator("#plano-da-empresa").selectOption({ label: PLAN });
     await page.getByRole("button", { name: "Assign plan" }).click();
     await expect(page.getByText("Free trial", { exact: true })).toBeVisible();
-    expect((await assinaturaDe(orgB)).estado).toBe("trial");
+    expect((await subscriptionFor(orgB)).estado).toBe("trial");
 
     const documentLocal = page.getByLabel("Payer's tax ID (CPF or CNPJ)");
     const generate = page.getByRole("button", { name: "Generate payment link" });
@@ -115,7 +115,7 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
     expect(creation?.externalReference).toBe(orgB);
     expect(creation?.email, "o cliente no Asaas não nasceu com o e-mail do admin da empresa (dono e provisório são mais antigos)").toBe(adminB.email);
     expect(link).toBe(`${double.base}/i/${double.asaas.cobrancasDe(customer)[0]?.id}`);
-    expect(await assinaturaDe(orgB)).toMatchObject({ estado: "trial", provedor: "asaas", modo: "teste", provedor_cliente_id: customer });
+    expect(await subscriptionFor(orgB)).toMatchObject({ estado: "trial", provedor: "asaas", modo: "teste", provedor_cliente_id: customer });
     const rowB = await db.from("cobranca_assinaturas").select("*").eq("organization_id", orgB).single();
     if (rowB.error) throw rowB.error;
     expect(JSON.stringify(rowB.data), "o CPF foi gravado na assinatura").not.toContain(CPF);
@@ -131,7 +131,7 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
 
     expect(await generateOfNew(page, orgB)).toEqual({ status: 200, url: link });
     await expect(fieldOfLink).toHaveValue(link);
-    await drenarAte(request, "o link chegou ao painel da empresa", async () => (await linkOfRow(orgB)).link_de_pagamento === link);
+    await drainUntil(request, "o link chegou ao painel da empresa", async () => (await linkOfRow(orgB)).link_de_pagamento === link);
     expect((await linkOfRow(orgB)).checkout_url, "a releitura não limpou o checkout: o passo seguinte não mediria a fatura aberta").toBeNull();
     expect(await generateOfNew(page, orgB)).toEqual({ status: 200, url: link });
     expect(double.asaas.chamadas.filter((c) => c.metodo === "POST" && c.caminho === "/v3/customers")).toHaveLength(1);
@@ -141,11 +141,11 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
     expect(audits.count, "link reaproveitado não é link novo: não audita de novo").toBe(1);
 
     const ctxB = await browser.newContext();
-    ctxB.on("page", esperarARevelacaoNasCargas);
+    ctxB.on("page", waitForRevealOnLoads);
     contexts.push(ctxB);
     const pB = await ctxB.newPage();
     pB.setDefaultTimeout(20_000);
-    await entrar(pB, adminB.email);
+    await signIn(pB, adminB.email);
     await pB.goto("/app/settings/billing");
     await expect(pB.getByText(/1ª cobrança agendada/)).toBeVisible();
     await expect(pB.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", link);
@@ -170,7 +170,7 @@ test("[P0] the owner generates the payment link via the tenant card (Asaas) and 
   } finally {
     const errorsOfCleanup: unknown[] = [];
     try {
-      await restaurarChaves(photo);
+      await restoreKeys(photo);
     } catch (e) {
       errorsOfCleanup.push(e);
     }

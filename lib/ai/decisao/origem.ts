@@ -1,54 +1,54 @@
 
-export const ORIGENS_DO_JEV = ["typesafe", "openrouter"] as const;
-export type OrigemDoJev = (typeof ORIGENS_DO_JEV)[number];
+export const JEV_SOURCES = ["typesafe", "openrouter"] as const;
+export type JevSource = (typeof JEV_SOURCES)[number];
 
 
-export const ORIGEM_PADRAO: OrigemDoJev = "typesafe";
+export const DEFAULT_SOURCE: JevSource = "typesafe";
 
 
-const BASE: Record<OrigemDoJev, string> = {
+const BASE: Record<JevSource, string> = {
   typesafe: "https://api.typesafe.ai",
   openrouter: "https://openrouter.ai/api",
 };
 
 
-export const MODELO_DA_TYPESAFE = "jev-1.13.0";
+export const TYPESAFE_MODEL = "jev-1.13.0";
 
-export const MODELO_NA_OPENROUTER = "typesafe/jev-1.13";
+export const OPENROUTER_MODEL = "typesafe/jev-1.13";
 
-const MODEL: Record<OrigemDoJev, string> = {
-  typesafe: MODELO_DA_TYPESAFE,
-  openrouter: MODELO_NA_OPENROUTER,
+const MODEL: Record<JevSource, string> = {
+  typesafe: TYPESAFE_MODEL,
+  openrouter: OPENROUTER_MODEL,
 };
 
 
-const PROVIDER: Record<OrigemDoJev, "typesafe" | "openrouter"> = {
+const PROVIDER: Record<JevSource, "typesafe" | "openrouter"> = {
   typesafe: "typesafe",
   openrouter: "openrouter",
 };
 
 
-const PROOF_PATH: Record<OrigemDoJev, string> = {
+const PROOF_PATH: Record<JevSource, string> = {
   typesafe: "/v1/models",
   openrouter: "/v1/key",
 };
 
 
-export function basePadraoDaOrigem(origin: OrigemDoJev = ORIGEM_PADRAO): string {
+export function defaultSourceBaseUrl(origin: JevSource = DEFAULT_SOURCE): string {
   return BASE[origin];
 }
 
 
-export function modeloDaOrigem(origin: OrigemDoJev = ORIGEM_PADRAO): string {
+export function sourceModel(origin: JevSource = DEFAULT_SOURCE): string {
   return MODEL[origin];
 }
 
 
-export function provedorDaCredencial(origin: OrigemDoJev = ORIGEM_PADRAO): "typesafe" | "openrouter" {
+export function credentialProvider(origin: JevSource = DEFAULT_SOURCE): "typesafe" | "openrouter" {
   return PROVIDER[origin];
 }
 
 
-export function caminhoDaProva(origin: OrigemDoJev = ORIGEM_PADRAO): string {
+export function verificationPath(origin: JevSource = DEFAULT_SOURCE): string {
   return PROOF_PATH[origin];
 }

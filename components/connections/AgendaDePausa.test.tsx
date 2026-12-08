@@ -26,7 +26,7 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-import { AgendaDePausa, paredeParaInstante } from "./AgendaDePausa";
+import { PauseSchedule, wallTimeToInstant } from "./AgendaDePausa";
 
 const STORE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const WITHOUT_NAME = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -40,16 +40,16 @@ beforeAll(() => {
 
 describe("paredeParaInstante — typed time becomes an instant in the organization timezone", () => {
   it("03:00 in São Paulo is 06:00 UTC, not 03:00 UTC", () => {
-    expect(paredeParaInstante("2026-10-10T03:00", "America/Sao_Paulo")).toBe("2026-10-10T06:00:00.000Z");
+    expect(wallTimeToInstant("2026-10-10T03:00", "America/Sao_Paulo")).toBe("2026-10-10T06:00:00.000Z");
   });
 
   it("03:00 in Tokyo is 18:00 UTC on the previous day", () => {
-    expect(paredeParaInstante("2026-10-10T03:00", "Asia/Tokyo")).toBe("2026-10-09T18:00:00.000Z");
+    expect(wallTimeToInstant("2026-10-10T03:00", "Asia/Tokyo")).toBe("2026-10-09T18:00:00.000Z");
   });
 
   it("A value outside the datetime-local format is null", () => {
-    expect(paredeParaInstante("", "America/Sao_Paulo")).toBeNull();
-    expect(paredeParaInstante("2026-10-10 03:00", "America/Sao_Paulo")).toBeNull();
+    expect(wallTimeToInstant("", "America/Sao_Paulo")).toBeNull();
+    expect(wallTimeToInstant("2026-10-10 03:00", "America/Sao_Paulo")).toBeNull();
   });
 });
 
@@ -61,7 +61,7 @@ describe("AgendaDePausa — what the operator reads", () => {
       const user = userEvent.setup({ delay: null });
       render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <AgendaDePausa
+          <PauseSchedule
             canais={[
               { id: STORE, display_name: "Loja Centro", phone_number: "5511999990000" },
               { id: WITHOUT_NAME, display_name: null, phone_number: "5511888880000" },

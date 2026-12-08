@@ -107,7 +107,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-const { esquecerTudo: forgetEverything, invalidarUsuario: invalidarUser } = await import("@/lib/auth/cache-curto");
+const { clearAll: forgetEverything, invalidateUser: invalidarUser } = await import("@/lib/auth/cache-curto");
 const { loadAuthUser } = await import("@/lib/auth/server");
 const { requireRole } = await import("@/lib/auth/require-role");
 
@@ -223,7 +223,7 @@ describe("REVOCATION — the next request must DENY", () => {
 });
 
 describe("identity reaches OTHER sessions and active tracking is not saved", () => {
-  it("invalidarUsuario drops getUser in the cache of a session whose cookie the request does not have", async () => {
+  it("invalidateUser drops getUser in the cache of a session whose cookie the request does not have", async () => {
     const otherSession = { ...cookieOfSession(), value: `${cookieOfSession().value}x` };
     cookieStore = [otherSession];
     await loadAuthUser();
@@ -299,7 +299,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
   it.each(WRITES_OF_AUTHORIZATION)("%s invalidates short cache", (relativo) => {
     const source = readFileSync(path.join(ROOT, relativo), "utf8");
     expect(source).toMatch(/@\/lib\/auth\/cache-curto/);
-    expect(source).toMatch(/invalidar(Usuario|Org|Sessao)\(/);
+    expect(source).toMatch(/invalidate(User|Organization|Session)\(/);
   });
 
   it("no other file writes to user_organizations without invalidating", async () => {
@@ -355,7 +355,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
         const relativo = path.relative(ROOT, pathLocal);
         seen.push(relativo);
         if (OUT.has(relativo)) continue;
-        if (!source.includes("@/lib/auth/cache-curto") || !/invalidarUsuario\(/.test(source)) {
+        if (!source.includes("@/lib/auth/cache-curto") || !/invalidateUser\(/.test(source)) {
           problematicos.push(relativo);
         }
       }
@@ -384,7 +384,7 @@ describe("CERCA — whoever writes a bond, role or state of organization invalid
         const source = readFileSync(pathLocal, "utf8");
         if (!CHANGES_STATE_OF_ORG.test(source)) continue;
         seen.push(path.relative(ROOT, pathLocal));
-        if (!source.includes("@/lib/auth/cache-curto") || !/invalidarOrg\(/.test(source)) {
+        if (!source.includes("@/lib/auth/cache-curto") || !/invalidateOrganization\(/.test(source)) {
           problematicos.push(path.relative(ROOT, pathLocal));
         }
       }

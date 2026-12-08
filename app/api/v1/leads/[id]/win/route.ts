@@ -6,7 +6,7 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/encerramento";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export async function POST(
       : null;
 
   try {
-    const { lead } = await encerraDemanda(
+    const { lead } = await closeRequest(
       supabase,
       {
         organization_id: authz.org.orgId,

@@ -50,17 +50,17 @@ import { audit } from "@/lib/audit";
 import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { CAMINHO_DO_CALLBACK, configuracaoDoGoogle, origemLocalDosCabecalhos } from "@/lib/agenda/google/config";
-import { verificarEstado } from "@/lib/agenda/google/estado";
-import { NOME_DO_VINCULO, vinculoConfere } from "@/lib/agenda/google/vinculo";
+import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/agenda/google/config";
+import { verifyState } from "@/lib/agenda/google/estado";
+import { NOME_DO_VINCULO, isBindingValid } from "@/lib/agenda/google/vinculo";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { escoposFaltando } from "@/lib/agenda/google/oauth";
-import { trocarCodigoPorToken } from "@/lib/agenda/google/token";
-import { contaDaAgendaPrimaria } from "@/lib/agenda/google/calendarios";
-import { classificarErroDoGoogle } from "@/lib/agenda/google/erros";
+import { missingScopes } from "@/lib/agenda/google/oauth";
+import { exchangeCodeForToken } from "@/lib/agenda/google/token";
+import { primaryCalendarAccount } from "@/lib/agenda/google/calendarios";
+import { classifyGoogleError } from "@/lib/agenda/google/erros";
 import { env } from "@/lib/env";
 
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -110,7 +110,7 @@ function voltar(query: string, req: NextRequest): NextResponse {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-  const response = comIdDaRequisicao(
+  const response = withRequestId(
     new NextResponse(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><noscript><meta http-equiv="refresh" content="0;url=${escaped}"></noscript><title>Going back…</title></head><body><p>Going back to your calendar…</p><script>location.replace(${JSON.stringify(destino)})</script><noscript><p><a href="${escaped}">Continue</a></p></noscript></body></html>`,
       { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
@@ -147,9 +147,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // `INTERNAL_SECRET` is too short, and a throw here would become a 500 with a stack in
   // the log, pullable by any anonymous caller in a loop. Failing closed with a message,
   // never an anonymous 500 — it's the same protection the OUTBOUND route already had.
-  let state: ReturnType<typeof verificarEstado> = null;
+  let state: ReturnType<typeof verifyState> = null;
   try {
-    state = verificarEstado(stateBruto, { segredo: env.INTERNAL_SECRET, agora: new Date() });
+    state = verifyState(stateBruto, { segredo: env.INTERNAL_SECRET, agora: new Date() });
   } catch {
     return voltar("erro=retorno_nao_verificavel", req);
   }
@@ -182,7 +182,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // installation. What it promised — and what the link delivers instead — is
   // written in `vinculo.ts`'s header, including the case that stays out.
   const vinculo = req.cookies.get(NOME_DO_VINCULO)?.value;
-  if (!vinculoConfere(vinculo, state.nonce, env.INTERNAL_SECRET)) {
+  if (!isBindingValid(vinculo, state.nonce, env.INTERNAL_SECRET)) {
     // AUDIT ONLY HERE, after the link has failed for a `state` that at least
     // had a valid signature. Auditing before would give any anonymous caller an
     // unlimited write into `api_audit_log` — an append-only table, with a
@@ -206,7 +206,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return voltar("erro=retorno_incompleto", req);
   }
 
-  const app = await configuracaoDoGoogle(origemLocalDosCabecalhos(req.headers) ?? undefined);
+  const app = await googleConfig(localOriginFromHeaders(req.headers) ?? undefined);
   if (!app) return voltar("erro=google_nao_configurado", req);
 
   // ⚠️ BURNING THE NONCE — and it comes BEFORE exchanging the code, not after.
@@ -244,7 +244,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   // 3. Exchanges the code for tokens.
-  const leitura = await trocarCodigoPorToken(app, code, { agora: new Date() });
+  const leitura = await exchangeCodeForToken(app, code, { agora: new Date() });
   if (!leitura.ok) {
     await audit({
       action: "agenda.google.conexao_falhou",
@@ -256,7 +256,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const token = leitura.token;
 
   // 4. Did the person uncheck any mandatory scope?
-  const missing = escoposFaltando(token.scope);
+  const missing = missingScopes(token.scope);
   if (missing.length > 0) {
     await audit({
       action: "agenda.google.conexao_falhou",
@@ -267,7 +267,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   // 5. Whose calendar it is, and in which time zone it lives.
-  const account = await contaDaAgendaPrimaria(token.access_token);
+  const account = await primaryCalendarAccount(token.access_token);
   if (!account.ok) {
     // ─── Google's REASON was thrown away, and the screen told them to try again ──
     //
@@ -283,7 +283,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     //
     // `classificarErroDoGoogle` already knew how to read that body and was already used in the rest
     // of the module. This was the only point that didn't call it.
-    const classification = classificarErroDoGoogle(account.erro, "listar");
+    const classification = classifyGoogleError(account.erro, "listar");
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,

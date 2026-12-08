@@ -7,48 +7,48 @@ import {
   CHANNEL_PROVIDER_SOCIAL,
   CHANNEL_PROVIDER_WACALLS,
   DEFAULT_CHANNEL_PROVIDER,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
 } from "@/lib/channels/capabilities";
-import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
-import { decidirRemetenteDoLembrete } from "@/lib/agenda/remetente-do-lembrete";
-import { degrausPendentes, estaNaHora, montarLembrete } from "./route";
+import { decideReminderSender } from "@/lib/agenda/remetente-do-lembrete";
+import { pendingReminderOffsets, isDue, buildReminder } from "./route";
 
 const MIN = 60_000;
 
-describe("estaNaHora", () => {
+describe("isDue", () => {
   const now = new Date("2026-08-31T12:00:00Z");
 
   it("does not notify too early", () => {
     // appointment in 3h, 60 min of lead time: not yet.
     const startsAt = new Date(now.getTime() + 180 * MIN);
-    expect(estaNaHora(now, startsAt, 60)).toBe(false);
+    expect(isDue(now, startsAt, 60)).toBe(false);
   });
 
   it("notifies when the lead time is reached", () => {
     const startsAt = new Date(now.getTime() + 59 * MIN);
-    expect(estaNaHora(now, startsAt, 60)).toBe(true);
+    expect(isDue(now, startsAt, 60)).toBe(true);
   });
 
   it("notifies at the exact boundary instant", () => {
     const startsAt = new Date(now.getTime() + 60 * MIN);
-    expect(estaNaHora(now, startsAt, 60)).toBe(true);
+    expect(isDue(now, startsAt, 60)).toBe(true);
   });
 
   it("does NOT notify an appointment that already started", () => {
     // Reminding at 15h about a 14h pickup isn't a reminder, it's noise.
     const startsAt = new Date(now.getTime() - 1 * MIN);
-    expect(estaNaHora(now, startsAt, 1440)).toBe(false);
+    expect(isDue(now, startsAt, 1440)).toBe(false);
   });
 
   it("does NOT notify an appointment that starts exactly now", () => {
-    expect(estaNaHora(now, new Date(now.getTime()), 1440)).toBe(false);
+    expect(isDue(now, new Date(now.getTime()), 1440)).toBe(false);
   });
 
   it("a long lead time does not bring forward what is still far away", () => {
     // 30 days of lead time (the column cap) with the appointment in 31 days.
     const startsAt = new Date(now.getTime() + 31 * 24 * 60 * MIN);
-    expect(estaNaHora(now, startsAt, 43_200)).toBe(false);
+    expect(isDue(now, startsAt, 43_200)).toBe(false);
   });
 });
 
@@ -56,7 +56,7 @@ describe("montarLembrete", () => {
   const when = new Date("2026-08-31T12:45:00Z"); // 09:45 in São Paulo
 
   it("says what, when and where", () => {
-    const text = montarLembrete({
+    const text = buildReminder({
       nomeDoContato: "Rose",
       titulo: "Retirada de manipulado — Poços de Caldas",
       quando: when,
@@ -71,7 +71,7 @@ describe("montarLembrete", () => {
   });
 
   it("respects the organization's timezone", () => {
-    const inManaus = montarLembrete({
+    const inManaus = buildReminder({
       nomeDoContato: null,
       titulo: "Retirada",
       quando: when,
@@ -83,7 +83,7 @@ describe("montarLembrete", () => {
   });
 
   it("without a name, greets without inventing one", () => {
-    const text = montarLembrete({
+    const text = buildReminder({
       nomeDoContato: null,
       titulo: "Retirada",
       quando: when,
@@ -96,7 +96,7 @@ describe("montarLembrete", () => {
   });
 
   it("without an address, does not promise one", () => {
-    const text = montarLembrete({
+    const text = buildReminder({
       nomeDoContato: "Ana",
       titulo: "Retirada",
       quando: when,
@@ -107,7 +107,7 @@ describe("montarLembrete", () => {
   });
 
   it("a custom template interpolates name, day and hour, and leaves an unknown key in the text", () => {
-    const text = montarLembrete({
+    const text = buildReminder({
       nomeDoContato: "Ian Couto",
       titulo: "Support",
       quando: when,
@@ -120,7 +120,7 @@ describe("montarLembrete", () => {
   });
 
   it("a blank template falls back to the default sentence", () => {
-    const withTemplate = montarLembrete({
+    const withTemplate = buildReminder({
       nomeDoContato: "Ana",
       titulo: "Retirada",
       quando: when,
@@ -128,7 +128,7 @@ describe("montarLembrete", () => {
       local: null,
       molde: "   ",
     });
-    const withoutTemplate = montarLembrete({
+    const withoutTemplate = buildReminder({
       nomeDoContato: "Ana",
       titulo: "Retirada",
       quando: when,
@@ -145,19 +145,19 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
   const base = { nomeDoContato: "Maria", titulo: "Sales meeting", quando: when, timezone: "America/Sao_Paulo", local: null };
 
   it("a ready link goes into the default sentence", () => {
-    const text = montarLembrete({ ...base, linkDaReuniao: { estado: "pronto", url: MEET } });
+    const text = buildReminder({ ...base, linkDaReuniao: { estado: "pronto", url: MEET } });
     expect(text).toContain("14:00");
     expect(text).toContain(`Link da reunião: ${MEET}`);
   });
 
   it("pending link: invents no URL and says it arrives through the conversation", () => {
-    const text = montarLembrete({ ...base, linkDaReuniao: { estado: "pendente", url: null } });
+    const text = buildReminder({ ...base, linkDaReuniao: { estado: "pendente", url: null } });
     expect(text).not.toContain("https://");
     expect(text).toContain("The meeting link arrives here as soon as it's ready.");
   });
 
   it("a template with {{link}} uses the link in place, without repeating it", () => {
-    const text = montarLembrete({
+    const text = buildReminder({
       ...base,
       molde: "Oi {{primeiro_nome}}! Nossa reunião é {{quando}}: {{link}}",
       linkDaReuniao: { estado: "pronto", url: MEET },
@@ -166,7 +166,7 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
   });
 
   it("a template WITHOUT {{link}} gets the link at the end — an online meeting never goes out without a way in", () => {
-    const text = montarLembrete({
+    const text = buildReminder({
       ...base,
       molde: "Oi {{primeiro_nome}}! Até {{hora}}.",
       linkDaReuniao: { estado: "pronto", url: MEET },
@@ -175,8 +175,8 @@ describe("montarLembrete — the meeting link (Google Meet)", () => {
   });
 
   it("an in-person meeting stays the same: no link line", () => {
-    const withLink = montarLembrete({ ...base, linkDaReuniao: { estado: "nao_e_meet", url: null } });
-    expect(withLink).toBe(montarLembrete(base));
+    const withLink = buildReminder({ ...base, linkDaReuniao: { estado: "nao_e_meet", url: null } });
+    expect(withLink).toBe(buildReminder(base));
   });
 });
 
@@ -213,44 +213,44 @@ describe("degrausPendentes — the reminder with more than one step", () => {
   const base = { comeca: startsAt, principal: 1440, extras: [180], jaEnviados: null as number[] | null };
 
   it("two days before it owes nothing — not even the earliest step is due", () => {
-    expect(degrausPendentes({ ...base, agora: new Date("2026-09-18T14:00:00.000Z") })).toEqual([]);
+    expect(pendingReminderOffsets({ ...base, agora: new Date("2026-09-18T14:00:00.000Z") })).toEqual([]);
   });
 
   it("one day before it owes only the one-day step", () => {
-    expect(degrausPendentes({ ...base, agora: new Date("2026-09-19T15:00:00.000Z") })).toEqual([1440]);
+    expect(pendingReminderOffsets({ ...base, agora: new Date("2026-09-19T15:00:00.000Z") })).toEqual([1440]);
   });
 
   it("three hours before, with the one-day already sent, it owes the three-hour one", () => {
     expect(
-      degrausPendentes({ ...base, agora: new Date("2026-09-20T11:30:00.000Z"), jaEnviados: [1440] }),
+      pendingReminderOffsets({ ...base, agora: new Date("2026-09-20T11:30:00.000Z"), jaEnviados: [1440] }),
     ).toEqual([180]);
   });
 
   it("with both already sent it owes nothing — that is what prevents the repeated message", () => {
     expect(
-      degrausPendentes({ ...base, agora: new Date("2026-09-20T13:00:00.000Z"), jaEnviados: [1440, 180] }),
+      pendingReminderOffsets({ ...base, agora: new Date("2026-09-20T13:00:00.000Z"), jaEnviados: [1440, 180] }),
     ).toEqual([]);
   });
 
   it("stopped cron: two overdue steps go out TOGETHER, becoming a single message", () => {
     // Whoever calls it sends one text and stamps both. If this function returned one
     // per run, the person would get the same notice twice in a row.
-    expect(degrausPendentes({ ...base, agora: new Date("2026-09-20T13:00:00.000Z") })).toEqual([1440, 180]);
+    expect(pendingReminderOffsets({ ...base, agora: new Date("2026-09-20T13:00:00.000Z") })).toEqual([1440, 180]);
   });
 
   it("after it starts it owes nothing — a late reminder is not a reminder", () => {
-    expect(degrausPendentes({ ...base, agora: new Date("2026-09-20T14:00:00.000Z") })).toEqual([]);
+    expect(pendingReminderOffsets({ ...base, agora: new Date("2026-09-20T14:00:00.000Z") })).toEqual([]);
   });
 
   it("without extras it behaves exactly as before", () => {
     const primaryOnly = { ...base, extras: null };
-    expect(degrausPendentes({ ...primaryOnly, agora: new Date("2026-09-19T15:00:00.000Z") })).toEqual([1440]);
-    expect(degrausPendentes({ ...primaryOnly, agora: new Date("2026-09-19T15:00:00.000Z"), jaEnviados: [1440] })).toEqual([]);
+    expect(pendingReminderOffsets({ ...primaryOnly, agora: new Date("2026-09-19T15:00:00.000Z") })).toEqual([1440]);
+    expect(pendingReminderOffsets({ ...primaryOnly, agora: new Date("2026-09-19T15:00:00.000Z"), jaEnviados: [1440] })).toEqual([]);
   });
 
   it("an extra equal to the main one does not duplicate the notice", () => {
     expect(
-      degrausPendentes({ ...base, extras: [1440], agora: new Date("2026-09-19T15:00:00.000Z") }),
+      pendingReminderOffsets({ ...base, extras: [1440], agora: new Date("2026-09-19T15:00:00.000Z") }),
     ).toEqual([1440]);
   });
 });
@@ -265,7 +265,7 @@ describe("the cron canNOT filter by reminder_sent_at", () => {
   it("reads the text PER step — otherwise the extra goes out with the main one's sentence", () => {
     const source = readFileSync(join(__dirname, "route.ts"), "utf8");
     expect(source).toMatch(/reminder_bodies/);
-    expect(source).toMatch(/moldeDoDegrau/);
+    expect(source).toMatch(/reminderStepTemplate/);
   });
 });
 
@@ -308,42 +308,42 @@ describe("degrausPendentes — the day-before does not go out on the day the mee
 
   it("booked today at 9h for tomorrow at 14h: today's 14h day-before does not go out", () => {
     const createdAt = new Date("2026-10-05T12:00:00.000Z");
-    expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([]);
+    expect(pendingReminderOffsets({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([]);
   });
 
   it("the 1-hour notice still goes out tomorrow", () => {
     const createdAt = new Date("2026-10-05T12:00:00.000Z");
-    expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-06T16:00:00.000Z") })).toEqual([60]);
+    expect(pendingReminderOffsets({ ...base, criadoEm: createdAt, agora: new Date("2026-10-06T16:00:00.000Z") })).toEqual([60]);
   });
 
   it("booked yesterday for tomorrow: the day-before goes out normally today", () => {
     const createdAt = new Date("2026-10-04T12:00:00.000Z");
-    expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
+    expect(pendingReminderOffsets({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 
   it("the day is the organization's timezone's, not UTC's", () => {
     // 22h in SP is already the next day in UTC; for SP the eve (day 5, 14h) is the same day.
     const createdAt = new Date("2026-10-05T01:00:00.000Z"); // day 4, 22h in SP
-    expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
+    expect(pendingReminderOffsets({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 
   it("a short notice on the booking day is unaffected", () => {
     // Booked today at 10h for today at 18h: the 17h notice goes out.
     const todayAt18 = new Date("2026-10-05T21:00:00.000Z");
     expect(
-      degrausPendentes({ ...base, comeca: todayAt18, criadoEm: new Date("2026-10-05T13:00:00.000Z"), agora: new Date("2026-10-05T20:00:00.000Z") }),
+      pendingReminderOffsets({ ...base, comeca: todayAt18, criadoEm: new Date("2026-10-05T13:00:00.000Z"), agora: new Date("2026-10-05T20:00:00.000Z") }),
     ).toEqual([60]);
   });
 
   it("without a timezone the guard stays out of the way", () => {
     const createdAt = new Date("2026-10-05T12:00:00.000Z");
-    expect(degrausPendentes({ ...base, timezone: null, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
+    expect(pendingReminderOffsets({ ...base, timezone: null, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 });
 
 describe("vesperaNoDiaDaMarcacao — an unreadable timezone does not break the run", () => {
   it("an invalid timezone returns false instead of throwing (the cron covers every organization)", async () => {
-    const { vesperaNoDiaDaMarcacao: isEveOnBookingDay } = await import("./route");
+    const { isAdvanceReminderOnBookingDay: isEveOnBookingDay } = await import("./route");
     const bookedAt = new Date("2026-10-05T12:00:00Z");
     const startsAt = new Date("2026-10-06T17:00:00Z");
     expect(() => isEveOnBookingDay(startsAt, 1440, bookedAt, "Brasilia")).not.toThrow();
@@ -359,43 +359,43 @@ describe("escolherCanalDoLembrete — outside the 24 h window it does not become
   const freeChannel = { status: "WORKING", archived_at: null, id: "canal-livre", provider: DEFAULT_CHANNEL_PROVIDER, lastInboundAt: null };
 
   it("(a) a hetero-restricted channel outside the window: NOT chosen — the step stays pending", () => {
-    const choice = decidirRemetenteDoLembrete([social], null, now);
+    const choice = decideReminderSender([social], null, now);
     expect(choice.canal).toBeNull();
     expect(choice.motivo).toBe("canal_fora_da_janela_24h");
   });
 
   it("(a2) a customer who NEVER wrote on this channel is also outside the window", () => {
-    const choice = decidirRemetenteDoLembrete([{ ...social, lastInboundAt: null }], null, now);
+    const choice = decideReminderSender([{ ...social, lastInboundAt: null }], null, now);
     expect(choice.canal).toBeNull();
     expect(choice.motivo).toBe("canal_fora_da_janela_24h");
   });
 
   it("(b) the SAME channel with the customer inside the window: sends normally", () => {
-    const choice = decidirRemetenteDoLembrete([{ ...social, lastInboundAt: anHourAgo }], null, now);
+    const choice = decideReminderSender([{ ...social, lastInboundAt: anHourAgo }], null, now);
     expect(choice.canal?.id).toBe("canal-social");
     expect(choice.motivo).toBeNull();
   });
 
   it("(c) a channel that may send free text (freeformOutsideWindow: true) goes on as today, with no inbound recorded", () => {
-    const choice = decidirRemetenteDoLembrete([freeChannel], null, now);
+    const choice = decideReminderSender([freeChannel], null, now);
     expect(choice.canal?.id).toBe("canal-livre");
     expect(choice.motivo).toBeNull();
   });
 
   it("(d) with no candidate at all the reason is sem_canal — the skip is never silent", () => {
-    const choice = decidirRemetenteDoLembrete([], null, now);
+    const choice = decideReminderSender([], null, now);
     expect(choice.canal).toBeNull();
     expect(choice.motivo).toBe("sem_canal");
   });
 
   it("the SOCIAL one outside the window yields to the NEXT WORKING channel that can", () => {
-    const choice = decidirRemetenteDoLembrete([social, freeChannel], null, now);
+    const choice = decideReminderSender([social, freeChannel], null, now);
     expect(choice.canal?.id).toBe("canal-livre");
     expect(choice.motivo).toBeNull();
   });
 
   it("a provider the matrix does not know is not blocked by a rule that does not exist", () => {
-    expect(canalAceitaTextoLivreAgora(CHANNEL_PROVIDER_WACALLS, null, now)).toBe(true);
+    expect(channelAcceptsFreeTextNow(CHANNEL_PROVIDER_WACALLS, null, now)).toBe(true);
   });
 });
 
@@ -403,7 +403,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("the choice comes BEFORE reminder_sent_at — outside the window the step is not consumed", () => {
-    const choiceIndex = source.indexOf("const escolha = await resolverRemetenteDoLembrete");
+    const choiceIndex = source.indexOf("const escolha = await resolveReminderSender");
     const stampIndex = source.indexOf("reminder_sent_at: new Date()");
     expect(choiceIndex).toBeGreaterThan(-1);
     expect(stampIndex).toBeGreaterThan(-1);
@@ -433,7 +433,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   });
 
   it("chooses by capability, naming no provider (doctrine invariant 1)", () => {
-    expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("canalAceitaTextoLivreAgora");
-    for (const provider of PROVIDERS_DE_MENSAGEM) expect(source).not.toContain(`"${provider}"`);
+    expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("channelAcceptsFreeTextNow");
+    for (const provider of MESSAGE_PROVIDERS) expect(source).not.toContain(`"${provider}"`);
   });
 });

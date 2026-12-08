@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { formatDistanceToNowStrict } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowsClockwise, Scales, ShieldCheck, UsersThree } from "@/lib/ui/icons";
@@ -23,7 +23,7 @@ const KIND_CLASS: Record<RetentionKind, string> = {
 };
 
 export function RetentionNotice({ conversationId }: { conversationId: string }) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const { data } = useRetention(conversationId);
   const latest = data?.retentions[0];

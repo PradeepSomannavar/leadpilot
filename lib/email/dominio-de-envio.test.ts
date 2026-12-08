@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  diagnosticarDominioDeEnvio,
-  dominioDeEndereco,
-  lerPoliticaDmarc,
-  registrosOficiaisDeEnvio,
-  textosDosRegistros,
-  type RespostasDns,
+  diagnoseSendingDomain,
+  domainFromAddress,
+  readDmarcPolicy,
+  officialSendingRecords,
+  recordTexts,
+  type DnsResponses,
 } from "./dominio-de-envio";
 import {
-  DOMINIO,
+  DOMAIN,
   SPF,
   DKIM,
-  dominioOficial,
-  respostasBoas,
+  officialDomain,
+  goodResponses,
 } from "@/tests/fixtures/email-dominio-oficial";
 const NOW = "2026-10-26T12:00:00.000Z";
 function row(typeLocal: "spf" | "dkim" | "mx" | "dmarc", values?: readonly string[]) {
-  const responses = respostasBoas();
+  const responses = goodResponses();
   const changed = values
     ? {
         ...responses,
@@ -26,7 +26,7 @@ function row(typeLocal: "spf" | "dkim" | "mx" | "dmarc", values?: readonly strin
         ),
       }
     : responses;
-  const r = diagnosticarDominioDeEnvio(dominioOficial(), changed, NOW)?.registros.find(
+  const r = diagnoseSendingDomain(officialDomain(), changed, NOW)?.registros.find(
     (r) => r.tipo === typeLocal,
   );
   if (!r) throw new Error("linha ausente");
@@ -34,13 +34,13 @@ function row(typeLocal: "spf" | "dkim" | "mx" | "dmarc", values?: readonly strin
 }
 describe("Address domain", () => {
   it("Accepts normalized domain and sender address", () => {
-    expect(dominioDeEndereco("lojadaana.com")).toBe("lojadaana.com");
-    expect(dominioDeEndereco("  LOJA DA ANA ")).toBeNull();
-    expect(dominioDeEndereco("  LojaDaAna.COM  ")).toBe("lojadaana.com");
-    expect(dominioDeEndereco("lojadaana.com.")).toBe("lojadaana.com");
-    expect(dominioDeEndereco("contato@lojadaana.com")).toBe("lojadaana.com");
-    expect(dominioDeEndereco("  Contato@LojaDaAna.COM ")).toBe("lojadaana.com");
-    expect(dominioDeEndereco("no-reply@send.lojadaana.com")).toBe("send.lojadaana.com");
+    expect(domainFromAddress("lojadaana.com")).toBe("lojadaana.com");
+    expect(domainFromAddress("  LOJA DA ANA ")).toBeNull();
+    expect(domainFromAddress("  LojaDaAna.COM  ")).toBe("lojadaana.com");
+    expect(domainFromAddress("lojadaana.com.")).toBe("lojadaana.com");
+    expect(domainFromAddress("contato@lojadaana.com")).toBe("lojadaana.com");
+    expect(domainFromAddress("  Contato@LojaDaAna.COM ")).toBe("lojadaana.com");
+    expect(domainFromAddress("no-reply@send.lojadaana.com")).toBe("send.lojadaana.com");
   });
 
   it("Rejects values that are not hostnames", () => {
@@ -65,7 +65,7 @@ describe("Address domain", () => {
       "contato@",
       "lojadaana.com:8080",
     ]) {
-      expect(dominioDeEndereco(entry), String(entry)).toBeNull();
+      expect(domainFromAddress(entry), String(entry)).toBeNull();
     }
   });
 });
@@ -73,7 +73,7 @@ describe("Address domain", () => {
 describe("Record texts", () => {
   it("Joins chunks from the SAME record and discards empties", () => {
     expect(
-      textosDosRegistros([
+      recordTexts([
         ["v=DKIM1; k=rsa; ", "p=MIGfMA0GCSqGSIb3", "DQEBAQUAA4GNADCBiQKBgQC7"],
         ["   "],
         ["v=DMARC1; p=none"],
@@ -82,15 +82,15 @@ describe("Record texts", () => {
   });
 
   it("Empty or malformed responses do not throw", () => {
-    expect(textosDosRegistros(undefined)).toEqual([]);
-    expect(textosDosRegistros([])).toEqual([]);
-    expect(textosDosRegistros([[], ["  "]] as string[][])).toEqual([]);
+    expect(recordTexts(undefined)).toEqual([]);
+    expect(recordTexts([])).toEqual([]);
+    expect(recordTexts([[], ["  "]] as string[][])).toEqual([]);
   });
 });
 
 describe("Read DMARC policy", () => {
   it("Reads policy, pct, report and alignment", () => {
-    expect(lerPoliticaDmarc("v=DMARC1; p=reject; pct=50; rua=mailto:a@b.com; adkim=s")).toEqual({
+    expect(readDmarcPolicy("v=DMARC1; p=reject; pct=50; rua=mailto:a@b.com; adkim=s")).toEqual({
       politica: "reject",
       pct: 50,
       temRelatorio: true,
@@ -99,7 +99,7 @@ describe("Read DMARC policy", () => {
   });
 
   it("Unknown policy and out-of-range pct become absent values without throwing", () => {
-    expect(lerPoliticaDmarc("v=DMARC1; p=banana; pct=999")).toEqual({
+    expect(readDmarcPolicy("v=DMARC1; p=banana; pct=999")).toEqual({
       politica: null,
       pct: null,
       temRelatorio: false,
@@ -110,7 +110,7 @@ describe("Read DMARC policy", () => {
 
 describe("Account records are the reference", () => {
   it("Preserves official full/relative names, type, priority and state", () => {
-    const recordsLocal = registrosOficiaisDeEnvio(dominioOficial());
+    const recordsLocal = officialSendingRecords(officialDomain());
     expect(recordsLocal.map((r) => [r.tipo, r.nome, r.tipoDns])).toEqual([
       ["spf", "send.lojadaana.com", "TXT"],
       ["dkim", "resend._domainkey.lojadaana.com", "TXT"],
@@ -121,8 +121,8 @@ describe("Account records are the reference", () => {
       estadoNaResend: "verified",
     });
     expect(
-      registrosOficiaisDeEnvio(
-        dominioOficial({
+      officialSendingRecords(
+        officialDomain({
           records: [
             {
               record: "SPF",
@@ -155,7 +155,7 @@ describe("Account records are the reference", () => {
     });
   });
   it("SPF with -all and include may match when actually requested by the account", () => {
-    const r = respostasBoas();
+    const r = goodResponses();
     const valueLocal = "v=spf1 include:amazonses.com -all";
     const queries = r.consultas.map((c) =>
       c.registro.tipo === "spf"
@@ -163,7 +163,7 @@ describe("Account records are the reference", () => {
         : c,
     );
     expect(
-      diagnosticarDominioDeEnvio(dominioOficial(), { ...r, consultas: queries }, NOW)?.registros[0]
+      diagnoseSendingDomain(officialDomain(), { ...r, consultas: queries }, NOW)?.registros[0]
         ?.estado,
     ).toBe("ok");
   });
@@ -194,14 +194,14 @@ describe("Account records are the reference", () => {
   });
   it("An invalid official domain produces no diagnosis", () => {
     expect(
-      diagnosticarDominioDeEnvio(dominioOficial({ name: "localhost" }), respostasBoas(), NOW),
+      diagnoseSendingDomain(officialDomain({ name: "localhost" }), goodResponses(), NOW),
     ).toBeNull();
   });
 });
 
 describe("DMARC and official state remain separate", () => {
-  function diagnosis(dmarcTxt: RespostasDns["dmarcTxt"]) {
-    return diagnosticarDominioDeEnvio(dominioOficial(), respostasBoas({ dmarcTxt }), NOW)!;
+  function diagnosis(dmarcTxt: DnsResponses["dmarcTxt"]) {
+    return diagnoseSendingDomain(officialDomain(), goodResponses({ dmarcTxt }), NOW)!;
   }
   it("Preserves pct, report and alignment notices without predicting delivery", () => {
     const pct = diagnosis([["v=DMARC1; p=reject; pct=25; rua=mailto:d@lojadaana.com"]]);
@@ -235,9 +235,9 @@ describe("DMARC and official state remain separate", () => {
     expect(diagnosis(recordsLocal2).bloqueios).toHaveLength(1);
   });
   it("Verified state and enabled sending come from Resend even when DNS disagrees", () => {
-    const r = respostasBoas();
-    const d = diagnosticarDominioDeEnvio(
-      dominioOficial(),
+    const r = goodResponses();
+    const d = diagnoseSendingDomain(
+      officialDomain(),
       { ...r, consultas: r.consultas.map((c) => ({ ...c, valores: [] })) },
       NOW,
     )!;
@@ -246,12 +246,12 @@ describe("DMARC and official state remain separate", () => {
     expect(d.bloqueios).toHaveLength(3);
     expect(d).not.toHaveProperty("prontoParaEnviar");
     expect(d.conferidoEm).toBe(NOW);
-    expect(d.dominio).toBe(DOMINIO);
+    expect(d.dominio).toBe(DOMAIN);
   });
   it("Inconclusive lookup and empty DNS do not become success", () => {
-    const r = respostasBoas();
-    const d = diagnosticarDominioDeEnvio(
-      dominioOficial({
+    const r = goodResponses();
+    const d = diagnoseSendingDomain(
+      officialDomain({
         status: "pending",
         capabilities: { sending: "disabled", receiving: "enabled" },
       }),

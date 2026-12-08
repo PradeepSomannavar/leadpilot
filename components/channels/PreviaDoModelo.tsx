@@ -1,6 +1,6 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
-import type { BlocoDaPrevia, PreviaDaMensagem } from "@/lib/channels/meta/render-template";
+import type { PreviewBlock, MessagePreview } from "@/lib/channels/meta/render-template";
 
 type Tone = "aviso" | "neutro";
 
@@ -45,7 +45,7 @@ function Excerpt({ texto: text }: { texto: string }) {
   );
 }
 
-function Block({ bloco: block, prefixo: prefix, tom: tone }: { bloco: BlocoDaPrevia; prefixo: string; tom: Tone }) {
+function Block({ bloco: block, prefixo: prefix, tom: tone }: { bloco: PreviewBlock; prefixo: string; tom: Tone }) {
   const t = useT();
   const color = COLORS[tone];
   return (
@@ -105,7 +105,7 @@ function Block({ bloco: block, prefixo: prefix, tom: tone }: { bloco: BlocoDaPre
   );
 }
 
-function Buttons({ bloco: blockLocal, prefixo: prefixLocal, tom: toneLocal }: { bloco: BlocoDaPrevia; prefixo: string; tom: Tone }) {
+function Buttons({ bloco: blockLocal, prefixo: prefixLocal, tom: toneLocal }: { bloco: PreviewBlock; prefixo: string; tom: Tone }) {
   if (blockLocal.botoes.length === 0) return null;
   return (
     <div
@@ -131,7 +131,7 @@ function Buttons({ bloco: blockLocal, prefixo: prefixLocal, tom: toneLocal }: { 
   );
 }
 
-export function PreviaDoModelo({ previa: preview, tom: toneLocal2 = "aviso" }: { previa: PreviaDaMensagem; tom?: Tone }) {
+export function TemplatePreview({ previa: preview, tom: toneLocal2 = "aviso" }: { previa: MessagePreview; tom?: Tone }) {
   const t = useT();
   const colorLocal = COLORS[toneLocal2];
   return (

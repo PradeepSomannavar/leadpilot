@@ -6,40 +6,40 @@ import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 
 /** A number that receives conversations and has no router assigned to it. */
-export interface NumeroSemRoteador {
+export interface NumberWithoutRouter {
   id: string;
 /** `display_name · phone_number`, matching the label used on other screens. */
   rotulo: string;
 }
 
-export interface EstadoDosRoteadores {
+export interface RoutersState {
 /** Routers with their EFFECTIVE `is_active` state (removed number ⇒ inactive). */
   itens: RouterListItem[];
-  numerosSemRoteador: NumeroSemRoteador[];
+  numerosSemRoteador: NumberWithoutRouter[];
 /** Router IDs whose number is no longer among the available options. */
   numerosRemovidos: string[];
 }
 
 /** Format a number label in one place so screens do not invent their own format. */
-export function rotuloDoNumero(channel: SelectableChannel): string {
+export function numberLabel(channel: SelectableChannel): string {
   return channel.phone_number ? `${channel.display_name} · ${channel.phone_number}` : channel.display_name;
 }
 
 /** The router's channel, or `undefined` if it was archived or removed. */
-export function canalDoRoteador(
+export function routerChannel(
   channels: SelectableChannel[],
   channelSessionId: string,
 ): SelectableChannel | undefined {
   return channels.find((c) => c.id === channelSessionId);
 }
 
-export function lerEstadoDosRoteadores(
+export function readRoutersState(
   routers: RouterListItem[],
   channels: SelectableChannel[],
-): EstadoDosRoteadores {
+): RoutersState {
   const removedNumbers: string[] = [];
   const items = routers.map((r) => {
-    if (canalDoRoteador(channels, r.channel_session_id) !== undefined) return r;
+    if (routerChannel(channels, r.channel_session_id) !== undefined) return r;
     removedNumbers.push(r.id);
   // An inactive router stays inactive; an active router pointing to a
   // nonexistent number is no longer active.
@@ -49,7 +49,7 @@ export function lerEstadoDosRoteadores(
   const withRouter = new Set(routers.map((r) => r.channel_session_id));
   const numbersWithoutRouter = channels
     .filter((c) => !withRouter.has(c.id))
-    .map((c) => ({ id: c.id, rotulo: rotuloDoNumero(c) }));
+    .map((c) => ({ id: c.id, rotulo: numberLabel(c) }));
 
   return { itens: items, numerosSemRoteador: numbersWithoutRouter, numerosRemovidos: removedNumbers };
 }

@@ -8,7 +8,7 @@ beforeEach(() => {
 });
 
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Marca sintética" }),
+  outputBranding: async () => ({ nome: "Marca sintética" }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),
@@ -17,15 +17,15 @@ vi.mock("@/lib/auth/rate-limit", () => ({
   authRateLimited: async () => false,
   AUTH_LIMITS: { invite_accept: {} },
 }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => visitor.idioma }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: async () => "aberto" }));
+vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ visitorLanguage: async () => visitor.idioma }));
+vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: async () => "aberto" }));
 vi.mock("@/components/auth/LoginForm", () => ({
   LoginForm: ({ email, next }: { email?: string; next?: string }) => (
     <input data-next={next} defaultValue={email} />
   ),
 }));
 vi.mock("@/components/auth/SignupForm", () => ({ SignupForm: () => null }));
-vi.mock("@/components/auth/EntrarComGoogle", () => ({ EntrarComGoogle: () => null }));
+vi.mock("@/components/auth/EntrarComGoogle", () => ({ SignInWithGoogle: () => null }));
 vi.mock("@/app/team/accept-invite/[token]/AcceptInviteForm", () => ({
   AcceptInviteForm: () => null,
 }));

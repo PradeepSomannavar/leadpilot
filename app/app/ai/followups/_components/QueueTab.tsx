@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { format, formatDistanceToNowStrict } from "date-fns";
@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Clock, MagnifyingGlass, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
+import { statusLabel, statusTone } from "@/lib/followup/eventos-legiveis";
 import { statusCancelavel } from "@/lib/followup/vocabulario";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
@@ -80,14 +80,14 @@ function canCancel(row: FollowupQueueRow): boolean {
 function QueueStatusBadge({ status }: { status: string }) {
   const t = useT();
   return (
-    <Badge variant={tomDoStatus(status)} aria-label={`${t("status")}: ${rotuloDoStatus(status, t)}`}>
-      {rotuloDoStatus(status, t)}
+    <Badge variant={statusTone(status)} aria-label={`${t("status")}: ${statusLabel(status, t)}`}>
+      {statusLabel(status, t)}
     </Badge>
   );
 }
 
 function NextFireCell({ iso }: { iso: string | null }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   if (!iso) return <span className="text-text-muted">—</span>;
   const d = new Date(iso);
   const relative = formatDistanceToNowStrict(d, { addSuffix: true, locale: localeDaData });
@@ -156,7 +156,7 @@ export function QueueTab({ canWrite }: Props) {
             <SelectItem value="all">{t("All statuses")}</SelectItem>
             {STATUS_OPTIONS.filter((s) => s !== "coletando" || activeFlows).map((s) => (
               <SelectItem key={s} value={s}>
-                {rotuloDoStatus(s, t)}
+                {statusLabel(s, t)}
               </SelectItem>
             ))}
           </SelectContent>

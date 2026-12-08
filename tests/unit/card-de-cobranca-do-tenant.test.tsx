@@ -10,7 +10,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post, patch: h.patch, 
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: h.showApiError }));
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: h.copiar }));
 
-import { CardDeCobranca, fimDoDia } from "@/components/admin/tenants/CardDeCobranca";
+import { BillingCard, endOfDay } from "@/components/admin/tenants/CardDeCobranca";
 import { ApiError } from "@/lib/api/types";
 
 const ORG = "bbbbbbbb-0000-4000-8000-000000000001";
@@ -29,7 +29,7 @@ afterEach(cleanup);
 describe("card Tenant billing", () => {
   it("exempt: it says this, it only offers active plans, and assigning calls POST", async () => {
     const u = userEvent.setup();
-    render(<CardDeCobranca orgId={ORG} planos={[BASIC, PRO, OLD]} assinatura={null} suspensaPorCobranca={false} rotuloAntigo={null} />);
+    render(<BillingCard orgId={ORG} planos={[BASIC, PRO, OLD]} assinatura={null} suspensaPorCobranca={false} rotuloAntigo={null} />);
     expect(screen.getByText("Exempt: doesn't pay and has no limits.")).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Velho" })).toBeNull();
     await u.selectOptions(screen.getByLabelText("Company plan"), PRO.id);
@@ -42,7 +42,7 @@ describe("card Tenant billing", () => {
 
   it("with signature: changing is PATCH, giving a deadline sends the end of the day, making it exempt is DELETE", async () => {
     const u = userEvent.setup();
-    render(<CardDeCobranca orgId={ORG} planos={[BASIC, PRO]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} />);
+    render(<BillingCard orgId={ORG} planos={[BASIC, PRO]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} />);
     expect(screen.getByText("Free trial")).toBeTruthy();
     await u.selectOptions(screen.getByLabelText("Company plan"), PRO.id);
     await u.click(screen.getByRole("button", { name: "Change plan" }));
@@ -50,7 +50,7 @@ describe("card Tenant billing", () => {
     await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
     await u.type(screen.getByLabelText("Extend until"), "2026-10-20");
     await u.click(screen.getByRole("button", { name: "Give extension" }));
-    await waitFor(() => expect(h.post).toHaveBeenCalledWith(`${BASE}/prazo`, { ate: fimDoDia("2026-10-20") }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledWith(`${BASE}/prazo`, { ate: endOfDay("2026-10-20") }));
     await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(2));
     await u.click(screen.getByRole("button", { name: "Make exempt" }));
     await waitFor(() => expect(h.del).toHaveBeenCalledWith(BASE));
@@ -61,7 +61,7 @@ describe("card Tenant billing", () => {
 
   it("suspended due to no line charge: warns and even offers to make it exempt (heals the failed attempt)", async () => {
     const u = userEvent.setup();
-    render(<CardDeCobranca orgId={ORG} planos={[BASIC]} assinatura={null} suspensaPorCobranca rotuloAntigo="pro" />);
+    render(<BillingCard orgId={ORG} planos={[BASIC]} assinatura={null} suspensaPorCobranca rotuloAntigo="pro" />);
     expect(screen.getByRole("status").textContent).toContain("Suspended for non-payment");
     expect(screen.getByRole("button", { name: "Make exempt" })).toBeTruthy();
     expect(screen.getByText(/Old label:/).textContent).toContain("pro");
@@ -74,7 +74,7 @@ describe("card Tenant billing", () => {
     h.patch.mockRejectedValueOnce(
       new ApiError(409, "plan_limit_reached", { excedente: { assentos: 2, canais: 1 } }, "req-1", "O uso atual não cabe no plano escolhido."),
     );
-    render(<CardDeCobranca orgId={ORG} planos={[BASIC, PRO]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} />);
+    render(<BillingCard orgId={ORG} planos={[BASIC, PRO]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} />);
     await u.selectOptions(screen.getByLabelText("Company plan"), PRO.id);
     await u.click(screen.getByRole("button", { name: "Change plan" }));
     const alert = await screen.findByRole("alert");
@@ -88,14 +88,14 @@ describe("card Tenant billing", () => {
     const u = userEvent.setup();
     const error = new ApiError(409, "pagamento_pendente", undefined, "req-2", "O teste grátis acabou.");
     h.patch.mockRejectedValueOnce(error);
-    render(<CardDeCobranca orgId={ORG} planos={[BASIC, PRO]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} />);
+    render(<BillingCard orgId={ORG} planos={[BASIC, PRO]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} />);
     await u.click(screen.getByRole("button", { name: "Change plan" }));
     await waitFor(() => expect(h.showApiError).toHaveBeenCalledWith(error));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("endOfDay returns ISO UTC of the end of that local day", () => {
-    expect(new Date(fimDoDia("2026-10-20")).getTime()).toBe(new Date(2026, 9, 20, 23, 59, 59).getTime());
+    expect(new Date(endOfDay("2026-10-20")).getTime()).toBe(new Date(2026, 9, 20, 23, 59, 59).getTime());
   });
 });
 
@@ -103,8 +103,8 @@ describe("payment link", () => {
   const LINK = "https://checkout.stripe.com/c/pay/cs_test_link";
   const CNPJ = "11222333000181";
   const generate = () => screen.getByRole("button", { name: "Generate payment link" });
-  const card = (extra: Partial<Parameters<typeof CardDeCobranca>[0]> = {}) =>
-    render(<CardDeCobranca orgId={ORG} planos={[BASIC]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} {...extra} />);
+  const card = (extra: Partial<Parameters<typeof BillingCard>[0]> = {}) =>
+    render(<BillingCard orgId={ORG} planos={[BASIC]} assinatura={IN_TEST} suspensaPorCobranca={false} rotuloAntigo={null} {...extra} />);
 
   it("field only with requestDocument, pre-filled; wrong digit disables and does not post", async () => {
     const u = userEvent.setup();
@@ -192,7 +192,7 @@ describe("payment link", () => {
 
 describe("#2961: B exception (reseller without any plan: the company is exempt)", () => {
   it("⭐ free and without any plan: no generate link button, no document field, just the way to create a plan", () => {
-    render(<CardDeCobranca orgId={ORG} planos={[]} assinatura={null} suspensaPorCobranca={false} rotuloAntigo={null} pedeDocumento />);
+    render(<BillingCard orgId={ORG} planos={[]} assinatura={null} suspensaPorCobranca={false} rotuloAntigo={null} pedeDocumento />);
     expect(screen.getByText("Exempt: doesn't pay and has no limits.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Generate payment link" })).toBeNull();
     expect(screen.queryByLabelText("Payer's tax ID (CPF or CNPJ)")).toBeNull();

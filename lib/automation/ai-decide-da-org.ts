@@ -7,9 +7,9 @@ import { logger } from "@/lib/logger";
 export const CHAVE_DAS_AUTOMACOES = "automacoes";
 
 
-export const AI_DECIDE_PADRAO = true;
+export const DEFAULT_AI_DECIDE = true;
 
-export async function aiDecideLigado(
+export async function isAiDecideEnabled(
   supabase: SupabaseClient,
   organizationId: string,
 ): Promise<boolean | undefined> {
@@ -29,13 +29,13 @@ export async function aiDecideLigado(
     }
 
     const settings = (data as { settings?: unknown } | null)?.settings;
-    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return AI_DECIDE_PADRAO;
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return DEFAULT_AI_DECIDE;
     const automations = (settings as Record<string, unknown>)[CHAVE_DAS_AUTOMACOES];
-    if (!automations || typeof automations !== "object" || Array.isArray(automations)) return AI_DECIDE_PADRAO;
+    if (!automations || typeof automations !== "object" || Array.isArray(automations)) return DEFAULT_AI_DECIDE;
     const raw = (automations as Record<string, unknown>).ai_decide;
 
 
-    return typeof raw === "boolean" ? raw : AI_DECIDE_PADRAO;
+    return typeof raw === "boolean" ? raw : DEFAULT_AI_DECIDE;
   } catch (errorLocal) {
     logger.warn("ai_decide: não deu para ler o interruptor da empresa — o passo não decide agora", {
       organizationId,

@@ -40,7 +40,7 @@ export interface ConnectInput {
   token: string;
 }
 
-export interface RegistroDoWebhook {
+export interface WebhookRegistration {
   registrado: boolean;
   url: string | null;
   erro: string | null;
@@ -71,11 +71,11 @@ export function useConnectOfficialChannel() {
   });
 }
 
-export function useRegistrarWebhookOficial() {
+export function useRegisterOfficialWebhook() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () =>
-      apiClient.post<{ data: RegistroDoWebhook }>("/api/v1/channels/official/webhook", {}),
+      apiClient.post<{ data: WebhookRegistration }>("/api/v1/channels/official/webhook", {}),
     onError: showApiError,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["official-channel"] });

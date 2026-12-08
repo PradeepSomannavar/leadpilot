@@ -16,9 +16,9 @@
   "nodes": [
     { "id": "interruptor", "lane": "humano", "col": 1, "type": "frontend", "label": "/admin/sistema", "sublabel": "chave MODULO_FLUXOS_DE_ATENDIMENTO — desligada por padrão" },
     { "id": "editor", "lane": "humano", "col": 2, "type": "frontend", "label": "/app/ai/atendimento", "sublabel": "lista + editor; paleta só Início, Pergunta, Skill e Fim" },
-    { "id": "ficha", "lane": "humano", "col": 5, "type": "frontend", "label": "RoteirosDoContato", "sublabel": "ficha do contato e painel da conversa" },
+    { "id": "ficha", "lane": "humano", "col": 5, "type": "frontend", "label": "ContactScripts", "sublabel": "ficha do contato e painel da conversa" },
     { "id": "fila", "lane": "humano", "col": 5, "type": "frontend", "label": "Fila de acompanhamentos", "sublabel": "filtro «Coletando respostas do roteiro»" },
-    { "id": "publish", "lane": "borda", "col": 2, "type": "api", "label": "POST /ai/followup-flows/[id]/publish", "sublabel": "NOS_DA_SUPERFICIE + roteiro em linha, sem condição" },
+    { "id": "publish", "lane": "borda", "col": 2, "type": "api", "label": "POST /ai/followup-flows/[id]/publish", "sublabel": "SURFACE_NODES + roteiro em linha, sem condição" },
     { "id": "webhook", "lane": "borda", "col": 3, "type": "api", "label": "POST /webhooks/waha/[token]", "sublabel": "a mensagem do cliente" },
     { "id": "rota-roteiros", "lane": "borda", "col": 5, "type": "api", "label": "GET /contacts/[id]/roteiros", "sublabel": "viewer+ · 404 com o módulo desligado" },
     { "id": "turno", "lane": "motor", "col": 4, "type": "worker", "label": "prepararRoteiroDoTurno", "sublabel": "gatilho/roteador · captura conferida na mensagem" },

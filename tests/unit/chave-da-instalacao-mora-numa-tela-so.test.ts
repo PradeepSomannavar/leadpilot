@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { acharChave, CATALOGO_DA_INSTALACAO } from "@/lib/instalacao/catalogo";
+import { findKey, INSTALLATION_CATALOG } from "@/lib/instalacao/catalogo";
 
 const CREDENTIALS = "app/admin/(protected)/configuracao/page.tsx";
 const EMAIL = "app/admin/(protected)/email/page.tsx";
@@ -10,7 +10,7 @@ const EMAIL = "app/admin/(protected)/email/page.tsx";
 describe("an installation key lives on a single screen", () => {
   it("the catalog assigns ONE screen to each key, and Resend's is the email one", () => {
     const byKey = new Map<string, string>();
-    for (const d of CATALOGO_DA_INSTALACAO) {
+    for (const d of INSTALLATION_CATALOG) {
       expect(byKey.has(d.chave), `chave repetida no catálogo: ${d.chave}`).toBe(false);
       byKey.set(d.chave, d.telaDona ?? "credenciais");
     }
@@ -20,7 +20,7 @@ describe("an installation key lives on a single screen", () => {
   });
 
   it("billing keys live on the Billing screen — none in Credentials", () => {
-    const ofBilling = CATALOGO_DA_INSTALACAO.filter((d) => d.telaDona === "cobranca")
+    const ofBilling = INSTALLATION_CATALOG.filter((d) => d.telaDona === "cobranca")
       .map((d) => d.chave)
       .sort();
     expect(ofBilling).toEqual([
@@ -28,7 +28,7 @@ describe("an installation key lives on a single screen", () => {
     ]);
 
     for (const key of ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "ASAAS_API_KEY", "ASAAS_WEBHOOK_TOKEN"]) {
-      expect(acharChave(key)?.natureza, key).toBe("segredo");
+      expect(findKey(key)?.natureza, key).toBe("segredo");
     }
   });
 
@@ -36,7 +36,7 @@ describe("an installation key lives on a single screen", () => {
     for (const screen of [CREDENTIALS, EMAIL]) {
       const source = readFileSync(screen, "utf8");
       const withoutProse = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-      const citadas = CATALOGO_DA_INSTALACAO.filter((d) => withoutProse.includes(d.chave)).map(
+      const citadas = INSTALLATION_CATALOG.filter((d) => withoutProse.includes(d.chave)).map(
         (d) => d.chave,
       );
       expect(

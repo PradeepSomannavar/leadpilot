@@ -3,11 +3,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { ProductMark } from "@/components/branding/MarcaDoProduto";
+import { isProductBranding } from "@/lib/branding";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 import { useT } from "@/hooks/i18n/useT";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 import { destinosDoAdmin } from "@/lib/admin/navegacao";
 
 /** Menu do administrador da instalação. */
@@ -15,7 +15,7 @@ import { destinosDoAdmin } from "@/lib/admin/navegacao";
 interface AdminSidebarProps {
   userEmail: string;
   /** Módulos ligados na instalação: decidem as entradas com `modulo`. Padrão: nenhum. */
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
   /** "mobile" = conteúdo desta MESMA navegação dentro do drawer que `AdminShell`
    * abre abaixo de `lg` — mesmo padrão de `components/shell/Sidebar.tsx`. */
   variant?: "desktop" | "mobile";
@@ -27,7 +27,7 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
   const pathname = usePathname();
   // Por PROP do servidor, e nunca `branding()`: aquela função lê fontes
   // diferentes nos dois lados da fronteira (`window.__PUBLIC_ENV__` no …
-  const marca = useMarcaDaInstalacao();
+  const marca = useInstallationBranding();
   const destinos = destinosDoAdmin(modulosLigados);
 
   return (
@@ -39,8 +39,8 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
     >
       <div className="flex h-14 items-center gap-3 border-b px-4">
         {/* O nome já está escrito ao lado — o símbolo é reforço, não legenda. */}
-        {marcaEhADoProduto(marca) && (
-          <SimboloDoProduto nome={marca.name} decorativo className="h-8 w-8" />
+        {isProductBranding(marca) && (
+          <ProductMark nome={marca.name} decorativo className="h-8 w-8" />
         )}
         <div className="flex flex-col">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">

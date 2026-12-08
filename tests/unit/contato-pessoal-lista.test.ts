@@ -18,12 +18,12 @@ const HISTORY = withoutComments(source("app", "api", "v1", "messages", "_handler
 
 describe("inbox list hides personal (criterion 1)", () => {
   it("the main query excludes personal contacts", () => {
-    expect(LIST).toMatch(/idsDeContatosPessoais/);
+    expect(LIST).toMatch(/personalContactIds/);
     expect(LIST).toMatch(/\.not\("contact_id",\s*"in"/);
   });
 
   it("the ids primitive is the same as the search (just one ruler)", () => {
-    expect(LIST).toMatch(/export async function idsDeContatosPessoais/);
+    expect(LIST).toMatch(/export async function personalContactIds/);
     expect(LIST).toMatch(/\.eq\("is_personal",\s*true\)/);
   });
 });
@@ -42,7 +42,7 @@ describe("zero search for personnel (criterion 2: name, telephone number and pre
 
 describe("count drops along with the list (criterion 3)", () => {
   it("every count is born with the same exclusion", () => {
-    expect(ACCOUNTS).toMatch(/idsDeContatosPessoais/);
+    expect(ACCOUNTS).toMatch(/personalContactIds/);
     expect(ACCOUNTS).toMatch(/\.not\("contact_id",\s*"in"/);
   });
 });

@@ -1,18 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { escolherContatoCanonico } from "@/lib/channels/contato-por-telefone";
-import { identidadeDoChat } from "@/lib/channels/historico/mapear";
+import { chooseCanonicalContact } from "@/lib/channels/contato-por-telefone";
+import { chatIdentity } from "@/lib/channels/historico/mapear";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { parseChatId, telefoneAlternativoDe, type WahaPayload } from "@/lib/waha/ingest";
+import { parseChatId, alternatePhoneFrom, type WahaPayload } from "@/lib/waha/ingest";
 
-export type EscopoDaImportacao = "todos" | "so_crm";
+export type ImportScope = "todos" | "so_crm";
 
-export type FichaDoCrm = { contactId: string };
+export type CrmRecord = { contactId: string };
 
-export async function fichaDoCrmParaOChat(
+export async function crmRecordForChat(
   admin: SupabaseClient,
   args: { organizationId: string; telefones: string[]; lid: string | null },
-): Promise<FichaDoCrm | null> {
+): Promise<CrmRecord | null> {
   const { organizationId } = args;
 
   if (args.lid) {
@@ -42,7 +42,7 @@ export async function fichaDoCrmParaOChat(
       .eq("is_anonymized", false)
       .limit(4);
     if (error) throw new Error(`fichas_do_crm: ${error.message}`);
-    const chosen = escolherContatoCanonico(
+    const chosen = chooseCanonicalContact(
       (data ?? []) as Array<{ id: string; phone_number: string | null }>,
       phoneLocal,
     );
@@ -51,7 +51,7 @@ export async function fichaDoCrmParaOChat(
   return null;
 }
 
-export function telefonesDoChatParaFicha(
+export function chatPhonesForRecord(
   chatId: string,
   phoneResolved: string | null,
   messages: WahaPayload[],
@@ -64,8 +64,8 @@ export function telefonesDoChatParaFicha(
   sum(parseChatId(chatId).phone);
   sum(phoneResolved);
   for (const p of messages) {
-    sum(telefoneAlternativoDe(p));
-    sum(identidadeDoChat(p).phone);
+    sum(alternatePhoneFrom(p));
+    sum(chatIdentity(p).phone);
   }
   return [...phonesLocal];
 }

@@ -5,16 +5,16 @@ import { apiClient } from "@/lib/api/client";
 
 export type { AtRiskLead } from "@/app/api/v1/leads/at-risk/route";
 import type { AtRiskLead } from "@/app/api/v1/leads/at-risk/route";
-import type { DemandaSemProximoPasso, PropostaEsperandoRevisao, PropostaVencidaSemRetomada } from "@/lib/leads/radar-de-risco";
+import type { RequestWithoutNextStep, ProposalAwaitingReview, ExpiredProposalWithoutFollowup } from "@/lib/leads/radar-de-risco";
 
 export interface AtRiskData {
   items: AtRiskLead[];
   counts: { critico: number; em_risco: number; em_voo: number };
   total: number;
-  sem_proximo_passo: DemandaSemProximoPasso[];
+  sem_proximo_passo: RequestWithoutNextStep[];
   total_sem_proximo_passo: number;
-  propostas_vencidas_sem_retomada: PropostaVencidaSemRetomada[];
-  propostas_esperando_revisao: PropostaEsperandoRevisao[];
+  propostas_vencidas_sem_retomada: ExpiredProposalWithoutFollowup[];
+  propostas_esperando_revisao: ProposalAwaitingReview[];
 }
 
 export function useAtRiskLeads() {

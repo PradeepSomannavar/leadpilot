@@ -7,9 +7,9 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const guard = await requireRole("agent", { requestId });
   if (!guard.ok) return guard.response;
-  const t = (text: string) => traduzir(text, guard.user.idioma);
+  const t = (text: string) => translate(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
@@ -144,7 +144,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!activity.ok) {
     // HIGH: this activity IS THE DECISION RECORD, not a trail of something already
     // visible.
-    await registraFalhaDeAtividade(supabase, {
+    await recordActivityFailure(supabase, {
       organizationId: orgId,
       leadId,
       tipo: decision === "accept" ? "reactivation_accepted" : "reactivation_dismissed",

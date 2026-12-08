@@ -1,30 +1,30 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, filtros, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
   escrita: vi.fn(),
   audit: vi.fn(),
   ligada: true,
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: async (_db: unknown, billingEnabled: string) => billingEnabled === "cobranca" && h.ligada,
+  isModuleEnabled: async (_db: unknown, billingEnabled: string) => billingEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 
 import { POST } from "./route";
 
@@ -32,10 +32,10 @@ const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const DAY_MS = 86_400_000;
 const daysFromNow = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString();
 
-let m: { org: Record<string, unknown> | null; linha: boolean; rpc: Resposta };
-function responder(c: Cadeia): Resposta {
+let m: { org: Record<string, unknown> | null; linha: boolean; rpc: Answer };
+function responder(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: m.org };
-  if (operacao(c) === "update") return { data: m.linha ? { organization_id: TENANT } : null };
+  if (operation(c) === "update") return { data: m.linha ? { organization_id: TENANT } : null };
   return {};
 }
 const ctx = (id = TENANT) => ({ params: Promise.resolve({ id }) });
@@ -43,14 +43,14 @@ const makeRequest = (body: unknown) =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}/assinatura/prazo`, {
     method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" },
   });
-const updates = () => h.banco.cadeias.filter((c) => operacao(c) === "update");
+const updates = () => h.banco.cadeias.filter((c) => operation(c) === "update");
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.ligada = true;
   h.escrita.mockResolvedValue({ user: { id: h.ator }, platformAdmin: { user_id: h.ator, scope: "full", mfa_required: false } });
   m = { org: { id: TENANT, status: "active", suspended_kind: null }, linha: true, rpc: { data: { changed: true } } };
-  h.banco = bancoFalso(responder, () => m.rpc);
+  h.banco = fakeDb(responder, () => m.rpc);
 });
 
 describe("POST /admin/tenants/[id]/assinatura/prazo — extend the deadline (D-6)", () => {
@@ -61,8 +61,8 @@ describe("POST /admin/tenants/[id]/assinatura/prazo — extend the deadline (D-6
     expect((await res.json()).data).toEqual({ prazo_extra_ate: deadline, reativada: false });
     const [update] = updates();
     expect(update!.tabela).toBe("cobranca_assinaturas");
-    expect(Object.keys(argumentos(update!, "update")?.[0] as object).sort()).toEqual(["prazo_extra_ate", "updated_at"]);
-    expect(filtros(update!)).toEqual([["eq", "organization_id", TENANT]]);
+    expect(Object.keys(args(update!, "update")?.[0] as object).sort()).toEqual(["prazo_extra_ate", "updated_at"]);
+    expect(filters(update!)).toEqual([["eq", "organization_id", TENANT]]);
     expect(h.banco.rpcs).toEqual([]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.prazo_concedido", organizationId: TENANT, metadata: { ate: deadline, reativada: false },
@@ -111,7 +111,7 @@ describe("POST /admin/tenants/[id]/assinatura/prazo — extend the deadline (D-6
     h.ligada = false;
     expect((await POST(makeRequest({ ate: daysFromNow(10) }), ctx())).status).toBe(404);
     h.ligada = true;
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only"));
     expect((await POST(makeRequest({ ate: daysFromNow(10) }), ctx())).status).toBe(403);
     expect((await POST(makeRequest({ ate: daysFromNow(10) }), ctx("x"))).status).toBe(404);
     expect(h.banco.cadeias).toEqual([]);

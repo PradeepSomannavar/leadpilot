@@ -1,32 +1,32 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  avaliaPoliticaDeMfa,
-  politicaDaEmpresa,
-  type PoliticaDeMfa,
+  evaluateMfaPolicy,
+  companyPolicy,
+  type MfaPolicy,
 } from "@/lib/auth/politica-mfa";
 
 
-const BASE: PoliticaDeMfa = {
+const BASE: MfaPolicy = {
   role: "agent",
   isPlatformAdmin: false,
   plataformaExige: null,
   empresaExige: false,
 };
 
-const WITHOUT_CONFIG: PoliticaDeMfa = { ...BASE, role: "admin" };
+const WITHOUT_CONFIG: MfaPolicy = { ...BASE, role: "admin" };
 
 describe("evaluatePoliticaDeMfa — minimum role of the organization", () => {
   it("min_role 'agent': the agent is obligated, the viewer is not", () => {
 
-    const agent = avaliaPoliticaDeMfa({ ...BASE, role: "agent", papelMinimo: "agent" });
+    const agent = evaluateMfaPolicy({ ...BASE, role: "agent", papelMinimo: "agent" });
     expect(agent.exige).toBe(true);
 
 
     expect(agent.bloqueia).toBe(true);
     expect(agent.prazoAte).toBeNull();
 
-    const viewer = avaliaPoliticaDeMfa({ ...BASE, role: "viewer", papelMinimo: "agent" });
+    const viewer = evaluateMfaPolicy({ ...BASE, role: "viewer", papelMinimo: "agent" });
     expect(viewer.exige).toBe(false);
     expect(viewer.bloqueia).toBe(false);
     expect(viewer.prazoAte).toBeNull();
@@ -34,7 +34,7 @@ describe("evaluatePoliticaDeMfa — minimum role of the organization", () => {
 
   it("the minimum role reaches everyone ABOVE him, not just the exact level", () => {
     for (const role of ["agent", "manager", "admin"] as const) {
-      const r = avaliaPoliticaDeMfa({ ...BASE, role, papelMinimo: "agent" });
+      const r = evaluateMfaPolicy({ ...BASE, role, papelMinimo: "agent" });
       expect(r.exige, role).toBe(true);
       expect(r.bloqueia, role).toBe(true);
     }
@@ -42,57 +42,57 @@ describe("evaluatePoliticaDeMfa — minimum role of the organization", () => {
 
   it("min_role 'admin' plays today's clipping: admin only", () => {
     for (const role of ["manager", "agent", "viewer"] as const) {
-      expect(avaliaPoliticaDeMfa({ ...BASE, role, papelMinimo: "admin" }).exige, role).toBe(false);
+      expect(evaluateMfaPolicy({ ...BASE, role, papelMinimo: "admin" }).exige, role).toBe(false);
     }
-    expect(avaliaPoliticaDeMfa({ ...BASE, role: "admin", papelMinimo: "admin" }).exige).toBe(true);
+    expect(evaluateMfaPolicy({ ...BASE, role: "admin", papelMinimo: "admin" }).exige).toBe(true);
   });
 
   it("min_role 'none' doesn't reach anyone, even with legacy mfa_required turned on", () => {
 
 
     expect(
-      avaliaPoliticaDeMfa({ ...BASE, role: "admin", papelMinimo: "none", empresaExige: true }).exige,
+      evaluateMfaPolicy({ ...BASE, role: "admin", papelMinimo: "none", empresaExige: true }).exige,
     ).toBe(false);
   });
 
   it("`ai_operator` is left out — he is never the role of `user_organizations`", () => {
 
 
-    expect(avaliaPoliticaDeMfa({ ...BASE, role: "ai_operator", papelMinimo: "agent" }).exige).toBe(
+    expect(evaluateMfaPolicy({ ...BASE, role: "ai_operator", papelMinimo: "agent" }).exige).toBe(
       false,
     );
   });
 
   it("Paperless solved, don't charge for paper", () => {
     expect(
-      avaliaPoliticaDeMfa({ ...BASE, role: undefined, papelMinimo: "agent" }).exige,
+      evaluateMfaPolicy({ ...BASE, role: undefined, papelMinimo: "agent" }).exige,
     ).toBe(false);
   });
 
   it("CONTROL — organization without any configuration continues to NOT require", () => {
     for (const role of ["admin", "manager", "agent", "viewer"] as const) {
-      const r = avaliaPoliticaDeMfa({ ...WITHOUT_CONFIG, role });
+      const r = evaluateMfaPolicy({ ...WITHOUT_CONFIG, role });
       expect(r.exige, role).toBe(false);
       expect(r.bloqueia, role).toBe(false);
       expect(r.prazoAte, role).toBeNull();
     }
-    expect(avaliaPoliticaDeMfa({ ...WITHOUT_CONFIG, role: undefined }).exige).toBe(false);
+    expect(evaluateMfaPolicy({ ...WITHOUT_CONFIG, role: undefined }).exige).toBe(false);
   });
 
   it("CONTROL — mfa_required true WITHOUT min_role continues to require admin, like today", () => {
 
 
-    expect(avaliaPoliticaDeMfa({ ...BASE, role: "admin", empresaExige: true })).toEqual({
+    expect(evaluateMfaPolicy({ ...BASE, role: "admin", empresaExige: true })).toEqual({
       exige: true,
       bloqueia: true,
       prazoAte: null,
     });
     for (const role of ["manager", "agent", "viewer"] as const) {
-      const r = avaliaPoliticaDeMfa({ ...BASE, role, empresaExige: true });
+      const r = evaluateMfaPolicy({ ...BASE, role, empresaExige: true });
       expect(r.exige, role).toBe(false);
       expect(r.bloqueia, role).toBe(false);
     }
-    expect(avaliaPoliticaDeMfa({ ...BASE, role: undefined, empresaExige: true }).exige).toBe(false);
+    expect(evaluateMfaPolicy({ ...BASE, role: undefined, empresaExige: true }).exige).toBe(false);
   });
 });
 
@@ -102,7 +102,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
   const ACCEPTED = "2026-09-20T12:00:00.000Z";
 
   it("within the deadline: already REQUIRES but NOT yet blocking, and the deadline comes in the response", () => {
-    const r = avaliaPoliticaDeMfa({
+    const r = evaluateMfaPolicy({
       ...BASE,
       role: "agent",
       papelMinimo: "agent",
@@ -118,7 +118,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
   });
 
   it("the person's youngest accepted_at is the one who anchors their neediness", () => {
-    const r = avaliaPoliticaDeMfa({
+    const r = evaluateMfaPolicy({
       ...BASE,
       role: "agent",
       papelMinimo: "agent",
@@ -133,7 +133,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
   });
 
   it("after the deadline, it starts blocking", () => {
-    const r = avaliaPoliticaDeMfa({
+    const r = evaluateMfaPolicy({
       ...BASE,
       role: "agent",
       papelMinimo: "agent",
@@ -149,7 +149,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
 
   it("grace period 0 (or absent) is immediate blocking", () => {
     for (const days of [0, undefined, null] as const) {
-      const r = avaliaPoliticaDeMfa({
+      const r = evaluateMfaPolicy({
         ...BASE,
         role: "admin",
         papelMinimo: "admin",
@@ -164,7 +164,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
 
   it("the platform has no grace period: the platform admin blocks it immediately", () => {
     expect(
-      avaliaPoliticaDeMfa({
+      evaluateMfaPolicy({
         ...BASE,
         role: "viewer",
         isPlatformAdmin: true,
@@ -180,7 +180,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
 
 
     expect(
-      avaliaPoliticaDeMfa({
+      evaluateMfaPolicy({
         ...BASE,
         role: "agent",
         papelMinimo: "agent",
@@ -192,7 +192,7 @@ describe("evaluatePoliticaDeMfa — shortage", () => {
 
   it("CONTROL — legacy grace period does not change: mfa_required true without min_role blocks now", () => {
     expect(
-      avaliaPoliticaDeMfa({
+      evaluateMfaPolicy({
         ...BASE,
         role: "admin",
         empresaExige: true,
@@ -208,18 +208,18 @@ describe("companypolitics — reading `settings.security`", () => {
   it("without the key, returns the default: no one obliged and zero grace period", () => {
 
 
-    expect(politicaDaEmpresa(null)).toEqual({ papelMinimo: null, diasDeCarencia: 0, mudouEm: null });
-    expect(politicaDaEmpresa({})).toEqual({
+    expect(companyPolicy(null)).toEqual({ papelMinimo: null, diasDeCarencia: 0, mudouEm: null });
+    expect(companyPolicy({})).toEqual({
       papelMinimo: null,
       diasDeCarencia: 0,
       mudouEm: null,
     });
-    expect(politicaDaEmpresa({ security: {} })).toEqual({
+    expect(companyPolicy({ security: {} })).toEqual({
       papelMinimo: null,
       diasDeCarencia: 0,
       mudouEm: null,
     });
-    expect(politicaDaEmpresa({ llm: { provider: "anthropic" } })).toEqual({
+    expect(companyPolicy({ llm: { provider: "anthropic" } })).toEqual({
       papelMinimo: null,
       diasDeCarencia: 0,
       mudouEm: null,
@@ -228,7 +228,7 @@ describe("companypolitics — reading `settings.security`", () => {
 
   it("reads the three new keys", () => {
     expect(
-      politicaDaEmpresa({
+      companyPolicy({
         security: {
           mfa_required: true,
           mfa_required_min_role: "agent",
@@ -247,17 +247,17 @@ describe("companypolitics — reading `settings.security`", () => {
 
 
     expect(
-      politicaDaEmpresa({ security: { mfa_required_min_role: "owner", mfa_grace_days: 99 } }),
+      companyPolicy({ security: { mfa_required_min_role: "owner", mfa_grace_days: 99 } }),
     ).toEqual({ papelMinimo: null, diasDeCarencia: 30, mudouEm: null });
     expect(
-      politicaDaEmpresa({ security: { mfa_required_min_role: "agent", mfa_grace_days: -3 } }),
+      companyPolicy({ security: { mfa_required_min_role: "agent", mfa_grace_days: -3 } }),
     ).toEqual({ papelMinimo: "agent", diasDeCarencia: 0, mudouEm: null });
     expect(
-      politicaDaEmpresa({
+      companyPolicy({
         security: { mfa_required_min_role: "agent", mfa_grace_days: 400, mfa_policy_changed_at: "ontem" },
       }),
     ).toEqual({ papelMinimo: "agent", diasDeCarencia: 30, mudouEm: null });
-    expect(politicaDaEmpresa("nada")).toEqual({
+    expect(companyPolicy("nada")).toEqual({
       papelMinimo: null,
       diasDeCarencia: 0,
       mudouEm: null,
@@ -267,7 +267,7 @@ describe("companypolitics — reading `settings.security`", () => {
   it("mfa_required true WITHOUT min_role remains legacy: minimum role becomes null (the fallback is from the rule)", () => {
 
 
-    expect(politicaDaEmpresa({ security: { mfa_required: true } })).toEqual({
+    expect(companyPolicy({ security: { mfa_required: true } })).toEqual({
       papelMinimo: null,
       diasDeCarencia: 0,
       mudouEm: null,

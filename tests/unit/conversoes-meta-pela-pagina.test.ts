@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { canalQueReportaConversao } from "@/lib/channels/conversao-pelo-canal";
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
-import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
-import { lerValorDaConversa } from "@/lib/conversoes/valor-da-conversa";
+import { channelReportingConversion } from "@/lib/channels/conversao-pelo-canal";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
+import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
+import { readConversationValue } from "@/lib/conversoes/valor-da-conversa";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import type { ConversaoOffline } from "@/lib/plataformas-de-anuncio/types";
+import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/conversoes/valor-da-conversa", () => ({ lerValorDaConversa: vi.fn() }));
-vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ canalQueReportaConversao: vi.fn() }));
+vi.mock("@/lib/conversoes/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
+vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ channelReportingConversion: vi.fn() }));
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "22222222-2222-2222-2222-222222222222";
@@ -91,16 +91,16 @@ function bodySent(spy: ReturnType<typeof vi.spyOn>): EventSent {
 beforeEach(() => {
   upserts.length = 0;
   vi.restoreAllMocks();
-  vi.mocked(lerValorDaConversa).mockReset();
-  vi.mocked(canalQueReportaConversao).mockReset();
-  vi.mocked(canalQueReportaConversao).mockResolvedValue(null);
+  vi.mocked(readConversationValue).mockReset();
+  vi.mocked(channelReportingConversion).mockReset();
+  vi.mocked(channelReportingConversion).mockResolvedValue(null);
 });
 
 describe("whoever came from the page with Meta's UTM counts as an ad", () => {
   it.each(["meta", "facebook", "fb", "instagram", "ig", " Meta "])(
     "utm_source=%s becomes the Goal assignment, identified by the phone",
     async (utm) => {
-      const r = await lerAtribuicao(
+      const r = await readAttribution(
         fakeAdmin({ contacts: contactOfPage(utm) }) as never,
         ORG,
         CONTACT,
@@ -115,7 +115,7 @@ describe("whoever came from the page with Meta's UTM counts as an ad", () => {
   it.each(["google", "facebook_organico", "newsletter", ""])(
     "utm_source=%s DOES NOT go to the Goal — organic sales are left out",
     async (utm) => {
-      const r = await lerAtribuicao(
+      const r = await readAttribution(
         fakeAdmin({ contacts: contactOfPage(utm) }) as never,
         ORG,
         CONTACT,
@@ -126,7 +126,7 @@ describe("whoever came from the page with Meta's UTM counts as an ad", () => {
 });
 
 describe("click-free shipping", () => {
-  const conversion = (extra: Partial<ConversaoOffline> = {}): ConversaoOffline => ({
+  const conversion = (extra: Partial<OfflineConversion> = {}): OfflineConversion => ({
     organizationId: ORG,
     leadId: LEAD,
     evento: "Purchase",
@@ -145,14 +145,14 @@ describe("click-free shipping", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await transporteMeta.enviar(credential, conversion());
+    const r = await metaTransport.enviar(credential, conversion());
 
     expect(r.tipo).toBe("ok");
     const ev = bodySent(spy);
     expect(ev.action_source).toBe("system_generated");
     expect(ev.messaging_channel).toBeUndefined();
     expect(ev.user_data.ctwa_clid).toBeUndefined();
-    expect(ev.user_data.ph).toEqual([INTERNOS.hash("5511988887777")]);
+    expect(ev.user_data.ph).toEqual([INTERNALS.hash("5511988887777")]);
     expect(ev.custom_data).toEqual({ value: 497.9, currency: "BRL" });
   });
 
@@ -161,7 +161,7 @@ describe("click-free shipping", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    await transporteMeta.enviar(credential, conversion({ cliqueDeOrigem: "CLIQUE" }));
+    await metaTransport.enviar(credential, conversion({ cliqueDeOrigem: "CLIQUE" }));
 
     const ev = bodySent(spy);
     expect(ev.action_source).toBe("business_messaging");
@@ -172,7 +172,7 @@ describe("click-free shipping", () => {
 
   it("without clicking and without a telephone, it is a permanent refusal, without talking to the network", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credential, conversion({ telefone: null }));
+    const r = await metaTransport.enviar(credential, conversion({ telefone: null }));
     expect(r.tipo).toBe("permanente");
     expect(spy).not.toHaveBeenCalled();
   });
@@ -182,7 +182,7 @@ describe("click-free shipping", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await transporteMeta.enviar(
+    const r = await metaTransport.enviar(
       credential,
       conversion({
         telefone: null,
@@ -201,7 +201,7 @@ describe("click-free shipping", () => {
 
   it("CONTROL: without click, without `fbc` and without telephone still refused, with the usual message", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(
+    const r = await metaTransport.enviar(
       credential,
       conversion({ telefone: null, identidadeDoNavegador: { fbc: null, fbp: null } }),
     );
@@ -222,7 +222,7 @@ describe("the sale is worthless, from end to end in the handler", () => {
         ad_platform_connections: connectionActive,
       }) as never,
     );
-    vi.mocked(lerValorDaConversa).mockResolvedValue({
+    vi.mocked(readConversationValue).mockResolvedValue({
       ok: true,
       valorCentavos: 497_00,
       moeda: "BRL",
@@ -233,7 +233,7 @@ describe("the sale is worthless, from end to end in the handler", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("ok");
     expect(bodySent(spy).custom_data).toEqual({ value: 497, currency: "BRL" });
@@ -253,13 +253,13 @@ describe("the sale is worthless, from end to end in the handler", () => {
         ad_platform_connections: connectionActive,
       }) as never,
     );
-    vi.mocked(lerValorDaConversa).mockResolvedValue({
+    vi.mocked(readConversationValue).mockResolvedValue({
       ok: false,
       motivo: "The AI didn't find the sale amount stated in the conversation.",
     });
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_valor");
     expect(spy).not.toHaveBeenCalled();
@@ -281,9 +281,9 @@ describe("the sale is worthless, from end to end in the handler", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    await conversaoDeVendaHandler.handle(event("lead.won"));
+    await saleConversionHandler.handle(event("lead.won"));
 
-    expect(lerValorDaConversa).not.toHaveBeenCalled();
+    expect(readConversationValue).not.toHaveBeenCalled();
     expect(bodySent(spy).custom_data.value).toBe(250);
   });
 
@@ -297,10 +297,10 @@ describe("the sale is worthless, from end to end in the handler", () => {
     );
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_atribuicao");
-    expect(lerValorDaConversa).not.toHaveBeenCalled();
+    expect(readConversationValue).not.toHaveBeenCalled();
     expect(spy).not.toHaveBeenCalled();
     expect(upserts).toHaveLength(0);
   });
@@ -330,12 +330,12 @@ describe("the conversation is only read when the sale has somewhere to go", () =
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({ crm_leads: leadGainWithoutValue, contacts: contact, ...extra }) as never,
     );
-    vi.mocked(lerValorDaConversa).mockResolvedValue({ ok: false, motivo: "não deveria ser lido" });
+    vi.mocked(readConversationValue).mockResolvedValue({ ok: false, motivo: "não deveria ser lido" });
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
-    expect(lerValorDaConversa).not.toHaveBeenCalled();
+    expect(readConversationValue).not.toHaveBeenCalled();
     expect(r.detail).toBe("sem_valor");
     expect(spy).not.toHaveBeenCalled();
     expect(upserts.at(-1)?.valores.reason).toBe("sem_valor");
@@ -350,8 +350,8 @@ describe("the conversation is only read when the sale has somewhere to go", () =
       }) as never,
     );
     const report = vi.fn().mockResolvedValue({ outcome: "ok", detail: "via canal" });
-    vi.mocked(canalQueReportaConversao).mockResolvedValue({ reportar: report });
-    vi.mocked(lerValorDaConversa).mockResolvedValue({
+    vi.mocked(channelReportingConversion).mockResolvedValue({ reportar: report });
+    vi.mocked(readConversationValue).mockResolvedValue({
       ok: true,
       valorCentavos: 497_00,
       moeda: "BRL",
@@ -359,10 +359,10 @@ describe("the conversation is only read when the sale has somewhere to go", () =
       trecho: "fechado, 497 no pix",
     });
 
-    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
+    const r = await saleConversionHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("ok");
-    expect(lerValorDaConversa).toHaveBeenCalledTimes(1);
+    expect(readConversationValue).toHaveBeenCalledTimes(1);
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ valueCents: 497_00, currency: "BRL" }),
     );

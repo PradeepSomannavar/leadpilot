@@ -10,11 +10,11 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
-import type { ResumoDaSatisfacao } from "@/lib/atendimento/satisfacao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import type { SatisfactionSummary } from "@/lib/atendimento/satisfacao";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export function PesquisaDeSatisfacao({
+export function SatisfactionSurvey({
   ligada,
   janelaHoras,
   resumo,
@@ -24,12 +24,12 @@ export function PesquisaDeSatisfacao({
   ligada: boolean;
   janelaHoras: number;
   /** `null` quando a leitura falhou: a tela diz isso em vez de mostrar zero. */
-  resumo: ResumoDaSatisfacao | null;
+  resumo: SatisfactionSummary | null;
   idioma: Idioma;
   /** Espelha o `admin` que a rota cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligada);
   const [isPending, startTransition] = useTransition();

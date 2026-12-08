@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { intervaloDeEspera, rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
+import { waitInterval, runQueueLoop } from "@/lib/agent-engine/queue/loop";
 import { loadEnv } from "@/lib/agent-engine/env";
-import type { SonecaDaFila } from "@/lib/agent-engine/queue/soneca";
+import type { QueueSleep } from "@/lib/agent-engine/queue/soneca";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 function logSpy(): Logger & { erros: { msg: string }[] } {
@@ -20,8 +20,8 @@ const INTERVALOS = { ociosoMs: 2_000, retryMs: 250, ociosoMaxMs: 60_000 };
 
 function sonecaOfLie(
   dormiu: number[] = [],
-  sleep: SonecaDaFila["dormir"] = async (ms) => void dormiu.push(ms),
-): SonecaDaFila {
+  sleep: QueueSleep["dormir"] = async (ms) => void dormiu.push(ms),
+): QueueSleep {
   return { acordar: () => undefined, geracao: () => 0, dormir: sleep };
 }
 
@@ -30,17 +30,17 @@ function stopAfterOf(n: number): { deveParar: () => boolean; contar: () => void 
   return { deveParar: () => rodadas >= n, contar: () => void rodadas++ };
 }
 
-describe("intervaloDeEspera", () => {
+describe("waitInterval", () => {
   it("first round with an empty queue sleeps the floor", () => {
 
 
-    expect(intervaloDeEspera(null, INTERVALOS)).toBe(2_000);
-    expect(intervaloDeEspera(null, INTERVALOS, 0)).toBe(2_000);
+    expect(waitInterval(null, INTERVALOS)).toBe(2_000);
+    expect(waitInterval(null, INTERVALOS, 0)).toBe(2_000);
   });
 
   it("10 idle rounds in a row never exceed 60 s", () => {
     const esperas = Array.from({ length: 10 }, (_, rodadasOciosas) =>
-      intervaloDeEspera(null, INTERVALOS, rodadasOciosas),
+      waitInterval(null, INTERVALOS, rodadasOciosas),
     );
 
     expect(esperas).toEqual([
@@ -58,7 +58,7 @@ describe("intervaloDeEspera", () => {
     };
     const rodadas = (envCurrent: ReturnType<typeof loadEnv>) =>
       Array.from({ length: 10 }, (_, n) =>
-        intervaloDeEspera(
+        waitInterval(
           null,
           {
             ociosoMs: envCurrent.QUEUE_POLL_INTERVAL_MS,
@@ -81,44 +81,44 @@ describe("intervaloDeEspera", () => {
   it("absurd counter does not become Infinity or NaN", () => {
 
 
-    expect(intervaloDeEspera(null, INTERVALOS, 1_000)).toBe(60_000);
-    expect(intervaloDeEspera(null, INTERVALOS, -5)).toBe(2_000);
+    expect(waitInterval(null, INTERVALOS, 1_000)).toBe(60_000);
+    expect(waitInterval(null, INTERVALOS, -5)).toBe(2_000);
   });
 
   it("the recoil does not leak into the other two branches", () => {
-    expect(intervaloDeEspera(0, INTERVALOS, 7)).toBe(250);
-    expect(intervaloDeEspera(-1, INTERVALOS, 7)).toBe(250);
-    expect(intervaloDeEspera(500, INTERVALOS, 7)).toBe(500);
-    expect(intervaloDeEspera(9_000, INTERVALOS, 7)).toBe(2_000);
+    expect(waitInterval(0, INTERVALOS, 7)).toBe(250);
+    expect(waitInterval(-1, INTERVALOS, 7)).toBe(250);
+    expect(waitInterval(500, INTERVALOS, 7)).toBe(500);
+    expect(waitInterval(9_000, INTERVALOS, 7)).toBe(2_000);
   });
 
   it("already expired job that the claim did not catch keeps the pace short", () => {
 
 
-    expect(intervaloDeEspera(0, INTERVALOS)).toBe(250);
-    expect(intervaloDeEspera(-1, INTERVALOS)).toBe(250);
+    expect(waitInterval(0, INTERVALOS)).toBe(250);
+    expect(waitInterval(-1, INTERVALOS)).toBe(250);
   });
 
   it("job scheduled ahead wakes up ON DUE, not ceiling", () => {
 
 
-    expect(intervaloDeEspera(500, INTERVALOS)).toBe(500);
+    expect(waitInterval(500, INTERVALOS)).toBe(500);
   });
 
   it("the ceiling limits the nap of a distant job", () => {
 
-    expect(intervaloDeEspera(9_000, INTERVALOS)).toBe(2_000);
+    expect(waitInterval(9_000, INTERVALOS)).toBe(2_000);
   });
 });
 
-describe("rodarLoopDaFila", () => {
+describe("runQueueLoop", () => {
   it("installation stopped DOES NOT open claim transaction", async () => {
     const claimar = vi.fn(async () => []);
     const clock = vi.fn(async () => null);
     const dormiu: number[] = [];
     const { deveParar: shouldStop, contar: count } = stopAfterOf(4);
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: clock,
       claimar,
       aoClaimar: count,
@@ -141,7 +141,7 @@ describe("rodarLoopDaFila", () => {
     const dormiu: number[] = [];
     const { deveParar: shouldStop, contar: count } = stopAfterOf(7);
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: clock,
       claimar,
       aoClaimar: count,
@@ -161,7 +161,7 @@ describe("rodarLoopDaFila", () => {
     const log = logSpy();
     const { deveParar: shouldStop, contar: count } = stopAfterOf(2);
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: async () => {
         throw new Error("banco fora do ar");
       },
@@ -183,7 +183,7 @@ describe("rodarLoopDaFila", () => {
     const abortError = Object.assign(new Error("The operation was aborted"), { name: "AbortError" });
 
     await expect(
-      rodarLoopDaFila({
+      runQueueLoop({
         relogio: async () => null,
         claimar: async () => [],
         aoClaimar: () => undefined,
@@ -204,7 +204,7 @@ describe("rodarLoopDaFila", () => {
     const despachados: { id: string }[] = [];
     const { deveParar: shouldStop, contar: count } = stopAfterOf(2);
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: clock,
       claimar,
       aoClaimar: (jobs) => {
@@ -230,7 +230,7 @@ describe("rodarLoopDaFila", () => {
     const clock = vi.fn(async () => null);
     const { deveParar: shouldStop, contar: count } = stopAfterOf(3);
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: clock,
       claimar: async () => [],
       aoClaimar: count,

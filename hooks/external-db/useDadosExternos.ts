@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-export interface PaginaDeDados {
+export interface DataPage {
   colunas: string[];
   linhas: Record<string, unknown>[];
   limite: number;
@@ -13,10 +13,10 @@ export interface PaginaDeDados {
 }
 
 interface DataResponse {
-  data: PaginaDeDados;
+  data: DataPage;
 }
 
-export interface ParametrosDeDados {
+export interface DataParams {
   connectionId: string;
   schema: string;
   tabela: string;
@@ -27,7 +27,7 @@ export interface ParametrosDeDados {
   colunas?: string[];
 }
 
-export const dadosExternosQueryKey = (p: Omit<ParametrosDeDados, "connectionId"> & { connectionId: string }) =>
+export const externalDataQueryKey = (p: Omit<DataParams, "connectionId"> & { connectionId: string }) =>
   [
     "external-db",
     "connections",
@@ -42,9 +42,9 @@ export const dadosExternosQueryKey = (p: Omit<ParametrosDeDados, "connectionId">
     (p.colunas ?? []).join(","),
   ] as const;
 
-export function useDadosExternos(p: ParametrosDeDados, opts?: { enabled?: boolean }) {
+export function useExternalData(p: DataParams, opts?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: dadosExternosQueryKey(p),
+    queryKey: externalDataQueryKey(p),
     enabled: opts?.enabled ?? true,
     placeholderData: keepPreviousData,
     queryFn: async () => {

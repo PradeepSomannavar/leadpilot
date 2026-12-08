@@ -5,16 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ env: {} }));
 
 import {
-  decidirBinding,
-  type EntradaDaDecisao,
-  type LinhaDeBinding,
+  decideBinding,
+  type DecisionInput,
+  type BindingRow,
 } from "@/lib/ai/pontos/resolver";
-import { validarBinding } from "@/lib/ai/pontos/validar-binding";
-import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import { validateBinding } from "@/lib/ai/pontos/validar-binding";
+import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-5" };
 
-const binding = (over: Partial<LinhaDeBinding> = {}): LinhaDeBinding => ({
+const binding = (over: Partial<BindingRow> = {}): BindingRow => ({
   purpose: "transcricao_de_audio",
   provider: "elevenlabs",
   credential_id: "cred-elevenlabs",
@@ -24,7 +24,7 @@ const binding = (over: Partial<LinhaDeBinding> = {}): LinhaDeBinding => ({
   ...over,
 });
 
-const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
+const entry = (over: Partial<DecisionInput> = {}): DecisionInput => ({
   pontoId: "transcricao_de_audio",
   binding: null,
   agentePublicado: null,
@@ -37,19 +37,19 @@ describe("the menu chooses rung 0 of the transcription ladder", () => {
 
 
   it("Scribe chosen and keyed: he is the one who listens, and he is the one the screen announces", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       elevenlabsEscolhido: async () => ({ apiKey: "sk_el", modelId: "scribe_v1" }),
       chaveOpenai: async () => "sk-openai",
     });
     expect(decision.origem).toBe("elevenlabs_escolhido");
     expect(decision.anuncio).toEqual({ provider: "elevenlabs", modelId: "scribe_v1" });
-    const d = decidirBinding(entry({ binding: binding(), transcricao: decision }));
+    const d = decideBinding(entry({ binding: binding(), transcricao: decision }));
     expect(d.provider).toBe("elevenlabs");
     expect(d.modelId).toBe("scribe_v1");
   });
 
   it("Scribe without usable key (step 0 returns null): the ladder continues, does not mute", async () => {
-    const decision = await decidirTranscricao({
+    const decision = await decideTranscription({
       elevenlabsEscolhido: async () => null,
       chaveOpenai: async () => "sk-openai",
     });
@@ -58,7 +58,7 @@ describe("the menu chooses rung 0 of the transcription ladder", () => {
   });
 
   it("without a ladder delivered, the point does not announce Scribe just because there is binding", () => {
-    const d = decidirBinding(entry({ binding: binding(), transcricao: null }));
+    const d = decideBinding(entry({ binding: binding(), transcricao: null }));
     expect(d.provider).not.toBe("elevenlabs");
     expect(d.modelId).toBeNull();
   });
@@ -68,7 +68,7 @@ describe("validateBinding — fixed point with menu", () => {
   const known = (model_id: string) => ({ model_id, supports_tools: false, supports_vision: false, conhecido: false });
 
   it("accept a pair that is on the menu", () => {
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "transcricao_de_audio",
       provider: "elevenlabs",
       modelo: known("scribe_v1"),
@@ -77,7 +77,7 @@ describe("validateBinding — fixed point with menu", () => {
   });
 
   it("accepts the OTHER pair from the menu as well", () => {
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "transcricao_de_audio",
       provider: "openai",
       modelo: known("whisper-1"),
@@ -86,7 +86,7 @@ describe("validateBinding — fixed point with menu", () => {
   });
 
   it("refuses a model that is not on the menu — even though it is a real provider", () => {
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "transcricao_de_audio",
       provider: "elevenlabs",
       modelo: known("outro-modelo-qualquer"),
@@ -98,7 +98,7 @@ describe("validateBinding — fixed point with menu", () => {
   it("refuses a PROVIDER outside the menu, even with a model_id that exists in the other pair", () => {
 
 
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "transcricao_de_audio",
       provider: "anthropic",
       modelo: known("whisper-1"),
@@ -109,7 +109,7 @@ describe("validateBinding — fixed point with menu", () => {
   it("does not fall into the tools/view ratchet — this is not the same validation as chat points", () => {
 
 
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "transcricao_de_audio",
       provider: "openai",
       modelo: known("whisper-1"),
@@ -119,7 +119,7 @@ describe("validateBinding — fixed point with menu", () => {
   });
 
   it("fixed point WITHOUT options continues to refuse any choice, as before", () => {
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "agent_preview",
       provider: "anthropic",
       modelo: known("claude-sonnet-5"),

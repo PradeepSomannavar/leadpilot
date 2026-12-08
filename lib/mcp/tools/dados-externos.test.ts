@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: vi.fn() }));
+vi.mock("@/lib/external-db/acesso", () => ({ openAccess: vi.fn() }));
 
-import { abrirAcesso } from "@/lib/external-db/acesso";
-import type { Dialeto } from "@/lib/external-db/dialeto";
-import { FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
-import { LeituraInvalidaError, montarConsulta } from "@/lib/external-db/leitura";
-import type { ConexaoExterna, TabelaExterna } from "@/lib/external-db/types";
+import { openAccess } from "@/lib/external-db/acesso";
+import type { Dialect } from "@/lib/external-db/dialeto";
+import { SourceNotAllowedError } from "@/lib/external-db/dialeto";
+import { InvalidReadError, buildQuery } from "@/lib/external-db/leitura";
+import type { ExternalConnection, ExternalTable } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
-import { criarProcedenciaDeImagens } from "@/lib/agent-engine/agent/imagem-por-url";
+import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
 
-import { crmDescribeExternalData, crmQueryExternalData, motivoDoVazioExterno } from "./dados-externos";
+import { crmDescribeExternalData, crmQueryExternalData, externalEmptyReason } from "./dados-externos";
 
 
 const dialect = {
@@ -20,12 +20,12 @@ const dialect = {
   catalogoCompleto: vi.fn(),
   schemaDasReceitas: vi.fn(() => "public"),
   executarReceita: vi.fn(),
-} satisfies { [K in keyof Dialeto]: ReturnType<typeof vi.fn> };
+} satisfies { [K in keyof Dialect]: ReturnType<typeof vi.fn> };
 const listTables = dialect.listarTabelas;
 const columnsOfTable = dialect.colunasDaTabela;
 const readTable = dialect.lerTabela;
 
-const CONNECTION: ConexaoExterna = {
+const CONNECTION: ExternalConnection = {
   id: "conn-1",
   organizationId: "org-1",
   dbType: "postgres",
@@ -45,7 +45,7 @@ const CONNECTION: ConexaoExterna = {
   versao: "2026-09-11T00:00:00.000Z",
 };
 
-const TABLE: TabelaExterna = {
+const TABLE: ExternalTable = {
   schema: "public",
   nome: "assinaturas",
   tipo: "tabela",
@@ -76,11 +76,11 @@ function ctxFake(
 }
 
 beforeEach(() => {
-  vi.mocked(abrirAcesso).mockReset();
+  vi.mocked(openAccess).mockReset();
   vi.mocked(listTables).mockReset();
   vi.mocked(columnsOfTable).mockReset();
   vi.mocked(readTable).mockReset();
-  vi.mocked(abrirAcesso).mockResolvedValue({ ok: true, conexao: CONNECTION, dialeto: dialect as unknown as Dialeto });
+  vi.mocked(openAccess).mockResolvedValue({ ok: true, conexao: CONNECTION, dialeto: dialect as unknown as Dialect });
   vi.mocked(listTables).mockResolvedValue([TABLE]);
   vi.mocked(columnsOfTable).mockResolvedValue(new Set(["id", "status"]));
 });
@@ -95,7 +95,7 @@ describe("crm_describe_external_data", () => {
   it("resolve the única conexãthe ativa and descreve the tabelas", async () => {
     const r = (await crmDescribeExternalData.handler({}, ctxFake())) as Record<string, unknown>;
     expect(r.tabelas).toHaveLength(1);
-    expect((r.tabelas as TabelaExterna[])[0]?.nome).toBe("assinaturas");
+    expect((r.tabelas as ExternalTable[])[0]?.nome).toBe("assinaturas");
     expect((r.tabelas as Array<{ chave: string[] }>)[0]?.chave).toEqual(["id"]);
   });
 
@@ -115,7 +115,7 @@ describe("crm_describe_external_data", () => {
       string,
       unknown
     >;
-    expect((ok.tabelas as TabelaExterna[]).map((t) => t.nome)).toEqual(["pedidos"]);
+    expect((ok.tabelas as ExternalTable[]).map((t) => t.nome)).toEqual(["pedidos"]);
 
     const nothing = (await crmDescribeExternalData.handler({ tabela: "inexistente" }, ctxFake())) as Record<
       string,
@@ -143,7 +143,7 @@ describe("crm_describe_external_data", () => {
   });
 
   it("módulo disabled in the hora of abrir the acesso: message própria, nãthe the 'nãthe foi possível' genérico", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({ ok: false, motivo: "modulo_desligado" });
+    vi.mocked(openAccess).mockResolvedValue({ ok: false, motivo: "modulo_desligado" });
     const r = (await crmDescribeExternalData.handler({}, ctxFake())) as Record<string, unknown>;
     expect(r.erro).toBe("acesso_negado");
     expect(String(r.mensagem)).toContain("the external database is turned off on this installation; whoever administers the server needs to turn on the module in Admin › System.");
@@ -174,7 +174,7 @@ describe("crm_query_external_data", () => {
   });
 
   it("pedido inválido (coluna/operador) vira error of ensino, nãthe exceçãthe", async () => {
-    vi.mocked(readTable).mockRejectedValue(new LeituraInvalidaError("coluna_inexistente:senha"));
+    vi.mocked(readTable).mockRejectedValue(new InvalidReadError("coluna_inexistente:senha"));
     const r = (await crmQueryExternalData.handler(
       {
         connection_id: "conn-1",
@@ -200,7 +200,7 @@ describe("crm_query_external_data", () => {
       { connection_id: "conn-1", schema: "public", tabela: "assinaturas", limite: 20 },
       ctxFake(),
     );
-    const provenance = criarProcedenciaDeImagens();
+    const provenance = createImageProvenance();
     provenance.registrar(r, {});
     expect(provenance.viu(photo)).toBe(true);
     expect(provenance.viu("https://exemplo.test/casas/2.jpg")).toBe(false);
@@ -243,10 +243,10 @@ describe("crm_query_external_data", () => {
   });
 
   it("usa the teto of rows of the CONEXÃthe, nãthe the pedido by the model", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({
+    vi.mocked(openAccess).mockResolvedValue({
       ok: true,
       conexao: { ...CONNECTION, maxRows: 150 },
-      dialeto: dialect as unknown as Dialeto,
+      dialeto: dialect as unknown as Dialect,
     });
     vi.mocked(readTable).mockResolvedValue({ colunas: ["id"], linhas: [], limite: 150, offset: 0 });
 
@@ -261,10 +261,10 @@ describe("crm_query_external_data", () => {
   });
 
   it("rejection when the filtros passam of the teto of the CONEXÃthe", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({
+    vi.mocked(openAccess).mockResolvedValue({
       ok: true,
       conexao: { ...CONNECTION, maxFilters: 2 },
-      dialeto: dialect as unknown as Dialeto,
+      dialeto: dialect as unknown as Dialect,
     });
     const r = (await crmQueryExternalData.handler(
       {
@@ -339,7 +339,7 @@ describe("crm_query_external_data", () => {
   });
 
   describe("name of the tabela with maiúscula", () => {
-    const REQUEST: TabelaExterna = { ...TABLE, nome: "Pedido" };
+    const REQUEST: ExternalTable = { ...TABLE, nome: "Pedido" };
 
     beforeEach(() => {
       vi.mocked(listTables).mockResolvedValue([REQUEST]);
@@ -411,12 +411,12 @@ describe("crm_query_external_data", () => {
 
 describe("motivoDoVazioExterno — the audit nãthe conta error how success (#484)", () => {
   it("error devolvido to the model and consulta without row viram reason; resposta with row, nãthe", () => {
-    expect(motivoDoVazioExterno({ erro: "acesso_negado", mensagem: "x" })).toBe("acesso_negado");
-    expect(motivoDoVazioExterno({ linhas: [], linhas_devolvidas: 0 })).toBe("nenhuma_linha");
-    expect(motivoDoVazioExterno({ linhas: [{ id: 1 }], linhas_devolvidas: 1 })).toBeNull();
-    expect(motivoDoVazioExterno({ tabelas: [] })).toBeNull();
-    expect(crmQueryExternalData.motivoDoVazio).toBe(motivoDoVazioExterno);
-    expect(crmDescribeExternalData.motivoDoVazio).toBe(motivoDoVazioExterno);
+    expect(externalEmptyReason({ erro: "acesso_negado", mensagem: "x" })).toBe("acesso_negado");
+    expect(externalEmptyReason({ linhas: [], linhas_devolvidas: 0 })).toBe("nenhuma_linha");
+    expect(externalEmptyReason({ linhas: [{ id: 1 }], linhas_devolvidas: 1 })).toBeNull();
+    expect(externalEmptyReason({ tabelas: [] })).toBeNull();
+    expect(crmQueryExternalData.motivoDoVazio).toBe(externalEmptyReason);
+    expect(crmDescribeExternalData.motivoDoVazio).toBe(externalEmptyReason);
   });
 });
 
@@ -424,7 +424,7 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
 
   // do cadastro do contato, nunca do modelo.
   const REQUEST = { connection_id: "conn-1", schema: "public", tabela: "assinaturas", limite: 20 };
-  const WITH_KEY: ConexaoExterna = { ...CONNECTION, chaveDoCliente: { coluna: "telefone", tipo: "phone" } };
+  const WITH_KEY: ExternalConnection = { ...CONNECTION, chaveDoCliente: { coluna: "telefone", tipo: "phone" } };
 
 
   function ctxOfShift(contact: { phone_number: string | null; email: string | null } | null) {
@@ -457,7 +457,7 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
   });
 
   it("with the coluna configurada, the filtro of the cliente enters junto with the of the model", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialeto });
+    vi.mocked(openAccess).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialect });
     const { ctx, eq } = ctxOfShift({ phone_number: "+5511999998888", email: null });
     // O modelo tenta o telefone de OUTRA pessoa: o filtro dele soma, não substitui.
     await crmQueryExternalData.handler(
@@ -476,17 +476,17 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
       { coluna: "telefone", operador: "in", valor: ["+5511999998888", "5511999998888", "11999998888"] },
     ]);
     // Parametrizado: o telefone do cliente vai nos values, nunca no texto do SQL.
-    const sql = montarConsulta(request, new Set(["id", "status", "telefone"]));
+    const sql = buildQuery(request, new Set(["id", "status", "telefone"]));
     expect(sql.text).toContain('"telefone" in ($2, $3, $4)');
     expect(sql.text).not.toContain("5511999998888");
     expect(sql.text).toContain(" and ");
   });
 
   it("by and-mail, the valor é the of the contact (and the forma minúscula)", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({
+    vi.mocked(openAccess).mockResolvedValue({
       ok: true,
       conexao: { ...CONNECTION, chaveDoCliente: { coluna: "email", tipo: "email" } },
-      dialeto: dialect as unknown as Dialeto,
+      dialeto: dialect as unknown as Dialect,
     });
     const { ctx } = ctxOfShift({ phone_number: null, email: "Ana@Loja.com" });
     await crmQueryExternalData.handler(REQUEST, ctx);
@@ -496,7 +496,7 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
   });
 
   it("tabela without the coluna of the cliente: rejection in vez of read without the filtro", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialeto });
+    vi.mocked(openAccess).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialect });
     vi.mocked(columnsOfTable).mockResolvedValue(new Set(["id", "status"]));
     const { ctx } = ctxOfShift({ phone_number: "+5511999998888", email: null });
     const r = (await crmQueryExternalData.handler(REQUEST, ctx)) as Record<string, unknown>;
@@ -505,7 +505,7 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
   });
 
   it("contact without the dado in the cadastro: rejection", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialeto });
+    vi.mocked(openAccess).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialect });
     const { ctx } = ctxOfShift({ phone_number: null, email: "a@b.com" });
     const r = (await crmQueryExternalData.handler(REQUEST, ctx)) as Record<string, unknown>;
     expect(r.erro).toBe("cliente_sem_identificador");
@@ -513,7 +513,7 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
   });
 
   it("CONTROLE: fora of the conversation, the consulta continues without filtro of the cliente, configurada or nãthe", async () => {
-    vi.mocked(abrirAcesso).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialeto });
+    vi.mocked(openAccess).mockResolvedValue({ ok: true, conexao: WITH_KEY, dialeto: dialect as unknown as Dialect });
     await crmQueryExternalData.handler(REQUEST, ctxFake());
     expect(vi.mocked(readTable).mock.calls[0]![0].filtros).toEqual([]);
   });
@@ -522,11 +522,11 @@ describe("crm_query_external_data durante the conversation: só the rows of the 
 describe("fontes liberadas", () => {
   const ONLY_CUSTOMERS = { schema: "public", tabela: "assinaturas", colunas: null, descricao: "Quem assina" };
 
-  const LIST_EMPTY: ConexaoExterna = { ...CONNECTION, sourceMode: "list", fontes: [] };
-  const WITH_SOURCE: ConexaoExterna = { ...CONNECTION, sourceMode: "list", fontes: [ONLY_CUSTOMERS] };
+  const LIST_EMPTY: ExternalConnection = { ...CONNECTION, sourceMode: "list", fontes: [] };
+  const WITH_SOURCE: ExternalConnection = { ...CONNECTION, sourceMode: "list", fontes: [ONLY_CUSTOMERS] };
 
-  function withValue(connection: ConexaoExterna) {
-    vi.mocked(abrirAcesso).mockResolvedValue({ ok: true, conexao: connection, dialeto: dialect as unknown as Dialeto });
+  function withValue(connection: ExternalConnection) {
+    vi.mocked(openAccess).mockResolvedValue({ ok: true, conexao: connection, dialeto: dialect as unknown as Dialect });
   }
 
   it("modo list without none fonte: the DUAS tools respondem sem_fontes_liberadas and nem tocam the database", async () => {
@@ -538,7 +538,7 @@ describe("fontes liberadas", () => {
     expect(String(d.mensagem)).toContain("no table was enabled for the assistant on this connection; ask an administrator to mark what it can read in Data integration.");
     expect(listTables).not.toHaveBeenCalled();
     expect(readTable).not.toHaveBeenCalled();
-    expect(motivoDoVazioExterno(d)).toBe("sem_fontes_liberadas");
+    expect(externalEmptyReason(d)).toBe("sem_fontes_liberadas");
   });
 
   it("describe in list returns the descriçãthe of the administrator to the lado of the tabela", async () => {
@@ -550,7 +550,7 @@ describe("fontes liberadas", () => {
 
   it("describe respeita the teto of bytes of the conexãthe and marca truncado", async () => {
     withValue({ ...CONNECTION, maxResponseBytes: 4_096 });
-    const many: TabelaExterna[] = Array.from({ length: 40 }, (_, i) => ({
+    const many: ExternalTable[] = Array.from({ length: 40 }, (_, i) => ({
       ...TABLE,
       nome: `tabela_${i}`,
       colunas: Array.from({ length: 30 }, (_, j) => ({ nome: `campo_${j}`, tipo: "text", nulavel: true, posicao: j + 1 })),
@@ -579,7 +579,7 @@ describe("fontes liberadas", () => {
 
   it("FonteNaoLiberadaError vinda of the dialeto vira fonte_nao_liberada, nãthe exceçãthe", async () => {
     withValue(WITH_SOURCE);
-    vi.mocked(readTable).mockRejectedValue(new FonteNaoLiberadaError("fonte_nao_liberada"));
+    vi.mocked(readTable).mockRejectedValue(new SourceNotAllowedError("fonte_nao_liberada"));
     const r = (await crmQueryExternalData.handler(
       { connection_id: "conn-1", schema: "public", tabela: "assinaturas", limite: 20 },
       ctxFake(),
@@ -608,7 +608,7 @@ describe("fontes liberadas", () => {
 
   it("LeituraInvalidaError by coluna escondida continues virando pedido_invalido", async () => {
     withValue(WITH_SOURCE);
-    vi.mocked(readTable).mockRejectedValue(new LeituraInvalidaError("coluna_inexistente:cpf"));
+    vi.mocked(readTable).mockRejectedValue(new InvalidReadError("coluna_inexistente:cpf"));
     const r = (await crmQueryExternalData.handler(
       {
         connection_id: "conn-1",

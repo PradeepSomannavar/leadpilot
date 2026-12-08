@@ -12,7 +12,7 @@ import {
   handleRouteError,
   ok,
   requestIdOf,
-  seModuloB2bDesligado,
+  ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,7 +27,7 @@ const bodySchema = z.object({
 /** GET /api/v1/contacts/:id/person — the person linked to the contact, with their companies (#3198). */
 export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const disabled = await seModuloB2bDesligado(requestId);
+  const disabled = await ifB2bModuleDisabled(requestId);
   if (disabled) return disabled;
   const authz = await requireRole("viewer", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> 
 /** PATCH /api/v1/contacts/:id/person — links contact to person (same org). */
 export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const disabled = await seModuloB2bDesligado(requestId);
+  const disabled = await ifB2bModuleDisabled(requestId);
   if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;

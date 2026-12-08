@@ -2,8 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import {
-  avisarJanelaFechada,
-  resolverAvisoDeJanela,
+  notifyWindowClosed,
+  resolveWindowNotice,
   REF_KIND_JANELA,
 } from "@/lib/agent-engine/pacing/aviso-de-janela";
 
@@ -102,7 +102,7 @@ describe("notice of closed submission window, against real bank", () => {
   });
 
   it("opening records ONE warning, opened and still no resolution stamp", async () => {
-    const created = await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE });
+    const created = await notifyWindowClosed(pool, { tenantId: ORG, ...BASE });
     expect(created).toBe(1);
 
     const notices = await noticesOf(ORG);
@@ -116,8 +116,8 @@ describe("notice of closed submission window, against real bank", () => {
   });
 
   it("gust does not turn into a flood: 50 people on Sunday remain A warning", async () => {
-    await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE });
-    const second = await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE });
+    await notifyWindowClosed(pool, { tenantId: ORG, ...BASE });
+    const second = await notifyWindowClosed(pool, { tenantId: ORG, ...BASE });
     expect(second).toBe(0);
     expect(await countNotices(ORG)).toBe(1);
   });
@@ -125,9 +125,9 @@ describe("notice of closed submission window, against real bank", () => {
   it("resolve CARIMBA resolved_at — the loop closes in the database, not just in the SQL string", async () => {
 
 
-    await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE });
+    await notifyWindowClosed(pool, { tenantId: ORG, ...BASE });
 
-    const resolved = await resolverAvisoDeJanela(pool, {
+    const resolved = await resolveWindowNotice(pool, {
       tenantId: ORG,
       channelSessionId: CHANNEL,
     });
@@ -141,17 +141,17 @@ describe("notice of closed submission window, against real bank", () => {
 
   it("resolve WITHOUT anything open does not burst — the hot path of the defect", async () => {
     await expect(
-      resolverAvisoDeJanela(pool, { tenantId: ORG, channelSessionId: CHANNEL }),
+      resolveWindowNotice(pool, { tenantId: ORG, channelSessionId: CHANNEL }),
     ).resolves.toBe(0);
   });
 
   it("the loop reopens: window closes again the next day and there is a new warning", async () => {
 
 
-    await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE });
-    await resolverAvisoDeJanela(pool, { tenantId: ORG, channelSessionId: CHANNEL });
+    await notifyWindowClosed(pool, { tenantId: ORG, ...BASE });
+    await resolveWindowNotice(pool, { tenantId: ORG, channelSessionId: CHANNEL });
 
-    expect(await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE })).toBe(1);
+    expect(await notifyWindowClosed(pool, { tenantId: ORG, ...BASE })).toBe(1);
 
     const notices = await noticesOf(ORG);
     expect(notices).toHaveLength(2);
@@ -161,11 +161,11 @@ describe("notice of closed submission window, against real bank", () => {
   it("a tenant's window does not close neighbor's notice", async () => {
 
 
-    await avisarJanelaFechada(pool, { tenantId: ORG, ...BASE });
-    await avisarJanelaFechada(pool, { tenantId: ORGNEIGHBOR, ...BASE });
+    await notifyWindowClosed(pool, { tenantId: ORG, ...BASE });
+    await notifyWindowClosed(pool, { tenantId: ORGNEIGHBOR, ...BASE });
 
     expect(
-      await resolverAvisoDeJanela(pool, { tenantId: ORG, channelSessionId: CHANNEL }),
+      await resolveWindowNotice(pool, { tenantId: ORG, channelSessionId: CHANNEL }),
     ).toBe(1);
 
     expect((await noticesOf(ORG))[0]!.status).toBe("resolved");

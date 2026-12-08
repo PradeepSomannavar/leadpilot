@@ -1,14 +1,14 @@
 import type { ProposalRow } from "./tipos";
 
-export type DecisaoDeVersao = { tipo: "patch_no_mesmo" };
+export type VersionDecision = { tipo: "patch_no_mesmo" };
 
 
-export function decidirVersao(current: ProposalRow): DecisaoDeVersao {
+export function decideVersion(current: ProposalRow): VersionDecision {
   if (current.status === "rascunho") return { tipo: "patch_no_mesmo" };
   throw new Error(`status_nao_editavel: ${current.status}`);
 }
 
-export interface DecisaoDeRevisao {
+export interface ReviewDecision {
   herdaNumero: number;
   herdaAno: number;
   novaVersao: number;
@@ -16,7 +16,7 @@ export interface DecisaoDeRevisao {
 }
 
 
-export function decidirRevisao(current: ProposalRow): DecisaoDeRevisao {
+export function decideReview(current: ProposalRow): ReviewDecision {
   if (current.status !== "enviada") {
     throw new Error(`nao_pode_revisar: ${current.status}`);
   }

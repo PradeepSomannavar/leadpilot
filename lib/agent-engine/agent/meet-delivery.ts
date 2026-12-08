@@ -15,8 +15,8 @@ import {
   MeetingDeliveryBlockedError,
 } from "@/lib/agenda/meet-delivery";
 import { meetVideoUrl } from "@/lib/agenda/google/meet";
-import { textoDoCompromisso, type MotivoDaEntrega } from "@/lib/agenda/texto-do-compromisso";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { appointmentText, type DeliveryReason } from "@/lib/agenda/texto-do-compromisso";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export function createMeetDeliveryHandler(deps: {
   crmCfg: CrmEdgeConfig;
@@ -104,14 +104,14 @@ export function createMeetDeliveryHandler(deps: {
           meetingDelivery: context,
           channelSessionId: row.channel_session_id,
           crmDailyLimit: row.daily_message_limit,
-          body: textoDoCompromisso({
+          body: appointmentText({
 
-            motivo: (job.payload.motivo as MotivoDaEntrega | undefined) ?? "primeiro_envio",
+            motivo: (job.payload.motivo as DeliveryReason | undefined) ?? "primeiro_envio",
             startsAt: row.starts_at,
             timeZone: row.time_zone,
 
             url: isMeet ? url : null,
-            idioma: normalizarIdioma(row.contact_locale ?? row.organization_locale),
+            idioma: normalizeLanguage(row.contact_locale ?? row.organization_locale),
           }),
           optedOutThisTurn: false,
           now: new Date(),
@@ -131,7 +131,7 @@ export function createMeetDeliveryHandler(deps: {
           },
         });
         if (result.status === "vetoed") {
-          const reason = motivoDoBloqueioDaEntrega(result.code);
+          const reason = deliveryBlockReason(result.code);
           await settle(result.nextAllowedAt ? "queued" : `blocked:${reason}`, result.nextAllowedAt);
           return;
         }
@@ -165,7 +165,7 @@ export function createMeetDeliveryHandler(deps: {
 }
 
 
-export function motivoDoBloqueioDaEntrega(code: string): string {
+export function deliveryBlockReason(code: string): string {
   if (code === "contato_bloqueado") return "opt_out";
   // #3310: a pausa por handoff não é opt-out. "opt_out" mandava quem opera a
   // entrega procurar um descadastro que não existe;
@@ -182,5 +182,5 @@ export function meetingDeliveryBody(
   url: string,
   language: Idioma,
 ): string {
-  return textoDoCompromisso({ startsAt, timeZone, url, idioma: language });
+  return appointmentText({ startsAt, timeZone, url, idioma: language });
 }

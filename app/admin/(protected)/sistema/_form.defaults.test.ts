@@ -16,7 +16,7 @@ describe("installation behavior form — optional defaults survive local renames
     );
     const form = source.statements.find(
       (node): node is ts.FunctionDeclaration =>
-        ts.isFunctionDeclaration(node) && node.name?.text === "FormularioDeComportamento",
+        ts.isFunctionDeclaration(node) && node.name?.text === "BehaviorForm",
     );
     const binding = form?.parameters[0]?.name;
     expect(binding && ts.isObjectBindingPattern(binding)).toBe(true);

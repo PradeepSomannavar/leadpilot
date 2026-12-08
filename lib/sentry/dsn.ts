@@ -11,16 +11,16 @@ export function isCommunityDsn(dsn: string | undefined): boolean {
   return dsn === DEFAULT_SENTRY_DSN;
 }
 
-export const INTEGRACAO_DE_SESSAO = "BrowserSession";
+export const SESSION_INTEGRATION = "BrowserSession";
 
-export const INTEGRACAO_DE_TRACING = "BrowserTracing";
+export const TRACING_INTEGRATION = "BrowserTracing";
 
-export function integracoesDoCliente<T extends { name: string }>(
+export function clientIntegrations<T extends { name: string }>(
   defaultOfSdk: readonly T[],
   toACommunity: boolean,
 ): T[] {
   if (!toACommunity) return [...defaultOfSdk];
   return defaultOfSdk.filter(
-    (i) => i.name !== INTEGRACAO_DE_SESSAO && i.name !== INTEGRACAO_DE_TRACING,
+    (i) => i.name !== SESSION_INTEGRATION && i.name !== TRACING_INTEGRATION,
   );
 }

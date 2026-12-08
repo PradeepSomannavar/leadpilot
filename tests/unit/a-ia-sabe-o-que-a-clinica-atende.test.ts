@@ -2,27 +2,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ResultadoDaConsulta, ResultadoDosTipos, TipoDeAtendimento } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult, AppointmentTypesResult, ServiceType } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
-  marcarAgendamentoHandler: vi.fn(),
-  alterarAgendamentoHandler: vi.fn(),
-  cancelarAgendamentoHandler: vi.fn(),
+  bookAppointmentHandler: vi.fn(),
+  updateAppointmentHandler: vi.fn(),
+  cancelAppointmentHandler: vi.fn(),
 }));
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return {
     ...real,
-    listaTiposDeAtendimento: vi.fn(),
-    horariosLivresDaOrg: vi.fn(),
-    listaAgendamentos: vi.fn(),
-    idDoTipoPorSlug: vi.fn(),
+    listServiceTypes: vi.fn(),
+    organizationAvailableSlots: vi.fn(),
+    listAppointments: vi.fn(),
+    typeIdBySlug: vi.fn(),
   };
 });
 
-const { listaTiposDeAtendimento: listTypesOfService, horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { listServiceTypes: listTypesOfService, organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { crmListEventTypes, crmConfirmAppointment, crmSetAppointmentOutcome, crmFindFreeSlots } =
   await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
@@ -38,7 +38,7 @@ const ctx: McpContext = {
 };
 
 
-function type(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
+function type(over: Partial<ServiceType> = {}): ServiceType {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     nome: "HOF e Botox",
@@ -67,7 +67,7 @@ function type(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
   };
 }
 
-function typesRespond(r: ResultadoDosTipos): void {
+function typesRespond(r: AppointmentTypesResult): void {
   vi.mocked(listTypesOfService).mockResolvedValue(r);
 }
 
@@ -190,7 +190,7 @@ function rowOfDatabase(price: number | null): Record<string, unknown> {
 async function typesReadOfDatabase(price: number | null): Promise<void> {
   const real =
     await vi.importActual<typeof import("@/lib/agenda/consulta")>("@/lib/agenda/consulta");
-  typesRespond(await real.listaTiposDeAtendimento(databaseWithOneRow(rowOfDatabase(price)), "org-1"));
+  typesRespond(await real.listServiceTypes(databaseWithOneRow(rowOfDatabase(price)), "org-1"));
 }
 
 describe("crm_list_event_types — the price the front desk charges", () => {
@@ -226,7 +226,7 @@ describe("crm_set_appointment_outcome — outcome is about the past", () => {
   it("commitment that has not yet begun is REFUSED, and refusal teaches the right path", async () => {
 
 
-    vi.mocked(handlers.alterarAgendamentoHandler).mockRejectedValue(
+    vi.mocked(handlers.updateAppointmentHandler).mockRejectedValue(
       new ApiError(422, "agenda_ainda_nao_aconteceu", undefined, "req-1", "não começou"),
     );
 
@@ -242,14 +242,14 @@ describe("crm_set_appointment_outcome — outcome is about the past", () => {
   });
 
   it("passes the requested outcome to the handler, without inventing a transition", async () => {
-    vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a1", status: "completed" });
+    vi.mocked(handlers.updateAppointmentHandler).mockResolvedValue({ id: "a1", status: "completed" });
 
     await crmSetAppointmentOutcome.handler(
       { appointment_id: "33333333-3333-4333-8333-333333333333", outcome: "completed" },
       { ...ctx, actor: { type: "user", id: "bbbbbbbb-1111-4111-8111-111111111111", role: "manager" } },
     );
 
-    expect(vi.mocked(handlers.alterarAgendamentoHandler).mock.calls[0]?.[2]).toMatchObject({
+    expect(vi.mocked(handlers.updateAppointmentHandler).mock.calls[0]?.[2]).toMatchObject({
       id: "33333333-3333-4333-8333-333333333333",
       status: "completed",
     });
@@ -257,13 +257,13 @@ describe("crm_set_appointment_outcome — outcome is about the past", () => {
   it.each(["completed","no_show"] as const)("model proposes %s to the human and does not write presence",async outcome=>{
     const r=await crmSetAppointmentOutcome.handler({appointment_id:"33333333-3333-4333-8333-333333333333",outcome},ctx);
     expect(r).toMatchObject({registrado:false,requer_confirmacao_humana:true,href:"/app/agenda?compromisso=33333333-3333-4333-8333-333333333333"});
-    expect(handlers.alterarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.updateAppointmentHandler).not.toHaveBeenCalled();
   });
 });
 
 describe("crm_confirm_appointment", () => {
   it("confirms what was waiting for the person", async () => {
-    vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a1", status: "confirmed" });
+    vi.mocked(handlers.updateAppointmentHandler).mockResolvedValue({ id: "a1", status: "confirmed" });
 
     const r = (await crmConfirmAppointment.handler(
       { appointment_id: "33333333-3333-4333-8333-333333333333" },
@@ -271,7 +271,7 @@ describe("crm_confirm_appointment", () => {
     )) as { confirmado: boolean };
 
     expect(r.confirmado).toBe(true);
-    expect(vi.mocked(handlers.alterarAgendamentoHandler).mock.calls[0]?.[2]).toMatchObject({
+    expect(vi.mocked(handlers.updateAppointmentHandler).mock.calls[0]?.[2]).toMatchObject({
       status: "confirmed",
     });
   });
@@ -303,7 +303,7 @@ function timesRespond(slots: { inicio: Date; fim: Date }[]): void {
     fontesDefasadas: [],
     agendaExternaNuncaLida: false,
     googleCoberturaParcial: false,
-  } as ResultadoDaConsulta);
+  } as AvailabilityQueryResult);
 }
 
 describe("crm_find_free_slots — what the model can read and choose", () => {

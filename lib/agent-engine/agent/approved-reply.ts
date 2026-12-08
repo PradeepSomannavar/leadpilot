@@ -6,7 +6,7 @@ import { createRuntimeSendChannel, type RuntimeSendChannel } from "@/lib/channel
 import { runBeforeSend } from "../guardrails/before-send";
 import { deriveLgpdFromContact, type LgpdContactFields } from "../guardrails/lgpd/legal-basis";
 import { assertApprovedReplyPg, assertApprovedReplyReceiptPg } from "@/lib/ai/replies/delivery";
-import { registrarEnvioDaRespostaAprovada } from "@/lib/ai/decisao/afirmacao-de-fato";
+import { recordApprovedReplySent } from "@/lib/ai/decisao/afirmacao-de-fato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
@@ -26,7 +26,7 @@ export function createApprovedReplyHandler(
       const draftId = typeof job.payload.draft_id === "string" ? job.payload.draft_id : null;
       if (draftId === null) return;
       try {
-        await registrarEnvioDaRespostaAprovada(createAdminClient(), {
+        await recordApprovedReplySent(createAdminClient(), {
           organizationId: job.organization_id,
           runId: draftId,
         });

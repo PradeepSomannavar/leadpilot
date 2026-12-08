@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ator: "a2180000-0000-4000-8000-000000000001",
@@ -9,18 +9,18 @@ const h = vi.hoisted(() => ({
   audit: vi.fn(),
   invite: vi.fn(),
   ligada: false,
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: async (db: unknown, module: string) => module === "cobranca" && h.ligada,
+  isModuleEnabled: async (db: unknown, module: string) => module === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
@@ -45,7 +45,7 @@ beforeEach(() => {
   h.ligada = false;
   planRead = { id: PLAN, intervalo: "mes", trial_dias: 14, max_assentos: null, max_canais: null, arquivado_em: null };
   h.escrita.mockResolvedValue({ user: { id: h.ator, email: "owner@example.test", user_metadata: {} }, platformAdmin: { scope: "full" } });
-  h.banco = bancoFalso(
+  h.banco = fakeDb(
     (c) => (c.tabela === "cobranca_planos" ? { data: planRead } : {}),
     () => ({ data: { id: ORG, display_name: "Minha organização", slug: "minha-org", created: true, invite_id: h.ator, issued_at: 1 } }),
   );
@@ -94,7 +94,7 @@ describe("POST /api/v1/admin/tenants — billing on", () => {
     expect(h.banco.rpcs).toEqual([]);
   });
   it("⭐ run: function rejects plan (archived or key off after reading) → 422 invalid_plan, not 'slug already exists'", async () => {
-    h.banco = bancoFalso(
+    h.banco = fakeDb(
       (c) => (c.tabela === "cobranca_planos" ? { data: planRead } : {}),
       () => ({ error: { code: "22023", message: "plano_invalido" } }),
     );

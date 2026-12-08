@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { EventHandler } from "@/lib/event-log/dispatcher";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { AUTOMATION_CONSUMER_KEY, runAutomationForEvent } from "@/lib/automation/engine";
 import { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 
@@ -16,7 +16,7 @@ export const automationRulesHandler: EventHandler = {
     const admin = createAdminClient();
 
     // Canal DESATIVADO (#2329) — o vazamento DE VERDADE desta issue:
-    if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
+    if (await eventChannelDisabled(admin, row.organization_id, row.payload)) {
       return {
         consumer_key: AUTOMATION_CONSUMER_KEY,
         status: "skipped",

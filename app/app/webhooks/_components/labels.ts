@@ -3,8 +3,8 @@
  * de atividade (UI-T4) importa os mesmos mapas, nunca redeclara os textos.
  */
 import type { TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 export type ActionType =
@@ -103,19 +103,19 @@ export const ACTION_LABELS: Record<ActionType, string> = {
  * #3881 — ação que só existe com um módulo opcional ligado. O seletor
  * "Adicionar ação" e a paleta do canvas não a oferecem com o módulo desligado …
  */
-const MODULO_DA_ACAO: Partial<Record<ActionType, ModuloOpcional>> = { define_sector: "setores" };
+const MODULO_DA_ACAO: Partial<Record<ActionType, OptionalModule>> = { define_sector: "setores" };
 
-export function acaoOferecida(tipo: ActionType, modulosLigados: readonly string[] | undefined): boolean {
+export function offeredAction(tipo: ActionType, modulosLigados: readonly string[] | undefined): boolean {
   const modulo = MODULO_DA_ACAO[tipo];
   return !modulo || (modulosLigados ?? []).includes(modulo);
 }
 
 /** #4409 — o gatilho que só dispara com uma capacidade da organização ligada. */
-const CAPACIDADE_DO_GATILHO: Partial<Record<TriggerEvent, CapacidadeDaOrganizacao>> = {
+const CAPACIDADE_DO_GATILHO: Partial<Record<TriggerEvent, OrganizationCapability>> = {
   "voice_call.missed": "telefonia",
 };
 
-export function gatilhoOferecido(
+export function offeredTrigger(
   ev: TriggerEvent,
   capacidadesLigadas: readonly string[] | undefined,
   atual?: string,

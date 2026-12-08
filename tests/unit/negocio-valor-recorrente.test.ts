@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
@@ -14,14 +14,14 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));
 vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
-  conferirCamposPersonalizados: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
+  checkCustomFields: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
 }));
 
 
@@ -36,23 +36,23 @@ vi.mock("@hello-pangea/dnd", () => ({
 vi.mock("@/components/kanban/KanbanCardActions", () => ({ KanbanCardActions: () => null }));
 vi.mock("@/components/kanban/NextActionSlot", () => ({ NextActionSlot: () => null }));
 vi.mock("@/components/kanban/ReactivationSlot", () => ({ ReactivationSlot: () => null }));
-vi.mock("@/components/kanban/ConversaSlot", () => ({ ConversaSlot: () => null }));
+vi.mock("@/components/kanban/ConversaSlot", () => ({ ConversationSlot: () => null }));
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-vi.mock("@/components/kanban/ContatoNoCard", () => ({ ContatoNoCard: () => null }));
-vi.mock("@/components/kanban/TarefasNoCard", () => ({ TarefasNoCard: () => null }));
+vi.mock("@/components/kanban/ContatoNoCard", () => ({ ContactOnCard: () => null }));
+vi.mock("@/components/kanban/TarefasNoCard", () => ({ TasksOnCard: () => null }));
 
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { KanbanCard } from "@/components/kanban/KanbanCard";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
-import { UltimasCompras } from "@/components/contacts/UltimasCompras";
+import { RecentPurchases } from "@/components/contacts/UltimasCompras";
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { montarCompras, type LeadGanhoRow } from "@/lib/leads/compras-do-contato";
+import { buildPurchases, type WonLeadRow } from "@/lib/leads/compras-do-contato";
 import {
-  PERIODICIDADE_PADRAO,
-  lerRecorrenciaDoFormulario,
-  recorrenciaParaGravar,
-  rotuloDaRecorrencia,
+  DEFAULT_FREQUENCY,
+  readFormRecurrence,
+  recurrenceToSave,
+  recurrenceLabel,
 } from "@/lib/leads/valor-recorrente";
 import { crmUpdateLead } from "@/lib/mcp/tools/leads";
 import { createLeadSchema, updateLeadSchema } from "@/lib/schemas/leads";
@@ -78,7 +78,7 @@ describe("the schema accepts a single AND recurring value, without adding", () =
       title: "Clínica Vida Odonto — implantação + gestão",
       value_cents: SETUP,
       recurring_value_cents: MONTHLYFEE,
-      recurring_period: PERIODICIDADE_PADRAO,
+      recurring_period: DEFAULT_FREQUENCY,
       recurring_months: 12,
     });
 
@@ -132,12 +132,12 @@ describe("the schema accepts a single AND recurring value, without adding", () =
 
 describe("the appellant's rule (pure)", () => {
   it("recurring without periodicity is born MONTHLY, and null clears the entire trio", () => {
-    expect(recorrenciaParaGravar({ recurring_value_cents: MONTHLYFEE })).toEqual({
+    expect(recurrenceToSave({ recurring_value_cents: MONTHLYFEE })).toEqual({
       recurring_value_cents: MONTHLYFEE,
       recurring_period: "monthly",
       recurring_months: null,
     });
-    expect(recorrenciaParaGravar({ recurring_value_cents: null, recurring_months: 12 })).toEqual({
+    expect(recurrenceToSave({ recurring_value_cents: null, recurring_months: 12 })).toEqual({
       recurring_value_cents: null,
       recurring_period: null,
       recurring_months: null,
@@ -147,28 +147,28 @@ describe("the appellant's rule (pure)", () => {
   it("reads what the person types in the organization's currency (the 3-form ruler)", () => {
 
 
-    expect(lerRecorrenciaDoFormulario("1.500,00", "12", "BRL")).toEqual({
+    expect(readFormRecurrence("1.500,00", "12", "BRL")).toEqual({
       ok: true,
       trio: { recurring_value_cents: 150000, recurring_period: "monthly", recurring_months: 12 },
     });
 
-    expect(lerRecorrenciaDoFormulario("  ", "", "BRL")).toEqual({
+    expect(readFormRecurrence("  ", "", "BRL")).toEqual({
       ok: true,
       trio: { recurring_value_cents: null, recurring_period: null, recurring_months: null },
     });
 
 
-    expect(lerRecorrenciaDoFormulario("", "12", "BRL")).toEqual({
+    expect(readFormRecurrence("", "12", "BRL")).toEqual({
       ok: false,
       campo: "valor",
       motivo: "duracao_sem_mensalidade",
     });
-    expect(lerRecorrenciaDoFormulario("500,00", "12 meses", "BRL")).toEqual({
+    expect(readFormRecurrence("500,00", "12 meses", "BRL")).toEqual({
       ok: false,
       campo: "meses",
       motivo: "duracao_invalida",
     });
-    expect(lerRecorrenciaDoFormulario("500,00", "0", "BRL")).toEqual({
+    expect(readFormRecurrence("500,00", "0", "BRL")).toEqual({
       ok: false,
       campo: "meses",
       motivo: "duracao_invalida",
@@ -176,10 +176,10 @@ describe("the appellant's rule (pure)", () => {
   });
 
   it("write the label for those who sell each month and don't invent one for those who don't have one", () => {
-    const label = rotuloDaRecorrencia(MONTHLYFEE, "monthly", "BRL", { semCentavos: true });
+    const label = recurrenceLabel(MONTHLYFEE, "monthly", "BRL", { semCentavos: true });
     expect(label).toMatch(/500\/month$/);
     expect(label).toMatch(/^R\$\s*500\/month$/);
-    expect(rotuloDaRecorrencia(null, null, "BRL")).toBeNull();
+    expect(recurrenceLabel(null, null, "BRL")).toBeNull();
   });
 });
 
@@ -291,7 +291,7 @@ describe("the handler records the unique and recurring value, without adding", (
       title: "Clínica Vida Odonto — implantação + gestão",
       value_cents: SETUP,
       recurring_value_cents: MONTHLYFEE,
-      recurring_period: PERIODICIDADE_PADRAO,
+      recurring_period: DEFAULT_FREQUENCY,
       recurring_months: 12,
       source: "manual",
       tags: [],
@@ -486,14 +486,14 @@ describe("the service side panel", () => {
   }));
 
 
-  vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+  vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
   vi.mock("@/hooks/auth/AuthProvider", () => ({
     useAuth: () => ({
       user: { is_platform_admin: false, support: null },
       activeOrg: { orgId: "org-1", role: "agent", cliente_pela_agenda: false },
     }),
   }));
-  vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useHierarquiaDoAnuncio: () => ({ data: null }) }));
+  vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useAdHierarchy: () => ({ data: null }) }));
   vi.mock("@/hooks/contacts/useUnblockContact", () => ({ useUnblockContact: () => ({ mutate: vi.fn(), isPending: false }) }));
   vi.mock("@/hooks/contacts/usePersonalContact", () => ({
     useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -503,14 +503,14 @@ describe("the service side panel", () => {
     useMarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
     useUnmarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
   }));
-  vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
-  vi.mock("@/components/contacts/PropostasDeDado", () => ({ PropostasDeDado: () => null }));
-  vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-  vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+  vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
+  vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
+  vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+  vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
   vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
   vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
   vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-  vi.mock("@/components/modulos/FichasDoModulo", () => ({ FichasDoModulo: () => null }));
+  vi.mock("@/components/modulos/FichasDoModulo", () => ({ ModuleRecords: () => null }));
   vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
   const conversation = {
@@ -581,7 +581,7 @@ describe("the service side panel", () => {
 
 
 describe("the contact's last purchase", () => {
-  const gain: LeadGanhoRow = {
+  const gain: WonLeadRow = {
     id: "l-ganho",
     pipeline_id: PIPELINE,
     title: "Implantação + gestão",
@@ -593,14 +593,14 @@ describe("the contact's last purchase", () => {
     recurring_value_cents: MONTHLYFEE,
     recurring_period: "monthly",
     recurring_months: 12,
-  } as LeadGanhoRow;
+  } as WonLeadRow;
 
-  const purchases = montarCompras([gain]);
+  const purchases = buildPurchases([gain]);
 
   it("shows the setup and the monthly fee on the same line", () => {
     expect(purchases[0]!.recurring_value_cents).toBe(MONTHLYFEE);
 
-    render(createElement(UltimasCompras, { compras: purchases }));
+    render(createElement(RecentPurchases, { compras: purchases }));
     const row = screen.getByTestId("compra-l-ganho");
     expect(row).toHaveTextContent(/3\.000/);
     expect(row).toHaveTextContent(/500,00\/month/);
@@ -621,7 +621,7 @@ describe("the agent by MCP", () => {
     } as never;
 
     const answer = (await crmUpdateLead.handler(
-      { lead_id: LEAD, recurring_value_cents: MONTHLYFEE, recurring_period: PERIODICIDADE_PADRAO },
+      { lead_id: LEAD, recurring_value_cents: MONTHLYFEE, recurring_period: DEFAULT_FREQUENCY },
       mcpCtx,
     )) as { lead: Record<string, unknown> };
 

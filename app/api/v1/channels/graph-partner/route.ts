@@ -7,26 +7,26 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { canalGraphParceiroLigado, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
+import { graphPartnerChannelEnabled, GRAPH_PARTNER_LABEL } from "@/lib/channels/graph-parceiro/credentials";
 import {
   findGraphPartnerSession,
   saveGraphPartnerSession,
   saveGraphPartnerSigningSecret,
 } from "@/lib/channels/graph-parceiro/session";
 import { validateGraphPartnerCredentials } from "@/lib/channels/graph-parceiro/validate-credentials";
-import { PREFIXO_DO_SEGREDO } from "@/lib/channels/graph-parceiro/webhook";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { SECRET_PREFIX } from "@/lib/channels/graph-parceiro/webhook";
+import { translate } from "@/lib/i18n/dicionario";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
+import { installationPublicBase } from "@/lib/webhooks/url-publica";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const connectSchema = z.object({ token: z.string().trim().min(20).max(500) });
 const secretSchema = z.object({
-  signing_secret: z.string().trim().min(16).max(500).startsWith(PREFIXO_DO_SEGREDO),
+  signing_secret: z.string().trim().min(16).max(500).startsWith(SECRET_PREFIX),
 });
 
 function doesNotExist(requestId: string): NextResponse {
@@ -35,7 +35,7 @@ function doesNotExist(requestId: string): NextResponse {
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
-  if (!canalGraphParceiroLigado()) return doesNotExist(requestId);
+  if (!graphPartnerChannelEnabled()) return doesNotExist(requestId);
   // Connecting a channel moves money and exposes the company's account: an owner's decision.
   const authz = await requireRole("admin", { requestId, resource: "channels_graph_partner" });
   if (!authz.ok) return authz.response;
@@ -55,14 +55,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       connected: Boolean(active),
       channel_session_id: active?.id ?? null,
       has_token: Boolean(active?.hasToken),
-      has_signing_secret: Boolean(secret?.startsWith(PREFIXO_DO_SEGREDO)),
+      has_signing_secret: Boolean(secret?.startsWith(SECRET_PREFIX)),
       phone_number_id: active?.phoneNumberId ?? null,
       waba_id: active?.wabaId ?? null,
       display_name: active?.displayName ?? null,
       phone_number: active?.phoneNumber ?? null,
       status: active?.status ?? null,
       webhook_url: active?.webhookPathToken
-        ? `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${active.webhookPathToken}`
+        ? `${installationPublicBase(req)}/api/v1/webhooks/channel/${active.webhookPathToken}`
         : null,
     },
     { requestId },
@@ -74,10 +74,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  if (!canalGraphParceiroLigado()) return doesNotExist(requestId);
+  if (!graphPartnerChannelEnabled()) return doesNotExist(requestId);
   const authz = await requireRole("admin", { requestId, resource: "channels_graph_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = connectSchema.safeParse(await req.json().catch(() => null));
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
   if (error) {
     // `saveGraphPartnerSession` returns only the message: that's what carries the plan limit.
-    const limit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    const limit = translatePlanLimit(error, authz.user.idioma);
     if (limit) return fail(limit.code, limit.message, 409, { requestId, details: limit.details });
     return fail("internal_error", error, 500, { requestId });
   }
@@ -157,10 +157,10 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  if (!canalGraphParceiroLigado()) return doesNotExist(requestId);
+  if (!graphPartnerChannelEnabled()) return doesNotExist(requestId);
   const authz = await requireRole("admin", { requestId, resource: "channels_graph_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = secretSchema.safeParse(await req.json().catch(() => null));

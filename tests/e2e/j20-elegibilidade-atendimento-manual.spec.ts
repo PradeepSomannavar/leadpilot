@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";
+import { SILENCE_DURATION_MS } from "@/lib/escalacao/atendimento-manual";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -154,7 +154,7 @@ test.describe("J20.18 — manual response via cell phone pauses AI (without dele
       const winsIn = new Date(String(afterOfPause.bot_silenced_until)).getTime();
       expect(Number.isFinite(winsIn), "bot_silenced_until tem de ser um instante real").toBe(true);
       expect(winsIn).toBeGreaterThan(Date.now());
-      expect(winsIn).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS + 60_000);
+      expect(winsIn).toBeLessThanOrEqual(Date.now() + SILENCE_DURATION_MS + 60_000);
 
       const authorization = helper<{ ai_authorized_at: string | null; ai_authorized_reason: string | null }>(
         "contact-authorization",

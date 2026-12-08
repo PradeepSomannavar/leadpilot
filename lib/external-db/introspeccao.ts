@@ -1,8 +1,8 @@
 
 import type pg from "pg";
 
-import { consultar } from "./conexao";
-import type { TabelaExterna } from "./types";
+import { query } from "./conexao";
+import type { ExternalTable } from "./types";
 
 interface CatalogRow {
   schema: string;
@@ -48,7 +48,7 @@ const SQL_CATALOG = `
     and t.table_type in ('BASE TABLE', 'VIEW')
 `;
 
-function typeOf(t: string): TabelaExterna["tipo"] {
+function typeOf(t: string): ExternalTable["tipo"] {
   if (t === "BASE TABLE") return "tabela";
   if (t === "VIEW") return "view";
   return "outro";
@@ -66,8 +66,8 @@ function normalizePk(value: string[] | string | null | undefined): string[] {
     .filter(Boolean);
 }
 
-function group(rows: CatalogRow[]): TabelaExterna[] {
-  const mapLocal = new Map<string, TabelaExterna>();
+function group(rows: CatalogRow[]): ExternalTable[] {
+  const mapLocal = new Map<string, ExternalTable>();
   for (const r of rows) {
     const key = `${r.schema}\u0000${r.nome}`;
     let table = mapLocal.get(key);
@@ -93,8 +93,8 @@ function group(rows: CatalogRow[]): TabelaExterna[] {
 }
 
 
-export async function listarTabelas(pool: pg.Pool): Promise<TabelaExterna[]> {
-  const { rows } = await consultar<CatalogRow>(
+export async function listTables(pool: pg.Pool): Promise<ExternalTable[]> {
+  const { rows } = await query<CatalogRow>(
     pool,
     `${SQL_CATALOG} order by c.table_schema, c.table_name, c.ordinal_position`,
   );
@@ -102,12 +102,12 @@ export async function listarTabelas(pool: pg.Pool): Promise<TabelaExterna[]> {
 }
 
 
-export async function descreverTabela(
+export async function describeTable(
   pool: pg.Pool,
   schema: string,
   tableLocal: string,
-): Promise<TabelaExterna | null> {
-  const { rows } = await consultar<CatalogRow>(
+): Promise<ExternalTable | null> {
+  const { rows } = await query<CatalogRow>(
     pool,
     `${SQL_CATALOG}
       and c.table_schema = $1 and c.table_name = $2
@@ -119,12 +119,12 @@ export async function descreverTabela(
 }
 
 
-export async function colunasDaTabela(
+export async function tableColumns(
   pool: pg.Pool,
   schema: string,
   tableLocal2: string,
 ): Promise<Set<string> | null> {
-  const description = await descreverTabela(pool, schema, tableLocal2);
+  const description = await describeTable(pool, schema, tableLocal2);
   if (!description) return null;
   return new Set(description.colunas.map((c) => c.nome));
 }

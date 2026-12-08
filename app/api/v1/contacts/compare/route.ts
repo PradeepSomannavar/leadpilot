@@ -5,9 +5,9 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { nomeDoContatoParaComparar } from "@/lib/contacts/duplicados";
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { comparableContactName } from "@/lib/contacts/duplicados";
+import { linksToDisplay } from "@/lib/leads/links-de-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -108,7 +108,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const activeOrg = await orgAtivaDaApi(user, requestId);
+  const activeOrg = await apiActiveOrganization(user, requestId);
   if (!activeOrg.ok) return activeOrg.response;
   const org = activeOrg.org;
   if (!org) {
@@ -188,7 +188,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         const count = counts.get(profile.id) ?? { conversas: 0, negocios: 0 };
         return {
           id: profile.id,
-          nome: nomeDoContatoParaComparar(profile),
+          nome: comparableContactName(profile),
           name: profile.name,
           display_name: profile.display_name,
           address_book_name: profile.address_book_name,
@@ -200,7 +200,7 @@ export async function GET(req: NextRequest): Promise<Response> {
           last_activity_at: profile.last_activity_at,
           conversas: count.conversas,
           negocios: count.negocios,
-          links: linksParaExibir(profile.custom_fields),
+          links: linksToDisplay(profile.custom_fields),
           prospeccao: prospectingFrom(prospectingFindings, profile.id),
         };
       }),

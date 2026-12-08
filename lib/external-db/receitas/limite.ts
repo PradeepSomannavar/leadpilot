@@ -1,5 +1,5 @@
 
-export function limiteDaReceita(params: {
+export function recipeLimit(params: {
   buscaLimite: number | undefined;
   tetoDeItens: number;
   maxRows: number | undefined;

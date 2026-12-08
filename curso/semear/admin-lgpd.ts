@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { computeRiskLevel, type RiskLevel } from "../../lib/lgpd/balde-de-sla";
 import { computeDueAt } from "../../lib/lgpd/sla";
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
-import { semear as semearPedidosDaClinica } from "./lgpd";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
+import { seed as semearPedidosDaClinica } from "./lgpd";
 
 export const ORG = {
   odonto: "a7d00000-0000-4000-8000-000000000001",
@@ -14,7 +14,7 @@ const DAY = 24 * 60;
 
 function receivedAtRisk(businessDays: number, risk: RiskLevel, minimum = 0) {
   for (let n = minimum; n <= 40; n++) {
-    const received = new Date(ha(n * DAY + 130));
+    const received = new Date(timeAgo(n * DAY + 130));
     const deadline = computeDueAt(received, businessDays).toISOString();
     if (computeRiskLevel(deadline, received.toISOString()) !== risk) continue;
     return { received_at: received.toISOString(), due_at: deadline };
@@ -29,26 +29,26 @@ const customer = (id: string, name: string, email: string, store: string, withDe
   ...(withDelivery ? { delivery: { method: "email", address: email } } : {}),
 });
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   await semearPedidosDaClinica(c);
 
-  semErro(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
-  semErro(
+  assertNoError(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
+  assertNoError(
     await c.db.from("organizations").insert([
       {
         id: ORG.odonto, slug: "odonto-sorriso-leve", display_name: "Odonto Sorriso Leve",
         legal_name: "Odonto Sorriso Leve Clínica Odontológica Ltda", status: "active",
-        onboarded_at: ha(58 * DAY), created_at: ha(60 * DAY),
+        onboarded_at: timeAgo(58 * DAY), created_at: timeAgo(60 * DAY),
       },
       {
         id: ORG.nutri, slug: "nutribem-consultorio", display_name: "NutriBem Consultório",
         legal_name: "NutriBem Consultório de Nutrição Ltda", status: "active",
-        onboarded_at: ha(40 * DAY), created_at: ha(41 * DAY),
+        onboarded_at: timeAgo(40 * DAY), created_at: timeAgo(41 * DAY),
       },
       {
         id: ORG.fisio, slug: "fisiovida-reabilitacao", display_name: "FisioVida Reabilitação",
         legal_name: "FisioVida Fisioterapia e Reabilitação Ltda", status: "active",
-        onboarded_at: ha(30 * DAY), created_at: ha(32 * DAY),
+        onboarded_at: timeAgo(30 * DAY), created_at: timeAgo(32 * DAY),
       },
     ]),
     "empresas de exemplo",
@@ -78,18 +78,18 @@ export async function semear(c: Contexto) {
     },
     {
       organization_id: ORG.fisio, request_type: "data_request", external_customer_id: "49390012",
-      ...physioCompleted, status: "completed", attempts: 1, completed_at: ha(DAY + 300),
+      ...physioCompleted, status: "completed", attempts: 1, completed_at: timeAgo(DAY + 300),
       request_payload: customer("49390012", "Débora Antunes", "debora.antunes@gmail.com", "fisiovida-loja", true),
     },
   ].map((l) => ({
     id: randomUUID(), source: "nuvemshop", scope: "contact", emergency: false, contact_id: null,
     error_message: null, completed_at: null, ...l,
   }));
-  semErro(await c.db.from("lgpd_requests").insert(rows), "pedidos LGPD das empresas de exemplo");
+  assertNoError(await c.db.from("lgpd_requests").insert(rows), "pedidos LGPD das empresas de exemplo");
 
   const received = new Date(dental.received_at).getTime();
   const after = (min: number) => new Date(received + min * 60_000).toISOString();
-  semErro(
+  assertNoError(
     await c.db.from("api_audit_log").insert(
       [
         {

@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { avisoVisivelPara, PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
+import { isNoticeVisibleTo, INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +19,9 @@ export async function POST(): Promise<Response> {
 
   // Same floor as the single notice (`agent` — spec 13 §4, viewer is read-only). The
   // batch is wider, but it isn't more destructive:
-  const authz = await requireRole(PAPEL_MINIMO_DA_CENTRAL, { requestId, resource: "agent_inbox_items" });
+  const authz = await requireRole(INBOX_MINIMUM_ROLE, { requestId, resource: "agent_inbox_items" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   // Service role bypasses RLS: the filter by organization is EXPLICIT and comes from the
@@ -32,7 +32,7 @@ export async function POST(): Promise<Response> {
     .update({ status: "resolved" })
     .eq("organization_id", org.orgId)
     // Only what THIS person sees: the colleague's personal notice (0689) isn't theirs to resolve.
-    .or(avisoVisivelPara(authUser.id))
+    .or(isNoticeVisibleTo(authUser.id))
     .eq("status", "open")
     .select("id");
   if (error) {

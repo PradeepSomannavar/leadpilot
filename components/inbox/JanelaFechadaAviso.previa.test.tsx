@@ -64,15 +64,15 @@ vi.mock("@/hooks/inbox/useSendMessage", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("@/lib/channels/templates-fonte", () => ({
-  fonteDeTemplates: () => "oficial",
-  rotaDeTemplates: () => "/api/v1/channels/templates",
+  templateSource: () => "oficial",
+  templateRoute: () => "/api/v1/channels/templates",
 }));
 
-import { JanelaFechadaAviso } from "./JanelaFechadaAviso";
+import { ClosedWindowNotice } from "./JanelaFechadaAviso";
 
 function mount() {
   return render(
-    <JanelaFechadaAviso
+    <ClosedWindowNotice
       conversationId="c1"
       provider="canal-com-definicoes"
       motivo="Janela fechada."

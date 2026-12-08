@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { dispensarParDeContatos } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dispensar-par";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -69,7 +69,7 @@ async function countDispensas(a: string, b: string): Promise<number> {
 }
 
 function dismiss(org: string, a: string, b: string) {
-  return dispensarParDeContatos(pool, { organizationId: org, contactIds: [a, b], userId: USER });
+  return dismissContactPair(pool, { organizationId: org, contactIds: [a, b], userId: USER });
 }
 
 describe("dismissParDeContatos: records one dismissal per pair", () => {

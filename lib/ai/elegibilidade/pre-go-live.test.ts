@@ -2,23 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import {
   aiAccessUpdateSchema,
-  lerModoDeAcessoDaIa,
-  lerNumerosDeTeste,
-  metadataInicialDoCanal,
-  numeroPodeTestar,
+  readAiAccessMode,
+  readTestNumbers,
+  initialChannelMetadata,
+  canNumberTest,
 } from "./pre-go-live";
 
 describe("channel pre-go-live", () => {
   it("every new channel starts closed without authorized numbers", () => {
-    const metadata = metadataInicialDoCanal();
-    expect(lerModoDeAcessoDaIa(metadata)).toBe("pre_go_live");
-    expect(lerNumerosDeTeste(metadata)).toEqual([]);
+    const metadata = initialChannelMetadata();
+    expect(readAiAccessMode(metadata)).toBe("pre_go_live");
+    expect(readTestNumbers(metadata)).toEqual([]);
   });
 
   it("does not label a legacy allowlist as open service", () => {
-    expect(lerModoDeAcessoDaIa({ ai_gate: "allowlist" })).toBe("allowlist");
-    expect(lerModoDeAcessoDaIa({ ai_gate: "open" })).toBe("open");
-    expect(lerModoDeAcessoDaIa({})).toBe("open");
+    expect(readAiAccessMode({ ai_gate: "allowlist" })).toBe("allowlist");
+    expect(readAiAccessMode({ ai_gate: "open" })).toBe("open");
+    expect(readAiAccessMode({})).toBe("open");
   });
 
   it("normalizes, canonicalizes the Brazilian ninth digit and deduplicates", () => {
@@ -39,13 +39,13 @@ describe("channel pre-go-live", () => {
 
   it("reads tampered metadata while discarding only invalid items", () => {
     expect(
-      lerNumerosDeTeste({ ai_test_phone_numbers: ["lixo", "+5511987654321", 42] }),
+      readTestNumbers({ ai_test_phone_numbers: ["lixo", "+5511987654321", 42] }),
     ).toEqual(["+5511987654321"]);
   });
 
   it("recognizes the same Brazilian mobile with or without the ninth digit", () => {
-    expect(numeroPodeTestar("+558587654321", ["+5585987654321"])).toBe(true);
-    expect(numeroPodeTestar("+558587654321", ["+5585987654000"])).toBe(false);
-    expect(numeroPodeTestar(null, ["+5585987654321"])).toBe(false);
+    expect(canNumberTest("+558587654321", ["+5585987654321"])).toBe(true);
+    expect(canNumberTest("+558587654321", ["+5585987654000"])).toBe(false);
+    expect(canNumberTest(null, ["+5585987654321"])).toBe(false);
   });
 });

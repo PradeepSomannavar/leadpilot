@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   papel: vi.fn(),
@@ -9,18 +9,18 @@ const h = vi.hoisted(() => ({
   sincronizar: vi.fn(),
   audit: vi.fn(),
   taxaOk: true,
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.taxaOk }) }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => ({ cancelarNoFim: h.cancelar }) }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ sincronizar: h.sincronizar }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => ({ cancelarNoFim: h.cancelar }) }));
+vi.mock("@/lib/cobranca/sincronizar", () => ({ synchronize: h.sincronizar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { POST } from "./route";
 
@@ -31,7 +31,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.linha = { ...PAID };
   h.taxaOk = true;
-  h.banco = bancoFalso(() => ({ data: h.linha }));
+  h.banco = fakeDb(() => ({ data: h.linha }));
   h.papel.mockResolvedValue({ ok: true, user: { id: "admin-1" }, org: { orgId: ORG } });
   h.cancelar.mockResolvedValue(undefined);
   h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "ativa", mudou: false, acao: "nada" });
@@ -57,7 +57,7 @@ describe("canceling the subscription", () => {
   });
 
   it("provider down: 503 and nothing audited", async () => {
-    h.cancelar.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    h.cancelar.mockRejectedValue(new ProviderError(503, "api_error", true));
     expect((await POST()).status).toBe(503);
     expect(h.audit).not.toHaveBeenCalled();
   });
@@ -78,7 +78,7 @@ describe("canceling the subscription", () => {
   it("⭐ the route writes cancela_no_fim=true without depending on the re-read (which can fail)", async () => {
     h.sincronizar.mockResolvedValue({ tipo: "falhou", erro: "provedor_fora", transitorio: true });
     await POST();
-    const write = h.banco.cadeias.find((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
-    expect(argumentos(write!, "update")?.[0]).toMatchObject({ cancela_no_fim: true });
+    const write = h.banco.cadeias.find((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
+    expect(args(write!, "update")?.[0]).toMatchObject({ cancela_no_fim: true });
   });
 });

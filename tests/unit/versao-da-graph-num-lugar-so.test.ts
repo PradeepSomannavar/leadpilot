@@ -4,7 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { VERSAO_PADRAO_DA_GRAPH, graphVersion } from "@/lib/graph-version";
+import { DEFAULT_GRAPH_VERSION, graphVersion } from "@/lib/graph-version";
 
 const ROOT = path.join(__dirname, "..", "..");
 
@@ -123,7 +123,7 @@ describe("the Graph version has just one place", () => {
       (row) => row.match(LITERAL_OF_VERSION)![0],
     );
 
-    expect(literals).toEqual([VERSAO_PADRAO_DA_GRAPH]);
+    expect(literals).toEqual([DEFAULT_GRAPH_VERSION]);
   });
 
   it("the turnstile recognizes the version in the middle of the address, and does not confuse version with something else", () => {
@@ -172,7 +172,7 @@ describe("the Graph version has just one place", () => {
 
     expect(row).toBeDefined();
     const value = row!.slice("META_GRAPH_VERSION=".length).trim();
-    if (value !== "") expect(value).toBe(VERSAO_PADRAO_DA_GRAPH);
+    if (value !== "") expect(value).toBe(DEFAULT_GRAPH_VERSION);
   });
 
   it("graphVersion() honors META_GRAPH_VERSION and defaults without it", () => {
@@ -180,6 +180,6 @@ describe("the Graph version has just one place", () => {
     expect(graphVersion()).toBe("v23.0");
 
     vi.stubEnv("META_GRAPH_VERSION", "");
-    expect(graphVersion()).toBe(VERSAO_PADRAO_DA_GRAPH);
+    expect(graphVersion()).toBe(DEFAULT_GRAPH_VERSION);
   });
 });

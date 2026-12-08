@@ -3,14 +3,14 @@ import { createTenantSchema } from "@/lib/schemas/tenant-creation";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin, requirePlatformAdminEscrita, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin, requirePlatformAdminWrite, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
-import { lerPlano } from "@/lib/cobranca/dono";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { querySchema, listarTenants } from "./_lista";
+import { readPlan } from "@/lib/cobranca/dono";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { querySchema, listTenants } from "./_lista";
 
 // GET /api/v1/admin/tenants
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const parsed = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const { q, status, cursor, limit } = parsed.data;
   const admin = createAdminClient();
-  const { page, has_more, nextCursor, error } = await listarTenants(admin, {
+  const { page, has_more, nextCursor, error } = await listTenants(admin, {
     q,
     status,
     cursor,
@@ -76,9 +76,9 @@ export async function POST(req: NextRequest) {
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
   const key = req.headers.get("Idempotency-Key") ?? randomUUID();
   if (!z.string().uuid().safeParse(key).success) {
@@ -103,9 +103,9 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   // Billing spec §2.1/§9 (D-2): when billing is enabled, the owner chooses a
   // billing plan (or none):
-  const billingEnabled = await moduloLigado(admin, "cobranca");
+  const billingEnabled = await isModuleEnabled(admin, "cobranca");
   if (parsed.data.plano_id !== undefined) {
-    const plano = billingEnabled ? await lerPlano(admin, parsed.data.plano_id) : null;
+    const plano = billingEnabled ? await readPlan(admin, parsed.data.plano_id) : null;
     if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
     if (!plano || plano.arquivado_em !== null) {
       return fail(
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
   }
   // Doc 321: agency enablement is available only when the `agencias` module is on.
   // Reject it with a named error, like `plano_id` above (the SQL function also rejects it).
-  if (parsed.data.agencia !== undefined && !(await moduloLigado(admin, "agencias"))) {
+  if (parsed.data.agencia !== undefined && !(await isModuleEnabled(admin, "agencias"))) {
     return fail("validation_error", "Agency management is turned off on this installation.", 422, {
       requestId,
     });

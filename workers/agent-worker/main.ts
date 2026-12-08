@@ -1,9 +1,9 @@
-import { disporJobAposFalha } from "./dispor-job-apos-falha";
+import { handleJobAfterFailure } from "./dispor-job-apos-falha";
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
@@ -14,7 +14,7 @@ import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
 import * as Sentry from "@sentry/nextjs";
 import { resolveSentryDsn, isCommunityDsn, DEFAULT_SENTRY_DSN } from "@/lib/sentry/dsn";
-import { opcoesDePrivacidade } from "@/lib/sentry/privacidade";
+import { privacyOptions } from "@/lib/sentry/privacidade";
 
 const sentryDsn = resolveSentryDsn(process.env.SENTRY_DSN);
 const sentryCommunity = isCommunityDsn(sentryDsn);
@@ -26,7 +26,7 @@ Sentry.init({
   tracesSampleRate: sentryCommunity ? 0 : 1,
 
 
-  ...opcoesDePrivacidade,
+  ...privacyOptions,
 });
 
 
@@ -60,11 +60,11 @@ import { seedPlatformPlaybook } from "@/lib/agent-engine/agent/playbook-seed";
 import { runCronLoop } from "@/lib/agent-engine/cron/scheduler";
 import { createPool } from "@/lib/agent-engine/db/pool";
 import {
-  carregarComportamentoPorPool,
-  pisoDoComportamentoDoMotor,
+  loadBehaviorByPool,
+  engineBehaviorFallback,
 } from "@/lib/instalacao/comportamento-sql";
-import { prontidaoDoDrainDaIa, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
-import { sincronizarAvisoDoDrain } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
+import { aiDrainReadiness, runDrainLoop } from "@/lib/agent-engine/edge/crm/drain";
+import { syncDrainNotice } from "@/lib/agent-engine/edge/crm/vigilancia-do-drain";
 import { runEventLogDrainLoop } from "@/lib/event-log/drain-loop";
 import { crmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/crm/mcp-client";
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
@@ -74,29 +74,29 @@ import { runHealthLoop } from "@/lib/agent-engine/health/circuit";
 import { runFlywheelLoop } from "@/lib/agent-engine/flywheel/live";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { loadEnv, type Env } from "@/lib/agent-engine/env";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 import { createLogger, type Logger } from "@/lib/agent-engine/obs/logger";
 import {
   evaluateCacheHitAlert,
   recordRunMetrics,
   type CacheAlertKnobs,
 } from "@/lib/agent-engine/obs/metrics";
-import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
-import { criarSonecaDaFila } from "@/lib/agent-engine/queue/soneca";
+import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
+import { createQueueSleep } from "@/lib/agent-engine/queue/soneca";
 import { createHealthzServer } from "./healthz";
-import { desligarNoPrazo } from "./desligamento-no-prazo";
+import { shutdownWithinDeadline } from "./desligamento-no-prazo";
 import {
-  adiarAteORecarregar,
-  avisarFaltaDeSaldo,
-  deveEsperarSaldo,
-  encerrarAvisoDeFaltaDeSaldo,
-  esperouPorSaldo,
-  jaNaoHaOQueResponder,
+  deferUntilTopUp,
+  notifyOutOfCredit,
+  shouldWaitForCredit,
+  closeOutOfCreditNotice,
+  waitedForCredit,
+  hasNothingLeftToReplyTo,
 } from "@/lib/agent-engine/queue/espera-de-saldo";
 import {
   claimJobs,
   completeJob,
-  faltaParaOProximoJob,
+  timeUntilNextJob,
   reapExpiredJobs,
   type JobKind,
   type JobRow,
@@ -168,7 +168,7 @@ export async function startWorker(
 
 
 
-  await carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env));
+  await loadBehaviorByPool(pool, engineBehaviorFallback(env));
 
   const server = createHealthzServer(pool, log, env.METRICS_WINDOW_MS);
   await new Promise<void>((resolve, reject) => {
@@ -183,7 +183,7 @@ export async function startWorker(
 
   const reaperTimer = setInterval(() => {
 
-    carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env)).catch((err: unknown) =>
+    loadBehaviorByPool(pool, engineBehaviorFallback(env)).catch((err: unknown) =>
       log.error("comportamento da instalação: releitura falhou", { error: errMsg(err) }),
     );
     reapExpiredJobs(pool, { visibilityTimeoutMs: env.QUEUE_VISIBILITY_TIMEOUT_MS })
@@ -193,9 +193,9 @@ export async function startWorker(
       .catch((err: unknown) => log.error("reaper falhou", { error: errMsg(err) }));
 
 
-    void sincronizarAvisoDoDrain(
+    void syncDrainNotice(
       pool,
-      prontidaoDoDrainDaIa().parado ? "parado" : "saudavel",
+      aiDrainReadiness().parado ? "parado" : "saudavel",
       log,
     );
   }, env.QUEUE_REAPER_INTERVAL_MS);
@@ -213,7 +213,7 @@ export async function startWorker(
   const loopsAbort = new AbortController();
 
 
-  const sonecaOfQueue = criarSonecaDaFila({ signal: loopsAbort.signal });
+  const sonecaOfQueue = createQueueSleep({ signal: loopsAbort.signal });
 
 
 
@@ -341,7 +341,7 @@ export async function startWorker(
       }
 
 
-      if (esperouPorSaldo(job) && (await jaNaoHaOQueResponder(pool, job))) {
+      if (waitedForCredit(job) && (await hasNothingLeftToReplyTo(pool, job))) {
         await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
         log.info("job encerrado: a conversa foi respondida enquanto a IA esperava saldo", {
           job_id: job.id,
@@ -352,9 +352,9 @@ export async function startWorker(
       await withServiceJob(pool, job, () => handler(job, pool, { workerId }));
       await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
       log.info("job concluído", { job_id: job.id, kind: job.kind });
-      if (esperouPorSaldo(job)) {
+      if (waitedForCredit(job)) {
         try {
-          await encerrarAvisoDeFaltaDeSaldo(pool, job.organization_id);
+          await closeOutOfCreditNotice(pool, job.organization_id);
         } catch (noticeErr) {
           log.error("aviso de falta de saldo não foi encerrado", { job_id: job.id, error: errMsg(noticeErr) });
         }
@@ -380,7 +380,7 @@ export async function startWorker(
         });
         return;
       }
-      if (err instanceof AgendaDeferredError && err.protection.motivo !== "leitura_indisponivel") {
+      if (err instanceof CalendarDeferredError && err.protection.motivo !== "leitura_indisponivel") {
         await pool.query(
           "update job_queue set status='pending',run_after=$4,locked_by=null,locked_at=null,attempts=greatest(attempts-1,0),last_error=$5 where id=$1 and organization_id=$2 and locked_by=$3 and status='running' and locked_at=$6",
           [
@@ -396,19 +396,19 @@ export async function startWorker(
       }
 
 
-      if (deveEsperarSaldo(job, err)) {
+      if (shouldWaitForCredit(job, err)) {
         log.warn("provedor de IA sem saldo — resposta esperando a recarga", {
           job_id: job.id,
           kind: job.kind,
           error: errMsg(err),
         });
         try {
-          await avisarFaltaDeSaldo(pool, job.organization_id, err);
+          await notifyOutOfCredit(pool, job.organization_id, err);
         } catch (noticeErr) {
           log.error("aviso de falta de saldo não entrou na Central", { job_id: job.id, error: errMsg(noticeErr) });
         }
         try {
-          await adiarAteORecarregar(pool, job, workerId, err, claimOfJob(job)?.acquired_at);
+          await deferUntilTopUp(pool, job, workerId, err, claimOfJob(job)?.acquired_at);
         } catch (postponeErr) {
           log.error("espera de saldo indisponível — lease expira via reaper", {
             job_id: job.id,
@@ -434,7 +434,7 @@ export async function startWorker(
         Sentry.captureException(err);
       }
       try {
-        await disporJobAposFalha(pool, job, workerId, err, terminal, log);
+        await handleJobAfterFailure(pool, job, workerId, err, terminal, log);
       } catch (failErr) {
         log.error("disposição do job indisponível — lease expira via reaper", {
           job_id: job.id,
@@ -447,8 +447,8 @@ export async function startWorker(
     }
   };
 
-  const workerLoop = rodarLoopDaFila<JobRow>({
-    relogio: () => faltaParaOProximoJob(pool),
+  const workerLoop = runQueueLoop<JobRow>({
+    relogio: () => timeUntilNextJob(pool),
     claimar: () => claimJobs(pool, { workerId, maxConcurrency: env.QUEUE_MAX_CONCURRENCY }),
     aoClaimar: (jobs) => {
       for (const job of jobs) {
@@ -478,7 +478,7 @@ export async function startWorker(
     if (shuttingDown) return;
     shuttingDown = true;
 
-    const end = await desligarNoPrazo({
+    const end = await shutdownWithinDeadline({
       prazoMs: env.SHUTDOWN_GRACE_MS,
       sinal: signal,
       emVoo: () => inFlight.size,
@@ -558,7 +558,7 @@ export async function main(): Promise<void> {
   const handlers = new Map<JobKind, JobHandler>();
   const turnDeps: FollowupTurnDeps = {
     crmCfg: crmEdgeConfigFromEnv({
-      SUPABASE_URL: urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
+      SUPABASE_URL: serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
       SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
     }),
     llmCfg: llmEdgeConfigFromEnv(env),

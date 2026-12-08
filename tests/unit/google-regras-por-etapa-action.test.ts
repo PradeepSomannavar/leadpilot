@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { salvarRegrasDeConversaoGoogle } from "@/app/actions/settings/salvarRegrasDeConversaoGoogle";
+import { saveGoogleConversionRules } from "@/app/actions/settings/salvarRegrasDeConversaoGoogle";
 
 const mock = vi.hoisted(() => ({
   user: vi.fn(),
@@ -12,7 +12,7 @@ const mock = vi.hoisted(() => ({
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mock.user,
   resolveActiveOrg: mock.org,
-  mfaEmDivida: mock.mfa,
+  isMfaOutstanding: mock.mfa,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: mock.support }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
@@ -98,7 +98,7 @@ beforeEach(() => {
 
 describe("save conversion rules per step", () => {
   it("new rule gains event Stage:<uuid>, in the authenticated organization, and is audited", async () => {
-    expect(await salvarRegrasDeConversaoGoogle([rule(A), rule(B, { enabled: false })])).toEqual({
+    expect(await saveGoogleConversionRules([rule(A), rule(B, { enabled: false })])).toEqual({
       ok: true,
     });
     expect(filtersOfReading).toContainEqual(["organization_id", "org-autenticada"]);
@@ -120,7 +120,7 @@ describe("save conversion rules per step", () => {
       { stage_id: A, event_name: "QualifiedLead", label: "Antiga", google_action_id: "9" },
       { stage_id: LEGADA, event_name: `Etapa:${LEGADA}`, label: "X", google_action_id: "8" },
     ];
-    expect(await salvarRegrasDeConversaoGoogle([rule(A)])).toEqual({ ok: true });
+    expect(await saveGoogleConversionRules([rule(A)])).toEqual({ ok: true });
     expect(upserts[0]!.linhas[0]).toMatchObject({ stage_id: A, event_name: "QualifiedLead" });
     expect(updates).toHaveLength(1);
     expect(updates[0]!.valores).toMatchObject({ enabled: false });
@@ -131,7 +131,7 @@ describe("save conversion rules per step", () => {
     existing = [
       { stage_id: A, event_name: `Etapa:${A}`, label: "Antiga", google_action_id: "9" },
     ];
-    await salvarRegrasDeConversaoGoogle([
+    await saveGoogleConversionRules([
       rule(A, { enabled: false, google_action_id: "", label: "" }),
     ]);
     expect(upserts[0]!.linhas[0]).toMatchObject({
@@ -142,40 +142,40 @@ describe("save conversion rules per step", () => {
   });
   it("stage from another organization or closed is refused without writing", async () => {
     stagesValid = [A];
-    expect(await salvarRegrasDeConversaoGoogle([rule(A), rule(B)])).toMatchObject({
+    expect(await saveGoogleConversionRules([rule(A), rule(B)])).toMatchObject({
       error: "etapa_invalida",
     });
     expect(upserts).toHaveLength(0);
   });
   it("rule linked with no action, repeated step and unknown category are rejected", async () => {
-    expect(await salvarRegrasDeConversaoGoogle([rule(A, { google_action_id: "" })])).toMatchObject(
+    expect(await saveGoogleConversionRules([rule(A, { google_action_id: "" })])).toMatchObject(
       {
         error: "validation_failed",
       },
     );
-    expect(await salvarRegrasDeConversaoGoogle([rule(A), rule(A)])).toMatchObject({
+    expect(await saveGoogleConversionRules([rule(A), rule(A)])).toMatchObject({
       error: "validation_failed",
     });
     expect(
-      await salvarRegrasDeConversaoGoogle([rule(A, { category: "VENDA" as never })]),
+      await saveGoogleConversionRules([rule(A, { category: "VENDA" as never })]),
     ).toMatchObject({ error: "validation_failed" });
     expect(mock.admin).not.toHaveBeenCalled();
   });
   it.each(["agent", "viewer", "manager"])("paper %s does not change rules", async (role) => {
     mock.org.mockResolvedValue({ orgId: "org-autenticada", role });
-    expect(await salvarRegrasDeConversaoGoogle([rule(A)])).toMatchObject({
+    expect(await saveGoogleConversionRules([rule(A)])).toMatchObject({
       error: "forbidden_role",
     });
     expect(mock.admin).not.toHaveBeenCalled();
   });
   it("Read-only support and pending MFA blocks", async () => {
     mock.support.mockReturnValue(true);
-    expect(await salvarRegrasDeConversaoGoogle([rule(A)])).toMatchObject({
+    expect(await saveGoogleConversionRules([rule(A)])).toMatchObject({
       error: "forbidden_role",
     });
     mock.support.mockReturnValue(false);
     mock.mfa.mockResolvedValue(true);
-    expect(await salvarRegrasDeConversaoGoogle([rule(A)])).toMatchObject({
+    expect(await saveGoogleConversionRules([rule(A)])).toMatchObject({
       error: "mfa_required",
     });
     expect(upserts).toHaveLength(0);
@@ -185,7 +185,7 @@ describe("save conversion rules per step", () => {
 it("platform administrator in support does not exceed the tenant role", async () => {
   mock.user.mockResolvedValue({ id: "u", is_platform_admin: true, support: {} });
   mock.org.mockResolvedValue({ orgId: "org-autenticada", role: "viewer" });
-  expect(await salvarRegrasDeConversaoGoogle([rule(A)])).toEqual({
+  expect(await saveGoogleConversionRules([rule(A)])).toEqual({
     ok: false,
     error: "forbidden_role",
   });

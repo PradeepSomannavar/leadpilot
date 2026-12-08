@@ -4,11 +4,11 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,7 @@ function waitInWords(hours: number, t: (text: string) => string): string {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -190,7 +190,7 @@ async function organizationLocale(
       .select("locale")
       .eq("id", organizationId)
       .maybeSingle();
-    locale = normalizarIdioma((data as { locale?: string | null } | null)?.locale ?? null);
+    locale = normalizeLanguage((data as { locale?: string | null } | null)?.locale ?? null);
   } catch {
     locale = "en";
   }
@@ -232,7 +232,7 @@ async function chargeForgottenHandoffs(
     const attempt = (p.cobrancas as number) + 1;
     const hours = (now - Date.parse(p.criado_em as string)) / 3_600_000;
     const locale = await organizationLocale(admin, organizationId, locales);
-    const t = (text: string) => traduzir(text, locale);
+    const t = (text: string) => translate(text, locale);
 
     const title = `${t("Someone requested support and no one took over")} — ${waitInWords(hours, t)}`;
     const body =

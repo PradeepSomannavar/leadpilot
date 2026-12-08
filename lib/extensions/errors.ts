@@ -36,7 +36,7 @@ export function isExtensionError(error: unknown): error is ExtensionError {
 const CODE_OF_CAUSE = /^[A-Za-z0-9_]{1,40}$/;
 
 
-export function causaSegura(error: unknown): { cause_code: string | null; cause_status: number | null } {
+export function safeCause(error: unknown): { cause_code: string | null; cause_status: number | null } {
   const cause = error instanceof Error ? error.cause : undefined;
   if (typeof cause !== "object" || cause === null) return { cause_code: null, cause_status: null };
   const { code, status } = cause as { code?: unknown; status?: unknown };

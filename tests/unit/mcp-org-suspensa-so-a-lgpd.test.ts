@@ -6,7 +6,7 @@ const auditSpy = vi.fn();
 const ceilingSpy = vi.fn(async () => undefined);
 const tables: string[] = [];
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
-vi.mock("@/lib/mcp/rate-limit", () => ({ verificarTetoMcp: (...a: unknown[]) => ceilingSpy(...(a as [])) }));
+vi.mock("@/lib/mcp/rate-limit", () => ({ checkMcpCap: (...a: unknown[]) => ceilingSpy(...(a as [])) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {

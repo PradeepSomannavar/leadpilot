@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  contatosQueSoResponderamAAutomacao,
-  JANELA_DA_RESPOSTA_A_AUTOMACAO_MS,
-  type CandidatoDoSilencio,
+  contactsWhoOnlyRepliedToAutomation,
+  AUTOMATION_REPLY_WINDOW_MS,
+  type SilenceCandidate,
 } from "./resposta-a-automacao";
 
 function fakeAdmin(replies: Array<Array<Record<string, unknown>>>) {
@@ -33,7 +33,7 @@ function fakeAdmin(replies: Array<Array<Record<string, unknown>>>) {
 
 const ORG = "org-1";
 
-function candidate(contactId: string, conversationId: string, inboundAt: string): CandidatoDoSilencio {
+function candidate(contactId: string, conversationId: string, inboundAt: string): SilenceCandidate {
   return { contactId, conversationId, inboundAt };
 }
 
@@ -47,7 +47,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
       ],
     ]);
 
-    const outside = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outside = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-1", "2026-10-28T12:11:00.000Z"),
     ]);
 
@@ -70,7 +70,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
       [{ conversation_id: "conv-1", sent_via: "ai", sent_at: "2026-10-28T12:07:00.000Z" }],
     ]);
 
-    const outsideLocal = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-1", "2026-10-28T12:11:00.000Z"),
     ]);
 
@@ -87,7 +87,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
       ],
     ]);
 
-    const outsideLocal2 = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal2 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-1", "2026-10-28T12:11:00.000Z"),
     ]);
 
@@ -99,13 +99,13 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
       [{ conversation_id: "conv-1", sent_via: "automation", sent_at: "2026-10-20T12:07:00.000Z" }],
     ]);
 
-    const outsideLocal3 = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal3 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-1", "2026-10-28T12:11:00.000Z"),
     ]);
 
     expect(outsideLocal3).toEqual(new Set());
     expect(Date.parse("2026-10-28T12:11:00.000Z") - Date.parse("2026-10-20T12:07:00.000Z")).toBeGreaterThan(
-      JANELA_DA_RESPOSTA_A_AUTOMACAO_MS,
+      AUTOMATION_REPLY_WINDOW_MS,
     );
   });
 
@@ -114,7 +114,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
       [{ conversation_id: "conv-campanha", sent_via: "automation", sent_at: "2026-10-28T11:00:00.000Z" }],
     ]);
 
-    const outsideLocal4 = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal4 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-campanha", "conv-campanha", "2026-10-28T11:04:00.000Z"),
     ]);
 
@@ -124,7 +124,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
   it("no preceding outbound means genuine eligible silence", async () => {
     const { admin } = fakeAdmin([[]]);
 
-    const outsideLocal5 = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal5 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-1", "2026-10-28T12:11:00.000Z"),
     ]);
 
@@ -138,7 +138,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
       [{ conversation_id: "conv-b", sent_via: "automation", sent_at: "2026-10-28T12:07:00.000Z" }],
     ]);
 
-    const outsideLocal6 = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal6 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-a", "2026-10-28T08:00:00.000Z"),
       candidate("contato-1", "conv-b", "2026-10-28T12:11:00.000Z"),
     ]);
@@ -149,7 +149,7 @@ describe("contatosQueSoResponderamAAutomacao — question and decision", () => {
   it("empty lists avoid database queries", async () => {
     const { admin, consultas: queriesLocal2 } = fakeAdmin([[{ conversation_id: "conv-1" }]]);
 
-    const outsideLocal7 = await contatosQueSoResponderamAAutomacao(admin, ORG, []);
+    const outsideLocal7 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, []);
 
     expect(outsideLocal7).toEqual(new Set());
     expect(queriesLocal2).toHaveLength(0);
@@ -167,7 +167,7 @@ describe("contatosQueSoResponderamAAutomacao — excludes only wholly contentles
       [{ conversation_id: "conv-1", type: "reaction", body: null, sent_at: INBOUND_AT }],
     ]);
 
-    const outsideLocal8 = await contatosQueSoResponderamAAutomacao(admin, ORG, [candidate("contato-1", "conv-1", INBOUND_AT)]);
+    const outsideLocal8 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [candidate("contato-1", "conv-1", INBOUND_AT)]);
 
     expect(outsideLocal8).toEqual(new Set(["contato-1"]));
     const content = queriesLocal3[1]!;
@@ -185,7 +185,7 @@ describe("contatosQueSoResponderamAAutomacao — excludes only wholly contentles
       [{ conversation_id: "conv-1", type: "text", body: "❤️", sent_at: INBOUND_AT }],
     ]);
 
-    const outsideLocal9 = await contatosQueSoResponderamAAutomacao(admin, ORG, [candidate("contato-1", "conv-1", INBOUND_AT)]);
+    const outsideLocal9 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [candidate("contato-1", "conv-1", INBOUND_AT)]);
 
     expect(outsideLocal9).toEqual(new Set(["contato-1"]));
   });
@@ -198,7 +198,7 @@ describe("contatosQueSoResponderamAAutomacao — excludes only wholly contentles
       ],
     ]);
 
-    const outsideLocal10 = await contatosQueSoResponderamAAutomacao(admin, ORG, [candidate("contato-1", "conv-1", INBOUND_AT)]);
+    const outsideLocal10 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [candidate("contato-1", "conv-1", INBOUND_AT)]);
 
     expect(outsideLocal10).toEqual(new Set());
   });
@@ -214,7 +214,7 @@ describe("contatosQueSoResponderamAAutomacao — excludes only wholly contentles
       ],
     ]);
 
-    const outsideLocal11 = await contatosQueSoResponderamAAutomacao(admin, ORG, [
+    const outsideLocal11 = await contactsWhoOnlyRepliedToAutomation(admin, ORG, [
       candidate("contato-1", "conv-1", "2026-10-28T12:14:00.000Z"),
     ]);
 

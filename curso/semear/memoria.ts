@@ -1,5 +1,5 @@
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const DAYS = 24 * 60;
 const id = (block: string, n: number) => `${block}-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -29,23 +29,23 @@ const proposalTitle = (text: string) => (text.length > 80 ? `${text.slice(0, 77)
 
 const inTwoLanguages = (texts: string[]) => [...new Set([...texts, ...texts.map((t) => demo(t))])];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
 
-  semErro(await db.from("org_memory_pointers").delete().eq("organization_id", org), "limpar ponteiro da memória");
+  assertNoError(await db.from("org_memory_pointers").delete().eq("organization_id", org), "limpar ponteiro da memória");
   const VERSIONS = [
     { n: 1, version_number: 1, content: DOCUMENT_V1, criadaHa: 34 * DAYS + 185 },
     { n: 2, version_number: 2, content: DOCUMENT_V2, criadaHa: 6 * DAYS + 70 },
   ];
-  semErro(
+  assertNoError(
     await db.from("org_memory_versions").delete().eq("organization_id", org).in("id", VERSIONS.map((v) => versionId(v.n))),
     "limpar versões da memória",
   );
-  semErro(
+  assertNoError(
     await db.from("org_memory_versions").delete().eq("organization_id", org).in("content", inTwoLanguages([DOCUMENT_OF_LESSON])),
     "limpar versão publicada na lição",
   );
-  semErro(
+  assertNoError(
     await db.from("org_memory_versions").insert(
       VERSIONS.map((v) => ({
         id: versionId(v.n),
@@ -53,15 +53,15 @@ export async function semear(c: Contexto) {
         version_number: v.version_number,
         content: demo(v.content),
         created_by: person.helena,
-        created_at: ha(v.criadaHa),
+        created_at: timeAgo(v.criadaHa),
       })),
     ),
     "versões da memória",
   );
-  semErro(
+  assertNoError(
     await db
       .from("org_memory_pointers")
-      .insert({ organization_id: org, version_id: versionId(2), updated_at: ha(6 * DAYS + 70) }),
+      .insert({ organization_id: org, version_id: versionId(2), updated_at: timeAgo(6 * DAYS + 70) }),
     "ponteiro da memória",
   );
 
@@ -110,22 +110,22 @@ export async function semear(c: Contexto) {
       criadoHa: 40 * DAYS + 200,
     },
   ];
-  semErro(
+  assertNoError(
     await db.from("org_memory_entries").delete().eq("organization_id", org).in("id", LEARNINGS.map((a) => learningId(a.n))),
     "limpar aprendizados",
   );
-  semErro(
+  assertNoError(
     await db.from("org_memory_entries").delete().eq("organization_id", org).in("title", inTwoLanguages(CREATED_IN_LESSONS)),
     "limpar aprendizados das lições",
   );
-  semErro(
+  assertNoError(
     await db.from("org_memory_entries").insert(
       LEARNINGS.map(({ n, criadoHa: createdAgo, ...a }) => ({
         ...a,
         id: learningId(n),
         organization_id: org,
-        created_at: ha(createdAgo),
-        updated_at: a.status === "archived" ? ha(12 * DAYS) : ha(createdAgo),
+        created_at: timeAgo(createdAgo),
+        updated_at: a.status === "archived" ? timeAgo(12 * DAYS) : timeAgo(createdAgo),
       })),
     ),
     "aprendizados",

@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { dispensarParDeContatos } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dispensar-par";
 import { contactsDismissDuplicateSchema, validateRequest } from "@/lib/schemas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 
@@ -38,9 +38,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Without a direct database (`SUPABASE_DB_URL` missing) or if the transaction fails, the
   // response keeps the `{error}` envelope with `requestId` — never Next's raw 500.
-  let result: Awaited<ReturnType<typeof dispensarParDeContatos>>;
+  let result: Awaited<ReturnType<typeof dismissContactPair>>;
   try {
-    result = await dispensarParDeContatos(getRequestPool(), {
+    result = await dismissContactPair(getRequestPool(), {
       organizationId: org.orgId,
       contactIds: input.contact_ids as [string, string],
       userId: user.id,

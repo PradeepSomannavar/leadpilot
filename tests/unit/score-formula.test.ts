@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { calculaScore, FORMULA_V, type SinaisDoLead } from "@/lib/leads/score-formula";
-import { FAIXA_LIMITES } from "@/lib/kanban/score-band";
+import { calculateScore, FORMULA_V, type LeadSignals } from "@/lib/leads/score-formula";
+import { BAND_LIMITS } from "@/lib/kanban/score-band";
 
-function signals(over: Partial<SinaisDoLead> = {}): SinaisDoLead {
+function signals(over: Partial<LeadSignals> = {}): LeadSignals {
   return {
     commitments: [],
     objections: [],
@@ -18,7 +18,7 @@ function signals(over: Partial<SinaisDoLead> = {}): SinaisDoLead {
 
 describe("score formula", () => {
   it("lead without content does NOT get a score — and what is missing is said", () => {
-    const r = calculaScore(signals({ risco: "em_dia" }));
+    const r = calculateScore(signals({ risco: "em_dia" }));
     expect(r.score).toBeNull();
     expect(r.semSinal).toBe("sem_conteudo");
   });
@@ -26,13 +26,13 @@ describe("score formula", () => {
   it("null and ZERO are different things", () => {
 
 
-    const r = calculaScore(signals());
+    const r = calculateScore(signals());
     expect(r.score).toBeNull();
     expect(r.score).not.toBe(0);
   });
 
   it("content without quotable support is also a refusal", () => {
-    const r = calculaScore(
+    const r = calculateScore(
       signals({ commitments: ["fecha semana que vem", "assina hoje"], checkpointId: null }),
     );
     expect(r.score).toBeNull();
@@ -40,7 +40,7 @@ describe("score formula", () => {
   });
 
   it("the reason cites the installments that changed the number", () => {
-    const r = calculaScore(
+    const r = calculateScore(
       signals({
         commitments: ["assinou proposta"],
         objections: ["achou caro"],
@@ -62,7 +62,7 @@ describe("score formula", () => {
   it("the ratio is ordered by what weighed MOST", () => {
 
 
-    const r = calculaScore(
+    const r = calculateScore(
       signals({ commitments: ["a", "b", "c"], objections: ["x"], risco: "em_dia" }),
     );
     expect(r.reason.indexOf("customer commitments")).toBeLessThan(
@@ -72,13 +72,13 @@ describe("score formula", () => {
 
   it("parcel that was not weighed is NOT mentioned", () => {
 
-    const r = calculaScore(signals({ commitments: ["fecha amanhã", "manda contrato"], risco: "em_voo" }));
+    const r = calculateScore(signals({ commitments: ["fecha amanhã", "manda contrato"], risco: "em_voo" }));
     expect(r.reason).not.toContain("objeç");
     expect(r.reason).not.toContain("qualificação");
   });
 
   it("the evidence points to the checkpoint WITHIN the factor, not in a separate list", () => {
-    const r = calculaScore(signals({ commitments: ["ok", "beleza"], checkpointId: "ck-42" }));
+    const r = calculateScore(signals({ commitments: ["ok", "beleza"], checkpointId: "ck-42" }));
     const withAncora = (r.evidence.factors ?? []).filter((f) => f.ancora);
     expect(withAncora.length).toBeGreaterThan(0);
     expect(withAncora[0]!.ancora).toEqual({ kind: "checkpoint", id: "ck-42" });
@@ -87,20 +87,20 @@ describe("score formula", () => {
 
   it("recency enters through the UNIQUE classifier, and changes the number", () => {
     const base = { commitments: ["fecha"], qualification: { need: "x", budget: "5k" } };
-    const inDay = calculaScore(signals({ ...base, risco: "em_dia" })).score!;
-    const critico = calculaScore(signals({ ...base, risco: "critico" })).score!;
+    const inDay = calculateScore(signals({ ...base, risco: "em_dia" })).score!;
+    const critico = calculateScore(signals({ ...base, risco: "critico" })).score!;
     expect(inDay - critico).toBe(30);
   });
 
   it("the score never escapes 0..100, even with extreme signal", () => {
-    const alto = calculaScore(
+    const alto = calculateScore(
       signals({
         commitments: ["a", "b", "c", "d", "e"],
         qualification: { a: "1", b: "2", c: "3", d: "4", e: "5" },
         risco: "em_dia",
       }),
     );
-    const bottom = calculaScore(
+    const bottom = calculateScore(
       signals({ objections: ["a", "b", "c", "d", "e"], risco: "critico" }),
     );
     expect(alto.score).toBeLessThanOrEqual(100);
@@ -112,7 +112,7 @@ describe("score formula", () => {
     for (const risk of ["em_dia", "em_voo", "em_risco", "critico"] as const) {
       for (let n = 0; n <= 5; n++) {
         for (const previousLocal of previous) {
-          const r = calculaScore(
+          const r = calculateScore(
             signals({
               commitments: Array.from({ length: n }, (_, i) => `c${i}`),
               objections: Array.from({ length: 5 - n }, (_, i) => `o${i}`),
@@ -121,7 +121,7 @@ describe("score formula", () => {
             }),
           );
           if (r.score === null || r.band === null) continue;
-          const lim = FAIXA_LIMITES[r.band];
+          const lim = BAND_LIMITS[r.band];
           expect(
             r.score >= lim.min && r.score <= lim.max,
             `score ${r.score} com faixa '${r.band}' seria recusado pelo banco`,
@@ -135,8 +135,8 @@ describe("score formula", () => {
 
 
     const entry = signals({ commitments: ["a"], objections: ["b"], qualification: { c: "d" } });
-    const one = calculaScore(entry);
-    const two = calculaScore(entry);
+    const one = calculateScore(entry);
+    const two = calculateScore(entry);
     expect(one).toEqual(two);
   });
 });
@@ -156,20 +156,20 @@ describe("the reason is DERIVED from the calculation, and this is verifiable", (
   it("when the clamp actuates, the phrase SAYS that it actuated", () => {
 
 
-    const r = calculaScore(signals({ objections: ["a", "b", "c"], risco: "critico" }));
+    const r = calculateScore(signals({ objections: ["a", "b", "c"], risco: "critico" }));
     expect(r.score).toBe(0);
     expect(r.reason).toContain("limitado a 0");
   });
 
   it("adding the numbers of the phrase reproduces the score, when there is no clamp", () => {
-    const cases: SinaisDoLead[] = [
+    const cases: LeadSignals[] = [
       signals({ commitments: ["a", "b"], risco: "em_dia" }),
       signals({ objections: ["x", "y"], risco: "em_risco" }),
       signals({ commitments: ["a", "b"], objections: ["x"], qualification: { n: "1" }, risco: "em_risco" }),
       signals({ objections: ["x"], qualification: { a: "1", b: "2" }, risco: "em_voo" }),
     ];
     for (const caseValue of cases) {
-      const r = calculaScore(caseValue);
+      const r = calculateScore(caseValue);
       expect(r.score).not.toBeNull();
       expect(
         BASE_OF_FORMULA + sumOfPhrase(r.reason),
@@ -181,7 +181,7 @@ describe("the reason is DERIVED from the calculation, and this is verifiable", (
   it("the sentence does not mention the portion that the account did not use", () => {
 
 
-    const r = calculaScore(signals({ commitments: ["fecha", "assina"], risco: "em_dia" }));
+    const r = calculateScore(signals({ commitments: ["fecha", "assina"], risco: "em_dia" }));
     expect(r.reason).not.toMatch(/qualificação|objeç/);
     expect(BASE_OF_FORMULA + sumOfPhrase(r.reason)).toBe(r.score);
   });
@@ -192,7 +192,7 @@ describe("the four deltas of the contract", () => {
 
 
     for (const status of ["won", "lost"] as const) {
-      const r = calculaScore(
+      const r = calculateScore(
         signals({ commitments: ["assinou", "pagou"], qualification: { need: "x" }, status }),
       );
       expect(r.score).toBeNull();
@@ -203,32 +203,32 @@ describe("the four deltas of the contract", () => {
   it("A noun sign does not become a percentage; TWO saw", () => {
 
 
-    const one = calculaScore(signals({ qualification: { need: "automatizar" } }));
+    const one = calculateScore(signals({ qualification: { need: "automatizar" } }));
     expect(one.score).toBeNull();
     expect(one.semSinal).toBe("sem_conteudo");
 
-    const two = calculaScore(
+    const two = calculateScore(
       signals({ commitments: ["ligar terça"], qualification: { need: "automatizar" } }),
     );
     expect(two.score).not.toBeNull();
   });
 
   it("only qualification refuses with reason, instead of producing a score that the bank rejects", () => {
-    const r = calculaScore(signals({ qualification: { need: "sim", budget: "10k", authority: "dono" } }));
+    const r = calculateScore(signals({ qualification: { need: "sim", budget: "10k", authority: "dono" } }));
     expect(r.score, "produziu score sem nenhum fator ancorado — o banco recusa esta linha").toBeNull();
     expect(r.semSinal).toBe("sem_lastro_citavel");
   });
 
   it("recency does NOT count towards the minimum — vitality is not content", () => {
 
-    const r = calculaScore(signals({ commitments: ["só isto"], risco: "em_dia" }));
+    const r = calculateScore(signals({ commitments: ["só isto"], risco: "em_dia" }));
     expect(r.score).toBeNull();
   });
 
   it("the factors are STRUCTURED, not just within the sentence", () => {
 
 
-    const r = calculaScore(
+    const r = calculateScore(
       signals({ commitments: ["a"], objections: ["b"], qualification: { c: "d" } }),
     );
     expect(r.evidence.factors).toBeDefined();
@@ -244,7 +244,7 @@ describe("the four deltas of the contract", () => {
   });
 
   it("the anchor exists where there is a point in time, and is missing where there is no", () => {
-    const r = calculaScore(signals({ commitments: ["a"], objections: ["b"] }));
+    const r = calculateScore(signals({ commitments: ["a"], objections: ["b"] }));
     const withAncora = r.evidence.factors!.filter((f) => f.ancora);
     const withoutAncora = r.evidence.factors!.filter((f) => !f.ancora);
     expect(withAncora.length).toBeGreaterThan(0);
@@ -256,7 +256,7 @@ describe("the four deltas of the contract", () => {
   it("the formula version travels along", () => {
 
 
-    const r = calculaScore(signals({ commitments: ["a", "b"] }));
+    const r = calculateScore(signals({ commitments: ["a", "b"] }));
     expect(r.evidence.formula_v).toBe(FORMULA_V);
   });
 });

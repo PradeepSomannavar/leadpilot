@@ -17,13 +17,13 @@ const resultSchema = z.object({
   mudou: z.boolean(),
 });
 
-export type ResultadoMeetAberto = z.infer<typeof resultSchema>;
+export type OpenMeetResult = z.infer<typeof resultSchema>;
 
 /**
  * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
  * would reach people using the product in Spanish in Portuguese.
  */
-export type ErroMeetAberto =
+export type OpenMeetError =
   | "sessao"
   | "somente_leitura"
   | "sem_empresa"
@@ -32,11 +32,11 @@ export type ErroMeetAberto =
   | "tente_de_novo"
   | "falha";
 
-export type RespostaMeetAberto =
-  | ({ ok: true } & ResultadoMeetAberto)
-  | { ok: false; erro: ErroMeetAberto };
+export type OpenMeetResponse =
+  | ({ ok: true } & OpenMeetResult)
+  | { ok: false; erro: OpenMeetError };
 
-export async function definirMeetAberto(isEnabled: boolean): Promise<RespostaMeetAberto> {
+export async function setOpenMeet(isEnabled: boolean): Promise<OpenMeetResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, erro: "falha" };

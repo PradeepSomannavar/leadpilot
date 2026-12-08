@@ -14,7 +14,7 @@ const PAIRS: Array<{
     tabela: "ad_platform_connections",
     coluna: "google_api",
     arquivo: "lib/plataformas-de-anuncio/types.ts",
-    simbolo: "ApiDeConversaoGoogle",
+    simbolo: "GoogleConversionApi",
   },
   {
     tabela: "extension_operations",
@@ -113,7 +113,7 @@ const PAIRS: Array<{
     tabela: "ai_budgets",
     coluna: "enforcement_mode",
     arquivo: "lib/agent-engine/edge/llm/orcamento.ts",
-    simbolo: "ModoDeOrcamento",
+    simbolo: "BudgetMode",
   },
   {
     tabela: "followup_flow_pointers",
@@ -125,7 +125,7 @@ const PAIRS: Array<{
     tabela: "webhook_lead_captures",
     coluna: "outcome",
     arquivo: "lib/schemas/lead-captures.ts",
-    simbolo: "DESFECHOS_DA_CAPTACAO",
+    simbolo: "LEAD_CAPTURE_OUTCOMES",
   },
   {
     tabela: "automation_rule_runs",
@@ -137,14 +137,14 @@ const PAIRS: Array<{
     tabela: "crm_tasks",
     coluna: "priority",
     arquivo: "lib/tarefas/tipos.ts",
-    simbolo: "PRIORIDADES_DA_TAREFA",
+    simbolo: "TASK_PRIORITIES",
   },
   {
     tabela: "crm_tasks",
     coluna: "status",
     // lib/tarefas/tipos.ts → SITUACOES_DA_TAREFA.
     arquivo: "lib/tarefas/tipos.ts",
-    simbolo: "SITUACOES_DA_TAREFA",
+    simbolo: "TASK_STATUSES",
   },
 
 
@@ -192,37 +192,37 @@ const PAIRS: Array<{
     tabela: "passagens_de_atendimento",
     coluna: "motor",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "MOTORES_DA_PASSAGEM",
+    simbolo: "HANDOFF_ENGINES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "origem",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "ORIGENS_DA_PASSAGEM",
+    simbolo: "HANDOFF_SOURCES",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "motivo_codigo",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "MOTIVOS_DA_PASSAGEM",
+    simbolo: "HANDOFF_REASONS",
   },
   {
     tabela: "passagens_de_atendimento",
     coluna: "aviso_motivo_codigo",
     arquivo: "lib/escalacao/passagem.ts",
-    simbolo: "MOTIVOS_DO_AVISO",
+    simbolo: "NOTICE_REASONS",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "status",
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
-    simbolo: "STATUS_DA_ENTREGA_DE_AVISO",
+    simbolo: "NOTICE_DELIVERY_STATUSES",
   },
   {
     tabela: "entregas_de_aviso_de_caso",
     coluna: "erro_codigo",
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
-    simbolo: "ERROS_DA_ENTREGA_DE_AVISO",
+    simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
@@ -260,7 +260,7 @@ const PAIRS: Array<{
 
 
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
-    simbolo: "ERROS_DA_ENTREGA_DE_AVISO",
+    simbolo: "NOTICE_DELIVERY_ERRORS",
   },
   {
     tabela: "team_invites",
@@ -272,7 +272,7 @@ const PAIRS: Array<{
     tabela: "organizations",
     coluna: "suspended_kind",
     arquivo: "lib/organizacao/operante.ts",
-    simbolo: "TIPOS_DE_SUSPENSAO",
+    simbolo: "SUSPENSION_TYPES",
   },
   {
     tabela: "cobranca_planos",
@@ -280,7 +280,7 @@ const PAIRS: Array<{
     // lib/cobranca/vocabulario.ts. The seven billing pairs are born in the SAME
 
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "INTERVALOS",
+    simbolo: "INTERVALS",
   },
   {
     tabela: "cobranca_planos",
@@ -288,80 +288,80 @@ const PAIRS: Array<{
 
 
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "MOEDAS",
+    simbolo: "CURRENCIES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "estado",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "ESTADOS_DA_ASSINATURA",
+    simbolo: "SUBSCRIPTION_STATES",
   },
   {
 
     tabela: "pagamento_recebimentos",
     coluna: "status",
     arquivo: "lib/pagamentos/vocabulario.ts",
-    simbolo: "SITUACOES_DO_RECEBIMENTO",
+    simbolo: "RECEIPT_STATUSES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "provedor",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "PROVEDORES_DE_COBRANCA",
+    simbolo: "BILLING_PROVIDERS",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "modo",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "MODOS",
+    simbolo: "MODES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_aviso",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "AVISOS_DA_REGUA",
+    simbolo: "DUNNING_NOTICES",
   },
   {
     tabela: "cobranca_assinaturas",
     coluna: "ultimo_erro",
     arquivo: "lib/cobranca/vocabulario.ts",
-    simbolo: "ERROS_DE_LEITURA",
+    simbolo: "READ_ERRORS",
   },
   {
     tabela: "before_send_traces",
     coluna: "tipo_envio",
     arquivo: "lib/agent-engine/guardrails/before-send.ts",
-    simbolo: "TipoDeEnvio",
+    simbolo: "SendType",
   },
   {
     tabela: "campaign_recipients",
     coluna: "status",
     arquivo: "lib/campanhas/tipos.ts",
-    simbolo: "STATUS_DO_DESTINATARIO",
+    simbolo: "RECIPIENT_STATUSES",
   },
   {
     tabela: "campaigns",
     coluna: "message_mode",
     arquivo: "lib/campanhas/tipos.ts",
-    simbolo: "MODOS_DA_MENSAGEM",
+    simbolo: "MESSAGE_MODES",
   },
   {
     tabela: "campaigns",
     coluna: "velocidade",
     arquivo: "lib/campanhas/tipos.ts",
-    simbolo: "VELOCIDADES_DA_CAMPANHA",
+    simbolo: "CAMPAIGN_SPEEDS",
   },
   {
     tabela: "external_db_connections",
     coluna: "source_mode",
     arquivo: "lib/external-db/types.ts",
-    simbolo: "ModoDeFontes",
+    simbolo: "SourceMode",
   },
   {
     tabela: "external_db_connections",
     coluna: "db_type",
     arquivo: "lib/external-db/types.ts",
-    simbolo: "TipoBanco",
+    simbolo: "DatabaseType",
   },
 ];
 

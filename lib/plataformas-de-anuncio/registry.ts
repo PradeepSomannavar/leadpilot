@@ -1,24 +1,24 @@
 
-import { transporteMeta } from "./meta/conversions";
-import { transporteGoogle } from "./google/conversions";
-import type { PlataformaDeAnuncio, TransporteDeConversao } from "./types";
+import { metaTransport } from "./meta/conversions";
+import { googleTransport } from "./google/conversions";
+import type { AdPlatform, ConversionTransport } from "./types";
 
-const TRANSPORTS: Record<PlataformaDeAnuncio, TransporteDeConversao | null> = {
-  meta_ads: transporteMeta,
-  google_ads: transporteGoogle,
+const TRANSPORTS: Record<AdPlatform, ConversionTransport | null> = {
+  meta_ads: metaTransport,
+  google_ads: googleTransport,
 };
 
 
-export function transporteDe(
-  platform: PlataformaDeAnuncio,
-): TransporteDeConversao | null {
+export function transportFor(
+  platform: AdPlatform,
+): ConversionTransport | null {
   return TRANSPORTS[platform] ?? null;
 }
 
 
-export function ehPlataformaConhecida(value: unknown): value is PlataformaDeAnuncio {
+export function isKnownPlatform(value: unknown): value is AdPlatform {
   return typeof value === "string" && value in TRANSPORTS;
 }
 
 
-export const PLATAFORMAS = Object.keys(TRANSPORTS) as PlataformaDeAnuncio[];
+export const PLATFORMS = Object.keys(TRANSPORTS) as AdPlatform[];

@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
-import { useDecidirReativacao } from "@/hooks/kanban/useReativacao";
+import { useDecideReactivation } from "@/hooks/kanban/useReativacao";
 
 interface ReactivationSlotProps {
   leadId: string;
@@ -32,7 +32,7 @@ export function ReactivationSlot({
   expiresAt,
 }: ReactivationSlotProps) {
   const t = useT();
-  const decideLocal = useDecidirReativacao(pipelineId);
+  const decideLocal = useDecideReactivation(pipelineId);
 
   const decide = (e: MouseEvent<HTMLButtonElement>, decision: "accept" | "dismiss") => {
     e.stopPropagation();

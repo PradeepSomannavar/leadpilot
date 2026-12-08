@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { chaveDoFunil } from "@/hooks/pipelines/useAgentMapping";
+import { pipelineKey } from "@/hooks/pipelines/useAgentMapping";
 
-import { useEtapasDeGatilho } from "./useEtapasDeGatilho";
+import { useTriggerStages } from "./useEtapasDeGatilho";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn() },
@@ -28,7 +28,7 @@ describe("trigger stages hook", () => {
     });
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result } = renderHook(() => useEtapasDeGatilho(), { wrapper: wrapperFor(qc) });
+    const { result } = renderHook(() => useTriggerStages(), { wrapper: wrapperFor(qc) });
 
     await waitFor(() => expect(result.current.carregando).toBe(false));
     expect(result.current.etapas).toEqual([]);
@@ -41,7 +41,7 @@ describe("trigger stages hook", () => {
     });
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result } = renderHook(() => useEtapasDeGatilho(), { wrapper: wrapperFor(qc) });
+    const { result } = renderHook(() => useTriggerStages(), { wrapper: wrapperFor(qc) });
 
     await waitFor(() => expect(result.current.falhou).toBe(true));
     expect(result.current.carregando).toBe(false);
@@ -57,7 +57,7 @@ describe("trigger stages hook", () => {
     });
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result } = renderHook(() => useEtapasDeGatilho(), { wrapper: wrapperFor(qc) });
+    const { result } = renderHook(() => useTriggerStages(), { wrapper: wrapperFor(qc) });
 
     await waitFor(() => expect(result.current.falhou).toBe(true));
     expect(result.current.carregando).toBe(false);
@@ -73,12 +73,12 @@ describe("trigger stages hook", () => {
     });
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    qc.setQueryData(chaveDoFunil(pipelineId), {
+    qc.setQueryData(pipelineKey(pipelineId), {
       etapas: [{ id: "e1", name: "New contact", is_won: false, is_lost: false }],
       mapeamento: { new: "e1", contacted: null, qualifying: null, qualified: null, negotiating: null, won: null, lost: null },
     });
 
-    const { result } = renderHook(() => useEtapasDeGatilho(), { wrapper: wrapperFor(qc) });
+    const { result } = renderHook(() => useTriggerStages(), { wrapper: wrapperFor(qc) });
 
     await waitFor(() => expect(result.current.carregando).toBe(false));
     expect(result.current.etapas).toEqual([

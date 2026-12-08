@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "0766aa00-0000-4000-8000-000000000001";
 const ORG_SHORT = "0766aa00-0000-4000-8000-000000000002";
@@ -194,7 +194,7 @@ describe("0766 — stuck case reminder, measured in real Postgres", () => {
       try {
         sql(`update public.organizations set ${assignment} where id = '${ORG}';`);
       } catch (e) {
-        reason = motivoDoErro(e);
+        reason = errorReason(e);
       }
       expect(reason, assignment).toMatch(/organizations_lembrete_caso_(intervalo|teto)_check/);
     }

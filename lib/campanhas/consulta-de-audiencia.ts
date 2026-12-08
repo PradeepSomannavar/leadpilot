@@ -1,11 +1,11 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { CAMPANHAS_VIVAS, limiteDeSilencio, usaNegocio, type FiltroDeAudiencia } from "./audiencia";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { recusouMarketing, type CandidatoDaAudiencia } from "./elegibilidade";
-import { camposUsadosNoTexto, type CamposPersonalizados } from "./renderizador";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { LIVE_CAMPAIGNS, silenceLimit, usesDeal, type AudienceFilter } from "./audiencia";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { optedOutOfMarketing, type AudienceCandidate } from "./elegibilidade";
+import { fieldsUsedInText, type CustomFields } from "./renderizador";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 
 
 const POSTGREST_PAGE = 1000;
@@ -53,21 +53,21 @@ const CONTACT_COLUMNS =
   "id, name, display_name, phone_number, email, is_blocked, is_personal, is_anonymized, consent";
 
 
-export async function buscarCandidatos(
+export async function findCandidates(
   admin: SupabaseClient,
   entry: {
     organizationId: string;
-    filtro: FiltroDeAudiencia;
+    filtro: AudienceFilter;
     agora: Date;
     corpo?: string;
 
     lerCamposDoNegocio?: boolean;
   },
-): Promise<{ candidatos: CandidatoDaAudiencia[]; truncado: boolean }> {
+): Promise<{ candidatos: AudienceCandidate[]; truncado: boolean }> {
   const { organizationId, filtro: filter, agora: now } = entry;
 
 
-  const ofText = camposUsadosNoTexto(entry.corpo ?? "");
+  const ofText = fieldsUsedInText(entry.corpo ?? "");
   const fieldsOfText = { ...ofText, lead: ofText.lead || entry.lerCamposDoNegocio === true };
   const columnsOfContact = fieldsOfText.contato ? ", custom_fields" : "";
 
@@ -75,7 +75,7 @@ export async function buscarCandidatos(
 
   let idsByDeal: string[] | null = null;
   let truncated = false;
-  if (usaNegocio(filter)) {
+  if (usesDeal(filter)) {
 
 
     const queryOfDeals = () => {
@@ -150,7 +150,7 @@ export async function buscarCandidatos(
     }
     if (filter.origens.length > 0) query = query.in("source", filter.origens);
     if (filter.sem_interacao_ha_dias !== null) {
-      const limit = limiteDeSilencio(filter.sem_interacao_ha_dias, now).toISOString();
+      const limit = silenceLimit(filter.sem_interacao_ha_dias, now).toISOString();
 
 
       query = query.or(`last_activity_at.is.null,last_activity_at.lt.${limit}`);
@@ -158,7 +158,7 @@ export async function buscarCandidatos(
     if (filter.com_interacao_ha_dias !== null) {
       query = query.gte(
         "last_activity_at",
-        limiteDeSilencio(filter.com_interacao_ha_dias, now).toISOString(),
+        silenceLimit(filter.com_interacao_ha_dias, now).toISOString(),
       );
     }
     if (filter.cadastrado_de) query = query.gte("created_at", filter.cadastrado_de);
@@ -172,7 +172,7 @@ export async function buscarCandidatos(
   if (idsByDeal) {
 
 
-    const { data, error } = await buscaEmLotes<ContactRow>(idsByDeal, async (batch) => {
+    const { data, error } = await fetchInBatches<ContactRow>(idsByDeal, async (batch) => {
       const { data: page, error: errorLocal } = await queryOfContacts().in("id", batch);
       return { data: (page ?? null) as unknown as ContactRow[] | null, error: errorLocal };
     });
@@ -213,7 +213,7 @@ export async function buscarCandidatos(
   const missing = [...new Set(filter.incluir_contatos)].filter((id) => !alreadyHas.has(id));
   if (missing.length > 0) {
 
-    const { data: extras, error: errorExtras } = await buscaEmLotes<ContactRow>(
+    const { data: extras, error: errorExtras } = await fetchInBatches<ContactRow>(
       missing,
       async (batch) => {
         const { data: page, error: errorLocal } = await admin
@@ -238,7 +238,7 @@ export async function buscarCandidatos(
   return {
     candidatos: rows.map((l) => ({
       contactId: l.id,
-      nome: nomeDoContato(l),
+      nome: contactName(l),
       telefone: l.phone_number,
 
 
@@ -246,7 +246,7 @@ export async function buscarCandidatos(
       bloqueado: l.is_blocked,
       pessoal: l.is_personal === true,
       anonimizado: l.is_anonymized,
-      recusouMarketing: recusouMarketing(l.consent),
+      recusouMarketing: optedOutOfMarketing(l.consent),
       ...(fieldsOfText.contato ? { contato: mapOfJson(l.custom_fields) } : {}),
       ...(leads ? { lead: leads.get(l.id) ?? null } : {}),
     })),
@@ -255,14 +255,14 @@ export async function buscarCandidatos(
 }
 
 
-export async function camposDoDestinatario(
+export async function recipientFields(
   admin: SupabaseClient,
   entry: { organizationId: string; contactId: string; corpo: string; lerCamposDoNegocio?: boolean },
-): Promise<{ lead?: CamposPersonalizados | null; contato?: CamposPersonalizados | null }> {
-  const ofText = camposUsadosNoTexto(entry.corpo);
+): Promise<{ lead?: CustomFields | null; contato?: CustomFields | null }> {
+  const ofText = fieldsUsedInText(entry.corpo);
   const fields = { ...ofText, lead: ofText.lead || entry.lerCamposDoNegocio === true };
   if (!fields.lead && !fields.contato) return {};
-  const output: { lead?: CamposPersonalizados | null; contato?: CamposPersonalizados | null } = {};
+  const output: { lead?: CustomFields | null; contato?: CustomFields | null } = {};
   if (fields.contato) {
     const { data, error } = await admin
       .from("contacts")
@@ -285,10 +285,10 @@ async function mostRecentLeads(
   admin: SupabaseClient,
   organizationId: string,
   contactIds: readonly string[],
-): Promise<Map<string, CamposPersonalizados | null>> {
-  const map = new Map<string, CamposPersonalizados | null>();
+): Promise<Map<string, CustomFields | null>> {
+  const map = new Map<string, CustomFields | null>();
   if (contactIds.length === 0) return map;
-  const { data, error } = await buscaEmLotes(contactIds, async (batch) => {
+  const { data, error } = await fetchInBatches(contactIds, async (batch) => {
     const rows: Array<{
       contact_id: string;
       custom_fields: unknown;
@@ -330,14 +330,14 @@ async function mostRecentLeads(
 }
 
 
-function mapOfJson(value: unknown): CamposPersonalizados | null {
+function mapOfJson(value: unknown): CustomFields | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  return value as CamposPersonalizados;
+  return value as CustomFields;
 }
 
 
 
-export async function contatosJaEmCampanha(
+export async function contactsAlreadyInCampaign(
   admin: SupabaseClient,
   organizationId: string,
   except?: string,
@@ -346,7 +346,7 @@ export async function contatosJaEmCampanha(
     .from("campaigns")
     .select("id")
     .eq("organization_id", organizationId)
-    .in("status", CAMPANHAS_VIVAS);
+    .in("status", LIVE_CAMPAIGNS);
   if (except) live = live.neq("id", except);
   const { data: campaigns, error } = await live;
   if (error) throw new Error(`audience: live campaigns — ${error.message}`);
@@ -373,7 +373,7 @@ function quote(value: string): string {
 
 
 
-export async function contatosQueRecusaramMarketingNaPlataforma(
+export async function contactsOptedOutOfPlatformMarketing(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<Set<string>> {

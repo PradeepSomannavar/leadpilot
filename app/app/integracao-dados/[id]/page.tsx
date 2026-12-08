@@ -1,17 +1,17 @@
 /** Integração de dados → explorador de uma conexão. */
 import { notFound, redirect } from "next/navigation";
 
-import { ExploradorDeDados } from "./_components/ExploradorDeDados";
-import { PainelDeFontes } from "./_components/PainelDeFontes";
-import ReceitasProntas from "./_components/ReceitasProntas";
+import { DataExplorer } from "./_components/ExploradorDeDados";
+import { SourcesPanel } from "./_components/PainelDeFontes";
+import ReadyMadeRecipes from "./_components/ReceitasProntas";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function ConexaoExternaPage({
+export default async function ExternalConnectionPage({
   params,
   searchParams,
 }: {
@@ -62,31 +62,31 @@ export default async function ConexaoExternaPage({
         <h1 className="text-2xl font-semibold tracking-tight">{conexao.label}</h1>
         <p className="text-sm text-muted-foreground">
           {conexao.host}:{conexao.port}/{conexao.database_name} · {conexao.username} ·{" "}
-          {traduzir("read-only", idioma)}
+          {translate("read-only", idioma)}
         </p>
       </header>
 
       {!conexao.enabled && (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          {traduzir("This connection is disabled. Enable it in the list to query the data.", idioma)}
+          {translate("This connection is disabled. Enable it in the list to query the data.", idioma)}
         </div>
       )}
 
-      <PainelDeFontes
+      <SourcesPanel
         connectionId={conexao.id}
         canWrite={canWrite}
         colunaDoCliente={conexao.customer_key_column}
         abertoInicial={abertoInicial}
       />
 
-      <ReceitasProntas
+      <ReadyMadeRecipes
         connectionId={conexao.id}
         motor={conexao.db_type}
         canWrite={canWrite}
       />
 
       <div className="flex min-h-[520px] flex-1 flex-col">
-        <ExploradorDeDados connectionId={conexao.id} soLiberadas={conexao.source_mode === "list"} />
+        <DataExplorer connectionId={conexao.id} soLiberadas={conexao.source_mode === "list"} />
       </div>
     </div>
   );

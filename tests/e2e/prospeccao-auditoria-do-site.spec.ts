@@ -6,17 +6,17 @@ import pg from "pg";
 import { expect, test } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal, destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/env-de-teste";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
-import { iniciarFilhoDoTurno } from "./helpers/filho-do-turno-local";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
+import { startTurnChild } from "./helpers/filho-do-turno-local";
 import {
-  COMPLEMENTO_SEM_SITE, COMPLEMENTO_TRES, TEXTO_DO_PAR,
-  criarFixtureDeOfertas, limparFixtureDeOfertas, mudarOfertas,
-  type FixtureDeOfertas,
+  NO_WEBSITE_DETAILS, THREE_OFFER_DETAILS, PAIR_TEXT,
+  createOfferFixture, clearOfferFixture, changeOffers,
+  type OfferFixture,
 } from "../support/prospeccao-ofertas-fixture";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const URL_SUPABASE = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -97,7 +97,7 @@ async function cleanCampaign(orgId: string): Promise<void> {
 
 test.describe("Website audit in the prospecting queue (#2703)", () => {
   test.beforeAll(async () => {
-    if (!destinoEhLocal(URL_SUPABASE)) {
+    if (!isLocalTarget(URL_SUPABASE)) {
       throw new Error(`RECUSADO: ${URL_SUPABASE} não é loopback — esta spec não escreve fora do local.`);
     }
     const creds = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as {
@@ -142,8 +142,8 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
 
   test("panel, score, KPI and ordering with exact values", async ({ page }) => {
     test.setTimeout(120_000);
-    const creds = lerCreds();
-    await loginComoAdmin(page, creds);
+    const creds = readCredentials();
+    await loginAsAdmin(page, creds);
     await page.goto("/app/prospecting");
     await page.getByRole("button", { name: new RegExp(NAME_CAMPAIGN) }).click();
 
@@ -182,13 +182,13 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
     await page.screenshot({ path: path.join(EVIDENCE, "fila-com-auditoria.png"), fullPage: true });
 
     const dbUrl = env.SUPABASE_DB_URL;
-    expect(dbUrl && destinoEhLocal(dbUrl), "A fixture exige Postgres QA local explícito.").toBeTruthy();
+    expect(dbUrl && isLocalTarget(dbUrl), "A fixture exige Postgres QA local explícito.").toBeTruthy();
     const pool = new pg.Pool({ connectionString: dbUrl, max: 2, statement_timeout: 5000, connectionTimeoutMillis: 5000 });
     const folder = fs.mkdtempSync(path.join(tmpdir(), "ofertas-qa-"));
     const evidencias = path.join(process.cwd(), "evidence", "prospeccao-ofertas");
     fs.mkdirSync(evidencias, { recursive: true });
-    let fixture: FixtureDeOfertas | undefined;
-    let child: ReturnType<typeof iniciarFilhoDoTurno> | undefined;
+    let fixture: OfferFixture | undefined;
+    let child: ReturnType<typeof startTurnChild> | undefined;
     let cleanup = false;
     let controles = false;
     try {
@@ -196,7 +196,7 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
       await expect(dialog).toHaveCount(0);
       const { org_id } = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as { org_id: string };
       await seedPlatformPlaybook(pool);
-      fixture = await criarFixtureDeOfertas(pool, org_id);
+      fixture = await createOfferFixture(pool, org_id);
       const openAuditOwn = async () => {
         await page.reload();
         await page.getByRole("button", { name: new RegExp(fixture!.nome) }).click();
@@ -204,7 +204,7 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
         await expect(dialog.getByText(fixture!.nome, { exact: true })).toBeVisible();
       };
       await openAuditOwn();
-      await expect(dialog.getByText(COMPLEMENTO_TRES, { exact: true })).toBeVisible();
+      await expect(dialog.getByText(THREE_OFFER_DETAILS, { exact: true })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Outreach preview" })).toBeEnabled();
       await page.screenshot({ path: path.join(evidencias, "ofertas-tres.png"), fullPage: true });
 
@@ -212,30 +212,30 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
       const receiptOfShift = path.join(evidencias, "encadeamento-controlado.json");
       fs.writeFileSync(entrada, JSON.stringify({
         org: fixture.org, conversation: fixture.conversation, contact: fixture.contact,
-        agent: fixture.agent, channel: fixture.channel, texto: TEXTO_DO_PAR,
+        agent: fixture.agent, channel: fixture.channel, texto: PAIR_TEXT,
       }));
-      child = iniciarFilhoDoTurno([
+      child = startTurnChild([
         "--max-old-space-size=768", "--import", "tsx", "tests/e2e/helpers/ofertas-no-turno.ts",
         "--medir-ofertas-controladas", entrada, receiptOfShift,
       ], 30_000, { E2E_TURNO_DB_URL: dbUrl });
       await child.resultado;
       const pair: unknown = JSON.parse(fs.readFileSync(receiptOfShift, "utf8"));
       expect(pair).toMatchObject({
-        tipo: "encadeamento-controlado", texto_cru: TEXTO_DO_PAR,
+        tipo: "encadeamento-controlado", texto_cru: PAIR_TEXT,
         mesma_conversa: true, consulta_direta: true, tool_vista_pelo_provider: true,
         ofertas: ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"],
-        complementar: COMPLEMENTO_TRES, modelo_real: false, semantica_aprovada: false,
+        complementar: THREE_OFFER_DETAILS, modelo_real: false, semantica_aprovada: false,
       });
 
-      await mudarOfertas(pool, fixture, ["site"]);
+      await changeOffers(pool, fixture, ["site"]);
       await openAuditOwn();
-      await expect(dialog.getByText(COMPLEMENTO_TRES, { exact: true })).toHaveCount(0);
-      await expect(dialog.getByText(COMPLEMENTO_SEM_SITE, { exact: true })).toHaveCount(0);
+      await expect(dialog.getByText(THREE_OFFER_DETAILS, { exact: true })).toHaveCount(0);
+      await expect(dialog.getByText(NO_WEBSITE_DETAILS, { exact: true })).toHaveCount(0);
       await page.screenshot({ path: path.join(evidencias, "site-only.png"), fullPage: true });
 
-      await mudarOfertas(pool, fixture, ["automacao_crm", "automacao_n8n"]);
+      await changeOffers(pool, fixture, ["automacao_crm", "automacao_n8n"]);
       await openAuditOwn();
-      const complementar = dialog.getByText(COMPLEMENTO_SEM_SITE, { exact: true });
+      const complementar = dialog.getByText(NO_WEBSITE_DETAILS, { exact: true });
       await expect(complementar).toBeVisible();
       await expect(complementar).not.toContainText("Além do site");
       await page.screenshot({ path: path.join(evidencias, "sem-site.png"), fullPage: true });
@@ -243,7 +243,7 @@ test.describe("Website audit in the prospecting queue (#2703)", () => {
     } finally {
       try {
         if (child) await child.encerrar();
-        if (fixture) await limparFixtureDeOfertas(pool, fixture);
+        if (fixture) await clearOfferFixture(pool, fixture);
         cleanup = true;
       } finally {
         await pool.end();

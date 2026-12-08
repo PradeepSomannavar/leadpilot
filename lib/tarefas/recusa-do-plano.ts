@@ -1,12 +1,12 @@
-import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
+import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
 
-export function frasePrazoDoPasso(t: (text: string) => string, step: number): string {
+export function stepDueDatePhrase(t: (text: string) => string, step: number): string {
   return t("The due date of step {p} must be a whole number of days, from 0 to {n}.")
     .replace("{p}", String(step))
-    .replace("{n}", String(LIMITES_DO_PLANO.venceEmDias));
+    .replace("{n}", String(PLAN_LIMITS.venceEmDias));
 }
 
-export function explicarRecusaDoPlano(
+export function explainPlanRejection(
   details: Record<string, unknown> | undefined,
   t: (textLocal: string) => string,
 ): string | null {
@@ -14,7 +14,7 @@ export function explicarRecusaDoPlano(
     if (path === "raiz") {
       return t("An organization can have at most {n} plans.").replace(
         "{n}",
-        String(LIMITES_DO_PLANO.planos),
+        String(PLAN_LIMITS.planos),
       );
     }
 
@@ -22,20 +22,20 @@ export function explicarRecusaDoPlano(
     if (field === "nome") {
       return t("The plan name can have up to {n} characters.").replace(
         "{n}",
-        String(LIMITES_DO_PLANO.nome),
+        String(PLAN_LIMITS.nome),
       );
     }
     if (field === "descricao") {
       return t("The plan description can have up to {n} characters.").replace(
         "{n}",
-        String(LIMITES_DO_PLANO.descricao),
+        String(PLAN_LIMITS.descricao),
       );
     }
     if (field !== "passos") continue;
     if (index === undefined) {
       return t("The plan can have at most {n} steps.").replace(
         "{n}",
-        String(LIMITES_DO_PLANO.passos),
+        String(PLAN_LIMITS.passos),
       );
     }
 
@@ -43,14 +43,14 @@ export function explicarRecusaDoPlano(
     if (fieldOfStep === "titulo") {
       return t("The title of step {p} can have up to {n} characters.")
         .replace("{p}", String(stepLocal))
-        .replace("{n}", String(LIMITES_DO_PLANO.tituloDoPasso));
+        .replace("{n}", String(PLAN_LIMITS.tituloDoPasso));
     }
     if (fieldOfStep === "descricao") {
       return t("The description of step {p} can have up to {n} characters.")
         .replace("{p}", String(stepLocal))
-        .replace("{n}", String(LIMITES_DO_PLANO.descricaoDoPasso));
+        .replace("{n}", String(PLAN_LIMITS.descricaoDoPasso));
     }
-    if (fieldOfStep === "vence_em_dias") return frasePrazoDoPasso(t, stepLocal);
+    if (fieldOfStep === "vence_em_dias") return stepDueDatePhrase(t, stepLocal);
   }
   return null;
 }

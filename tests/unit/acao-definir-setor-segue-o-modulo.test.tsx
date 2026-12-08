@@ -9,8 +9,8 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(async () => ({ data: [] })), post: vi.fn(), patch: vi.fn(), put: vi.fn(), del: vi.fn() },
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useModulosLigados: () => h.modulos,
-  useCapacidadesLigadas: () => [],
+  useEnabledModules: () => h.modulos,
+  useEnabledCapabilities: () => [],
   useAuth: () => ({ activeOrg: { modulos_ligados: h.modulos } }),
 }));
 vi.mock("@/hooks/team/useSectors", () => ({ useSectors: () => ({ data: { data: [] }, isError: false }) }));
@@ -25,7 +25,7 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
 }));
 
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
-import { PaletaDaAutomacao } from "@/app/app/webhooks/automacoes/[id]/_components/PaletaDaAutomacao";
+import { AutomationPalette } from "@/app/app/webhooks/automacoes/[id]/_components/PaletaDaAutomacao";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
 const LABEL = "Set the conversation's department";
@@ -96,12 +96,12 @@ describe("Defining the sector of the conversation follows the Sectors module", (
 
   it("canvas palette: offers with the module on and hides with it off", () => {
     h.modulos = ["setores"];
-    render(<PaletaDaAutomacao evento="message.received" temCondicoes={false} onAdd={() => {}} />);
+    render(<AutomationPalette evento="message.received" temCondicoes={false} onAdd={() => {}} />);
     expect(screen.getByTestId("paleta-define_sector")).toBeInTheDocument();
     cleanup();
 
     h.modulos = [];
-    render(<PaletaDaAutomacao evento="message.received" temCondicoes={false} onAdd={() => {}} />);
+    render(<AutomationPalette evento="message.received" temCondicoes={false} onAdd={() => {}} />);
     expect(screen.queryByTestId("paleta-define_sector")).toBeNull();
 
     expect(screen.getByTestId("paleta-add_tag")).toBeInTheDocument();

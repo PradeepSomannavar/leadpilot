@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { connectWahaChannel, renomearSessaoParaOTeto } from "./connect-waha";
+import { connectWahaChannel, renameSessionForLimit } from "./connect-waha";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const org = "20000000-0000-4000-8000-000000000001";
 const key = "20000000-0000-4000-8000-000000000002";
@@ -152,7 +152,7 @@ describe("renomearSessaoParaOTeto — the guard also lives in WHERE", () => {
 
   it("A PAIRED row does not match UPDATE: nobody is renamed and the function rejects", async () => {
     const f = fixture({ waha_session_name: NAME_LEGACY, phone_number: "5511999990000", status: "STOPPED" });
-    await expect(renomearSessaoParaOTeto(f.db, target)).rejects.toMatchObject({
+    await expect(renameSessionForLimit(f.db, target)).rejects.toMatchObject({
       code: "connection_session_name_too_long", status: 409,
       technical: { renomeio_recusado: true },
     });
@@ -161,13 +161,13 @@ describe("renomearSessaoParaOTeto — the guard also lives in WHERE", () => {
 
   it("A WORKING row does not match UPDATE", async () => {
     const f = fixture({ waha_session_name: NAME_LEGACY, phone_number: null, status: "WORKING" });
-    await expect(renomearSessaoParaOTeto(f.db, target)).rejects.toMatchObject({ code: "connection_session_name_too_long" });
+    await expect(renameSessionForLimit(f.db, target)).rejects.toMatchObject({ code: "connection_session_name_too_long" });
     expect(f.renomeios).toEqual([]);
   });
 
   it("A never-paired row matches and receives the new name", async () => {
     const f = fixture({ waha_session_name: NAME_LEGACY, phone_number: null, status: "FAILED" });
-    const newLocal2 = await renomearSessaoParaOTeto(f.db, target);
+    const newLocal2 = await renameSessionForLimit(f.db, target);
     expect(newLocal2).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);
     expect(f.renomeios).toEqual([newLocal2]);
   });

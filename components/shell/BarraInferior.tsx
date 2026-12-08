@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
-import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
-import { GavetaDeNavegacao } from "@/components/shell/MobileSidebar";
+import { QueueCounter } from "@/components/shell/ContadorDaFila";
+import { CaseCounter } from "@/components/shell/ContadorDeCasos";
+import { NavigationDrawer } from "@/components/shell/MobileSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { sidebarGroups, type NavDestination } from "@/lib/navigation/registry";
-import { usePecaDoRodape, type PecaDoRodape } from "@/lib/ui/rodape-ocupado";
-import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
+import { useFooterElement, type FooterElement } from "@/lib/ui/rodape-ocupado";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
 import { cn } from "@/lib/utils";
 
-export const BARRA_INFERIOR: PecaDoRodape = {
+export const BOTTOM_BAR: FooterElement = {
   dono: "components/shell/BarraInferior.tsx",
   distancia: 0,
   altura: 0,
@@ -30,12 +30,12 @@ const PREFERRED = [
 
 const SLOTS = 4;
 
-export function BarraInferior() {
-  const intent = usePrefetchPorIntencao();
+export function BottomBar() {
+  const intent = usePrefetchOnIntent();
   const t = useT();
   const pathname = usePathname();
   const { user, activeOrg } = useAuth();
-  const anchor = usePecaDoRodape(BARRA_INFERIOR);
+  const anchor = useFooterElement(BOTTOM_BAR);
 
   const visibleItems = new Map<string, NavDestination>();
   for (const { items } of sidebarGroups(
@@ -61,7 +61,7 @@ export function BarraInferior() {
       // Âncora de medição para `tests/e2e/celular-cabe-na-tela.spec.ts`, no
       // padrão `data-*` que o quadro do funil já usa (`data-quadro-do-funil` …
       data-barra-inferior
-      style={{ bottom: BARRA_INFERIOR.distancia }}
+      style={{ bottom: BOTTOM_BAR.distancia }}
       className="ds-surge fixed inset-x-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur md:hidden"
     >
       <ul className="flex items-stretch justify-around py-1">
@@ -84,8 +84,8 @@ export function BarraInferior() {
                 <span className="w-full truncate text-center text-[10px] leading-tight">
                   {t(tab.label)}
                 </span>
-                {tab.contador === "fila" && <ContadorDaFila compacto />}
-                {tab.contador === "casos" && <ContadorDeCasos compacto />}
+                {tab.contador === "fila" && <QueueCounter compacto />}
+                {tab.contador === "casos" && <CaseCounter compacto />}
               </Link>
             </li>
           );
@@ -99,7 +99,7 @@ export function BarraInferior() {
           o faria acusar um botão correto. O porquê está em `MobileSidebar.tsx`.
         */}
         <li className="flex min-w-0 flex-1">
-          <GavetaDeNavegacao comoAba />
+          <NavigationDrawer comoAba />
         </li>
       </ul>
     </nav>

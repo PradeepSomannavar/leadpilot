@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sincronizarModelosNativos, traduzirCatalogoNativo } from "./models-dev";
+import { syncNativeModels, translateNativeCatalog } from "./models-dev";
 
 function model(id: string) {
   return {
@@ -22,7 +22,7 @@ function response() {
 
 describe("native model discovery", () => {
   it("preserves native IDs and translates per-million pricing, tools and vision", () => {
-    const rows = traduzirCatalogoNativo(response());
+    const rows = translateNativeCatalog(response());
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
       provider: "openai",
@@ -41,9 +41,9 @@ describe("native model discovery", () => {
     const r = response();
     r.openai.models["gpt-6.1-terra"].tool_call = false;
     r.anthropic.models["claude-opus-5-5"].modalities.output = ["audio"];
-    expect(traduzirCatalogoNativo(r)).toEqual([]);
+    expect(translateNativeCatalog(r)).toEqual([]);
     expect(
-      traduzirCatalogoNativo({
+      translateNativeCatalog({
         ...response(),
         openai: { models: { aposentado: { ...model("aposentado"), status: "deprecated" } } },
       }).map((m) => m.provider),
@@ -53,7 +53,7 @@ describe("native model discovery", () => {
   it("realtime voice models are excluded even with text and tools", () => {
     const r = response();
     expect(
-      traduzirCatalogoNativo({
+      translateNativeCatalog({
         ...r,
         openai: {
           models: {
@@ -68,7 +68,7 @@ describe("native model discovery", () => {
   it("a zero-context image model does not prevent conversation-model discovery", () => {
     const r = response();
     expect(
-      traduzirCatalogoNativo({
+      translateNativeCatalog({
         ...r,
         openai: {
           models: {
@@ -88,13 +88,13 @@ describe("native model discovery", () => {
   it("absent price is unknown; zero price remains zero", () => {
     const r = response();
     expect(
-      traduzirCatalogoNativo({
+      translateNativeCatalog({
         ...r,
         openai: { models: { novo: { ...model("novo"), cost: undefined } } },
       })[0]?.input_price_per_million_cents,
     ).toBeNull();
     r.openai.models["gpt-6.1-terra"].cost.input = 0;
-    expect(traduzirCatalogoNativo(r)[0]?.input_price_per_million_cents).toBe(0);
+    expect(translateNativeCatalog(r)[0]?.input_price_per_million_cents).toBe(0);
   });
 
   it.each([
@@ -104,14 +104,14 @@ describe("native model discovery", () => {
     { ...response(), openai: { models: { novo: { ...model("novo"), cost: { input: -1 } } } } },
   ])("rejects the entire invalid response before writing (%#)", async (r) => {
     const from = vi.fn();
-    await expect(sincronizarModelosNativos({ from } as never, async () => r)).rejects.toThrow();
+    await expect(syncNativeModels({ from } as never, async () => r)).rejects.toThrow();
     expect(from).not.toHaveBeenCalled();
   });
 
   it("rejects an empty source or a vendor without usable models", async () => {
     const from = vi.fn();
     await expect(
-      sincronizarModelosNativos({ from } as never, async () => ({
+      syncNativeModels({ from } as never, async () => ({
         ...response(),
         openai: { models: {} },
       })),
@@ -144,11 +144,11 @@ describe("native model discovery", () => {
     }));
     const from = vi.fn(() => ({ upsert }));
     const db = { from } as never;
-    expect(await sincronizarModelosNativos(db, async () => response())).toMatchObject({
+    expect(await syncNativeModels(db, async () => response())).toMatchObject({
       recebidos: 2,
       gravados: 1,
     });
-    expect(await sincronizarModelosNativos(db, async () => response())).toMatchObject({
+    expect(await syncNativeModels(db, async () => response())).toMatchObject({
       gravados: 0,
     });
     expect(rows.size).toBe(2);
@@ -164,7 +164,7 @@ describe("native model discovery", () => {
         }),
       }),
     };
-    await expect(sincronizarModelosNativos(db as never, async () => response())).rejects.toThrow(
+    await expect(syncNativeModels(db as never, async () => response())).rejects.toThrow(
       "catalogo_nativo_gravacao_falhou",
     );
   });
@@ -174,7 +174,7 @@ describe("native model discovery", () => {
     vi.stubGlobal("fetch", searchFor);
     try {
       const from = vi.fn();
-      await expect(sincronizarModelosNativos({ from } as never)).rejects.toThrow(
+      await expect(syncNativeModels({ from } as never)).rejects.toThrow(
         "catalogo_nativo_status_503",
       );
       expect(searchFor).toHaveBeenCalledWith(

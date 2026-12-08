@@ -1,47 +1,47 @@
 
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import {
-  decidirAfirmacoes,
-  frasesParaConferir,
-  type ConferenciaDeFato,
-  type MotivoDeNaoConferir,
+  decideClaims,
+  sentencesToCheck,
+  type FactCheck,
+  type SkipCheckReason,
 } from "@/lib/agent-engine/guardrails/factual-claim";
-import type { EvidenciaComercial } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
+import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-import { MODELO_DO_JEV, type FalhaDaDecisao, type Pergunta, type Resposta } from "./cliente";
-import { lerConfigDoJev, type EstadoDaTarefa } from "./config";
-import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
-import { decidirNoPonto, type DependenciasDoPonto } from "./ponto";
-import { codigoDoErroDoJev } from "./textos";
-import { AFIRMACAO_DE_FATO, estadoEfetivoDaTarefa, TAREFA_DA_AFIRMACAO_DE_FATO } from "./tarefas";
+import { JEV_MODEL, type DecisionFailure, type Question, type Answer } from "./cliente";
+import { readJevConfig, type TaskState } from "./config";
+import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { decideAtPoint, type PointDependencies } from "./ponto";
+import { jevErrorCode } from "./textos";
+import { FACTUAL_CLAIM, effectiveTaskState, FACTUAL_CLAIM_TASK } from "./tarefas";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
 
-export interface EntradaBaseDaConferencia {
+export interface BaseCheckInput {
   organizationId: string;
   conversationId: string | null;
   contactId: string | null;
 
   agentId: string | null;
 
-  lerEvidencias: () => readonly EvidenciaComercial[];
+  lerEvidencias: () => readonly CommercialOfferEvidence[];
 
   runId?: string | null;
 
   rotuloAtual?: string | null;
 }
 
-export interface EntradaDaConferenciaDeFato extends EntradaBaseDaConferencia {
-  estado: EstadoDaTarefa;
+export interface FactCheckInput extends BaseCheckInput {
+  estado: TaskState;
 
   candidata: string;
 }
 
-function unchecked(reason: MotivoDeNaoConferir, phraseCount = 0): ConferenciaDeFato {
+function unchecked(reason: SkipCheckReason, phraseCount = 0): FactCheck {
   return {
     estado: "nao_conferida",
     veredito: "nao_conferido",
@@ -53,7 +53,7 @@ function unchecked(reason: MotivoDeNaoConferir, phraseCount = 0): ConferenciaDeF
 }
 
 
-export async function estadoDaAfirmacao(admin: Admin, organizationId: string): Promise<EstadoDaTarefa> {
+export async function claimState(admin: Admin, organizationId: string): Promise<TaskState> {
   try {
     const { data, error } = await admin
       .from("organizations")
@@ -61,7 +61,7 @@ export async function estadoDaAfirmacao(admin: Admin, organizationId: string): P
       .eq("id", organizationId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return estadoEfetivoDaTarefa(lerConfigDoJev(data?.settings ?? null), TAREFA_DA_AFIRMACAO_DE_FATO);
+    return effectiveTaskState(readJevConfig(data?.settings ?? null), FACTUAL_CLAIM_TASK);
   } catch (error) {
     logger.warn("a conferência de fato não leu a configuração do Jev; a tarefa fica de fora", {
       organization_id: organizationId,
@@ -74,8 +74,8 @@ export async function estadoDaAfirmacao(admin: Admin, organizationId: string): P
 
 
 
-export function perguntasDaAfirmacao(phrases: readonly string[]): Record<string, Pergunta> {
-  const questions: Record<string, Pergunta> = {};
+export function claimQuestions(phrases: readonly string[]): Record<string, Question> {
+  const questions: Record<string, Question> = {};
   phrases.forEach((phrase, i) => {
     questions[`claim_${i}`] = {
       tipo: "noul",
@@ -97,11 +97,11 @@ export function perguntasDaAfirmacao(phrases: readonly string[]): Record<string,
 }
 
 
-export async function conferirAfirmacoes(
+export async function checkClaims(
   admin: Admin,
-  e: EntradaDaConferenciaDeFato,
-  deps: DependenciasDoPonto = {},
-): Promise<ConferenciaDeFato> {
+  e: FactCheckInput,
+  deps: PointDependencies = {},
+): Promise<FactCheck> {
 
   if (e.estado === "desligada") return unchecked("desligada");
 
@@ -109,11 +109,11 @@ export async function conferirAfirmacoes(
   const evidenceItems = e.lerEvidencias();
   if (evidenceItems.length === 0) return unchecked("sem_evidencia");
 
-  const phrases = frasesParaConferir(scrubMessage(e.candidata));
+  const phrases = sentencesToCheck(scrubMessage(e.candidata));
   if (phrases.length === 0) return unchecked("sem_frases");
 
-  const target = { organizationId: e.organizationId, tarefa: AFIRMACAO_DE_FATO.purpose };
-  if (!podeTentar(target)) {
+  const target = { organizationId: e.organizationId, tarefa: FACTUAL_CLAIM.purpose };
+  if (!canTry(target)) {
     await saveFailure(admin, e, {
       ok: false,
       motivo: "disjuntor_aberto",
@@ -127,17 +127,17 @@ export async function conferirAfirmacoes(
 
 
 
-  const r = await decidirNoPonto(
+  const r = await decideAtPoint(
     {
       organizationId: e.organizationId,
       ponto: "afirmacao_de_fato",
       estado: { frases: phrases, evidencias: evidenceItems },
-      perguntas: perguntasDaAfirmacao(phrases),
+      perguntas: claimQuestions(phrases),
     },
     deps,
   );
   if (!r.ok) {
-    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+    recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
 
 
     if (r.motivo !== "sem_credencial") {
@@ -152,14 +152,14 @@ export async function conferirAfirmacoes(
       pediu: r.motivo !== "sem_credencial" && r.motivo !== "disjuntor_aberto",
     };
   }
-  registrarSucesso(target);
+  recordSuccess(target);
   await saveCost(admin, e, r);
 
 
   const textEvidence = evidenceItems.map((ev) => `${ev.titulo}\n${ev.conteudo}`).join("\n");
-  const calculation = decidirAfirmacoes(phrases, r.respostas, textEvidence);
+  const calculation = decideClaims(phrases, r.respostas, textEvidence);
   if (calculation.ilegivel) {
-    registrarFalha(target, "resposta_ilegivel", Date.now());
+    recordFailure(target, "resposta_ilegivel", Date.now());
     logger.warn("a conferência de fato respondeu fora de uma probabilidade", {
       organization_id: e.organizationId,
     });
@@ -193,15 +193,15 @@ export async function conferirAfirmacoes(
 }
 
 
-export function criarConferidorDeAfirmacoes(
+export function createClaimChecker(
   admin: Admin,
-  base: EntradaBaseDaConferencia,
-  deps: DependenciasDoPonto = {},
-): (candidate: string) => Promise<ConferenciaDeFato> {
-  let state: EstadoDaTarefa | null = null;
+  base: BaseCheckInput,
+  deps: PointDependencies = {},
+): (candidate: string) => Promise<FactCheck> {
+  let state: TaskState | null = null;
   let requestedThisTurn = false;
-  const cache = new Map<string, ConferenciaDeFato>();
-  return async (candidate: string): Promise<ConferenciaDeFato> => {
+  const cache = new Map<string, FactCheck>();
+  return async (candidate: string): Promise<FactCheck> => {
     const inCache = cache.get(candidate);
     if (inCache !== undefined) return inCache;
 
@@ -212,8 +212,8 @@ export function criarConferidorDeAfirmacoes(
       cache.set(candidate, withoutEvidence);
       return withoutEvidence;
     }
-    if (state === null) state = await estadoDaAfirmacao(admin, base.organizationId);
-    const r = await conferirAfirmacoes(admin, { ...base, estado: state, candidata: candidate }, deps);
+    if (state === null) state = await claimState(admin, base.organizationId);
+    const r = await checkClaims(admin, { ...base, estado: state, candidata: candidate }, deps);
     if (r.pediu) requestedThisTurn = true;
     cache.set(candidate, r);
     return r;
@@ -221,7 +221,7 @@ export function criarConferidorDeAfirmacoes(
 }
 
 
-export async function registrarEnvioDaRespostaAprovada(
+export async function recordApprovedReplySent(
   admin: Admin,
   e: { organizationId: string; runId: string },
 ): Promise<void> {
@@ -229,7 +229,7 @@ export async function registrarEnvioDaRespostaAprovada(
     .from("jev_observacoes")
     .update({ rotulo_atual: "enviado" })
     .eq("organization_id", e.organizationId)
-    .eq("tarefa", TAREFA_DA_AFIRMACAO_DE_FATO.id)
+    .eq("tarefa", FACTUAL_CLAIM_TASK.id)
     .eq("job_id", e.runId)
     .is("rotulo_atual", null);
   if (error) {
@@ -241,7 +241,7 @@ export async function registrarEnvioDaRespostaAprovada(
 }
 
 
-function largestClaim(responses: Readonly<Record<string, Resposta>>, phraseCount: number): number {
+function largestClaim(responses: Readonly<Record<string, Answer>>, phraseCount: number): number {
   let largest = 0;
   for (let i = 0; i < phraseCount; i += 1) {
     const response = responses[`claim_${i}`];
@@ -255,10 +255,10 @@ function largestClaim(responses: Readonly<Record<string, Resposta>>, phraseCount
 
 async function saveObservation(
   admin: Admin,
-  e: EntradaDaConferenciaDeFato,
-  state: EstadoDaTarefa,
+  e: FactCheckInput,
+  state: TaskState,
   calculation: { veredito: string; frase: string | null },
-  responses: Readonly<Record<string, Resposta>>,
+  responses: Readonly<Record<string, Answer>>,
   phrases: readonly string[],
   r: { modelo: string; latenciaMs: number },
 ): Promise<void> {
@@ -271,7 +271,7 @@ async function saveObservation(
         : "enviado";
   const { error } = await admin.from("jev_observacoes").insert({
     organization_id: e.organizationId,
-    tarefa: TAREFA_DA_AFIRMACAO_DE_FATO.id,
+    tarefa: FACTUAL_CLAIM_TASK.id,
     estado: state,
     conversation_id: e.conversationId,
 
@@ -295,14 +295,14 @@ async function saveObservation(
 
 async function saveCost(
   admin: Admin,
-  e: EntradaDaConferenciaDeFato,
+  e: FactCheckInput,
   r: { modelo: string; latenciaMs: number; uso: { tokensDeEntrada: number; tokensDeSaida: number } },
 ): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
-    purpose: AFIRMACAO_DE_FATO.purpose,
+    purpose: FACTUAL_CLAIM.purpose,
     provider: "typesafe",
     model: `typesafe/${r.modelo}`,
     input_tokens: r.uso.tokensDeEntrada,
@@ -326,20 +326,20 @@ async function saveCost(
 }
 
 
-async function saveFailure(admin: Admin, e: EntradaDaConferenciaDeFato, failure: FalhaDaDecisao): Promise<void> {
+async function saveFailure(admin: Admin, e: FactCheckInput, failure: DecisionFailure): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
-    purpose: AFIRMACAO_DE_FATO.purpose,
+    purpose: FACTUAL_CLAIM.purpose,
     provider: "typesafe",
-    model: `typesafe/${MODELO_DO_JEV}`,
+    model: `typesafe/${JEV_MODEL}`,
     input_tokens: 0,
     output_tokens: 0,
     cost_cents: 0,
     latency_ms: failure.latenciaMs ?? null,
     status: "erro",
-    error_code: codigoDoErroDoJev(failure.motivo),
+    error_code: jevErrorCode(failure.motivo),
     http_status: failure.status,
     origem_da_escolha: e.estado === "decidindo" ? "jev" : "jev_observacao",
   });

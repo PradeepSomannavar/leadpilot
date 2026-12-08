@@ -5,7 +5,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { mensagemDaRecusaDeLeitura } from "@/lib/agenda/google/calendar-executor";
+import { readRejectionMessage } from "@/lib/agenda/google/calendar-executor";
 import { GoogleHttpError, googleTransport } from "@/lib/agenda/google/transport";
 
 const ROOT = process.cwd();
@@ -78,7 +78,7 @@ describe("Google errors are sanitized at the point where they persist", () => {
     const error = await refusalInReading();
     expect(error).toBeInstanceOf(GoogleHttpError);
 
-    const message = mensagemDaRecusaDeLeitura(error);
+    const message = readRejectionMessage(error);
     expect(message).toContain("invalid");
     expect(message).toContain("HTTP 400");
     expect(message).not.toContain("maria.souza@exemplo.test");
@@ -88,7 +88,7 @@ describe("Google errors are sanitized at the point where they persist", () => {
   });
 
   it("local reading error continues with generic phrase, without echoing free detail", () => {
-    const message = mensagemDaRecusaDeLeitura(
+    const message = readRejectionMessage(
       new Error("segredo interno maria.souza@exemplo.test"),
     );
     expect(message).toBe(
@@ -101,9 +101,9 @@ describe("Google errors are sanitized at the point where they persist", () => {
     const catchReal = catchOfFunction(
       "lib/agenda/google/sync-executor.ts",
       "reconcileAppointment",
-      "mensagemDaRecusaDePublicacao",
+      "publicationRejectionMessage",
     );
-    expect(catchReal).toContain("mensagemDaRecusaDePublicacao(e, metodoEmVoo)");
+    expect(catchReal).toContain("publicationRejectionMessage(e, metodoEmVoo)");
     expect(catchReal).toContain('call("error", { message })');
     expect(catchReal).not.toMatch(/\be\.message\b/);
   });
@@ -112,9 +112,9 @@ describe("Google errors are sanitized at the point where they persist", () => {
     const catchReal = catchOfFunction(
       "lib/agenda/google/calendar-executor.ts",
       "syncCalendar",
-      "mensagemDaRecusaDeLeitura",
+      "readRejectionMessage",
     );
-    expect(catchReal).toContain("mensagemDaRecusaDeLeitura(e)");
+    expect(catchReal).toContain("readRejectionMessage(e)");
     expect(catchReal).not.toMatch(/\be\.message\b/);
   });
 });

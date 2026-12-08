@@ -11,10 +11,10 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
-import { lerModoDoCanal } from "@/lib/campanhas/conteudo-do-canal";
-import { origensPermitidas, rotuloDaVariavel, tipoDaVariavel } from "@/lib/campanhas/modelo";
-import { contratoDe, listarModelosDaConexao } from "@/lib/campanhas/modelo-da-conexao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readChannelMode } from "@/lib/campanhas/conteudo-do-canal";
+import { allowedSources, variableLabel, variableType } from "@/lib/campanhas/modelo";
+import { contractFor, listConnectionTemplates } from "@/lib/campanhas/modelo-da-conexao";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams.entries()));
   if (!parsed.success) {
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const channelSessionId = parsed.data.channel_session_id;
 
   const supabase = await createClient();
-  const channel = await lerModoDoCanal(supabase, authz.org.orgId, channelSessionId);
+  const channel = await readChannelMode(supabase, authz.org.orgId, channelSessionId);
   if (!channel.existe) {
     return fail(
       "campanha_canal_indisponivel",
@@ -48,12 +48,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const definitions = await listarModelosDaConexao(supabase, {
+    const definitions = await listConnectionTemplates(supabase, {
       organizationId: authz.org.orgId,
       channelSessionId,
     });
     const templates = definitions.map((d) => {
-      const contrato = contratoDe(d);
+      const contrato = contractFor(d);
       return {
         name: d.name,
         language: d.language,
@@ -65,9 +65,9 @@ export async function GET(req: NextRequest): Promise<Response> {
         saved_values: d.savedValues,
         variaveis: contrato.slots.map((slot) => ({
           chave: slotKey(slot.address, slot.key),
-          rotulo: rotuloDaVariavel(slot),
-          tipo: tipoDaVariavel(slot),
-          origens: origensPermitidas(slot),
+          rotulo: variableLabel(slot),
+          tipo: variableType(slot),
+          origens: allowedSources(slot),
           contexto_antes: slot.contextBefore,
           contexto_depois: slot.contextAfter,
         })),

@@ -4,10 +4,10 @@ import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { BASE, CARD_ATTR, login } from "./qa-helpers";
-import { sincronizaEstagioDoAgente } from "@/lib/leads/agent-stage-sync";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { syncAgentStage } from "@/lib/leads/agent-stage-sync";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   await page.screenshot({ path: "evidence/wave8-agente-move-antes.png" });
 
 
-  const r = await sincronizaEstagioDoAgente(admin, {
+  const r = await syncAgentStage(admin, {
     organizationId: ORG, contactId, passo: "negotiating",
   });
   console.info(`\nAGENTE · moveu=${r.moveu} · motivo=${r.motivo} · destino=${r.stageName ?? "-"}`);

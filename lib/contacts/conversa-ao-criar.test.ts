@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS, PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 import { logger } from "@/lib/logger";
 import {
-  abrirConversaDoContatoNovo,
-  abreConversaAoCriar,
-  type PortaDaCriacao,
+  openNewContactConversation,
+  opensConversationOnCreate,
+  type ContactCreationPort,
 } from "./conversa-ao-criar";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -14,9 +14,9 @@ const CONTACT = "22222222-2222-4222-8222-222222222222";
 const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 const PHONE = "5532999990000";
 
-const SESSION_THAT_DIALS = PROVIDERS_DE_TELEFONE[0];
-const SESSION_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
-  (p) => !(PROVIDERS_DE_TELEFONE as readonly string[]).includes(p),
+const SESSION_THAT_DIALS = PHONE_PROVIDERS[0];
+const SESSION_SOCIAL = MESSAGE_PROVIDERS.find(
+  (p) => !(PHONE_PROVIDERS as readonly string[]).includes(p),
 )!;
 
 type Row = Record<string, unknown>;
@@ -101,8 +101,8 @@ const SESSION_SOCIALLocal: Row = {
   created_at: "2025-01-01T00:00:00Z",
 };
 
-function open(entry: PortaDaCriacao, database: ReturnType<typeof databaseOfLie>, phone: string | null = PHONE) {
-  return abrirConversaDoContatoNovo(database.db, {
+function open(entry: ContactCreationPort, database: ReturnType<typeof databaseOfLie>, phone: string | null = PHONE) {
+  return openNewContactConversation(database.db, {
     porta: entry,
     organizationId: ORG,
     contactId: CONTACT,
@@ -117,12 +117,12 @@ afterEach(() => {
 
 describe("The create-contact-opens-conversation rule lives in one place", () => {
   it("Manual records open conversations; imported spreadsheets do not", () => {
-    expect(abreConversaAoCriar("manual")).toBe(true);
-    expect(abreConversaAoCriar("importacao_csv")).toBe(false);
+    expect(opensConversationOnCreate("manual")).toBe(true);
+    expect(opensConversationOnCreate("importacao_csv")).toBe(false);
   });
 
   it("Prospecting does not open here: it uses the campaign channel", () => {
-    expect(abreConversaAoCriar("prospeccao")).toBe(false);
+    expect(opensConversationOnCreate("prospeccao")).toBe(false);
   });
 });
 

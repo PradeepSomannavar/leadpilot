@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 
-import { parametrosDoParceiro } from "./parametros-do-modelo";
+import { partnerParameters } from "./parametros-do-modelo";
 
 function contrato(components: unknown[], parameter_format = "POSITIONAL") {
   return deriveTemplateContract({ name: "m", language: "pt_BR", parameter_format, components: components as never });
@@ -15,7 +15,7 @@ describe("parametrosDoParceiro", () => {
       { type: "BODY", text: "Olá {{1}}, sua {{2}} está esperando" },
       { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Yes" }, { type: "URL", text: "View", url: "https://x.com/{{1}}" }] },
     ]);
-    const r = parametrosDoParceiro(c, { "button1:1": "cafeteira", "2": "encomenda", "header:1": "Liquidação", "1": "Maria" });
+    const r = partnerParameters(c, { "button1:1": "cafeteira", "2": "encomenda", "header:1": "Liquidação", "1": "Maria" });
     expect(r.templateParams).toEqual(["Liquidação", "Maria", "encomenda", "cafeteira"]);
     expect(r.headerMedia).toBeUndefined();
     expect(r.templateButtonParams).toBeUndefined();
@@ -26,11 +26,11 @@ describe("parametrosDoParceiro", () => {
       { type: "HEADER", format: "IMAGE" },
       { type: "BODY", text: "Olá {{1}}" },
     ]);
-    expect(parametrosDoParceiro(c, { "header:1": "https://cdn.x/p.jpg", "1": "Ana" })).toEqual({
+    expect(partnerParameters(c, { "header:1": "https://cdn.x/p.jpg", "1": "Ana" })).toEqual({
       templateParams: ["Ana"],
       headerMedia: { type: "image", link: "https://cdn.x/p.jpg" },
     });
-    expect(parametrosDoParceiro(c, { "1": "Ana" })).toEqual({ templateParams: ["Ana"] });
+    expect(partnerParameters(c, { "1": "Ana" })).toEqual({ templateParams: ["Ana"] });
   });
 
   it("cupom de copiar vai em templateButtonParams, pelo índice do botão", () => {
@@ -38,7 +38,7 @@ describe("parametrosDoParceiro", () => {
       { type: "BODY", text: "Seu cupom" },
       { type: "BUTTONS", buttons: [{ type: "COPY_CODE", text: "Copy" }] },
     ]);
-    expect(parametrosDoParceiro(c, { "button0:1": "CAFE10" })).toEqual({
+    expect(partnerParameters(c, { "button0:1": "CAFE10" })).toEqual({
       templateParams: [],
       templateButtonParams: [{ index: 0, subType: "copy_code", value: "CAFE10" }],
     });
@@ -46,10 +46,10 @@ describe("parametrosDoParceiro", () => {
 
   it("modelo NOMEADO: os valores seguem a ordem de aparição — antes saíam todos de fora", () => {
     const c = contrato([{ type: "BODY", text: "Olá {{nome}}, sua {{produto}}" }], "NAMED");
-    expect(parametrosDoParceiro(c, { produto: "Cafeteira", nome: "Ana" }).templateParams).toEqual(["Ana", "Cafeteira"]);
+    expect(partnerParameters(c, { produto: "Cafeteira", nome: "Ana" }).templateParams).toEqual(["Ana", "Cafeteira"]);
   });
 
   it("sem contrato (modelo fora do espelho): a regra antiga — só chaves numéricas, em ordem numérica", () => {
-    expect(parametrosDoParceiro(null, { "10": "j", "2": "b", "1": "a", nome: "x" }).templateParams).toEqual(["a", "b", "j"]);
+    expect(partnerParameters(null, { "10": "j", "2": "b", "1": "a", nome: "x" }).templateParams).toEqual(["a", "b", "j"]);
   });
 });

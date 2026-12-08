@@ -1,19 +1,19 @@
 
 
-import type { CodigoDeMotivo, Tema } from "@/lib/branding/contraste";
-import type { CodigoDoCss } from "@/lib/branding/css";
-import type { CodigoDaResolucao } from "@/lib/branding/resolve";
+import type { ReasonCode, Theme } from "@/lib/branding/contraste";
+import type { CssCode } from "@/lib/branding/css";
+import type { ResolutionCode } from "@/lib/branding/resolve";
 
 
-export type CodigoDaMarca = CodigoDaResolucao | CodigoDeMotivo | CodigoDoCss;
+export type BrandingCode = ResolutionCode | ReasonCode | CssCode;
 
-export type Tom = "informativo" | "atencao" | "problema";
+export type Tone = "informativo" | "atencao" | "problema";
 
 
-export type Aviso = { readonly tom: Tom; readonly texto: string };
+export type Notice = { readonly tom: Tone; readonly texto: string };
 
-export type Traducao =
-  | { readonly modo: "frase"; readonly tom: Tom; readonly texto: string }
+export type Translation =
+  | { readonly modo: "frase"; readonly tom: Tone; readonly texto: string }
 
   | { readonly modo: "com_contexto"; readonly porque: string }
 
@@ -23,7 +23,7 @@ export type Traducao =
 const BLOCKED_IN_SECURITY =
   "The security check blocked the result before it reached the screen, and the brand wasn't applied.";
 
-export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
+export const TRANSLATIONS: Record<BrandingCode, Translation> = {
 
   cor_ausente: {
     modo: "silencio",
@@ -122,8 +122,8 @@ const ALERT_COLOR_NAME: Record<string, string> = {
   info: "informação",
 };
 
-function isKnownCode(code: string): code is CodigoDaMarca {
-  return Object.hasOwn(TRADUCOES, code);
+function isKnownCode(code: string): code is BrandingCode {
+  return Object.hasOwn(TRANSLATIONS, code);
 }
 
 
@@ -133,7 +133,7 @@ function list(items: readonly string[]): string {
 }
 
 
-function withoutRepeat(notices: readonly Aviso[]): Aviso[] {
+function withoutRepeat(notices: readonly Notice[]): Notice[] {
   const seen = new Set<string>();
   return notices.filter((a) => {
     if (seen.has(a.texto)) return false;
@@ -143,24 +143,24 @@ function withoutRepeat(notices: readonly Aviso[]): Aviso[] {
 }
 
 
-export type MotivoLido = {
-  readonly codigo: CodigoDaMarca;
-  readonly tema?: Tema | null;
+export type ReadReason = {
+  readonly codigo: BrandingCode;
+  readonly tema?: Theme | null;
   readonly alvo?: string | null;
 };
 
 
-export type DistanciaAteSuaCor = {
+export type DistanceToRequestedColor = {
   readonly claro: number | null;
   readonly escuro: number | null;
 };
 
 
-export function avisosDaMarca(
-  reasons: readonly MotivoLido[],
-  distance: DistanciaAteSuaCor,
-): Aviso[] {
-  const notices: Aviso[] = [];
+export function brandingNotices(
+  reasons: readonly ReadReason[],
+  distance: DistanceToRequestedColor,
+): Notice[] {
+  const notices: Notice[] = [];
   const colorsOfAlert = new Set<string>();
   let leftOfYourColor = false;
 
@@ -168,7 +168,7 @@ export function avisosDaMarca(
   const yourColorPaints = distance.claro !== null || distance.escuro !== null;
 
   for (const reason of reasons) {
-    const translation = TRADUCOES[reason.codigo];
+    const translation = TRANSLATIONS[reason.codigo];
     if (translation.modo === "silencio") continue;
     if (translation.modo === "frase") {
       notices.push({ tom: translation.tom, texto: translation.texto });
@@ -224,12 +224,12 @@ export function avisosDaMarca(
 }
 
 
-export function motivosDoFallback(reason: string | null): Aviso[] {
-  const notices: Aviso[] = [];
+export function fallbackReasons(reason: string | null): Notice[] {
+  const notices: Notice[] = [];
   for (const part of (reason ?? "").split(",")) {
     const code = (part.split("@")[0] ?? "").trim();
     if (code.length === 0) continue;
-    const translation = isKnownCode(code) ? TRADUCOES[code] : null;
+    const translation = isKnownCode(code) ? TRANSLATIONS[code] : null;
     notices.push(
       translation?.modo === "frase"
         ? { tom: "problema", texto: translation.texto }

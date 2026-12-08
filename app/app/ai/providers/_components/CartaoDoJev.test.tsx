@@ -3,16 +3,16 @@ import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  TAREFA_DA_MANIPULACAO,
-  TAREFA_DO_CLIMA,
-  TAREFA_DO_PEDIDO_DE_HUMANO,
-  TAREFA_DO_PEDIDO_PARA_PARAR,
-  TAREFA_DO_ROTEADOR,
-  TAREFA_DO_FOLLOWUP,
+  MANIPULATION_TASK,
+  MOOD_TASK,
+  HUMAN_REQUEST_TASK,
+  STOP_REQUEST_TASK,
+  ROUTER_TASK,
+  FOLLOWUP_TASK,
 } from "@/lib/ai/decisao/tarefas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-import { CartaoDoJev, jevNoPonto, useDadosDoJev, type DadosDoJev } from "./CartaoDoJev";
+import { JevCard, isJevReady, useJevData, type JevData } from "./CartaoDoJev";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/app/ai/credentials/_actions", () => ({ refreshCredentialsView: vi.fn() }));
@@ -21,12 +21,12 @@ vi.mock("sonner", () => ({
 }));
 
 type Aninhado = "provedor" | "chave" | "config" | "numeros";
-type Parcial = Partial<Omit<DadosDoJev, Aninhado>> & {
-  [K in Aninhado]?: Partial<DadosDoJev[K]>;
+type Parcial = Partial<Omit<JevData, Aninhado>> & {
+  [K in Aninhado]?: Partial<JevData[K]>;
 };
 
-function data(extra: Parcial = {}): DadosDoJev {
-  const base: DadosDoJev = {
+function data(extra: Parcial = {}): JevData {
+  const base: JevData = {
     provedor: {
       rotulo: "Jev (TypeSafe AI)",
       quandoUsar:
@@ -97,11 +97,11 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderCard(d: DadosDoJev | null, options: { erro?: string; idioma?: string } = {}) {
+function renderCard(d: JevData | null, options: { erro?: string; idioma?: string } = {}) {
   return render(
     <IdiomaProvider locale={options.idioma ?? "pt-BR"}>
       <QueryClientProvider client={new QueryClient()}>
-        <CartaoDoJev dados={d} erro={options.erro ?? null} recarregar={reload} />
+        <JevCard dados={d} erro={options.erro ?? null} recarregar={reload} />
       </QueryClientProvider>
     </IdiomaProvider>,
   );
@@ -292,7 +292,7 @@ describe("CartaoDoJev — (4) enabled, observing", () => {
 
     const dialog = await confirmDecide(screen.getByRole("button", { name: "Let Jev decide" }));
     // Explain that task's concrete effect and how to return.
-    expect(dialog).toHaveTextContent(TAREFA_DO_CLIMA.aoConfirmarDecidir);
+    expect(dialog).toHaveTextContent(MOOD_TASK.aoConfirmarDecidir);
     expect(dialog).toHaveTextContent("You can go back to only observing whenever you want.");
     await waitFor(() => expect(reload).toHaveBeenCalled());
     expect(apiCalls[0]).toEqual({ url: "/api/v1/ai/jev", metodo: "PATCH", corpo: { modo: "decide" } });
@@ -505,19 +505,19 @@ describe("CartaoDoJev — read access and language", () => {
 
 describe("jevNoPonto — the point card row", () => {
   it("appears only at the point served by Jev and while Jev is enabled", () => {
-    expect(jevNoPonto(data(), "sentiment_classify")).toBeNull();
-    expect(jevNoPonto(null, "sentiment_classify")).toBeNull();
+    expect(isJevReady(data(), "sentiment_classify")).toBeNull();
+    expect(isJevReady(null, "sentiment_classify")).toBeNull();
     const enabled = data({ config: { ligado: true } });
-    expect(jevNoPonto(enabled, "stage_classify")).toBeNull();
-    expect(jevNoPonto(enabled, "sentiment_classify")).toBe("observacao");
-    expect(jevNoPonto(data({ config: { ligado: true, modo: "decide" } }), "sentiment_classify")).toEqual({
-      decide: TAREFA_DO_CLIMA.aoDecidirNoPonto,
+    expect(isJevReady(enabled, "stage_classify")).toBeNull();
+    expect(isJevReady(enabled, "sentiment_classify")).toBe("observacao");
+    expect(isJevReady(data({ config: { ligado: true, modo: "decide" } }), "sentiment_classify")).toEqual({
+      decide: MOOD_TASK.aoDecidirNoPonto,
     });
     expect(
-      jevNoPonto(data({ config: { ligado: true }, tem_ia_de_sempre: false }), "sentiment_classify"),
+      isJevReady(data({ config: { ligado: true }, tem_ia_de_sempre: false }), "sentiment_classify"),
     ).toBe("sozinho");
   // Stopped (key has not passed validation): do not say Jev measures this point.
-    expect(jevNoPonto(data({ config: { ligado: true }, chave: { validada: false } }), "sentiment_classify")).toBeNull();
+    expect(isJevReady(data({ config: { ligado: true }, chave: { validada: false } }), "sentiment_classify")).toBeNull();
   });
 });
 
@@ -529,7 +529,7 @@ describe("useDadosDoJev — network failure", () => {
         throw new TypeError("Failed to fetch");
       }),
     );
-    const { result } = renderHook(() => useDadosDoJev(), {
+    const { result } = renderHook(() => useJevData(), {
       wrapper: ({ children }) => <IdiomaProvider locale="pt-BR">{children}</IdiomaProvider>,
     });
     await waitFor(() => expect(result.current.erro).not.toBeNull());
@@ -591,9 +591,9 @@ describe("CartaoDoJev — per task", () => {
 
   /** The dialog explains what changes for each task; deciding climate is not deciding routing. */
   it.each([
-    [TAREFA_DO_CLIMA, { modo: "decide" }],
-    [TAREFA_DA_MANIPULACAO, { tarefa: "manipulacao", estado: "decidindo" }],
-    [TAREFA_DO_ROTEADOR, { tarefa: "roteador", estado: "decidindo" }],
+    [MOOD_TASK, { modo: "decide" }],
+    [MANIPULATION_TASK, { tarefa: "manipulacao", estado: "decidindo" }],
+    [ROUTER_TASK, { tarefa: "roteador", estado: "decidindo" }],
   ])("the $id dialog explains its effect before changing it", async (task, body) => {
     renderCard(
       data({
@@ -664,18 +664,18 @@ describe("CartaoDoJev — per task", () => {
   it("jevNoPonto follows the task state at that point", () => {
     const d = (state: "observando" | "decidindo" | "desligada") =>
       data({ config: { ligado: true, modo: "decide" }, por_tarefa: [{ ...CLIMATE, estado: state }] });
-    expect(jevNoPonto(d("desligada"), "sentiment_classify")).toBeNull();
-    expect(jevNoPonto(d("observando"), "sentiment_classify")).toBe("observacao");
-    expect(jevNoPonto(d("decidindo"), "sentiment_classify")).toEqual({ decide: TAREFA_DO_CLIMA.aoDecidirNoPonto });
+    expect(isJevReady(d("desligada"), "sentiment_classify")).toBeNull();
+    expect(isJevReady(d("observando"), "sentiment_classify")).toBe("observacao");
+    expect(isJevReady(d("decidindo"), "sentiment_classify")).toEqual({ decide: MOOD_TASK.aoDecidirNoPonto });
   // Only climate decides without the usual AI (DEC-012 #5), not the new task.
     const withoutAi = data({ config: { ligado: true }, tem_ia_de_sempre: false, por_tarefa: [NEW_TASK] });
-    expect(jevNoPonto(withoutAi, "jailbreak_detect")).toBe("observacao");
+    expect(isJevReady(withoutAi, "jailbreak_detect")).toBe("observacao");
   });
 
   it("jevNoPonto: manipulation decisions ADD to the point model — it still decides rather than becoming a fallback", () => {
     const d = data({ config: { ligado: true }, por_tarefa: [{ ...NEW_TASK, estado: "decidindo" }] });
-    expect(jevNoPonto(d, "jailbreak_detect")).toEqual({ decide: TAREFA_DA_MANIPULACAO.aoDecidirNoPonto });
-    expect(TAREFA_DA_MANIPULACAO.aoDecidirNoPonto).not.toMatch(/reserva/);
+    expect(isJevReady(d, "jailbreak_detect")).toEqual({ decide: MANIPULATION_TASK.aoDecidirNoPonto });
+    expect(MANIPULATION_TASK.aoDecidirNoPonto).not.toMatch(/reserva/);
   });
 
   it("a deciding router says regular AI is still consulted and Jev cannot choose without it", () => {
@@ -693,8 +693,8 @@ describe("CartaoDoJev — per task", () => {
     expect(row).not.toHaveTextContent(/mede primeiro|só entra se ele não responder/);
     expect(row).toHaveTextContent(/Your usual AI keeps being asked on every message, at the same time as Jev, and keeps costing:/);
     expect(row).toHaveTextContent(/Without your usual AI’s response, the previous agent or the router’s “Fallback agent” counts — never Jev alone\./);
-    expect(jevNoPonto(d, "intent_router")).toEqual({ decide: TAREFA_DO_ROTEADOR.aoDecidirNoPonto });
-    expect(TAREFA_DO_ROTEADOR.aoDecidirNoPonto).not.toMatch(/mede primeiro/);
+    expect(isJevReady(d, "intent_router")).toEqual({ decide: ROUTER_TASK.aoDecidirNoPonto });
+    expect(ROUTER_TASK.aoDecidirNoPonto).not.toMatch(/mede primeiro/);
   });
 
   it("the new task shows its own agreement (from jev_observacoes), and sentiment shows its own", () => {
@@ -740,8 +740,8 @@ describe("CartaoDoJev — per task", () => {
     const HUMAN = {
       id: "humano",
       ponto: null,
-      rotulo: TAREFA_DO_PEDIDO_DE_HUMANO.rotulo,
-      oQueFaz: TAREFA_DO_PEDIDO_DE_HUMANO.oQueFaz,
+      rotulo: HUMAN_REQUEST_TASK.rotulo,
+      oQueFaz: HUMAN_REQUEST_TASK.oQueFaz,
       estado: "observando",
       novo: true,
       observacao: null,
@@ -774,8 +774,8 @@ describe("CartaoDoJev — per task", () => {
             {
               ...HUMAN,
               id: "opt_out",
-              rotulo: TAREFA_DO_PEDIDO_PARA_PARAR.rotulo,
-              oQueFaz: TAREFA_DO_PEDIDO_PARA_PARAR.oQueFaz,
+              rotulo: STOP_REQUEST_TASK.rotulo,
+              oQueFaz: STOP_REQUEST_TASK.oQueFaz,
               percebidos: { dias: 30, mensagens: 0, conversas: [] },
             },
           ],
@@ -821,8 +821,8 @@ describe("CartaoDoJev — per task", () => {
     });
 
     it.each([
-      ["humano", TAREFA_DO_PEDIDO_DE_HUMANO],
-      ["opt_out", TAREFA_DO_PEDIDO_PARA_PARAR],
+      ["humano", HUMAN_REQUEST_TASK],
+      ["opt_out", STOP_REQUEST_TASK],
     ] as const)("%s: 'Avisar a equipe' asks for confirmation with the effect — only the dialog saves", async (id, registry) => {
       renderCard(
         data({
@@ -853,7 +853,7 @@ describe("CartaoDoJev — per task", () => {
       expect(row).toHaveAttribute("data-estado", "decidindo");
       expect(row).toHaveTextContent("Notifies the team");
       expect(row).not.toHaveTextContent(/\bDecide\b/);
-      expect(screen.getByTestId("jev-decide-humano")).toHaveTextContent(TAREFA_DO_PEDIDO_DE_HUMANO.aoDecidir);
+      expect(screen.getByTestId("jev-decide-humano")).toHaveTextContent(HUMAN_REQUEST_TASK.aoDecidir);
       expect(within(row).getByRole("button", { name: "Go back to only observing" })).toBeInTheDocument();
     });
 
@@ -873,7 +873,7 @@ describe("CartaoDoJev — per task", () => {
       expect(screen.getByTestId("jev-tarefa-humano")).toHaveTextContent("Notifies the team");
     });
 
-    const PARAR = { ...HUMAN, id: "opt_out", rotulo: TAREFA_DO_PEDIDO_PARA_PARAR.rotulo, oQueFaz: TAREFA_DO_PEDIDO_PARA_PARAR.oQueFaz };
+    const PARAR = { ...HUMAN, id: "opt_out", rotulo: STOP_REQUEST_TASK.rotulo, oQueFaz: STOP_REQUEST_TASK.oQueFaz };
     const requests = (human: "observando" | "decidindo", parar: "observando" | "decidindo" = "observando") => [
       { ...HUMAN, estado: human, novo: false },
       { ...PARAR, estado: parar, novo: false },
@@ -1001,7 +1001,7 @@ describe("CartaoDoJev — per task", () => {
           por_tarefa: [
             { ...CLIMATE, estado: "desligada" },
             { ...HUMAN, sem_atendente: "ninguem_no_ar" },
-            { ...HUMAN, id: "opt_out", rotulo: TAREFA_DO_PEDIDO_PARA_PARAR.rotulo, sem_atendente: "ninguem_no_ar" },
+            { ...HUMAN, id: "opt_out", rotulo: STOP_REQUEST_TASK.rotulo, sem_atendente: "ninguem_no_ar" },
           ],
         }),
       );
@@ -1202,7 +1202,7 @@ describe("CartaoDoJev — per task", () => {
   // Climate decides; a paused task should not change the badge to "Partly decides."
     expect(screen.getByText("Deciding")).toBeInTheDocument();
     expect(screen.queryByText("Decides partly")).toBeNull();
-    expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [{ ...NEW_TASK, sem_camada: true }] }), "jailbreak_detect")).toBeNull();
+    expect(isJevReady(data({ config: { ligado: true }, por_tarefa: [{ ...NEW_TASK, sem_camada: true }] }), "jailbreak_detect")).toBeNull();
   });
 
   it("control: with the layer enabled, the same task only observes and offers to decide", () => {
@@ -1239,7 +1239,7 @@ describe("CartaoDoJev — per task", () => {
     expect(screen.queryByTestId("jev-concordancia-roteador")).toBeNull();
     expect(within(router).queryByRole("button", { name: "Let Jev decide" })).toBeNull();
     expect(screen.queryByText("Decides partly")).toBeNull();
-    expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [{ ...ROUTER, sem_roteador: true }] }), "intent_router")).toBeNull();
+    expect(isJevReady(data({ config: { ligado: true }, por_tarefa: [{ ...ROUTER, sem_roteador: true }] }), "intent_router")).toBeNull();
 
   // Control: with an active router, the same task observes and offers a decision.
     cleanup();
@@ -1316,7 +1316,7 @@ describe("independent router mode", () => {
     renderCard(d);
     expect(screen.getByTestId("jev-decide-roteador")).toHaveTextContent("The usual AI only steps in on failure, low confidence or an invalid intent.");
     expect(screen.getByTestId("jev-decide-roteador")).not.toHaveTextContent("nunca só o Jev");
-    expect(jevNoPonto(d, "intent_router")).toEqual({ decide: "Jev chooses first. The usual AI only steps in on failure, low confidence or an invalid intent." });
+    expect(isJevReady(d, "intent_router")).toEqual({ decide: "Jev chooses first. The usual AI only steps in on failure, low confidence or an invalid intent." });
   });
 
   it("offers comparison or on-demand fallback and saves the selection", async () => {
@@ -1341,7 +1341,7 @@ describe("independent router mode", () => {
     d.config.modo_roteador = "sob_demanda";
     renderCard(d);
     expect(screen.getByLabelText("How the router queries the AIs")).toHaveValue("comparacao");
-    expect(jevNoPonto(d, "intent_router")).not.toEqual({ decide: expect.stringContaining("escolhe primeiro") });
+    expect(isJevReady(d, "intent_router")).not.toEqual({ decide: expect.stringContaining("escolhe primeiro") });
   });
 
   it("read-only users see the mode but cannot change it", () => {
@@ -1355,8 +1355,8 @@ describe("CartaoDoJev — the follow-up task, which only observes", () => {
   const FOLLOWUP = {
     id: "followup",
     ponto: "followup_classify",
-    rotulo: TAREFA_DO_FOLLOWUP.rotulo,
-    oQueFaz: TAREFA_DO_FOLLOWUP.oQueFaz,
+    rotulo: FOLLOWUP_TASK.rotulo,
+    oQueFaz: FOLLOWUP_TASK.oQueFaz,
     estado: "observando",
     novo: true,
     sem_fluxo: false,
@@ -1365,8 +1365,8 @@ describe("CartaoDoJev — the follow-up task, which only observes", () => {
   const HUMAN = {
     id: "humano",
     ponto: null,
-    rotulo: TAREFA_DO_PEDIDO_DE_HUMANO.rotulo,
-    oQueFaz: TAREFA_DO_PEDIDO_DE_HUMANO.oQueFaz,
+    rotulo: HUMAN_REQUEST_TASK.rotulo,
+    oQueFaz: HUMAN_REQUEST_TASK.oQueFaz,
     estado: "observando",
     novo: false,
     sem_atendente: null,
@@ -1381,7 +1381,7 @@ describe("CartaoDoJev — the follow-up task, which only observes", () => {
       "Nos últimos 30 dias, o Jev e a sua IA de sempre puseram a resposta do cliente na mesma saída do fluxo em 3 de 4 mensagens.",
     );
     expect(screen.getByTestId("jev-concordancia-numeros-followup")).toHaveTextContent("3 de 4");
-    expect(screen.getByTestId("jev-so-observa-followup")).toHaveTextContent(TAREFA_DO_FOLLOWUP.soObserva);
+    expect(screen.getByTestId("jev-so-observa-followup")).toHaveTextContent(FOLLOWUP_TASK.soObserva);
   // "New" without promising a button it does not have.
     expect(screen.getByTestId("jev-nova-followup")).toHaveTextContent("Started on its own, only observing: nothing changes for the client.");
     expect(screen.getByTestId("jev-nova-followup")).not.toHaveTextContent(/decidir/);
@@ -1394,7 +1394,7 @@ describe("CartaoDoJev — the follow-up task, which only observes", () => {
       "Observing — your usual AI still decides. Compare the two before letting Jev decide.",
     );
   // On the point card, Jev observes while the model decides.
-    expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [FOLLOWUP] }), "followup_classify")).toBe("observacao");
+    expect(isJevReady(data({ config: { ligado: true }, por_tarefa: [FOLLOWUP] }), "followup_classify")).toBe("observacao");
   });
 
   it("only this task compares: the card does not promise to let Jev decide", () => {
@@ -1440,7 +1440,7 @@ describe("CartaoDoJev — the follow-up task, which only observes", () => {
     expect(screen.queryByTestId("jev-so-observa-followup")).toBeNull();
     expect(screen.queryByTestId("jev-nova-followup")).toBeNull();
     expect(within(row).getByRole("button", { name: "Pause this task" })).toBeInTheDocument();
-    expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [{ ...FOLLOWUP, sem_fluxo: true }] }), "followup_classify")).toBeNull();
+    expect(isJevReady(data({ config: { ligado: true }, por_tarefa: [{ ...FOLLOWUP, sem_fluxo: true }] }), "followup_classify")).toBeNull();
   });
 
   it("before enabling: without a classifying follow-up, explains why it cannot run and does not promise decisions", () => {

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { ROLE_RANK } from "@/lib/auth/types";
-import type { ConexaoCaida } from "@/lib/channels/health";
+import type { DisconnectedConnection } from "@/lib/channels/health";
 
-export function ConexaoCaidaBanner({ caidas: dropped }: { caidas: ConexaoCaida[] }) {
+export function ConnectionDownBanner({ caidas: dropped }: { caidas: DisconnectedConnection[] }) {
   const t = useT();
   const { user, activeOrg } = useAuth();
   if (dropped.length === 0) return null;

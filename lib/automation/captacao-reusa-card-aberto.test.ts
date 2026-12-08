@@ -136,7 +136,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   createLeadHandler: h.criarLead,
@@ -147,7 +147,7 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () =>
 
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefoneComNome: h.acharContato,
+  findContactByPhoneWithName: h.acharContato,
 }));
 
 import { POST } from "@/app/api/v1/webhooks/in/[token]/route";

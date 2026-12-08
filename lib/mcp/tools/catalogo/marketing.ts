@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_MARKETING = declararTools([
+export const TOOLS_MARKETING = declareTools([
   {
     name: "crm_publish_whatsapp_status",
     category: "write",

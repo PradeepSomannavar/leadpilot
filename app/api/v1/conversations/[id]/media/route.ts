@@ -8,15 +8,15 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
-import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
+import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
-import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
+import { transcodeVoiceNote } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +42,10 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (!authz.ok) return authz.response;
   // This route accepts Bearer (PUBLIC_PATHS): requests not counted here are
   // not counted anywhere — same limit used by sibling routes …
-  const writeLimit = await tetoDeEscritaDoToken(authz, "conversation_media", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "conversation_media", requestId);
   if (writeLimit) return writeLimit;
   // The token branch has no user language, so use the product default.
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Get the client from `authz`, not `createClient()`: the token branch has NO
   // session cookie, so a session client would be anonymous and RLS would return …
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // DoS guard: the body never exceeds the limit, even without Content-Length.
   // Allow 1 MB for multipart overhead; file.size remains the authoritative check.
-  const boundedBody = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
+  const boundedBody = await readSizeLimitedBody(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,
     acimaDoTeto: t("File over 50MB."),
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // Voice notes recorded in the browser are `webm` (Chrome does not record ogg),
   // which the official channel accepts and then rejects — `131053 Media upload error`, which …
-  const audio = await transcodificarNotaDeVoz({ buffer: rawBuffer, mime, notaDeVoz: isVoiceNote });
+  const audio = await transcodeVoiceNote({ buffer: rawBuffer, mime, notaDeVoz: isVoiceNote });
   const finalMime = audio.mime;
   const buffer = audio.buffer;
 
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
     {
       storage_path: storagePath,
       // The filename chosen by the user (#4457). The path above is intentionally random;
-      media_filename: nomeDeArquivoLimpo(file.name),
+      media_filename: cleanFilename(file.name),
       // The mime and size of the file that WAS STORED, not the ones that arrived.
       media_mime: finalMime,
       media_size_bytes: buffer.length,

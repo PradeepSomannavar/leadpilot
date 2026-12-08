@@ -12,7 +12,7 @@ vi.mock("@ai-sdk/openai", () => ({
 
 const readLogin = vi.fn(async (): Promise<unknown> => null);
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
-  lerLoginCodexRenovandoSeProxima: readLogin,
+  readCodexLoginRenewingIfDue: readLogin,
 }));
 
 vi.mock("@/lib/ai/runtime/tools", () => ({ pickToolsFromMcp: vi.fn(() => ({})) }));
@@ -20,8 +20,8 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   mintEphemeralToken: vi.fn(async () => ({ id: "tok-1" })),
   revokeEphemeralToken: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: vi.fn(async () => []) }));
-vi.mock("@/lib/organizacao/capacidades", () => ({ capacidadesDaOrganizacao: vi.fn(async () => []) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: vi.fn(async () => []) }));
+vi.mock("@/lib/organizacao/capacidades", () => ({ organizationCapabilities: vi.fn(async () => []) }));
 vi.mock("@/lib/atendimento/fronteira-server", () => ({
   currentExecutionJob: () => undefined,
   currentExecutionBoundary: () => undefined,

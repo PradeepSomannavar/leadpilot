@@ -3,17 +3,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { normalizarCep, type CepConsultado } from "@/lib/contacts/endereco-por-cep";
+import { normalizeCep, type CepLookup } from "@/lib/contacts/endereco-por-cep";
 
-export type EstadoDaConsultaDeCep =
+export type CepLookupState =
   "parado" | "buscando" | "preenchido" | "invalido" | "nao_encontrado" | "falhou";
 
-export function usePreenchimentoPorCep(): {
-  estado: EstadoDaConsultaDeCep;
-  buscar: (rawCep: string) => Promise<CepConsultado | null>;
+export function useCepAutofill(): {
+  estado: CepLookupState;
+  buscar: (rawCep: string) => Promise<CepLookup | null>;
   cancelar: () => void;
 } {
-  const [state, setState] = useState<EstadoDaConsultaDeCep>("parado");
+  const [state, setState] = useState<CepLookupState>("parado");
   const currentQuery = useRef(0);
 
   useEffect(
@@ -28,10 +28,10 @@ export function usePreenchimentoPorCep(): {
     setState("parado");
   }, []);
 
-  const search = useCallback(async (rawCep: string): Promise<CepConsultado | null> => {
+  const search = useCallback(async (rawCep: string): Promise<CepLookup | null> => {
     currentQuery.current += 1;
     const thisQuery = currentQuery.current;
-    const cep = normalizarCep(rawCep);
+    const cep = normalizeCep(rawCep);
     if (!cep) {
       setState("invalido");
       return null;
@@ -39,7 +39,7 @@ export function usePreenchimentoPorCep(): {
 
     setState("buscando");
     try {
-      const response = await apiClient.get<{ data: CepConsultado }>(
+      const response = await apiClient.get<{ data: CepLookup }>(
         `/api/v1/contacts/cep?cep=${cep}`,
       );
       if (thisQuery !== currentQuery.current) return null;

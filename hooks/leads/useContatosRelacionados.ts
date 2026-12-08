@@ -2,19 +2,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { ContatoRelacionado } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import type { RelatedContact } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
 
 interface RelatedContactsResponse {
-  data: ContatoRelacionado[];
+  data: RelatedContact[];
 }
 
-export function chaveDosContatosRelacionados(leadId: string | null) {
+export function relatedContactsKey(leadId: string | null) {
   return ["contatos-relacionados", leadId] as const;
 }
 
-export function useContatosRelacionados(leadId: string | null) {
+export function useRelatedContacts(leadId: string | null) {
   return useQuery({
-    queryKey: chaveDosContatosRelacionados(leadId),
+    queryKey: relatedContactsKey(leadId),
     enabled: !!leadId,
     queryFn: async () => {
       try {

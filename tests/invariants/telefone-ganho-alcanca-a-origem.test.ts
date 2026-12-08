@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, GOV_VIEWER, lastLine, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 
 const CONTACT = "cccccccc-3333-4000-8000-000000002812";
@@ -51,7 +51,7 @@ describe("0670 — contact.phone_added reaches source (#2812)", () => {
           '{}'::jsonb, '{}'::jsonb, '${GOV_ORG}'::uuid);
         rollback;`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "um viewer emitiu contact.phone_added SEM erro").not.toBeNull();
     expect(error).toContain("reserved_message_received");

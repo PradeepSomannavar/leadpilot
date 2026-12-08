@@ -3,22 +3,22 @@ import { Draggable } from "@hello-pangea/dnd";
 import type { MouseEvent } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
-import { formatValorDoNegocio, MOEDA_PADRAO } from "@/lib/money";
-import { rotuloDaRecorrencia } from "@/lib/leads/valor-recorrente";
+import { formatDealValue, DEFAULT_CURRENCY } from "@/lib/money";
+import { recurrenceLabel } from "@/lib/leads/valor-recorrente";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { resolveCardState, stageAgeLabel, type CardInput } from "@/lib/kanban/card-state";
 import { KanbanCardActions } from "./KanbanCardActions";
 import { NextActionSlot } from "./NextActionSlot";
 import { ReactivationSlot } from "./ReactivationSlot";
-import { ConversaSlot } from "./ConversaSlot";
+import { ConversationSlot } from "./ConversaSlot";
 import { ScoreSlot } from "./ScoreSlot";
 import { OwnerBadge } from "./OwnerBadge";
-import { ContatoNoCard } from "./ContatoNoCard";
-import { ArquivosNoCard } from "./ArquivosNoCard";
-import { TarefasNoCard } from "./TarefasNoCard";
+import { ContactOnCard } from "./ContatoNoCard";
+import { FilesOnCard } from "./ArquivosNoCard";
+import { TasksOnCard } from "./TarefasNoCard";
 
-export type GestoDeSelecao = "alterna" | "intervalo";
+export type SelectionGesture = "alterna" | "intervalo";
 
 interface KanbanCardProps {
   card: CardInput;
@@ -28,7 +28,7 @@ interface KanbanCardProps {
   isSelected?: boolean;
   isSelecting?: boolean;
   pulseCount?: number;
-  onSelect?: (leadId: string, gesture: GestoDeSelecao) => void;
+  onSelect?: (leadId: string, gesture: SelectionGesture) => void;
   onOpen?: (leadId: string) => void;
   etapas?: Stage[];
   onMoverPara?: (lead: Lead, stageId: string) => void;
@@ -38,7 +38,7 @@ interface KanbanCardProps {
 
 function formatValue(cents: number | null, currency: string | null): string | null {
   if (cents == null) return null;
-  return formatValorDoNegocio(cents, currency ?? MOEDA_PADRAO, { semCentavos: true });
+  return formatDealValue(cents, currency ?? DEFAULT_CURRENCY, { semCentavos: true });
 }
 
 export function KanbanCard({
@@ -58,10 +58,10 @@ export function KanbanCard({
 }: KanbanCardProps) {
   const t = useT();
   const value = formatValue(card.valueCents, card.currency);
-  const recurring = rotuloDaRecorrencia(
+  const recurring = recurrenceLabel(
     card.recurringValueCents,
     card.recurringPeriod,
-    card.currency ?? MOEDA_PADRAO,
+    card.currency ?? DEFAULT_CURRENCY,
     { semCentavos: true, sufixo: t("/month") },
   );
   const state = resolveCardState(card, t);
@@ -244,17 +244,17 @@ export function KanbanCard({
 
           {!dense && (
             <>
-              <ConversaSlot
+              <ConversationSlot
                 conversa={lead.conversa}
                 contactId={lead.contact_id}
                 phone={lead.contact_phone}
               />
 
-              <ContatoNoCard lead={lead} />
+              <ContactOnCard lead={lead} />
             </>
           )}
 
-          <ArquivosNoCard lead={lead} />
+          <FilesOnCard lead={lead} />
 
           <div
             className={cn(
@@ -269,7 +269,7 @@ export function KanbanCard({
                 agentVersion={card.owner.agentVersion}
                 foraDaEquipe={card.owner.foraDaEquipe}
               />
-              <TarefasNoCard tarefas={lead.tarefas} />
+              <TasksOnCard tarefas={lead.tarefas} />
             </div>
             <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-text-muted">
               {state.showStageAge && age

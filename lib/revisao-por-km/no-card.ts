@@ -1,25 +1,25 @@
-import { diaLocal, fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
-import { configuracaoDeRevisaoPorKm } from "@/lib/revisao-por-km/conta";
-import { armarProximaRevisao, type ResultadoDaArmacao } from "@/lib/revisao-por-km/decisao";
-import { revisaoPorKmLigada } from "@/lib/revisao-por-km/modulo";
+import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
+import { mileageReviewConfiguration } from "@/lib/revisao-por-km/conta";
+import { scheduleNextReview, type SchedulingResult } from "@/lib/revisao-por-km/decisao";
+import { isMileageReviewEnabled } from "@/lib/revisao-por-km/modulo";
 
-export interface PortasDoCard {
+export interface CardPorts {
   fusoDaOrganizacao: () => Promise<string | null>;
   gravarCampos: (fields: Record<string, unknown>) => Promise<boolean>;
 }
 
-export async function armarProximaRevisaoNoCard(args: {
+export async function scheduleNextReviewOnCard(args: {
   settings: Record<string, unknown> | null;
   camposAnteriores?: Record<string, unknown> | undefined;
   campos: Record<string, unknown>;
-  portas: PortasDoCard;
+  portas: CardPorts;
   agora?: Date;
-}): Promise<ResultadoDaArmacao> {
-  const declared = configuracaoDeRevisaoPorKm(args.settings);
+}): Promise<SchedulingResult> {
+  const declared = mileageReviewConfiguration(args.settings);
   if (!declared.ok && declared.motivo === "ausente") {
     return { status: "nenhuma_escrita", motivo: "sem_configuracao" };
   }
-  if (!(await revisaoPorKmLigada())) {
+  if (!(await isMileageReviewEnabled())) {
     return { status: "nenhuma_escrita", motivo: "modulo_desligado" };
   }
 
@@ -30,12 +30,12 @@ export async function armarProximaRevisaoNoCard(args: {
     timezone = null;
   }
 
-  return armarProximaRevisao(
+  return scheduleNextReview(
     {
       settings: args.settings,
       campos: args.campos,
       camposAnteriores: args.camposAnteriores,
-      hoje: diaLocal(args.agora ?? new Date(), fusoDaOrganizacao(timezone)),
+      hoje: localDay(args.agora ?? new Date(), organizationTimeZone(timezone)),
     },
     args.portas.gravarCampos,
   );

@@ -25,7 +25,7 @@ describe("send_message takes the product photo", () => {
   });
 
   it("the photos are prepared BEFORE the chain (outside the lock) and the wrong code comes back without sending", () => {
-    const prepare = bodySend.indexOf("prepararFotosDoProduto(");
+    const prepare = bodySend.indexOf("prepareProductPhotos(");
     const chain = bodySend.indexOf("runBeforeSend(beforeSendArgs)");
     expect(prepare).toBeGreaterThan(-1);
     expect(chain).toBeGreaterThan(-1);
@@ -34,7 +34,7 @@ describe("send_message takes the product photo", () => {
 
   it("the photo comes from INSIDE the `send` of the guardrail, with the body that the jail approved", () => {
     const send = bodySend.slice(bodySend.indexOf("send: (finalBody: string) =>"));
-    expect(send).toMatch(/enviarComFotos\(\s*finalBody,/);
+    expect(send).toMatch(/sendWithPhotos\(\s*finalBody,/);
     expect(send).toContain("anexoDoMaterial !== null ? [anexoDoMaterial] : fotosDoProduto");
   });
 });

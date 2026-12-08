@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { AuditoriaDoCandidato, type PreviaDaAbordagem } from "./_auditoria-site";
+import { CandidateAudit, type OutreachPreview } from "./_auditoria-site";
 import type { Prospect } from "@/lib/prospecting/schema";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -61,7 +61,7 @@ beforeAll(() => {
 
 describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
   it("without a website, shows only the pending skeleton without buttons", () => {
-    render(<AuditoriaDoCandidato {...props(candidato(null))} />);
+    render(<CandidateAudit {...props(candidato(null))} />);
     expect(screen.getByText("To check")).toBeVisible();
     expect(document.querySelector("[data-esqueleto]")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "View details" })).toBeNull();
@@ -69,7 +69,7 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
   });
 
   it("with a website, shows the score and one-line verdict without full details", () => {
-    render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} />);
+    render(<CandidateAudit {...props(candidato({ ...SITE_OK }))} />);
     // "Score" e o número vivem em nós de texto separados dentro do Badge.
     // site-ok + nota 5.0 + 120 avaliações = 40 + 30 + 10 = 80.
     expect(screen.getByText((_, el) => el?.textContent === "Score 80")).toBeVisible();
@@ -85,7 +85,7 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
       estrategia: { cenario: "", angulo: "", ganchos: [], objecoes: [], proximoPasso: "", complementar: null },
       score: { valor: 0, motivo: "" },
     }));
-    render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
+    render(<CandidateAudit {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
     expect(await screen.findByRole("dialog")).toBeVisible();
     expect(screen.getByRole("button", { name: "Reanalyze website" })).toBeVisible();
@@ -109,12 +109,12 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
       provisorio: false,
       tentativas: 0,
     } as NonNullable<Prospect["site"]>;
-    const { container } = render(<AuditoriaDoCandidato {...props(candidato(semSite))} />);
+    const { container } = render(<CandidateAudit {...props(candidato(semSite))} />);
     const ocorrencias = container.textContent?.match(/No website of their own/gi) ?? [];
     expect(ocorrencias).toHaveLength(1);
   });
 
-  const PREVIA: PreviaDaAbordagem = {
+  const PREVIA: OutreachPreview = {
     mensagem: "Olá, vi o site de vocês.",
     estrategia: { cenario: "", angulo: "", ganchos: [], objecoes: [], proximoPasso: "", complementar: null },
     score: { valor: 0, motivo: "" },
@@ -124,7 +124,7 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
     const rolagem = vi.mocked(Element.prototype.scrollIntoView);
     rolagem.mockClear();
     const onPrevia = vi.fn(async () => PREVIA);
-    render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
+    render(<CandidateAudit {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
     await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Outreach preview" }));
@@ -147,7 +147,7 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
     const onPrevia = vi.fn(async () => {
       throw new Error("A IA não respondeu a tempo.");
     });
-    render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
+    render(<CandidateAudit {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
     const modal = await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Outreach preview" }));
@@ -159,7 +159,7 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
 
   it("A3: without a campaign agent, the preview is disabled with an adjacent explanation", async () => {
     render(
-      <AuditoriaDoCandidato
+      <CandidateAudit
         {...props(candidato({ ...SITE_OK }))}
         temAgente={false}
       />,
@@ -171,7 +171,7 @@ describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
   });
 
   it("A3: with an agent, the preview is enabled and the sentence is absent", async () => {
-    render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} temAgente />);
+    render(<CandidateAudit {...props(candidato({ ...SITE_OK }))} temAgente />);
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
     await screen.findByRole("dialog");
     expect(screen.getByRole("button", { name: "Outreach preview" })).toBeEnabled();

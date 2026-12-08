@@ -13,8 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
-import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/origem-do-contato";
+import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
 
 export interface BusinessHoursValue {
   timezone: string;
@@ -194,7 +194,7 @@ const OFFERED_SOURCES = [
   "google_ads",
   "manual",
   "import_csv",
-  ORIGEM_AGENDA_DO_CELULAR,
+  PHONE_ADDRESS_BOOK_SOURCE,
   "nuvemshop",
 ] as const;
 
@@ -214,7 +214,7 @@ function sourceLabel(source: string, t: (text: string) => string): string {
       return t("Manual");
     case "import_csv":
       return t("Imported (CSV)");
-    case ORIGEM_AGENDA_DO_CELULAR:
+    case PHONE_ADDRESS_BOOK_SOURCE:
       return t("Phone contacts");
     case "nuvemshop":
       return "Nuvemshop";
@@ -294,7 +294,7 @@ const WEEKDAYS = [
 
 export function TriggerEditor({ value, onChange, disabled, organizationTimezone, funis: pipelines }: Props) {
   const t = useT();
-  const defaultTimezone = organizationTimezone ?? FUSO_PADRAO;
+  const defaultTimezone = organizationTimezone ?? DEFAULT_TIME_ZONE;
 
   function patchFilters(p: Partial<TriggerValue["filters"]>) {
     onChange({ ...value, filters: { ...value.filters, ...p } });

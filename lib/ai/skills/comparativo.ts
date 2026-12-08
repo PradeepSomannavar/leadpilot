@@ -1,5 +1,5 @@
 
-export interface ComparativoMatcher {
+export interface ComparisonMatcher {
 
 
   any_keywords?: string[];
@@ -8,13 +8,13 @@ export interface ComparativoMatcher {
   any_tags?: string[];
 }
 
-export interface ComparativoEntrada {
+export interface ComparisonInput {
   description: string;
   body: string;
-  matcher: ComparativoMatcher;
+  matcher: ComparisonMatcher;
 }
 
-export interface ComparativoSkill {
+export interface SkillComparison {
   descricao_mudou: boolean;
   matcher_mudou: boolean;
 
@@ -45,7 +45,7 @@ function diffList<T>(base: readonly T[], target: readonly T[]): { adicionadas: T
 }
 
 
-export function diffLinhas(base: string, target: string): { adicionadas: number; removidas: number } {
+export function diffLines(base: string, target: string): { adicionadas: number; removidas: number } {
   const rowsFrom = (text: string): string[] => (text === "" ? [] : text.split("\n"));
   const a = rowsFrom(base);
   const b = rowsFrom(target);
@@ -71,14 +71,14 @@ export function diffLinhas(base: string, target: string): { adicionadas: number;
   };
 }
 
-const ARTICLE_FIELD: Record<ComparativoSkill["mudou_em"][number], string> = {
+const ARTICLE_FIELD: Record<SkillComparison["mudou_em"][number], string> = {
   descricao: "the description",
   matcher: "the activation keywords",
   corpo: "the procedure (body)",
 };
 
 
-function buildSummary(changedIn: ComparativoSkill["mudou_em"]): string {
+function buildSummary(changedIn: SkillComparison["mudou_em"]): string {
   if (changedIn.length === 0) return "Nothing changed between the copy and the catalog.";
   if (changedIn.length === 1) return `Only ${ARTICLE_FIELD[changedIn[0]!]} changed`;
   const lastValue = changedIn[changedIn.length - 1]!;
@@ -88,7 +88,7 @@ function buildSummary(changedIn: ComparativoSkill["mudou_em"]): string {
 }
 
 
-export function compararSkill(org: ComparativoEntrada, catalog: ComparativoEntrada): ComparativoSkill {
+export function compareSkill(org: ComparisonInput, catalog: ComparisonInput): SkillComparison {
   const description_changed = org.description !== catalog.description;
 
   const anyDiff = diffList(org.matcher.any_keywords ?? [], catalog.matcher.any_keywords ?? []);
@@ -99,10 +99,10 @@ export function compararSkill(org: ComparativoEntrada, catalog: ComparativoEntra
     tagsDiff.adicionadas.length > 0 ||
     tagsDiff.removidas.length > 0;
 
-  const rows = diffLinhas(org.body, catalog.body);
+  const rows = diffLines(org.body, catalog.body);
   const body_changed = rows.adicionadas > 0 || rows.removidas > 0;
 
-  const changed_in: ComparativoSkill["mudou_em"] = [];
+  const changed_in: SkillComparison["mudou_em"] = [];
   if (description_changed) changed_in.push("descricao");
   if (matcher_changed) changed_in.push("matcher");
   if (body_changed) changed_in.push("corpo");

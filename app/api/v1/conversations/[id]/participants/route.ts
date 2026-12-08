@@ -7,12 +7,12 @@ import { z } from "zod";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
-import { requireRole, orgAtivaDaApi } from "@/lib/auth/require-role";
+import { requireRole, apiActiveOrganization } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  convidarParticipanteSchema,
-  removerParticipanteSchema,
+  inviteParticipantSchema,
+  removeParticipantSchema,
   validateRequest,
 } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,8 +44,8 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const t = (text: string) => traduzir(text, user.idioma);
-  const activeOrganization = await orgAtivaDaApi(user, requestId);
+  const t = (text: string) => translate(text, user.idioma);
+  const activeOrganization = await apiActiveOrganization(user, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const orgId = activeOrganization.org?.orgId;
   if (!orgId) {
@@ -91,14 +91,14 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId;
   if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   let input;
   try {
-    input = await validateRequest(convidarParticipanteSchema, req);
+    input = await validateRequest(inviteParticipantSchema, req);
   } catch (error) {
     if (error instanceof ApiError) {
       return fail(error.code, error.message, error.status, {
@@ -193,14 +193,14 @@ export async function DELETE(req: NextRequest, ctx: RouteContext): Promise<Respo
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId;
   if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   let input;
   try {
-    input = await validateRequest(removerParticipanteSchema, req);
+    input = await validateRequest(removeParticipantSchema, req);
   } catch (error) {
     if (error instanceof ApiError) {
       return fail(error.code, error.message, error.status, {

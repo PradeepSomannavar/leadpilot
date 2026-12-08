@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 import {
-  VERSAO_DO_ATESTADO,
-  type DadosDoAtestado,
+  CERTIFICATE_VERSION,
+  type CertificateData,
 } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { renderAtestadoPdf } from "@/lib/lgpd/atestado-renderer";
-import { BUCKET_DO_ATESTADO, emitirAtestadoDeAnonimizacao } from "@/lib/lgpd/emitir-atestado";
+import { renderCertificatePdf } from "@/lib/lgpd/atestado-renderer";
+import { CERTIFICATE_BUCKET, issueAnonymizationCertificate } from "@/lib/lgpd/emitir-atestado";
 
-function date(over: Partial<DadosDoAtestado> = {}): DadosDoAtestado {
+function date(over: Partial<CertificateData> = {}): CertificateData {
   return {
     request_id: "11111111-2222-3333-4444-555555555555",
     organization_id: "org-1",
@@ -56,7 +56,7 @@ describe("issuing the certificate", () => {
     process.env.LGPD_SIGNING_KEY = "chave-de-assinatura-de-teste-bem-longa";
     const r = await (async () => {
       try {
-        return await emitirAtestadoDeAnonimizacao(admin as never, date());
+        return await issueAnonymizationCertificate(admin as never, date());
       } finally {
         if (keyBefore === undefined) delete process.env.LGPD_SIGNING_KEY;
         else process.env.LGPD_SIGNING_KEY = keyBefore;
@@ -64,7 +64,7 @@ describe("issuing the certificate", () => {
     })();
 
     expect(recorded).toHaveLength(1);
-    expect(recorded[0]!.bucket).toBe(BUCKET_DO_ATESTADO);
+    expect(recorded[0]!.bucket).toBe(CERTIFICATE_BUCKET);
     expect(recorded[0]!.path).toBe("org-1/11111111-2222-3333-4444-555555555555/atestado.pdf");
     expect(recorded[0]!.path.startsWith(`${date().organization_id}/`)).toBe(true);
 
@@ -84,7 +84,7 @@ describe("issuing the certificate", () => {
   });
 
   it("the output file is a real PDF, not an empty Buffer", async () => {
-    const bytes = await renderAtestadoPdf({
+    const bytes = await renderCertificatePdf({
       dados: date(),
       codigo: "AAAA-BBBB-CCCC-DDDD",
       algoritmo: "hmac-sha256",
@@ -98,7 +98,7 @@ describe("issuing the certificate", () => {
     const { admin, gravados: recorded } = storageFalse(null);
     process.env.LGPD_SIGNING_KEY = "chave-de-assinatura-de-teste-bem-longa";
     try {
-      await emitirAtestadoDeAnonimizacao(admin as never, date());
+      await issueAnonymizationCertificate(admin as never, date());
     } finally {
       delete process.env.LGPD_SIGNING_KEY;
     }
@@ -119,7 +119,7 @@ describe("issuing the certificate", () => {
     const before = process.env.LGPD_SIGNING_KEY;
     delete process.env.LGPD_SIGNING_KEY;
     try {
-      const r = await emitirAtestadoDeAnonimizacao(admin as never, date());
+      const r = await issueAnonymizationCertificate(admin as never, date());
       expect(r.algoritmo).toBe("sha256");
       expect(r.pades).toBe(false);
     } finally {
@@ -129,12 +129,12 @@ describe("issuing the certificate", () => {
 
   it("Storage that refuses LAUNCHES — this is what allows the worker to register that it has not left", async () => {
     const { admin } = storageFalse("bucket not found");
-    await expect(emitirAtestadoDeAnonimizacao(admin as never, date())).rejects.toThrow(
+    await expect(issueAnonymizationCertificate(admin as never, date())).rejects.toThrow(
       "atestado_upload_failed: bucket not found",
     );
   });
 
   it("the format of the recorded document is what the code signs (stable version)", () => {
-    expect(VERSAO_DO_ATESTADO).toBe("atestado-de-anonimizacao.v1");
+    expect(CERTIFICATE_VERSION).toBe("atestado-de-anonimizacao.v1");
   });
 });

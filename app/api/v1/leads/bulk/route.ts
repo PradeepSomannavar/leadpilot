@@ -8,28 +8,28 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { resolveOwnerPatch } from "@/lib/leads/owner-patch";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { bulkLeadActionSchema, validateRequest } from "@/lib/schemas";
 import {
-  decideMotivoDaPerda,
-  etapaDePerda,
-  razaoDaPerdaNaTimeline,
-  recusaDeMotivoDaPerdaPeloBanco,
+  decideLossReason,
+  lostStage,
+  timelineLossReason,
+  databaseLossReasonRejection,
 } from "@/lib/leads/motivo-da-perda";
 import {
   modoDeReabertura,
   recusaReabertura,
 } from "@/lib/leads/reabertura";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
 import { createClient } from "@/lib/supabase/server";
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
 
   let input;
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       let recusaDoMotivo: { codigo: string; mensagem: string } | null = null;
       const leadsWithoutReason: string[] = [];
       for (const row of visible) {
-        const verdict = decideMotivoDaPerda({
+        const verdict = decideLossReason({
           etapaDeDestino: destinationStage,
           motivo: batchReason,
           motivoAtual: row.lost_reason ?? null,
@@ -181,7 +181,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       for (const row of visible) {
         const pipelineId = (row as { pipeline_id?: string | null }).pipeline_id ?? "";
         if (!settingsByPipeline.has(pipelineId)) {
-          settingsByPipeline.set(pipelineId, await settingsDoFunil(supabase, pipelineId || null));
+          settingsByPipeline.set(pipelineId, await pipelineSettings(supabase, pipelineId || null));
         }
       }
       let recusaDeReabertura: { codigo: string; mensagem: string } | null = null;
@@ -212,11 +212,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       for (const row of visible) {
         const pipelineId = (row as { pipeline_id?: string | null }).pipeline_id ?? null;
         const rowSettings = settingsByPipeline.get(pipelineId ?? "") ?? null;
-        const verdict = validaCamposExigidos({
+        const verdict = validateRequiredFields({
           lead: row as unknown as Record<string, unknown>,
           settingsDoFunil: rowSettings,
           // ponytail: one database call per card, only in pipelines with a required file field.
-          camposComAnexo: await camposComAnexo(supabase, rowSettings, organizationId, row.id),
+          camposComAnexo: await fieldsWithAttachment(supabase, rowSettings, organizationId, row.id),
           destino: {
             stageId: destinationStage.id,
             desfecho: destinationStage.is_won
@@ -233,7 +233,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         }
       }
       if (leadIdsMissingFields.length > 0) {
-        const recusa = recusaDeCamposObrigatorios(
+        const recusa = requiredFieldsRejection(
           Object.values(missingByLead).flat(),
           user.idioma,
         );
@@ -254,7 +254,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (error) {
         // Safety net (#917): a database refusal for a loss reason (the
         // reason was supplied but isn't in this pipeline's vocabulary) becomes a business refusal …
-        const databaseRefusal = recusaDeMotivoDaPerdaPeloBanco(error, user.idioma);
+        const databaseRefusal = databaseLossReasonRejection(error, user.idioma);
         if (databaseRefusal) {
           return fail(databaseRefusal.codigo, databaseRefusal.mensagem, 422, { requestId });
         }
@@ -286,7 +286,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // A NEW loss is when the destination stage closes the deal NOW: loss stage and card
       // that wasn't already lost. A previously lost card only changes stage.
       const isNewLoss = (row: BulkMovedLead) =>
-        etapaDePerda(destinationStage) && statusDoCard.get(row.lead_id) !== "lost";
+        lostStage(destinationStage) && statusDoCard.get(row.lead_id) !== "lost";
       // The reason cited in the row is what STAYED in the column: the batch reason if
       // supplied, otherwise the card's existing reason (a reopened card lost again …
       const retainedReason = (row: BulkMovedLead) =>
@@ -307,7 +307,7 @@ export async function POST(req: NextRequest): Promise<Response> {
             actor: { type: "user", id: user.id },
             reason:
               newLoss && motivo.length > 0
-                ? razaoDaPerdaNaTimeline(motivo)
+                ? timelineLossReason(motivo)
                 : stageChangeReason(
                     stageNames.get(row.from_stage_id) ?? null,
                     stageNames.get(input.params.stage_id) ?? null,
@@ -325,7 +325,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           if (!r.ok) {
             // Bulk is the worst case of the three: N leads moved, and one activity failure
             // disappears alongside the other N-1 successful ones.
-            await registraFalhaDeAtividade(supabase, {
+            await recordActivityFailure(supabase, {
               organizationId,
               leadId: row.lead_id,
               tipo: "stage_changed",

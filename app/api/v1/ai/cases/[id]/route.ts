@@ -7,11 +7,11 @@ import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { conversasVisiveisDosCasos, lerChamado } from "@/lib/escalacao/chamados";
+import { visibleCaseConversations, readTicket } from "@/lib/escalacao/chamados";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
@@ -31,10 +31,10 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   try {
     // The scope is resolved through the SESSION client and covers only THIS case — not the
     // entire organization.
-    const visibleTo = await conversasVisiveisDosCasos(await createClient(), org.orgId, {
+    const visibleTo = await visibleCaseConversations(await createClient(), org.orgId, {
       caseId: id,
     });
-    caseRecord = await lerChamado(createAdminClient(), org.orgId, id, { visiveisPara: visibleTo });
+    caseRecord = await readTicket(createAdminClient(), org.orgId, id, { visiveisPara: visibleTo });
   } catch (error) {
     // Same fix as the list route (see the `catch` in `app/api/v1/ai/cases/route.ts`):
     logger.error("[ai/cases] falha ao carregar o caso", {

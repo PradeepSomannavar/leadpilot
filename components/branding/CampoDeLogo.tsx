@@ -7,25 +7,25 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ajustarLogo } from "@/lib/branding/ajuste-de-logo";
-import { melhorFrenteSobre } from "@/lib/branding/contraste";
-import { lonaDoNavegador } from "@/lib/branding/lona-do-navegador";
-import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { adjustLogo } from "@/lib/branding/ajuste-de-logo";
+import { bestForegroundOver } from "@/lib/branding/contraste";
+import { browserCanvas } from "@/lib/branding/lona-do-navegador";
+import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import { useT } from "@/hooks/i18n/useT";
 
 function surface(theme: "claro" | "escuro"): string {
-  const found = REGUA_DO_PRODUTO[theme].base.find((b) => b.chave === "--color-surface");
-  return found?.hex ?? REGUA_DO_PRODUTO[theme].base[0]?.hex ?? "#ffffff";
+  const found = PRODUCT_SCALE[theme].base.find((b) => b.chave === "--color-surface");
+  return found?.hex ?? PRODUCT_SCALE[theme].base[0]?.hex ?? "#ffffff";
 }
 
 const SURFACE_LIGHT = surface("claro");
 const SURFACE_DARK = surface("escuro");
 
-export type EscopoDoLogo = "instalacao" | "organizacao";
+export type LogoScope = "instalacao" | "organizacao";
 
 interface Props {
-  readonly escopo: EscopoDoLogo;
+  readonly escopo: LogoScope;
   readonly logoDaCamada: { readonly url: string | null; readonly escuraUrl?: string | null };
   readonly logoHerdado: string | null;
   readonly logoEscuroHerdado?: string | null;
@@ -44,7 +44,7 @@ const ERROR_IN_PORTUGUESE: Record<string, string> = {
 const REASON_OF_LIMIT =
   "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.";
 
-export function CampoDeLogo({
+export function LogoField({
   escopo: scope,
   logoDaCamada: logoOfLayer,
   logoHerdado: logoInherited,
@@ -98,7 +98,7 @@ export function CampoDeLogo({
   async function send(fileChosen: File, themeLocal: "claro" | "escuro" = "claro") {
     setSending(true);
     try {
-      const { arquivo: file, recusar: reject } = await ajustarLogo(fileChosen, lonaDoNavegador);
+      const { arquivo: file, recusar: reject } = await adjustLogo(fileChosen, browserCanvas);
       if (reject) {
         toast.error(t(REASON_OF_LIMIT));
         return;
@@ -181,7 +181,7 @@ export function CampoDeLogo({
           ) : null}
         </div>
         <p className="text-xs text-text-muted">
-          {t("PNG or JPG, up to")} {Math.round(TAMANHO_MAXIMO_DO_LOGO / 1024)}{" "}
+          {t("PNG or JPG, up to")} {Math.round(MAX_LOGO_SIZE / 1024)}{" "}
           {t(
             "KB. Prefer a transparent background. SVG is not accepted: it can run code when opened directly from the image's address.",
           )}
@@ -267,7 +267,7 @@ export function CampoDeLogo({
                 ) : (
                   <span
                     className="text-sm font-semibold tracking-tight"
-                    style={{ color: melhorFrenteSobre(background) }}
+                    style={{ color: bestForegroundOver(background) }}
                   >
                     {nameInEffect}
                   </span>

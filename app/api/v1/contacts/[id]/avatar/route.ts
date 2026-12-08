@@ -2,10 +2,10 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { extractBearer } from "@/lib/mcp/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,14 +38,14 @@ export async function GET(
     if (!authz.ok) return authz.response;
     // This route is in PUBLIC_PATHS, so there is no upstream rate limit:
     // anything not counted here is not counted anywhere.
-    const rateLimitResponse = await tetoDeEscritaDoToken(authz, "contacts", requestId);
+    const rateLimitResponse = await tokenWriteLimit(authz, "contacts", requestId);
     if (rateLimitResponse) return rateLimitResponse;
     orgId = authz.organizationId;
   } else {
     // Door (a) — browser: loadAuthUser + active organization, ALWAYS the route's
     // existing path, with no new behavior.
     const authUser = await loadAuthUser();
-    const activeOrganizationResult = await orgAtivaDaApi(authUser, requestId);
+    const activeOrganizationResult = await apiActiveOrganization(authUser, requestId);
     if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
     const activeOrg = activeOrganizationResult.org;
     if (!activeOrg) {
@@ -67,7 +67,7 @@ export async function GET(
       .maybeSingle();
     if (scopeError)
       return fail("internal_error", "Couldn't check the contact.", 500, { requestId });
-    if (!visible) return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
+    if (!visible) return withRequestId(new Response(null, { status: 404 }), requestId);
   }
   const admin = createAdminClient();
   // Service role bypasses RLS: the organization_id filter is mandatory and comes
@@ -83,7 +83,7 @@ export async function GET(
   if (!row?.avatar_storage_path || row.is_anonymized) {
     // 404, not an error: "no photo" is normal for most contacts, and the
     // <AvatarFallback> with initials handles it.
-    return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
+    return withRequestId(new Response(null, { status: 404 }), requestId);
   }
 
   const { data: signed, error } = await admin.storage
@@ -91,12 +91,12 @@ export async function GET(
     .createSignedUrl(row.avatar_storage_path, SIGNED_TTL_SECONDS);
 
   if (error || !signed?.signedUrl) {
-    return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
+    return withRequestId(new Response(null, { status: 404 }), requestId);
   }
 
   // Response.redirect() returns immutable headers — Cache-Control cannot be
   // added afterward. That's why the 307 is built by hand.
-  return comIdDaRequisicao(new Response(null, {
+  return withRequestId(new Response(null, {
     status: 307,
     headers: {
       Location: signed.signedUrl,

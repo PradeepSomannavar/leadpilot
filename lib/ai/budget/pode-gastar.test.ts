@@ -7,7 +7,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
 
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
-import { podeGastarComIa } from "@/lib/ai/budget/pode-gastar";
+import { canSpendOnAi } from "@/lib/ai/budget/pode-gastar";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -77,7 +77,7 @@ beforeEach(() => {
 describe("podeGastarComIa", () => {
   it("blocking + exceeded cap + already warned this month: NOT allowed (positive control)", async () => {
     admin({ modo: "bloquear", avisosNoMes: 1 });
-    expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
+    expect(await canSpendOnAi(ORG, "sentiment_classify")).toEqual({
       pode: false,
       porque: "teto_atingido",
       gastoCents: 1500,
@@ -87,7 +87,7 @@ describe("podeGastarComIa", () => {
 
   it("an organization without an ai_budgets row proceeds without reading the full snapshot", async () => {
     admin({ modo: undefined });
-    expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
+    expect(await canSpendOnAi(ORG, "sentiment_classify")).toEqual({
       pode: true,
       porque: "modo_desligado",
     });
@@ -96,14 +96,14 @@ describe("podeGastarComIa", () => {
 
   it("off mode proceeds without reading the full snapshot", async () => {
     admin({ modo: "off" });
-    expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
+    expect((await canSpendOnAi(ORG, "sentiment_classify")).pode).toBe(true);
     expect(getBudgetStatus).not.toHaveBeenCalled();
   });
 
   it("warning-only mode with an exceeded cap PROCEEDS", async () => {
     admin({ modo: "avisar", avisosNoMes: 1 });
     vi.mocked(getBudgetStatus).mockResolvedValue(status({ enforcement_mode: "avisar" }));
-    expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
+    expect(await canSpendOnAi(ORG, "sentiment_classify")).toEqual({
       pode: true,
       porque: "avisar_e_seguir",
     });
@@ -111,18 +111,18 @@ describe("podeGastarComIa", () => {
 
   it("blocking without a monthly warning PROCEEDS: nobody stops without prior notice (condition 6)", async () => {
     admin({ modo: "bloquear", avisosNoMes: 0 });
-    expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
+    expect((await canSpendOnAi(ORG, "sentiment_classify")).pode).toBe(true);
   });
 
   it("the installation emergency off switch PROCEEDS even when armed and over cap", async () => {
     admin({ modo: "bloquear", avisosNoMes: 1 });
     vi.mocked(getBudgetStatus).mockResolvedValue(status({ enforcement_env: "off" }));
-    expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
+    expect((await canSpendOnAi(ORG, "sentiment_classify")).pode).toBe(true);
   });
 
   it("mode-read failure PROCEEDS", async () => {
     admin({ erroDaLinha: "conexão recusada" });
-    expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
+    expect(await canSpendOnAi(ORG, "sentiment_classify")).toEqual({
       pode: true,
       porque: "leitura_falhou",
     });
@@ -130,14 +130,14 @@ describe("podeGastarComIa", () => {
 
   it("warning-count failure PROCEEDS (resolves to not warned)", async () => {
     admin({ modo: "bloquear", erroDoAviso: "timeout" });
-    expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
+    expect((await canSpendOnAi(ORG, "sentiment_classify")).pode).toBe(true);
   });
 
   it("an admin-client throw (missing env) PROCEEDS and never propagates", async () => {
     vi.mocked(createAdminClient).mockImplementation(() => {
       throw new Error("SUPABASE_SERVICE_ROLE_KEY ausente");
     });
-    expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
+    expect(await canSpendOnAi(ORG, "sentiment_classify")).toEqual({
       pode: true,
       porque: "leitura_falhou",
     });

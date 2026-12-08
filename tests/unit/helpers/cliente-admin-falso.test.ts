@@ -2,13 +2,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  arquivosForaDaOrganizacao,
-  cadeiasDeEscrita,
-  cadeiasForaDaOrganizacao,
-  criarClienteAdminFalso,
-  rpcsForaDaOrganizacao,
-  type ArquivoRegistrado,
-  type OpcoesDoFalso,
+  filesOutsideOrganization,
+  writeChains,
+  chainsOutsideOrganization,
+  createFakeAdminClient,
+  rpcsOutsideOrganization,
+  type RecordedFile,
+  type FakeOptions,
 } from "@/tests/unit/helpers/cliente-admin-falso";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -77,8 +77,8 @@ function contacts(): Row[] {
   ];
 }
 
-function newValue(options: Partial<OpcoesDoFalso> = {}) {
-  const falseValue = criarClienteAdminFalso({ orgDona: ORG, ...options });
+function newValue(options: Partial<FakeOptions> = {}) {
+  const falseValue = createFakeAdminClient({ orgDona: ORG, ...options });
   return { ...falseValue, db: falseValue.cliente as Db };
 }
 
@@ -144,7 +144,7 @@ describe("fake admin client — what the chain achieves", () => {
 
     expect(result.data).toEqual([]);
     expect(cadeias).toHaveLength(1);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("table in mesasSemOrganizacao reaches the row without the filter and is not accused", async () => {
@@ -156,9 +156,9 @@ describe("fake admin client — what the chain achieves", () => {
     const result = await db.from("calendar_service_schedule").select("*").eq("event_type_id", "t1");
 
     expect(idsOf(result)).toEqual(["h1"]);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG, { tabelasSemOrganizacao: tablesWithoutOrganization })).toEqual([]);
+    expect(chainsOutsideOrganization(cadeias, ORG, { tabelasSemOrganizacao: tablesWithoutOrganization })).toEqual([]);
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("organizations with id eq reaches the organization line and is not accused", async () => {
@@ -168,7 +168,7 @@ describe("fake admin client — what the chain achieves", () => {
     const result = await db.from("organizations").select("*").eq("id", ORG);
 
     expect(idsOf(result)).toEqual([ORG]);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual([]);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual([]);
   });
 
   it("organizations filtered by the id of another organization is accused", async () => {
@@ -177,7 +177,7 @@ describe("fake admin client — what the chain achieves", () => {
     });
     await db.from("organizations").select("*").eq("id", ORG_B);
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 });
 
@@ -315,21 +315,21 @@ describe("fake admin client — insert and upsert", () => {
     const { db, cadeias } = newValue();
     await db.from("contacts").insert({ nome: "Sem org" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("insert with the organization_id of B is accused when the organization is A", async () => {
     const { db, cadeias } = newValue();
     await db.from("contacts").insert({ organization_id: ORG_B, nome: "De B" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("insert with the organization_id of the organization is not accused", async () => {
     const { db, cadeias } = newValue();
     await db.from("contacts").insert({ organization_id: ORG, nome: "De A" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual([]);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual([]);
   });
 
   it("insertion of multiple lines is accused if ONE of them is from another organization", async () => {
@@ -339,7 +339,7 @@ describe("fake admin client — insert and upsert", () => {
       { organization_id: ORG_B, nome: "De B" },
     ]);
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("insert without select does not return rows in data", async () => {
@@ -392,7 +392,7 @@ describe("fake admin client — insert and upsert", () => {
     const { db, cadeias } = newValue();
     await db.from("contacts").upsert({ id: "c9", organization_id: ORG_B, nome: "De B" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 });
 
@@ -431,7 +431,7 @@ describe("fake admin client — update and delete", () => {
     await db.from("contacts").update({ status: "fechado" }).eq("id", "c1");
 
     expect(rows.contacts?.find((row) => row.id === "c1")).toMatchObject({ status: "novo" });
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("update that changes organization_id to another organization is accused even with the filter", async () => {
@@ -442,7 +442,7 @@ describe("fake admin client — update and delete", () => {
       .eq("organization_id", ORG)
       .eq("id", "c1");
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 
   it("update that reaffirms the organization itself, with the filter, is not accused", async () => {
@@ -453,7 +453,7 @@ describe("fake admin client — update and delete", () => {
       .eq("organization_id", ORG)
       .eq("id", "c1");
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual([]);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual([]);
   });
 
   it("delete with the organization filter removes the line and only it", async () => {
@@ -469,7 +469,7 @@ describe("fake admin client — update and delete", () => {
     await db.from("contacts").delete().eq("id", "c1");
 
     expect(rows.contacts).toHaveLength(4);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
+    expect(chainsOutsideOrganization(cadeias, ORG)).toEqual(cadeias);
   });
 });
 
@@ -483,7 +483,7 @@ describe("fake admin client — writingstrings", () => {
     await db.from("contacts").delete().eq("organization_id", ORG).eq("id", "c2");
 
     expect(cadeias).toHaveLength(5);
-    expect(cadeiasDeEscrita(cadeias).map((chain) => chain.operacao)).toEqual([
+    expect(writeChains(cadeias).map((chain) => chain.operacao)).toEqual([
       "insert",
       "update",
       "upsert",
@@ -495,7 +495,7 @@ describe("fake admin client — writingstrings", () => {
     const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
     await db.from("contacts").select("*").eq("organization_id", ORG);
 
-    expect(cadeiasDeEscrita(cadeias)).toEqual([]);
+    expect(writeChains(cadeias)).toEqual([]);
   });
 });
 
@@ -558,7 +558,7 @@ describe("fake admin client — rpc", () => {
       const { db, rpcs } = newValue();
       await db.rpc("fn_de_b", { [key]: ORG_B });
 
-      expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual(["fn_de_b"]);
+      expect(rpcsOutsideOrganization(rpcs, ORG)).toEqual(["fn_de_b"]);
     },
   );
 
@@ -566,7 +566,7 @@ describe("fake admin client — rpc", () => {
     const { db, rpcs } = newValue();
     await db.rpc("fn_de_a", { p_org: ORG });
 
-    expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual([]);
+    expect(rpcsOutsideOrganization(rpcs, ORG)).toEqual([]);
   });
 
   it("rpcsForaDaOrganizacao ignores null or missing organization argument", async () => {
@@ -574,7 +574,7 @@ describe("fake admin client — rpc", () => {
     await db.rpc("fn_nula", { p_org: null });
     await db.rpc("fn_sem_org", { p_valor: 1 });
 
-    expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual([]);
+    expect(rpcsOutsideOrganization(rpcs, ORG)).toEqual([]);
   });
 
   it("rpcsForaDaOrganizacao lists the name of each call from another organization, in order", async () => {
@@ -583,7 +583,7 @@ describe("fake admin client — rpc", () => {
     await db.rpc("fn_ruim_1", { p_org: ORG_B });
     await db.rpc("fn_ruim_2", { p_organization_id: ORG_B });
 
-    expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual(["fn_ruim_1", "fn_ruim_2"]);
+    expect(rpcsOutsideOrganization(rpcs, ORG)).toEqual(["fn_ruim_1", "fn_ruim_2"]);
   });
 });
 
@@ -617,30 +617,30 @@ describe("fake admin client — storage", () => {
     ]);
   });
 
-  const file = (path: string): ArquivoRegistrado => ({ bucket: "internal-media", caminho: path, operacao: "upload" });
+  const file = (path: string): RecordedFile => ({ bucket: "internal-media", caminho: path, operacao: "upload" });
 
   it("ArquivosForaDaOrganizacao does not show the path that has the organization as a segment", () => {
     const uploads = [file(`${ORG}/c/a.png`), file(`internal/${ORG}/c/b.png`)];
 
-    expect(arquivosForaDaOrganizacao(uploads, ORG)).toEqual([]);
+    expect(filesOutsideOrganization(uploads, ORG)).toEqual([]);
   });
 
   it("ArquivosForaDaOrganizacao shows the path of another organization", () => {
     const ofB = file(`${ORG_B}/c/a.png`);
 
-    expect(arquivosForaDaOrganizacao([ofB], ORG)).toEqual([ofB]);
+    expect(filesOutsideOrganization([ofB], ORG)).toEqual([ofB]);
   });
 
   it("ArquivosForaDaOrganizacao shows path without any organization segment", () => {
     const loose = file("c/a.png");
 
-    expect(arquivosForaDaOrganizacao([loose], ORG)).toEqual([loose]);
+    expect(filesOutsideOrganization([loose], ORG)).toEqual([loose]);
   });
 
   it("ArquivosForaDaOrganizacao indicates a path in which the organization is just the prefix of a segment", () => {
     const similar = file(`${ORG}-copia/c/a.png`);
 
-    expect(arquivosForaDaOrganizacao([similar], ORG)).toEqual([similar]);
+    expect(filesOutsideOrganization([similar], ORG)).toEqual([similar]);
   });
 });
 

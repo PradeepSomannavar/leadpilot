@@ -3,16 +3,16 @@ import { describe, expect, it } from "vitest";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
 
 import {
-  cabeNaJanela,
-  decideEncaixe,
-  escolherCandidato,
-  ordenarFila,
-  configDaListaDeEsperaSchema,
-  prazoDaOferta,
-  textoDaOferta,
-  type InscricaoNaEspera,
-  type ServicoDaEspera,
-  type VagaAberta,
+  fitsWindow,
+  decideWaitlistOffer,
+  chooseCandidate,
+  sortQueue,
+  waitlistConfigSchema,
+  offerDeadline,
+  offerText,
+  type WaitlistEntry,
+  type WaitlistService,
+  type OpenSlot,
 } from "@/lib/agenda/lista-de-espera";
 
 const TIMEZONE = "America/Sao_Paulo";
@@ -20,7 +20,7 @@ const TIMEZONE = "America/Sao_Paulo";
 const TUESDAY_9_H = new Date("2026-11-03T12:00:00.000Z");
 const NOW = new Date("2026-11-03T09:00:00.000Z");
 
-function slot(over: Partial<VagaAberta> = {}): VagaAberta {
+function slot(over: Partial<OpenSlot> = {}): OpenSlot {
   return {
     appointmentId: "vaga-1",
     startsAt: TUESDAY_9_H,
@@ -31,7 +31,7 @@ function slot(over: Partial<VagaAberta> = {}): VagaAberta {
   };
 }
 
-function service(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
+function service(over: Partial<WaitlistService> = {}): WaitlistService {
   return {
     eventTypeId: "servico-limpeza",
     nome: "Limpeza",
@@ -41,7 +41,7 @@ function service(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
   };
 }
 
-function registration(over: Partial<InscricaoNaEspera> = {}): InscricaoNaEspera {
+function registration(over: Partial<WaitlistEntry> = {}): WaitlistEntry {
   return {
     id: "espera-1",
     contactId: "contato-1",
@@ -60,18 +60,18 @@ const TUESDAY_OF_MORNING: ScheduleWindow = { dow: 2, start: "09:00", end: "12:00
 
 describe("What does the vacancy entail?", () => {
   it("refuses service longer than the hole — 90 minutes on a 60-meter hole", () => {
-    const decision = decideEncaixe(slot(), service({ duracaoMinutos: 90 }), registration(), NOW);
+    const decision = decideWaitlistOffer(slot(), service({ duracaoMinutos: 90 }), registration(), NOW);
     expect(decision).toEqual({ cabe: false, motivo: "servico_nao_cabe" });
   });
 
   it("accepts service that ends EXACTLY at the end of the vacancy", () => {
-    const decision = decideEncaixe(slot(), service({ duracaoMinutos: 60 }), registration(), NOW);
+    const decision = decideWaitlistOffer(slot(), service({ duracaoMinutos: 60 }), registration(), NOW);
     expect(decision).toEqual({ cabe: true });
   });
 
   it("2-hour slot accepts two different 1-hour slots — the duration is of the service, not the vacancy", () => {
     const slotOfTwoHours = slot({ endsAt: new Date(TUESDAY_9_H.getTime() + 120 * 60_000) });
-    expect(decideEncaixe(slotOfTwoHours, service({ duracaoMinutos: 60 }), registration(), NOW)).toEqual({
+    expect(decideWaitlistOffer(slotOfTwoHours, service({ duracaoMinutos: 60 }), registration(), NOW)).toEqual({
       cabe: true,
     });
   });
@@ -79,7 +79,7 @@ describe("What does the vacancy entail?", () => {
 
 describe("o profissional", () => {
   it("refusal when the person asked for another professional", () => {
-    const decision = decideEncaixe(
+    const decision = decideWaitlistOffer(
       slot(),
       service(),
       registration({ ownerUserId: "doutor-bruno" }),
@@ -90,12 +90,12 @@ describe("o profissional", () => {
 
   it("accepted when the person asked for that professional", () => {
     expect(
-      decideEncaixe(slot(), service(), registration({ ownerUserId: "doutora-ana" }), NOW),
+      decideWaitlistOffer(slot(), service(), registration({ ownerUserId: "doutora-ana" }), NOW),
     ).toEqual({ cabe: true });
   });
 
   it("'any professional' accepts the vacancy of whoever opened it", () => {
-    expect(decideEncaixe(slot(), service(), registration({ ownerUserId: null }), NOW)).toEqual({
+    expect(decideWaitlistOffer(slot(), service(), registration({ ownerUserId: null }), NOW)).toEqual({
       cabe: true,
     });
   });
@@ -107,19 +107,19 @@ describe("the windows that the person offered", () => {
       startsAt: new Date("2026-11-04T06:00:00.000Z"),
       endsAt: new Date("2026-11-04T07:00:00.000Z"),
     });
-    expect(decideEncaixe(ofMadrugada, service(), registration({ janelas: [] }), NOW)).toEqual({
+    expect(decideWaitlistOffer(ofMadrugada, service(), registration({ janelas: [] }), NOW)).toEqual({
       cabe: true,
     });
   });
 
   it("accepted within the right day window", () => {
     const registrationWithWindow = registration({ janelas: [TUESDAY_OF_MORNING] });
-    expect(decideEncaixe(slot(), service(), registrationWithWindow, NOW)).toEqual({ cabe: true });
+    expect(decideWaitlistOffer(slot(), service(), registrationWithWindow, NOW)).toEqual({ cabe: true });
   });
 
   it("refusal on another day of the week", () => {
     const wednesday: ScheduleWindow = { dow: 3, start: "09:00", end: "12:00" };
-    expect(decideEncaixe(slot(), service(), registration({ janelas: [wednesday] }), NOW)).toEqual({
+    expect(decideWaitlistOffer(slot(), service(), registration({ janelas: [wednesday] }), NOW)).toEqual({
       cabe: false,
       motivo: "fora_da_janela",
     });
@@ -132,7 +132,7 @@ describe("the windows that the person offered", () => {
       startsAt: new Date("2026-11-03T14:30:00.000Z"),
       endsAt: new Date("2026-11-03T15:30:00.000Z"),
     });
-    expect(decideEncaixe(onzeAndMeia, service(), registration({ janelas: [TUESDAY_OF_MORNING] }), NOW)).toEqual({
+    expect(decideWaitlistOffer(onzeAndMeia, service(), registration({ janelas: [TUESDAY_OF_MORNING] }), NOW)).toEqual({
       cabe: false,
       motivo: "fora_da_janela",
     });
@@ -141,17 +141,17 @@ describe("the windows that the person offered", () => {
       startsAt: new Date("2026-11-03T13:00:00.000Z"),
       endsAt: new Date("2026-11-03T14:00:00.000Z"),
     });
-    expect(decideEncaixe(ten, service(), registration({ janelas: [TUESDAY_OF_MORNING] }), NOW)).toEqual({
+    expect(decideWaitlistOffer(ten, service(), registration({ janelas: [TUESDAY_OF_MORNING] }), NOW)).toEqual({
       cabe: true,
     });
   });
 
   it("window with text that it is not time does not become a rule: it is discarded", () => {
     const quebrada = [{ dow: 2, start: "manhã", end: "12:00" }] as unknown as ScheduleWindow[];
-    expect(cabeNaJanela(quebrada, TUESDAY_9_H, 60, TIMEZONE)).toBe(false);
+    expect(fitsWindow(quebrada, TUESDAY_9_H, 60, TIMEZONE)).toBe(false);
 
 
-    expect(decideEncaixe(slot(), service(), registration({ janelas: quebrada }), NOW)).toEqual({
+    expect(decideWaitlistOffer(slot(), service(), registration({ janelas: quebrada }), NOW)).toEqual({
       cabe: false,
       motivo: "fora_da_janela",
     });
@@ -160,7 +160,7 @@ describe("the windows that the person offered", () => {
 
 describe("in advance", () => {
   it("refusal when the person asked for 48 hours and the vacancy is in 3 hours", () => {
-    const decision = decideEncaixe(slot(), service(), registration({ antecedenciaMinimaHoras: 48 }), NOW);
+    const decision = decideWaitlistOffer(slot(), service(), registration({ antecedenciaMinimaHoras: 48 }), NOW);
     expect(decision).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
   });
 
@@ -169,7 +169,7 @@ describe("in advance", () => {
       startsAt: new Date(NOW.getTime() + 60 * 60_000),
       endsAt: new Date(NOW.getTime() + 120 * 60_000),
     });
-    const decision = decideEncaixe(
+    const decision = decideWaitlistOffer(
       slotFromHereOneHour,
       service({ avisoMinimoMinutos: 120 }),
       registration(),
@@ -184,7 +184,7 @@ describe("in advance", () => {
       endsAt: new Date(NOW.getTime() + 4 * 60 * 60_000),
     });
     expect(
-      decideEncaixe(
+      decideWaitlistOffer(
         slotFromHere3H,
         service({ avisoMinimoMinutos: 120 }),
         registration({ antecedenciaMinimaHoras: 48 }),
@@ -193,7 +193,7 @@ describe("in advance", () => {
     ).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
 
     expect(
-      decideEncaixe(
+      decideWaitlistOffer(
         slotFromHere3H,
         service({ avisoMinimoMinutos: 120 }),
         registration({ antecedenciaMinimaHoras: 2 }),
@@ -205,7 +205,7 @@ describe("in advance", () => {
 
 describe("term and validity", () => {
   it("expired registration is not called", () => {
-    const decision = decideEncaixe(
+    const decision = decideWaitlistOffer(
       slot(),
       service(),
       registration({ validoAte: new Date("2026-11-02T00:00:00.000Z") }),
@@ -215,7 +215,7 @@ describe("term and validity", () => {
   });
 
   it("vacancy that has already started is not offered", () => {
-    const decision = decideEncaixe(slot({ startsAt: new Date("2026-11-03T08:00:00.000Z") }), service(), registration(), NOW);
+    const decision = decideWaitlistOffer(slot({ startsAt: new Date("2026-11-03T08:00:00.000Z") }), service(), registration(), NOW);
     expect(decision).toEqual({ cabe: false, motivo: "vaga_no_passado" });
   });
 });
@@ -224,26 +224,26 @@ describe("the order of the queue", () => {
   it("urgency is first come first served", () => {
     const old = registration({ id: "a", urgencia: 0, createdAt: new Date("2026-10-01T10:00:00.000Z") });
     const urgent = registration({ id: "b", urgencia: 5, createdAt: new Date("2026-11-01T10:00:00.000Z") });
-    expect(ordenarFila([old, urgent]).map((i) => i.id)).toEqual(["b", "a"]);
+    expect(sortQueue([old, urgent]).map((i) => i.id)).toEqual(["b", "a"]);
   });
 
   it("in the emergency draw, whoever arrived first", () => {
     const first = registration({ id: "a", createdAt: new Date("2026-10-01T10:00:00.000Z") });
     const second = registration({ id: "b", createdAt: new Date("2026-10-02T10:00:00.000Z") });
-    expect(ordenarFila([second, first]).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(sortQueue([second, first]).map((i) => i.id)).toEqual(["a", "b"]);
   });
 
   it("total tie is broken by id — the order cannot alternate between rounds", () => {
     const x = registration({ id: "b" });
     const y = registration({ id: "a" });
-    expect(ordenarFila([x, y]).map((i) => i.id)).toEqual(["a", "b"]);
-    expect(ordenarFila([y, x]).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(sortQueue([x, y]).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(sortQueue([y, x]).map((i) => i.id)).toEqual(["a", "b"]);
   });
 
   it("choose the first one that FITS, not the first in line", () => {
     const notFits = registration({ id: "a", eventTypeId: "servico-longa" });
     const fits = registration({ id: "b", eventTypeId: "servico-limpeza" });
-    const chosen = escolherCandidato(
+    const chosen = chooseCandidate(
       slot(),
       [notFits, fits],
       (id) => (id === "servico-longa" ? service({ eventTypeId: id, duracaoMinutos: 90 }) : service({ eventTypeId: id })),
@@ -253,7 +253,7 @@ describe("the order of the queue", () => {
   });
 
   it("service that no longer exists does not enter the account", () => {
-    const chosen = escolherCandidato(
+    const chosen = chooseCandidate(
       slot(),
       [registration({ id: "a", eventTypeId: "apagado" })],
       () => null,
@@ -276,8 +276,8 @@ describe("the offer deadline comes from the organization", () => {
       startsAt: new Date(NOW.getTime() + 72 * 60 * 60_000),
       endsAt: new Date(NOW.getTime() + 73 * 60 * 60_000),
     });
-    expect(prazoDaOferta(slotFromHere3Days, NOW, config)?.getTime()).toBe(NOW.getTime() + 120 * 60_000);
-    expect(prazoDaOferta(slotFromHere3Days, NOW, { ...config, prazo_maximo_minutos: 30 })?.getTime()).toBe(
+    expect(offerDeadline(slotFromHere3Days, NOW, config)?.getTime()).toBe(NOW.getTime() + 120 * 60_000);
+    expect(offerDeadline(slotFromHere3Days, NOW, { ...config, prazo_maximo_minutos: 30 })?.getTime()).toBe(
       NOW.getTime() + 30 * 60_000,
     );
   });
@@ -287,7 +287,7 @@ describe("the offer deadline comes from the organization", () => {
       startsAt: new Date(NOW.getTime() + 90 * 60_000),
       endsAt: new Date(NOW.getTime() + 150 * 60_000),
     });
-    expect(prazoDaOferta(slotFromHereOneHourAndMeia, NOW, config)?.getTime()).toBe(NOW.getTime() + 75 * 60_000);
+    expect(offerDeadline(slotFromHereOneHourAndMeia, NOW, config)?.getTime()).toBe(NOW.getTime() + 75 * 60_000);
   });
 
   it("Without the minimum deadline, the vacancy will not be offered", () => {
@@ -295,16 +295,16 @@ describe("the offer deadline comes from the organization", () => {
       startsAt: new Date(NOW.getTime() + 20 * 60_000),
       endsAt: new Date(NOW.getTime() + 80 * 60_000),
     });
-    expect(prazoDaOferta(slotFromHere20Min, NOW, config)).toBeNull();
+    expect(offerDeadline(slotFromHere20Min, NOW, config)).toBeNull();
   });
 });
 
 describe("deadlines have no standard value", () => {
   it("incomplete configuration is refused", () => {
-    expect(configDaListaDeEsperaSchema.safeParse({ ativa: true }).success).toBe(false);
-    expect(configDaListaDeEsperaSchema.safeParse(undefined).success).toBe(false);
+    expect(waitlistConfigSchema.safeParse({ ativa: true }).success).toBe(false);
+    expect(waitlistConfigSchema.safeParse(undefined).success).toBe(false);
     expect(
-      configDaListaDeEsperaSchema.safeParse({
+      waitlistConfigSchema.safeParse({
         ativa: true,
         prazo_maximo_minutos: 60,
         margem_antes_minutos: 0,
@@ -314,7 +314,7 @@ describe("deadlines have no standard value", () => {
 
   it("the minimum term is no more than the maximum", () => {
     expect(
-      configDaListaDeEsperaSchema.safeParse({
+      waitlistConfigSchema.safeParse({
         ativa: true,
         prazo_maximo_minutos: 30,
         margem_antes_minutos: 0,
@@ -327,7 +327,7 @@ describe("deadlines have no standard value", () => {
 describe("the text of the offer", () => {
   it("tells the day, time, service, duration and UNTIL WHEN to respond", () => {
     const expiresIn = new Date("2026-11-03T11:45:00.000Z");
-    const text = textoDaOferta(slot(), service(), expiresIn);
+    const text = offerText(slot(), service(), expiresIn);
     expect(text).toContain("Tuesday 03/11 às 09:00");
     expect(text).toContain("Limpeza");
     expect(text).toContain("60 min");

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Case {
@@ -51,9 +51,9 @@ function reservationReason(reason: string, t: (text: string) => string): string 
   return reason;
 }
 
-export function RoteamentoResultados() {
+export function RoutingResults() {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const [days, setDays] = useState("30");
   const [mode, setMode] = useState("");
   const [routerId, setRouterId] = useState("");

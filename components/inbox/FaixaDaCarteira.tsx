@@ -1,9 +1,9 @@
 "use client";
 
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useCarteiraDoContato } from "@/hooks/contacts/useCarteiraDoContato";
+import { useContactPortfolio } from "@/hooks/contacts/useCarteiraDoContato";
 import { useT } from "@/hooks/i18n/useT";
-import { estadoDaCarteira, faixaDaCarteiraAparece } from "@/lib/carteira/tela";
+import { portfolioState, isPortfolioBannerVisible } from "@/lib/carteira/tela";
 import { UsersThree } from "@/lib/ui/icons";
 
 interface Props {
@@ -11,17 +11,17 @@ interface Props {
   quemAtendeId: string | null | undefined;
 }
 
-export function FaixaDaCarteira({ contactId, quemAtendeId: whoServesId }: Props) {
+export function PortfolioBanner({ contactId, quemAtendeId: whoServesId }: Props) {
   const t = useT();
-  const portfolio = useCarteiraDoContato(contactId, true);
+  const portfolio = useContactPortfolio(contactId, true);
   const members = useAssignableMembers(true);
 
   const ownerId = portfolio.data?.dono_user_id ?? null;
-  const state = estadoDaCarteira(
+  const state = portfolioState(
     { dono_user_id: ownerId, qualificado: portfolio.data?.qualificado === true },
     whoServesId,
   );
-  if (!faixaDaCarteiraAparece(state)) return null;
+  if (!isPortfolioBannerVisible(state)) return null;
 
   const member = (members.data ?? []).find((m) => m.user_id === ownerId) ?? null;
   const nameOfOwner = member?.full_name ?? t("another salesperson");

@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { meetPgSupabase } from "../support/meet-pg-supabase";
-import { ehVistoAzul } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-visto-azul";
 import { createAdminClient } from "@/lib/supabase/admin";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seedGov, GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "./gov-helpers";
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/agenda/google/sync-store";
 import { assertMeetingDeliveryPg } from "@/lib/agenda/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
@@ -628,7 +628,7 @@ it("actual controlled delivery: queue→gates→ledger→handler→HTTP; replay 
     ).rows[0];
   const bodies: Record<string, unknown>[] = [];
   const receiver = createServer(async (req, res) => {
-    if (ehVistoAzul(req.url)) {
+    if (isBlueReadReceipt(req.url)) {
       res.end("{}");
       return;
     }
@@ -897,7 +897,7 @@ it.each(["reclaim", "cancel", "redact"] as const)(
         await pool.query("select fn_lgpd_cascade_redact_contact($1,$2,null)", [f.org, f.contact]);
     };
     const receiver = createServer(async (req, res) => {
-      if (ehVistoAzul(req.url)) {
+      if (isBlueReadReceipt(req.url)) {
         res.end("{}");
         return;
       }
@@ -1201,7 +1201,7 @@ async function controlledDelivery(
   let mutation = false,
     receiverError: unknown;
   const receiver = createServer(async (req, res) => {
-    if (ehVistoAzul(req.url)) {
+    if (isBlueReadReceipt(req.url)) {
       res.end("{}");
       return;
     }

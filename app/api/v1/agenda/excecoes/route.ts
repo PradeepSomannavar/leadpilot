@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { fusoDasExcecoes, instantesDaExcecao } from "@/lib/agenda/fechamentos-na-grade";
+import { exceptionsTimeZone, exceptionInstants } from "@/lib/agenda/fechamentos-na-grade";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   return ok(
     rows.map((l) => ({
       ...l,
-      ...instantesDaExcecao(l, timezones.daPessoa.get(l.user_id) ?? timezones.daOrganizacao),
+      ...exceptionInstants(l, timezones.daPessoa.get(l.user_id) ?? timezones.daOrganizacao),
     })),
     { requestId },
   );
@@ -99,12 +99,12 @@ async function personTimezones(
       .in("user_id", ids),
     supabase.from("organizations").select("timezone").eq("id", orgId).maybeSingle(),
   ]);
-  const organizationTimezone = fusoUtilizavel(
+  const organizationTimezone = isUsableTimeZone(
     (organization.data as { timezone?: string | null } | null)?.timezone,
   );
   const daPessoa = new Map<string, string>();
   for (const d of (disponibilidades.data ?? []) as Array<{ user_id: string; schedule: unknown }>) {
-    daPessoa.set(d.user_id, fusoDasExcecoes(d.schedule, organizationTimezone));
+    daPessoa.set(d.user_id, exceptionsTimeZone(d.schedule, organizationTimezone));
   }
   return { daOrganizacao: organizationTimezone, daPessoa };
 }
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const readResult = createSchema.safeParse(await req.json().catch(() => ({})));
   if (!readResult.success) {
@@ -180,7 +180,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const readResult = deleteSchema.safeParse(await req.json().catch(() => ({})));
   if (!readResult.success) return fail("validation_failed", t("invalid id."), 422, { requestId });

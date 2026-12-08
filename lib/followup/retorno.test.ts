@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   agendaRetorno,
-  cancelaRetorno,
-  listaRetornos,
-  situacaoDoRetorno,
-  statusDaPromessaNaFila,
-  validaInstanteDoRetorno,
+  cancelCallback,
+  listCallbacks,
+  callbackStatus,
+  queuedPromiseStatus,
+  validateCallbackInstant,
   type PayloadDoRetorno,
   type RetornoAgendado,
   type RetornoDb,
 } from "./retorno";
-import { resolveJanelaDeRetorno, RETORNO_MIN_AHEAD_MS_PADRAO } from "./janela";
+import { resolveReturnWindow, RETORNO_MIN_AHEAD_MS_PADRAO } from "./janela";
 
 const NOW = new Date("2026-08-04T12:00:00Z");
 const WINDOW = { minAheadMs: 30 * 60_000, maxAheadMs: 30 * 86_400_000, staggerWindowMs: 0 };
@@ -61,13 +61,13 @@ function fakeDb(over: Partial<RetornoDb> = {}): Spy {
 
 describe("validaInstanteDoRetorno", () => {
   it("rejects non-ISO-8601 dates", () => {
-    const r = validaInstanteDoRetorno("amanhã de manhã", NOW, WINDOW);
+    const r = validateCallbackInstant("amanhã de manhã", NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_invalido");
   });
 
   it("rejects past instants", () => {
-    const r = validaInstanteDoRetorno("2026-08-04T11:59:00Z", NOW, WINDOW);
+    const r = validateCallbackInstant("2026-08-04T11:59:00Z", NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_no_passado");
   });
@@ -75,22 +75,22 @@ describe("validaInstanteDoRetorno", () => {
   it("rejects times within minimum notice", () => {
 
 
-    const r = validaInstanteDoRetorno("2026-08-04T12:29:00Z", NOW, WINDOW);
+    const r = validateCallbackInstant("2026-08-04T12:29:00Z", NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_fora_da_janela");
   });
 
   it("accepts EXACT minimum notice", () => {
-    const r = validaInstanteDoRetorno("2026-08-04T12:30:00Z", NOW, WINDOW);
+    const r = validateCallbackInstant("2026-08-04T12:30:00Z", NOW, WINDOW);
     expect(r.ok).toBe(true);
   });
 
   it("accepts EXACT maximum horizon; rejects one minute beyond", () => {
     const inLimit = new Date(NOW.getTime() + WINDOW.maxAheadMs).toISOString();
-    expect(validaInstanteDoRetorno(inLimit, NOW, WINDOW).ok).toBe(true);
+    expect(validateCallbackInstant(inLimit, NOW, WINDOW).ok).toBe(true);
 
     const beyond = new Date(NOW.getTime() + WINDOW.maxAheadMs + 60_000).toISOString();
-    const r = validaInstanteDoRetorno(beyond, NOW, WINDOW);
+    const r = validateCallbackInstant(beyond, NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_fora_da_janela");
   });
@@ -179,7 +179,7 @@ describe("agendaRetorno", () => {
 describe("cancelaRetorno", () => {
   it("cancels scheduled returns", async () => {
     const spyLocal4 = fakeDb();
-    const r = await cancelaRetorno(
+    const r = await cancelCallback(
       spyLocal4.db,
       { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
@@ -196,7 +196,7 @@ describe("cancelaRetorno", () => {
 
 
     const spyLocal5 = fakeDb({ buscaPorId: async () => returnFake({ situacao: "disparado" }) });
-    const r = await cancelaRetorno(
+    const r = await cancelCallback(
       spyLocal5.db,
       { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
@@ -210,7 +210,7 @@ describe("cancelaRetorno", () => {
 
   it("losing dispatch races yields ja_encerrado, never success", async () => {
     const spyLocal6 = fakeDb({ marcaCancelado: async () => false });
-    const r = await cancelaRetorno(
+    const r = await cancelCallback(
       spyLocal6.db,
       { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
@@ -223,7 +223,7 @@ describe("cancelaRetorno", () => {
 
   it("missing returns yield nao_encontrado", async () => {
     const spyLocal7 = fakeDb({ buscaPorId: async () => null });
-    const r = await cancelaRetorno(
+    const r = await cancelCallback(
       spyLocal7.db,
       { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
@@ -237,23 +237,23 @@ describe("cancelaRetorno", () => {
 
 describe("situacaoDoRetorno", () => {
   it("distinguishes canceled from fired beyond enabled=false", () => {
-    expect(situacaoDoRetorno({ enabled: true, cancelled_at: null })).toBe("agendado");
-    expect(situacaoDoRetorno({ enabled: false, cancelled_at: null })).toBe("disparado");
-    expect(situacaoDoRetorno({ enabled: false, cancelled_at: "2026-08-04T12:00:00Z" })).toBe(
+    expect(callbackStatus({ enabled: true, cancelled_at: null })).toBe("agendado");
+    expect(callbackStatus({ enabled: false, cancelled_at: null })).toBe("disparado");
+    expect(callbackStatus({ enabled: false, cancelled_at: "2026-08-04T12:00:00Z" })).toBe(
       "cancelado",
     );
   });
 
   it("enabled=false with org_nao_operante is NOT fired", () => {
     expect(
-      situacaoDoRetorno({ enabled: false, cancelled_at: null, last_error: "org_nao_operante" }),
+      callbackStatus({ enabled: false, cancelled_at: null, last_error: "org_nao_operante" }),
     ).toBe("nao_disparado");
-    expect(situacaoDoRetorno({ enabled: false, cancelled_at: null, last_error: null })).toBe("disparado");
+    expect(callbackStatus({ enabled: false, cancelled_at: null, last_error: null })).toBe("disparado");
     expect(
-      situacaoDoRetorno({ enabled: false, cancelled_at: "2026-08-04T12:00:00Z", last_error: "org_nao_operante" }),
+      callbackStatus({ enabled: false, cancelled_at: "2026-08-04T12:00:00Z", last_error: "org_nao_operante" }),
     ).toBe("cancelado");
     expect(
-      situacaoDoRetorno({ enabled: true, cancelled_at: null, last_error: "org_nao_operante" }),
+      callbackStatus({ enabled: true, cancelled_at: null, last_error: "org_nao_operante" }),
     ).toBe("agendado");
   });
 });
@@ -267,34 +267,34 @@ describe("listaRetornos", () => {
         return [];
       },
     });
-    await listaRetornos(spyLocal8.db, { orgId: ORG, contactId: CONTACT }, { limite: 5000 });
-    await listaRetornos(spyLocal8.db, { orgId: ORG, contactId: CONTACT }, { limite: 0 });
+    await listCallbacks(spyLocal8.db, { orgId: ORG, contactId: CONTACT }, { limite: 5000 });
+    await listCallbacks(spyLocal8.db, { orgId: ORG, contactId: CONTACT }, { limite: 0 });
     expect(limits).toEqual([100, 1]);
   });
 });
 
 describe("resolveJanelaDeRetorno", () => {
   it("absent/garbage variables use defaults", () => {
-    expect(resolveJanelaDeRetorno({}).minAheadMs).toBe(RETORNO_MIN_AHEAD_MS_PADRAO);
-    expect(resolveJanelaDeRetorno({ FOLLOWUP_MIN_AHEAD_MS: "abc" }).minAheadMs).toBe(
+    expect(resolveReturnWindow({}).minAheadMs).toBe(RETORNO_MIN_AHEAD_MS_PADRAO);
+    expect(resolveReturnWindow({ FOLLOWUP_MIN_AHEAD_MS: "abc" }).minAheadMs).toBe(
       RETORNO_MIN_AHEAD_MS_PADRAO,
     );
   });
 
   it("respects configured knobs rather than constants", () => {
-    expect(resolveJanelaDeRetorno({ FOLLOWUP_MIN_AHEAD_MS: "600000" }).minAheadMs).toBe(600_000);
+    expect(resolveReturnWindow({ FOLLOWUP_MIN_AHEAD_MS: "600000" }).minAheadMs).toBe(600_000);
 
-    expect(resolveJanelaDeRetorno({ CRON_STAGGER_WINDOW_MS: "0" }).staggerWindowMs).toBe(0);
+    expect(resolveReturnWindow({ CRON_STAGGER_WINDOW_MS: "0" }).staggerWindowMs).toBe(0);
   });
 });
 
 describe("statusDaPromessaNaFila", () => {
   it("organization-disabled returns are NOT completed", () => {
-    expect(statusDaPromessaNaFila({ enabled: false, cancelled_at: null, last_error: "org_nao_operante" })).toBe("não disparada");
+    expect(queuedPromiseStatus({ enabled: false, cancelled_at: null, last_error: "org_nao_operante" })).toBe("não disparada");
   });
   it("genuinely fired returns remain completed; canceled/live states unchanged", () => {
-    expect(statusDaPromessaNaFila({ enabled: false, cancelled_at: null, last_error: null })).toBe("concluída");
-    expect(statusDaPromessaNaFila({ enabled: false, cancelled_at: "2026-01-01", last_error: "org_nao_operante" })).toBe("cancelada");
-    expect(statusDaPromessaNaFila({ enabled: true, cancelled_at: null, last_error: "org_nao_operante" })).toBe("agendada");
+    expect(queuedPromiseStatus({ enabled: false, cancelled_at: null, last_error: null })).toBe("concluída");
+    expect(queuedPromiseStatus({ enabled: false, cancelled_at: "2026-01-01", last_error: "org_nao_operante" })).toBe("cancelada");
+    expect(queuedPromiseStatus({ enabled: true, cancelled_at: null, last_error: "org_nao_operante" })).toBe("agendada");
   });
 });

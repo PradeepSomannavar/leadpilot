@@ -1,17 +1,17 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolverAgenteDaConversa, type CandidatoDeAgente } from "@/lib/ai/agents/agente-da-conversa";
+import { resolveConversationAgent, type AgentCandidate } from "@/lib/ai/agents/agente-da-conversa";
 import { logger } from "@/lib/logger";
 
-export type ComandoDeCanal = "on" | "off";
+export type ChannelControl = "on" | "off";
 
 
 const ENABLE = "#on";
 const DISABLE = "#off";
 
 
-export function lerComandoDeControle(body: string | null | undefined): ComandoDeCanal | null {
+export function readControlCommand(body: string | null | undefined): ChannelControl | null {
   if (typeof body !== "string") return null;
   const normalized = body.trim().toLowerCase();
   if (normalized === ENABLE) return "on";
@@ -20,7 +20,7 @@ export function lerComandoDeControle(body: string | null | undefined): ComandoDe
 }
 
 
-export async function agenteAceitaComandoDeCelular(
+export async function agentAcceptsMobileCommand(
   supabase: SupabaseClient,
   organizationId: string,
   conversationId: string,
@@ -54,8 +54,8 @@ export async function agenteAceitaComandoDeCelular(
       .is("archived_at", null);
     if (agErr) throw new Error(agErr.message);
 
-    const { agente: agent } = resolverAgenteDaConversa(
-      (candidates ?? []) as Array<CandidatoDeAgente & { config: unknown }>,
+    const { agente: agent } = resolveConversationAgent(
+      (candidates ?? []) as Array<AgentCandidate & { config: unknown }>,
       {
         active_ai_agent_id: conversation.active_ai_agent_id as string | null,
         versoesPublicadasNaSessao: versionsPublishedInSession,

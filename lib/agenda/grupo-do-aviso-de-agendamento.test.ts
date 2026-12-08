@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
-import type { DepsDeGrupos } from "@/lib/grupos/servico";
+import type { GroupDeps } from "@/lib/grupos/servico";
 
-import { confereGrupoDaConexao } from "./grupo-do-aviso-de-agendamento";
+import { verifyConnectionGroup } from "./grupo-do-aviso-de-agendamento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONNECTION = "22222222-2222-4222-8222-222222222222";
@@ -12,7 +12,7 @@ const FROM_CONNECTION = "120363000000000001@g.us";
 const FROM_ANOTHER_NUMBER = "120363000000000002@g.us";
 const NUMBER_LEFT = "120363000000000003@g.us";
 
-function deps(opts: { canalFora?: boolean } = {}): DepsDeGrupos {
+function deps(opts: { canalFora?: boolean } = {}): GroupDeps {
   return {
     db: {
       lerSessao: vi.fn(async () => ({ provider: DEFAULT_CHANNEL_PROVIDER, sessionRef: "s1", groupsCapability: "full" as const })),
@@ -37,21 +37,21 @@ const base = { organizationId: ORG, channelSessionId: CONNECTION, grupoAtual: nu
 
 describe("check connection group", () => {
   it("accepts a group containing the connection's number", async () => {
-    expect(await confereGrupoDaConexao(deps(), { ...base, grupo: FROM_CONNECTION })).toBe("ok");
+    expect(await verifyConnectionGroup(deps(), { ...base, grupo: FROM_CONNECTION })).toBe("ok");
   });
 
   it("rejects a group outside this connection", async () => {
-    expect(await confereGrupoDaConexao(deps(), { ...base, grupo: FROM_ANOTHER_NUMBER })).toBe("fora_da_conexao");
+    expect(await verifyConnectionGroup(deps(), { ...base, grupo: FROM_ANOTHER_NUMBER })).toBe("fora_da_conexao");
   });
 
   it("rejects as a new group one that the number has already left", async () => {
-    expect(await confereGrupoDaConexao(deps(), { ...base, grupo: NUMBER_LEFT })).toBe("fora_da_conexao");
+    expect(await verifyConnectionGroup(deps(), { ...base, grupo: NUMBER_LEFT })).toBe("fora_da_conexao");
   });
 
   it("the already-saved group passes without querying the channel", async () => {
     const d = deps({ canalFora: true });
     expect(
-      await confereGrupoDaConexao(d, {
+      await verifyConnectionGroup(d, {
         ...base,
         grupo: NUMBER_LEFT,
         grupoAtual: NUMBER_LEFT,
@@ -64,7 +64,7 @@ describe("check connection group", () => {
   it("the same group with ANOTHER connection queries the new connection's list", async () => {
     const d = deps();
     expect(
-      await confereGrupoDaConexao(d, {
+      await verifyConnectionGroup(d, {
         ...base,
         grupo: NUMBER_LEFT,
         grupoAtual: NUMBER_LEFT,
@@ -75,11 +75,11 @@ describe("check connection group", () => {
   });
 
   it("an unresponsive channel never becomes `ok`", async () => {
-    expect(await confereGrupoDaConexao(deps({ canalFora: true }), { ...base, grupo: FROM_CONNECTION })).toBe("sem_resposta");
+    expect(await verifyConnectionGroup(deps({ canalFora: true }), { ...base, grupo: FROM_CONNECTION })).toBe("sem_resposta");
   });
 
   it("without a connection no group is valid", async () => {
-    expect(await confereGrupoDaConexao(deps(), { ...base, channelSessionId: null, grupo: FROM_CONNECTION })).toBe(
+    expect(await verifyConnectionGroup(deps(), { ...base, channelSessionId: null, grupo: FROM_CONNECTION })).toBe(
       "fora_da_conexao",
     );
   });

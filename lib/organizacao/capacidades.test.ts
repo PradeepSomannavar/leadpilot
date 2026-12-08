@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { capacidadesDaOrganizacao, capacidadesLigadas } from "./capacidades";
+import { organizationCapabilities, enabledCapabilities } from "./capacidades";
 
 describe("capacidadesLigadas — só the booleano true liga", () => {
   it("proposals.enabled === true liga propostas, with the módulo of the instalaçãthe enabled", () => {
-    expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"])).toEqual(["propostas"]);
+    expect(enabledCapabilities({ proposals: { enabled: true } }, ["propostas"])).toEqual(["propostas"]);
   });
   it("false, ausente, string and lixo: disabled, without lançar", () => {
     for (const s of [
@@ -18,25 +18,25 @@ describe("capacidadesLigadas — só the booleano true liga", () => {
       { proposals: { enabled: "true" } },
       { proposals: "ligado" },
     ]) {
-      expect(capacidadesLigadas(s, ["propostas"]), JSON.stringify(s)).toEqual([]);
+      expect(enabledCapabilities(s, ["propostas"]), JSON.stringify(s)).toEqual([]);
     }
   });
   it("the capacidade of the produto liga só with settings.catalogo.capacidade === true, without módulo", () => {
-    expect(capacidadesLigadas({ catalogo: { capacidade: true } }, [])).toEqual(["capacidade_do_produto"]);
+    expect(enabledCapabilities({ catalogo: { capacidade: true } }, [])).toEqual(["capacidade_do_produto"]);
     for (const s of [{ catalogo: { capacidade: false } }, { catalogo: { capacidade: "true" } }, { catalogo: true }, {}, null]) {
-      expect(capacidadesLigadas(s, []), JSON.stringify(s)).toEqual([]);
+      expect(enabledCapabilities(s, []), JSON.stringify(s)).toEqual([]);
     }
   });
 
   it("módulo of the instalaçãthe disabled: the company ligada nãthe conta", () => {
-    expect(capacidadesLigadas({ proposals: { enabled: true } }, [])).toEqual([]);
-    expect(capacidadesLigadas({ proposals: { enabled: true } }, ["banco_externo"])).toEqual([]);
+    expect(enabledCapabilities({ proposals: { enabled: true } }, [])).toEqual([]);
+    expect(enabledCapabilities({ proposals: { enabled: true } }, ["banco_externo"])).toEqual([]);
   });
 });
 
 describe("capacidadesLigadas — apresentaçãthe of the catálogo", () => {
   it("settings.catalogo.apresentacao === true liga, without depender of módulo of the instalaçãthe", () => {
-    expect(capacidadesLigadas({ catalogo: { apresentacao: true } }, [])).toEqual(["apresentacao_do_catalogo"]);
+    expect(enabledCapabilities({ catalogo: { apresentacao: true } }, [])).toEqual(["apresentacao_do_catalogo"]);
   });
   it("nasce desligada: ausente, false, string and lixo nãthe ligam", () => {
     for (const s of [
@@ -47,7 +47,7 @@ describe("capacidadesLigadas — apresentaçãthe of the catálogo", () => {
       { catalogo: { apresentacao: "true" } },
       { catalogo: "ligado" },
     ]) {
-      expect(capacidadesLigadas(s, []), JSON.stringify(s)).toEqual([]);
+      expect(enabledCapabilities(s, []), JSON.stringify(s)).toEqual([]);
     }
   });
 });
@@ -81,69 +81,69 @@ function dbThatReturns(
 describe("capacidadesDaOrganizacao — failure fechada", () => {
   it("lê the row of the própria organizaçãthe", async () => {
     const { db, from, eq } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null });
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual(["propostas"]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual(["propostas"]);
     expect(from).toHaveBeenCalledWith("organizations");
     expect(from).toHaveBeenCalledWith("platform_config");
     expect(eq).toHaveBeenCalledWith("id", "org-1");
   });
   it("⭐ company ligada, instalaçãthe without the row MODULO_PROPOSTAS: none", async () => {
     const { db } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null }, []);
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });
   it("company ligada, instalaçãthe with MODULO_PROPOSTAS = disabled: none", async () => {
     const { db } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null }, [
       { chave: "MODULO_PROPOSTAS", valor: "desligado" },
     ]);
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });
   it("error of the database = none capacidade", async () => {
     const { db } = dbThatReturns({ data: null, error: { message: "boom" } });
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });
   it("exceçãthe = none capacidade, without relançar", async () => {
     const { db } = dbThatReturns(new Error("rede"));
-    await expect(capacidadesDaOrganizacao(db, "org-1")).resolves.toEqual([]);
+    await expect(organizationCapabilities(db, "org-1")).resolves.toEqual([]);
   });
   it("organizaçãthe inexistente = none", async () => {
     const { db } = dbThatReturns({ data: null, error: null });
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });
 });
 
 describe("capacidadesLigadas — telefonia by the sinal of the organizaçãthe (#1290)", () => {
   it("without tronco salvo: the capacidade nãthe existe, same with the propostas ligadas", () => {
-    expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"])).toEqual([
+    expect(enabledCapabilities({ proposals: { enabled: true } }, ["propostas"])).toEqual([
       "propostas",
     ]);
   });
 
   it("with tronco salvo: enters in the MESMA lista that the menu lê, without consultar módulo", () => {
-    expect(capacidadesLigadas({}, [], true)).toEqual(["telefonia"]);
-    expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"], true)).toEqual([
+    expect(enabledCapabilities({}, [], true)).toEqual(["telefonia"]);
+    expect(enabledCapabilities({ proposals: { enabled: true } }, ["propostas"], true)).toEqual([
       "propostas",
       "telefonia",
     ]);
   });
 
   it("tronco nãthe depende of the módulo of propostas estar enabled", () => {
-    expect(capacidadesLigadas({ proposals: { enabled: true } }, [], true)).toEqual(["telefonia"]);
+    expect(enabledCapabilities({ proposals: { enabled: true } }, [], true)).toEqual(["telefonia"]);
   });
 });
 
 describe("capacidadesDaOrganizacao — the tronco enters by the mesma reading (#1290)", () => {
   it("organizaçãthe with tronco salvo: telefonia aparece", async () => {
     const { db, from } = dbThatReturns({ data: { settings: {} }, error: null }, [], true);
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual(["telefonia"]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual(["telefonia"]);
     expect(from).toHaveBeenCalledWith("voip_trunk_settings");
   });
 
   it("without tronco: none capacidade (the case that abriu the issue)", async () => {
     const { db } = dbThatReturns({ data: { settings: {} }, error: null }, [], false);
-    expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
+    expect(await organizationCapabilities(db, "org-1")).toEqual([]);
   });
 
   it("error of the database in the row of the organizaçãthe: none, and the reading of the tronco nãthe relançthe", async () => {
     const { db } = dbThatReturns({ data: null, error: { message: "boom" } }, [], true);
-    await expect(capacidadesDaOrganizacao(db, "org-1")).resolves.toEqual([]);
+    await expect(organizationCapabilities(db, "org-1")).resolves.toEqual([]);
   });
 });

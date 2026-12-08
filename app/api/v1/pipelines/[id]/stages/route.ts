@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { respostaDeRecusa } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/recusa";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { criarEtapa } from "@/lib/leads/stage-operations";
-import { anexaFluxos, carregaFluxosPorEtapa } from "@/lib/followup/fluxos-da-etapa";
+import { createStage } from "@/lib/leads/stage-operations";
+import { anexaFluxos, loadFlowsByStage } from "@/lib/followup/fluxos-da-etapa";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_stages" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
@@ -53,9 +53,9 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (error) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
   // #3603 — read-only list of flows triggered when entering this stage.
-  let flows: Awaited<ReturnType<typeof carregaFluxosPorEtapa>> | null = null;
+  let flows: Awaited<ReturnType<typeof loadFlowsByStage>> | null = null;
   try {
-    flows = await carregaFluxosPorEtapa(supabase, authz.org.orgId);
+    flows = await loadFlowsByStage(supabase, authz.org.orgId);
   } catch {
     flows = null;
   }
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_stages" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: pipelineId } = await ctx.params;
 
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const { funil: pipeline } = await criarEtapa(
+    const { funil: pipeline } = await createStage(
       {
         supabase,
         organizationId: authz.org.orgId,
@@ -109,6 +109,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
     return ok(pipeline, { status: 201, requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }

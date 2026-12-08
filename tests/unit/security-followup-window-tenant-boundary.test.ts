@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { followupPublicadoDoEnrollment } from "@/lib/agent-engine/agent/janela-de-followup";
+import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/janela-de-followup";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
 describe("security: janela de follow-up respeita a fronteira da organização", () => {
@@ -16,7 +16,7 @@ describe("security: janela de follow-up respeita a fronteira da organização", 
       },
     };
 
-    await followupPublicadoDoEnrollment(db as never, "org-a", "enrollment-a");
+    await enrollmentPublishedFollowUp(db as never, "org-a", "enrollment-a");
 
     expect(capturedParams).toEqual(["org-a", "enrollment-a"]);
     expect(capturedSql).toContain("e.organization_id = $1");

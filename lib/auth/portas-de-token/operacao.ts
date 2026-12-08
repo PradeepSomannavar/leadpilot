@@ -1,6 +1,6 @@
 
-import type { ModeloDePorta } from "./porta";
+import type { PortPattern } from "./porta";
 
 
 
-export const MODELOS_DA_OPERACAO: readonly ModeloDePorta[] = [];
+export const OPERATION_PATTERNS: readonly PortPattern[] = [];

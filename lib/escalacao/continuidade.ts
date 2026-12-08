@@ -1,10 +1,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { textoLegivelDeMencao } from "@/lib/notifications/mentions";
+import { readableMentionText } from "@/lib/notifications/mentions";
 
 
-export interface DecisaoHumana {
+export interface HumanDecision {
   chamadoId: string;
   chamadoTitulo: string;
 
@@ -14,13 +14,13 @@ export interface DecisaoHumana {
   quando: string;
 }
 
-export interface NotaInterna {
+export interface InternalNote {
   autor: string | null;
   texto: string;
   quando: string;
 }
 
-export interface ChamadoResumido {
+export interface TicketSummary {
   id: string;
   titulo: string;
   estado: string;
@@ -28,12 +28,12 @@ export interface ChamadoResumido {
   fechadoEm: string | null;
 }
 
-export interface ContinuidadeHumana {
+export interface HumanContinuity {
 
   houveAtendimentoHumano: boolean;
-  decisoes: DecisaoHumana[];
-  notas: NotaInterna[];
-  chamados: ChamadoResumido[];
+  decisoes: HumanDecision[];
+  notas: InternalNote[];
+  chamados: TicketSummary[];
 
   pendenciaComOCliente: string | null;
 
@@ -49,7 +49,7 @@ const ACTION_READABLE: Record<string, string> = {
   escalate: "escalated to another person",
 };
 
-export const CONTINUIDADE_VAZIA: ContinuidadeHumana = {
+export const EMPTY_CONTINUITY: HumanContinuity = {
   houveAtendimentoHumano: false,
   decisoes: [],
   notas: [],
@@ -80,11 +80,11 @@ interface NoteRow {
 }
 
 
-export async function lerContinuidadeHumana(
+export async function readHumanContinuity(
   supabase: SupabaseClient,
   organizationId: string,
   conversationId: string,
-): Promise<ContinuidadeHumana> {
+): Promise<HumanContinuity> {
   const { data: casesData } = await supabase
     .from("agent_cases")
     .select("id, title, status, opened_at, closed_at")
@@ -118,10 +118,10 @@ export async function lerContinuidadeHumana(
     .order("created_at", { ascending: false })
     .limit(LIMIT_BY_SURFACE);
   const notes = ((notesData ?? []) as NoteRow[])
-    .map((n) => ({ autor: n.created_by_name, texto: textoLegivelDeMencao(n.body), quando: n.created_at }))
+    .map((n) => ({ autor: n.created_by_name, texto: readableMentionText(n.body), quando: n.created_at }))
     .reverse();
 
-  const decisions: DecisaoHumana[] = events.map((e) => ({
+  const decisions: HumanDecision[] = events.map((e) => ({
     chamadoId: e.case_id,
     chamadoTitulo: titleByTicket.get(e.case_id) ?? "chamado",
     acao: e.human_action ?? "respondeu",
@@ -129,7 +129,7 @@ export async function lerContinuidadeHumana(
     quando: e.created_at,
   }));
 
-  const tickets: ChamadoResumido[] = cases.map((c) => ({
+  const tickets: TicketSummary[] = cases.map((c) => ({
     id: c.id,
     titulo: c.title,
     estado: c.status,
@@ -152,15 +152,15 @@ export async function lerContinuidadeHumana(
     chamados: tickets,
     pendenciaComOCliente: pendingItemWithOCustomer,
     resumo: hadCustomerServiceHuman
-      ? montarResumo({ decisoes: decisions, notas: notes, pendenciaComOCliente: pendingItemWithOCustomer })
+      ? buildSummary({ decisoes: decisions, notas: notes, pendenciaComOCliente: pendingItemWithOCustomer })
       : "",
   };
 }
 
 
-export function montarResumo(input: {
-  decisoes: DecisaoHumana[];
-  notas: NotaInterna[];
+export function buildSummary(input: {
+  decisoes: HumanDecision[];
+  notas: InternalNote[];
   pendenciaComOCliente: string | null;
 }): string {
   const rows: string[] = [

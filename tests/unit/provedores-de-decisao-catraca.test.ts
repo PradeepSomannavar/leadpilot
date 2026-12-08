@@ -6,18 +6,18 @@ import { describe, expect, it, vi } from "vitest";
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { PROVIDERS, versionCreateSchema } from "@/lib/ai/agents/validation";
 import {
-  ehProvedorDeDecisao,
-  ehProvedorSuportado,
-  IDS_COM_CHAVE,
-  IDS_DE_PROVEDOR,
-  IDS_DE_PROVEDOR_DE_DECISAO,
-  PROVEDORES,
-  PROVEDORES_DE_DECISAO,
+  isDecisionProvider,
+  isSupportedProvider,
+  IDS_WITH_KEYS,
+  PROVIDER_IDS,
+  DECISION_PROVIDER_IDS,
+  CONVERSATION_PROVIDERS,
+  DECISION_PROVIDERS,
 } from "@/lib/ai/pontos/provedores";
 import { buildModel } from "@/lib/ai/runtime/agent";
 import { POST as reconciliarAgente } from "@/app/api/v1/ai/agents/[id]/reconcile/route";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/require-role", () => ({
@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-const DECISION = PROVEDORES_DE_DECISAO.map((p) => p.id);
+const DECISION = DECISION_PROVIDERS.map((p) => p.id);
 
 function reconcile(provider: string) {
   return reconciliarAgente(
@@ -57,26 +57,26 @@ describe("Jev is declared as decision provider (positive control)", () => {
   it("the sister list has Jev, and the union includes him", () => {
 
     expect(DECISION).toContain("typesafe");
-    expect(IDS_DE_PROVEDOR_DE_DECISAO).toContain("typesafe");
-    expect(IDS_COM_CHAVE).toContain("typesafe");
-    expect(ehProvedorDeDecisao("typesafe")).toBe(true);
-    expect(ehProvedorDeDecisao("anthropic")).toBe(false);
+    expect(DECISION_PROVIDER_IDS).toContain("typesafe");
+    expect(IDS_WITH_KEYS).toContain("typesafe");
+    expect(isDecisionProvider("typesafe")).toBe(true);
+    expect(isDecisionProvider("anthropic")).toBe(false);
   });
 
   it("the union is exactly the two lists, with no overlap", () => {
-    const language = PROVEDORES.map((p) => p.id as string);
+    const language = CONVERSATION_PROVIDERS.map((p) => p.id as string);
     expect(DECISION.filter((id) => language.includes(id))).toEqual([]);
-    expect([...IDS_COM_CHAVE].sort()).toEqual([...language, ...DECISION].sort());
+    expect([...IDS_WITH_KEYS].sort()).toEqual([...language, ...DECISION].sort());
   });
 });
 
 describe.each(DECISION)("%s is never a conversation model", (id) => {
   it("not on the chat list", () => {
-    expect(PROVEDORES.map((p) => p.id as string)).not.toContain(id);
-    expect([...IDS_DE_PROVEDOR] as string[]).not.toContain(id);
+    expect(CONVERSATION_PROVIDERS.map((p) => p.id as string)).not.toContain(id);
+    expect([...PROVIDER_IDS] as string[]).not.toContain(id);
 
 
-    expect(ehProvedorSuportado(id)).toBe(false);
+    expect(isSupportedProvider(id)).toBe(false);
   });
 
   it("the production registry doesn't know how to instantiate it as a LanguageModel", () => {
@@ -108,7 +108,7 @@ describe.each(DECISION)("%s is never a conversation model", (id) => {
 
 describe("only the KEY surfaces require union", () => {
   const SYMBOLS_OF_UNION =
-    /\b(PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO|ProvedorComChave|ehProvedorDeDecisao)\b/;
+    /\b(PROVIDERS_WITH_KEYS|IDS_WITH_KEYS|DECISION_PROVIDERS|DECISION_PROVIDER_IDS|ProviderWithKey|isDecisionProvider)\b/;
 
   const DECLARED = [
     "lib/ai/pontos/provedores.ts",
@@ -132,8 +132,8 @@ describe("only the KEY surfaces require union", () => {
     "lib/legal/operador.ts",
   ].sort();
 
-  const use = arquivosDeCodigo(["app", "lib", "components", "hooks", "workers"])
-    .map(caminhoRelativo)
+  const use = sourceFiles(["app", "lib", "components", "hooks", "workers"])
+    .map(relativePath)
     .filter((path) => SYMBOLS_OF_UNION.test(readFileSync(path, "utf8")))
     .sort();
 
@@ -144,27 +144,27 @@ describe("only the KEY surfaces require union", () => {
   it("no one outside the declared list uses the union", () => {
     expect(
       use.filter((c) => !DECLARED.includes(c)),
-      "arquivo novo pediu a lista que inclui o Jev. Se ele escolhe modelo de CONVERSA, use PROVEDORES; " +
+      "arquivo novo pediu a lista que inclui o Jev. Se ele escolhe modelo de CONVERSA, use CONVERSATION_PROVIDERS; " +
         "se lida só com chave, declare-o aqui com a razão",
     ).toEqual([]);
   });
 
   it("no one gives the union another name (the nickname would escape scanning)", () => {
     const APELIDO =
-      /\btype\s+\w+(?:<[^>]*>)?\s*=[^;]*\b(?:ProvedorComChave|PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO)\b|\bexport\s+(?:const|let)\s+\w+\s*(?::[^=]+)?=\s*(?:PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO)\b|\b(?:ProvedorComChave|PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO)\s+as\s+\w+/;
+      /\btype\s+\w+(?:<[^>]*>)?\s*=[^;]*\b(?:ProviderWithKey|PROVIDERS_WITH_KEYS|IDS_WITH_KEYS|DECISION_PROVIDERS|DECISION_PROVIDER_IDS)\b|\bexport\s+(?:const|let)\s+\w+\s*(?::[^=]+)?=\s*(?:PROVIDERS_WITH_KEYS|IDS_WITH_KEYS|DECISION_PROVIDERS|DECISION_PROVIDER_IDS)\b|\b(?:ProviderWithKey|PROVIDERS_WITH_KEYS|IDS_WITH_KEYS|DECISION_PROVIDERS|DECISION_PROVIDER_IDS)\s+as\s+\w+/;
 
     for (const apelido of [
-      "export type Provider = ProvedorComChave;",
-      "export const TODOS = PROVEDORES_COM_CHAVE;",
-      "export { PROVEDORES_DE_DECISAO as X };",
+      "export type Provider = ProviderWithKey;",
+      "export const TODOS = PROVIDERS_WITH_KEYS;",
+      "export { DECISION_PROVIDERS as X };",
     ]) {
       expect(APELIDO.test(apelido), apelido).toBe(true);
     }
-    expect(APELIDO.test("const provedor = PROVEDORES_COM_CHAVE.find((p) => p.id === x);")).toBe(false);
+    expect(APELIDO.test("const provedor = PROVIDERS_WITH_KEYS.find((p) => p.id === x);")).toBe(false);
     const apelidam = use.filter(
       (c) => c !== "lib/ai/pontos/provedores.ts" && APELIDO.test(readFileSync(c, "utf8")),
     );
-    expect(apelidam, "use o nome da lista (ProvedorComChave), não um apelido").toEqual([]);
+    expect(apelidam, "use o nome da lista (ProviderWithKey), não um apelido").toEqual([]);
   });
 
   it("every statement is still true (the list does not rot)", () => {
@@ -178,7 +178,7 @@ describe("only the KEY surfaces require union", () => {
       "app/actions/onboarding/chaveDaIa.ts",
     ]) {
       const source = readFileSync(path, "utf8");
-      expect(source, path).toMatch(/\b(PROVEDORES|IDS_DE_PROVEDOR)\b/);
+      expect(source, path).toMatch(/\b(CONVERSATION_PROVIDERS|PROVIDER_IDS)\b/);
       expect(SYMBOLS_OF_UNION.test(source), path).toBe(false);
     }
   });

@@ -2,14 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { lerIntencaoDoCadastro } from "@/lib/cobranca/contratacao";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { readSignupIntent } from "@/lib/cobranca/contratacao";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
 import {
   CHAVE_FUSO_DO_CADASTRO,
   CHAVE_IDIOMA_DO_CADASTRO,
-  perfilDaEmpresaNova,
-  type PistasDoCadastro,
+  newCompanyProfile,
+  type SignupHints,
 } from "@/lib/auth/perfil-da-empresa-nova";
 
 
@@ -34,11 +34,11 @@ type ProvisionUser = {
 type ProvisionOptions = {
   source?: "signup" | "recovery";
 
-  pistas?: PistasDoCadastro;
+  pistas?: SignupHints;
 };
 
 
-export async function vinculoAtivo(userId: string): Promise<string | null> {
+export async function activeLink(userId: string): Promise<string | null> {
   const admin = createAdminClient();
 
   const { data, error } = await admin
@@ -65,7 +65,7 @@ export async function ensureTenantForUser(
 ): Promise<{ provisioned: boolean; organizationId?: string }> {
   const admin = createAdminClient();
 
-  const organizationId = await vinculoAtivo(user.id);
+  const organizationId = await activeLink(user.id);
   if (organizationId) return { provisioned: false, organizationId };
 
   const orgName =
@@ -79,7 +79,7 @@ export async function ensureTenantForUser(
 
 
   const intent = typeof signupPlan === "string"
-    ? await lerIntencaoDoCadastro(admin, user.id, signupPlan).catch((e: unknown) => {
+    ? await readSignupIntent(admin, user.id, signupPlan).catch((e: unknown) => {
       logger.warn("signup_provisioning.intencao_indisponivel", { userId: user.id, erro: e instanceof Error ? e.message : "desconhecido" });
       return null;
     })
@@ -88,7 +88,7 @@ export async function ensureTenantForUser(
 
 
   const meta = user.user_metadata ?? {};
-  const profile = perfilDaEmpresaNova({
+  const profile = newCompanyProfile({
     idioma:
       (typeof meta[CHAVE_IDIOMA_DO_CADASTRO] === "string" ? (meta[CHAVE_IDIOMA_DO_CADASTRO] as string) : null) ??
       options.pistas?.idioma ??
@@ -148,7 +148,7 @@ export async function ensureTenantForUser(
 
 
 
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
 
   void audit({
     action:
@@ -224,7 +224,7 @@ export class ProvisionConflictError extends Error {
  * Slug determinístico por (integração, id externo). O id externo entra por
  * HASH e não por `slugify`:
  */
-export function slugDoProvisionamento(integration: string, externalId: string): string {
+export function provisioningSlug(integration: string, externalId: string): string {
   const hash = createHash("sha256").update(externalId).digest("hex").slice(0, 16);
   return `${integration}-${hash}`;
 }
@@ -247,7 +247,7 @@ export async function provisionExternalTenant(
   input: ExternalProvisionInput,
 ): Promise<{ organizationId: string; ownerId: string; replay: boolean }> {
   const admin = createAdminClient();
-  const slug = slugDoProvisionamento(input.integration, input.externalId);
+  const slug = provisioningSlug(input.integration, input.externalId);
   const email = input.ownerEmail.trim().toLowerCase();
   const marker: ProvisioningMarker = {
     integration: input.integration,
@@ -326,7 +326,7 @@ export async function provisionExternalTenant(
 
 
 
-  invalidarUsuario(ownerId);
+  invalidateUser(ownerId);
 
   // Ator NULO: quem criou foi um sistema de fora, com o segredo da instalação
   // (decisão do dono, doc 40, 19/09).
@@ -400,7 +400,7 @@ async function ensureOrganizationAdmin(
   if (error) return;
 
 
-  invalidarUsuario(p.ownerId);
+  invalidateUser(p.ownerId);
 
 
 
@@ -443,7 +443,7 @@ async function findAdminMember(
 }
 
 
-export class EmailJaTemContaError extends Error {
+export class EmailAlreadyHasAccountError extends Error {
   constructor() {
     super("provisioning_email_ja_tem_conta");
   }
@@ -472,7 +472,7 @@ async function ensureExternalOwnerUser(
   if (alreadyExists) {
     const orphan = await thisProvisioningOrphanOwner(admin, email, marker);
     if (orphan) return orphan;
-    throw new EmailJaTemContaError();
+    throw new EmailAlreadyHasAccountError();
   }
   throw new Error(`provisioning: creating the owner failed: ${error?.message ?? "no user"}`);
 }

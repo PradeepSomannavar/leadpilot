@@ -6,7 +6,7 @@ const mock = vi.hoisted(() => ({ admin: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
-import { copiaDoTitular, O_QUE_FICA, SECOES_DA_EQUIPE } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy, WHAT_STAYS, TEAM_SECTIONS } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 
 
@@ -235,7 +235,7 @@ const COUNTRIES = ["BR", "PT"] as const;
 
 describe("the holder file (data.json)", () => {
   it.each(COUNTRIES)("%s: does not include any section or field from the prohibited list", (country) => {
-    const copy = copiaDoTitular(payloadFull(), country);
+    const copy = dataSubjectCopy(payloadFull(), country);
     for (const section of SECTIONS_PROIBIDAS.filter((s) => country === "BR" || s !== "conversation_notes"))
       expect(copy, section).not.toHaveProperty(section);
     for (const [section, field] of FIELDS_PROIBIDOS) {
@@ -246,7 +246,7 @@ describe("the holder file (data.json)", () => {
   });
 
   it.each(COUNTRIES)("%s: does not have any bank key — and nothing marked SECRET, anywhere", (country) => {
-    const copy = copiaDoTitular(payloadFull(), country);
+    const copy = dataSubjectCopy(payloadFull(), country);
     const sections = Object.entries(copy).flatMap(([k, v]) =>
       k === "b2b" ? Object.values(v as Obj).flatMap(rows) : rows(v),
     );
@@ -258,7 +258,7 @@ describe("the holder file (data.json)", () => {
 
   it.each(COUNTRIES)("%s: takes what belongs to the holder, including the key within his jsonb", (country) => {
     const everything = JSON.stringify(payloadFull());
-    const copy = JSON.stringify(copiaDoTitular(payloadFull(), country));
+    const copy = JSON.stringify(dataSubjectCopy(payloadFull(), country));
     const stays = everything.match(/FICA-[a-z_-]+/g)!;
     expect(stays.length).toBeGreaterThan(20);
     for (const brand of stays) expect(copy, brand).toContain(brand);
@@ -267,21 +267,21 @@ describe("the holder file (data.json)", () => {
   it.each(COUNTRIES)("%s: does not change the payload from which the PDF is drawn", (country) => {
     const data = payloadFull();
     const before = structuredClone(data);
-    copiaDoTitular(data, country);
+    dataSubjectCopy(data, country);
     expect(data).toEqual(before);
   });
 
   it("the worker uploads a copy of the organization's country, draws the PDF of the payload and signs the link for the entire country", () => {
     const source = readFileSync(join(__dirname, "..", "..", "workers", "lgpd-export-worker.ts"), "utf8");
 
-    expect(source).toContain("partesDoArquivoDoTitular(data, perfil.codigo)");
+    expect(source).toContain("dataSubjectFileParts(data, perfil.codigo)");
     expect(source).toContain("renderLgpdPdf(data,");
     expect(source).toContain(".createSignedUrl(jsonPath, expiresInSec)");
 
-    expect(source).not.toContain("PAIS_PADRAO");
+    expect(source).not.toContain("DEFAULT_COUNTRY");
 
 
-    expect(source).not.toContain("JSON.stringify(copiaDoTitular(");
+    expect(source).not.toContain("JSON.stringify(dataSubjectCopy(");
     expect(source).not.toContain("Buffer.from(JSON.stringify(");
   });
 });
@@ -290,7 +290,7 @@ describe("doc 110 — the owner's three responses", () => {
   it.each(COUNTRIES)(
     "1A (%s): the name of the AI actions and when it ran; nothing she typed",
     (country) => {
-      const copy = copiaDoTitular(payloadFull(), country);
+      const copy = dataSubjectCopy(payloadFull(), country);
       const [run] = rows(copy.ai_agent_runs);
       expect(run).toEqual({
         created_at: "FICA-quando-a-ia-rodou",
@@ -309,7 +309,7 @@ describe("doc 110 — the owner's three responses", () => {
   );
 
   it("3A: in Brazil none of the team's six notes about him come out (doc 103)", () => {
-    const copy = copiaDoTitular(payloadFull(), "BR");
+    const copy = dataSubjectCopy(payloadFull(), "BR");
     expect(copy).not.toHaveProperty("conversation_notes");
     for (const [section, field] of NOTAS)
       for (const l of inPath(copy, section)) expect(l, `${section}.${field}`).not.toHaveProperty(field);
@@ -317,7 +317,7 @@ describe("doc 110 — the owner's three responses", () => {
   });
 
   it("3A: in Portugal, the six notes come out with the text and date, without the name of the person who wrote it or the attachment", () => {
-    const copy = copiaDoTitular(payloadFull(), "PT");
+    const copy = dataSubjectCopy(payloadFull(), "PT");
     const text = JSON.stringify(copy);
     for (const note of JSON.stringify(payloadFull()).match(/NOTA-[a-z-]+/g)!) expect(text, note).toContain(note);
     expect(copy.conversation_notes).toEqual([{ body: "NOTA-nota-interna", created_at: "NOTA-data-da-nota" }]);
@@ -331,7 +331,7 @@ describe("doc 110 — the owner's three responses", () => {
   it.each(COUNTRIES)(
     "1A (%s): the `por_que` that the AI wrote when calling an attendant does not return through the passage, nor through the narrative",
     (country) => {
-      const copy = copiaDoTitular(payloadFull(), country);
+      const copy = dataSubjectCopy(payloadFull(), country);
       const passages = rows(copy.passagens);
       expect(passages[1]).toEqual({
         motivo_codigo: "FICA-motivo-da-ia",
@@ -346,7 +346,7 @@ describe("doc 110 — the owner's three responses", () => {
   it.each(COUNTRIES)(
     "1A (%s): in the passage that the AI did not type, the order in one line is",
     (country) => {
-      const [escalado] = rows(copiaDoTitular(payloadFull(), country).passagens);
+      const [escalado] = rows(dataSubjectCopy(payloadFull(), country).passagens);
       expect(escalado).toMatchObject({ title: "FICA-o-que-ele-quer", tentativas: ["FICA-tentativa"] });
     },
   );
@@ -354,7 +354,7 @@ describe("doc 110 — the owner's three responses", () => {
   it.each(COUNTRIES)(
     "1A (%s): what the AI typed in the case — when opening, in the note, at closing — does not come back; what he reported remains",
     (country) => {
-      const copy = copiaDoTitular(payloadFull(), country);
+      const copy = dataSubjectCopy(payloadFull(), country);
       expect(rows(copy.cases)).toEqual([{ status: "FICA-resolved", source: "FICA-agent", opened_at: "FICA-abriu" }]);
       expect(rows(copy.demandas)).toEqual([{ estado: "FICA-resolvida" }]);
       const events = rows(copy.case_events);
@@ -365,7 +365,7 @@ describe("doc 110 — the owner's three responses", () => {
   );
 
   it("3A: a country without a decision follows Brazil, not Portugal", () => {
-    expect(copiaDoTitular(payloadFull(), "XI")).toEqual(copiaDoTitular(payloadFull(), "BR"));
+    expect(dataSubjectCopy(payloadFull(), "XI")).toEqual(dataSubjectCopy(payloadFull(), "BR"));
   });
 });
 
@@ -488,7 +488,7 @@ describe("isolation of the holder's file", () => {
       externalCustomerId: null,
       pais: "BR",
     });
-    const file = JSON.stringify(copiaDoTitular(data, "BR"));
+    const file = JSON.stringify(dataSubjectCopy(data, "BR"));
     for (const my of ["MEU-nome", "MEU-mensagem", "MEU-lead", "MEU-memoria"]) expect(file, my).toContain(my);
     expect(file.match(/(VIZINHO|OUTRA-ORG)-[a-z-]+/g) ?? []).toEqual([]);
   });
@@ -506,7 +506,7 @@ describe("isolation of the holder's file", () => {
       externalCustomerId: null,
       pais: "BR",
     });
-    const copy = copiaDoTitular(data, "BR");
+    const copy = dataSubjectCopy(data, "BR");
     expect(copy.messages_recent, "a amostra do PDF não muda").toHaveLength(100);
     const corpos = rows(copy.messages_completas).map((m) => m.body);
     expect(corpos, "o recorte de 100 voltou").toHaveLength(1235);
@@ -524,7 +524,7 @@ describe("isolation of the holder's file", () => {
       externalCustomerId: null,
       pais: "PT",
     });
-    const decided = new Set([...Object.keys(O_QUE_FICA), ...Object.keys(SECOES_DA_EQUIPE)]);
+    const decided = new Set([...Object.keys(WHAT_STAYS), ...Object.keys(TEAM_SECTIONS)]);
     const full = JSON.parse(
       readFileSync(join(__dirname, "..", "fixtures", "lgpd-brasil-antes-do-doc88", "data-cheio.json"), "utf8"),
     ) as Obj;

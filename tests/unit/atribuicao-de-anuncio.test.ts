@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
-import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { extractWahaAttribution } from "@/lib/waha/atribuicao-de-anuncio";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 describe("extractAtribuicaoMeta — official webhook referral", () => {
   it("extracts an ad referral in documented form (snake_case)", () => {
-    const r = extrairAtribuicaoMeta({
+    const r = extractMetaAttribution({
       source_type: "ad",
       source_id: "120210000000000",
       source_url: "https://fb.me/anuncio123",
@@ -29,7 +29,7 @@ describe("extractAtribuicaoMeta — official webhook referral", () => {
   });
 
   it("accepts camelCase (if the aggregator normalizes)", () => {
-    const r = extrairAtribuicaoMeta({
+    const r = extractMetaAttribution({
       sourceType: "ad",
       ctwaClid: "clid-123",
       sourceUrl: "https://fb.me/x",
@@ -42,13 +42,13 @@ describe("extractAtribuicaoMeta — official webhook referral", () => {
   });
 
   it("leaves sourceId null when there is no ctwa_clid, preserving adId", () => {
-    const r = extrairAtribuicaoMeta({ source_type: "ad", source_id: "abc" });
+    const r = extractMetaAttribution({ source_type: "ad", source_id: "abc" });
     expect(r?.sourceId).toBeNull();
     expect(r?.adId).toBe("abc");
   });
 
   it("the click AND ad payload holds BOTH", () => {
-    const r = extrairAtribuicaoMeta({
+    const r = extractMetaAttribution({
       source_type: "ad",
       source_id: "120210000000000",
       ctwa_clid: "AfE...clid",
@@ -58,24 +58,24 @@ describe("extractAtribuicaoMeta — official webhook referral", () => {
   });
 
   it("reject source_type 'post' — organic, not paid ad", () => {
-    expect(extrairAtribuicaoMeta({ source_type: "post", source_id: "abc" })).toBeNull();
+    expect(extractMetaAttribution({ source_type: "post", source_id: "abc" })).toBeNull();
   });
 
   it("null when there is no field that identifies the ad", () => {
-    expect(extrairAtribuicaoMeta({ body: "só um corpo, sem id nem título nem url" })).toBeNull();
+    expect(extractMetaAttribution({ body: "só um corpo, sem id nem título nem url" })).toBeNull();
   });
 
   it("null for missing/empty/wrong type payload", () => {
-    expect(extrairAtribuicaoMeta(null)).toBeNull();
-    expect(extrairAtribuicaoMeta(undefined)).toBeNull();
-    expect(extrairAtribuicaoMeta("string crua")).toBeNull();
-    expect(extrairAtribuicaoMeta([])).toBeNull();
+    expect(extractMetaAttribution(null)).toBeNull();
+    expect(extractMetaAttribution(undefined)).toBeNull();
+    expect(extractMetaAttribution("string crua")).toBeNull();
+    expect(extractMetaAttribution([])).toBeNull();
   });
 });
 
 describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form", () => {
   it("extracts externalAdReply in the form received by WAHA NOWEB", () => {
-    const r = extrairAtribuicaoWaha({
+    const r = extractWahaAttribution({
       extendedTextMessage: {
         text: "Quero saber mais",
         contextInfo: {
@@ -106,7 +106,7 @@ describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form",
   });
 
   it("extracts from extendedTextMessage.contextInfo.externalAdReplyInfo", () => {
-    const r = extrairAtribuicaoWaha({
+    const r = extractWahaAttribution({
       extendedTextMessage: {
         text: "Olá, vim do anúncio",
         contextInfo: {
@@ -133,7 +133,7 @@ describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form",
   });
 
   it("also looks in imageMessage/videoMessage.contextInfo", () => {
-    const r = extrairAtribuicaoWaha({
+    const r = extractWahaAttribution({
       imageMessage: {
         contextInfo: { externalAdReplyInfo: { sourceId: "ad-1", title: "X" } },
       },
@@ -143,15 +143,15 @@ describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form",
   });
 
   it("null when it is a regular message, without ad contextInfo", () => {
-    expect(extrairAtribuicaoWaha({ conversation: "oi, tudo bem?" })).toBeNull();
+    expect(extractWahaAttribution({ conversation: "oi, tudo bem?" })).toBeNull();
     expect(
-      extrairAtribuicaoWaha({ extendedTextMessage: { text: "oi", contextInfo: {} } }),
+      extractWahaAttribution({ extendedTextMessage: { text: "oi", contextInfo: {} } }),
     ).toBeNull();
   });
 
   it("ORGANIC post shared is not an ad — the same filter as its official brother", () => {
     expect(
-      extrairAtribuicaoWaha({
+      extractWahaAttribution({
         extendedTextMessage: {
           text: "oi",
           contextInfo: {
@@ -162,7 +162,7 @@ describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form",
     ).toBeNull();
 
     expect(
-      extrairAtribuicaoWaha({
+      extractWahaAttribution({
         extendedTextMessage: {
           contextInfo: {
             externalAdReply: { sourceType: "post", title: "Publicação", ctwaClid: "x" },
@@ -172,7 +172,7 @@ describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form",
     ).toBeNull();
 
     expect(
-      extrairAtribuicaoWaha({
+      extractWahaAttribution({
         extendedTextMessage: {
           text: "oi",
           contextInfo: {
@@ -184,9 +184,9 @@ describe("extractAttribuicaoWaha — externalAdReply from WAHA and legacy form",
   });
 
   it("null for missing payload/wrong type", () => {
-    expect(extrairAtribuicaoWaha(null)).toBeNull();
-    expect(extrairAtribuicaoWaha(undefined)).toBeNull();
-    expect(extrairAtribuicaoWaha("string crua")).toBeNull();
+    expect(extractWahaAttribution(null)).toBeNull();
+    expect(extractWahaAttribution(undefined)).toBeNull();
+    expect(extractWahaAttribution("string crua")).toBeNull();
   });
 });
 
@@ -195,7 +195,7 @@ describe("estamparAtribuicaoDoContato", () => {
     const rpc = vi.fn().mockResolvedValue({ error: null });
     const admin = { rpc } as never;
 
-    await estamparAtribuicaoDoContato(admin, "org-1", "contact-1", {
+    await stampContactAttribution(admin, "org-1", "contact-1", {
       plataforma: "meta_ads",
       sourceId: "clid-1",
       adId: "120210000000000",
@@ -229,7 +229,7 @@ describe("estamparAtribuicaoDoContato", () => {
     const admin = { rpc } as never;
 
     await expect(
-      estamparAtribuicaoDoContato(admin, "org-1", "contact-1", {
+      stampContactAttribution(admin, "org-1", "contact-1", {
         plataforma: "meta_ads",
         sourceId: null,
         adId: null,
@@ -277,11 +277,11 @@ describe("inbound webhook ad attribution (form)", () => {
     const rpc = vi.fn().mockResolvedValue({ error: null });
     const admin = { rpc } as never;
 
-    const assignment = extrairAtribuicaoDoInbound(FORM);
+    const assignment = extractInboundAttribution(FORM);
     expect(assignment).not.toBeNull();
 
 
-    await estamparAtribuicaoDoContato(admin, "org-1", "contact-1", assignment!);
+    await stampContactAttribution(admin, "org-1", "contact-1", assignment!);
 
     expect(rpc).toHaveBeenCalledWith(
       "fn_estampar_atribuicao_de_anuncio",
@@ -311,7 +311,7 @@ describe("inbound webhook ad attribution (form)", () => {
   });
 
   it("the click IDENTIFIES the platform: only gclid (Google) records google_ads", () => {
-    const r = extrairAtribuicaoDoInbound({
+    const r = extractInboundAttribution({
       gclid: "Cj0KCQjw-gclid",
       ad_id: "ads-google",
       campaign_id: "camp-google",
@@ -325,8 +325,8 @@ describe("inbound webhook ad attribution (form)", () => {
   });
 
   it("without a click there is no attribution — ad_id alone does not say which network", () => {
-    expect(extrairAtribuicaoDoInbound({ ad_id: "x", campaign_id: "y" })).toBeNull();
-    expect(extrairAtribuicaoDoInbound({ mensagem: "oi" })).toBeNull();
-    expect(extrairAtribuicaoDoInbound({ fbclid: "   " })).toBeNull();
+    expect(extractInboundAttribution({ ad_id: "x", campaign_id: "y" })).toBeNull();
+    expect(extractInboundAttribution({ mensagem: "oi" })).toBeNull();
+    expect(extractInboundAttribution({ fbclid: "   " })).toBeNull();
   });
 });

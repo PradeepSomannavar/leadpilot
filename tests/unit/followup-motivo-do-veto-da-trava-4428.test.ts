@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
 import {
-  MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO,
-  resultadoDoEnvioDoFollowup,
+  REPETITION_GUARD_VETO_REASON,
+  followUpSendResult,
 } from "@/lib/agent-engine/edge/crm/send-ledger";
 import { evaluateBeforeSend, type GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
@@ -52,7 +52,7 @@ function traceVeto(count: number | undefined) {
 
 describe("cancellation reason names retry lock (#4428)", () => {
   it("the lock veto arrives at the reason with the count it carries", async () => {
-    const r = await resultadoDoEnvioDoFollowup(
+    const r = await followUpSendResult(
       pool({
         vetoed_gate: "spinning",
         vetoed_code: "mass_identical",
@@ -113,13 +113,13 @@ describe("the lock veto loads the count in the trace (#4428)", () => {
 
 describe("the other reasons for cancellation continue with today's text (#4428)", () => {
   it("without a registered veto, the reason is the usual generic one", async () => {
-    const r = await resultadoDoEnvioDoFollowup(pool(null) as never, "org", "job");
+    const r = await followUpSendResult(pool(null) as never, "org", "job");
 
     expect(r).toEqual({ kind: "skipped", reason: GENERIC });
   });
 
   it("veto of another lock does not become a reason for repetition", async () => {
-    const r = await resultadoDoEnvioDoFollowup(
+    const r = await followUpSendResult(
       pool({
         vetoed_gate: "pacing",
         vetoed_code: "daily_cap",
@@ -133,7 +133,7 @@ describe("the other reasons for cancellation continue with today's text (#4428)"
   });
 
   it("vetoed ledger line keeps today's branch text", async () => {
-    const r = await resultadoDoEnvioDoFollowup(pool(null, ["vetoed"]) as never, "org", "job");
+    const r = await followUpSendResult(pool(null, ["vetoed"]) as never, "org", "job");
 
     expect(r).toEqual({
       kind: "skipped",
@@ -142,7 +142,7 @@ describe("the other reasons for cancellation continue with today's text (#4428)"
   });
 
   it("lock veto without counting in trace does not invent number", async () => {
-    const r = await resultadoDoEnvioDoFollowup(
+    const r = await followUpSendResult(
       pool({
         vetoed_gate: "spinning",
         vetoed_code: "mass_identical",

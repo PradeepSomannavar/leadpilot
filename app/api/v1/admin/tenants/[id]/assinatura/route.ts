@@ -10,22 +10,22 @@ import { z } from "zod";
 import { fail, ok, type ApiError } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { lerOrgDoTenant, lerPlano, reativarSeSuspensaPorCobranca } from "@/lib/cobranca/dono";
-import { adaptador } from "@/lib/cobranca/provedores";
-import { trocarPlanoDaOrg } from "@/lib/cobranca/troca";
-import type { EstadoDaAssinatura, ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { readTenantOrganization, readPlan, reactivateIfSuspendedForBilling } from "@/lib/cobranca/dono";
+import { adapter } from "@/lib/cobranca/provedores";
+import { switchOrganizationPlan } from "@/lib/cobranca/troca";
+import type { SubscriptionState, BillingProvider } from "@/lib/cobranca/vocabulario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const bodySchema = z.strictObject({ plano_id: z.string().uuid() });
 const DAY_MS = 86_400_000;
-const CREATED_AT: EstadoDaAssinatura = "trial";
+const CREATED_AT: SubscriptionState = "trial";
 const COLUMNS = "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, prazo_extra_ate";
 
 type routeHandler = { params: Promise<{ id: string }> };
@@ -40,12 +40,12 @@ async function openRoute({ params }: routeHandler): Promise<Open | { resposta: N
   const requestId = randomUUID();
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return { resposta: falhaDaEscritaDePlatformAdmin(err, requestId) };
+    return { resposta: platformAdminWriteFailure(err, requestId) };
   }
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return { resposta: fail("not_found", "Not found", 404, { requestId }) };
   }
   return { admin, ator: adminCtx.user.id, tenantId, requestId };
@@ -76,10 +76,10 @@ export async function POST(req: NextRequest, currentRouteHandler: routeHandler) 
   if (!body.success) {
     return fail("validation_failed", "Enter the plan", 400, { requestId, details: body.error.flatten() });
   }
-  const org = await lerOrgDoTenant(admin, tenantId);
+  const org = await readTenantOrganization(admin, tenantId);
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
-  const plano = await lerPlano(admin, body.data.plano_id);
+  const plano = await readPlan(admin, body.data.plano_id);
   if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
   if (!plano || plano.arquivado_em !== null) {
     return fail("plano_invalido", "Plan not found or archived.", 422, { requestId });
@@ -115,7 +115,7 @@ export async function PATCH(req: NextRequest, currentRouteHandler: routeHandler)
   if (!body.success) {
     return fail("validation_failed", "Enter the plan", 400, { requestId, details: body.error.flatten() });
   }
-  const r = await trocarPlanoDaOrg(admin, tenantId, body.data.plano_id, { origem: "dono" });
+  const r = await switchOrganizationPlan(admin, tenantId, body.data.plano_id, { origem: "dono" });
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });
   if (r.changed) auditar(a, "cobranca.plano_trocado", { de: r.de, para: body.data.plano_id, quando: r.quando });
   return ok(
@@ -133,7 +133,7 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
   if ("resposta" in a) return a.resposta;
   const { admin, ator: actor, tenantId, requestId } = a;
 
-  const org = await lerOrgDoTenant(admin, tenantId);
+  const org = await readTenantOrganization(admin, tenantId);
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
@@ -143,16 +143,16 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
     .eq("organization_id", tenantId)
     .maybeSingle();
   if (readError) return fail("internal_error", "Couldn't read the subscription", 500, { requestId });
-  const row = readResult as { plano_id: string; provedor: ProvedorDeCobranca | null; provedor_cliente_id: string | null } | null;
+  const row = readResult as { plano_id: string; provedor: BillingProvider | null; provedor_cliente_id: string | null } | null;
 
   let deletedRow: { plano_id: string } | null = null;
   if (row) {
     // Build the DELETE only after reading the provider, so a rejection leaves no pending request.
-    let target: { provedor: ProvedorDeCobranca; clienteId: string } | null = null; // null = row without a provider
+    let target: { provedor: BillingProvider; clienteId: string } | null = null; // null = row without a provider
     if (row.provedor && row.provedor_cliente_id) {
       let activeSubscriptions: number;
       try {
-        activeSubscriptions = (await adaptador(row.provedor).lerSituacao({ clienteRef: row.provedor_cliente_id })).assinaturasVivas;
+        activeSubscriptions = (await adapter(row.provedor).lerSituacao({ clienteRef: row.provedor_cliente_id })).assinaturasVivas;
       } catch (e) {
         logger.warn("cobranca.isencao_sem_leitura", { organization_id: tenantId, erro: e instanceof Error ? e.message : "desconhecido" });
         return fail(
@@ -185,7 +185,7 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
 
   // Run even when the row is missing: recover a company left billing-suspended
   // when an earlier attempt deleted the row but failed before reactivation.
-  const reactivation = await reativarSeSuspensaPorCobranca(admin, org, actor);
+  const reactivation = await reactivateIfSuspendedForBilling(admin, org, actor);
   if (!reactivation) {
     // As in PR 2: the row is already deleted, so this successful mutation must
     // be audited here or the company's former plan is lost on retry.

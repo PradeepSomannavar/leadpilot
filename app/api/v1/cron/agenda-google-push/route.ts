@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { googlePushCandidates } from "@/lib/agenda/google/candidates";
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
+import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
 import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
-import { comIdDaRequisicao, ok } from "@/lib/api/wrappers";
+import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
@@ -23,23 +23,23 @@ const PASSOS_DEPOIS_DO_PORTAO = [
 void PASSOS_DEPOIS_DO_PORTAO;
 
 async function executar(req: NextRequest) {
-  if (!autorizaCron(req))
-    return comIdDaRequisicao(NextResponse.json(
+  if (!authorizeCron(req))
+    return withRequestId(NextResponse.json(
       { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
   // THE IDLE FLOOR (#3731): with no appointment that `googlePushCandidates` would pick up
   // (the same `or`, with no connection status filter — the route doesn't have one either), the …
-  if (await recursoOcioso("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
+  if (await idleResource("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
   const { data, error } = await googlePushCandidates(db);
   if (error)
-    return comIdDaRequisicao(NextResponse.json(
+    return withRequestId(NextResponse.json(
       { error: { code: "internal_error", message: "Couldn't read the pending Google item." } },
       { status: 500 },
     ), req);
   const effects = new Map<string, { processados: number; falhas: number }>();
-  const active = await apenasDeMembrosAtivos(db, data ?? []);
+  const active = await onlyFromActiveMembers(db, data ?? []);
   for (const item of active) {
     let result: string;
     try {
@@ -61,7 +61,7 @@ async function executar(req: NextRequest) {
         metadata: { direcao: "ida", ...summary },
       });
   }
-  return comIdDaRequisicao(NextResponse.json({ data: { candidatos: data?.length ?? 0, organizacoes: effects.size } }), req);
+  return withRequestId(NextResponse.json({ data: { candidatos: data?.length ?? 0, organizacoes: effects.size } }), req);
 }
 export const GET = executar;
 export const POST = executar;

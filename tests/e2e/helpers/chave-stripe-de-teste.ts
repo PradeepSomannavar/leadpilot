@@ -1,6 +1,6 @@
-export type LeituraDaChave = { tipo: "ausente" } | { tipo: "teste"; chave: string };
+export type KeyReadResult = { tipo: "ausente" } | { tipo: "teste"; chave: string };
 
-export function lerChaveStripeDeTeste(bruto: string | undefined): LeituraDaChave {
+export function readStripeTestKey(bruto: string | undefined): KeyReadResult {
   const key = (bruto ?? "").trim();
   if (key === "") return { tipo: "ausente" };
   if (/^(sk|rk)_live_/.test(key)) {

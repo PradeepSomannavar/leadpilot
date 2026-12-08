@@ -1,11 +1,11 @@
 
-import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
-import { normalizarIdioma, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
-import { MOEDAS_SERVIDAS, type MoedaServida } from "@/lib/money";
-import { FUSOS_OFERECIDOS, fusoValido } from "@/lib/tempo/fusos";
+import { offeredCountries } from "@/lib/legal/perfil-do-pais";
+import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
+import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@/lib/money";
+import { OFFERED_TIME_ZONES, validTimeZone } from "@/lib/tempo/fusos";
 
 /** As pistas que o cadastro tem de quem está chegando. Todas não confiáveis. */
-export interface PistasDoCadastro {
+export interface SignupHints {
 
   idioma?: string | null;
 
@@ -15,10 +15,10 @@ export interface PistasDoCadastro {
 }
 
 
-export interface PerfilDaEmpresaNova {
+export interface NewCompanyProfile {
   locale: Idioma;
   timezone?: string;
-  currency?: MoedaServida;
+  currency?: SupportedCurrency;
   country?: string;
 }
 
@@ -59,7 +59,7 @@ const COUNTRY_TIMEZONE: Record<string, string> = {
 };
 
 
-const COUNTRY_CURRENCY: Record<string, MoedaServida> = {
+const COUNTRY_CURRENCY: Record<string, SupportedCurrency> = {
   MX: "MXN",
   EC: "USD",
   US: "USD",
@@ -80,17 +80,17 @@ function acceptLanguageRegion(header: string | null | undefined): string | null 
   return null;
 }
 
-export function perfilDaEmpresaNova(clues: PistasDoCadastro): PerfilDaEmpresaNova {
+export function newCompanyProfile(clues: SignupHints): NewCompanyProfile {
 
-  const fromScreen = pistasParaGuardar({ idioma: clues.idioma }).idioma ?? null;
-  const locale = normalizarIdioma(fromScreen ?? parseAcceptLanguage(clues.acceptLanguage));
+  const fromScreen = signupHintsToStore({ idioma: clues.idioma }).idioma ?? null;
+  const locale = normalizeLanguage(fromScreen ?? parseAcceptLanguage(clues.acceptLanguage));
 
 
   const rawTimezone = clues.fuso?.trim() ?? "";
 
 
   const browserTimezone =
-    rawTimezone !== "" && fusoValido(rawTimezone) && FUSOS_OFERECIDOS.some((f) => f.codigo === rawTimezone)
+    rawTimezone !== "" && validTimeZone(rawTimezone) && OFFERED_TIME_ZONES.some((f) => f.codigo === rawTimezone)
       ? rawTimezone
       : null;
 
@@ -101,8 +101,8 @@ export function perfilDaEmpresaNova(clues: PistasDoCadastro): PerfilDaEmpresaNov
 
   const timezone = browserTimezone ?? (countryLocal ? COUNTRY_TIMEZONE[countryLocal] : undefined);
   const currencyLocal = countryLocal ? COUNTRY_CURRENCY[countryLocal] : undefined;
-  const currency = currencyLocal && (MOEDAS_SERVIDAS as readonly string[]).includes(currencyLocal) ? currencyLocal : undefined;
-  const country = countryLocal && paisesOferecidos().some((p) => p.codigo === countryLocal) ? countryLocal : undefined;
+  const currency = currencyLocal && (SUPPORTED_CURRENCIES as readonly string[]).includes(currencyLocal) ? currencyLocal : undefined;
+  const country = countryLocal && offeredCountries().some((p) => p.codigo === countryLocal) ? countryLocal : undefined;
 
   return {
     locale,
@@ -117,15 +117,15 @@ export const CHAVE_IDIOMA_DO_CADASTRO = "idioma_do_cadastro";
 export const CHAVE_FUSO_DO_CADASTRO = "fuso_do_cadastro";
 
 
-export function pistasParaGuardar(raw: { idioma?: unknown; fuso?: unknown }): {
+export function signupHintsToStore(raw: { idioma?: unknown; fuso?: unknown }): {
   idioma?: Idioma;
   fuso?: string;
 } {
   const language =
-    typeof raw.idioma === "string" && normalizarIdioma(raw.idioma) === raw.idioma
+    typeof raw.idioma === "string" && normalizeLanguage(raw.idioma) === raw.idioma
       ? (raw.idioma as Idioma)
       : undefined;
   const timezone =
-    typeof raw.fuso === "string" && raw.fuso.length <= 64 && fusoValido(raw.fuso) ? raw.fuso : undefined;
+    typeof raw.fuso === "string" && raw.fuso.length <= 64 && validTimeZone(raw.fuso) ? raw.fuso : undefined;
   return { ...(language ? { idioma: language } : {}), ...(timezone ? { fuso: timezone } : {}) };
 }

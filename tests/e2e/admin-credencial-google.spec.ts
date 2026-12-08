@@ -4,14 +4,14 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
 const CLIENT_ID_OF_TESTE = "000000000000-e2e370testecredencial.apps.googleusercontent.com";
 const CLIENT_SECRET_OF_TESTE = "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ade";
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const admin = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "admin-credencial-google");
@@ -27,7 +27,7 @@ async function cleanCredential(): Promise<void> {
 
 test.describe("Installation Google credential, on the screen (#370)", () => {
   test.beforeAll(async () => {
-    await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+    await assertServerOwner(readCredentials().users.dono!.email);
   });
 
   test.afterAll(async () => {
@@ -39,7 +39,7 @@ test.describe("Installation Google credential, on the screen (#370)", () => {
   }) => {
     test.setTimeout(90_000);
     await cleanCredential();
-    await loginComoDono(page, lerCreds());
+    await loginAsOwner(page, readCredentials());
 
 
 
@@ -107,7 +107,7 @@ test.describe("Installation Google credential, on the screen (#370)", () => {
   }) => {
 
     test.setTimeout(90_000);
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
 
     await page.goto("/admin/google");
     await expect(page).toHaveURL(/\/admin\/forbidden/);

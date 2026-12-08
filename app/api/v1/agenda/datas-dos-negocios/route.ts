@@ -4,21 +4,21 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { itensDaCamada, type NegocioComDatas } from "@/lib/agenda/datas-dos-negocios";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
-import { LIMITE_DO_INTERVALO } from "@/lib/kanban/calendario-do-funil";
+import { layerItems, type DealWithDates } from "@/lib/agenda/datas-dos-negocios";
+import { translate } from "@/lib/i18n/dicionario";
+import { dealDateFields } from "@/lib/leads/campos-do-funil";
+import { RANGE_LIMIT } from "@/lib/kanban/calendario-do-funil";
 import {
-  CODIGO_DATA_DE_CALENDARIO_INVALIDA,
-  datasDosNegociosQuerySchema,
-  recusaDeCalendario,
+  INVALID_CALENDAR_DATE_CODE,
+  dealDatesQuerySchema,
+  calendarRejection,
 } from "@/lib/schemas/agenda";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 /** Number of deals read per batch. */
-export const NEGOCIOS_POR_LEITURA = 500;
+export const DEALS_PER_READ = 500;
 
 /** `YYYY-MM-DD` minus N days in the plain calendar (no timezone: this is a day, not an instant). */
 function daysBefore(day: string, days: number): string {
@@ -36,10 +36,10 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const params = req.nextUrl.searchParams;
-  const query = datasDosNegociosQuerySchema.safeParse({
+  const query = dealDatesQuerySchema.safeParse({
     pipeline_id: params.get("pipeline_id") ?? undefined,
     campo: params.get("campo") ?? undefined,
     campo_fim: params.get("campo_fim") ?? undefined,
@@ -49,8 +49,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!query.success) {
     // A calendar day that does not exist has its own rejection, not
     // `validation_error`:
-    if (recusaDeCalendario(query.error)) {
-      return fail(CODIGO_DATA_DE_CALENDARIO_INVALIDA, t("Invalid calendar date."), 422, {
+    if (calendarRejection(query.error)) {
+      return fail(INVALID_CALENDAR_DATE_CODE, t("Invalid calendar date."), 422, {
         requestId,
         details: query.error.flatten().fieldErrors as Record<string, unknown>,
       });
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (pipelineError) return fail("internal_error", pipelineError.message, 500, { requestId });
   if (!pipeline) return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
 
-  const dateFields = camposDeDataDoNegocio(pipeline.settings);
+  const dateFields = dealDateFields(pipeline.settings);
   const initial = dateFields.find((c) => c.key === field);
   if (!initial) {
     return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
@@ -122,17 +122,17 @@ export async function GET(req: NextRequest): Promise<Response> {
   const endColumn = final ? `custom_fields->>${final.key}` : null;
   const inWindow = endColumn
     ? baseQuery
-        .gte(startColumn, daysBefore(de, LIMITE_DO_INTERVALO))
+        .gte(startColumn, daysBefore(de, RANGE_LIMIT))
         .or(`${startColumn}.gte.${de},and(${endColumn}.gte.${de},${endColumn}.lt.${exclusiveEnd})`)
     : baseQuery.gte(startColumn, de);
 
   const { data: rows, error: leadsErr } = await inWindow
     .order(startColumn)
     .order("id")
-    .limit(NEGOCIOS_POR_LEITURA);
+    .limit(DEALS_PER_READ);
   if (leadsErr) return fail("internal_error", leadsErr.message, 500, { requestId });
 
-  const deals: NegocioComDatas[] = (
+  const deals: DealWithDates[] = (
     (rows ?? []) as Array<{
       id: string;
       title: string;
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     campos: row.custom_fields ?? {},
   }));
 
-  const items = itensDaCamada(
+  const items = layerItems(
     deals,
     {
       campo: field,
@@ -164,7 +164,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   );
 
   return ok(
-    { itens: items, truncado: deals.length >= NEGOCIOS_POR_LEITURA },
+    { itens: items, truncado: deals.length >= DEALS_PER_READ },
     { requestId },
   );
 }

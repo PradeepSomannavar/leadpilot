@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/inbox/encaminhar-mensagem", () => ({ encaminharMensagem: vi.fn() }));
+vi.mock("@/lib/inbox/encaminhar-mensagem", () => ({ forwardMessage: vi.fn() }));
 
 import { ApiError } from "@/lib/api/types";
 import { requireRole } from "@/lib/auth/require-role";
-import { encaminharMensagem } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
 import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
@@ -19,7 +19,7 @@ const DESTINO = "44444444-4444-4444-8444-444444444444";
 const OTHER_DESTINATION = "55555555-5555-4555-8555-555555555555";
 const KEY = "aaaaaaa1-1111-4111-8111-111111111111";
 
-const mockedForward = vi.mocked(encaminharMensagem);
+const mockedForward = vi.mocked(forwardMessage);
 
 type Row = Record<string, unknown>;
 

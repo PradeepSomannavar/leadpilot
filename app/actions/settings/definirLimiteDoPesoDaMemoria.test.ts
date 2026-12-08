@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  LIMITE_MAXIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_MINIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
-  limiteDoPesoDaMemoria,
+  MAX_MEMORY_WEIGHT_LIMIT,
+  MIN_MEMORY_WEIGHT_LIMIT,
+  RECOMMENDED_MEMORY_WEIGHT_LIMIT,
+  memoryWeightLimit,
 } from "@/lib/schemas/settings";
 
 const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   createAdminClient: vi.fn(),
   supportWriteError: vi.fn(),
   revalidatePath: vi.fn(),
@@ -22,12 +22,12 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mocks.loadAuthUser,
   resolveActiveOrg: mocks.resolveActiveOrg,
-  mfaEmDivida: mocks.mfaEmDivida,
+  isMfaOutstanding: mocks.isMfaOutstanding,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: mocks.supportWriteError }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { definirLimiteDoPesoDaMemoria } from "./definirLimiteDoPesoDaMemoria";
+import { setMemoryWeightLimit } from "./definirLimiteDoPesoDaMemoria";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -73,74 +73,74 @@ beforeEach(() => {
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });
-  mocks.mfaEmDivida.mockResolvedValue(false);
+  mocks.isMfaOutstanding.mockResolvedValue(false);
   mocks.supportWriteError.mockReturnValue(null);
 });
 
 describe("limiteDoPesoDaMemoria — reading", () => {
   it("missing, malformed, or out of range returns the recommendation (1,500)", () => {
-    expect(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA).toBe(1_500);
+    expect(RECOMMENDED_MEMORY_WEIGHT_LIMIT).toBe(1_500);
     for (const settings of [
       null,
       {},
       { memoria_da_ia: null },
       { memoria_da_ia: { limite_do_aviso_tokens: "3000" } },
       { memoria_da_ia: { limite_do_aviso_tokens: 2.5 } },
-      { memoria_da_ia: { limite_do_aviso_tokens: LIMITE_MINIMO_DO_PESO_DA_MEMORIA - 1 } },
-      { memoria_da_ia: { limite_do_aviso_tokens: LIMITE_MAXIMO_DO_PESO_DA_MEMORIA + 1 } },
+      { memoria_da_ia: { limite_do_aviso_tokens: MIN_MEMORY_WEIGHT_LIMIT - 1 } },
+      { memoria_da_ia: { limite_do_aviso_tokens: MAX_MEMORY_WEIGHT_LIMIT + 1 } },
     ]) {
-      expect(limiteDoPesoDaMemoria(settings)).toBe(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA);
+      expect(memoryWeightLimit(settings)).toBe(RECOMMENDED_MEMORY_WEIGHT_LIMIT);
     }
   });
 
   it("uses the number selected by the organization", () => {
-    expect(limiteDoPesoDaMemoria({ memoria_da_ia: { limite_do_aviso_tokens: 4_000 } })).toBe(4_000);
+    expect(memoryWeightLimit({ memoria_da_ia: { limite_do_aviso_tokens: 4_000 } })).toBe(4_000);
   });
 });
 
 describe("definirLimiteDoPesoDaMemoria", () => {
   it.each([
-    LIMITE_MINIMO_DO_PESO_DA_MEMORIA - 1,
-    LIMITE_MAXIMO_DO_PESO_DA_MEMORIA + 1,
+    MIN_MEMORY_WEIGHT_LIMIT - 1,
+    MAX_MEMORY_WEIGHT_LIMIT + 1,
     2_000.5,
     Number.NaN,
     "3000",
   ])("%s is rejected without touching the database", async (value) => {
-    expect(await definirLimiteDoPesoDaMemoria(value as never)).toEqual({ ok: false, erro: "invalido" });
+    expect(await setMemoryWeightLimit(value as never)).toEqual({ ok: false, erro: "invalido" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
   it.each(["viewer", "agent", "manager"])("%s is rejected", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role });
-    expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "sem_permissao" });
+    expect(await setMemoryWeightLimit(3_000)).toEqual({ ok: false, erro: "sem_permissao" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
   it("read-only support sessions are rejected", async () => {
     mocks.supportWriteError.mockReturnValue("read-only");
-    expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "somente_leitura" });
+    expect(await setMemoryWeightLimit(3_000)).toEqual({ ok: false, erro: "somente_leitura" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
   it("without a session or organization", async () => {
     mocks.loadAuthUser.mockResolvedValueOnce(null);
-    expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "sessao" });
+    expect(await setMemoryWeightLimit(3_000)).toEqual({ ok: false, erro: "sessao" });
     mocks.resolveActiveOrg.mockResolvedValueOnce(null);
-    expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "sem_empresa" });
+    expect(await setMemoryWeightLimit(3_000)).toEqual({ ok: false, erro: "sem_empresa" });
   });
 
   it("rejects when two-step verification is pending", async () => {
-    mocks.mfaEmDivida.mockResolvedValue(true);
-    expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "mfa" });
+    mocks.isMfaOutstanding.mockResolvedValue(true);
+    expect(await setMemoryWeightLimit(3_000)).toEqual({ ok: false, erro: "mfa" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
   it("a company that never chose gets the recommendation without a write or audit", async () => {
-    expect(await definirLimiteDoPesoDaMemoria(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA)).toEqual({
+    expect(await setMemoryWeightLimit(RECOMMENDED_MEMORY_WEIGHT_LIMIT)).toEqual({
       ok: true,
-      valor: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
+      valor: RECOMMENDED_MEMORY_WEIGHT_LIMIT,
       mudou: false,
     });
     expect(fake.gravado.updates).toEqual([]);
@@ -148,7 +148,7 @@ describe("definirLimiteDoPesoDaMemoria", () => {
   });
 
   it("a new value saves to the session org, preserves the rest, audits, and revalidates", async () => {
-    expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: true, valor: 3_000, mudou: true });
+    expect(await setMemoryWeightLimit(3_000)).toEqual({ ok: true, valor: 3_000, mudou: true });
     expect(fake.gravado.leituras).toEqual([ORG]);
     expect(fake.gravado.updates).toEqual([
       {
@@ -169,7 +169,7 @@ describe("definirLimiteDoPesoDaMemoria", () => {
         organizationId: ORG,
         resourceType: "organization",
         resourceId: ORG,
-        metadata: { anterior: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA, novo: 3_000 },
+        metadata: { anterior: RECOMMENDED_MEMORY_WEIGHT_LIMIT, novo: 3_000 },
       }),
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/ai/memory");
@@ -178,13 +178,13 @@ describe("definirLimiteDoPesoDaMemoria", () => {
   it("switching back to the recommendation after another choice saves and audits", async () => {
     fake = adminThatWrites({ memoria_da_ia: { limite_do_aviso_tokens: 3_000 } });
     mocks.createAdminClient.mockReturnValue(fake.admin);
-    expect(await definirLimiteDoPesoDaMemoria(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA)).toEqual({
+    expect(await setMemoryWeightLimit(RECOMMENDED_MEMORY_WEIGHT_LIMIT)).toEqual({
       ok: true,
-      valor: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
+      valor: RECOMMENDED_MEMORY_WEIGHT_LIMIT,
       mudou: true,
     });
     expect(mocks.audit).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { anterior: 3_000, novo: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA } }),
+      expect.objectContaining({ metadata: { anterior: 3_000, novo: RECOMMENDED_MEMORY_WEIGHT_LIMIT } }),
     );
   });
 });

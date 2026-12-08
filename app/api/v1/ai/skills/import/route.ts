@@ -4,14 +4,14 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { parseSkillPackage } from "@/lib/ai/skills/package";
 import { importSkillPackage } from "@/lib/ai/skills/install";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +23,13 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_skills" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   // `parseSkillPackage`'s ≤5MB check is authoritative (defense in depth); this
   // keeps the body itself under the multipart envelope, with or without Content-Length.
   const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6MB: multipart envelope limit (5MB skill + overhead)
-  const body = await lerCorpoComTeto(req, MAX_UPLOAD_BYTES, {
+  const body = await readSizeLimitedBody(req, MAX_UPLOAD_BYTES, {
     requestId,
     idioma: authz.user.idioma,
     codigo: "skill_upload_too_large",

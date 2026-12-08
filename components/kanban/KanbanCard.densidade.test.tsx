@@ -139,7 +139,7 @@ describe("Compact × comfortable card (#3461, item 2)", () => {
   it("What leaves the compact card remains in the dossier — the decision read in source", () => {
     const root = process.cwd();
     const dossier = readFileSync(join(root, "components/kanban/LeadDossier.tsx"), "utf8");
-    expect(dossier).toContain("ConversaNoDossie");
-    expect(dossier).toContain("ContatoDoNegocio");
+    expect(dossier).toContain("DossierConversation");
+    expect(dossier).toContain("DealContact");
   });
 });

@@ -5,9 +5,9 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
-import { telefoneDoEmbed } from "@/lib/messaging/falha-de-entrega";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { embedPhone } from "@/lib/messaging/falha-de-entrega";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -67,7 +67,7 @@ describe("delivery failure issues message.failed", () => {
     vi.stubEnv("META_SYSTEM_USER_TOKEN", "tok");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("conexao recusada")));
 
-    const { supabase, capturas } = criarDubleDoHandler({ conversation: conversation() });
+    const { supabase, capturas } = createHandlerDouble({ conversation: conversation() });
     const msg = await sendMessageHandler(supabase, ctxToken, {
       conversation_id: CONV,
       type: "text",
@@ -97,7 +97,7 @@ describe("delivery failure issues message.failed", () => {
   });
 
   it("the trigger exists and points to the entity the engine expects", () => {
-    expect(ENTIDADE_ESPERADA_POR_GATILHO["message.failed"]).toBe("message");
+    expect(EXPECTED_ENTITY_BY_TRIGGER["message.failed"]).toBe("message");
   });
 
   it("the Meta webhook only issues on the FIRST refusal — redelivery does not become a second warning", () => {
@@ -106,16 +106,16 @@ describe("delivery failure issues message.failed", () => {
     expect(start, "o ramo de recusa sumiu da rota do webhook").toBeGreaterThan(-1);
     const branch = route.slice(start);
     expect(branch).toContain('.neq("status", "failed")');
-    expect(branch).toContain("emitirFalhaDeEntrega");
+    expect(branch).toContain("emitDeliveryFailure");
     expect(branch).toContain(".maybeSingle()");
-    expect(branch, "o telefone precisa ler o embed como objeto").toContain("telefoneDoEmbed(");
+    expect(branch, "o telefone precisa ler o embed como objeto").toContain("embedPhone(");
   });
 
   it("the phone leaves the N:1 embed as an OBJECT (what PostgREST returns) and as a list", () => {
 
-    expect(telefoneDoEmbed({ phone_number: PHONE })).toBe(PHONE);
-    expect(telefoneDoEmbed([{ phone_number: PHONE }])).toBe(PHONE);
-    expect(telefoneDoEmbed(null)).toBeNull();
-    expect(telefoneDoEmbed([])).toBeNull();
+    expect(embedPhone({ phone_number: PHONE })).toBe(PHONE);
+    expect(embedPhone([{ phone_number: PHONE }])).toBe(PHONE);
+    expect(embedPhone(null)).toBeNull();
+    expect(embedPhone([])).toBeNull();
   });
 });

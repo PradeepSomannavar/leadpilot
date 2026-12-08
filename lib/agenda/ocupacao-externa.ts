@@ -69,21 +69,21 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export interface BlocoExternoDaTela {
+export interface ExternalCalendarBlock {
   id: string;
   donoId: string | null;
   iniciaEm: string;
   terminaEm: string;
 }
 
-export interface RecorteDaAgenda {
+export interface CalendarSlice {
   organizationId: string;
   de: string;
   ate: string;
 }
 
-export interface LeituraDaOcupacaoExterna {
-  blocos: BlocoExternoDaTela[];
+export interface ExternalBusyTimeRead {
+  blocos: ExternalCalendarBlock[];
   erro: string | null;
 }
 
@@ -101,11 +101,11 @@ const later = (a: string, b: string): string => (instant(a) >= instant(b) ? a : 
 
 const earlier = (a: string, b: string): string => (instant(a) <= instant(b) ? a : b);
 
-export async function lerOcupacaoExterna(
+export async function readExternalBusyTimes(
   supabase: SupabaseClient,
-  slice: RecorteDaAgenda,
+  slice: CalendarSlice,
   owners: readonly string[],
-): Promise<LeituraDaOcupacaoExterna> {
+): Promise<ExternalBusyTimeRead> {
   if (owners.length === 0) return { blocos: [], erro: null };
 
   const reads = await Promise.all(
@@ -122,7 +122,7 @@ export async function lerOcupacaoExterna(
 
   const failed = reads.find((reading) => reading.error);
 
-  const blocks: BlocoExternoDaTela[] = reads
+  const blocks: ExternalCalendarBlock[] = reads
     .filter((reading) => !reading.error)
     .flatMap(({ dono: owner, linhas: rows }) =>
       rows
@@ -141,8 +141,8 @@ export async function lerOcupacaoExterna(
   return { blocos: blocks, erro: failed?.error?.message ?? null };
 }
 
-const sliceOf = (start: string, slice: RecorteDaAgenda): string =>
+const sliceOf = (start: string, slice: CalendarSlice): string =>
   new Date(later(start, slice.de)).toISOString();
 
-const sliceUntil = (end: string, slice: RecorteDaAgenda): string =>
+const sliceUntil = (end: string, slice: CalendarSlice): string =>
   new Date(earlier(end, slice.ate)).toISOString();

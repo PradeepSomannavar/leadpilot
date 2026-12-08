@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { fecharAvisoDePausaDoCanalArquivado } from "@/lib/channels/central-de-pausa";
+import { closeArchivedChannelPauseNotice } from "@/lib/channels/central-de-pausa";
 import type { WacallsClient } from "@/lib/wacalls/client";
 
-export interface ResultadoDoDesparear {
+export interface UnpairResult {
   desapareado: boolean;
   channelSessionId: string | null;
 }
@@ -17,7 +17,7 @@ async function tolerateSessionNonexistent(action: () => Promise<void>): Promise<
   }
 }
 
-export async function desligarSessaoDeVozNoTransporte(
+export async function disconnectVoiceSessionOnTransport(
   wacalls: WacallsClient,
   sessionId: string,
 ): Promise<void> {
@@ -25,12 +25,12 @@ export async function desligarSessaoDeVozNoTransporte(
   await tolerateSessionNonexistent(() => wacalls.deleteSession(sessionId));
 }
 
-export async function despareaVoz(
+export async function unpairVoice(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   wacalls: WacallsClient,
   organizationId: string,
-): Promise<ResultadoDoDesparear> {
+): Promise<UnpairResult> {
   const { data } = await supabase
     .from("channel_sessions")
     .select("id, wacalls_session_id")
@@ -45,7 +45,7 @@ export async function despareaVoz(
 
   const sessionInWacalls = row.wacalls_session_id;
   if (sessionInWacalls) {
-    await desligarSessaoDeVozNoTransporte(wacalls, sessionInWacalls);
+    await disconnectVoiceSessionOnTransport(wacalls, sessionInWacalls);
   }
 
   const now = new Date().toISOString();
@@ -63,7 +63,7 @@ export async function despareaVoz(
 
   if (error) throw new Error(`channel_sessions archive: ${error.message}`);
 
-  await fecharAvisoDePausaDoCanalArquivado(supabase, { id: row.id, organization_id: organizationId });
+  await closeArchivedChannelPauseNotice(supabase, { id: row.id, organization_id: organizationId });
 
   return { desapareado: true, channelSessionId: row.id };
 }

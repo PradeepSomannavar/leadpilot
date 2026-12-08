@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Buildings, CheckCircle, MagnifyingGlass, Plus } from "@/lib/ui/icons";
-import { FormPessoaComContato } from "@/components/crm-b2b/FormPessoaComContato";
+import { PersonWithContactForm } from "@/components/crm-b2b/FormPessoaComContato";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -295,7 +295,7 @@ export function CompaniesListClient() {
                   </span>
                 </DialogDescription>
               </DialogHeader>
-              <FormPessoaComContato
+              <PersonWithContactForm
                 key={createdCompany.id}
                 empresaId={createdCompany.id}
                 rotuloSecundario={t("Skip for now")}

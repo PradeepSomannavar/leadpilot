@@ -4,10 +4,10 @@ import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { pipelineSettings } from "@/lib/leads/campos-exigidos";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ interface RouteCtx {
 }
 
 /** A pending proposal, with what REVIEW needs to decide. */
-export interface PropostaDeCampoDoNegocio {
+export interface DealFieldProposal {
   id: string;
   campo: string;
   /** The label the owner gave it in the pipeline; if unavailable, use the key. */
@@ -45,7 +45,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // the card already shows to anyone who can see the deal (current value, excerpt, attachment), and …
   const guard = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
-  const t = (text: string) => traduzir(text, guard.user.idioma);
+  const t = (text: string) => translate(text, guard.user.idioma);
   const orgId = guard.org.orgId;
 
   const supabase = await createClient();
@@ -63,11 +63,11 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
-  const settings = await settingsDoFunil(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
+  const settings = await pipelineSettings(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
   // DEAL fields (#2791): contact fields live in `contacts.custom_fields`
   // and aren't part of the card — same rule as when the proposal is created.
-  const defs = camposPorEscopo(
-    camposDoFunil(
+  const defs = fieldsByScope(
+    pipelineFields(
       settings && typeof settings === "object" && !Array.isArray(settings)
         ? (settings as Record<string, unknown>)
         : null,
@@ -98,7 +98,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const stored = ((lead as { custom_fields?: unknown }).custom_fields ??
     {}) as Record<string, unknown>;
 
-  const proposals: PropostaDeCampoDoNegocio[] = (rows ?? []).map((l) => {
+  const proposals: DealFieldProposal[] = (rows ?? []).map((l) => {
     const row = l as unknown as {
       id: string;
       campo: string;

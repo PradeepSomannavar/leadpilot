@@ -15,8 +15,8 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("sonner", () => ({ toast: { success: success, error: error } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { FraseDoAviso } from "@/app/app/ai/agents/[id]/_components/FraseDoAviso";
-import { TETO_DA_FRASE_DO_AVISO } from "@/lib/escalacao/frase-do-aviso-configurada";
+import { NoticeText } from "@/app/app/ai/agents/[id]/_components/FraseDoAviso";
+import { NOTICE_PHRASE_CAP } from "@/lib/escalacao/frase-do-aviso-configurada";
 
 const AGENT = "agente-1";
 
@@ -33,12 +33,12 @@ afterEach(cleanup);
 
 describe("handoff notice phrase card", () => {
   it("shows the saved phrase", () => {
-    render(<FraseDoAviso agentId={AGENT} inicial="Já chamei o time, pode ficar tranquilo!" />);
+    render(<NoticeText agentId={AGENT} inicial="Já chamei o time, pode ficar tranquilo!" />);
     expect((field() as HTMLInputElement).value).toBe("Já chamei o time, pode ficar tranquilo!");
   });
 
   it("saving writes `ai_agents.config.aviso_de_handoff", async () => {
-    render(<FraseDoAviso agentId={AGENT} />);
+    render(<NoticeText agentId={AGENT} />);
     fireEvent.change(field(), { target: { value: "  Já chamei o time.  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
@@ -49,7 +49,7 @@ describe("handoff notice phrase card", () => {
   });
 
   it("clearing writes `null` — this restores the default", async () => {
-    render(<FraseDoAviso agentId={AGENT} inicial="Já chamei o time." />);
+    render(<NoticeText agentId={AGENT} inicial="Já chamei o time." />);
     fireEvent.change(field(), { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
@@ -59,15 +59,15 @@ describe("handoff notice phrase card", () => {
   });
 
   it("does not submit a phrase above the limit", async () => {
-    render(<FraseDoAviso agentId={AGENT} />);
-    fireEvent.change(field(), { target: { value: "x".repeat(TETO_DA_FRASE_DO_AVISO + 1) } });
+    render(<NoticeText agentId={AGENT} />);
+    fireEvent.change(field(), { target: { value: "x".repeat(NOTICE_PHRASE_CAP + 1) } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalled();
   });
 
   it("does not save when nothing changed", () => {
-    render(<FraseDoAviso agentId={AGENT} inicial="Já chamei o time." disabled={false} />);
+    render(<NoticeText agentId={AGENT} inicial="Já chamei o time." disabled={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
   });
@@ -77,7 +77,7 @@ describe("handoff notice phrase card", () => {
       join(process.cwd(), "app/app/ai/agents/[id]/_components/AgentForm.tsx"),
       "utf8",
     );
-    expect(source).toContain("<FraseDoAviso");
+    expect(source).toContain("<NoticeText");
     expect(source).toContain("aviso_de_handoff");
   });
 });

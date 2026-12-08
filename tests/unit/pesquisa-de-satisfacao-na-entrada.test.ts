@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
+import type { MessageInbound } from "@/lib/channels/pos-entrada";
 
 const audit = vi.fn<(record: Record<string, unknown>) => Promise<void>>(async () => {});
 const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
@@ -11,20 +11,20 @@ vi.mock("@/lib/audit", () => ({
   audit: (record: Record<string, unknown>) => audit(record),
 }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: vi.fn(async () => ({ lead: {}, jaEstava: false })),
+  closeRequest: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
+  ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
-  drenarEventosDoInbound: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
+  drainInboundEvents: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehContatoDoNumeroInterno: vi.fn(async () => false),
+  isInternalNumberContact: vi.fn(async () => false),
 }));
 
 const ASKED_IN = "2026-11-12T15:00:00.000Z";
@@ -134,7 +134,7 @@ const admin = {
   },
 } as never;
 
-const ENTRY: EntradaDeMensagem = {
+const ENTRY: MessageInbound = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -147,7 +147,7 @@ const ENTRY: EntradaDeMensagem = {
 };
 
 async function run() {
-  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
   await applyEffectsPostEntry(admin, ENTRY);
 }
 

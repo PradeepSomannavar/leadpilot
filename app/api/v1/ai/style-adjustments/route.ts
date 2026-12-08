@@ -7,18 +7,18 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import {
-  AJUSTES_DE_ESTILO,
-  ajusteDaChavePersistida,
-  chavePersistidaDoAjuste,
+  STYLE_ADJUSTMENTS,
+  adjustmentFromPersistedKey,
+  persistedAdjustmentKey,
 } from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 const putBodySchema = z
   .object({
-    ajuste: z.enum(AJUSTES_DE_ESTILO),
+    ajuste: z.enum(STYLE_ADJUSTMENTS),
     enabled: z.boolean(),
   })
   .strict();
@@ -29,7 +29,7 @@ export async function GET(): Promise<Response> {
   const { org } = authz;
 
   const db = await createClient();
-  const layers = AJUSTES_DE_ESTILO.map(chavePersistidaDoAjuste);
+  const layers = STYLE_ADJUSTMENTS.map(persistedAdjustmentKey);
   const { data, error } = await db
     .from("org_guardrail_layers")
     .select("layer, enabled")
@@ -40,13 +40,13 @@ export async function GET(): Promise<Response> {
 
   const choices = new Map(
     (data ?? []).flatMap((row) => {
-      const adjustment = ajusteDaChavePersistida(row.layer as string);
+      const adjustment = adjustmentFromPersistedKey(row.layer as string);
       return adjustment === null ? [] : [[adjustment, row.enabled === true] as const];
     }),
   );
 
   return ok({
-    ajustes: AJUSTES_DE_ESTILO.map((adjustment) => ({
+    ajustes: STYLE_ADJUSTMENTS.map((adjustment) => ({
       ajuste: adjustment,
       enabled: choices.get(adjustment) ?? false,
     })),
@@ -60,7 +60,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_style_adjustments" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = putBodySchema.safeParse(await req.json().catch(() => null));
@@ -69,7 +69,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   const db = await createClient();
-  const layer = chavePersistidaDoAjuste(parsed.data.ajuste);
+  const layer = persistedAdjustmentKey(parsed.data.ajuste);
   const { data: saved, error } = await db
     .from("org_guardrail_layers")
     .upsert(

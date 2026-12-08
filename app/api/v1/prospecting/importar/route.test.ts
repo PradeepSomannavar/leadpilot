@@ -4,7 +4,7 @@
 // default) has its own File/FormData, which NextRequest cannot read. Same
 // finding as in `app/api/v1/products/import/route.test.ts`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 const deps = vi.hoisted(() => ({
   support: vi.fn(),
@@ -31,13 +31,13 @@ vi.mock("@/lib/mcp/auth", async () => {
   return { ...actual, validateBearerToken: deps.validateBearerToken };
 });
 vi.mock("@/lib/prospecting/store", () => ({
-  importarPlanilha: deps.importar,
-  previaDaPlanilha: deps.previa,
+  importSpreadsheet: deps.importar,
+  spreadsheetPreview: deps.previa,
 }));
 
 import { POST } from "./route";
 import { audit } from "@/lib/audit";
-import { montarPrevia, type LeituraComMotivos } from "@/lib/prospecting/importacao-previa";
+import { buildPreview, type ReadWithReasons } from "@/lib/prospecting/importacao-previa";
 
 const ORG_DA_AUTH = "99999999-9999-4999-8999-999999999999";
 const ORG_DO_FORMULARIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -74,7 +74,7 @@ function formulario(options: {
 }
 
 function post(form: FormData, headers: Record<string, string> = {}) {
-  return pedidoComTamanho("http://localhost/api/v1/prospecting/importar", {
+  return requestWithSize("http://localhost/api/v1/prospecting/importar", {
     method: "POST",
     headers,
     body: form,
@@ -99,9 +99,9 @@ beforeEach(() => {
       _org: string,
       _requestId: string,
       _fields: unknown,
-      spreadsheet: LeituraComMotivos,
+      spreadsheet: ReadWithReasons,
     ) => {
-      const previa = montarPrevia(spreadsheet, {
+      const previa = buildPreview(spreadsheet, {
         contatos: new Set<string>(),
         suprimidos: new Set<string>(),
       });
@@ -118,8 +118,8 @@ beforeEach(() => {
     },
   );
   // A lightweight real preview: without sources, accepted spreadsheet rows pass through.
-  deps.previa.mockImplementation(async (_db: unknown, _org: string, spreadsheet: LeituraComMotivos) =>
-    montarPrevia(spreadsheet, { contatos: new Set<string>(), suprimidos: new Set<string>() }),
+  deps.previa.mockImplementation(async (_db: unknown, _org: string, spreadsheet: ReadWithReasons) =>
+    buildPreview(spreadsheet, { contatos: new Set<string>(), suprimidos: new Set<string>() }),
   );
 });
 
@@ -357,8 +357,8 @@ describe("POST /api/v1/prospecting/importar — preview", () => {
 
   it("preview includes each row's reason: CRM contact and LGPD suppression", async () => {
     deps.previa.mockImplementationOnce(
-      async (_db: unknown, _org: string, spreadsheet: LeituraComMotivos) =>
-        montarPrevia(spreadsheet, {
+      async (_db: unknown, _org: string, spreadsheet: ReadWithReasons) =>
+        buildPreview(spreadsheet, {
           contatos: new Set(["+5511999990001"]),
           suprimidos: new Set(["+5511999990003"]),
         }),
@@ -383,8 +383,8 @@ describe("POST /api/v1/prospecting/importar — preview", () => {
 
   it("real import returns 422 with each row's reason when nothing can be imported", async () => {
     deps.previa.mockImplementationOnce(
-      async (_db: unknown, _org: string, spreadsheet: LeituraComMotivos) =>
-        montarPrevia(spreadsheet, {
+      async (_db: unknown, _org: string, spreadsheet: ReadWithReasons) =>
+        buildPreview(spreadsheet, {
           contatos: new Set<string>(),
           suprimidos: new Set(["+5511999990001", "+5511999990003"]),
         }),

@@ -15,10 +15,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { BuscarEEscolher, mensagemDeErro, type Opcao } from "@/components/crm-b2b/BuscarEEscolher";
-import { CamposDoVinculo, VINCULO_VAZIO, type Vinculo } from "@/components/crm-b2b/CamposDoVinculo";
-import { AdicionarPessoaComContato } from "@/components/crm-b2b/AdicionarPessoaComContato";
-import { EditarVinculo, type VinculoEmEdicao } from "@/components/crm-b2b/EditarVinculo";
+import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/BuscarEEscolher";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/CamposDoVinculo";
+import { AddPersonWithContact } from "@/components/crm-b2b/AdicionarPessoaComContato";
+import { EditRelationship, type RelationshipBeingEdited } from "@/components/crm-b2b/EditarVinculo";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -49,7 +49,7 @@ const FIELDS = [
 type Field = (typeof FIELDS)[number];
 type CompanyForm = Record<Field, string>;
 
-function personOption(row: Record<string, unknown>): Opcao {
+function personOption(row: Record<string, unknown>): Option {
   return {
     id: row.id as string,
     titulo: row.full_name as string,
@@ -92,9 +92,9 @@ export function CompanyDetailClient({ id }: Props) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [personOpen, setPersonOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
-  const [companyLink, setCompanyLink] = useState<Vinculo>(VINCULO_VAZIO);
+  const [companyLink, setCompanyLink] = useState<Relationship>(EMPTY_RELATIONSHIP);
   const [peopleError, setPeopleError] = useState<string | null>(null);
-  const [editedLink, setEditedLink] = useState<VinculoEmEdicao | null>(null);
+  const [editedLink, setEditedLink] = useState<RelationshipBeingEdited | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/v1/companies/${id}`);
@@ -173,7 +173,7 @@ export function CompanyDetailClient({ id }: Props) {
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
 
-  async function linkPerson(person: Opcao) {
+  async function linkPerson(person: Option) {
     const res = await fetch("/api/v1/company-people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -184,9 +184,9 @@ export function CompanyDetailClient({ id }: Props) {
         is_decision_maker: companyLink.is_decision_maker,
       }),
     });
-    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    const failure = await errorMessage(res, t("Couldn't save."));
     if (!failure) {
-      setCompanyLink(VINCULO_VAZIO);
+      setCompanyLink(EMPTY_RELATIONSHIP);
       void load();
     }
     return failure;
@@ -204,9 +204,9 @@ export function CompanyDetailClient({ id }: Props) {
         is_decision_maker: companyLink.is_decision_maker,
       }),
     });
-    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    const failure = await errorMessage(res, t("Couldn't save."));
     if (!failure) {
-      setCompanyLink(VINCULO_VAZIO);
+      setCompanyLink(EMPTY_RELATIONSHIP);
       void load();
     }
     return failure;
@@ -215,7 +215,7 @@ export function CompanyDetailClient({ id }: Props) {
   async function unlinkPerson(linkId: string) {
     setPeopleError(null);
     const res = await fetch(`/api/v1/company-people/${linkId}`, { method: "DELETE" });
-    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    const failure = await errorMessage(res, t("Couldn't save."));
     if (failure) setPeopleError(failure);
     void load();
   }
@@ -447,11 +447,11 @@ export function CompanyDetailClient({ id }: Props) {
         </Card>
       </div>
 
-      <BuscarEEscolher
+      <SearchAndSelect
         aberto={personOpen}
         onAbertoChange={(a) => {
           setPersonOpen(a);
-          if (!a) setCompanyLink(VINCULO_VAZIO);
+          if (!a) setCompanyLink(EMPTY_RELATIONSHIP);
         }}
         titulo={t("Add person")}
         endpoint="/api/v1/people"
@@ -464,17 +464,17 @@ export function CompanyDetailClient({ id }: Props) {
         onConfirmar={linkPerson}
         criarNovo={{ rotulo: t("Create new person"), acao: createPerson }}
       >
-        <CamposDoVinculo valor={companyLink} onChange={setCompanyLink} />
-      </BuscarEEscolher>
+        <RelationshipFields valor={companyLink} onChange={setCompanyLink} />
+      </SearchAndSelect>
 
-      <AdicionarPessoaComContato
+      <AddPersonWithContact
         empresaId={id}
         aberto={contactOpen}
         onAbertoChange={setContactOpen}
         onSalvo={() => void load()}
       />
 
-      <EditarVinculo
+      <EditRelationship
         key={editedLink ? `vinculo|${editedLink.id}` : "vinculo-fechado"}
         vinculo={editedLink}
         onFechar={() => setEditedLink(null)}

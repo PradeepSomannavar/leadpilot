@@ -4,35 +4,35 @@ import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
 
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
-import { resolverAgenteDaConversa } from "@/lib/ai/agents/agente-da-conversa";
-import { agenteAtende, precisaRecuperarLegado } from "@/lib/ai/agents/no-ar";
-import { podeGastarComIa } from "@/lib/ai/budget/pode-gastar";
+import { resolveConversationAgent } from "@/lib/ai/agents/agente-da-conversa";
+import { isAgentServing, needsLegacyRecovery } from "@/lib/ai/agents/no-ar";
+import { canSpendOnAi } from "@/lib/ai/budget/pode-gastar";
 import { computeCost } from "@/lib/ai/cost";
-import { avisarNaCentral, fecharAvisoDoJev } from "@/lib/ai/decisao/aviso";
-import { MODELO_DO_JEV } from "@/lib/ai/decisao/cliente";
-import { medirClima, type ClimaMedido } from "@/lib/ai/decisao/clima";
-import { lerConfigDoJev } from "@/lib/ai/decisao/config";
-import { falhasSeguidas } from "@/lib/ai/decisao/disjuntor";
-import { CHAVES_DO_CLIMA, type MotorDoClima } from "@/lib/ai/decisao/metadados-do-clima";
-import { avisarAEquipe, TAREFAS_DOS_PEDIDOS, type PedidosObservados } from "@/lib/ai/decisao/pedidos";
-import { estadoEfetivoDaTarefa, TAREFA_DO_CLIMA } from "@/lib/ai/decisao/tarefas";
-import { codigoDoErroDoJev } from "@/lib/ai/decisao/textos";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { postNoticeToInbox, closeJevNotice } from "@/lib/ai/decisao/aviso";
+import { JEV_MODEL } from "@/lib/ai/decisao/cliente";
+import { measureMood, type MeasuredMood } from "@/lib/ai/decisao/clima";
+import { readJevConfig } from "@/lib/ai/decisao/config";
+import { consecutiveFailures } from "@/lib/ai/decisao/disjuntor";
+import { MOOD_KEYS, type MoodEngine } from "@/lib/ai/decisao/metadados-do-clima";
+import { notifyTeam, REQUEST_TASKS, type ObservedRequests } from "@/lib/ai/decisao/pedidos";
+import { effectiveTaskState, MOOD_TASK } from "@/lib/ai/decisao/tarefas";
+import { jevErrorCode } from "@/lib/ai/decisao/textos";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import {
-  ttlDaAutorizacaoMs,
-  type DecisaoDaConversa,
+  authorizationTtlMs,
+  type ConversationDecision,
 } from "@/lib/ai/elegibilidade/gate";
 import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import { logInvocation, type LogInvocationInput } from "@/lib/ai/log-invocation";
 import { DEFAULT_SENTIMENT_THRESHOLD, SENTIMENT_SYSTEM_PROMPT } from "@/lib/ai/prompts/sentiment";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 import { logger } from "@/lib/logger";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { aConversaAgora, perguntarOsPedidosDoCliente } from "@/workers/ai-sentiment-worker.pedidos";
+import { loadCurrentConversation, extractCustomerRequests } from "@/workers/ai-sentiment-worker.pedidos";
 
 const SENTIMENT_MODEL = DEFAULT_CLASSIFIER_MODEL; // "anthropic/claude-haiku-4-5"
 const CLASSIFY_TIMEOUT_MS = 5_000;
@@ -76,10 +76,10 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       .eq("id", event.organization_id)
       .maybeSingle();
     const ofOrg = org as { settings?: unknown; locale?: string | null } | null;
-    const configJev = lerConfigDoJev(ofOrg?.settings);
-    const climateJev = estadoEfetivoDaTarefa(configJev, TAREFA_DO_CLIMA);
+    const configJev = readJevConfig(ofOrg?.settings);
+    const climateJev = effectiveTaskState(configJev, MOOD_TASK);
 
-    const ordersRun = TAREFAS_DOS_PEDIDOS.some((t) => estadoEfetivoDaTarefa(configJev, t) !== "desligada");
+    const ordersRun = REQUEST_TASKS.some((t) => effectiveTaskState(configJev, t) !== "desligada");
 
 
     const { data: message, error: msgErr } = await admin
@@ -108,14 +108,14 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
     const convIdToGate = conversationId ?? (message.conversation_id as string | null);
-    let elegib: DecisaoDaConversa | null = null;
+    let elegib: ConversationDecision | null = null;
     if (convIdToGate) {
       try {
-        elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+        elegib = await decideConversationEligibilityViaSupabase(admin, {
           organizationId: event.organization_id,
           conversationId: convIdToGate,
           agora: new Date(),
-          ttlMs: ttlDaAutorizacaoMs(process.env),
+          ttlMs: authorizationTtlMs(process.env),
         });
         if (elegib !== null && !elegib.permite) {
           return { skipped: true, reason: `nao_elegivel_para_ia:${elegib.motivo}` };
@@ -163,12 +163,12 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
 
-    if (!(candidates ?? []).some((c) => agenteAtende(c) || precisaRecuperarLegado(c))) {
+    if (!(candidates ?? []).some((c) => isAgentServing(c) || needsLegacyRecovery(c))) {
       return { skipped: true, reason: "nenhum_agente_no_ar" };
     }
 
 
-    const resolvido = await resolverModeloDoPonto(
+    const resolvido = await resolvePointModel(
       "sentiment_classify",
       event.organization_id,
       SENTIMENT_MODEL,
@@ -181,7 +181,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       return { skipped: true, reason: "ai_gateway_key_missing" };
     }
 
-    const { agente: agent, motivo: reasonAgent } = resolverAgenteDaConversa(
+    const { agente: agent, motivo: reasonAgent } = resolveConversationAgent(
       candidates ?? [],
       conversation
         ? {
@@ -210,7 +210,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
 
-    const budget = await podeGastarComIa(event.organization_id, "sentiment_classify");
+    const budget = await canSpendOnAi(event.organization_id, "sentiment_classify");
     if (!budget.pode) {
       logger.info("[ai-sentiment-worker] clima não medido: teto de gasto de IA atingido", {
         organization_id: event.organization_id,
@@ -223,8 +223,8 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
 
-    const orders: Promise<PedidosObservados | null> = ordersToThisContact
-      ? perguntarOsPedidosDoCliente(admin, {
+    const orders: Promise<ObservedRequests | null> = ordersToThisContact
+      ? extractCustomerRequests(admin, {
           organizationId: event.organization_id,
           messageId,
           conversationId: conversation?.id ?? null,
@@ -240,7 +240,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           agentId: agent?.id ?? null,
           config: configJev,
           mensagem: body,
-          idioma: normalizarIdioma(ofOrg?.locale ?? null),
+          idioma: normalizeLanguage(ofOrg?.locale ?? null),
         })
       : Promise.resolve(null);
 
@@ -255,12 +255,12 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
 
-      const climate: ClimaMedido | null = climateJev !== "desligada"
-        ? await medirClima({ organizationId: event.organization_id, mensagem: body })
+      const climate: MeasuredMood | null = climateJev !== "desligada"
+        ? await measureMood({ organizationId: event.organization_id, mensagem: body })
         : null;
 
       if (climate?.ok) {
-        await fecharAvisoDoJev(admin, event.organization_id);
+        await closeJevNotice(admin, event.organization_id);
       }
 
 
@@ -292,9 +292,9 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
       const warnIfRequiresAction = async (reserveMeasured: boolean): Promise<void> => {
         if (!jevFailedInNetwork?.exigeAcao) return;
-        await avisarNaCentral(admin, {
+        await postNoticeToInbox(admin, {
           organizationId: event.organization_id,
-          idioma: normalizarIdioma(ofOrg?.locale ?? null),
+          idioma: normalizeLanguage(ofOrg?.locale ?? null),
           motivo: jevFailedInNetwork.motivo,
           temReserva: reserveMeasured,
         });
@@ -304,19 +304,19 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         logInvocation({
           ...common,
           provider: "typesafe",
-          model: `typesafe/${MODELO_DO_JEV}`,
+          model: `typesafe/${JEV_MODEL}`,
           origem_da_escolha: "jev",
           prompt_tokens: 0,
           completion_tokens: 0,
           latency_ms: jevFailedInNetwork.latenciaMs,
           cost_cents: 0,
           finish_reason: "error",
-          error_code: codigoDoErroDoJev(jevFailedInNetwork.motivo),
+          error_code: jevErrorCode(jevFailedInNetwork.motivo),
           error_payload: { motivo: jevFailedInNetwork.motivo },
         });
       };
 
-      let decision: { score: number; engine: MotorDoClima; latenciaMs: number };
+      let decision: { score: number; engine: MoodEngine; latenciaMs: number };
       if (climate?.ok && (climateJev === "decidindo" || resolvido === null)) {
         decision = { score: climate.score01, engine: "jev", latenciaMs: climate.latenciaMs };
       } else if (resolvido === null) {
@@ -327,12 +327,12 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
           if (
             !jevFailedInNetwork.exigeAcao &&
-            falhasSeguidas({ organizationId: event.organization_id, tarefa: TAREFA_DO_CLIMA.id }) >=
+            consecutiveFailures({ organizationId: event.organization_id, tarefa: MOOD_TASK.id }) >=
               FAILURES_FOLLOWED_TO_WARN_WITHOUT_RESERVE
           ) {
-            await avisarNaCentral(admin, {
+            await postNoticeToInbox(admin, {
               organizationId: event.organization_id,
-              idioma: normalizarIdioma(ofOrg?.locale ?? null),
+              idioma: normalizeLanguage(ofOrg?.locale ?? null),
               motivo: jevFailedInNetwork.motivo,
               temReserva: false,
               quedaSustentada: true,
@@ -414,14 +414,14 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       const existingMetadata = (message.metadata as Record<string, unknown> | null) ?? {};
       const updatedMetadata = {
         ...existingMetadata,
-        [CHAVES_DO_CLIMA.nota]: decision.score,
+        [MOOD_KEYS.nota]: decision.score,
         sentiment_latency_ms: decision.latenciaMs,
-        [CHAVES_DO_CLIMA.motor]: decision.engine,
+        [MOOD_KEYS.motor]: decision.engine,
 
 
-        [CHAVES_DO_CLIMA.limiar]: threshold,
+        [MOOD_KEYS.limiar]: threshold,
         ...(climate?.ok
-          ? { [CHAVES_DO_CLIMA.notaDoJev]: climate.score01, [CHAVES_DO_CLIMA.modeloDoJev]: climate.modelo }
+          ? { [MOOD_KEYS.notaDoJev]: climate.score01, [MOOD_KEYS.modeloDoJev]: climate.modelo }
           : {}),
       };
 
@@ -434,7 +434,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
 
 
-        .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
+        .filter("body", "isdistinct", REDACTED_MESSAGE);
 
       if (updateErr) {
         console.warn("[ai-sentiment-worker] metadata update failed", {
@@ -455,10 +455,10 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
             p_payload: {
               message_id: messageId,
               conversation_id: conversationId ?? message.conversation_id ?? null,
-              [CHAVES_DO_CLIMA.nota]: decision.score,
+              [MOOD_KEYS.nota]: decision.score,
 
 
-              [CHAVES_DO_CLIMA.motor]: decision.engine,
+              [MOOD_KEYS.motor]: decision.engine,
             },
 
 
@@ -486,8 +486,8 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
     } finally {
       const observados = await orders;
       if (observados) {
-        await avisarAEquipe(admin, observados, { chamouUmaPessoa: climateCalledOnePerson }, () =>
-          aConversaAgora(
+        await notifyTeam(admin, observados, { chamouUmaPessoa: climateCalledOnePerson }, () =>
+          loadCurrentConversation(
             admin,
             event.organization_id,
             observados.entrada.conversationId,

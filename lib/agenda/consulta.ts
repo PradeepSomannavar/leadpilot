@@ -1,32 +1,32 @@
 import { googleRpc } from "./google/sync-store";
-import { consultarServico, lerServico, type DisponibilidadeDoServico } from "./servicos/consulta";
-import { lerCorposDoLembrete } from "./lembretes";
+import { queryService, readService, type ServiceAvailability } from "./servicos/consulta";
+import { readReminderBodies } from "./lembretes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 
-import { diaLocalISO, instanteDe } from "./fuso";
-import { horariosLivres, type ExcecaoDeData, type Slot } from "./horarios-livres";
-import { lerJornadaDoBanco } from "./jornada";
+import { localDayISO, instantFor } from "./fuso";
+import { availableSlots, type DateException, type Slot } from "./horarios-livres";
+import { readWorkingHoursFromDb } from "./jornada";
 import {
-  agendaExternaNuncaLida,
-  ocupadosDoDono,
-  type LinhaDeAgendamento,
-  type LinhaDeEventoExterno,
-  type OQueOcupa,
+  hasNeverReadExternalCalendar,
+  ownerBusyTimes,
+  type AppointmentRow,
+  type ExternalEventRow,
+  type BusyTimes,
 } from "./ocupados";
-import type { SituacaoDaConexao, SituacaoDoAgendamento } from "./tipos";
+import type { ConnectionStatus, AppointmentState } from "./tipos";
 
-export const MAXIMO_DE_DIAS = 62;
+export const MAX_DAYS = 62;
 
-export type CodigoDeRecusaDaConsulta =
+export type AvailabilityRejectionCode =
   | "tipo_desconhecido"
   | "tipo_desativado"
   | "sem_responsavel"
   | "jornada_mal_configurada"
   | "erro_interno";
 
-export interface ParametrosDaConsulta {
+export interface AvailabilityQueryParams {
   eventTypeId?: string | null;
   eventTypeSlug?: string | null;
   ownerUserId?: string | null;
@@ -37,21 +37,21 @@ export interface ParametrosDaConsulta {
   ignorarAgendamentoId?: string;
 }
 
-export type ResultadoDaConsulta =
+export type AvailabilityQueryResult =
   | {
       ok: true;
       slots: Slot[];
       fusoDaRegra: string;
       publicouHorarios: boolean;
       fusoSuposto: boolean;
-      fontesDefasadas: SituacaoDaConexao[];
+      fontesDefasadas: ConnectionStatus[];
       agendaExternaNuncaLida: boolean;
       googleCoberturaParcial: boolean;
-      servico?: { event_type_id: string; booking_mode: string; revision: number; availability: DisponibilidadeDoServico[] };
+      servico?: { event_type_id: string; booking_mode: string; revision: number; availability: ServiceAvailability[] };
     }
   | {
       ok: false;
-      codigo: CodigoDeRecusaDaConsulta;
+      codigo: AvailabilityRejectionCode;
       motivoParaOperador: string;
       motivoParaCliente: string;
     };
@@ -63,11 +63,11 @@ const MINUTE = 60_000;
 const DO_NOT_OFFER =
   "Don't offer times and don't say there are no openings — let them know someone from the team will confirm the time.";
 
-export async function horariosLivresDaOrg(
+export async function organizationAvailableSlots(
   supabase: SupabaseClient,
   organizationId: string,
-  params: ParametrosDaConsulta,
-): Promise<ResultadoDaConsulta> {
+  params: AvailabilityQueryParams,
+): Promise<AvailabilityQueryResult> {
   const { data: type, error: typeError } = await supabase
     .from("calendar_event_types")
     .select(
@@ -105,9 +105,9 @@ export async function horariosLivresDaOrg(
 
   if (type.service_enabled) {
     try {
-      const service = await lerServico(supabase, organizationId, type.id);
+      const service = await readService(supabase, organizationId, type.id);
       if (!service) throw new Error("Service not found.");
-      const result = await consultarServico(supabase, organizationId, service, { de: params.de, ate: params.ate, agora: params.agora, ownerUserId: params.ownerUserId });
+      const result = await queryService(supabase, organizationId, service, { de: params.de, ate: params.ate, agora: params.agora, ownerUserId: params.ownerUserId });
       const unverified = result.availability.some((row) => row.reason === "availability_unverified" || row.reason === "publication_unavailable");
       return { ok: true, slots: result.availability.filter((row) => row.available && row.ends_at)
         .map((row) => ({ inicio: new Date(row.starts_at), fim: new Date(row.ends_at!) })),
@@ -145,7 +145,7 @@ export async function horariosLivresDaOrg(
     };
   }
 
-  const reading = lerJornadaDoBanco(availability?.schedule);
+  const reading = readWorkingHoursFromDb(availability?.schedule);
   if (!reading.ok) {
     return {
       ok: false,
@@ -156,8 +156,8 @@ export async function horariosLivresDaOrg(
   }
 
   const ruleTimezone = reading.jornada.timezone;
-  const firstRuleDay = diaLocalISO(new Date(params.de.getTime() - DAY), ruleTimezone);
-  const lastRuleDay = diaLocalISO(new Date(params.ate.getTime() + DAY), ruleTimezone);
+  const firstRuleDay = localDayISO(new Date(params.de.getTime() - DAY), ruleTimezone);
+  const lastRuleDay = localDayISO(new Date(params.ate.getTime() + DAY), ruleTimezone);
 
   const [{ data: rawExceptions, error: exceptionError }, occupancy] = await Promise.all([
     supabase
@@ -167,7 +167,7 @@ export async function horariosLivresDaOrg(
       .eq("user_id", ownerId)
       .gte("exception_date", firstRuleDay)
       .lte("exception_date", lastRuleDay),
-    coletaOQueOcupa(supabase, organizationId, {
+    collectBusyTimes(supabase, organizationId, {
       donoId: ownerId,
       de: new Date(params.de.getTime() - Number(type.buffer_before_minutes ?? 0) * MINUTE),
       ate: new Date(params.ate.getTime() + Number(type.buffer_after_minutes ?? 0) * MINUTE),
@@ -198,14 +198,14 @@ export async function horariosLivresDaOrg(
     p_owner: ownerId,
   });
 
-  const exceptions: ExcecaoDeData[] = (rawExceptions ?? []).map((rowLocal) => ({
+  const exceptions: DateException[] = (rawExceptions ?? []).map((rowLocal) => ({
     data: String(rowLocal.exception_date).slice(0, 10),
     indisponivel: rowLocal.is_unavailable,
     inicioMinuto: rowLocal.start_minute,
     fimMinuto: rowLocal.end_minute,
   }));
 
-  const slots = horariosLivres({
+  const slots = availableSlots({
     jornada: reading.jornada,
     excecoes: exceptions,
     ocupados: busy,
@@ -243,7 +243,7 @@ export async function horariosLivresDaOrg(
     publicouHorarios: reading.publicouHorarios,
     fusoSuposto: reading.fusoSuposto,
     fontesDefasadas: staleSources,
-    agendaExternaNuncaLida: agendaExternaNuncaLida(rawConnections ?? []),
+    agendaExternaNuncaLida: hasNeverReadExternalCalendar(rawConnections ?? []),
   };
 }
 
@@ -256,18 +256,18 @@ interface GoogleOccupancyRow {
   connection_status: string | null;
 }
 
-export interface ParametrosDaOcupacao {
+export interface BusyTimeParams {
   donoId: string;
   de: Date;
   ate: Date;
   ignorarAgendamentoId?: string;
 }
 
-export async function coletaOQueOcupa(
+export async function collectBusyTimes(
   supabase: SupabaseClient,
   organizationId: string,
-  params: ParametrosDaOcupacao,
-): Promise<({ ok: true } & OQueOcupa) | { ok: false; erro: string }> {
+  params: BusyTimeParams,
+): Promise<({ ok: true } & BusyTimes) | { ok: false; erro: string }> {
   let appointments = supabase
     .from("calendar_appointments")
     .select("starts_at, ends_at, status")
@@ -292,8 +292,8 @@ export async function coletaOQueOcupa(
 
   return {
     ok: true,
-    ...ocupadosDoDono(
-      (calendarRaw ?? []) as LinhaDeAgendamento[],
+    ...ownerBusyTimes(
+      (calendarRaw ?? []) as AppointmentRow[],
       ((rawExternal ?? []) as GoogleOccupancyRow[]).map(
         (rowLocal) =>
           ({
@@ -302,7 +302,7 @@ export async function coletaOQueOcupa(
             transparency: rowLocal.transparency,
             status: rowLocal.status,
             situacaoDaConexao: rowLocal.connection_status ?? "error",
-          }) satisfies LinhaDeEventoExterno,
+          }) satisfies ExternalEventRow,
       ),
     ),
   };
@@ -310,7 +310,7 @@ export async function coletaOQueOcupa(
 
 
 
-export interface AgendamentoListado {
+export interface ListedAppointment {
   meetingState?: string;
   meetingUrl?: string | null;
   revision?:number;
@@ -330,7 +330,7 @@ export interface AgendamentoListado {
   servico?: { occurrence_id: string; participant_name: string | null; booking_mode: string; capacity_limit: number | null; google_publication: string; pessoas: number };
 }
 
-export interface ParametrosDaLista {
+export interface AppointmentListParams {
   somenteColetivas?: boolean;
   contactId?: string | null;
   leadId?: string | null;
@@ -338,16 +338,16 @@ export interface ParametrosDaLista {
   de?: string | null;
   ate?: string | null;
   ownerUserId?: string | null;
-  situacao?: SituacaoDoAgendamento | null;
+  situacao?: AppointmentState | null;
   depoisDe?: string | null;
   comLeadIds?: boolean;
   limite: number;
 }
 
-export type ResultadoDaLista =
+export type AppointmentListResult =
   | {
       ok: true;
-      agendamentos: AgendamentoListado[];
+      agendamentos: ListedAppointment[];
       proximo?: string | null;
     }
   | {
@@ -358,23 +358,23 @@ export type ResultadoDaLista =
     };
 
 function embeddedContactName(
-  c: ContatoNomeavel | ContatoNomeavel[] | null | undefined,
+  c: NameableContact | NameableContact[] | null | undefined,
 ): string | null {
-  return nomeDoContato(Array.isArray(c) ? (c[0] ?? null) : c);
+  return contactName(Array.isArray(c) ? (c[0] ?? null) : c);
 }
 
-export interface CursorDaLista {
+export interface AppointmentListCursor {
   inicio: string;
   id: string;
 }
 
-export function codificarCursorDaLista(c: CursorDaLista): string {
+export function encodeListCursor(c: AppointmentListCursor): string {
   return Buffer.from(JSON.stringify(c), "utf8").toString("base64url");
 }
 
-export function decodificarCursorDaLista(raw: string): CursorDaLista | null {
+export function decodeListCursor(raw: string): AppointmentListCursor | null {
   try {
-    const c = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<CursorDaLista>;
+    const c = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<AppointmentListCursor>;
     if (typeof c.inicio !== "string" || typeof c.id !== "string") return null;
     if (Number.isNaN(new Date(c.inicio).getTime())) return null;
     return { inicio: c.inicio, id: c.id };
@@ -401,14 +401,14 @@ async function organizationTimezone(
   }
 }
 
-export function janelaDoDiaNoFuso(day: string, timezone: string): { de: string; ate: string } | null {
+export function dayWindowInTimeZone(day: string, timezone: string): { de: string; ate: string } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!m) return null;
   const [year, month, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const next = new Date(Date.UTC(year, month - 1, d + 1));
   try {
-    const from = instanteDe({ ano: year, mes: month, dia: d }, timezone);
-    const until = instanteDe(
+    const from = instantFor({ ano: year, mes: month, dia: d }, timezone);
+    const until = instantFor(
       {
         ano: next.getUTCFullYear(),
         mes: next.getUTCMonth() + 1,
@@ -423,11 +423,11 @@ export function janelaDoDiaNoFuso(day: string, timezone: string): { de: string; 
   }
 }
 
-export async function listaAgendamentos(
+export async function listAppointments(
   supabase: SupabaseClient,
   organizationId: string,
-  params: ParametrosDaLista,
-): Promise<ResultadoDaLista> {
+  params: AppointmentListParams,
+): Promise<AppointmentListResult> {
   const providedPeriod = params.de !== undefined && params.de !== null
     || params.ate !== undefined && params.ate !== null;
   if (providedPeriod) {
@@ -453,14 +453,14 @@ export async function listaAgendamentos(
           "The end of the period ended up before the start. Ask again which range the person wants to see.",
       };
     }
-    if (until.getTime() - from.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
+    if (until.getTime() - from.getTime() > MAX_DAYS * 86_400_000) {
       return {
         ok: false,
         codigo: "janela_invalida",
         motivoParaOperador:
-          `the requested period is longer than ${MAXIMO_DE_DIAS} days. Ask for a shorter range — one week per call is what a calendar draws.`,
+          `the requested period is longer than ${MAX_DAYS} days. Ask for a shorter range — one week per call is what a calendar draws.`,
         motivoParaCliente:
-          `That range is too big for a single lookup. Split it into parts of up to ${MAXIMO_DE_DIAS} days and read one at a time.`,
+          `That range is too big for a single lookup. Split it into parts of up to ${MAX_DAYS} days and read one at a time.`,
       };
     }
   }
@@ -540,7 +540,7 @@ export async function listaAgendamentos(
   }
   if (params.situacao) q = q.eq("status", params.situacao);
   if (params.depoisDe) {
-    const cursor = decodificarCursorDaLista(params.depoisDe);
+    const cursor = decodeListCursor(params.depoisDe);
     if (!cursor) {
       return {
         ok: false,
@@ -557,7 +557,7 @@ export async function listaAgendamentos(
   }
   if (params.dia && !(params.de && params.ate)) {
     const timezone = await organizationTimezone(supabase, organizationId);
-    const window = timezone ? janelaDoDiaNoFuso(params.dia, timezone) : null;
+    const window = timezone ? dayWindowInTimeZone(params.dia, timezone) : null;
     if (window) {
       q = q.gte("starts_at", window.de).lt("starts_at", window.ate);
     } else {
@@ -638,17 +638,17 @@ export async function listaAgendamentos(
           pessoas: Number(l.service_party_size ?? 1),
           google_publication: l.service_publication_mode === "none" ? "not_configured" : l.google_conflict ? "conflict" : l.google_sync_error ? "failed"
             : l.google_event_id && l.google_synced_local_revision === l.google_local_revision ? l.status === "cancelled" ? "removed" : "synced" : "pending" } } : {}),
-      } satisfies AgendamentoListado;
+      } satisfies ListedAppointment;
     }),
     proximo:
       hasMore && last
-        ? codificarCursorDaLista({ inicio: String(last.starts_at), id: String(last.id) })
+        ? encodeListCursor({ inicio: String(last.starts_at), id: String(last.id) })
         : null,
   };
 }
 
 
-export async function idDoTipoPorSlug(
+export async function typeIdBySlug(
   supabase: SupabaseClient,
   organizationId: string,
   slug: string,
@@ -663,7 +663,7 @@ export async function idDoTipoPorSlug(
 }
 
 
-export interface TipoDeAtendimento {
+export interface ServiceType {
   id: string;
   nome: string;
   slug: string;
@@ -691,8 +691,8 @@ export interface TipoDeAtendimento {
   servico?: { booking_mode: string; capacity: number | null; revision: number; publication_mode: string };
 }
 
-export type ResultadoDosTipos =
-  | { ok: true; tipos: TipoDeAtendimento[] }
+export type AppointmentTypesResult =
+  | { ok: true; tipos: ServiceType[] }
   | {
       ok: false;
       codigo: "erro_interno";
@@ -700,19 +700,19 @@ export type ResultadoDosTipos =
       motivoParaCliente: string;
     };
 
-export const COLUNAS_DO_TIPO_DE_AGENDAMENTO =
+export const APPOINTMENT_TYPE_COLUMNS =
   "id, name, slug, description, category, duration_minutes, location_kind, location_details, requires_confirmation, is_active, default_owner_user_id, buffer_before_minutes, buffer_after_minutes, minimum_notice_minutes, booking_window_days, reminder_channel_session_id, reminder_meta_template_id, reminder_enabled, levar_dados_do_negocio, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_body, reminder_bodies, default_price_cents, service_enabled, booking_mode, service_capacity, service_revision, service_publication_mode";
 
-export async function listaTiposDeAtendimento(
+export async function listServiceTypes(
   supabase: SupabaseClient,
   organizationId: string,
   options?: { incluirInativos?: boolean },
-): Promise<ResultadoDosTipos> {
+): Promise<AppointmentTypesResult> {
   const includeInactive = options?.incluirInativos ?? false;
 
   let q = supabase
     .from("calendar_event_types")
-    .select(COLUNAS_DO_TIPO_DE_AGENDAMENTO)
+    .select(APPOINTMENT_TYPE_COLUMNS)
     .eq("organization_id", organizationId);
   if (!includeInactive) q = q.eq("is_active", true);
 
@@ -756,7 +756,7 @@ export async function listaTiposDeAtendimento(
       lembreteMensagem: t.reminder_body === null || t.reminder_body === undefined
         ? null
         : String(t.reminder_body),
-      lembreteMensagens: lerCorposDoLembrete(t.reminder_bodies),
+      lembreteMensagens: readReminderBodies(t.reminder_bodies),
       precoPadraoCents:
         t.default_price_cents === null || t.default_price_cents === undefined
           ? null

@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 import {
-  caminhoDaCadeia,
-  caminhosDoClienteAdmin,
-  ehReceptorAdmin,
-  escopoDeTipos,
-  nomesDoClienteAdmin,
-  raizDaCadeia,
+  chainPath,
+  adminClientPaths,
+  isAdminReceiver,
+  typeScope,
+  adminClientNames,
+  chainRoot,
 } from "./helpers/cliente-admin";
 
 const RAIZES = ["app", "lib", "workers"] as const;
@@ -35,13 +35,13 @@ function writesInOrganizations(path: string): Find[] {
   if (!text.includes('from("organizations")')) return [];
 
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const achados = achadosInSource(source, caminhoRelativo(path));
+  const achados = achadosInSource(source, relativePath(path));
   return achados;
 }
 
 function achadosInSource(source: ts.SourceFile, file: string): Find[] {
-  const scope = escopoDeTipos(source);
-  const paths = caminhosDoClienteAdmin(source);
+  const scope = typeScope(source);
+  const paths = adminClientPaths(source);
   const achados: Find[] = [];
 
   const visitar = (inValue: ts.Node): void => {
@@ -63,9 +63,9 @@ function achadosInSource(source: ts.SourceFile, file: string): Find[] {
         argumentDoFrom.text === "organizations"
       ) {
         const receptor = target.expression.expression;
-        const root = raizDaCadeia(receptor);
-        const path = caminhoDaCadeia(receptor);
-        const ofService = ehReceptorAdmin(receptor, source, scope, paths);
+        const root = chainRoot(receptor);
+        const path = chainPath(receptor);
+        const ofService = isAdminReceiver(receptor, source, scope, paths);
         if (root !== null && !ofService) {
           achados.push({
             arquivo: file,
@@ -82,7 +82,7 @@ function achadosInSource(source: ts.SourceFile, file: string): Find[] {
   return achados;
 }
 
-const FILES = arquivosDeCodigo(RAIZES);
+const FILES = sourceFiles(RAIZES);
 
 
 const sourceOf = (code: string): ts.SourceFile =>
@@ -112,7 +112,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
   });
 
   it("CONTROL: The identifier resolver recognizes the current standard", () => {
-    const gemeo = FILES.find((a) => caminhoRelativo(a) === "app/actions/auth/politicaDeMfa.ts");
+    const gemeo = FILES.find((a) => relativePath(a) === "app/actions/auth/politicaDeMfa.ts");
     expect(gemeo, "o gêmeo que escreve o MESMO jsonb sumiu — a sonda perdeu a referência").toBeDefined();
     expect(writesInOrganizations(gemeo as string)).toEqual([]);
   });
@@ -165,7 +165,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
       {
         forma: "`interface` IMPORTADA que herda o cliente por `extends` (dois saltos)",
         codigo:
-          `import type { Pedido } from "${FIXTURE_GREEN}";\n` +
+          `import type { Request as Pedido } from "${FIXTURE_GREEN}";\n` +
           `export async function gravar(p: Pedido, settings: unknown) { ${MUTATES} }`,
       },
       {
@@ -517,7 +517,7 @@ describe("all writing to `organizations` goes through the admin client", () => {
 
   it("the list of released people does not have an orphan name", () => {
     for (const file of RELEASED.keys()) {
-      const there = FILES.some((a) => caminhoRelativo(a) === file);
+      const there = FILES.some((a) => relativePath(a) === file);
       expect(there, `\`${file}\` está liberado e não existe mais — a lista só encolhe`).toBe(true);
     }
   });

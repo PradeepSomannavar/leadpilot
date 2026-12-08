@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 
-export interface MetricasDoOperador {
+export interface OperatorMetrics {
   dias: number;
   turnos: number;
   agiu: number;
@@ -16,7 +16,7 @@ export function useOperatorMetrics(enabled: boolean, agentId: string | null) {
     queryKey: ["ai", "operator-metrics", agentId] as const,
     queryFn: async () =>
       (
-        await apiClient.get<{ data: MetricasDoOperador }>(
+        await apiClient.get<{ data: OperatorMetrics }>(
           `/api/v1/ai/operator-metrics?agent_id=${encodeURIComponent(agentId ?? "")}`,
         )
       ).data,

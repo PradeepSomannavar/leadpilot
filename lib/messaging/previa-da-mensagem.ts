@@ -5,7 +5,7 @@ import { parseVcard } from "@/lib/messaging/contact-card";
 const LIMIT = 280;
 
 
-export const ROTULO_DO_TIPO: Record<string, string> = {
+export const TYPE_LABEL: Record<string, string> = {
   image: "Image",
   audio: "Audio",
   video: "Video",
@@ -18,7 +18,7 @@ export const ROTULO_DO_TIPO: Record<string, string> = {
 };
 
 
-export function previaDaMensagem(body: string | null | undefined, type: string): string {
+export function messagePreview(body: string | null | undefined, type: string): string {
   if (body) {
     if (body.includes("BEGIN:VCARD")) {
       const name = parseVcard(body)?.name;
@@ -32,5 +32,5 @@ export function previaDaMensagem(body: string | null | undefined, type: string):
     }
   }
   if (type === "text") return "";
-  return ROTULO_DO_TIPO[type] ?? `[${type}]`;
+  return TYPE_LABEL[type] ?? `[${type}]`;
 }

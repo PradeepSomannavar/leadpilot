@@ -1,3 +1,3 @@
-export function nomeDaSessaoDeVoz(organizationId: string): string {
+export function voiceSessionName(organizationId: string): string {
   return `org_${organizationId}`;
 }

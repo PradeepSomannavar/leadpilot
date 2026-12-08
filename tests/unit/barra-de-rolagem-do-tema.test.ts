@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 
 import { PALETTES, type PaletteDef } from "@/app/design/lib/tokens";
 import {
-  CHAVES_DE_TOKEN_DO_TEMA,
-  cssDaExtensaoDeTema,
-  ESCOPO_DO_TEMA_DA_ORGANIZACAO,
-  PALETAS_DE_TEMA,
+  THEME_TOKEN_KEYS,
+  extensionThemeCss,
+  ORGANIZATION_THEME_SCOPE,
+  THEME_PALETTES,
 } from "@/lib/extensions/tema";
 
 const CSS = readFileSync(join(__dirname, "..", "..", "app", "globals.css"), "utf8");
@@ -125,7 +125,7 @@ describe("the chosen token exists where the extension can declare it", () => {
   });
 
   it("every slash token is in the extension theme's closed allowlist", () => {
-    const allowlist = new Set<string>(CHAVES_DE_TOKEN_DO_TEMA);
+    const allowlist = new Set<string>(THEME_TOKEN_KEYS);
     for (const token of tokensOfBar()) {
       expect(allowlist.has(token), `\`${token}\` não é sobrescrevível por um tema de extensão`).toBe(
         true,
@@ -134,7 +134,7 @@ describe("the chosen token exists where the extension can declare it", () => {
   });
 
   it("the five palettes are the same as the theme's allowlist", () => {
-    expect(Object.keys(PALETTES).sort()).toEqual([...PALETAS_DE_TEMA].sort());
+    expect(Object.keys(PALETTES).sort()).toEqual([...THEME_PALETTES].sort());
   });
 
   it("every bar token is declared by the five palettes, in both themes", () => {
@@ -173,7 +173,7 @@ describe("the organization theme reaches `<html>`, where the page bar lives", ()
       ':root { --color-border: #e7e3da; } [data-theme="dark"] { --color-border: #33312a; }';
     document.head.appendChild(padrao);
     if (!withMarcador) return;
-    const { css } = cssDaExtensaoDeTema({
+    const { css } = extensionThemeCss({
       palette: "mist",
       claro: { "--color-border": BORDER.claro },
       escuro: { "--color-border": BORDER.escuro },
@@ -205,7 +205,7 @@ describe("the organization theme reaches `<html>`, where the page bar lives", ()
   });
 
   it("`<body>` remains in scope: it is what gives precedence over a topic in `<html>`", () => {
-    for (const [selector] of ESCOPO_DO_TEMA_DA_ORGANIZACAO) {
+    for (const [selector] of ORGANIZATION_THEME_SCOPE) {
       expect(selector).toMatch(/body:has\(\[data-tema-extensao\]\)/);
     }
   });

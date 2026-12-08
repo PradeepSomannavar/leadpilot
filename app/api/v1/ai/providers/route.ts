@@ -1,11 +1,11 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
-  MENSAGEM_PROVEDOR_DESLIGADO,
-  provedorDesligadoNaInstalacao,
-  provedorOferecido,
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabledForInstallation,
+  isProviderOffered,
 } from "@/lib/ai/pontos/provedores-oferecidos";
 /** GET/PUT /api/v1/ai/providers — the AI configuration of each system point. */
-import { enxergaImagem } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { supportsImages } from "@/lib/ai/pontos/capacidade-em-vigor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -14,25 +14,25 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import {
-  decidirBinding,
-  escolherModeloEconomico,
-  EXPLICACAO_DA_ORIGEM,
-  PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL,
-  PONTOS_DO_AGENTE_PUBLICADO,
-  PONTOS_QUE_HERDAM_DO_AGENTE,
-  type LinhaDeBinding,
+  decideBinding,
+  chooseEconomyModel,
+  SOURCE_EXPLANATION,
+  AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD,
+  PUBLISHED_AGENT_POINTS,
+  POINTS_INHERITING_FROM_AGENT,
+  type BindingRow,
 } from "@/lib/ai/pontos/resolver";
-import { PAPEIS, PONTOS_DE_IA, PONTO_POR_ID } from "@/lib/ai/pontos/registro";
-import { PROVEDORES, ehProvedorSuportado, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { ehProvedorDeServicoSuportado } from "@/lib/ai/pontos/provedores-de-servico";
-import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { validarBinding } from "@/lib/ai/pontos/validar-binding";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
+import { ROLES, AI_POINTS, POINT_BY_ID } from "@/lib/ai/pontos/registro";
+import { CONVERSATION_PROVIDERS, isSupportedProvider, SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { isSupportedServiceProvider } from "@/lib/ai/pontos/provedores-de-servico";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { validateBinding } from "@/lib/ai/pontos/validar-binding";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { decideTranscription } from "@/lib/messaging/media/escada-de-transcricao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { temPrecoNoMotor } from "@/lib/agent-engine/edge/llm/pricing";
+import { translate } from "@/lib/i18n/dicionario";
+import { hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +63,7 @@ function economicPointKnob(pointId: string): string | undefined {
 export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const db = await createClient();
@@ -99,8 +99,8 @@ export async function GET(): Promise<Response> {
       .maybeSingle(),
   ]);
 
-  const bindings = new Map<string, LinhaDeBinding>(
-    ((bindingsRes.data ?? []) as LinhaDeBinding[]).map((b) => [b.purpose, b]),
+  const bindings = new Map<string, BindingRow>(
+    ((bindingsRes.data ?? []) as BindingRow[]).map((b) => [b.purpose, b]),
   );
 
   const llm = ((orgRes.data?.settings as { llm?: Record<string, unknown> } | null)?.llm ??
@@ -120,25 +120,25 @@ export async function GET(): Promise<Response> {
   // column — the same one that disagreed with the engine.
   const globalModels = ((modelsRes.data ?? []) as CatalogModel[]).map((m) => ({
     ...m,
-    supports_vision: enxergaImagem({
+    supports_vision: supportsImages({
       provider: m.provider,
       modelId: m.model_id,
       doCatalogo: m.supports_vision,
     }),
   }));
   const hasSubscription = (credsRes.data ?? []).some(
-    (credential) => credential.provider === PROVEDOR_POR_ASSINATURA,
+    (credential) => credential.provider === SUBSCRIPTION_PROVIDER,
   );
   // The subscription listing only FEEDS this screen: if the SIWC catalog API
   // fails, the Credentials screen still opens (with the empty list and the …
   const subscriptionModels = hasSubscription
-    ? await listarModelosDaAssinaturaOuVazio(org.orgId)
+    ? await listSubscriptionModelsOrEmpty(org.orgId)
     : null;
   const allModels = [
     ...globalModels,
     ...(subscriptionModels ?? []).map((m) => ({
       ...m,
-      supports_vision: enxergaImagem({
+      supports_vision: supportsImages({
         provider: "openai",
         modelId: m.model_id,
         doCatalogo: m.supports_vision,
@@ -148,14 +148,14 @@ export async function GET(): Promise<Response> {
   const capabilityByModel = new Map(allModels.map((m) => [`${m.provider}|${m.model_id}`, m]));
 
   // The screen doesn't decide on its own what the worker decides far away:
-  const installationEnv = lerAmbiente();
+  const installationEnv = readEnvironment();
   const credentials = (credsRes.data ?? []) as { provider: string; validated_at: string | null }[];
   const keyExists = (provider: string): string | null =>
     credentials.some((c) => c.provider === provider && c.validated_at) ||
     installationEnv.chavesDeProvedor[provider] === true
       ? "chave-existente"
       : null;
-  const transcricao = await decidirTranscricao({
+  const transcricao = await decideTranscription({
     conversa:
       organizationDefault.defaultModel !== null
         ? {
@@ -178,16 +178,16 @@ export async function GET(): Promise<Response> {
     },
   });
 
-  const points = PONTOS_DE_IA.map((point) => {
-    const decisao = decidirBinding({
+  const points = AI_POINTS.map((point) => {
+    const decisao = decideBinding({
       pontoId: point.id,
       binding: bindings.get(point.id) ?? null,
       // Only the points that actually consume the agent. At runtime what signals the
       // inheritance is the PRESENCE of `llmOverride`, and this screen has no such signal …
       agentePublicado:
-        PONTOS_DO_AGENTE_PUBLICADO.has(point.id) ||
-        PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(point.id) ||
-        PONTOS_QUE_HERDAM_DO_AGENTE.has(point.id)
+        PUBLISHED_AGENT_POINTS.has(point.id) ||
+        AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD.has(point.id) ||
+        POINTS_INHERITING_FROM_AGENT.has(point.id)
           ? publishedAgent
           : null,
       // DEBT, not impossibility. The justification here used to say "the web server
@@ -197,14 +197,14 @@ export async function GET(): Promise<Response> {
       // The SAME economic choice as the seam (`binding-do-ponto.ts`), over the same
       // catalog and the same enabled-models restriction — otherwise the screen …
       economicoDoProvedor: (provider, currentModel) =>
-        escolherModeloEconomico(
+        chooseEconomyModel(
           modelsRes.data ?? [],
           provider,
           currentModel,
           Array.isArray(llm.enabled_models)
             ? llm.enabled_models.filter((m): m is string => typeof m === "string")
             : [],
-          temPrecoNoMotor,
+          hasEnginePrice,
         ),
       // The ladder only changes the answer of the point it governs; the resolver
       // reads it only in `fixo.escada`.
@@ -221,7 +221,7 @@ export async function GET(): Promise<Response> {
       sintomaDeFalha: point.sintomaDeFalha,
       fixo: point.fixo ?? null,
       /** The published agent's choice — the screen shows it as read-only, with a link. */
-      mandadoPeloAgente: publishedAgent !== null && PONTOS_DO_AGENTE_PUBLICADO.has(point.id),
+      mandadoPeloAgente: publishedAgent !== null && PUBLISHED_AGENT_POINTS.has(point.id),
       efetivo: {
         provider: decisao.provider,
         // The transcription model comes FROM THE LADDER, not from a literal in the
@@ -232,7 +232,7 @@ export async function GET(): Promise<Response> {
         origem: decisao.origem,
         // The reason is the CHOSEN one, when the origin has one (the ladder returns the
         // selected step):
-        porQue: decisao.motivo ?? EXPLICACAO_DA_ORIGEM[decisao.origem],
+        porQue: decisao.motivo ?? SOURCE_EXPLANATION[decisao.origem],
       },
       avisos: [
         ...decisao.avisos,
@@ -249,15 +249,15 @@ export async function GET(): Promise<Response> {
 
   // The `login_codex` module turned off removes the subscription from the list AND the
   // login row from credentials — the same rule as the Credentials screen.
-  const isOffered = await provedorOferecido(createAdminClient());
+  const isOffered = await isProviderOffered(createAdminClient());
 
   return ok({
-    papeis: PAPEIS,
+    papeis: ROLES,
     pontos: points,
     // The default decides the model of EVERY point without an explicit binding — in a
     // fresh installation, 24 of the 25.
     padrao: organizationDefault,
-    provedores: PROVEDORES.filter((p) => isOffered(p.id)),
+    provedores: CONVERSATION_PROVIDERS.filter((p) => isOffered(p.id)),
     // Only the key of whoever CONVERSES. Counting Jev's here would erase the "you
     // haven't registered any key yet" warning with the company having no AI to answer, and …
     credenciais: (credsRes.data ?? []).filter((c) => isOffered(c.provider)),
@@ -276,7 +276,7 @@ const putBody = z.object({
   provider: z
     .string()
     .min(1)
-    .refine((p) => ehProvedorSuportado(p) || ehProvedorDeServicoSuportado(p), {
+    .refine((p) => isSupportedProvider(p) || isSupportedServiceProvider(p), {
       message:
         "provider not supported by this installation — choose one from the list in AI Agent → Providers",
     }),
@@ -292,7 +292,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = putBody.safeParse(await req.json().catch(() => null));
@@ -303,7 +303,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const disabled = await disabledProvider(corpo.provider);
   if (disabled) return disabled;
 
-  const point = PONTO_POR_ID.get(corpo.purpose);
+  const point = POINT_BY_ID.get(corpo.purpose);
   if (!point) return fail("ponto_desconhecido", `"${corpo.purpose}" isn't a system point`, 404);
 
   const db = await createClient();
@@ -321,28 +321,28 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // Subscription models are per organization and don't get in the global
   // `ai_models`.
   const subscriptionModel =
-    corpo.provider === PROVEDOR_POR_ASSINATURA
-      ? (await listarModelosDaAssinaturaOuVazio(org.orgId)).find((m) => m.model_id === corpo.model_id) ?? null
+    corpo.provider === SUBSCRIPTION_PROVIDER
+      ? (await listSubscriptionModelsOrEmpty(org.orgId)).find((m) => m.model_id === corpo.model_id) ?? null
       : null;
   const knownModel =
-    corpo.provider === PROVEDOR_POR_ASSINATURA ? subscriptionModel !== null : model !== null;
+    corpo.provider === SUBSCRIPTION_PROVIDER ? subscriptionModel !== null : model !== null;
 
-  const validation = validarBinding({
+  const validation = validateBinding({
     pontoId: corpo.purpose,
     provider: corpo.provider,
     modelo: {
       model_id: corpo.model_id,
       supports_tools:
-        corpo.provider === PROVEDOR_POR_ASSINATURA
+        corpo.provider === SUBSCRIPTION_PROVIDER
           ? subscriptionModel?.supports_tools ?? false
           : model?.supports_tools ?? false,
       // The capability comes from the ENGINE, not from the column: the two disagreed and the screen
       // warned "doesn't see images" about a model that does.
-      supports_vision: enxergaImagem({
+      supports_vision: supportsImages({
         provider: subscriptionModel ? "openai" : corpo.provider,
         modelId: corpo.model_id,
         doCatalogo:
-          corpo.provider === PROVEDOR_POR_ASSINATURA
+          corpo.provider === SUBSCRIPTION_PROVIDER
             ? subscriptionModel?.supports_vision ?? null
             : model?.supports_vision ?? null,
       }),
@@ -422,7 +422,7 @@ const patchBody = z.object({
   provider: z
     .string()
     .min(1)
-    .refine(ehProvedorSuportado, {
+    .refine(isSupportedProvider, {
       message:
         "provider not supported by this installation — choose one from the list in AI Agent → Providers",
     }),
@@ -439,7 +439,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = patchBody.safeParse(await req.json().catch(() => null));
@@ -462,17 +462,17 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   const subscriptionModel =
-    corpo.provider === PROVEDOR_POR_ASSINATURA
-      ? (await listarModelosDaAssinaturaOuVazio(org.orgId)).find((m) => m.model_id === corpo.default_model) ?? null
+    corpo.provider === SUBSCRIPTION_PROVIDER
+      ? (await listSubscriptionModelsOrEmpty(org.orgId)).find((m) => m.model_id === corpo.default_model) ?? null
       : null;
 
   // BUT THE CHECK ONLY COUNTS IF THERE'S A CATALOG TO CHECK AGAINST. `ai_models` is
   // populated by the catalog sync;
   let warnings: string[] = [];
   const knownModel =
-    corpo.provider === PROVEDOR_POR_ASSINATURA ? subscriptionModel !== null : model !== null;
+    corpo.provider === SUBSCRIPTION_PROVIDER ? subscriptionModel !== null : model !== null;
   if (!knownModel) {
-    if (corpo.provider !== PROVEDOR_POR_ASSINATURA) {
+    if (corpo.provider !== SUBSCRIPTION_PROVIDER) {
       const { data: anyFromProvider } = await db
         .from("ai_models")
         .select("model_id")
@@ -546,11 +546,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
  * knows but this installation turned off (the ChatGPT subscription, with the module …
  */
 async function disabledProvider(provider: string): Promise<Response | null> {
-  if (!(await provedorDesligadoNaInstalacao(createAdminClient(), provider))) return null;
-  return fail("provedor_desligado", MENSAGEM_PROVEDOR_DESLIGADO, 422);
+  if (!(await isProviderDisabledForInstallation(createAdminClient(), provider))) return null;
+  return fail("provedor_desligado", PROVIDER_DISABLED_MESSAGE, 422);
 }
 
 function installationHasAiKey(): boolean {
-  const envConfig = lerAmbiente();
+  const envConfig = readEnvironment();
   return envConfig.gateway || Object.values(envConfig.chavesDeProvedor).some(Boolean);
 }

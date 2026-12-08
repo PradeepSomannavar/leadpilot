@@ -3,22 +3,22 @@ import { describe, expect, it, vi } from "vitest";
 import type * as ModuloDeEnv from "@/lib/env";
 
 import { modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
-import { decidirBinding } from "@/lib/ai/pontos/resolver";
-import { enxergaImagem, visaoEmVigor } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { decideBinding } from "@/lib/ai/pontos/resolver";
+import { supportsImages, effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
 import {
-  decidirTranscricao,
-  type DecisaoDeTranscricao,
+  decideTranscription,
+  type TranscriptionDecision,
 } from "@/lib/messaging/media/escada-de-transcricao";
 
 const CATALOG_WRONG = false;
 
 describe("the current capacity is that of the engine", () => {
   it("gpt-5.6-sol sees it, even though the column says it doesn't", () => {
-    expect(enxergaImagem({ provider: "openai", modelId: "gpt-5.6-sol", doCatalogo: CATALOG_WRONG })).toBe(true);
+    expect(supportsImages({ provider: "openai", modelId: "gpt-5.6-sol", doCatalogo: CATALOG_WRONG })).toBe(true);
   });
 
   it("claude-sonnet-5 sees it, even though the column says no", () => {
-    expect(enxergaImagem({ provider: "anthropic", modelId: "claude-sonnet-5", doCatalogo: CATALOG_WRONG })).toBe(true);
+    expect(supportsImages({ provider: "anthropic", modelId: "claude-sonnet-5", doCatalogo: CATALOG_WRONG })).toBe(true);
   });
 
   it("the answer is IDENTICAL to the engine — it's the same question", () => {
@@ -27,7 +27,7 @@ describe("the current capacity is that of the engine", () => {
       ["anthropic", "claude-sonnet-5"],
       ["google", "gemini-3-pro"],
     ] as const) {
-      expect(enxergaImagem({ provider: p, modelId: m, doCatalogo: CATALOG_WRONG }))
+      expect(supportsImages({ provider: p, modelId: m, doCatalogo: CATALOG_WRONG }))
         .toBe(modelCapabilities(p, m).image);
     }
   });
@@ -35,19 +35,19 @@ describe("the current capacity is that of the engine", () => {
 
 describe("what the engine DOESN'T know continues to come from the catalog", () => {
   it("unknown provider uses the column — this is the only case in which it rules", () => {
-    expect(enxergaImagem({ provider: "provedor-do-cliente", modelId: "modelo-x", doCatalogo: true })).toBe(true);
-    expect(enxergaImagem({ provider: "provedor-do-cliente", modelId: "modelo-x", doCatalogo: false })).toBe(false);
+    expect(supportsImages({ provider: "provedor-do-cliente", modelId: "modelo-x", doCatalogo: true })).toBe(true);
+    expect(supportsImages({ provider: "provedor-do-cliente", modelId: "modelo-x", doCatalogo: false })).toBe(false);
   });
 
   it("unknown and without any information: does not claim to see", () => {
-    expect(enxergaImagem({ provider: "provedor-do-cliente", modelId: "modelo-x", doCatalogo: null })).toBe(false);
+    expect(supportsImages({ provider: "provedor-do-cliente", modelId: "modelo-x", doCatalogo: null })).toBe(false);
   });
 
   it("embedding and whisper are still out, even on capable providers", () => {
 
 
-    expect(enxergaImagem({ provider: "openai", modelId: "text-embedding-3-small", doCatalogo: true })).toBe(false);
-    expect(enxergaImagem({ provider: "openai", modelId: "whisper-1", doCatalogo: true })).toBe(false);
+    expect(supportsImages({ provider: "openai", modelId: "text-embedding-3-small", doCatalogo: true })).toBe(false);
+    expect(supportsImages({ provider: "openai", modelId: "whisper-1", doCatalogo: true })).toBe(false);
   });
 });
 
@@ -76,14 +76,14 @@ const GEMINI = {
 
 
 const withKeyOpenai = () =>
-  decidirTranscricao({ conversa: GEMINI, chaveOpenai: async () => "chave-openai-de-controle" });
+  decideTranscription({ conversa: GEMINI, chaveOpenai: async () => "chave-openai-de-controle" });
 
 
 function screen(
-  ladder: DecisaoDeTranscricao | null | undefined,
+  ladder: TranscriptionDecision | null | undefined,
   padrao: { provider: string; defaultModel: string | null } = ORG_GEMINI,
 ) {
-  return decidirBinding({
+  return decideBinding({
     pontoId: "transcricao_de_audio",
     binding: null,
     agentePublicado: null,
@@ -95,7 +95,7 @@ function screen(
 
 describe("the screen and engine agree on who HEARS the audio", () => {
   it("org WITHOUT OpenAI key and conversation model with audio → the screen announces the ORG MODEL", async () => {
-    const ladder = await decidirTranscricao({
+    const ladder = await decideTranscription({
       conversa: GEMINI,
       chaveOpenai: async () => null,
     });
@@ -124,7 +124,7 @@ describe("the screen and engine agree on who HEARS the audio", () => {
   });
 
   it("without anyone transcribing → the screen does not announce any model, and gives the reason", async () => {
-    const ladder = await decidirTranscricao({
+    const ladder = await decideTranscription({
       conversa: { provider: "anthropic", apiKey: "chave-anthropic-de-controle", modelId: "claude-sonnet-5" },
       chaveOpenai: async () => null,
     });
@@ -147,11 +147,11 @@ describe("the screen and engine agree on who HEARS the audio", () => {
     const read = async (p: string) => (await import("node:fs")).readFileSync(p, "utf8");
 
     const route = await read("app/api/v1/ai/providers/route.ts");
-    expect(route, "a rota deixou de decidir a transcrição pela escada").toMatch(/decidirTranscricao\(/);
+    expect(route, "a rota deixou de decidir a transcrição pela escada").toMatch(/decideTranscription\(/);
     expect(
       route,
       "a rota voltou a anunciar o degrau OpenAI por conta própria, como se fosse o único caminho",
-    ).not.toMatch(/modeloDeTranscricaoEmVigor/);
+    ).not.toMatch(/activeTranscriptionModel/);
 
     const record = await read("lib/ai/pontos/registro.ts");
     const point = record.slice(
@@ -170,7 +170,7 @@ describe("FIXED point announces what it uses itself", () => {
   it("fixed point ignores even a saved binding — panel ladder does not apply", async () => {
 
 
-    const d = decidirBinding({
+    const d = decideBinding({
       pontoId: "transcricao_de_audio",
       binding: {
         purpose: "transcricao_de_audio",
@@ -190,7 +190,7 @@ describe("FIXED point announces what it uses itself", () => {
   });
 
   it("NOT fixed point follows the normal chain (positive control)", () => {
-    const d = decidirBinding({
+    const d = decideBinding({
       pontoId: "visao_de_imagem",
       binding: null,
       agentePublicado: null,
@@ -207,10 +207,10 @@ describe("on the router, the catalog beats the prefix guess", () => {
 
 
     expect(
-      enxergaImagem({ provider: "openrouter", modelId: "openai/gpt-3.5-turbo", doCatalogo: false }),
+      supportsImages({ provider: "openrouter", modelId: "openai/gpt-3.5-turbo", doCatalogo: false }),
     ).toBe(false);
     expect(
-      enxergaImagem({ provider: "openrouter", modelId: "google/gemma-2-9b-it", doCatalogo: false }),
+      supportsImages({ provider: "openrouter", modelId: "google/gemma-2-9b-it", doCatalogo: false }),
     ).toBe(false);
   });
 
@@ -218,7 +218,7 @@ describe("on the router, the catalog beats the prefix guess", () => {
 
 
     expect(
-      enxergaImagem({ provider: "openrouter", modelId: "openai/gpt-4o", doCatalogo: true }),
+      supportsImages({ provider: "openrouter", modelId: "openai/gpt-4o", doCatalogo: true }),
     ).toBe(true);
   });
 
@@ -226,19 +226,19 @@ describe("on the router, the catalog beats the prefix guess", () => {
 
 
     expect(
-      enxergaImagem({ provider: "openrouter", modelId: "openai/gpt-4o", doCatalogo: null }),
+      supportsImages({ provider: "openrouter", modelId: "openai/gpt-4o", doCatalogo: null }),
     ).toBe(true);
     expect(
-      enxergaImagem({ provider: "openrouter", modelId: "mistralai/mistral-7b", doCatalogo: null }),
+      supportsImages({ provider: "openrouter", modelId: "mistralai/mistral-7b", doCatalogo: null }),
     ).toBe(false);
   });
 
   it("⚠️ in the DIRTO provider, the column still does not send — it is the original defect", () => {
     expect(
-      enxergaImagem({ provider: "openai", modelId: "gpt-5.6-sol", doCatalogo: false }),
+      supportsImages({ provider: "openai", modelId: "gpt-5.6-sol", doCatalogo: false }),
     ).toBe(true);
     expect(
-      enxergaImagem({ provider: "anthropic", modelId: "claude-sonnet-5", doCatalogo: false }),
+      supportsImages({ provider: "anthropic", modelId: "claude-sonnet-5", doCatalogo: false }),
     ).toBe(true);
   });
 });
@@ -251,12 +251,12 @@ describe('visaoEmVigor separates "don\'t see" from "don\'t know"', () => {
   it("direct provider does not touch the catalog", async () => {
 
 
-    const r = await visaoEmVigor({ provider: "openai", modelId: "gpt-4o", catalogo: never });
+    const r = await effectiveVision({ provider: "openai", modelId: "gpt-4o", catalogo: never });
     expect(r).toEqual({ enxerga: true, sabemos: true });
   });
 
   it("router with catalog saying no: see=false and WE KNOW", async () => {
-    const r = await visaoEmVigor({
+    const r = await effectiveVision({
       provider: "openrouter",
       modelId: "openai/gpt-3.5-turbo",
       catalogo: async () => false,
@@ -265,7 +265,7 @@ describe('visaoEmVigor separates "don\'t see" from "don\'t know"', () => {
   });
 
   it("router without a line and without a known prefix: it doesn’t see it and we DON’T know", async () => {
-    const r = await visaoEmVigor({
+    const r = await effectiveVision({
       provider: "openrouter",
       modelId: "mistralai/mistral-7b",
       catalogo: async () => null,
@@ -274,7 +274,7 @@ describe('visaoEmVigor separates "don\'t see" from "don\'t know"', () => {
   });
 
   it("catalog unavailable DOES NOT cancel the shift — it falls on the previous guess", async () => {
-    const r = await visaoEmVigor({
+    const r = await effectiveVision({
       provider: "openrouter",
       modelId: "openai/gpt-4o",
       catalogo: async () => {
@@ -291,11 +291,11 @@ describe("the three places that decided alone continue to ask the rule", () => {
   it("the provider route resolves the view by rule, not by column", async () => {
     const source = await read("app/api/v1/ai/providers/route.ts");
     expect(source, "a rota parou de importar a regra").toMatch(
-      /import \{[^}]*enxergaImagem[^}]*\} from "@\/lib\/ai\/pontos\/capacidade-em-vigor"/s,
+      /import \{[^}]*supportsImages[^}]*\} from "@\/lib\/ai\/pontos\/capacidade-em-vigor"/s,
     );
 
     expect(
-      (source.match(/enxergaImagem\(\{/g) ?? []).length,
+      (source.match(/supportsImages\(\{/g) ?? []).length,
       "um dos dois call sites da rota voltou a ler a coluna direto",
     ).toBe(3);
     expect(
@@ -306,7 +306,7 @@ describe("the three places that decided alone continue to ask the rule", () => {
 
   it("the engine attaches the image by rule, not by raw registry", async () => {
     const source = await read("lib/agent-engine/agent/media-parts.ts");
-    expect(source, "media-parts parou de perguntar à regra").toMatch(/visaoEmVigor\(\{/);
+    expect(source, "media-parts parou de perguntar à regra").toMatch(/effectiveVision\(\{/);
     expect(source, "a imagem voltou a sair do registro cru").not.toMatch(
       /image:\s*modelCapabilities\(/,
     );
@@ -314,13 +314,13 @@ describe("the three places that decided alone continue to ask the rule", () => {
 
   it("the warning to the operator goes beyond the rule, and therefore distinguishes I don't know from I can't", async () => {
     const source = await read("workers/media-derive-worker.ts");
-    expect(source, "o worker parou de perguntar à regra").toMatch(/visaoEmVigor\(\{/);
+    expect(source, "o worker parou de perguntar à regra").toMatch(/effectiveVision\(\{/);
     expect(source, "voltou a decidir a visão pelo registro cru").not.toMatch(
       /visionCapable\s*=\s*modelCapabilities\(/,
     );
     expect(
       source,
       "o texto do aviso voltou a ignorar o que o catálogo sabe",
-    ).not.toMatch(/motivo\s*=\s*capacidadeEhConhecida\(/);
+    ).not.toMatch(/motivo\s*=\s*isKnownCapability\(/);
   });
 });

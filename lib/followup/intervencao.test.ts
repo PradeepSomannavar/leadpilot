@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  escolheSaida,
-  podeAdiarOuPular,
-  podePausar,
-  podeRetomar,
-  restanteDaEspera,
-  retomadaApos,
-  validaAdiamento,
+  chooseExit,
+  canDeferOrSkip,
+  canPause,
+  canResume,
+  remainingWait,
+  resumeAfter,
+  validateDeferral,
 } from "./intervencao";
 import type { FlowEdge, FlowNode } from "./graph-schema";
 
@@ -15,57 +15,57 @@ const NOW = new Date("2026-08-10T12:00:00.000Z");
 
 describe("eligibility for each intervention", () => {
   it("pauses running flows; resumes only PERSON-paused flows", () => {
-    expect(podePausar("active")).toBe(true);
-    expect(podePausar("waiting_reply")).toBe(true);
-    expect(podePausar("completed")).toBe(false);
+    expect(canPause("active")).toBe(true);
+    expect(canPause("waiting_reply")).toBe(true);
+    expect(canPause("completed")).toBe(false);
 
 
-    expect(podePausar("paused_handoff")).toBe(false);
+    expect(canPause("paused_handoff")).toBe(false);
 
-    expect(podeRetomar("paused_manual")).toBe(true);
-    expect(podeRetomar("paused_handoff")).toBe(false);
-    expect(podeRetomar("active")).toBe(false);
+    expect(canResume("paused_manual")).toBe(true);
+    expect(canResume("paused_handoff")).toBe(false);
+    expect(canResume("active")).toBe(false);
 
-    expect(podeAdiarOuPular("active")).toBe(true);
-    expect(podeAdiarOuPular("paused_manual")).toBe(false);
+    expect(canDeferOrSkip("active")).toBe(true);
+    expect(canDeferOrSkip("paused_manual")).toBe(false);
   });
 });
 
 describe("restanteDaEspera — clock freezes rather than resets", () => {
   it("preserves REMAINING wait for faithful resumption", () => {
-    expect(restanteDaEspera("2026-08-10T16:00:00.000Z", NOW)).toBe(14_400_000);
+    expect(remainingWait("2026-08-10T16:00:00.000Z", NOW)).toBe(14_400_000);
   });
 
   it("expired waits resume immediately with zero remainder", () => {
-    expect(restanteDaEspera("2026-08-10T11:00:00.000Z", NOW)).toBe(0);
-    expect(restanteDaEspera(null, NOW)).toBe(0);
-    expect(restanteDaEspera("data ilegível", NOW)).toBe(0);
+    expect(remainingWait("2026-08-10T11:00:00.000Z", NOW)).toBe(0);
+    expect(remainingWait(null, NOW)).toBe(0);
+    expect(remainingWait("data ilegível", NOW)).toBe(0);
   });
 });
 
 describe("retomadaApos", () => {
   it("returns prior state and remaining time", () => {
-    const r = retomadaApos({ prior_status: "waiting_reply", restante_ms: 3_600_000 }, NOW);
+    const r = resumeAfter({ prior_status: "waiting_reply", restante_ms: 3_600_000 }, NOW);
     expect(r.status).toBe("waiting_reply");
     expect(r.next_eval_at).toBe("2026-08-10T13:00:00.000Z");
   });
 
   it("week-long pauses preserve remaining 4h instead of bursting", () => {
     const oneWeekAfter = new Date("2026-08-17T12:00:00.000Z");
-    const r = retomadaApos({ prior_status: "active", restante_ms: 14_400_000 }, oneWeekAfter);
+    const r = resumeAfter({ prior_status: "active", restante_ms: 14_400_000 }, oneWeekAfter);
     expect(r.next_eval_at).toBe("2026-08-17T16:00:00.000Z");
   });
 
   it("lost pause events do NOT block immediate active resumption", () => {
 
 
-    const r = retomadaApos(null, NOW);
+    const r = resumeAfter(null, NOW);
     expect(r.status).toBe("active");
     expect(r.next_eval_at).toBe(NOW.toISOString());
   });
 
   it("tampered payloads never create invalid states", () => {
-    const r = retomadaApos({ prior_status: "completed", restante_ms: -5 }, NOW);
+    const r = resumeAfter({ prior_status: "completed", restante_ms: -5 }, NOW);
 
 
     expect(r.status).toBe("active");
@@ -83,12 +83,12 @@ describe("escolheSaida — skipping never chooses for operators", () => {
   });
 
   it("single outputs proceed without unnecessary selection", () => {
-    const r = escolheSaida([edge("e1", "b")], "no-atual");
+    const r = chooseExit([edge("e1", "b")], "no-atual");
     expect(r.ok && r.edge.id).toBe("e1");
   });
 
   it("multiple outputs return UI options without choosing", () => {
-    const r = escolheSaida(
+    const r = chooseExit(
       [edge("e1", "quente", 1, { type: "class_match", value: "quente" }), edge("e2", "frio", 0, { type: "class_match", value: "frio" })],
       "no-atual",
     );
@@ -113,7 +113,7 @@ describe("escolheSaida — skipping never chooses for operators", () => {
         checks: [{ id: "regra-1", field: "lead_stage", op: "eq", value: ID_FROM_STAGE }],
       },
     };
-    const r = escolheSaida(
+    const r = chooseExit(
       [edge("e1", "a", 1, { type: "branch", branch_id: "regra-1" }), edge("e2", "b", 0)],
       "no-atual",
       null,
@@ -125,20 +125,20 @@ describe("escolheSaida — skipping never chooses for operators", () => {
   });
 
   it("honors explicit selections", () => {
-    const r = escolheSaida([edge("e1", "a"), edge("e2", "b")], "no-atual", "e2");
+    const r = chooseExit([edge("e1", "a"), edge("e2", "b")], "no-atual", "e2");
     expect(r.ok && r.edge.target).toBe("b");
   });
 
   it("rejects edges not leaving THIS step without silent replacement", () => {
 
     const other: FlowEdge = { id: "x", source: "outro-no", target: "z", priority: 0, condition: { type: "always" } };
-    const r = escolheSaida([edge("e1", "a"), other], "no-atual", "x");
+    const r = chooseExit([edge("e1", "a"), other], "no-atual", "x");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("caminho_invalido");
   });
 
   it("terminal steps have nowhere to skip", () => {
-    const r = escolheSaida([], "no-atual");
+    const r = chooseExit([], "no-atual");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("sem_caminho");
   });
@@ -146,19 +146,19 @@ describe("escolheSaida — skipping never chooses for operators", () => {
 
 describe("validaAdiamento", () => {
   it("accepts future times within 90 days", () => {
-    expect(validaAdiamento("2026-08-12T12:00:00.000Z", NOW).ok).toBe(true);
+    expect(validateDeferral("2026-08-12T12:00:00.000Z", NOW).ok).toBe(true);
   });
 
   it("rejects past, unreadable and over-horizon times", () => {
-    const past = validaAdiamento("2026-08-09T12:00:00.000Z", NOW);
+    const past = validateDeferral("2026-08-09T12:00:00.000Z", NOW);
     expect(past.ok).toBe(false);
     if (!past.ok) expect(past.motivo).toBe("data_no_passado");
 
-    const garbage = validaAdiamento("amanhã de manhã", NOW);
+    const garbage = validateDeferral("amanhã de manhã", NOW);
     expect(garbage.ok).toBe(false);
     if (!garbage.ok) expect(garbage.motivo).toBe("data_invalida");
 
-    const far = validaAdiamento("2027-08-10T12:00:00.000Z", NOW);
+    const far = validateDeferral("2027-08-10T12:00:00.000Z", NOW);
     expect(far.ok).toBe(false);
     if (!far.ok) expect(far.motivo).toBe("data_longe_demais");
   });
@@ -166,6 +166,6 @@ describe("validaAdiamento", () => {
   it("tolerates browser/server clock drift", () => {
 
     const almostNow = new Date(NOW.getTime() - 5_000).toISOString();
-    expect(validaAdiamento(almostNow, NOW).ok).toBe(true);
+    expect(validateDeferral(almostNow, NOW).ok).toBe(true);
   });
 });

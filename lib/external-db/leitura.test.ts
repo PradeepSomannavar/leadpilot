@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { LeituraInvalidaError, montarConsulta, quotarIdentificador } from "./leitura";
-import { LIMITE_LINHAS } from "./limites";
-import type { PedidoDeLeitura } from "./types";
+import { InvalidReadError, buildQuery, quoteIdentifier } from "./leitura";
+import { ROW_LIMIT } from "./limites";
+import type { ReadRequest } from "./types";
 
 const COLS = new Set(["id", "nome", "criado_em", "valor"]);
 
-function request(over: Partial<PedidoDeLeitura> = {}): PedidoDeLeitura {
+function request(over: Partial<ReadRequest> = {}): ReadRequest {
   return {
     schema: "public",
     tabela: "pedidos",
@@ -20,13 +20,13 @@ function request(over: Partial<PedidoDeLeitura> = {}): PedidoDeLeitura {
 
 describe("quotarIdentificador", () => {
   it("escapes double quotes", () => {
-    expect(quotarIdentificador('a"b')).toBe('"a""b"');
+    expect(quoteIdentifier('a"b')).toBe('"a""b"');
   });
 });
 
 describe("montarConsulta", () => {
   it("builds SELECT with columns, filters, sorting and pagination", () => {
-    const r = montarConsulta(
+    const r = buildQuery(
       request({
         colunas: ["id", "nome"],
         filtros: [{ coluna: "id", operador: "eq", valor: 42 }],
@@ -43,26 +43,26 @@ describe("montarConsulta", () => {
   });
 
   it("absent columns become *", () => {
-    const r = montarConsulta(request(), COLS);
+    const r = buildQuery(request(), COLS);
     expect(r.text).toContain('select * from "public"."pedidos"');
   });
 
   it("rejects uncataloged columns to prevent identifier injection", () => {
     expect(() =>
-      montarConsulta(request({ colunas: ['nome"; drop table x; --'] }), COLS),
-    ).toThrow(LeituraInvalidaError);
+      buildQuery(request({ colunas: ['nome"; drop table x; --'] }), COLS),
+    ).toThrow(InvalidReadError);
     expect(() =>
-      montarConsulta(request({ filtros: [{ coluna: "senha", operador: "eq", valor: "x" }] }), COLS),
-    ).toThrow(LeituraInvalidaError);
+      buildQuery(request({ filtros: [{ coluna: "senha", operador: "eq", valor: "x" }] }), COLS),
+    ).toThrow(InvalidReadError);
   });
 
   it("quotes unusual table names; callers validate existence", () => {
-    const r = montarConsulta(request({ tabela: 'ped idos"; --' }), COLS);
+    const r = buildQuery(request({ tabela: 'ped idos"; --' }), COLS);
     expect(r.text).toContain('from "public"."ped idos""; --"');
   });
 
   it("parameterizes values in column order", () => {
-    const r = montarConsulta(
+    const r = buildQuery(
       request({
         filtros: [
           { coluna: "nome", operador: "contem", valor: "ana" },
@@ -77,7 +77,7 @@ describe("montarConsulta", () => {
   });
 
   it("escapes LIKE wildcards for contem", () => {
-    const r = montarConsulta(
+    const r = buildQuery(
       request({ filtros: [{ coluna: "nome", operador: "contem", valor: "50%_a" }] }),
       COLS,
     );
@@ -86,10 +86,10 @@ describe("montarConsulta", () => {
   });
 
   it("empty in lists become false; populated lists become placeholders", () => {
-    expect(montarConsulta(request({ filtros: [{ coluna: "id", operador: "in", valor: [] }] }), COLS).text).toContain(
+    expect(buildQuery(request({ filtros: [{ coluna: "id", operador: "in", valor: [] }] }), COLS).text).toContain(
       "where false",
     );
-    const r = montarConsulta(
+    const r = buildQuery(
       request({ filtros: [{ coluna: "id", operador: "in", valor: [1, 2, 3] }] }),
       COLS,
     );
@@ -99,12 +99,12 @@ describe("montarConsulta", () => {
 
   it("in without an array is an error", () => {
     expect(() =>
-      montarConsulta(request({ filtros: [{ coluna: "id", operador: "in", valor: "1,2" }] }), COLS),
-    ).toThrow(LeituraInvalidaError);
+      buildQuery(request({ filtros: [{ coluna: "id", operador: "in", valor: "1,2" }] }), COLS),
+    ).toThrow(InvalidReadError);
   });
 
   it("nulo/nao_nulo consume no parameter", () => {
-    const r = montarConsulta(
+    const r = buildQuery(
       request({
         filtros: [
           { coluna: "nome", operador: "nulo" },
@@ -119,33 +119,33 @@ describe("montarConsulta", () => {
   });
 
   it("eq with null becomes is null", () => {
-    const r = montarConsulta(request({ filtros: [{ coluna: "nome", operador: "eq", valor: null }] }), COLS);
+    const r = buildQuery(request({ filtros: [{ coluna: "nome", operador: "eq", valor: null }] }), COLS);
     expect(r.text).toContain('"nome" is null');
   });
 
   it("enforces absolute limit and defaults invalid values", () => {
-    expect(montarConsulta(request({ limite: 999999 }), COLS).limite).toBe(LIMITE_LINHAS.maximo);
-    expect(montarConsulta(request({ limite: 0 }), COLS).limite).toBe(50);
-    expect(montarConsulta(request({ limite: Number.NaN }), COLS).limite).toBe(50);
-    expect(montarConsulta(request({ offset: -5 }), COLS).offset).toBe(0);
+    expect(buildQuery(request({ limite: 999999 }), COLS).limite).toBe(ROW_LIMIT.maximo);
+    expect(buildQuery(request({ limite: 0 }), COLS).limite).toBe(50);
+    expect(buildQuery(request({ limite: Number.NaN }), COLS).limite).toBe(50);
+    expect(buildQuery(request({ offset: -5 }), COLS).offset).toBe(0);
   });
 
   it("respects smaller connection caps", () => {
-    const r = montarConsulta(request({ limite: 400 }), COLS, { limiteMax: 120 });
+    const r = buildQuery(request({ limite: 400 }), COLS, { limiteMax: 120 });
     expect(r.limite).toBe(120);
     expect(r.text).toContain("limit 120");
   });
 
   it("invalid limiteMax uses absolute cap, never unlimited", () => {
-    expect(montarConsulta(request({ limite: 999999 }), COLS, { limiteMax: 0 }).limite).toBe(
-      LIMITE_LINHAS.maximo,
+    expect(buildQuery(request({ limite: 999999 }), COLS, { limiteMax: 0 }).limite).toBe(
+      ROW_LIMIT.maximo,
     );
-    expect(montarConsulta(request({ limite: 999999 }), COLS, { limiteMax: Number.NaN }).limite).toBe(
-      LIMITE_LINHAS.maximo,
+    expect(buildQuery(request({ limite: 999999 }), COLS, { limiteMax: Number.NaN }).limite).toBe(
+      ROW_LIMIT.maximo,
     );
   });
 
   it("rejects unnamed tables", () => {
-    expect(() => montarConsulta(request({ tabela: "" }), COLS)).toThrow(LeituraInvalidaError);
+    expect(() => buildQuery(request({ tabela: "" }), COLS)).toThrow(InvalidReadError);
   });
 });

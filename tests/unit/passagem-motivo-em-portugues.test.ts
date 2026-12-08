@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   FRASE_DO_MOTIVO,
-  FRASE_DO_MOTIVO_DO_AVISO,
-  MOTIVOS_DA_PASSAGEM,
-  MOTIVOS_DO_AVISO,
+  NOTICE_REASON_PHRASE,
+  HANDOFF_REASONS,
+  NOTICE_REASONS,
 } from "@/lib/escalacao/passagem";
 
 const ROOT = join(__dirname, "..", "..");
@@ -59,12 +59,12 @@ describe("the reason for the passage has a sentence in Portuguese", () => {
   it("EMPTY CONTROL: both vocabularies are not empty", () => {
 
 
-    expect(MOTIVOS_DA_PASSAGEM.length).toBeGreaterThanOrEqual(9);
-    expect(MOTIVOS_DO_AVISO.length).toBeGreaterThanOrEqual(6);
+    expect(HANDOFF_REASONS.length).toBeGreaterThanOrEqual(9);
+    expect(NOTICE_REASONS.length).toBeGreaterThanOrEqual(6);
   });
 
   it("every reason has a phrase, and no phrase is empty, not even the code itself", () => {
-    for (const reason of MOTIVOS_DA_PASSAGEM) {
+    for (const reason of HANDOFF_REASONS) {
       const phrase = FRASE_DO_MOTIVO[reason];
       expect(phrase, `motivo sem frase: ${reason}`).toBeTruthy();
       expect(phrase.trim().length, `frase vazia para ${reason}`).toBeGreaterThan(10);
@@ -75,8 +75,8 @@ describe("the reason for the passage has a sentence in Portuguese", () => {
   });
 
   it("Every reason for WARNING has a phrase — that's what the screen says when the customer has not been warned", () => {
-    for (const reason of MOTIVOS_DO_AVISO) {
-      const phrase = FRASE_DO_MOTIVO_DO_AVISO[reason];
+    for (const reason of NOTICE_REASONS) {
+      const phrase = NOTICE_REASON_PHRASE[reason];
       expect(phrase, `motivo de aviso sem frase: ${reason}`).toBeTruthy();
       expect(phrase).not.toContain(reason);
       expect(phrase).not.toMatch(/_/u);
@@ -121,7 +121,7 @@ describe("the reason for the passage has a sentence in Portuguese", () => {
 
     expect(files.length, "a varredura não leu arquivo nenhum de tela").toBeGreaterThan(100);
 
-    const codes = [...MOTIVOS_DA_PASSAGEM, ...MOTIVOS_DO_AVISO];
+    const codes = [...HANDOFF_REASONS, ...NOTICE_REASONS];
     const released = new Set(USE_HOW_KEY.map((u) => `${u.arquivo} → ${u.codigo}`));
     const vazamentos: string[] = [];
     for (const file of files) {

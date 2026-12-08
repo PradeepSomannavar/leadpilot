@@ -1,13 +1,13 @@
 
 
 
-export const INTERVALO_DO_SINAL_SEGUNDOS = 60;
+export const SIGNAL_INTERVAL_SECONDS = 60;
 
 
-export const PRESENCA_EXPIRA_SEGUNDOS = 180;
+export const PRESENCE_EXPIRY_SECONDS = 180;
 
 
-export function estaPresente(
+export function isPresent(
   lastSignalAt: string | Date | null | undefined,
   now: Date,
 ): boolean {
@@ -19,13 +19,13 @@ export function estaPresente(
   if (Number.isNaN(ms)) return false;
 
 
-  return now.getTime() - ms <= PRESENCA_EXPIRA_SEGUNDOS * 1000;
+  return now.getTime() - ms <= PRESENCE_EXPIRY_SECONDS * 1000;
 }
 
 
-export function deveEmitirSinal(input: { ultimoEnvioEm: Date | null; now: Date }): boolean {
+export function shouldEmitSignal(input: { ultimoEnvioEm: Date | null; now: Date }): boolean {
   if (!input.ultimoEnvioEm) return true;
   return (
-    input.now.getTime() - input.ultimoEnvioEm.getTime() >= INTERVALO_DO_SINAL_SEGUNDOS * 1000
+    input.now.getTime() - input.ultimoEnvioEm.getTime() >= SIGNAL_INTERVAL_SECONDS * 1000
   );
 }

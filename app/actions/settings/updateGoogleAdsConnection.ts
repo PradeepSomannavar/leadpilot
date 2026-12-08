@@ -1,16 +1,16 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MODOS_DE_VALOR_DA_VENDA, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
+import { SALE_VALUE_MODES, CATEGORY_VALUES } from "@/lib/conversoes/regras-google";
 
 /** Saves WHERE Google Ads reports — the account and conversion action. */
 export type UpdateGoogleAdsConnectionResult =
@@ -48,8 +48,8 @@ const entradaSchema = z.object({
     .regex(/^\d*$/, "digits only")
     .transform((v) => v || null),
   enabled: z.boolean(),
-  purchase_value_mode: z.enum(MODOS_DE_VALOR_DA_VENDA).optional(),
-  purchase_category: z.enum(VALORES_DE_CATEGORIA).optional(),
+  purchase_value_mode: z.enum(SALE_VALUE_MODES).optional(),
+  purchase_category: z.enum(CATEGORY_VALUES).optional(),
   send_hashed_phone: z.boolean().optional(),
 });
 
@@ -68,10 +68,10 @@ export async function updateGoogleAdsConnection(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
@@ -119,7 +119,7 @@ export async function updateGoogleAdsConnection(
     resourceType: "ad_platform_connections",
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       platform: "google_ads",

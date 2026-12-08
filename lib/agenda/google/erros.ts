@@ -1,7 +1,7 @@
 
-import type { SituacaoDaConexao } from "@/lib/agenda/tipos";
+import type { ConnectionStatus } from "@/lib/agenda/tipos";
 
-export type OperacaoNoGoogle =
+export type GoogleOperation =
   | "criar"
   | "atualizar"
   | "apagar"
@@ -10,7 +10,7 @@ export type OperacaoNoGoogle =
   | "disponibilidade"
   | "token";
 
-export type DesfechoDoGoogle =
+export type GoogleOutcome =
   | "reautenticar"
   | "recuar"
   | "sem_permissao"
@@ -21,8 +21,8 @@ export type DesfechoDoGoogle =
   | "transitorio"
   | "permanente";
 
-export interface ClassificacaoDoErro {
-  desfecho: DesfechoDoGoogle;
+export interface ErrorClassification {
+  desfecho: GoogleOutcome;
   status: number | null;
   motivo: string | null;
   esperarSegundos: number | null;
@@ -147,7 +147,7 @@ function extractRetryAfter(error: unknown): number | null {
   return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : null;
 }
 
-const SENTENCE: Record<DesfechoDoGoogle, string> = {
+const SENTENCE: Record<GoogleOutcome, string> = {
   reautenticar: "the Google calendar lost authorization — it needs reconnecting",
   recuar: "Google asked to slow down (usage limit)",
   sem_permissao: "no write permission on this calendar",
@@ -166,7 +166,7 @@ function matchedByPrefix(reason: string, code: string): boolean {
   return rest.startsWith(":") || rest.startsWith(" ");
 }
 
-export function classificarErroDoGoogle(error: unknown, operation: OperacaoNoGoogle): ClassificacaoDoErro {
+export function classifyGoogleError(error: unknown, operation: GoogleOperation): ErrorClassification {
   const status = extractStatus(error);
   const reasons = extractReasons(error);
   const waitSeconds = extractRetryAfter(error);
@@ -178,7 +178,7 @@ export function classificarErroDoGoogle(error: unknown, operation: OperacaoNoGoo
   const hasQuota = hasAny([...QUOTA_REASONS]);
   const hasWrongApp = hasAny([...WRONG_APP_REASONS]);
 
-  const outcome: DesfechoDoGoogle = (() => {
+  const outcome: GoogleOutcome = (() => {
     if (hasWrongApp) return "permanente";
     if (has("invalid_grant")) return "reautenticar";
     if (has("fullsyncrequired")) return "ressincronizar";
@@ -216,9 +216,9 @@ export function classificarErroDoGoogle(error: unknown, operation: OperacaoNoGoo
   };
 }
 
-export type { SituacaoDaConexao } from "@/lib/agenda/tipos";
+export type { ConnectionStatus } from "@/lib/agenda/tipos";
 
-export function estadoDaConexaoApos(outcome: DesfechoDoGoogle): SituacaoDaConexao | null {
+export function resultingConnectionState(outcome: GoogleOutcome): ConnectionStatus | null {
   switch (outcome) {
     case "reautenticar":
       return "token_expired";
@@ -240,6 +240,6 @@ export function estadoDaConexaoApos(outcome: DesfechoDoGoogle): SituacaoDaConexa
 }
 
 
-export function deveTentarDeNovo(outcome: DesfechoDoGoogle): boolean {
+export function shouldRetry(outcome: GoogleOutcome): boolean {
   return outcome === "recuar" || outcome === "transitorio" || outcome === "ressincronizar";
 }

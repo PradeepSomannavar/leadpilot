@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 
-export interface FalhaDeEntrega {
+export interface DeliveryFailure {
   message_id: string;
   conversation_id: string | null;
 
@@ -20,7 +20,7 @@ export interface FalhaDeEntrega {
 }
 
 
-export type EmbedDoContato =
+export type ContactEmbed =
   | { phone_number: string | null }
   | { phone_number: string | null }[]
   | null
@@ -30,23 +30,23 @@ export type EmbedDoContato =
  * O telefone do embed N:1 do contato. Em tempo de execução o PostgREST devolve
  * OBJETO (a FK aponta para uma linha só), mas a tipagem gerada diz lista — ler …
  */
-export function telefoneDoEmbed(embed: EmbedDoContato): string | null {
+export function embedPhone(embed: ContactEmbed): string | null {
   const contact = Array.isArray(embed) ? embed[0] : embed;
   return contact?.phone_number ?? null;
 }
 
-export interface EmitirFalhaArgs {
+export interface EmitFailureArgs {
   organizationId: string;
-  falha: FalhaDeEntrega;
+  falha: DeliveryFailure;
 
   source: string;
   requestId?: string;
 }
 
 /** Emite `message.failed` (entity_kind `message`) — nunca lança. */
-export async function emitirFalhaDeEntrega(
+export async function emitDeliveryFailure(
   admin: SupabaseClient,
-  args: EmitirFalhaArgs,
+  args: EmitFailureArgs,
 ): Promise<void> {
   try {
     const { error } = await admin.rpc("emit_event", {

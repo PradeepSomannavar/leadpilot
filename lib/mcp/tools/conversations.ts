@@ -6,7 +6,7 @@
  * - `crm_get_conversation_history` -> listMessagesHandler (carrega historico)
  */
 import { z } from "zod";
-import { projetarDerivadoNoHistorico } from "@/lib/mcp/media-derived-read";
+import { projectDerivedMediaInHistory } from "@/lib/mcp/media-derived-read";
 
 import {
   listConversationsHandler,
@@ -15,12 +15,12 @@ import {
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { criarRascunho, JANELA_MAXIMA_HORAS, TEXTO_MAXIMO } from "@/lib/inbox/rascunho-sugerido";
-import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
+import { createDraft, MAX_WINDOW_HOURS, MAX_TEXT_LENGTH } from "@/lib/inbox/rascunho-sugerido";
+import { MEDIA_LINK_TTL_S } from "@/lib/messaging/media/link-temporario";
 import { getQueuePositions } from "@/lib/routing/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
-import { nomesDeQuemEnviouCom } from "@/lib/users/nome-de-quem-enviou";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
+import { senderNamesWith } from "@/lib/users/nome-de-quem-enviou";
 import type { McpToolDefinition } from "../types";
 
 /**
@@ -34,7 +34,7 @@ import type { McpToolDefinition } from "../types";
 function isInQueue(c: { comando_da_conversa?: string | null }): boolean {
   // Ele decide UMA coisa: vale a pena buscar as posições de fila para esta
   // página? Por isso é liberal de propósito — pergunta "não tem dono e não
-  // acabou", que cobre as três respostas que a Fila aceita em `comandosDaFila`:
+  // acabou", que cobre as três respostas que a Fila aceita em `queueControls`:
   // `aguardando`, `ninguem` (desde a #4012 o banco diz isso quando a organização
   // não tem agente no ar) e `automatico` (a janela
   // entre o deploy e a migration, em que o banco ainda devolve `automatico`).
@@ -127,7 +127,7 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
     // organização — com `last_message_preview` junto, que é texto do lado de
     // lá indo para o WhatsApp do cliente A, encaminhável, sem volta.
     // Nomes (dedupe) e posições de fila (1 query cada) — sem N+1 na listagem.
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       conversations.map((c) => c.assigned_to_user_id),
@@ -220,7 +220,7 @@ export const crmGetConversation: McpToolDefinition<typeof getInputShape> = {
           "this conversation is with another person — the conversation of a customer who isn't this conversation's isn't yours to read; carry on the conversation with whoever is talking.",
       };
     }
-    const names = await nomesDosAtendentesCom(ctx.supabase, ctx.organizationId, [conv.assigned_to_user_id]);
+    const names = await agentNamesWith(ctx.supabase, ctx.organizationId, [conv.assigned_to_user_id]);
     const queue_position = isInQueue(conv)
       ? ((await getQueuePositions(ctx.supabase, ctx.organizationId)).get(conv.id) ?? null)
       : null;
@@ -257,7 +257,7 @@ const historyInputShape = {
 
 const MEDIA_BUCKET = "whatsapp-media";
 
-export type MediaDoHistorico = {
+export type HistoryMedia = {
   /**
    * `ready`: arquivo guardado; `pending`: a mensagem tem mídia mas o worker
    * ainda não a guardou (ou o link falhou) — quem consome tenta de novo depois;
@@ -285,11 +285,11 @@ const expired = (m: MessageWithMedia) =>
  * assinar vira `pending` (a conversa continua legível). Só toca no storage se
  * houver link a assinar.
  */
-export async function resolverMidiasDoHistorico(
+export async function resolveHistoryMedia(
   messages: ReadonlyArray<MessageWithMedia>,
   { comLink: withLink = true }: { comLink?: boolean } = {},
-): Promise<Map<string, MediaDoHistorico>> {
-  const out = new Map<string, MediaDoHistorico>();
+): Promise<Map<string, HistoryMedia>> {
+  const out = new Map<string, HistoryMedia>();
   const withMedia = messages.filter((m) => m.media_storage_path || m.media_url || expired(m));
   if (withMedia.length === 0) return out;
 
@@ -308,7 +308,7 @@ export async function resolverMidiasDoHistorico(
       try {
         const { data, error } = await storage.createSignedUrl(
           m.caminho,
-          VALIDADE_DO_LINK_DE_MIDIA_S,
+          MEDIA_LINK_TTL_S,
         );
         out.set(
           m.id,
@@ -406,7 +406,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
     // por 1h para foto ou áudio de cliente, iria para o provedor de IA e para os
     // registros da rodada, e o agente não tem como abri-lo. Tipo e estado ficam.
     // Pela API (sem contato do turno) o link sai normalmente.
-    const media = await resolverMidiasDoHistorico(result.messages, {
+    const media = await resolveHistoryMedia(result.messages, {
       comLink: !ctx.contatoDoTurno,
     });
     // ── QUEM DA EQUIPE FALOU, E POR QUE ISSO CUSTA UMA LEITURA POR PÁGINA (#4077) ──
@@ -427,7 +427,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
     // o `sent_by_user_id` continua sendo a verdade. Nada aqui amplia o conjunto
     // de conversas que o chamador já podia ler — é projeção sobre a página que
     // veio do handler, depois da RLS/escopo dele.
-    const authors = await nomesDeQuemEnviouCom(ctx.supabase, ctx.organizationId, result.messages);
+    const authors = await senderNamesWith(ctx.supabase, ctx.organizationId, result.messages);
     return {
       messages: result.messages.map((m) => ({
         id: m.id,
@@ -438,7 +438,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
         // Mídia utilizável por quem consome pela API: tipo, tamanho e um link
         // temporário do arquivo já guardado (`media_url` é o endereço interno do
         // gateway e não serve fora dele). Ver `resolverMidiasDoHistorico`.
-        ...projetarDerivadoNoHistorico(m, ctx),
+        ...projectDerivedMediaInHistory(m, ctx),
         media_mime: m.media_mime ?? null,
         media_size_bytes: m.media_size_bytes ?? null,
         media_status: media.get(m.id)?.status ?? "none",
@@ -465,9 +465,9 @@ const draftInputShape = {
   texto: z
     .string()
     .min(1)
-    .max(TEXTO_MAXIMO)
+    .max(MAX_TEXT_LENGTH)
     .describe(
-      `Suggested text for the person to review before sending. 1 to ${String(TEXTO_MAXIMO)} characters, the same cap as sending.`,
+      `Suggested text for the person to review before sending. 1 to ${String(MAX_TEXT_LENGTH)} characters, the same cap as sending.`,
     ),
   origem: z
     .string()
@@ -482,7 +482,7 @@ const draftInputShape = {
     .number()
     .int()
     .min(1)
-    .max(JANELA_MAXIMA_HORAS)
+    .max(MAX_WINDOW_HOURS)
     .optional()
     .describe("The draft's validity window, in hours. Default 24."),
 };
@@ -510,7 +510,7 @@ export const crmCreateConversationDraft: McpToolDefinition<typeof draftInputShap
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const draft = await criarRascunho(ctx.supabase, {
+    const draft = await createDraft(ctx.supabase, {
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,
       texto: input.texto,

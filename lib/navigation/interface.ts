@@ -1,8 +1,8 @@
 /** Apresentação por vínculo. Nunca é autorização de página, API ou ação. */
 import { z } from "zod";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalogo";
 
 const ids = NAV_CATALOG.map((d) => d.href);
@@ -30,8 +30,8 @@ export const interfaceSettingsSchema = z
   .strict();
 export type InterfaceSettings = z.infer<typeof interfaceSettingsSchema>;
 
-export const MAX_CAMPOS_DE_COMPRA = 3;
-export const INTERFACE_COMPLETA: InterfaceSettings = { preset: "completa" };
+export const MAX_PURCHASE_FIELDS = 3;
+export const FULL_INTERFACE: InterfaceSettings = { preset: "completa" };
 const SIMPLIFIED: readonly NavDestinationId[] = [
   "/app/inbox",
   "/app/agenda",
@@ -41,7 +41,7 @@ const SIMPLIFIED: readonly NavDestinationId[] = [
   "/app/connections",
 ];
 
-export const PORTAS_ESSENCIAIS = [
+export const ESSENTIAL_ENTRY_POINTS = [
   "/app/settings/profile",
   "/app/settings/security",
   "/app/settings/notifications",
@@ -53,10 +53,10 @@ export const PORTAS_ESSENCIAIS = [
 
 const ESSENTIALS_OF_ADMIN: readonly string[] = ["/app/team", "/app/settings/tenant"];
 
-export function essencial(d: NavMetadata, role: Role | null, platform = false): boolean {
+export function isEssential(d: NavMetadata, role: Role | null, platform = false): boolean {
   // Por PERTENCIMENTO à lista, nunca por índice: a versão anterior enumerava
 
-  if (!(PORTAS_ESSENCIAIS as readonly string[]).includes(d.href)) return false;
+  if (!(ESSENTIAL_ENTRY_POINTS as readonly string[]).includes(d.href)) return false;
   return ESSENTIALS_OF_ADMIN.includes(d.href) ? platform || role === "admin" : true;
 }
 export function canSee(
@@ -67,11 +67,11 @@ export function canSee(
   return platform || (!!role && ROLE_RANK[role] >= ROLE_RANK[d.minRole ?? "viewer"]);
 }
 
-export function permitidos(
+export function getAllowedNavigationItems(
   platform: boolean,
   role: Role | null,
-  modules?: readonly ModuloOpcional[],
-  capabilities?: readonly CapacidadeDaOrganizacao[],
+  modules?: readonly OptionalModule[],
+  capabilities?: readonly OrganizationCapability[],
 ): NavMetadata[] {
   return (NAV_CATALOG as readonly NavMetadata[]).filter(
     (d) =>
@@ -81,12 +81,12 @@ export function permitidos(
   );
 }
 
-export function lerInterface(raw: unknown): {
+export function readInterface(raw: unknown): {
   settings: InterfaceSettings;
   needsAdjustment: boolean;
 } {
-  if (raw == null) return { settings: INTERFACE_COMPLETA, needsAdjustment: false };
-  if (typeof raw !== "object") return { settings: INTERFACE_COMPLETA, needsAdjustment: true };
+  if (raw == null) return { settings: FULL_INTERFACE, needsAdjustment: false };
+  if (typeof raw !== "object") return { settings: FULL_INTERFACE, needsAdjustment: true };
   const value = raw as Record<string, unknown>;
   const destinations = Array.isArray(value.destinos)
     ? ids.filter((id) => (value.destinos as unknown[]).includes(id))
@@ -101,7 +101,7 @@ export function lerInterface(raw: unknown): {
 
     ...(value.bloquearAteAssumir === true ? { bloquearAteAssumir: true } : {}),
   });
-  if (!parsed.success) return { settings: INTERFACE_COMPLETA, needsAdjustment: true };
+  if (!parsed.success) return { settings: FULL_INTERFACE, needsAdjustment: true };
   return {
     settings: parsed.data,
     needsAdjustment:
@@ -110,18 +110,18 @@ export function lerInterface(raw: unknown): {
   };
 }
 
-export function camposDeCompraDaInterface(raw: unknown): string[] {
-  return lerInterface(raw).settings.compras_campos ?? [];
+export function interfacePurchaseFields(raw: unknown): string[] {
+  return readInterface(raw).settings.compras_campos ?? [];
 }
-export function destinosDaInterface(
+export function interfaceDestinations(
   raw: unknown,
   platform: boolean,
   role: Role | null,
-  modules?: readonly ModuloOpcional[],
-  capabilities?: readonly CapacidadeDaOrganizacao[],
+  modules?: readonly OptionalModule[],
+  capabilities?: readonly OrganizationCapability[],
 ): NavMetadata[] {
-  const { settings } = lerInterface(raw);
-  const allowed = permitidos(platform, role, modules, capabilities);
+  const { settings } = readInterface(raw);
+  const allowed = getAllowedNavigationItems(platform, role, modules, capabilities);
   const chosen =
     settings.destinos ?? (settings.preset === "simplificada" ? SIMPLIFIED : undefined);
 
@@ -129,24 +129,24 @@ export function destinosDaInterface(
     settings.destinos === undefined && !!d.modulo && !!modules && modules.includes(d.modulo);
   return allowed.filter(
     (d) =>
-      essencial(d, role, platform) ||
+      isEssential(d, role, platform) ||
       ofModuleEnabled(d) ||
       !chosen ||
       chosen.includes(d.href as NavDestinationId),
   );
 }
-export function interfaceTemDestino(
+export function interfaceHasDestination(
   settings: InterfaceSettings,
   role: Role,
   platform = false,
 ): boolean {
-  return destinosDaInterface(settings, platform, role).some((d) => !essencial(d, role, platform));
+  return interfaceDestinations(settings, platform, role).some((d) => !isEssential(d, role, platform));
 }
-export function homeDaInterface(raw: unknown, platform: boolean, role: Role | null): string {
-  const visible = destinosDaInterface(raw, platform, role);
+export function interfaceHome(raw: unknown, platform: boolean, role: Role | null): string {
+  const visible = interfaceDestinations(raw, platform, role);
   return (
     visible.find((d) => d.href === "/app/inbox")?.href ??
-    visible.find((d) => !essencial(d, role, platform))?.href ??
+    visible.find((d) => !isEssential(d, role, platform))?.href ??
     "/app/settings/profile"
   );
 }
@@ -158,13 +158,13 @@ function setChosen(s: InterfaceSettings): readonly NavDestinationId[] | undefine
 
 
 const ONLY_O_ESSENTIAL: readonly NavDestinationId[] = ids.filter((id) =>
-  (PORTAS_ESSENCIAIS as readonly string[]).includes(id),
+  (ESSENTIAL_ENTRY_POINTS as readonly string[]).includes(id),
 );
 
 
-export function combinarInterfaces(ofCompany: unknown, ofLink: unknown): InterfaceSettings {
-  const sCompany = lerInterface(ofCompany).settings;
-  const sLink = lerInterface(ofLink).settings;
+export function combineInterfaces(ofCompany: unknown, ofLink: unknown): InterfaceSettings {
+  const sCompany = readInterface(ofCompany).settings;
+  const sLink = readInterface(ofLink).settings;
 
   const fromOrganization: Pick<InterfaceSettings, "bloquearAteAssumir"> =
     sCompany.bloquearAteAssumir ? { bloquearAteAssumir: true } : {};
@@ -173,7 +173,7 @@ export function combinarInterfaces(ofCompany: unknown, ofLink: unknown): Interfa
 
   const purchases = sCompany.compras_campos ?? sLink.compras_campos;
   const withPurchases = purchases ? { compras_campos: purchases } : {};
-  if (!company && !link) return { ...INTERFACE_COMPLETA, ...withPurchases, ...fromOrganization };
+  if (!company && !link) return { ...FULL_INTERFACE, ...withPurchases, ...fromOrganization };
 
 
   const onlyPreset = sCompany.destinos === undefined && sLink.destinos === undefined;

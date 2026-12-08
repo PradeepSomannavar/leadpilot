@@ -2,7 +2,7 @@
 import type pg from 'pg';
 import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES } from '@/lib/ai/classifier-context';
 
-import { lerPublicoDoGatilho, type PublicoDoAgente } from './publico-do-gatilho';
+import { readTriggerAudience, type AgentAudience } from './publico-do-gatilho';
 
 export interface RouterMember {
   agentId: string;
@@ -12,7 +12,7 @@ export interface RouterMember {
 
   agentName?: string;
 
-  publico?: PublicoDoAgente | null;
+  publico?: AgentAudience | null;
 
   flowPointerId?: string | null;
 
@@ -48,14 +48,14 @@ interface RouterRow {
 }
 
 
-export const LIMITE_DA_PASSAGEM_AO_CLIENTE = 1200;
+export const CUSTOMER_HANDOFF_LIMIT = 1200;
 
 
-export function normalizarPassagemAoCliente(text: string | null | undefined): string | null {
+export function normalizeCustomerHandoff(text: string | null | undefined): string | null {
   if (typeof text !== 'string') return null;
   const clean = text.trim();
   if (clean === '') return null;
-  return clean.slice(0, LIMITE_DA_PASSAGEM_AO_CLIENTE);
+  return clean.slice(0, CUSTOMER_HANDOFF_LIMIT);
 }
 
 interface MemberRow {
@@ -140,7 +140,7 @@ export async function loadActiveRouter(
     minConfidence,
     contextMessageCount,
     fallbackAgentId: router.fallback_agent_id,
-    passagemAoCliente: normalizarPassagemAoCliente(router.passagem_ao_cliente),
+    passagemAoCliente: normalizeCustomerHandoff(router.passagem_ao_cliente),
     senderRoutes: (router.config ?? {}).sender_routes,
     members: memberRows.map((m) => ({
       agentId: m.agent_id,
@@ -150,7 +150,7 @@ export async function loadActiveRouter(
 
 
       agentName: m.agent_name ?? undefined,
-      publico: lerPublicoDoGatilho(m.trigger_config),
+      publico: readTriggerAudience(m.trigger_config),
       flowPointerId: m.flow_pointer_id,
       destinationPipelineId: m.pipeline_id,
       destinationStageId: m.stage_id,

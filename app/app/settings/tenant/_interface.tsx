@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { atualizarInterfaceDaEmpresa } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateCompanyInterface } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import type { Role } from "@/lib/auth/types";
-import { lerInterface, MAX_CAMPOS_DE_COMPRA, type InterfaceSettings } from "@/lib/navigation/interface";
+import { readInterface, MAX_PURCHASE_FIELDS, type InterfaceSettings } from "@/lib/navigation/interface";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 interface Props {
@@ -26,9 +26,9 @@ interface Props {
  * Editor do menu lateral da EMPRESA (issue #1341), em Configurações → Empresa.
  * Reusa o mesmo editor da escolha por vínculo de propósito:
  */
-export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: Props) {
+export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Props) {
   const t = useT();
-  const [value, setValue] = useState<InterfaceSettings>(() => lerInterface(initial).settings);
+  const [value, setValue] = useState<InterfaceSettings>(() => readInterface(initial).settings);
   const [isPending, startTransition] = useTransition();
 
   const escolhidosDeCompra = value.compras_campos ?? [];
@@ -37,7 +37,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
     setValue((current) => {
       const atual = current.compras_campos ?? [];
       const proximos = marcado
-        ? [...atual, chave].slice(0, MAX_CAMPOS_DE_COMPRA)
+        ? [...atual, chave].slice(0, MAX_PURCHASE_FIELDS)
         : atual.filter((k) => k !== chave);
       // Vazio sai como ausência, não como `[]`: a chave não fica gravada quando a
       // empresa não escolheu nada — e a leitura cai no padrão (data, título, valor).
@@ -50,12 +50,12 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await atualizarInterfaceDaEmpresa(value);
+      const resultado = await updateCompanyInterface(value);
       if (resultado.ok) {
         toast.success(t("Company sidebar menu saved."));
         return;
       }
-      if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
+      if (resultado.error === "mfa_required") return goToMfaChallenge();
       toast.error(t("Couldn't save the company menu."));
     });
   }
@@ -93,7 +93,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
           <p className="text-xs text-muted-foreground">
             {t(
               "Choose up to {max} deal fields to appear on each of the contact's purchases. With no choice, the section shows the win date, the title and the value.",
-            ).replace("{max}", String(MAX_CAMPOS_DE_COMPRA))}
+            ).replace("{max}", String(MAX_PURCHASE_FIELDS))}
           </p>
           {camposDeCompra.map((campo) => (
             <label key={campo.key} className="flex items-start gap-2 text-sm">
@@ -101,7 +101,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
                 type="checkbox"
                 data-testid={`compra-campo-${campo.key}`}
                 checked={escolhidosDeCompra.includes(campo.key)}
-                disabled={isPending || (!escolhidosDeCompra.includes(campo.key) && escolhidosDeCompra.length >= MAX_CAMPOS_DE_COMPRA)}
+                disabled={isPending || (!escolhidosDeCompra.includes(campo.key) && escolhidosDeCompra.length >= MAX_PURCHASE_FIELDS)}
                 onChange={(e) => alternarCampoDeCompra(campo.key, e.target.checked)}
                 className="mt-1"
               />

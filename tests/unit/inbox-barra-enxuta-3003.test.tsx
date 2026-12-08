@@ -44,7 +44,7 @@ vi.mock("@/hooks/inbox/useSnoozeConversation", () => ({
   }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: state.automaticoDaOrg }),
+  useAutomationEnabled: () => ({ data: state.automaticoDaOrg }),
 }));
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({
   useVoiceSessionStatus: () => ({ data: { configured: true, paired: true } }),
@@ -53,25 +53,25 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn() }),
 }));
 vi.mock("@/lib/video/jitsi", () => ({
-  servidorDeVideo: () => state.servidorDeVideo,
-  novaSala: () => "sala-de-teste",
-  urlDaSala: (server: string | null, room: string) => (server ? `${server}/${room}` : null),
+  videoServer: () => state.servidorDeVideo,
+  newRoom: () => "sala-de-teste",
+  roomUrl: (server: string | null, room: string) => (server ? `${server}/${room}` : null),
 }));
 
 vi.mock("@/hooks/inbox/useParticipantesDaConversa", () => ({
-  useParticipantesDaConversa: () => ({ data: [] }),
-  useConvidarParticipante: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
-  useRemoverParticipante: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
-  chaveDosParticipantes: () => ["participantes"],
+  useConversationParticipants: () => ({ data: [] }),
+  useInviteParticipant: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useRemoveParticipant: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  participantsKey: () => ["participantes"],
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
 
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ FaixaDaCarteira: () => null }));
+vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ PortfolioBanner: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
-vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
+vi.mock("@/components/inbox/JanelaSelo", () => ({ WindowBadge: () => null }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
 
 const ACTIONS = [

@@ -1,8 +1,8 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { liberarEcoLocal, marcarEcoLocal } from "@/lib/kanban/local-echo";
-import { fundeRespostaNoCard } from "@/lib/kanban/owner";
+import { releaseLocalEcho, markLocalEcho } from "@/lib/kanban/local-echo";
+import { mergeResponseIntoCard } from "@/lib/kanban/owner";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Lead } from "@/lib/types/leads";
 import type { BoardData } from "@/lib/kanban/types";
@@ -19,7 +19,7 @@ function storeLeadInBoard(
     current
       ? {
           ...current,
-          leads: current.leads.map((l) => (l.id === leadId ? fundeRespostaNoCard(l, lead) : l)),
+          leads: current.leads.map((l) => (l.id === leadId ? mergeResponseIntoCard(l, lead) : l)),
         }
       : current,
   );
@@ -38,7 +38,7 @@ export function useWinLead(pipelineId: string) {
   const queryKey = ["board", pipelineId] as const;
   return useMutation({
     mutationFn: async ({ leadId }: WinArgs) => {
-      marcarEcoLocal(leadId);
+      markLocalEcho(leadId);
       return apiClient.post<{ data: Lead }>(`/api/v1/leads/${leadId}/win`, {});
     },
     onSuccess: (res, { leadId }) => {
@@ -46,7 +46,7 @@ export function useWinLead(pipelineId: string) {
     },
     onError: showApiError,
     onSettled: (_data, _err, { leadId }) => {
-      liberarEcoLocal(leadId);
+      releaseLocalEcho(leadId);
       qc.invalidateQueries({ queryKey });
     },
   });
@@ -57,7 +57,7 @@ export function useLoseLead(pipelineId: string) {
   const queryKey = ["board", pipelineId] as const;
   return useMutation({
     mutationFn: async ({ leadId, lostReason }: LoseArgs) => {
-      marcarEcoLocal(leadId);
+      markLocalEcho(leadId);
       return apiClient.post<{ data: Lead }>(`/api/v1/leads/${leadId}/lose`, {
         lost_reason: lostReason,
       });
@@ -67,7 +67,7 @@ export function useLoseLead(pipelineId: string) {
     },
     onError: showApiError,
     onSettled: (_data, _err, { leadId }) => {
-      liberarEcoLocal(leadId);
+      releaseLocalEcho(leadId);
       qc.invalidateQueries({ queryKey });
     },
   });
@@ -84,7 +84,7 @@ export function useMoveLeadToPipeline(pipelineId: string) {
   const queryKey = ["board", pipelineId] as const;
   return useMutation({
     mutationFn: async ({ leadId, targetPipelineId, targetStageId }: MoveToPipelineArgs) => {
-      marcarEcoLocal(leadId);
+      markLocalEcho(leadId);
       return apiClient.post<{ data: { lead: Lead; origem: Lead } }>(
         `/api/v1/leads/${leadId}/clone`,
         {
@@ -98,7 +98,7 @@ export function useMoveLeadToPipeline(pipelineId: string) {
     },
     onError: showApiError,
     onSettled: (_data, _err, { leadId }) => {
-      liberarEcoLocal(leadId);
+      releaseLocalEcho(leadId);
       qc.invalidateQueries({ queryKey });
     },
   });
@@ -114,7 +114,7 @@ export function useEditLead(pipelineId: string) {
   const queryKey = ["board", pipelineId] as const;
   return useMutation({
     mutationFn: async ({ leadId, patch }: EditArgs) => {
-      marcarEcoLocal(leadId);
+      markLocalEcho(leadId);
       return apiClient.patch<{ data: Lead }>(`/api/v1/leads/${leadId}`, patch);
     },
     onSuccess: (res, { leadId }) => {
@@ -122,7 +122,7 @@ export function useEditLead(pipelineId: string) {
     },
     onError: showApiError,
     onSettled: (_data, _err, { leadId }) => {
-      liberarEcoLocal(leadId);
+      releaseLocalEcho(leadId);
       qc.invalidateQueries({ queryKey });
     },
   });

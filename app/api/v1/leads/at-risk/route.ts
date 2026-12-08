@@ -8,9 +8,9 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { carregaRadarDeRisco, RADAR_MIN_HOURS_PADRAO } from "@/lib/leads/radar-de-risco";
+import { loadRiskRadar, RADAR_MIN_HOURS_PADRAO } from "@/lib/leads/radar-de-risco";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "leads_at_risk" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { limit, min_hours } = parsed.data;
 
   try {
-    const radar = await carregaRadarDeRisco(await createClient(), {
+    const radar = await loadRiskRadar(await createClient(), {
       organizationId: org.orgId,
       humanRole: org.role,
       limit,

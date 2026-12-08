@@ -13,19 +13,19 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
+  findContactByPhone: async () => null,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehNumeroInternoDeAviso: async () => false,
-  registrarMensagemIgnorada: async () => undefined,
+  isInternalNoticeNumber: async () => false,
+  recordIgnoredMessage: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: async (_a: unknown, args: Record<string, unknown>) => {
+  markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
     state.marcacoes.push(args);
   },
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
-  pausarIaPorAtendimentoManual: async (_a: unknown, input: Record<string, unknown>) => {
+  pauseAiForManualCustomerService: async (_a: unknown, input: Record<string, unknown>) => {
     state.pausas.push(input);
     return true;
   },
@@ -292,7 +292,7 @@ describe("official webhook route delivers echo to ingestion", () => {
       metaSessionByWebhookToken: async () => ({ id: "sess-1", organizationId: "org-1", wabaId: "waba-1" }),
     }));
     vi.doMock("@/lib/channels/meta/app", () => ({
-      appDaMeta: async () => ({ appSecret: secret, verifyToken: null }),
+      metaApp: async () => ({ appSecret: secret, verifyToken: null }),
     }));
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
     vi.doMock("@/lib/channels/meta/ingest", () => ({

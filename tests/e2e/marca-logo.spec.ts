@@ -3,11 +3,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page, type Browser, type Locator } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Page, type Browser, type Locator } from "./helpers/test";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
-import { lerPng, montarPng, ruidoQuantizado } from "../helpers/png-sintetico";
+import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
+import { readPng, buildPng, quantizedNoise } from "../helpers/png-sintetico";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence", "marca-logo");
@@ -89,7 +89,7 @@ const FURO_OF_DESIGNER = { x: 100, y: 60, lado: 24 };
 
 function pngOfDesigner(): Buffer {
   const [width, height] = [1536, 1024];
-  const rgba = ruidoQuantizado(width, height, 0x1671);
+  const rgba = quantizedNoise(width, height, 0x1671);
   const c = BOX_OF_DESIGNER;
   const f = FURO_OF_DESIGNER;
   for (let y = 0; y < height; y++) {
@@ -100,7 +100,7 @@ function pngOfDesigner(): Buffer {
       rgba[(y * width + x) * 4 + 3] = inLogo && !inFuro ? 255 : 0;
     }
   }
-  return Buffer.from(montarPng(width, height, rgba));
+  return Buffer.from(buildPng(width, height, rgba));
 }
 
 
@@ -307,7 +307,7 @@ async function barraMostraLogoDe(
 
 async function logoOfLogin(browser: Browser): Promise<LogoInScreen | null> {
   const context = await browser.newContext();
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   try {
     const pageLocal = await context.newPage();
     await pageLocal.goto("/login");
@@ -337,7 +337,7 @@ async function proveTamanhosInFachada(browser: Browser): Promise<void> {
         viewport: { width: widthOfScreen, height: 900 },
         colorScheme: theme,
       });
-      context.on("page", esperarARevelacaoNasCargas);
+      context.on("page", waitForRevealOnLoads);
       try {
         await context.addInitScript(
           (value) => localStorage.setItem("deskcomm-theme", value),
@@ -411,7 +411,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
     await expect(page.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
 
     const visitor = await browser.newContext();
-    visitor.on("page", esperarARevelacaoNasCargas);
+    visitor.on("page", waitForRevealOnLoads);
     try {
       const pageLogin = await visitor.newPage();
       await pageLogin.goto("/login");
@@ -456,7 +456,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
       await expect(page.getByText("Brand saved.")).toBeVisible({ timeout: 15_000 });
 
       const visitor = await browser.newContext();
-      visitor.on("page", esperarARevelacaoNasCargas);
+      visitor.on("page", waitForRevealOnLoads);
       try {
         const login = await visitor.newPage();
         await login.goto("/login");
@@ -542,7 +542,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
     downloaded(fachada!, "tela de acesso");
 
     const context = await browser.newContext();
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     const pageLocal = await context.newPage();
     await pageLocal.goto("/login");
     await pageLocal.screenshot({ path: evidence("3-login-deslogado.png"), fullPage: true });
@@ -557,7 +557,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
     browser,
   }) => {
     const ctxInstallation = await browser.newContext();
-    ctxInstallation.on("page", esperarARevelacaoNasCargas);
+    ctxInstallation.on("page", waitForRevealOnLoads);
     const pageInstallation = await ctxInstallation.newPage();
     try {
       await signInInLayer(pageInstallation, "instalacao");
@@ -622,7 +622,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
 
   test("(5) remove returns the logo on the bottom layer", async ({ page, browser }) => {
     const ctxInstallation = await browser.newContext();
-    ctxInstallation.on("page", esperarARevelacaoNasCargas);
+    ctxInstallation.on("page", waitForRevealOnLoads);
     const pageInstallation = await ctxInstallation.newPage();
     try {
       await signInInLayer(pageInstallation, "instalacao");
@@ -710,7 +710,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
   }) => {
     const original = pngOfDesigner();
     expect(original.length, "a precondição: o arquivo passa do teto ANTES do ajuste").toBeGreaterThan(
-      TAMANHO_MAXIMO_DO_LOGO,
+      MAX_LOGO_SIZE,
     );
 
     await signInInLayer(page, "organizacao");
@@ -733,10 +733,10 @@ test.describe("the logo moved up the screen reaches the screen", () => {
     expect(recorded.ok(), `o arquivo gravado não baixou: ${date.logo_url}`).toBe(true);
     const bytes = await recorded.body();
     expect(bytes.length, "o que chegou ao bucket passa do teto").toBeLessThanOrEqual(
-      TAMANHO_MAXIMO_DO_LOGO,
+      MAX_LOGO_SIZE,
     );
 
-    const png = lerPng(bytes);
+    const png = readPng(bytes);
     expect([704, 640, 512], `largura gravada ${png.largura}`).toContain(png.largura);
     expect(
       Math.abs(png.largura / png.altura - BOX_OF_DESIGNER.largura / BOX_OF_DESIGNER.altura),
@@ -782,7 +782,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
         const png = await response.body();
         expect(png.readUInt32BE(16)).toBe(side);
         expect(png.readUInt32BE(20)).toBe(side);
-        const image = lerPng(png);
+        const image = readPng(png);
         const centro = 4 * (Math.floor(side / 2) * side + Math.floor(side / 2));
         expect([...image.rgba.subarray(centro, centro + 3)]).toEqual([0x1d, 0x4e, 0xd8]);
       }
@@ -803,7 +803,7 @@ test.describe("the logo moved up the screen reaches the screen", () => {
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const context = await browser.newContext();
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     try {
       const pageLocal = await context.newPage();
       await loginComTotp(pageLocal, creds.users.dono!.email, creds.dono_totp!.secret);

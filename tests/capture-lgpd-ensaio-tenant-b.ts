@@ -7,9 +7,9 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { processLgpdRedact } from "@/workers/lgpd-redact-worker";
 
 import { CREDS, EVIDENCE, loginAs, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });

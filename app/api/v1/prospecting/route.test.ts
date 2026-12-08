@@ -28,19 +28,19 @@ vi.mock("@/lib/mcp/auth", async () => {
 });
 vi.mock("@/lib/prospecting/store", () => ({
   activateCampaign: deps.activate,
-  arquivarCampanha: deps.arquivar,
-  desarquivarCampanha: deps.desarquivar,
+  archiveCampaign: deps.arquivar,
+  unarchiveCampaign: deps.desarquivar,
   configureCredential: vi.fn(),
   createSearch: vi.fn(),
   validateConfig: vi.fn(),
   withProspectingLock: vi.fn(),
 }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: deps.generate,
+  generateFormOutreach: deps.generate,
 }));
 
 import { GET, POST } from "./route";
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { ProspectingError } from "@/lib/prospecting/provider";
@@ -199,12 +199,12 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
     });
     const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    expect(vi.mocked(gerarAbordagemDeFormulario)).toHaveBeenCalledWith(
+    expect(vi.mocked(generateFormOutreach)).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ leadId: null }),
     );
-    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls[0]![2] as { leadId: unknown };
+    const call = vi.mocked(generateFormOutreach).mock.calls[0]![2] as { leadId: unknown };
     expect(call.leadId).not.toBe(CANDIDATE);
     expect(call.leadId).toBeNull();
     // Preview is no longer read-only (B1): it is saved, and saving is audited.
@@ -222,7 +222,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
     });
     const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    expect(vi.mocked(gerarAbordagemDeFormulario)).toHaveBeenCalledWith(
+    expect(vi.mocked(generateFormOutreach)).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ leadId: CONTACT }),
@@ -239,7 +239,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
     });
     const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    expect(vi.mocked(gerarAbordagemDeFormulario)).toHaveBeenCalled();
+    expect(vi.mocked(generateFormOutreach)).toHaveBeenCalled();
   });
 
   it("a campaign WITHOUT an agent uses the organization's DEFAULT agent for preview (and saves that agent)", async () => {
@@ -255,7 +255,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
     });
     const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls.at(-1)![2] as { agentId: string };
+    const call = vi.mocked(generateFormOutreach).mock.calls.at(-1)![2] as { agentId: string };
     expect(call.agentId).toBe(CONFIG.agent_id);
     expect((JSON.parse(String(savedRows[0]![3])) as { agente_id: string }).agente_id).toBe(CONFIG.agent_id);
   });
@@ -281,7 +281,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
     });
     const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(409);
-    expect(vi.mocked(gerarAbordagemDeFormulario)).not.toHaveBeenCalled();
+    expect(vi.mocked(generateFormOutreach)).not.toHaveBeenCalled();
   });
 
   it("case C: saves the preview on the candidate and audits prospecting.preview_saved", async () => {
@@ -306,7 +306,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
       expect.objectContaining({ action: "prospecting.preview_saved" }),
     );
     // The same strategy shown in the UI is passed to the agent (paired with sending).
-    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls[0]![2] as {
+    const call = vi.mocked(generateFormOutreach).mock.calls[0]![2] as {
       instrucao: string;
       dados: Record<string, string>;
     };
@@ -341,7 +341,7 @@ describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
     });
     const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls.at(-1)![2] as {
+    const call = vi.mocked(generateFormOutreach).mock.calls.at(-1)![2] as {
       dados: Record<string, string>;
     };
     expect(call.dados["Rascunho de abordagem"]).toBeUndefined();

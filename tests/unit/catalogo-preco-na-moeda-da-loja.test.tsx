@@ -12,10 +12,10 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ProdutosClient } from "@/app/app/products/_client";
-import type { Produto } from "@/lib/schemas/produtos";
+import { ProductsClient } from "@/app/app/products/_client";
+import type { Product } from "@/lib/schemas/produtos";
 
-function product(over: Partial<Produto> = {}): Produto {
+function product(over: Partial<Product> = {}): Product {
   return {
     capacidade: null,
     id: "11111111-1111-4111-8111-111111111111",
@@ -40,9 +40,9 @@ function product(over: Partial<Produto> = {}): Produto {
 
 const TEXTS = { titulo: "Products", subtitulo: "", vazio: "", vazioDica: "" };
 
-function build(items: Produto[]) {
+function build(items: Product[]) {
   render(
-    <ProdutosClient
+    <ProductsClient
       inicial={items}
       total={items.length}
       pagina={1}

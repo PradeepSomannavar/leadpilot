@@ -46,7 +46,7 @@ describe("#2591 — slice 1: owner by contact", () => {
 
 
     expect(source).toContain('requireRole("agent"');
-    expect(source).toContain("conferirPosse");
+    expect(source).toContain("verifyOwnership");
 
     expect(source).toContain("fn_definir_carteira_do_cliente");
   });
@@ -56,17 +56,17 @@ describe("#2591 — slice 2: notice to seller owner", () => {
   it("a message.received consumer notifies the owner seller", async () => {
     const record = file("lib/event-log/register-handlers.ts");
     expect(record, "sem registro não há aviso: o dreno não chama ninguém").toContain(
-      "avisoAoDonoDaCarteira",
+      "notifyPortfolioOwner",
     );
 
-    const { avisoAoDonoDaCarteira: noticeToOwnerOfPortfolio } = await import(  MODULE_NOTICE);
+    const { notifyPortfolioOwner: noticeToOwnerOfPortfolio } = await import(  MODULE_NOTICE);
     expect(noticeToOwnerOfPortfolio.events).toContain("message.received");
 
     expect(noticeToOwnerOfPortfolio.naOrgParada).toBe("roda");
   });
 
   it("the warning rule: without an owner nothing changes; owner serving nothing changes; open task does not repeat", async () => {
-    const { decidirAvisoDeCarteira: decideNoticeOfPortfolio } = await import(  MODULE_NOTICE);
+    const { decidePortfolioNotice: decideNoticeOfPortfolio } = await import(  MODULE_NOTICE);
 
     expect(decideNoticeOfPortfolio({ donoId: null, atendenteId: "u-b", tarefaAberta: false })).toBe(
       "sem_carteira",
@@ -92,7 +92,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
         order: { organizationId: string; atribuirA: unknown; contactId: string | null; origem: string },
       ) => ({ ok: true as const, tarefa_id: "tarefa-1", assigned_to: "u-a" }),
     );
-    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna: createTaskInternal }));
+    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ createInternalTask: createTaskInternal }));
 
     const rows: Record<string, Array<Record<string, unknown>>> = {
       contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
@@ -111,7 +111,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
 
     vi.resetModules();
 
-    const { avisoAoDonoDaCarteira: noticeToOwnerOfPortfolio } = await import(  MODULE_NOTICE);
+    const { notifyPortfolioOwner: noticeToOwnerOfPortfolio } = await import(  MODULE_NOTICE);
     const r = await noticeToOwnerOfPortfolio.handle(event());
     expect(r.status).toBe("ok");
     expect(createTaskInternal).toHaveBeenCalledTimes(1);
@@ -127,7 +127,7 @@ describe("#2591 — slice 2: notice to seller owner", () => {
 describe("#2591 — slice 2: owner who left the team does not receive notice (rule 5)", () => {
   it("with the owner revoked, the handler does not create a task", async () => {
     const createTaskInternal = vi.fn(async () => ({ ok: true as const, tarefa_id: "t", assigned_to: "u-a" }));
-    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna: createTaskInternal }));
+    vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ createInternalTask: createTaskInternal }));
     const rows: Record<string, Array<Record<string, unknown>>> = {
       contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
       conversations: [{ id: "conv-1", organization_id: "org-1", assigned_to_user_id: "u-b" }],
@@ -140,7 +140,7 @@ describe("#2591 — slice 2: owner who left the team does not receive notice (ru
       createAdminClient: () => ({ from: (table: string) => chain(table, rows[table] ?? []) }),
     }));
     vi.resetModules();
-    const { avisoAoDonoDaCarteira: noticeToOwnerOfPortfolio } = await import(  MODULE_NOTICE);
+    const { notifyPortfolioOwner: noticeToOwnerOfPortfolio } = await import(  MODULE_NOTICE);
     const r = await noticeToOwnerOfPortfolio.handle(event());
     expect(r.status).toBe("skipped");
     expect(createTaskInternal).not.toHaveBeenCalled();
@@ -170,7 +170,7 @@ describe("#2591 — slice 3: the new business is born with the owner", () => {
   });
 
   it("in 'Only yours' mode, creating a deal for another seller's customer is refused for a reason", async () => {
-    const { recusaNegocioNaCarteiraDeOutro: refusalDealInPortfolioOfOther } = await import(  MODULE_DEAL);
+    const { rejectDealInAnotherPortfolio: refusalDealInPortfolioOfOther } = await import(  MODULE_DEAL);
     expect(
       refusalDealInPortfolioOfOther({
         modo: "own",

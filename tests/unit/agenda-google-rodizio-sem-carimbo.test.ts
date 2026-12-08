@@ -9,15 +9,15 @@ vi.mock("@/lib/agenda/google/calendar-executor", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (db, rows) => rows),
+  onlyFromActiveMembers: vi.fn(async (db, rows) => rows),
 }));
 
 import { GET } from "@/app/api/v1/cron/agenda-google-sync/route";
 import { syncCalendar } from "@/lib/agenda/google/calendar-executor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  janelaDaRodada,
-  LOTE_DE_CONEXOES,
+  roundWindow,
+  CONNECTION_BATCH_SIZE,
 } from "@/lib/agenda/google/rodizio-de-conexoes";
 
 type Connection = { id: string; organization_id: string; user_id: string };
@@ -178,35 +178,35 @@ afterEach(() => {
 
 describe("round rotation: pure arithmetic", () => {
   it("fits on a single page when there are no more connections than the lot", () => {
-    expect(janelaDaRodada(LOTE_DE_CONEXOES, new Date(START))).toBeNull();
-    expect(janelaDaRodada(1, new Date(START))).toBeNull();
-    expect(janelaDaRodada(0, new Date(START))).toBeNull();
+    expect(roundWindow(CONNECTION_BATCH_SIZE, new Date(START))).toBeNull();
+    expect(roundWindow(1, new Date(START))).toBeNull();
+    expect(roundWindow(0, new Date(START))).toBeNull();
   });
 
   it("UNKNOWN count does not shift: without knowing the total, the shift could go past the end", () => {
-    expect(janelaDaRodada(null, new Date(START))).toBeNull();
-    expect(janelaDaRodada(undefined, new Date(START))).toBeNull();
-    expect(janelaDaRodada(Number.NaN, new Date(START))).toBeNull();
+    expect(roundWindow(null, new Date(START))).toBeNull();
+    expect(roundWindow(undefined, new Date(START))).toBeNull();
+    expect(roundWindow(Number.NaN, new Date(START))).toBeNull();
   });
 
   it("two rounds in a row (one minute) move the window", () => {
     const now = new Date(START);
     const after = new Date(START + 60_000);
-    const a = janelaDaRodada(60, now);
-    const b = janelaDaRodada(60, after);
+    const a = roundWindow(60, now);
+    const b = roundWindow(60, after);
     expect(a).not.toBeNull();
     expect(b).not.toBeNull();
     expect(b!.inicio).not.toBe(a!.inicio);
-    expect(a!.fim - a!.inicio).toBe(LOTE_DE_CONEXOES - 1);
+    expect(a!.fim - a!.inicio).toBe(CONNECTION_BATCH_SIZE - 1);
   });
 
   it.each([26, 37, 50, 60, 100, 101])(
     "with %i connections, `ceil(total/lote)` rounds cover ALL — no one is left out forever",
     (total) => {
       const seen = new Set<number>();
-      const rodadas = Math.ceil(total / LOTE_DE_CONEXOES);
+      const rodadas = Math.ceil(total / CONNECTION_BATCH_SIZE);
       for (let r = 0; r < rodadas; r += 1) {
-        const window = janelaDaRodada(total, new Date(START + r * 60_000));
+        const window = roundWindow(total, new Date(START + r * 60_000));
         expect(window).not.toBeNull();
         for (let i = window!.inicio; i <= window!.fim; i += 1) seen.add(i);
       }
@@ -226,8 +226,8 @@ describe("round rotation: the route, with the lying bench", () => {
     expect(await runLocal()).toBe(200);
 
     expect(database.paginas).toHaveLength(2);
-    expect(database.paginas[0]).toHaveLength(LOTE_DE_CONEXOES);
-    expect(database.paginas[1]).toHaveLength(LOTE_DE_CONEXOES);
+    expect(database.paginas[0]).toHaveLength(CONNECTION_BATCH_SIZE);
+    expect(database.paginas[1]).toHaveLength(CONNECTION_BATCH_SIZE);
     const first = new Set(database.paginas[0]);
     expect((database.paginas[1] ?? []).filter((id) => first.has(id))).toEqual([]);
 
@@ -274,7 +274,7 @@ describe("round rotation: the route, with the lying bench", () => {
       (c) => c.tabela === "calendar_connections" && c.tipo === "select" && !c.opcoes?.head,
     );
     expect(page?.range).toBeUndefined();
-    expect(page?.limite).toBe(LOTE_DE_CONEXOES);
+    expect(page?.limite).toBe(CONNECTION_BATCH_SIZE);
   });
 
   it("count that fails cannot reset the round: reads the beginning of the queue", async () => {
@@ -282,7 +282,7 @@ describe("round rotation: the route, with the lying bench", () => {
     vi.mocked(createAdminClient).mockReturnValue(database as never);
 
     expect(await runLocal()).toBe(200);
-    expect(database.paginas[0]).toHaveLength(LOTE_DE_CONEXOES);
+    expect(database.paginas[0]).toHaveLength(CONNECTION_BATCH_SIZE);
     expect(database.paginas[0]?.[0]).toBe("conn-000");
   });
 

@@ -65,7 +65,7 @@ function escapeHtml(value: string): string {
   });
 }
 
-export function gerarHtmlDoFormulario(
+export function generateFormHtml(
   endpoint: string,
   fields: readonly WebhookFormField[],
   texts: { nome: string; telefone: string; email: string; enviar: string; selecione: string },
@@ -113,9 +113,9 @@ export function gerarHtmlDoFormulario(
 </form>${currencyScript}`;
 }
 
-export type ValorNumericoWebhook = { ok: true; value: number | null } | { ok: false };
+export type WebhookNumericValue = { ok: true; value: number | null } | { ok: false };
 
-export function normalizarNumeroDeFormulario(value: unknown): ValorNumericoWebhook {
+export function normalizeFormNumber(value: unknown): WebhookNumericValue {
   if (value === undefined || value === null || value === "") return { ok: true, value: null };
   if (typeof value === "number") {
     return Number.isFinite(value) ? { ok: true, value } : { ok: false };
@@ -127,7 +127,7 @@ export function normalizarNumeroDeFormulario(value: unknown): ValorNumericoWebho
   return Number.isFinite(parsed) ? { ok: true, value: parsed } : { ok: false };
 }
 
-export function normalizarMoedaBRLDeFormulario(value: unknown): ValorNumericoWebhook {
+export function normalizeFormBRLCurrency(value: unknown): WebhookNumericValue {
   if (value === undefined || value === null || value === "") return { ok: true, value: null };
   if (typeof value === "number") {
     return Number.isFinite(value) ? { ok: true, value } : { ok: false };
@@ -140,13 +140,13 @@ export function normalizarMoedaBRLDeFormulario(value: unknown): ValorNumericoWeb
   return Number.isFinite(parsed) && parsed >= 0 ? { ok: true, value: parsed } : { ok: false };
 }
 
-export function valorDoPayload(payload: Record<string, unknown>, key: string): unknown {
+export function payloadValue(payload: Record<string, unknown>, key: string): unknown {
   if (Object.prototype.hasOwnProperty.call(payload, key)) return payload[key];
   const actualKey = Object.keys(payload).find((candidate) => candidate.toLowerCase() === key.toLowerCase());
   return actualKey === undefined ? undefined : payload[actualKey];
 }
 
-export function normalizarCamposNumericos(
+export function normalizeNumericFields(
   payload: Record<string, unknown>,
   fields: readonly WebhookFormField[],
 ): { values: Record<string, number | null>; invalidKeys: string[] } {
@@ -154,11 +154,11 @@ export function normalizarCamposNumericos(
   const invalidKeys: string[] = [];
   for (const field of fields) {
     if (field.type !== "number" && field.type !== "currency") continue;
-    const raw = valorDoPayload(payload, field.key);
+    const raw = payloadValue(payload, field.key);
     if (raw === undefined) continue;
     const result = field.type === "currency"
-      ? normalizarMoedaBRLDeFormulario(raw)
-      : normalizarNumeroDeFormulario(raw);
+      ? normalizeFormBRLCurrency(raw)
+      : normalizeFormNumber(raw);
     if (result.ok) values[field.key] = result.value;
     else invalidKeys.push(field.key);
   }

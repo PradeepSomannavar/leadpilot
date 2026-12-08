@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { armarProximaRevisao, mexeuNaQuilometragem } from "@/lib/revisao-por-km/decisao";
-import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
-import { configuracaoDeRevisaoPorKm, somarDias } from "@/lib/revisao-por-km/conta";
+import { scheduleNextReview, mileageChanged } from "@/lib/revisao-por-km/decisao";
+import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
+import { mileageReviewConfiguration, addDays } from "@/lib/revisao-por-km/conta";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
@@ -32,7 +32,7 @@ describe("Schedule next review", () => {
   it("Saves projected date in the output field reached by the 30-day trigger", async () => {
     const save = vi.fn(async () => true);
 
-    const result = await armarProximaRevisao(
+    const result = await scheduleNextReview(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "3000" },
@@ -51,14 +51,14 @@ describe("Schedule next review", () => {
     const [fieldsStoredItems] = save.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(fieldsStoredItems).toEqual({ proxima_revisao: PROJECTED_DATE });
 
-    expect(casaNaData(PROJECTED_DATE, "2026-09-28", 30)).toBe(true);
-    expect(casaNaData(PROJECTED_DATE, "2026-09-27", 30)).toBe(false);
+    expect(matchesDate(PROJECTED_DATE, "2026-09-28", 30)).toBe(true);
+    expect(matchesDate(PROJECTED_DATE, "2026-09-27", 30)).toBe(false);
   });
 
   it("BOUNDARY decreasing mileage writes nothing and preserves the scheduled date", async () => {
     const saveLocal = vi.fn(async () => true);
 
-    const resultLocal = await armarProximaRevisao(
+    const resultLocal = await scheduleNextReview(
       {
         settings: SETTINGS,
         campos: {
@@ -80,7 +80,7 @@ describe("Schedule next review", () => {
   it("BOUNDARY missing pickup date writes nothing with an explicit reason", async () => {
     const saveLocal2 = vi.fn(async () => true);
 
-    const resultLocal2 = await armarProximaRevisao(
+    const resultLocal2 = await scheduleNextReview(
       { settings: SETTINGS, campos: { km_atual: 8_000 }, hoje: "2026-05-01" },
       saveLocal2,
     );
@@ -92,7 +92,7 @@ describe("Schedule next review", () => {
   it("BOUNDARY high-mileage customer saves today + 30 so the warning sends today", async () => {
     const saveLocal3 = vi.fn(async () => true);
 
-    const resultLocal3 = await armarProximaRevisao(
+    const resultLocal3 = await scheduleNextReview(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "38000" },
@@ -103,13 +103,13 @@ describe("Schedule next review", () => {
 
     expect(resultLocal3).toMatchObject({ status: "armada", data: "2026-12-12" });
     const [fieldsStoredItemsLocal] = saveLocal3.mock.calls[0] as unknown as [Record<string, unknown>];
-    expect(casaNaData(fieldsStoredItemsLocal.proxima_revisao, "2026-11-12", 30)).toBe(true);
+    expect(matchesDate(fieldsStoredItemsLocal.proxima_revisao, "2026-11-12", 30)).toBe(true);
   });
 
   it("An unchanged card date does not write or rearm reminders after a title PATCH", async () => {
     const saveLocal4 = vi.fn(async () => true);
 
-    const resultLocal4 = await armarProximaRevisao(
+    const resultLocal4 = await scheduleNextReview(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: PROJECTED_DATE },
@@ -125,7 +125,7 @@ describe("Schedule next review", () => {
   it("An unconfigured pipeline writes nothing because rules were not requested", async () => {
     const saveLocal5 = vi.fn(async () => true);
 
-    const resultLocal5 = await armarProximaRevisao(
+    const resultLocal5 = await scheduleNextReview(
       { settings: { fields: FIELDS_OF_PIPELINE }, campos: { km_atual: 1 }, hoje: "2026-04-01" },
       saveLocal5,
     );
@@ -135,7 +135,7 @@ describe("Schedule next review", () => {
   });
 
   it("A rejected write for a closed/missing card is not success", async () => {
-    const resultLocal6 = await armarProximaRevisao(
+    const resultLocal6 = await scheduleNextReview(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "3000" },
@@ -149,27 +149,27 @@ describe("Schedule next review", () => {
 });
 
 describe("Mileage changed", () => {
-  const read = configuracaoDeRevisaoPorKm(SETTINGS);
+  const read = mileageReviewConfiguration(SETTINGS);
   if (!read.ok) throw new Error("configuração de teste inválida");
   const config = read.config;
 
   it("New mileage recalculates", () => {
-    expect(mexeuNaQuilometragem(config, { km_atual: "3000" }, { km_atual: "6000" })).toBe(true);
+    expect(mileageChanged(config, { km_atual: "3000" }, { km_atual: "6000" })).toBe(true);
   });
 
   it("Nonmileage fields do not recalculate", () => {
-    expect(mexeuNaQuilometragem(config, { km_atual: "3000" }, { km_atual: "3000" })).toBe(false);
+    expect(mileageChanged(config, { km_atual: "3000" }, { km_atual: "3000" })).toBe(false);
   });
 
   it("Without a previous reading, calculates", () => {
-    expect(mexeuNaQuilometragem(config, undefined, { km_atual: "3000" })).toBe(true);
+    expect(mileageChanged(config, undefined, { km_atual: "3000" })).toBe(true);
   });
 });
 
 describe("Projected date is a valid calendar day", () => {
   it("Warning day is always 30 days before the date, including year rollover", async () => {
     const saveLocal6 = vi.fn(async () => true);
-    const resultLocal7 = await armarProximaRevisao(
+    const resultLocal7 = await scheduleNextReview(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-15", km_atual: "2900" },
@@ -179,6 +179,6 @@ describe("Projected date is a valid calendar day", () => {
     );
     expect(resultLocal7.status).toBe("armada");
     if (resultLocal7.status !== "armada") return;
-    expect(resultLocal7.dia_do_aviso).toBe(somarDias(resultLocal7.data, -30));
+    expect(resultLocal7.dia_do_aviso).toBe(addDays(resultLocal7.data, -30));
   });
 });

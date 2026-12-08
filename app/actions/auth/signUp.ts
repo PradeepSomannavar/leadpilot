@@ -2,33 +2,33 @@
 
 import { headers } from "next/headers";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { cadastroExigeEscolhaDePlano, lerPlanosDoCadastro } from "@/lib/cobranca/cadastro";
-import { criarIntencaoDeContratacao } from "@/lib/cobranca/intencao-assinada";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { signupRequiresPlanSelection, readSignupPlans } from "@/lib/cobranca/cadastro";
+import { createSubscriptionSignupIntent } from "@/lib/cobranca/intencao-assinada";
 import {
   signupSchema,
-  signupComConviteSchema,
+  signupWithInvitationSchema,
   type SignupInput,
-  type SignupComConviteInput,
+  type SignupWithInvitationInput,
 } from "@/lib/auth/schemas";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { criarContaDeConvite, lerConfigPublicaDoGoTrue } from "@/lib/auth/convite-no-gotrue";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { createInvitationAccount, readGoTruePublicConfig } from "@/lib/auth/convite-no-gotrue";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { audit, hashEmail } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { env } from "@/lib/env";
 import {
   CHAVE_FUSO_DO_CADASTRO,
   CHAVE_IDIOMA_DO_CADASTRO,
-  pistasParaGuardar,
+  signupHintsToStore,
 } from "@/lib/auth/perfil-da-empresa-nova";
 
 /** Sanitized hints under the keys provisioning reads. */
 function hintMetadata(pistas: { idioma?: string; fuso?: string } | undefined): Record<string, string> {
-  const limpas = pistasParaGuardar(pistas ?? {});
+  const limpas = signupHintsToStore(pistas ?? {});
   return {
     ...(limpas.idioma ? { [CHAVE_IDIOMA_DO_CADASTRO]: limpas.idioma } : {}),
     ...(limpas.fuso ? { [CHAVE_FUSO_DO_CADASTRO]: limpas.fuso } : {}),
@@ -65,7 +65,7 @@ export type SignUpResult =
  * email.
  */
 export async function signUp(
-  input: SignupInput | SignupComConviteInput,
+  input: SignupInput | SignupWithInvitationInput,
   /** Invitation token when creating an account to ACCEPT an invitation. */
   inviteToken?: string,
   /** The sign-up screen's language and the browser's time zone. */
@@ -73,7 +73,7 @@ export async function signUp(
 ): Promise<SignUpResult> {
   const hasInvitation = typeof inviteToken === "string" && inviteToken.trim() !== "";
   const parsed = hasInvitation
-    ? signupComConviteSchema.safeParse(input)
+    ? signupWithInvitationSchema.safeParse(input)
     : signupSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -86,7 +86,7 @@ export async function signUp(
   const hdrs = await headers();
   const origin = hdrs.get("origin") ?? env.NEXT_PUBLIC_APP_URL;
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Account creation is rare per person: a low per-IP limit discourages mass
@@ -110,7 +110,7 @@ export async function signUp(
 
   // The screen rejects this too, but clients can alter it: the action can be
   // called directly, so this guard is what enforces `so_convite` mode.
-  if (invitation === null && (await modoDeCadastro()) === "so_convite") {
+  if (invitation === null && (await signupMode()) === "so_convite") {
     await audit({
       action: "auth.signup_failed",
       metadata: { email_hash: hashEmail(parsed.data.email), reason: "somente_convite" },
@@ -125,15 +125,15 @@ export async function signUp(
   let planoDaContratacao: string | null = null;
   if (!invitation) {
     const admin = createAdminClient();
-    if (await moduloLigado(admin, "cobranca")) {
+    if (await isModuleEnabled(admin, "cobranca")) {
       // Reject BEFORE creating the GoTrue account what the trigger from 0679 would
       // reject later — otherwise the user would be left without an organization.
-      const plans = await lerPlanosDoCadastro(admin);
+      const plans = await readSignupPlans(admin);
       if (selectedPlan) {
         if (!plans?.oferecidos.some((p) => p.id === selectedPlan)) {
           return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_indisponivel"] } };
         }
-      } else if (!plans || cadastroExigeEscolhaDePlano(plans)) {
+      } else if (!plans || signupRequiresPlanSelection(plans)) {
         return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_obrigatorio"] } };
       }
       if ("continuar_pagamento" in parsed.data && parsed.data.continuar_pagamento === true && selectedPlan) {
@@ -145,12 +145,12 @@ export async function signUp(
 
   // With `disable_signup` enabled in GoTrue, `POST /auth/v1/signup` is closed
   // to holders of the browser anon key, addressing the gap raised in this issue — the …
-  if (invitation !== null && (await lerConfigPublicaDoGoTrue())?.disable_signup === true) {
-    const created = await criarContaDeConvite({
+  if (invitation !== null && (await readGoTruePublicConfig())?.disable_signup === true) {
+    const created = await createInvitationAccount({
       email: parsed.data.email,
       password: parsed.data.password,
       inviteToken: invitation,
-      fullName: (parsed.data as SignupComConviteInput).full_name,
+      fullName: (parsed.data as SignupWithInvitationInput).full_name,
       emailRedirectTo: `${origin}/auth/confirm?type=signup`,
     });
 
@@ -198,7 +198,7 @@ export async function signUp(
       data: invitation
         ? {
             invite_token: invitation,
-            full_name: (parsed.data as SignupComConviteInput).full_name,
+            full_name: (parsed.data as SignupWithInvitationInput).full_name,
           }
         : {
             org_name: (parsed.data as SignupInput).org_name,
@@ -252,7 +252,7 @@ export async function signUp(
       // identities=[] is the obfuscated response for an existing account; it does
       // not authorize recording intent on that person's behalf.
       ...(planoDaContratacao && (data.user?.identities?.length ?? 0) > 0
-        ? { contratacao: criarIntencaoDeContratacao(data.user!.id, planoDaContratacao) }
+        ? { contratacao: createSubscriptionSignupIntent(data.user!.id, planoDaContratacao) }
         : {}),
     },
     requestId,

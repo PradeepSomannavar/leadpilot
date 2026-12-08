@@ -9,19 +9,19 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit, hashEmail } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { invalidateUser } from "@/lib/auth/cache-curto";
+import { outputBranding } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
-import { buildAvisoDeTrocaDeEmail } from "@/lib/email/templates/aviso-de-troca-de-email";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { buildEmailChangeNotice } from "@/lib/email/templates/aviso-de-troca-de-email";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/tempo/fusos";
 
 const bodySchema = z.object({
   email: z.string().trim().toLowerCase().email("Invalid email").max(254),
@@ -36,7 +36,7 @@ function noticeDisplayName(metadata: Record<string, unknown> | undefined): strin
 }
 
 function dateInTimezone(idioma: string, localeTimezone: string | null | undefined): string {
-  const timeZone = localeTimezone && fusoValido(localeTimezone) ? localeTimezone : FUSO_PADRAO;
+  const timeZone = localeTimezone && validTimeZone(localeTimezone) ? localeTimezone : DEFAULT_TIME_ZONE;
   return new Intl.DateTimeFormat(idioma, { dateStyle: "short", timeZone }).format(new Date());
 }
 
@@ -55,9 +55,9 @@ export async function PATCH(
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let email: string;
@@ -166,7 +166,7 @@ export async function PATCH(
     email_confirm: true,
   });
   // #3696: the user's `getUser` result is cached briefly; otherwise the old email persists for up to 30 seconds.
-  invalidarUsuario(userId);
+  invalidateUser(userId);
   if (error) {
     // Rollback: the alerts said the change happened, but it did not.
     const { error: rollbackError } = await admin
@@ -208,11 +208,11 @@ export async function PATCH(
   let oldAddressNotice: OldAddressNotice = "sem_endereco_anterior";
   if (previous) {
     try {
-      const idioma = normalizarIdioma(
+      const idioma = normalizeLanguage(
         typeof current.user.user_metadata?.locale === "string" ? current.user.user_metadata.locale : null,
       );
-      const branding = await marcaDaSaida(id, { semMemo: true });
-      const requestBody = buildAvisoDeTrocaDeEmail({ marca: branding, idioma, data: dateInTimezone(idioma, orgTimezone) });
+      const branding = await outputBranding(id, { semMemo: true });
+      const requestBody = buildEmailChangeNotice({ marca: branding, idioma, data: dateInTimezone(idioma, orgTimezone) });
       const delivery = await sendEmail({ to: previous, fromName: branding.nome, ...requestBody });
       oldAddressNotice = delivery.ok ? "enviado" : delivery.error === "not_configured" ? "sem_envio_configurado" : "falhou";
       if (!delivery.ok) {

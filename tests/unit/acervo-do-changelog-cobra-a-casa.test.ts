@@ -4,14 +4,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  candidataDoAcervo,
-  candidatasDoPr,
-  medir,
-  tetoDoAgente,
-  vereditoDoAcervo,
-  type Medida,
+  archiveCandidate,
+  prCandidates,
+  measure,
+  agentCap,
+  archiveVerdict,
+  type Measurement,
 } from "@/lib/release/cabe-na-tela";
-import type { Fragmento } from "@/lib/release/fragmento";
+import type { Fragment } from "@/lib/release/fragmento";
 
 const ROOT = process.cwd();
 const RAW = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
@@ -20,10 +20,10 @@ const CI = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as {
   scripts: Record<string, string>;
 };
-const CEILING = tetoDoAgente(AGENT_SH);
+const CEILING = agentCap(AGENT_SH);
 
 
-function sintetico(bytesOfBody: number, attention: string | null = null): Fragmento {
+function sintetico(bytesOfBody: number, attention: string | null = null): Fragment {
   return {
     arquivo: "sintetico.md",
     impacto: attention === null ? "nada_mudou" : "exige_acao",
@@ -34,10 +34,10 @@ function sintetico(bytesOfBody: number, attention: string | null = null): Fragme
   };
 }
 
-function measureAcervo(bytesOfBody: number, attention: string | null = null): Medida {
-  const candidate = candidataDoAcervo(RAW, [sintetico(bytesOfBody, attention)]);
+function measureAcervo(bytesOfBody: number, attention: string | null = null): Measurement {
+  const candidate = archiveCandidate(RAW, [sintetico(bytesOfBody, attention)]);
   expect(candidate, "candidataDoAcervo devolveu null com fragmento na mão").not.toBeNull();
-  return medir(candidate!, AGENT_SH);
+  return measure(candidate!, AGENT_SH);
 }
 
 function bodyToFinishIn(target: number): number {
@@ -52,7 +52,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
       const m = measureAcervo(bodyToFinishIn(CEILING - 20_000));
       expect(m.cabe).toBe(true);
       expect(m.completa, "sem `completa` a segunda régua não está sendo exercida").toBe(true);
-      const v = vereditoDoAcervo(m);
+      const v = archiveVerdict(m);
       expect(v.reprova).toBe(false);
       expect(v.avisa, `folga ${m.folga} B contra seção de ${m.tamanhoDaSecao} B`).toBe(false);
     });
@@ -60,14 +60,14 @@ describe("the measurement of the .changes/ collection left PR and is still alive
     it("collection that goes beyond the ceiling REPROVA — it's the defect of 20/09 with the right actor", () => {
       const m = measureAcervo(bodyToFinishIn(CEILING + 2_686));
       expect(m.cabe, `fim ${m.fim} contra teto ${m.teto}`).toBe(false);
-      expect(vereditoDoAcervo(m).reprova).toBe(true);
+      expect(archiveVerdict(m).reprova).toBe(true);
     });
 
     it("the blind strip also fails: it fits in bytes and the history DOES NOT reach the installed", () => {
       const m = measureAcervo(bodyToFinishIn(CEILING));
       expect(m.cabe, "controle: este caso só vale se a conta de bytes PASSAR").toBe(true);
       expect(m.completa, "a segunda régua morreu: só a conta de bytes sobrou").toBe(false);
-      expect(vereditoDoAcervo(m).reprova).toBe(true);
+      expect(archiveVerdict(m).reprova).toBe(true);
     });
 
     it("the third ruler is on: the manual action warning is measured, and survives the cut", () => {
@@ -82,11 +82,11 @@ describe("the measurement of the .changes/ collection left PR and is still alive
       const m = measureAcervo(bodyToFinishIn(CEILING - 5_000));
       expect(m.cabe).toBe(true);
       expect(m.tamanhoDaSecao).toBeGreaterThan(m.folga);
-      expect(vereditoDoAcervo(m).avisa).toBe(true);
+      expect(archiveVerdict(m).avisa).toBe(true);
     });
 
     it("the ruler is the collection, and only it: no constant number decides the warning", () => {
-      const base: Medida = {
+      const base: Measurement = {
         nome: "sintética",
         conserto: "",
         teto: 1_000,
@@ -97,16 +97,16 @@ describe("the measurement of the .changes/ collection left PR and is still alive
         completa: true,
         avisoSobrevive: null,
       };
-      expect(vereditoDoAcervo(base).avisa, "folga 100 < seção 101: dobrar estoura").toBe(true);
+      expect(archiveVerdict(base).avisa, "folga 100 < seção 101: dobrar estoura").toBe(true);
       expect(
-        vereditoDoAcervo({ ...base, tamanhoDaSecao: 99 }).avisa,
+        archiveVerdict({ ...base, tamanhoDaSecao: 99 }).avisa,
         "folga 100 > seção 99: dobrar ainda cabe",
       ).toBe(false);
     });
 
     it("Those who have already failed do not receive a warning — red does not turn into yellow", () => {
       const m = measureAcervo(bodyToFinishIn(CEILING + 1_000));
-      const v = vereditoDoAcervo(m);
+      const v = archiveVerdict(m);
       expect(v.reprova).toBe(true);
       expect(v.avisa).toBe(false);
     });
@@ -158,7 +158,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
 
   describe("4. the ruler remains OUT of the PR path", () => {
     it("no candidate from PR is the one from the archive", () => {
-      const names = candidatasDoPr(RAW).map((c) => c.nome);
+      const names = prCandidates(RAW).map((c) => c.nome);
       expect(names.length, "controle: o caminho do PR ficou sem candidata nenhuma").toBeGreaterThan(0);
       for (const name of names) {
         expect(name, `a candidata do acervo voltou ao caminho do PR: ${name}`).not.toMatch(/\.changes/);
@@ -172,7 +172,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
       expect(
         ofPr,
         "o teste do PR voltou a medir o acervo — é o vermelho que o autor não pode consertar",
-      ).not.toMatch(/candidataDoAcervo/);
+    ).not.toMatch(/archiveCandidate/);
     });
   });
 
@@ -182,7 +182,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
     const ACUSACAO = /enxug(?:ue|ar) o corpo d[oa]s fragmentos/i;
 
     it("the repair of the collection names the owner of the debt — the house, never the PR", () => {
-      const c = candidataDoAcervo(RAW, [sintetico(1500)]);
+      const c = archiveCandidate(RAW, [sintetico(1500)]);
       expect(c, "candidataDoAcervo devolveu null com fragmento na mão").not.toBeNull();
       expect(
         c!.conserto,
@@ -192,7 +192,7 @@ describe("the measurement of the .changes/ collection left PR and is still alive
     });
 
     it("no message the PR AUTHOR sees points to .changes/", () => {
-      const candidatas = candidatasDoPr(RAW);
+      const candidatas = prCandidates(RAW);
       expect(candidatas.length, "controle: o caminho do PR ficou sem candidata").toBeGreaterThan(0);
       for (const c of candidatas) {
         expect(

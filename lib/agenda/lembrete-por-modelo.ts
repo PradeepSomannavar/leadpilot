@@ -4,11 +4,11 @@ import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
-import { valorParaParametro } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { valueForParameter } from "@/lib/channels/meta/variaveis-do-fluxo";
 
-export const ORDEM_DAS_VARIAVEIS_DO_LEMBRETE = ["primeiro_nome", "quando", "titulo", "endereco"] as const;
+export const REMINDER_VARIABLE_ORDER = ["primeiro_nome", "quando", "titulo", "endereco"] as const;
 
-export interface ModeloDoLembrete {
+export interface ReminderTemplate {
   id: string;
   name: string;
   language: string;
@@ -32,8 +32,8 @@ function hasBody(components: unknown): boolean {
   );
 }
 
-export function variaveisQueOLembretePreenche(
-  template: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
+export function reminderFilledVariables(
+  template: Pick<ReminderTemplate, "name" | "language" | "parameter_format" | "components">,
 ): number | null {
   if (!hasBody(template.components)) return null;
   const contract = deriveTemplateContract({
@@ -52,24 +52,24 @@ export function variaveisQueOLembretePreenche(
     numbers.add(n);
   }
   const sorted = [...numbers].sort((a, b) => a - b);
-  if (sorted.length > ORDEM_DAS_VARIAVEIS_DO_LEMBRETE.length) return null;
+  if (sorted.length > REMINDER_VARIABLE_ORDER.length) return null;
   if (sorted.some((n, i) => n !== i + 1)) return null;
   return sorted.length;
 }
 
-export function modeloServeAoLembrete(template: ModeloDoLembrete): boolean {
-  return isStatusSendable(template.status) && variaveisQueOLembretePreenche(template) !== null;
+export function isTemplateSuitableForReminder(template: ReminderTemplate): boolean {
+  return isStatusSendable(template.status) && reminderFilledVariables(template) !== null;
 }
 
-export function valoresDoModeloDoLembrete(
-  template: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
+export function reminderTemplateValues(
+  template: Pick<ReminderTemplate, "name" | "language" | "parameter_format" | "components">,
   pieces: Record<string, string>,
 ): { valores: Record<string, string>; texto: string } | null {
-  const howMany = variaveisQueOLembretePreenche(template);
+  const howMany = reminderFilledVariables(template);
   if (howMany === null) return null;
   const values: Record<string, string> = {};
   for (let n = 1; n <= howMany; n += 1) {
-    const value = valorParaParametro(pieces[ORDEM_DAS_VARIAVEIS_DO_LEMBRETE[n - 1]!] ?? "");
+    const value = valueForParameter(pieces[REMINDER_VARIABLE_ORDER[n - 1]!] ?? "");
     if (!value) return null;
     values[slotKey({ kind: "body" }, String(n))] = value;
   }
@@ -83,12 +83,12 @@ export function valoresDoModeloDoLembrete(
 
 const COLUMNS = "id, name, language, status, channel_session_id, parameter_format, components";
 
-export async function lerModeloDoLembrete(
+export async function readReminderTemplate(
   admin: SupabaseClient,
   org: string,
   templateId: string,
   channelId: string,
-): Promise<ModeloDoLembrete | null> {
+): Promise<ReminderTemplate | null> {
   const { data, error } = await admin
     .from("meta_templates")
     .select(COLUMNS)
@@ -96,22 +96,22 @@ export async function lerModeloDoLembrete(
     .eq("id", templateId)
     .maybeSingle();
   if (error || !data) return null;
-  const template = data as ModeloDoLembrete;
+  const template = data as ReminderTemplate;
   if (template.channel_session_id !== channelId) return null;
-  return modeloServeAoLembrete(template) ? template : null;
+  return isTemplateSuitableForReminder(template) ? template : null;
 }
 
-export async function modelosQueOLembreteEnvia(
+export async function reminderSendTemplates(
   db: SupabaseClient,
   org: string,
-): Promise<ModeloDoLembrete[]> {
+): Promise<ReminderTemplate[]> {
   const { data, error } = await db
     .from("meta_templates")
     .select(COLUMNS)
     .eq("organization_id", org)
     .order("name");
   if (error) throw new Error(error.message);
-  return ((data ?? []) as ModeloDoLembrete[]).filter(
-    (m) => m.channel_session_id !== null && modeloServeAoLembrete(m),
+  return ((data ?? []) as ReminderTemplate[]).filter(
+    (m) => m.channel_session_id !== null && isTemplateSuitableForReminder(m),
   );
 }

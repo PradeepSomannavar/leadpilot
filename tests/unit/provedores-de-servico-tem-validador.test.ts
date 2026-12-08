@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { IDS_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
+import { SERVICE_IDS } from "@/lib/ai/pontos/provedores-de-servico";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 
 afterEach(() => {
@@ -14,9 +14,9 @@ describe("every service provider offered on the screen has a validator", () => {
       vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response),
     );
 
-    expect(IDS_DE_SERVICO.length).toBeGreaterThan(0);
+    expect(SERVICE_IDS.length).toBeGreaterThan(0);
 
-    for (const id of IDS_DE_SERVICO) {
+    for (const id of SERVICE_IDS) {
       const r = await validateProviderKey(id, "chave-de-teste-qualquer");
       expect(
         r.ok === false ? r.error : "ok_inesperado",

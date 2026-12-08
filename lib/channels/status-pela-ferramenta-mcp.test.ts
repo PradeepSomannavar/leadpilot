@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
-import { deModuloDesligado } from "@/lib/mcp/tools/catalog";
+import { fromDisabledModule } from "@/lib/mcp/tools/catalog";
 import { crmPublishWhatsappStatus as tool } from "@/lib/mcp/tools/status";
 import type { McpContext } from "@/lib/mcp/types";
 import type * as Ritmo from "@/lib/messaging/ritmo-do-envio-por-token";
-import { bancoFalso, type Linha } from "@/tests/helpers/banco-falso-do-status";
+import { fakeDb, type Row } from "@/tests/helpers/banco-falso-do-status";
 
 const h = vi.hoisted(() => ({
   sendStatusImage: vi.fn(),
@@ -19,20 +19,20 @@ vi.mock("@/lib/waha/client", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/messaging/ritmo-do-envio-por-token", async (original) => {
   const real = await original<typeof Ritmo>();
-  const deps: Ritmo.DepsDoRitmo = {
+  const deps: Ritmo.PaceDeps = {
     lerCanalDaConversa: async () => null,
     lerCanalDaSessao: async (_org, id) => ({ channelSessionId: id, provider: "waha" }),
     pacing: { decide: h.decide, registraEnvio: h.registraEnvio },
     sleep: async () => {},
     agora: () => new Date("2026-11-06T12:00:00Z"),
   };
-  return { ...real, depsDoRitmo: async () => deps };
+  return { ...real, paceDeps: async () => deps };
 });
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-const SESSION: Linha = {
+const SESSION: Row = {
   id: CHANNEL,
   provider: "waha",
   status: "WORKING",
@@ -71,7 +71,7 @@ beforeEach(() => {
 
 describe("crm_publish_whatsapp_status: number throttling lives inside the effect", () => {
   it("Publication counts one ledger send", async () => {
-    const { db } = bancoFalso({ sessao: SESSION });
+    const { db } = fakeDb({ sessao: SESSION });
 
     const r = await tool.handler(entry(), context(db));
 
@@ -80,7 +80,7 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
   });
 
   it("Replay returns the receipt without throttling or counting another send", async () => {
-    const { db } = bancoFalso({ sessao: SESSION });
+    const { db } = fakeDb({ sessao: SESSION });
 
     await tool.handler(entry(), context(db));
     const r = await tool.handler(entry(), context(db));
@@ -92,7 +92,7 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
   });
 
   it("Retrying a completed publication at the number limit receives its receipt, not 429", async () => {
-    const { db } = bancoFalso({ sessao: SESSION });
+    const { db } = fakeDb({ sessao: SESSION });
 
     await tool.handler(entry(), context(db));
     h.decide.mockResolvedValue(IN_LIMIT);
@@ -101,7 +101,7 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
   });
 
   it("429 on the first attempt releases the key: nothing sent, so retry publishes", async () => {
-    const { db } = bancoFalso({ sessao: SESSION });
+    const { db } = fakeDb({ sessao: SESSION });
     h.decide.mockResolvedValueOnce(IN_LIMIT);
 
     const error = await tool.handler(entry(), context(db)).catch((e: unknown) => e);
@@ -115,7 +115,7 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
   });
 
   it("Validation rejection does not consume throttling", async () => {
-    const { db } = bancoFalso({ sessao: { ...SESSION, status: "SCAN_QR_CODE" } });
+    const { db } = fakeDb({ sessao: { ...SESSION, status: "SCAN_QR_CODE" } });
 
     await expect(tool.handler(entry(), context(db))).rejects.toThrow(/canal_desconectado/);
 
@@ -125,7 +125,7 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
 
   it("Channel rejection does not count a send", async () => {
     h.sendStatusImage.mockRejectedValue(new Error("waha_status_400"));
-    const { db } = bancoFalso({ sessao: SESSION });
+    const { db } = fakeDb({ sessao: SESSION });
 
     await expect(tool.handler(entry(), context(db))).rejects.toThrow(/publicacao_recusada/);
 
@@ -134,7 +134,7 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
 
   it("No channel response counts the send because it may have succeeded; retry does not republish", async () => {
     h.sendStatusImage.mockRejectedValue(new Error("waha_timeout: sem resposta em 30000ms"));
-    const { db } = bancoFalso({ sessao: SESSION });
+    const { db } = fakeDb({ sessao: SESSION });
 
     await expect(tool.handler(entry(), context(db))).rejects.toThrow(/publicacao_incerta/);
     await expect(tool.handler(entry(), context(db))).rejects.toThrow(/publicacao_incerta/);
@@ -146,11 +146,11 @@ describe("crm_publish_whatsapp_status: number throttling lives inside the effect
 
 describe("crm_publish_whatsapp_status: optional installation module", () => {
   it("Disabled by default: no enabled module, no tool", () => {
-    expect(deModuloDesligado("crm_publish_whatsapp_status", [])).toBe(true);
+    expect(fromDisabledModule("crm_publish_whatsapp_status", [])).toBe(true);
   });
 
   it("Enabling the module offers the tool", () => {
-    expect(deModuloDesligado("crm_publish_whatsapp_status", ["status_whatsapp"])).toBe(false);
+    expect(fromDisabledModule("crm_publish_whatsapp_status", ["status_whatsapp"])).toBe(false);
   });
 });
 

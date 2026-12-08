@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -10,14 +10,14 @@ import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { claimJobs, completeJob, failJob } from "@/lib/agent-engine/queue/queue";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { runFollowupTick, type FollowupJobRequest, type TickDeps } from "@/lib/followup/engine";
-import { descreveEvento } from "@/lib/followup/eventos-legiveis";
+import { describeEvent } from "@/lib/followup/eventos-legiveis";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { applyReactivityEvent, LIVE_STATUSES, type ReactivityAdminClient } from "@/lib/followup/reactivity";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -156,7 +156,7 @@ async function enfileirarProduction(job: FollowupJobRequest): Promise<void> {
 
 const tickDeps: TickDeps = {
   db: createPgAdminClient(pool),
-  clock: relogioAncoradoNoBanco(),
+  clock: dbAnchoredClock(),
   enqueueJob: enfileirarProduction,
 };
 
@@ -412,7 +412,7 @@ async function walkUntilEnd(enrollmentId: string): Promise<string> {
 }
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
   await pool.query(`delete from job_queue where kind = 'followup_turn'`);
   promptsToTemplate = [];
   classOfDouble = "quer";
@@ -448,7 +448,7 @@ describe("sort the answer: the entire cycle", () => {
     expect(wait[0]!.node_id).toBe("c1");
     expect(new Date(String(wait[0]!.payload.until)).getTime()).toBe(new Date(after.next_eval_at!).getTime());
 
-    const read = descreveEvento(wait[0]!, {}, "pt-BR");
+    const read = describeEvent(wait[0]!, {}, "pt-BR");
     expect(read.titulo).toBe("Waiting for the client's reply");
     expect(read.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
     expect(promptsToTemplate).toHaveLength(0);
@@ -510,7 +510,7 @@ describe("sort the answer: the entire cycle", () => {
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_sem");
     const output = (await events(c.enrollmentId)).filter((e) => e.node_id === "c1" && e.event_type === "node_advanced");
     expect(output.map((e) => e.payload)).toEqual([{ next_node_id: "e_sem", class: "no_reply" }]);
-    expect(descreveEvento(output[0]!, {}, "pt-BR").titulo).toBe("The client didn't reply within the time limit");
+    expect(describeEvent(output[0]!, {}, "pt-BR").titulo).toBe("The client didn't reply within the time limit");
     expect(await jobsPending(c.enrollmentId)).toHaveLength(0);
     expect(promptsToTemplate).toHaveLength(0);
   });

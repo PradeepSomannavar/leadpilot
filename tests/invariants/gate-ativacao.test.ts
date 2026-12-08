@@ -2,16 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import {
-  checkAgentePublicado,
-  checkCampanhas,
-  checkCoberturaDosCaminhos,
+  checkPublishedAgent,
+  checkCampaigns,
+  checkPathCoverage,
   checkDenyByDefault,
-  checkImpactoConversas,
-  checkPlanoDeEscrita,
-  checkQueryElegibilidade,
-  checkRespondiAutoriza,
+  checkConversationImpact,
+  checkWritePlan,
+  checkEligibilityQuery,
+  checkReplyAuthorization,
   checkSchema0203,
-  type CtxAtivacao,
+  type ActivationContext,
 } from "../../scripts/lib/gate-ativacao";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -43,7 +43,7 @@ async function q(text: string, params: unknown[] = []): Promise<Array<Record<str
   return (await pool.query(text, params)).rows;
 }
 
-function ctx(over: Partial<CtxAtivacao> = {}): CtxAtivacao {
+function ctx(over: Partial<ActivationContext> = {}): ActivationContext {
   return {
     pool: { query: (t, p) => pool.query(t, p as unknown[]) },
     organizationId: ORG,
@@ -142,26 +142,26 @@ describe("enable-gate preflight against real Postgres", () => {
   });
 
   it("checkQueryEligibility · PASS and run the rule in a real conversation", async () => {
-    const r = await checkQueryElegibilidade(ctx());
+    const r = await checkEligibilityQuery(ctx());
     expect(r.status).toBe("PASS");
     expect(r.linhas?.join("\n")).toMatch(/query base .* resolveu/);
     expect(r.linhas?.join("\n")).toMatch(/conversa real .*com allowlist/);
   });
 
   it("checkAgentePublicado · PASS when there is a version published on the channel", async () => {
-    expect((await checkAgentePublicado(ctx())).status).toBe("PASS");
+    expect((await checkPublishedAgent(ctx())).status).toBe("PASS");
   });
 
   it("checkAgentPublished · FAIL on an agentless channel, WARN with --allow-agentless", async () => {
-    expect((await checkAgentePublicado(ctx({ channelSessionId: OTHERCANAL }))).status).toBe("FAIL");
-    const warn = await checkAgentePublicado(
+    expect((await checkPublishedAgent(ctx({ channelSessionId: OTHERCANAL }))).status).toBe("FAIL");
+    const warn = await checkPublishedAgent(
       ctx({ channelSessionId: OTHERCANAL, opcoes: { permitirSemAgente: true, campanhasPerigosasOk: false, tamAmostra: 25 } }),
     );
     expect(warn.status).toBe("WARN");
   });
 
   it("checkImpactoConversas · correct account who loses/keeps/already blocked", async () => {
-    const r = await checkImpactoConversas(ctx());
+    const r = await checkConversationImpact(ctx());
 
 
     expect(r.detalhe).toMatch(/^2 conversa\(s\) deixam de ser atendidas/);
@@ -180,12 +180,12 @@ describe("enable-gate preflight against real Postgres", () => {
     try {
       await q(`update conversations set assignee_kind = 'user', assigned_to_user_id = $2 where id = $1`, [CV_AUTHORIZED, OWNER]);
 
-      const withoutModo = await checkImpactoConversas(ctx());
+      const withoutModo = await checkConversationImpact(ctx());
       expect(withoutModo.detalhe).toMatch(/0 seguem elegíveis/);
       expect(withoutModo.detalhe).toMatch(/2 já não recebiam IA hoje/);
 
       await q(`update conversations set metadata = jsonb_build_object('ai_com_dono', true) where id = $1`, [CV_AUTHORIZED]);
-      const withModo = await checkImpactoConversas(ctx());
+      const withModo = await checkConversationImpact(ctx());
       expect(withModo.detalhe).toMatch(/1 seguem elegíveis/);
       expect(withModo.detalhe).toMatch(/1 já não recebiam IA hoje/);
     } finally {
@@ -220,44 +220,44 @@ describe("enable-gate preflight against real Postgres", () => {
       `update organizations set settings = jsonb_set(settings,'{campanhas_whatsapp}', $2::jsonb) where id = $1`,
       [ORG, JSON.stringify([{ id: "generica", match: { tipo: "contains", valor: "bom dia" } }])],
     );
-    expect((await checkCampanhas(ctx())).status).toBe("FAIL");
+    expect((await checkCampaigns(ctx())).status).toBe("FAIL");
 
     await q(
       `update organizations set settings = jsonb_set(settings,'{campanhas_whatsapp}', $2::jsonb) where id = $1`,
       [ORG, JSON.stringify([{ id: "generica-outro", channel_session_id: OTHERCANAL, match: { tipo: "contains", valor: "bom dia" } }])],
     );
-    expect((await checkCampanhas(ctx())).status).toBe("PASS");
+    expect((await checkCampaigns(ctx())).status).toBe("PASS");
 
     await q(
       `update organizations set settings = jsonb_set(settings,'{campanhas_whatsapp}', $2::jsonb) where id = $1`,
       [ORG, JSON.stringify([{ id: "boa", match: { tipo: "contains", valor: "quero saber sobre o plano imobiliario premium" } }])],
     );
-    expect((await checkCampanhas(ctx())).status).toBe("PASS");
+    expect((await checkCampaigns(ctx())).status).toBe("PASS");
 
     await q(`update organizations set settings = settings - 'campanhas_whatsapp' where id = $1`, [ORG]);
   });
 
   it("checkRespondiAutoriza · WARN without source, PASS with active source", async () => {
-    expect((await checkRespondiAutoriza(ctx())).status).toBe("WARN");
+    expect((await checkReplyAuthorization(ctx())).status).toBe("WARN");
     await q(
       `insert into webhook_sources (id, organization_id, name, path_token, default_pipeline_id, default_stage_id)
          values ($1,$2,'Respondi','tok-gate-ativ',$3,$4) on conflict do nothing`,
       [WSRC, ORG, PIPE, STAGE],
     );
-    const r = await checkRespondiAutoriza(ctx());
+    const r = await checkReplyAuthorization(ctx());
     await q(`delete from webhook_sources where id = $1`, [WSRC]);
     expect(r.status).toBe("PASS");
     expect(r.linhas?.join("\n")).toMatch(/service_role pode UPDATE contacts.ai_authorized_at/);
   });
 
   it("checkCoberturaDosCaminhos · PASS (checkout, all paths with the marker)", async () => {
-    const r = await checkCoberturaDosCaminhos(ctx());
+    const r = await checkPathCoverage(ctx());
     expect(["PASS", "INFO"]).toContain(r.status);
     expect(r.status).not.toBe("FAIL");
   });
 
   it("checkWritingPlan · describes the only writing, DOES NOT touch contacts", () => {
-    const r = checkPlanoDeEscrita(ctx());
+    const r = checkWritePlan(ctx());
     const txt = r.linhas?.join("\n") ?? "";
     expect(txt).toMatch(/update channel_sessions/);
     expect(txt).toMatch(/ZERO autorização em massa/);

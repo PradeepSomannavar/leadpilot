@@ -11,15 +11,15 @@ import { evaluateConditions } from "@/lib/automation/conditions";
 import { buildContext } from "@/lib/automation/engine";
 import type { ActionCtx } from "@/lib/automation/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { createAutomationRuleSchema, ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { createAutomationRuleSchema, EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
 import {
-  historicoDeDemonstracao,
-  REGRA_ORCAMENTO,
-  type MundoDaExecucao,
-  REGRA_VIP,
-  regrasDeDemonstracao,
-  type RegraDeDemonstracao,
+  demoHistory,
+  BUDGET_RULE,
+  type ExecutionWorld,
+  VIP_RULE,
+  demoRules,
+  type DemoRule,
 } from "../../scripts/lib/automacoes-de-demonstracao";
 
 const ORG = "87500000-0000-4000-8000-000000000001";
@@ -29,9 +29,9 @@ const LEAD = "87500000-0000-4000-8000-000000000004";
 const PIPELINE = "87500000-0000-4000-8000-000000000005";
 const STAGE = "87500000-0000-4000-8000-000000000006";
 
-const WITH_PIPELINE = regrasDeDemonstracao({ pipelineId: PIPELINE, stageId: STAGE, managerId: MANAGER });
+const WITH_PIPELINE = demoRules({ pipelineId: PIPELINE, stageId: STAGE, managerId: MANAGER });
 
-function rule(name: string): RegraDeDemonstracao {
+function rule(name: string): DemoRule {
   const r = WITH_PIPELINE.find((x) => x.name === name);
   if (!r) throw new Error(`regra "${name}" sumiu das regras de demonstração`);
   return r;
@@ -54,7 +54,7 @@ function eventOfMessage(body: string): EventRow {
     id: "87500000-1111-4000-8000-000000000001",
     organization_id: ORG,
     event_type: "message.received",
-    entity_kind: ENTIDADE_ESPERADA_POR_GATILHO["message.received"],
+    entity_kind: EXPECTED_ENTITY_BY_TRIGGER["message.received"],
     entity_id: "87500000-1111-4000-8000-000000000002",
     payload: { contact_id: CONTACT, direction: "inbound", type: "text", body_preview: body },
     metadata: {},
@@ -68,7 +68,7 @@ function eventOfLeadCreated(): EventRow {
     id: "87500000-1111-4000-8000-000000000003",
     organization_id: ORG,
     event_type: "lead.created",
-    entity_kind: ENTIDADE_ESPERADA_POR_GATILHO["lead.created"],
+    entity_kind: EXPECTED_ENTITY_BY_TRIGGER["lead.created"],
     entity_id: LEAD,
     payload: { lead_id: LEAD },
     metadata: {},
@@ -79,7 +79,7 @@ function eventOfLeadCreated(): EventRow {
 
 const CONTACT_ROW = { id: CONTACT, organization_id: ORG, name: "Contact", tags: [] };
 
-function worldInDatabase(world: MundoDaExecucao): SupabaseClient {
+function worldInDatabase(world: ExecutionWorld): SupabaseClient {
   const rows: Record<string, Record<string, unknown> | null> = {
     crm_leads: world.lead ? { id: LEAD, organization_id: ORG, contact_id: null, tags: world.lead.tags } : null,
     contacts: CONTACT_ROW,
@@ -114,7 +114,7 @@ function worldInDatabase(world: MundoDaExecucao): SupabaseClient {
 
 describe("demo rules", () => {
   it("all go through the API's createAutomationRuleSchema — with and without the Vivo CRM funnel", () => {
-    const withoutPipeline = regrasDeDemonstracao({ pipelineId: null, stageId: null, managerId: MANAGER });
+    const withoutPipeline = demoRules({ pipelineId: null, stageId: null, managerId: MANAGER });
     expect(withoutPipeline.length, "sem funil a regra de aniversário sai").toBe(WITH_PIPELINE.length - 1);
     for (const r of WITH_PIPELINE) {
       const v = createAutomationRuleSchema.safeParse(r);
@@ -128,7 +128,7 @@ describe("demo rules", () => {
     const baseline = readFileSync(path.join(process.cwd(), "supabase/baseline.sql"), "utf8");
     const emissor = /FUNCTION "public"\."fn_emit_message_event"\(\)[\s\S]*?\$\$;/.exec(baseline)?.[0] ?? "";
     expect(emissor, "fn_emit_message_event não encontrada no baseline").toContain("'message.received'");
-    const field = rule(REGRA_ORCAMENTO).conditions[0]!.field;
+    const field = rule(BUDGET_RULE).conditions[0]!.field;
     expect(field.startsWith("event."), "condição de mensagem lê o payload, que mora em `event`").toBe(true);
     expect(emissor).toContain(`'${field.slice("event.".length)}'`);
   });
@@ -138,8 +138,8 @@ describe("demo rules", () => {
     const ask = await buildContext(admin, eventOfMessage("Oi! Queria um orçamento do pacote completo"));
     const notAsk = await buildContext(admin, eventOfMessage("Bom dia, tudo bem?"));
 
-    expect(evaluateConditions(rule(REGRA_ORCAMENTO).conditions, ask)).toBe(true);
-    expect(evaluateConditions(rule(REGRA_ORCAMENTO).conditions, notAsk)).toBe(false);
+    expect(evaluateConditions(rule(BUDGET_RULE).conditions, ask)).toBe(true);
+    expect(evaluateConditions(rule(BUDGET_RULE).conditions, notAsk)).toBe(false);
 
     expect(evaluateConditions([{ field: "direction", op: "eq" as const, value: "inbound" }], ask)).toBe(false);
   });
@@ -153,14 +153,14 @@ describe("demo rules", () => {
       database({ crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["novo"] } }),
       eventOfLeadCreated(),
     );
-    expect(evaluateConditions(rule(REGRA_VIP).conditions, vip)).toBe(true);
-    expect(evaluateConditions(rule(REGRA_VIP).conditions, common)).toBe(false);
+    expect(evaluateConditions(rule(VIP_RULE).conditions, vip)).toBe(true);
+    expect(evaluateConditions(rule(VIP_RULE).conditions, common)).toBe(false);
   });
 
   it("assign_owner works in the VIP rule trigger — and, since #3974, also in the business WITH message trigger", async () => {
     const executor = getAction("assign_owner");
     expect(executor, "assign_owner não registrado").toBeDefined();
-    const config = rule(REGRA_VIP).actions.find((a) => a.type === "assign_owner")!.config;
+    const config = rule(VIP_RULE).actions.find((a) => a.type === "assign_owner")!.config;
     const admin = database({
       crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["vip"] },
       contacts: CONTACT_ROW,
@@ -172,7 +172,7 @@ describe("demo rules", () => {
       serviceBoundaries: new Map(),
       organizationId: ORG,
       ruleId: "regra",
-      ruleName: REGRA_VIP,
+      ruleName: VIP_RULE,
       event: event,
       context: await buildContext(adminOfCase, event),
       requestId: event.id,
@@ -199,14 +199,14 @@ describe("demo rules", () => {
 });
 
 describe("demo history", () => {
-  const history = historicoDeDemonstracao(MANAGER);
+  const history = demoHistory(MANAGER);
 
   it("brings the three outcomes of the Activity tab", () => {
     expect(new Set(history.map((h) => h.status))).toEqual(new Set(["success", "partial", "failed"]));
   });
 
   it("each execution describes THE ACTIONS OF ITS rule: one per action, in order, and only of the rule that always exists", () => {
-    const withoutPipeline = regrasDeDemonstracao({ pipelineId: null, stageId: null, managerId: MANAGER });
+    const withoutPipeline = demoRules({ pipelineId: null, stageId: null, managerId: MANAGER });
     for (const h of history) {
       const owner = withoutPipeline.find((r) => r.name === h.regra);
       expect(owner, `a execução aponta para "${h.regra}", que não existe sem o funil`).toBeDefined();

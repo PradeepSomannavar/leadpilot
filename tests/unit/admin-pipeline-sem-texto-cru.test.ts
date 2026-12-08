@@ -27,12 +27,12 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
-vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ podeAdministrarEmpresa: () => true }));
+vi.mock("@/lib/auth/pode-administrar-empresa", () => ({ canManageCompany: () => true }));
 
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({ id: "22222222-2222-4222-8222-222222222222", idioma: "pt-BR", support: null }),
   resolveActiveOrg: async () => ({ orgId: ORG, role: "admin" }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 
 

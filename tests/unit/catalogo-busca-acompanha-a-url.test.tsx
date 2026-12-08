@@ -10,13 +10,13 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ProdutosClient } from "@/app/app/products/_client";
+import { ProductsClient } from "@/app/app/products/_client";
 
 const TEXTS = { titulo: "Products", subtitulo: "", vazio: "", vazioDica: "" };
 
 function screenLocal(searchInitial: string) {
   return (
-    <ProdutosClient
+    <ProductsClient
       inicial={[]}
       total={0}
       pagina={1}

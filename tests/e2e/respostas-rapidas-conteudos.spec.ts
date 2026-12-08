@@ -5,10 +5,10 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { Pool, type PoolClient } from "pg";
 
-import { test, expect, esperarARevelacao } from "./helpers/test";
-import { finalizarProvaComEvidencia } from "./helpers/finalizar-prova-com-evidencia";
-import { destinoEhLocal } from "../../scripts/lib/env-de-teste";
-import { midiaPertenceAoTemplate, type MidiaDeTemplate } from "../../lib/templates/midias";
+import { test, expect, waitForReveal } from "./helpers/test";
+import { finishProofWithEvidence } from "./helpers/finalizar-prova-com-evidencia";
+import { isLocalTarget } from "../../scripts/lib/env-de-teste";
+import { doesMediaBelongToTemplate, type TemplateMedia } from "../../lib/templates/midias";
 import { isMediaPathInOrganization, isMediaPathOwnedBy } from "../../lib/messaging/media/upload-validation";
 
 test.use({ trace: "off", video: "off", viewport: { width: 1280, height: 960 } });
@@ -29,7 +29,7 @@ function audioSintetico(frequency = 440): Buffer {
 
 interface Template {
   id: string; organization_id: string; title: string; body: string;
-  midias: MidiaDeTemplate[]; updated_at: string;
+  midias: TemplateMedia[]; updated_at: string;
 }
 const COMBINATIONS = [
   { tipo: "texto", texto: true, imagem: false, audio: false },
@@ -53,7 +53,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
   const dbUrl = process.env.SUPABASE_DB_URL ?? "";
   expect(Boolean(baseURL && url && anon && serviceRole && receptorUrl && dbUrl), "ambiente explícito incompleto").toBe(true);
   for (const target of [baseURL!, url, receptorUrl, dbUrl, process.env.SUPABASE_SERVER_URL || url]) {
-    expect(destinoEhLocal(target), "a prova exige destinos locais").toBe(true);
+    expect(isLocalTarget(target), "a prova exige destinos locais").toBe(true);
   }
   let signOfCleanup: AbortSignal | undefined;
   const fetchWithDeadline: typeof fetch = (target, options) => fetch(target, {
@@ -150,7 +150,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
     expect(r.error === null, "leitura própria recusada").toBe(true);
     return r.data as Template;
   }
-  async function browse(destination: string) { await page.goto(destination); await esperarARevelacao(page); }
+  async function browse(destination: string) { await page.goto(destination); await waitForReveal(page); }
   const row = (titulo: string) => page.getByRole("listitem").filter({ has: page.getByText(titulo, { exact: true }) });
   async function edit(template: Template) {
     await browse("/app/templates");
@@ -232,7 +232,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
       legal_name: "Outra empresa sintética", created_by: user, status: "active" });
     const otherId = randomUUID();
     const otherPath = `${otherOrg}/templates/${otherId}/${randomUUID()}.wav`;
-    expect(midiaPertenceAoTemplate(otherPath, otherOrg, otherId)).toBe(true);
+    expect(doesMediaBelongToTemplate(otherPath, otherOrg, otherId)).toBe(true);
     const otherAverage = { storage_path: otherPath, media_mime: "audio/wav", media_size_bytes: wav.length };
     await insert("message_templates", { id: otherId, organization_id: otherOrg, owner_user_id: null,
       title: "Resposta sintética isolada", body: "", midias: [otherAverage], created_by_user_id: user });
@@ -527,7 +527,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
     if (!completed) await capturar("falha-antes-da-limpeza.png").catch(() => { receipt.falhaNaCaptura = true; });
     const startCleanup = performance.now();
     receipt.execucaoMs = Math.round(startCleanup - start - receipt.preparoMs);
-    await finalizarProvaComEvidencia(
+    await finishProofWithEvidence(
       () => storeReceipt("recibo-antes-da-limpeza.json"),
       async () => {
         signOfCleanup = AbortSignal.timeout(20_000);
@@ -554,7 +554,7 @@ test("seven combinations and audio editing in ceiling5 save bytes and snapshot",
             if (!r || r.status() !== 204) receipt.falhasDeLimpeza++;
           }
           await clean(() => admin.from("message_templates").delete().eq("id", id).eq("organization_id", owner));
-          await cleanObjetos(`${owner}/templates/${id}`, (c) => midiaPertenceAoTemplate(c, owner, id));
+          await cleanObjetos(`${owner}/templates/${id}`, (c) => doesMediaBelongToTemplate(c, owner, id));
         }
         if (conversation) {
           await clean(() => admin.from("conversations").delete().eq("id", conversation).eq("organization_id", org));

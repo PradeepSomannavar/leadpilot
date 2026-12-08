@@ -2,17 +2,17 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { z } from "zod";
 
-import { documentoDoPagador } from "@/lib/cobranca/documento";
-import { FUSO_PADRAO } from "@/lib/cobranca/fuso";
-import { MOEDAS_DO_ASAAS } from "@/lib/cobranca/vocabulario";
+import { payerDocument } from "@/lib/cobranca/documento";
+import { DEFAULT_TIME_ZONE } from "@/lib/cobranca/fuso";
+import { ASAAS_CURRENCIES } from "@/lib/cobranca/vocabulario";
 import { logger } from "@/lib/logger";
 
-import { ErroDoProvedor, type AdaptadorDeCobranca, type Modo, type PlanoParaProvedor, type SinalDoWebhook, type Situacao, type WebhookPreparado } from "./contrato";
+import { ProviderError, type BillingAdapter, type Mode, type PlanForProvider, type WebhookSignal, type Status, type PreparedWebhook } from "./contrato";
 
 export const ASAAS_API_BASE = {
   producao: "https://api.asaas.com/v3",
   teste: "https://api-sandbox.asaas.com/v3",
-} as const satisfies Record<Modo, string>;
+} as const satisfies Record<Mode, string>;
 
 const ATTEMPTS = 3;
 const WAIT_MAXIMUM_MS = 5_000;
@@ -21,7 +21,7 @@ const PREFIX_OF_KEY = /^\$aact_(prod|hmlg)_\S{16,}$/;
 const CODE_SAFE = /^[A-Za-z0-9_.:-]{1,80}$/;
 const HOSTS_OF_LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-export interface DependenciasDoAsaas {
+export interface AsaasDependencies {
   lerChave: () => Promise<string | null>;
   fetch?: typeof fetch;
   baseUrl?: string;
@@ -30,14 +30,14 @@ export interface DependenciasDoAsaas {
   marca: string;
 }
 
-export function modoDaChaveAsaas(key: string): Modo | null {
+export function asaasKeyMode(key: string): Mode | null {
   const m = PREFIX_OF_KEY.exec(key);
   if (!m) return null;
   return m[1] === "prod" ? "producao" : "teste";
 }
 
-function requireCurrencyOfAsaas(plan: PlanoParaProvedor): void {
-  if (!MOEDAS_DO_ASAAS.includes(plan.moeda)) throw new ErroDoProvedor(null, "moeda_nao_suportada", false);
+function requireCurrencyOfAsaas(plan: PlanForProvider): void {
+  if (!ASAAS_CURRENCIES.includes(plan.moeda)) throw new ProviderError(null, "moeda_nao_suportada", false);
 }
 
 function baseOfLoopback(base: string): boolean {
@@ -55,21 +55,21 @@ function callbackOfReturn(urlOfReturn: string, againstDouble: boolean): { succes
   return { successUrl: returnValue.toString(), autoRedirect: true };
 }
 
-function rejectionWithoutEffect(e: unknown): e is ErroDoProvedor {
-  return e instanceof ErroDoProvedor && e.status !== null && e.status >= 400 && e.status < 500 && e.status !== 401 && !e.transitorio;
+function rejectionWithoutEffect(e: unknown): e is ProviderError {
+  return e instanceof ProviderError && e.status !== null && e.status >= 400 && e.status < 500 && e.status !== 401 && !e.transitorio;
 }
 
 const bodyOfError = z.object({ errors: z.array(z.object({ code: z.string().optional() })) });
 
-export function erroDoAsaas(status: number, bodyLocal: unknown): ErroDoProvedor {
+export function asaasError(status: number, bodyLocal: unknown): ProviderError {
   const read = bodyOfError.safeParse(bodyLocal);
   const raw = read.success ? read.data.errors[0]?.code : undefined;
   const codeLocal = raw !== undefined && CODE_SAFE.test(raw) ? raw : undefined;
-  if (status === 401) return new ErroDoProvedor(401, "chave_invalida", false, true);
-  if (status === 403) return new ErroDoProvedor(403, codeLocal ?? "sem_permissao", false, true);
-  if (status === 429) return new ErroDoProvedor(429, "rate_limit", true);
-  if (status >= 500) return new ErroDoProvedor(status, "provedor_fora", true);
-  return new ErroDoProvedor(status, codeLocal ?? (status === 404 ? "nao_encontrado" : "recusado"), false);
+  if (status === 401) return new ProviderError(401, "chave_invalida", false, true);
+  if (status === 403) return new ProviderError(403, codeLocal ?? "sem_permissao", false, true);
+  if (status === 429) return new ProviderError(429, "rate_limit", true);
+  if (status >= 500) return new ProviderError(status, "provedor_fora", true);
+  return new ProviderError(status, codeLocal ?? (status === 404 ? "nao_encontrado" : "recusado"), false);
 }
 
 function wait(attempt: number, requested: string | null): number {
@@ -79,7 +79,7 @@ function wait(attempt: number, requested: string | null): number {
 
 function readLocal<T>(schema: z.ZodType<T>, dataLocal: unknown): T {
   const readLocal2 = schema.safeParse(dataLocal);
-  if (!readLocal2.success) throw new ErroDoProvedor(200, "resposta_invalida", false);
+  if (!readLocal2.success) throw new ProviderError(200, "resposta_invalida", false);
   return readLocal2.data;
 }
 
@@ -111,14 +111,14 @@ const REFUNDED = new Set(["REFUNDED", "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUT
 
 function uuidOfOrg(id: string): string {
   const readLocal3 = UUID.safeParse(id);
-  if (!readLocal3.success) throw new ErroDoProvedor(null, "org_invalida", false);
+  if (!readLocal3.success) throw new ProviderError(null, "org_invalida", false);
   return readLocal3.data;
 }
 const listOfAsaas = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item) });
 
 const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PARTS_IN_SP = new Intl.DateTimeFormat("en-US", {
-  timeZone: FUSO_PADRAO,
+  timeZone: DEFAULT_TIME_ZONE,
   hourCycle: "h23",
   year: "numeric",
   month: "2-digit",
@@ -141,17 +141,17 @@ function readDataCivil(data: string): [number, number, number] {
   const [a, monthLocal, d] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number.NaN, Number.NaN, Number.NaN];
   const checked = new Date(Date.UTC(a, monthLocal - 1, d));
   if (!m || checked.getUTCFullYear() !== a || checked.getUTCMonth() !== monthLocal - 1 || checked.getUTCDate() !== d) {
-    throw new ErroDoProvedor(200, "resposta_invalida", false);
+    throw new ProviderError(200, "resposta_invalida", false);
   }
   return [a, monthLocal, d];
 }
 
-export function dataCivilEmSaoPaulo(instantLocal: Date): string {
+export function saoPauloCivilDate(instantLocal: Date): string {
   const p = partsInSaoPaulo(instantLocal.getTime());
   return `${p.ano}-${String(p.mes).padStart(2, "0")}-${String(p.dia).padStart(2, "0")}`;
 }
 
-export function fimDoDiaEmSaoPaulo(data: string): Date {
+export function endOfDayInSaoPaulo(data: string): Date {
   const [a, m, d] = readDataCivil(data);
   const clock = Date.UTC(a, m - 1, d, 23, 59, 59);
   let instantLocal2 = clock + 3 * 3_600_000;
@@ -162,17 +162,17 @@ export function fimDoDiaEmSaoPaulo(data: string): Date {
   return new Date(instantLocal2);
 }
 
-export function somarCiclo(data: string, cycleLocal: string): string {
+export function addBillingCycle(data: string, cycleLocal: string): string {
   const [a, m, d] = readDataCivil(data);
   const days = DAYS_OF_CYCLE[cycleLocal];
   if (days !== undefined) return new Date(Date.UTC(a, m - 1, d + days)).toISOString().slice(0, 10);
   const months = MONTHS_OF_CYCLE[cycleLocal];
-  if (months === undefined) throw new ErroDoProvedor(200, "resposta_invalida", false);
+  if (months === undefined) throw new ProviderError(200, "resposta_invalida", false);
   const lastDay = new Date(Date.UTC(a, m - 1 + months + 1, 0)).getUTCDate();
   return new Date(Date.UTC(a, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10);
 }
 
-export const EVENTOS_DO_WEBHOOK_ASAAS = [
+export const ASAAS_WEBHOOK_EVENTS = [
   "PAYMENT_CONFIRMED",
   "PAYMENT_RECEIVED",
   "PAYMENT_OVERDUE",
@@ -195,7 +195,7 @@ const eventOfAsaas = z.object({
   subscription: z.object({ customer: z.string().max(100).nullish() }).nullish(),
 });
 
-export function verificarWebhookAsaas(bodyRaw: string, headers: Headers, secret: string, _now?: Date): SinalDoWebhook | null {
+export function verifyAsaasWebhook(bodyRaw: string, headers: Headers, secret: string, _now?: Date): WebhookSignal | null {
   const received = headers.get("asaas-access-token");
   if (!received || !secret) return null;
   const expected = createHash("sha256").update(secret, "utf8").digest();
@@ -216,7 +216,7 @@ export function verificarWebhookAsaas(bodyRaw: string, headers: Headers, secret:
   return { eventoId: `forma:${summary}`, tipo: typeLocal2, clienteRef: null };
 }
 
-export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobranca {
+export function createAsaasAdapter(dep: AsaasDependencies): BillingAdapter {
   if (dep.baseUrl !== undefined && !baseOfLoopback(dep.baseUrl)) {
     throw new Error("Asaas API base refused: only the official one or loopback");
   }
@@ -240,10 +240,10 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   async function credential(): Promise<{ chave: string; base: string }> {
     const keyLocal = await dep.lerChave();
-    const mode = keyLocal === null ? null : modoDaChaveAsaas(keyLocal);
-    if (keyLocal === null || mode === null) throw new ErroDoProvedor(null, "sem_chave", false, true);
+    const mode = keyLocal === null ? null : asaasKeyMode(keyLocal);
+    if (keyLocal === null || mode === null) throw new ProviderError(null, "sem_chave", false, true);
     if (dep.baseUrl === undefined) return { chave: keyLocal, base: ASAAS_API_BASE[mode] };
-    if (mode === "producao") throw new ErroDoProvedor(null, "chave_real_fora_do_asaas", false, true);
+    if (mode === "producao") throw new ProviderError(null, "chave_real_fora_do_asaas", false, true);
     return { chave: keyLocal, base: dep.baseUrl.replace(/\/+$/, "") };
   }
 
@@ -257,7 +257,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     const body = bodyLocal2 === undefined ? undefined : JSON.stringify(bodyLocal2);
     if (body !== undefined) headers["content-type"] = "application/json";
     for (let attemptLocal = 1; ; attemptLocal += 1) {
-      let error: ErroDoProvedor;
+      let error: ProviderError;
       let requestedLocal: string | null = null;
       try {
         const r = await search(`${base}${pathLocal}`, {
@@ -269,14 +269,14 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
         });
         if (r.ok) {
           return await r.json().catch(() => {
-            throw new ErroDoProvedor(r.status, "resposta_invalida", false);
+            throw new ProviderError(r.status, "resposta_invalida", false);
           });
         }
-        error = erroDoAsaas(r.status, await r.json().catch(() => null));
+        error = asaasError(r.status, await r.json().catch(() => null));
         requestedLocal = r.headers.get("retry-after") ?? r.headers.get("ratelimit-reset");
       } catch (e) {
-        if (e instanceof ErroDoProvedor) throw e;
-        error = new ErroDoProvedor(null, "sem_resposta", true);
+        if (e instanceof ProviderError) throw e;
+        error = new ProviderError(null, "sem_resposta", true);
       }
       const repeatable = methodLocal === "POST" ? error.status === 429 : error.transitorio;
       if (!(attemptLocal < ATTEMPTS && repeatable)) throw error;
@@ -289,14 +289,14 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     try {
       return readLocal(withId, await call("GET", `/customers/${encodeURIComponent(customerRef)}`)).deleted !== true;
     } catch (e) {
-      if (e instanceof ErroDoProvedor && e.status === 404) return false;
+      if (e instanceof ProviderError && e.status === 404) return false;
       throw e;
     }
   }
 
-  async function testKey(options?: { modoExigido?: Modo }): ReturnType<AdaptadorDeCobranca["testarChave"]> {
+  async function testKey(options?: { modoExigido?: Mode }): ReturnType<BillingAdapter["testarChave"]> {
     const keyLocal3 = await dep.lerChave();
-    const modeLocal = keyLocal3 === null ? null : modoDaChaveAsaas(keyLocal3);
+    const modeLocal = keyLocal3 === null ? null : asaasKeyMode(keyLocal3);
     if (modeLocal === null) return { ok: false, motivo: "chave_invalida" };
     const otherMode = options?.modoExigido !== undefined && options.modoExigido !== modeLocal;
     if (otherMode || (modeLocal === "producao" && dep.baseUrl !== undefined)) return { ok: false, motivo: "modo_divergente", modo: modeLocal };
@@ -304,7 +304,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
       readLocal(listOfAsaas(z.unknown()), await call("GET", "/customers?limit=1"));
       return { ok: true, modo: modeLocal };
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor)) throw e;
+      if (!(e instanceof ProviderError)) throw e;
       if (e.status === 401) return { ok: false, motivo: "chave_invalida" };
       if (e.status === 403) return { ok: false, motivo: "sem_permissao" };
       return { ok: false, motivo: "provedor_fora" };
@@ -317,7 +317,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     try {
       await call("DELETE", `/webhooks/${encodeURIComponent(id)}`);
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor && e.status === 404)) throw e;
+      if (!(e instanceof ProviderError && e.status === 404)) throw e;
     }
   }
 
@@ -335,7 +335,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
   async function prepareWebhook(
     url: string,
     emailOfOwner: string,
-  ): Promise<WebhookPreparado | { manual: { url: string; segredo: string; eventos: string[] } }> {
+  ): Promise<PreparedWebhook | { manual: { url: string; segredo: string; eventos: string[] } }> {
     const secretLocal = randomBytes(32).toString("base64url");
     url = `${baseOfUrl(url)}?conexao=${randomBytes(4).toString("hex")}`;
     let created: string;
@@ -351,14 +351,14 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
           apiVersion: 3,
           sendType: "SEQUENTIALLY",
           authToken: secretLocal,
-          events: [...EVENTOS_DO_WEBHOOK_ASAAS],
+          events: [...ASAAS_WEBHOOK_EVENTS],
         }),
       ).id;
     } catch (e) {
-      const definitive = e instanceof ErroDoProvedor && !e.transitorio && e.status !== null && e.status >= 400 && e.status !== 401;
+      const definitive = e instanceof ProviderError && !e.transitorio && e.status !== null && e.status >= 400 && e.status !== 401;
       if (!definitive) throw e;
       logger.warn("cobranca.asaas.webhook_manual", { status: e.status, codigo: e.codigo });
-      return { manual: { url, segredo: secretLocal, eventos: [...EVENTOS_DO_WEBHOOK_ASAAS] } };
+      return { manual: { url, segredo: secretLocal, eventos: [...ASAAS_WEBHOOK_EVENTS] } };
     }
     return {
       segredo: secretLocal,
@@ -371,11 +371,11 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     };
   }
 
-  async function ensureCustomer(org: Parameters<AdaptadorDeCobranca["garantirCliente"]>[0]): Promise<string> {
+  async function ensureCustomer(org: Parameters<BillingAdapter["garantirCliente"]>[0]): Promise<string> {
     const orgId = uuidOfOrg(org.id);
-    if (org.documento === null) throw new ErroDoProvedor(null, "documento_obrigatorio", false);
-    const document = documentoDoPagador(org.documento);
-    if (document === null) throw new ErroDoProvedor(null, "documento_invalido", false);
+    if (org.documento === null) throw new ProviderError(null, "documento_obrigatorio", false);
+    const document = payerDocument(org.documento);
+    if (document === null) throw new ProviderError(null, "documento_invalido", false);
     const query = new URLSearchParams({ externalReference: orgId, limit: "10" });
     const found = readLocal(listOfAsaas(withId), await call("GET", `/customers?${query}`)).data.find((c) => c.deleted !== true);
     if (found) return found.id;
@@ -392,15 +392,15 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
   }
 
   async function startSubscription(
-    p: Parameters<AdaptadorDeCobranca["iniciarAssinatura"]>[0],
-  ): ReturnType<AdaptadorDeCobranca["iniciarAssinatura"]> {
+    p: Parameters<BillingAdapter["iniciarAssinatura"]>[0],
+  ): ReturnType<BillingAdapter["iniciarAssinatura"]> {
     requireCurrencyOfAsaas(p.plano);
     let callback = callbackOfReturn(p.urlDeVolta, dep.baseUrl !== undefined);
     const orgId = uuidOfOrg(p.orgId);
     const pathLocal2 = `/subscriptions?customer=${encodeURIComponent(p.clienteRef)}&status=ACTIVE&limit=10`;
     const activeItems = readLocal(listOfAsaas(withId), await call("GET", pathLocal2)).data.filter((s) => s.deleted !== true);
-    const today = dataCivilEmSaoPaulo(now());
-    const endOfTest = p.trialAte === null ? null : dataCivilEmSaoPaulo(p.trialAte);
+    const today = saoPauloCivilDate(now());
+    const endOfTest = p.trialAte === null ? null : saoPauloCivilDate(p.trialAte);
     const create = async () =>
       readLocal(
         withId,
@@ -427,21 +427,21 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
       }
     }
     const first = (await chargesOfSubscription(subscriptionRefLocal)).find((c) => c.status === "PENDING" || c.status === "OVERDUE");
-    if (first === undefined) throw new ErroDoProvedor(null, "cobranca_ainda_nao_gerada", true);
+    if (first === undefined) throw new ProviderError(null, "cobranca_ainda_nao_gerada", true);
     const url = linkSafe(first.invoiceUrl);
-    if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
+    if (url === null) throw new ProviderError(200, "resposta_invalida", false);
     if (callback) {
       try {
         await call("PUT", `/payments/${encodeURIComponent(first.id)}`, { callback });
       } catch (e) {
-        if (!(e instanceof ErroDoProvedor)) throw e;
+        if (!(e instanceof ProviderError)) throw e;
         logger.warn("cobranca.asaas.callback_nao_aplicado", { status: e.status, codigo: e.codigo, ponto: "fatura" });
       }
     }
     return { url, expiraEm: null, assinaturaRef: subscriptionRefLocal, sessaoId: first.id };
   }
 
-  async function startAdjustmentProportional(p: Parameters<AdaptadorDeCobranca["iniciarAjusteProporcional"]>[0]) {
+  async function startAdjustmentProportional(p: Parameters<BillingAdapter["iniciarAjusteProporcional"]>[0]) {
     requireCurrencyOfAsaas(p.plano);
     const externalReference = `upgrade:${uuidOfOrg(p.orgId)}:${p.chaveIdempotencia}`;
     const queryLocal = new URLSearchParams({ customer: p.clienteRef, externalReference, limit: "10" });
@@ -452,13 +452,13 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
         customer: p.clienteRef,
         billingType: "UNDEFINED",
         value: p.valorCents / 100,
-        dueDate: dataCivilEmSaoPaulo(now()),
+        dueDate: saoPauloCivilDate(now()),
         description: `Prorated adjustment — ${p.plano.nome}`,
         externalReference,
       }));
     }
     const url = linkSafe(paymentLocal.invoiceUrl);
-    if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
+    if (url === null) throw new ProviderError(200, "resposta_invalida", false);
     return { pagamentoRef: paymentLocal.id, url };
   }
 
@@ -470,16 +470,16 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
   }
 
   async function expireSession(sessionId: string): Promise<void> {
-    if (!sessionId.startsWith("pay_")) throw new ErroDoProvedor(422, "sessao_de_outro_provedor", false);
+    if (!sessionId.startsWith("pay_")) throw new ProviderError(422, "sessao_de_outro_provedor", false);
     try {
       await call("DELETE", `/payments/${encodeURIComponent(sessionId)}`);
     } catch (e) {
-      if (e instanceof ErroDoProvedor && (e.status === 404 || (e.codigo === "resposta_invalida" && (e.status ?? 0) < 300))) return;
+      if (e instanceof ProviderError && (e.status === 404 || (e.codigo === "resposta_invalida" && (e.status ?? 0) < 300))) return;
       throw e;
     }
   }
 
-  async function readStatus(p: { clienteRef: string }): Promise<Situacao> {
+  async function readStatus(p: { clienteRef: string }): Promise<Status> {
     const customerLocal = encodeURIComponent(p.clienteRef);
     const [subscriptions, paidItems] = await Promise.all([
       call("GET", `/subscriptions?customer=${customerLocal}&includeDeleted=true&limit=100`).then(
@@ -496,7 +496,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     const primary = liveItems[0] ?? null;
     const reference = primary ?? recent[0] ?? null;
     const ofPrimary = primary ? await chargesOfSubscription(primary.id) : [];
-    const todayLocal = dataCivilEmSaoPaulo(now());
+    const todayLocal = saoPauloCivilDate(now());
     const exists = ofPrimary.some((c) => PAID.has(c.status));
     const lastPaidOfPrimary = ofPrimary.filter((c) => PAID.has(c.status)).sort((a, b) => b.dueDate.localeCompare(a.dueDate))[0];
     const current = ofPrimary.filter((c) => c.dueDate <= todayLocal).at(-1);
@@ -506,7 +506,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     const cycleOf = new Map(subscriptions.map((s) => [s.id, s.cycle]));
     const ends = paidItems.flatMap((c) => {
       const cycleLocal2 = c.subscription ? cycleOf.get(c.subscription) : undefined;
-      return cycleLocal2 === undefined ? [] : [fimDoDiaEmSaoPaulo(somarCiclo(c.dueDate, cycleLocal2)).getTime()];
+      return cycleLocal2 === undefined ? [] : [endOfDayInSaoPaulo(addBillingCycle(c.dueDate, cycleLocal2)).getTime()];
     });
     const open = ofPrimary.find((c) => c.status === "OVERDUE") ?? ofPrimary.find((c) => c.status === "PENDING");
     const moreOld = due.map((c) => c.dueDate).sort()[0];
@@ -517,10 +517,10 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
       cancelada: recent.length > 0 && primary === null,
       cancelaNoFim: false,
       emAtraso: inDelay,
-      vencidaDesde: moreOld === undefined ? null : fimDoDiaEmSaoPaulo(moreOld),
+      vencidaDesde: moreOld === undefined ? null : endOfDayInSaoPaulo(moreOld),
       proximoVencimento: ends.length > 0 ? new Date(Math.max(...ends)) : null,
       periodoPagoDesde: lastPaidOfPrimary
-        ? new Date(fimDoDiaEmSaoPaulo(lastPaidOfPrimary.dueDate).getTime() - 24 * 60 * 60 * 1000 + 1000)
+        ? new Date(endOfDayInSaoPaulo(lastPaidOfPrimary.dueDate).getTime() - 24 * 60 * 60 * 1000 + 1000)
         : null,
       jaPagou: paidItems.length > 0,
       emTesteNoProvedorAte: null,
@@ -535,12 +535,12 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     };
   }
 
-  async function switchPlan(p: Parameters<AdaptadorDeCobranca["trocarPlano"]>[0]): Promise<void> {
+  async function switchPlan(p: Parameters<BillingAdapter["trocarPlano"]>[0]): Promise<void> {
     requireCurrencyOfAsaas(p.plano);
-    const todayLocal2 = dataCivilEmSaoPaulo(now());
+    const todayLocal2 = saoPauloCivilDate(now());
     const charges = await chargesOfSubscription(p.assinaturaRef);
     if (charges.some((c) => c.status === "OVERDUE" || (c.status === "PENDING" && c.dueDate <= todayLocal2))) {
-      throw new ErroDoProvedor(null, "pagamento_do_periodo_pendente", false);
+      throw new ProviderError(null, "pagamento_do_periodo_pendente", false);
     }
     await call("PUT", `/subscriptions/${encodeURIComponent(p.assinaturaRef)}`, {
       value: p.plano.precoCents / 100,
@@ -553,7 +553,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     try {
       await call("DELETE", `/subscriptions/${encodeURIComponent(subscriptionRefLocal2)}`);
     } catch (e) {
-      if (!(e instanceof ErroDoProvedor && e.status === 404)) throw e;
+      if (!(e instanceof ProviderError && e.status === 404)) throw e;
     }
   }
 
@@ -565,7 +565,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     id: "asaas" as const,
     clienteExiste: customerExists,
     testarChave: testKey,
-    verificarWebhook: verificarWebhookAsaas,
+    verificarWebhook: verifyAsaasWebhook,
     prepararWebhook: prepareWebhook,
     removerWebhooks: removeWebhooks,
     garantirCliente: ensureCustomer,

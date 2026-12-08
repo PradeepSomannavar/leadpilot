@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
-import { limparCacheDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
+import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
 
 const ORG = "org-1";
 const SESSION = "sessao-1";
@@ -110,7 +110,7 @@ const ECHO_WITH_PHONE: WahaPayload = {
 
 describe("Case-notice echo to internal notification number (fromMe)", () => {
   it("⭐ Privacy-mode @lid creates neither contact nor conversation", async () => {
-    limparCacheDoNumeroInterno();
+    clearInternalNumberCache();
     const { admin, rpcs, inserts } = databaseOfLie({
       telefone_destino: NUMBER_OF_NOTICE,
       destino_jid: null,
@@ -133,7 +133,7 @@ describe("Case-notice echo to internal notification number (fromMe)", () => {
   });
 
   it("Discard leaves a counter trace because silent screens look broken", async () => {
-    limparCacheDoNumeroInterno();
+    clearInternalNumberCache();
     const { admin, rpcs } = databaseOfLie({
       telefone_destino: NUMBER_OF_NOTICE,
       destino_jid: null,
@@ -145,7 +145,7 @@ describe("Case-notice echo to internal notification number (fromMe)", () => {
   });
 
   it("Plain @c.us phones remain excluded by the existing guard", async () => {
-    limparCacheDoNumeroInterno();
+    clearInternalNumberCache();
     const { admin, rpcs } = databaseOfLie({
       telefone_destino: NUMBER_OF_NOTICE,
       destino_jid: null,
@@ -158,7 +158,7 @@ describe("Case-notice echo to internal notification number (fromMe)", () => {
   });
 
   it("CONTROL: without notice configuration, the SAME echo creates contact and conversation", async () => {
-    limparCacheDoNumeroInterno();
+    clearInternalNumberCache();
     const { admin, rpcs } = databaseOfLie(null);
 
     await dispatchWahaEvent(admin as never, sessionLocal as never, envelope(ECHO_IN_MODE_PRIVACY), "req-1");

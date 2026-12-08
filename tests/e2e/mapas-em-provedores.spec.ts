@@ -3,8 +3,8 @@ import * as path from "node:path";
 
 import { expect, test } from "./helpers/test";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { corpoDaLocalizacao } from "../../lib/messaging/localizacao";
-import { abreConversa, admin, captura, creds, insere, login, registra } from "./qa-l12-comum";
+import { locationBody } from "../../lib/messaging/localizacao";
+import { openConversation, admin, capture, creds, insertQaRecord, login, recordQaEvidence } from "./qa-l12-comum";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const KEY = `AIzaChaveFalsaDeTesteE2E${`${Date.now()}`.slice(-6)}`;
@@ -32,7 +32,7 @@ async function loginWithTotp(page: import("@playwright/test").Page, email: strin
       refusal.waitFor({ state: "visible", timeout: 60_000 }).then(() => "recusado" as const, () => "nada" as const),
     ]);
     if (outcome === "entrou") return;
-    registra(`[ambiente] MFA de ${email}: tentativa ${i + 1} = ${outcome}`);
+    recordQaEvidence(`[ambiente] MFA de ${email}: tentativa ${i + 1} = ${outcome}`);
     await page.waitForTimeout(msUntilNextTotpWindow() + 200);
   }
   throw new Error(`MFA falhou para ${email} (url=${page.url()})`);
@@ -53,7 +53,7 @@ test.describe("Maps in Providers", () => {
     await expect(card.getByTestId("mapas-testar")).toBeDisabled();
 
     await card.getByTestId("mapas-chave").fill(KEY);
-    await captura(page, "mapas-01-chave-colada");
+    await capture(page, "mapas-01-chave-colada");
     await card.getByTestId("mapas-salvar").click();
     await expect(card.getByTestId("mapas-estado")).toContainText(`Chave gravada ···${KEY.slice(-4)}`, {
       timeout: 30_000,
@@ -76,8 +76,8 @@ test.describe("Maps in Providers", () => {
     const result = card.getByTestId("mapas-resultado");
     await expect(result).toBeVisible({ timeout: 30_000 });
     await expect(result).not.toContainText("Funcionou");
-    registra(`mapas · teste com chave falsa = ${await result.innerText()}`);
-    await captura(page, "mapas-02-teste-explica-a-recusa");
+    recordQaEvidence(`mapas · teste com chave falsa = ${await result.innerText()}`);
+    await capture(page, "mapas-02-teste-explica-a-recusa");
 
     await card.getByTestId("mapas-remover").click();
     await expect(card.getByTestId("mapas-estado")).toHaveText("No key", { timeout: 30_000 });
@@ -113,18 +113,18 @@ test.describe("Maps in Providers", () => {
       .maybeSingle();
     const sessionId =
       (session as { id: string } | null)?.id ??
-      (await insere("channel_sessions", {
+      (await insertQaRecord("channel_sessions", {
         organization_id: c.org_id,
         waha_session_name: `e2e-pino-aprox-${Date.now()}`,
         webhook_secret_encrypted: "e2e",
       }));
-    const contactId = await insere("contacts", {
+    const contactId = await insertQaRecord("contacts", {
       organization_id: c.org_id,
       display_name: `${PREFIX} ${Date.now()}`,
       phone_number: `+55419${String(Date.now()).slice(-8)}`,
     });
     const now = new Date().toISOString();
-    const conversationId = await insere("conversations", {
+    const conversationId = await insertQaRecord("conversations", {
       organization_id: c.org_id,
       contact_id: contactId,
       channel_session_id: sessionId,
@@ -137,7 +137,7 @@ test.describe("Maps in Providers", () => {
       longitude: -49.2733,
       aproximado: { rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" },
     };
-    await insere("messages", {
+    await insertQaRecord("messages", {
       organization_id: c.org_id,
       conversation_id: conversationId,
       channel_session_id: sessionId,
@@ -146,14 +146,14 @@ test.describe("Maps in Providers", () => {
       status: "delivered",
       sent_via: "external_device",
       type: "location",
-      body: corpoDaLocalizacao(location),
+      body: locationBody(location),
       metadata: { location: location },
       sent_at: now,
     });
 
     try {
       await login(page, c.users.agent!.email, c.password);
-      await abreConversa(page, conversationId);
+      await openConversation(page, conversationId);
       const detalhe = page.getByTestId("pino-detalhe");
       await expect(detalhe).toBeVisible({ timeout: 60_000 });
       const expected = "Rua XV de Novembro, Curitiba, Paraná (aprox.)";
@@ -166,9 +166,9 @@ test.describe("Maps in Providers", () => {
         const r = el.getBoundingClientRect();
         return { largura: r.width, altura: r.height, rolagem: el.scrollWidth, cliente: el.clientWidth };
       });
-      registra(`mapas · cartão do pino = ${JSON.stringify(box)}`);
+      recordQaEvidence(`mapas · cartão do pino = ${JSON.stringify(box)}`);
       expect(box.altura).toBeGreaterThan(0);
-      await captura(page, "mapas-03-pino-na-conversa");
+      await capture(page, "mapas-03-pino-na-conversa");
     } finally {
       await clean();
     }

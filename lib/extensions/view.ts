@@ -1,6 +1,6 @@
 
 import type { CatalogEntry, ExtensionConfiguration, ExtensionManifest } from "./manifest";
-import type { PaletaDeTema } from "./tema";
+import type { ThemePalette } from "./tema";
 import type { ExtensionOperationKind, ExtensionOperationStatus } from "./vocabulario";
 
 export interface ExtensionOperationView {
@@ -50,7 +50,7 @@ export interface InstalledExtensionView {
   revision: number;
   configuration: ExtensionConfiguration;
 
-  theme_palette: PaletaDeTema | null;
+  theme_palette: ThemePalette | null;
   compatible: boolean;
   compatibility_reason: string | null;
 

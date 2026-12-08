@@ -6,19 +6,19 @@ import { useT } from "@/hooks/i18n/useT";
 import { ArrowSquareOut, Megaphone } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-export interface AnuncioParaMostrar {
+export interface DisplayAd {
   titulo: string | null;
   texto: string | null;
   url?: string | null;
   miniatura?: string | null;
 }
 
-export function AnuncioCard({
+export function AdCard({
   anuncio: ad,
   compacto: compact = false,
   className,
 }: {
-  anuncio: AnuncioParaMostrar;
+  anuncio: DisplayAd;
   compacto?: boolean;
   className?: string;
 }) {

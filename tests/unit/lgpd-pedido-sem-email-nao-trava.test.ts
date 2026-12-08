@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   assinados: [] as string[],
 }));
 
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ valor: "" }) }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: async () => ({ valor: "" }) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
@@ -25,9 +25,9 @@ vi.mock("@/lib/lgpd/pades-signer", () => ({
   isPadesConfigured: () => false,
   signPdfPades: async (b: Buffer) => ({ signed: b, sha256: "abc", signed_pades: false, warning: "pades_key_missing" }),
 }));
-vi.mock("@/lib/lgpd/copia-do-titular", () => ({ partesDoArquivoDoTitular: function* () {} }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({}) }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({ perfilDaOrganizacao: async () => ({ codigo: "BR" }) }));
+vi.mock("@/lib/lgpd/copia-do-titular", () => ({ dataSubjectFileParts: function* () {} }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({}) }));
+vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: async () => ({ codigo: "BR" }) }));
 vi.mock("@/lib/lgpd/email-delivery", async (original) => {
   const real = await original<typeof EmailDelivery>();
   return {

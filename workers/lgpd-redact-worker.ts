@@ -5,12 +5,12 @@ import { createHash } from "node:crypto";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { installationValue } from "@/lib/instalacao/config";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { findContactByExternalId, findLgpdRequest } from "@/lib/lgpd/repository";
-import { evidenciaDoPedido, exclusaoForaDoBrasil, type DadosDoAtestado } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { avisarTitularAposApagamento } from "@/lib/lgpd/aviso-apos-apagar";
-import { emitirAtestadoDeAnonimizacao, type AtestadoEmitido } from "@/lib/lgpd/emitir-atestado";
+import { requestEvidence, deletionOutsideBrazil, type CertificateData } from "@/lib/lgpd/atestado-de-anonimizacao";
+import { notifyDataSubjectAfterErasure } from "@/lib/lgpd/aviso-apos-apagar";
+import { issueAnonymizationCertificate, type IssuedCertificate } from "@/lib/lgpd/emitir-atestado";
 import { cascadeRedactContact } from "@/lib/lgpd/redact-cascade";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -190,11 +190,11 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
 
 
 
-      const perfil = await perfilDaOrganizacao(admin, orgId);
+      const perfil = await organizationProfile(admin, orgId);
 
 
       // These local names are inspected by atestado-no-worker and lgpd-aviso-apos-apagar.
-      const avisaTitular = exclusaoForaDoBrasil(req.request_type, perfil.codigo);
+      const avisaTitular = deletionOutsideBrazil(req.request_type, perfil.codigo);
 
       let emailTitular: string | null = null;
       if (avisaTitular) {
@@ -258,7 +258,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
 
 
       const aviso = avisaTitular
-        ? await avisarTitularAposApagamento(admin, {
+        ? await notifyDataSubjectAfterErasure(admin, {
             organizationId: orgId,
             requestId,
             emailTitular,
@@ -271,7 +271,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
 
 
 
-      let atestadoDoPedido: AtestadoEmitido | { erro: string } | null = null;
+      let atestadoDoPedido: IssuedCertificate | { erro: string } | null = null;
       const instantOfExecution = new Date().toISOString();
       if (avisaTitular) {
         try {
@@ -287,7 +287,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
             dpo_email?: string | null;
             timezone?: string | null;
           } | null;
-          const dataDoAttestation: DadosDoAtestado = {
+          const dataDoAttestation: CertificateData = {
             request_id: requestId,
             organization_id: orgId,
             organization_name: org?.legal_name ?? org?.display_name ?? "not provided",
@@ -295,12 +295,12 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
 
 
             organization_email:
-              org?.dpo_email?.trim() || (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
-            evidencia: evidenciaDoPedido(req.request_payload?.["execucao"], instantOfExecution),
+              org?.dpo_email?.trim() || (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() || null,
+            evidencia: requestEvidence(req.request_payload?.["execucao"], instantOfExecution),
             escopo: req.scope === "tenant" ? "tenant" : "contact",
             fuso: org?.timezone ?? "America/Sao_Paulo",
           };
-          const emitted = await emitirAtestadoDeAnonimizacao(admin, dataDoAttestation);
+          const emitted = await issueAnonymizationCertificate(admin, dataDoAttestation);
           atestadoDoPedido = emitted;
           await audit({
             action: "lgpd.atestado_emitido",

@@ -19,8 +19,8 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: async () => {} }));
 vi.mock("@/lib/branding/saida", () => ({
-  emailDeSuporte: async () => "suporte@exemplo.com",
-  marcaDaSaida: async () => ({
+  supportEmail: async () => "suporte@exemplo.com",
+  outputBranding: async () => ({
     nome: "Produto",
     logoUrl: null,
     accent: "#5b5bd6",
@@ -44,7 +44,7 @@ vi.mock("@/lib/auth/server", () => ({
     idioma: locale.valor === "es" ? "es" : "pt-BR",
     organizations: [{ organization_id: "o", organization_name: "Business", role: "admin" }],
   }),
-  orgAtivaSemPortao: async () => ({ orgId: "o", name: "Business", role: "admin", org_status: "suspended" }),
+  activeOrganizationWithoutGate: async () => ({ orgId: "o", name: "Business", role: "admin", org_status: "suspended" }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -53,7 +53,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/app/app/lgpd/requests/RequestsTable", () => ({ RequestsTable: () => null }));
 vi.mock("@/app/app/lgpd/requests/[id]/_client", () => ({ LgpdRequestDetail: () => null }));
-vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({ OutrasOrganizacoes: () => null }));
+vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({ OtherOrganizations: () => null }));
 
 const SCREENS: Array<[string, () => Promise<ReactElement>]> = [
   ["/403", async () => (await import("@/app/403/page")).default()],

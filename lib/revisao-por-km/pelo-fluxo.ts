@@ -1,9 +1,9 @@
-import { diaLocal, fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
-import { armarProximaRevisao, type ResultadoDaArmacao } from "@/lib/revisao-por-km/decisao";
-import { configuracaoDeRevisaoPorKm } from "@/lib/revisao-por-km/conta";
-import { revisaoPorKmLigadaComMemo } from "@/lib/revisao-por-km/modulo";
+import { localDay, organizationTimeZone } from "@/lib/automation/cron-de-data";
+import { scheduleNextReview, type SchedulingResult } from "@/lib/revisao-por-km/decisao";
+import { mileageReviewConfiguration } from "@/lib/revisao-por-km/conta";
+import { isMileageReviewEnabledWithMemo } from "@/lib/revisao-por-km/modulo";
 
-export interface BancoDaRevisao {
+export interface ReviewDatabase {
   query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>;
 }
 
@@ -19,11 +19,11 @@ function object(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-export async function armarProximaRevisaoPeloFluxo(
-  db: BancoDaRevisao,
+export async function scheduleNextReviewFromWorkflow(
+  db: ReviewDatabase,
   args: { organizationId: string; leadId: string; campoGravado?: string },
-): Promise<ResultadoDaArmacao> {
-  if (!(await revisaoPorKmLigadaComMemo())) {
+): Promise<SchedulingResult> {
+  if (!(await isMileageReviewEnabledWithMemo())) {
     return { status: "nenhuma_escrita", motivo: "modulo_desligado" };
   }
 
@@ -42,7 +42,7 @@ export async function armarProximaRevisaoPeloFluxo(
   const settings = object(row.settings);
   const fields = object(row.campos) ?? {};
 
-  const read = configuracaoDeRevisaoPorKm(settings);
+  const read = mileageReviewConfiguration(settings);
   if (!read.ok) {
     return read.motivo === "ausente"
       ? { status: "nenhuma_escrita", motivo: "sem_configuracao" }
@@ -59,8 +59,8 @@ export async function armarProximaRevisaoPeloFluxo(
     return { status: "nenhuma_escrita", motivo: "sem_km", detalhe: args.campoGravado };
   }
 
-  return armarProximaRevisao(
-    { settings, campos: fields, hoje: diaLocal(new Date(), fusoDaOrganizacao(row.fuso)) },
+  return scheduleNextReview(
+    { settings, campos: fields, hoje: localDay(new Date(), organizationTimeZone(row.fuso)) },
     async (fieldsToSave) => {
       const writing = await db.query(
         `select fn_lead_anotar_campos($1::uuid, $2::uuid, $3::jsonb) as campos`,

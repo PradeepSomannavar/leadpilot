@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -8,6 +8,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * When disabled, the screen is unavailable to everyone:
  */
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  if (!(await moduloLigado(createAdminClient(), "cold_call"))) notFound();
+  if (!(await isModuleEnabled(createAdminClient(), "cold_call"))) notFound();
   return children;
 }

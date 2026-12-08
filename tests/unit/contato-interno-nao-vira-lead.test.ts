@@ -6,17 +6,17 @@ vi.mock("@/lib/logger", () => ({
 
 
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
-  origemDeCampanhaDaConversa: vi.fn(async () => null),
-  marcaDaOrigem: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
+  conversationCampaignOrigin: vi.fn(async () => null),
+  originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({
-  lerClientePelaAgenda: vi.fn(async () => false),
+  readCustomerFromAddressBook: vi.fn(async () => false),
 }));
 
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 
 const ORG = "org-1";
 
@@ -94,7 +94,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("#2353 · contact with internal tag does not become a card", () => {
   it("internal tag in the organization's list → NO card is created, reason 'internal_contact'", async () => {
     const c = newScene({ tags: ["interno"] });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "contato_interno" });
 
@@ -103,21 +103,21 @@ describe("#2353 · contact with internal tag does not become a card", () => {
 
   it("refusal is DIFFERENT from blocking: no writing to `contacts` (does not call is_blocked)", async () => {
     const c = newScene({ tags: ["familia"] });
-    await garantirLeadDaConversa(adminFake(c), DATA);
+    await ensureConversationLead(adminFake(c), DATA);
 
     expect(c.contactWrites).toHaveLength(0);
   });
 
   it("normalizes both sides: 'Internal' matches 'internal'", async () => {
     const c = newScene({ tags: [" Interno "] });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "contato_interno" });
   });
 
   it("any of the tags on the list will do (team, family, ...)", async () => {
     for (const tag of ["equipe", "familia"]) {
       const c = newScene({ tags: ["cliente", tag] });
-      const r = await garantirLeadDaConversa(adminFake(c), DATA);
+      const r = await ensureConversationLead(adminFake(c), DATA);
       expect(r).toMatchObject({ criado: false, motivo: "contato_interno" });
     }
   });
@@ -126,7 +126,7 @@ describe("#2353 · contact with internal tag does not become a card", () => {
 describe("#2353 · regressions — those who are NOT internal remain the same", () => {
   it("contact WITHOUT tag → the card is born in the entry funnel", async () => {
     const c = newScene({ tags: [] });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: true, leadId: "lead-novo", pipelineId: "funil-entrada" });
     expect(c.nascimentos).toBe(1);
@@ -134,13 +134,13 @@ describe("#2353 · regressions — those who are NOT internal remain the same", 
 
   it("tag that is NOT on the internal list (vip) does not prevent the card", async () => {
     const c = newScene({ tags: ["vip"] });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
     expect(r).toMatchObject({ criado: true });
   });
 
   it("organization WITHOUT the list configured → no one is internal", async () => {
     const c = newScene({ tags: ["interno"], settings: {} });
-    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+    const r = await ensureConversationLead(adminFake(c), DATA);
     expect(r).toMatchObject({ criado: true });
   });
 });

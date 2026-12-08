@@ -4,23 +4,23 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  BUCKET_DA_APRESENTACAO,
+  PRESENTATION_BUCKET,
   catalogProductPresentationAudioMutationSchema,
   isOggOpus,
-  MIME_DO_AUDIO_DA_APRESENTACAO,
+  PRESENTATION_AUDIO_MIME,
   publicCatalogProductPresentation,
-  TAMANHO_MAXIMO_DO_AUDIO,
+  MAX_AUDIO_SIZE,
   type CatalogProductPresentationRow,
 } from "@/lib/catalogo/apresentacao";
 import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-bucket";
-import { apresentacaoDoCatalogoLigada } from "@/lib/catalogo/apresentacao-ligada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
+import { transcodeVoiceNote } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -81,8 +81,8 @@ export async function POST(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = paramsSchema.safeParse(await params);
@@ -95,7 +95,7 @@ export async function POST(
     return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
-  const body = await lerCorpoComTeto(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  const body = await readSizeLimitedBody(request, MAX_AUDIO_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The audio must be up to 16 MB."),
@@ -111,11 +111,11 @@ export async function POST(
       requestId,
     });
   }
-  if (file.size <= 0 || file.size > TAMANHO_MAXIMO_DO_AUDIO) {
+  if (file.size <= 0 || file.size > MAX_AUDIO_SIZE) {
     return fail(
-      file.size > TAMANHO_MAXIMO_DO_AUDIO ? "payload_too_large" : "validation_failed",
-      t(file.size > TAMANHO_MAXIMO_DO_AUDIO ? "The audio must be up to 16 MB." : "The file is empty."),
-      file.size > TAMANHO_MAXIMO_DO_AUDIO ? 413 : 422,
+      file.size > MAX_AUDIO_SIZE ? "payload_too_large" : "validation_failed",
+      t(file.size > MAX_AUDIO_SIZE ? "The audio must be up to 16 MB." : "The file is empty."),
+      file.size > MAX_AUDIO_SIZE ? 413 : 422,
       { requestId },
     );
   }
@@ -130,8 +130,8 @@ export async function POST(
 
   const raw = Buffer.from(await file.arrayBuffer());
   const normalized = isOggOpus(raw)
-    ? { buffer: raw, mime: MIME_DO_AUDIO_DA_APRESENTACAO }
-    : await transcodificarNotaDeVoz({
+    ? { buffer: raw, mime: PRESENTATION_AUDIO_MIME }
+    : await transcodeVoiceNote({
         buffer: raw,
         mime: file.type || "application/octet-stream",
         // Without this flag, iPhone M4A (AAC) comes back unchanged and gets the 415 below.
@@ -145,16 +145,16 @@ export async function POST(
   }
   // Conversion can increase file size (a long M4A can become a larger Opus file).
   // The bucket and CHECK limit applies to the stored file, not the input.
-  if (normalized.buffer.length > TAMANHO_MAXIMO_DO_AUDIO) {
+  if (normalized.buffer.length > MAX_AUDIO_SIZE) {
     return fail("payload_too_large", t("The audio must be up to 16 MB."), 413, { requestId });
   }
 
   const path = `${organizationId}/${productId}/${randomUUID()}.ogg`;
   const admin = createAdminClient();
   const { error: uploadError } = await admin.storage
-    .from(BUCKET_DA_APRESENTACAO)
+    .from(PRESENTATION_BUCKET)
     .upload(path, normalized.buffer, {
-      contentType: MIME_DO_AUDIO_DA_APRESENTACAO,
+      contentType: PRESENTATION_AUDIO_MIME,
       upsert: false,
     });
   if (uploadError) {
@@ -167,7 +167,7 @@ export async function POST(
 
   const values = {
     audio_storage_path: path,
-    audio_mime: MIME_DO_AUDIO_DA_APRESENTACAO,
+    audio_mime: PRESENTATION_AUDIO_MIME,
     audio_size_bytes: normalized.buffer.length,
   };
   const supabase = await createClient();
@@ -206,7 +206,7 @@ export async function POST(
   }
   const saved = result.data as unknown as CatalogProductPresentationRow;
   const { data: signed } = await admin.storage
-    .from(BUCKET_DA_APRESENTACAO)
+    .from(PRESENTATION_BUCKET)
     .createSignedUrl(path, 3600);
   await audit({
     organizationId,
@@ -215,7 +215,7 @@ export async function POST(
     resourceType: "catalog_products",
     resourceId: productId,
     requestId,
-    metadata: { bytes: normalized.buffer.length, format: MIME_DO_AUDIO_DA_APRESENTACAO },
+    metadata: { bytes: normalized.buffer.length, format: PRESENTATION_AUDIO_MIME },
   });
   return ok(publicCatalogProductPresentation(saved, signed?.signedUrl ?? null), {
     requestId,
@@ -235,8 +235,8 @@ export async function DELETE(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
     return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = paramsSchema.safeParse(await params);

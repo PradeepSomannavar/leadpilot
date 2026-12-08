@@ -8,15 +8,15 @@ const LIMITE_PADRAO = 15;
 
 const WINDOW_DEFAULT_MS = 7 * 24 * 60 * 60 * 1000;
 
-export interface MemoriaEnvioAlvo {
+export interface SendMemoryTarget {
   organizationId: string;
   conversationId: string;
 }
 
 
-export async function corposEnviadosDesdeUltimaInbound(
+export async function bodiesSentSinceLastInbound(
   db: Queryable,
-  target: MemoriaEnvioAlvo,
+  target: SendMemoryTarget,
   opts: { limite?: number; janelaMs?: number } = {},
 ): Promise<string[]> {
   const limit = opts.limite ?? LIMITE_PADRAO;

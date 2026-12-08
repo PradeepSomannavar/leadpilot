@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
-import { revogarVencidas } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeExpired } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,14 +19,14 @@ void PASSOS_DEPOIS_DO_PORTAO;
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
   // THE IDLE FLOOR (#3731): with no expired credential there is no revocation to do on the third party.
-  if (await recursoOcioso("mcp_a_revogar")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("mcp_a_revogar")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   try {
-    const result = await revogarVencidas(createAdminClient());
+    const result = await revokeExpired(createAdminClient());
     return ok(result, { requestId });
   } catch (err) {
     logger.error("[mcp-oauth-revogacao] a rodada falhou", {

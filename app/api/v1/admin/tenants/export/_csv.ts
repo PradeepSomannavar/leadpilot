@@ -1,13 +1,13 @@
 /** The tenant CSV file — columns, escaping, and redaction (issue #2777). */
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
-import { neutralizarFormula } from "@/lib/csv/neutralizar-formula";
-import { NOTA_REDIGIDA, jaRedigida } from "@/lib/lgpd/cascata";
+import { neutralizeFormula } from "@/lib/csv/neutralizar-formula";
+import { REDACTED_NOTE, alreadyRedacted } from "@/lib/lgpd/cascata";
 
 /**
  * The 11 `AdminTenantRow` columns (`hooks/useAdminTenants.ts`), in the SAME
  * ORDER returned by the read route. No invented fields:
  */
-export const COLUNAS_DO_CSV = [
+export const CSV_COLUMNS = [
   "id",
   "slug",
   "display_name",
@@ -24,7 +24,7 @@ export const COLUNAS_DO_CSV = [
 /** RFC 4180, plus neutralization of cells beginning with a formula character. */
 function csvEscape(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const text = typeof value === "string" ? neutralizarFormula(value) : String(value);
+  const text = typeof value === "string" ? neutralizeFormula(value) : String(value);
   if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }
@@ -45,14 +45,14 @@ function redactedText(value: string | null): string | null {
   if (value === null) return null;
   // Already redacted by anonymization: this EXACT value goes into the file.
   // Rewriting it would remove the marker that makes the row understandable.
-  if (value === NOTA_REDIGIDA || jaRedigida(value)) {
+  if (value === REDACTED_NOTE || alreadyRedacted(value)) {
     return value;
   }
-  return NOTA_REDIGIDA;
+  return REDACTED_NOTE;
 }
 
 /** One data row, in the exact order of `COLUNAS_DO_CSV`. */
-export function linhaDoCsv(row: AdminTenantRow): string {
+export function csvRow(row: AdminTenantRow): string {
   const redacted = row.status === "redacted";
   return [
     row.id,
@@ -72,8 +72,8 @@ export function linhaDoCsv(row: AdminTenantRow): string {
 }
 
 /** BOM + header + rows. */
-export function csvDosTenants(rows: readonly AdminTenantRow[]): string {
-  const fileRows = [COLUNAS_DO_CSV.join(","), ...rows.map(linhaDoCsv)];
+export function tenantsCsv(rows: readonly AdminTenantRow[]): string {
+  const fileRows = [CSV_COLUMNS.join(","), ...rows.map(csvRow)];
   return `\uFEFF${fileRows.join("\n")}\n`;
 }
 
@@ -81,6 +81,6 @@ export function csvDosTenants(rows: readonly AdminTenantRow[]): string {
  * `tenants-YYYY-MM-DD.csv` — the SAME format as the audit export
  * (`audit-YYYY-MM-DD.csv`), with only the prefix changed:
  */
-export function nomeDoArquivo(today: Date = new Date()): string {
+export function fileName(today: Date = new Date()): string {
   return `tenants-${today.toISOString().slice(0, 10)}.csv`;
 }

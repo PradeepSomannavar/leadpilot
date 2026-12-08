@@ -5,13 +5,13 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolverItensDaProposta } from "@/lib/propostas/itens";
-import { propostaItemSchema } from "@/lib/schemas/propostas";
-import { resolverAvisoDeRevisaoSeProntaOuEncerrada } from "@/lib/propostas/aviso-de-revisao";
+import { resolveProposalItems } from "@/lib/propostas/itens";
+import { proposalItemSchema } from "@/lib/schemas/propostas";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
 import { createClient } from "@/lib/supabase/server";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ const patchSchema = z.object({
   valid_until: z.string().date().nullable().optional(),
   prazo_dias_uteis: z.number().int().min(1).max(365).nullable().optional(),
   pagamento: z.string().trim().max(500).nullable().optional(),
-  itens: z.array(propostaItemSchema),
+  itens: z.array(proposalItemSchema),
 });
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -32,9 +32,9 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
@@ -89,9 +89,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
@@ -119,7 +119,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       { requestId },
     );
   }
-  const resolvido = await resolverItensDaProposta(supabase, authz.org.orgId, input.itens, (currentProposal as { moeda: string }).moeda);
+  const resolvido = await resolveProposalItems(supabase, authz.org.orgId, input.itens, (currentProposal as { moeda: string }).moeda);
   if (!resolvido.ok) {
     return fail("validation_failed", t(resolvido.motivo), 422, { requestId });
   }
@@ -175,7 +175,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (insertError) return fail("internal_error", t("Failed to save the items."), 500, { requestId });
   }
 
-  void resolverAvisoDeRevisaoSeProntaOuEncerrada(supabase, authz.org.orgId, id);
+  void resolveReviewNoticeIfReadyOrClosed(supabase, authz.org.orgId, id);
 
   void audit({
     action: "proposal.edited",
@@ -200,9 +200,9 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
@@ -228,7 +228,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   }
 
-  void resolverAvisoDeRevisaoSeProntaOuEncerrada(supabase, authz.org.orgId, id, { forcar: true });
+  void resolveReviewNoticeIfReadyOrClosed(supabase, authz.org.orgId, id, { forcar: true });
 
   void audit({
     action: "proposal.discarded",

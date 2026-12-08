@@ -1,11 +1,11 @@
 import { expect, test } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { agenteAtende } from "../../lib/ai/agents/no-ar";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { isAgentServing } from "../../lib/ai/agents/no-ar";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin: SupabaseClient = createClient(
   env.NEXT_PUBLIC_SUPABASE_URL!,
   env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -43,7 +43,7 @@ async function orgHasAutomaticInAr(orgId: string): Promise<boolean> {
     .select("kind, is_active, paused_at, published_version_id, archived_at")
     .eq("organization_id", orgId)
     .is("archived_at", null);
-  return (date ?? []).some(agenteAtende);
+  return (date ?? []).some(isAgentServing);
 }
 
 async function seed(orgId: string) {
@@ -89,7 +89,7 @@ test.describe("Inbox: tabs ask who is in charge", () => {
   let orgId = "";
 
   test.beforeEach(async () => {
-    orgId = (lerCreds() as unknown as { org_id: string }).org_id;
+    orgId = (readCredentials() as unknown as { org_id: string }).org_id;
     await seed(orgId);
   });
 
@@ -100,7 +100,7 @@ test.describe("Inbox: tabs ask who is in charge", () => {
   test("Queue only shows those waiting for a PERSON; Automatic shows what the robot drives", async ({
     page,
   }) => {
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     await page.goto("/app/inbox");
 
     const list = page.getByRole("main").or(page.locator("body"));

@@ -1,17 +1,17 @@
 
-export interface BandaDePercentual {
+export interface PercentageBand {
   min: number;
   max: number;
 }
 
-export interface ConfigClassificacaoInicial {
+export interface InitialClassificationConfig {
 
   maxScoreConhecido: number;
 
-  bandas: { A: BandaDePercentual; B: BandaDePercentual; C: BandaDePercentual };
+  bandas: { A: PercentageBand; B: PercentageBand; C: PercentageBand };
 }
 
-export const CONFIG_CLASSIFICACAO_INICIAL: ConfigClassificacaoInicial = {
+export const INITIAL_CLASSIFICATION_CONFIG: InitialClassificationConfig = {
   maxScoreConhecido: 100,
   bandas: {
     A: { min: 70, max: 100 },

@@ -17,7 +17,7 @@ import {
 import { ArrowBendUpLeft, CaretDown } from "@/lib/ui/icons";
 
 /** A VOLTA — o caminho de saída do wizard para quem tem outra organização. */
-export function OutrasOrganizacoes({
+export function OtherOrganizations({
   outras,
 }: {
   outras: Array<{ id: string; nome: string }>;

@@ -1,9 +1,9 @@
 
-import type { OrigemDaPassagem } from "@/lib/escalacao/passagem";
+import type { HandoffSource } from "@/lib/escalacao/passagem";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
 
-export const SECOES_DA_EQUIPE = {
+export const TEAM_SECTIONS = {
   conversation_notes:
     "internal note: what the team noted for the team in the conversation, with the name of whoever wrote it and the attachment's path in storage (in Portugal, the text and the date come back: `NOTAS_SOBRE_O_TITULAR`)",
   case_chat_messages: "the team's internal conversation with the AI about the case",
@@ -12,7 +12,7 @@ export const SECOES_DA_EQUIPE = {
 } as const satisfies Partial<Record<keyof ExportPayload, string>>;
 
 
-export const O_QUE_FICA = {
+export const WHAT_STAYS = {
   request_id: "their request's reference number (the email quotes the beginning)",
   organization_id: "the \"internal ID\" the PDF already prints for support",
   organization_legal_name: "the controller: whoever is responsible for the data",
@@ -88,7 +88,7 @@ export const O_QUE_FICA = {
 } as const;
 
 
-const _everySectionDecided = { ...O_QUE_FICA, ...SECOES_DA_EQUIPE } satisfies Record<keyof ExportPayload, string>;
+const _everySectionDecided = { ...WHAT_STAYS, ...TEAM_SECTIONS } satisfies Record<keyof ExportPayload, string>;
 void _everySectionDecided;
 
 
@@ -96,7 +96,7 @@ const TEXT_OF_AI_IN_CASE =
   "what the AI (or the system, in the fail-safe) typed when opening the case, for the team's queue (doc 110, 1A)";
 
 
-export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const TEAM_FIELDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   honorarios_contratos: {
     repasse_advogado_pct: "how much the firm passes on to the lawyer: internal split, not their data",
   },
@@ -136,7 +136,7 @@ export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, s
 };
 
 
-export const NOTAS_SOBRE_O_TITULAR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const NOTES_ABOUT_DATA_SUBJECT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   sales: { notes: "note the agent wrote on the tab" },
   "b2b.pessoa": { notes: "team note about the person in the company base" },
   "b2b.vinculos": { notes: "team note about the link to the company" },
@@ -151,10 +151,10 @@ export const NOTAS_SOBRE_O_TITULAR: Readonly<Record<string, Readonly<Record<stri
 const COUNTRIES_RECEIVING_NOTES = new Set(["PT"]);
 
 
-const SOURCE_WRITING_BY_TEAM: OrigemDaPassagem = "caso_escalado";
+const SOURCE_WRITING_BY_TEAM: HandoffSource = "caso_escalado";
 
 
-const SOURCES_TYPED_BY_AI: ReadonlySet<string> = new Set<OrigemDaPassagem>([
+const SOURCES_TYPED_BY_AI: ReadonlySet<string> = new Set<HandoffSource>([
   "ferramenta_do_modelo",
   "mcp_externo",
 ]);
@@ -203,10 +203,10 @@ const projectionOf = (country: string): Projection => ({
 
 function keysThatAreOfRow(section: string, row: Object, p: Projection): Set<string> {
   const output = new Set<string>();
-  const fields = CAMPOS_DA_EQUIPE[section];
+  const fields = TEAM_FIELDS[section];
   if (fields) for (const field of Object.keys(fields)) output.add(field);
   if (!p.recebeAsNotas) {
-    const notes = NOTAS_SOBRE_O_TITULAR[section];
+    const notes = NOTES_ABOUT_DATA_SUBJECT[section];
     if (notes) for (const field of Object.keys(notes)) output.add(field);
   }
   if (section === "passagens") {
@@ -272,7 +272,7 @@ function projectSection(section: string, value: unknown, p: Projection): unknown
 
 
 function* planOfSections(data: ExportPayload, country: string): Generator<[string, unknown]> {
-  const ofTeam = new Set(Object.keys(SECOES_DA_EQUIPE));
+  const ofTeam = new Set(Object.keys(TEAM_SECTIONS));
   for (const [section, value] of Object.entries(data)) {
     if (value === undefined || typeof value === "function") continue;
     if (section === "conversation_notes" || ofTeam.has(section)) continue;
@@ -284,7 +284,7 @@ function* planOfSections(data: ExportPayload, country: string): Generator<[strin
 }
 
 
-export function copiaDoTitular(data: ExportPayload, country: string): Object {
+export function dataSubjectCopy(data: ExportPayload, country: string): Object {
   const p = projectionOf(country);
   const copy: Object = {};
   for (const [section, value] of planOfSections(data, country)) copy[section] = projectSection(section, value, p);
@@ -354,7 +354,7 @@ function* writeSection(section: string, value: unknown, level: number, p: Projec
 }
 
 
-export function* partesDoArquivoDoTitular(data: ExportPayload, country: string): Generator<string> {
+export function* dataSubjectFileParts(data: ExportPayload, country: string): Generator<string> {
   const p = projectionOf(country);
   let first = true;
   yield "{";

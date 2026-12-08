@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import type { NomeDoEvento, PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
+import type { EventName, AdPlatform } from "@/lib/plataformas-de-anuncio/types";
 
-export type StatusDeEnvio = "sent" | "skipped" | "error";
+export type SendStatus = "sent" | "skipped" | "error";
 
-export interface RegistroDeEnvio {
+export interface SendRecord {
   organizationId: string;
   leadId: string;
-  plataforma: PlataformaDeAnuncio;
-  evento: NomeDoEvento;
-  status: StatusDeEnvio;
+  plataforma: AdPlatform;
+  evento: EventName;
+  status: SendStatus;
   motivo: string | null;
   eventoId: string | null;
   valorCentavos?: number | null;
@@ -23,11 +23,11 @@ export interface RegistroDeEnvio {
   metaEventName?: string;
 }
 
-export async function lerRegistro(
+export async function readRecord(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
-  event: NomeDoEvento,
+  event: EventName,
 ) {
   const { data, error } = await admin
     .from("ad_conversion_dispatches")
@@ -52,18 +52,18 @@ export async function lerRegistro(
   } | null;
 }
 
-export async function jaFoiEnviada(
+export async function wasAlreadySent(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
-  eventLocal: NomeDoEvento,
+  eventLocal: EventName,
 ): Promise<boolean> {
-  return (await lerRegistro(admin, organizationId, leadId, eventLocal))?.status === "sent";
+  return (await readRecord(admin, organizationId, leadId, eventLocal))?.status === "sent";
 }
 
-export async function registraEnvio(
+export async function recordSend(
   admin: SupabaseClient,
-  record: RegistroDeEnvio,
+  record: SendRecord,
 ): Promise<void> {
   const { error } = await admin.from("ad_conversion_dispatches").upsert(
     {

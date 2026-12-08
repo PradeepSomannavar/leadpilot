@@ -1,21 +1,21 @@
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const RULE = "a0d00000-0000-4000-8000-000000000001";
 const EXECUTION = "a0d10000-0000-4000-8000-000000000001";
-export const NOME_DA_REGRA = "Separar o novo paciente por especialidade";
+export const RULE_NAME = "Separar o novo paciente por especialidade";
 
 const tagLocal = (tag: string) => ({ type: "add_tag", config: { tags: [tag] } });
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  semErro(await db.from("automation_rules").delete().eq("organization_id", org).eq("id", RULE), "limpar regra");
+  assertNoError(await db.from("automation_rules").delete().eq("organization_id", org).eq("id", RULE), "limpar regra");
 
-  const created = ha(15 * 24 * 60);
-  semErro(
+  const created = timeAgo(15 * 24 * 60);
+  assertNoError(
     await db.from("automation_rules").insert({
       id: RULE,
       organization_id: org,
-      name: NOME_DA_REGRA,
+      name: RULE_NAME,
       trigger_event: "lead.created",
       trigger_config: {},
       conditions: [],
@@ -37,7 +37,7 @@ export async function semear(c: Contexto) {
         },
       ],
       run_count: 1,
-      last_run_at: ha(3 * 60),
+      last_run_at: timeAgo(3 * 60),
       created_at: created,
       created_by_user_id: person.helena,
       last_change_actor_kind: "user",
@@ -46,14 +46,14 @@ export async function semear(c: Contexto) {
     "regra com o passo A IA decide",
   );
 
-  semErro(
+  assertNoError(
     await db.from("automation_rule_runs").insert({
       id: EXECUTION,
       organization_id: org,
       rule_id: RULE,
       event_id: null,
       status: "partial",
-      created_at: ha(3 * 60),
+      created_at: timeAgo(3 * 60),
       actions_result: [
         { type: "add_tag", status: "success", detail: {} },
         { type: "ai_decide", status: "skipped", detail: { reason: "ai_decide_desligado_na_empresa" } },

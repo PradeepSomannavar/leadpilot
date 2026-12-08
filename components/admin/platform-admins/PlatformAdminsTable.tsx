@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { formatDistanceToNow } from "date-fns";
@@ -118,7 +118,7 @@ interface PlatformAdminsTableProps {
 }
 
 export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (data.length === 0) return <EmptyState />;
 

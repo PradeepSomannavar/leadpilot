@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS, PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 
-import { escolherSessaoParaEnvio, sessaoProntaParaEnvio } from "./start-conversation";
+import { chooseSessionForSend, isSessionReadyToSend } from "./start-conversation";
 
-const PROVIDERS_THAT_REACH_DEVICE: readonly string[] = PROVIDERS_DE_TELEFONE;
-
-
-const DEVICE_PROVIDER = PROVIDERS_DE_TELEFONE[0] as string;
+const PROVIDERS_THAT_REACH_DEVICE: readonly string[] = PHONE_PROVIDERS;
 
 
-const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
+const DEVICE_PROVIDER = PHONE_PROVIDERS[0] as string;
+
+
+const PROVIDER_SOCIAL = MESSAGE_PROVIDERS.find(
   (p) => !PROVIDERS_THAT_REACH_DEVICE.includes(p),
 ) as string;
 
@@ -98,7 +98,7 @@ function providerOf(sessionId: string | null, rows: Row[]): string | null {
 describe("PHONE destinations select a channel that reaches the device (#3358)", () => {
   it("`ensureConversation` receives the WhatsApp session even when the social session is older", async () => {
     const scenario = [SOCIAL, WHATSAPP];
-    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+    const sessionDeliveredOnEnsureConversation = await isSessionReadyToSend(
       databaseOfFake(scenario),
       "org-1",
       { preferirTelefone: true },
@@ -112,7 +112,7 @@ describe("PHONE destinations select a channel that reaches the device (#3358)", 
 
   it("organization with ONLY social channels still selects the oldest WORKING session", async () => {
     const onlySocial = [SOCIAL, FACEBOOK];
-    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+    const sessionDeliveredOnEnsureConversation = await isSessionReadyToSend(
       databaseOfFake(onlySocial),
       "org-1",
       { preferirTelefone: true },
@@ -126,7 +126,7 @@ describe("PHONE destinations select a channel that reaches the device (#3358)", 
 
   it("offline WhatsApp still beats WORKING social channels for phone destinations", async () => {
     const withWhatsappOutsideOfAr = [SOCIAL, { ...WHATSAPP, status: "STOPPED" }];
-    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+    const sessionDeliveredOnEnsureConversation = await isSessionReadyToSend(
       databaseOfFake(withWhatsappOutsideOfAr),
       "org-1",
       { preferirTelefone: true },
@@ -141,7 +141,7 @@ describe("PHONE destinations select a channel that reaches the device (#3358)", 
 
 
     const withWhatsappArchived = [SOCIAL, { ...WHATSAPP, archived_at: "2026-07-01T00:00:00Z" }];
-    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+    const sessionDeliveredOnEnsureConversation = await isSessionReadyToSend(
       databaseOfFake(withWhatsappArchived),
       "org-1",
       { preferirTelefone: true },
@@ -153,8 +153,8 @@ describe("PHONE destinations select a channel that reaches the device (#3358)", 
   it("callers WITHOUT the preference still select by creation order", async () => {
     const scenarioLocal = [SOCIAL, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("instagram");
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1", {})).toBe("instagram");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("instagram");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1", {})).toBe("instagram");
   });
 });
 
@@ -172,20 +172,20 @@ describe("opening without a selected channel skips DISABLED channels (#4092)", (
 
     const scenarioLocal = [OFF, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
   });
 
   it("ALL disabled: returns no session rather than selecting a dead channel", async () => {
     const scenarioLocal = [OFF, { ...SOCIAL, metadata: { disabled: true } }];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBeNull();
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBeNull();
   });
 
   it("`disabled: false` does NOT disable: uses the product's strict `=== true` check", async () => {
     const explicit = { ...OFF, metadata: { disabled: false } };
     const scenarioLocal = [explicit, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("desligado");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("desligado");
   });
 
   it("offline channels still lose to WORKING channels even when older", async () => {
@@ -194,14 +194,14 @@ describe("opening without a selected channel skips DISABLED channels (#4092)", (
     const stopped = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-01-01T00:00:00Z" };
     const scenarioLocal = [stopped, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
   });
 
   it("without WORKING channels, the final unarchived fallback remains unchanged", async () => {
     const stopped = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-06-01T00:00:00Z" };
     const scenarioLocal = [OFF, stopped];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("parado");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("parado");
   });
 
   it("ties still choose the OLDEST send-capable channel, not the newest", async () => {
@@ -209,14 +209,14 @@ describe("opening without a selected channel skips DISABLED channels (#4092)", (
     const readyB = { ...WHATSAPP, id: "pronto-b", created_at: "2026-04-01T00:00:00Z" };
     const scenarioLocal = [OFF, readyA, readyB];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("pronto-a");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("pronto-a");
   });
 
   it("another organization's channel is excluded even when oldest and enabled", async () => {
     const ofOther = { ...WHATSAPP, id: "da-outra", organization_id: "org-2" };
     const scenarioLocal = [ofOther, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
+    expect(await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
   });
 
   it("PHONE destination skips disabled channels while retaining preference over newer social channels", async () => {
@@ -224,21 +224,21 @@ describe("opening without a selected channel skips DISABLED channels (#4092)", (
     const scenarioLocal = [OFF, socialNew, WHATSAPP];
 
     expect(
-      await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1", { preferirTelefone: true }),
+      await isSessionReadyToSend(databaseOfFake(scenarioLocal), "org-1", { preferirTelefone: true }),
     ).toBe("whatsapp");
   });
 
   it("selection explains missing sessions: `todosDesligados` distinguishes all-disabled from no channels", async () => {
-    const withoutAnything = await escolherSessaoParaEnvio(databaseOfFake([]), "org-1");
+    const withoutAnything = await chooseSessionForSend(databaseOfFake([]), "org-1");
     expect(withoutAnything).toEqual({ id: null, todosDesligados: false });
 
-    const allDisabled = await escolherSessaoParaEnvio(
+    const allDisabled = await chooseSessionForSend(
       databaseOfFake([OFF, { ...SOCIAL, metadata: { disabled: true } }]),
       "org-1",
     );
     expect(allDisabled).toEqual({ id: null, todosDesligados: true });
 
-    const withOneReady = await escolherSessaoParaEnvio(
+    const withOneReady = await chooseSessionForSend(
       databaseOfFake([OFF, WHATSAPP]),
       "org-1",
     );

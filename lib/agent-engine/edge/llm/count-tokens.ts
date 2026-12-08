@@ -2,7 +2,7 @@
 import type { ToolSet } from 'ai';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
-import { ESQUEMA_SEM_PADRAO_PADRAO, esquemaParaOProvedor } from './stable-prefix';
+import { DEFAULT_SCHEMA_WITHOUT_DEFAULTS, schemaForProvider } from './stable-prefix';
 import type { Logger } from '../../obs/logger';
 
 
@@ -77,7 +77,7 @@ async function toAnthropicTools(
     out.push({
       name,
       ...(t.description !== undefined ? { description: t.description } : {}),
-      input_schema: await esquemaParaOProvedor(t.inputSchema, { semPadrao: withoutPattern }),
+      input_schema: await schemaForProvider(t.inputSchema, { semPadrao: withoutPattern }),
     });
   }
   return out;
@@ -92,7 +92,7 @@ export async function countPrefixTokens(input: CountPrefixTokensInput): Promise<
       ? {
           tools: await toAnthropicTools(
             input.tools,
-            input.esquemaSemPadrao ?? ESQUEMA_SEM_PADRAO_PADRAO,
+            input.esquemaSemPadrao ?? DEFAULT_SCHEMA_WITHOUT_DEFAULTS,
           ),
         }
       : {}),

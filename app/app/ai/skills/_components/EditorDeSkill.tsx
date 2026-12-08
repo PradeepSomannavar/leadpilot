@@ -16,9 +16,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useSkill, useSalvarSkill, useSkillVersions, useRestaurarSkill } from "@/hooks/ai/useSkills";
+import { useSkill, useSaveSkill, useSkillVersions, useRestoreSkill } from "@/hooks/ai/useSkills";
 
 /** Same limit as the backend (`MAX_SKILL_BODY_LINES` in lib/agent-engine/agent/skills.ts). */
 const MAX_ROWS = 200;
@@ -43,13 +43,13 @@ function parseKeywords(text: string): string[] {
     .filter((k) => k !== "");
 }
 
-export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto: onDialogOpenChange }: Props) {
+export function SkillEditor({ nome: displayName, aberto: isOpen, aoMudarAberto: onDialogOpenChange }: Props) {
   const t = useT();
-  const languageTag = useTagDeIdioma();
+  const languageTag = useLanguageTag();
   const skill = useSkill(isOpen ? displayName : null);
-  const save = useSalvarSkill();
+  const save = useSaveSkill();
   const versions = useSkillVersions(isOpen ? displayName : null);
-  const restore = useRestaurarSkill();
+  const restore = useRestoreSkill();
 
   const [draftDescription, setDescription] = useState("");
   const [keywords, setKeywords] = useState("");

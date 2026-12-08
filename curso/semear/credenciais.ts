@@ -1,7 +1,7 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const credentialId =(n: number) => `d1140000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const DAY = 24 * 60;
@@ -21,16 +21,16 @@ function encrypted(key: string) {
   };
 }
 
-export async function limpar(c: Contexto) {
-  semErro(
+export async function clear(c: Context) {
+  assertNoError(
     await c.db.from("ai_provider_credentials").delete().eq("organization_id", c.org).in("id", [1, 2, 3].map(credentialId)),
     "limpar as chaves do curso",
   );
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  await limpar(c);
+  await clear(c);
 
   const KEYS = [
     {
@@ -39,8 +39,8 @@ export async function semear(c: Contexto) {
       label: "Chave principal",
       chave: "sk-cursoBemViver-principal-nao-vale-7Kq2",
       base_url: "https://ia.clinicabemviver.com.br/v1",
-      criada: ha(40 * DAY),
-      validated_at: ha(40 * DAY - 1),
+      criada: timeAgo(40 * DAY),
+      validated_at: timeAgo(40 * DAY - 1),
       validation_error: null,
       models_available: ["gpt-4o-mini", "gpt-4o", "llama-3.1-70b-instruct"],
     },
@@ -50,7 +50,7 @@ export async function semear(c: Contexto) {
       label: "Chave antiga da recepção",
       chave: "rqsty-cursoBemViver-antiga-nao-vale-Rx8m",
       base_url: null,
-      criada: ha(200 * DAY),
+      criada: timeAgo(200 * DAY),
       validated_at: null,
       validation_error: "auth_failed_401",
       models_available: null,
@@ -61,14 +61,14 @@ export async function semear(c: Contexto) {
       label: "Chave de testes",
       chave: "sk-cursoBemViver-testes-nao-vale-d41f",
       base_url: null,
-      criada: ha(3 * DAY),
+      criada: timeAgo(3 * DAY),
       validated_at: null,
       validation_error: null,
       models_available: null,
     },
   ];
 
-  semErro(
+  assertNoError(
     await db.from("ai_provider_credentials").insert(
       KEYS.map((k) => ({
         id: credentialId(k.n),

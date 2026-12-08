@@ -3,24 +3,24 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { CampoEditavel, Origem } from "@/components/admin/CampoDaInstalacao";
+import { EditableField, SourceBadge } from "@/components/admin/CampoDaInstalacao";
 import { Card } from "@/components/ui/card";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { MotivoDeDiagnostico } from "@/lib/instalacao/catalogo";
+import type { DiagnosticReason } from "@/lib/instalacao/catalogo";
 
-import type { LinhaDaTela } from "./page";
+import type { DisplayRow } from "./page";
 
 interface Group {
   grupo: string;
   titulo: string;
   resumo: string;
-  linhas: LinhaDaTela[];
+  linhas: DisplayRow[];
   /** Where to find what is NOT configured here. */
   ponteiro?: { href: string; texto: string };
 }
 
-const SHORT_REASON: Record<MotivoDeDiagnostico, string> = {
+const SHORT_REASON: Record<DiagnosticReason, string> = {
   de_partida: "Required for the system to start",
   chave_mestra: "It's the key that protects the others",
   gravada_na_montagem: "Recorded when the program was built",
@@ -28,8 +28,8 @@ const SHORT_REASON: Record<MotivoDeDiagnostico, string> = {
   lida_no_boot_de_outro_processo: "Read by another program at startup",
 };
 
-function DiagnosticField({ linha: row, idioma }: { linha: LinhaDaTela; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+function DiagnosticField({ linha: row, idioma }: { linha: DisplayRow; idioma: Idioma }) {
+  const t = (s: string) => translate(s, idioma);
   const [open, setOpen] = useState(false);
   const { definicao: definition, estado: state } = row;
 
@@ -37,7 +37,7 @@ function DiagnosticField({ linha: row, idioma }: { linha: LinhaDaTela; idioma: I
     <div className="space-y-2 border-t border-border/60 py-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium">{t(definition.rotulo)}</span>
-        <Origem fonte={state.fonte} idioma={idioma} />
+        <SourceBadge fonte={state.fonte} idioma={idioma} />
       </div>
       <p className="text-sm text-text-muted">{t(definition.explicacao)}</p>
 
@@ -75,8 +75,8 @@ function DiagnosticField({ linha: row, idioma }: { linha: LinhaDaTela; idioma: I
   );
 }
 
-export function PainelDeConfiguracao({ grupos: groups, idioma }: { grupos: Group[]; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+export function SettingsDashboard({ grupos: groups, idioma }: { grupos: Group[]; idioma: Idioma }) {
+  const t = (s: string) => translate(s, idioma);
   return (
     <div className="space-y-6">
       {groups.map((g) => (
@@ -99,7 +99,7 @@ export function PainelDeConfiguracao({ grupos: groups, idioma }: { grupos: Group
           <div className="mt-3">
             {g.linhas.map((row) =>
               row.definicao.controle === "edita" ? (
-                <CampoEditavel key={row.definicao.chave} linha={row} idioma={idioma} />
+                <EditableField key={row.definicao.chave} linha={row} idioma={idioma} />
               ) : (
                 <DiagnosticField key={row.definicao.chave} linha={row} idioma={idioma} />
               ),

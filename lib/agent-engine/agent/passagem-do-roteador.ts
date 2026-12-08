@@ -1,17 +1,17 @@
 
 import type pg from 'pg';
 
-import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
-import { IDIOMA_DA_CONVERSA } from '@/lib/prospecting/idioma';
+import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
+import { CONVERSATION_LANGUAGE } from '@/lib/prospecting/idioma';
 
 
-export interface PassagemRecebida {
+export interface ReceivedHandoff {
   agenteAnteriorId: string;
   agenteAnteriorNome: string | null;
 }
 
 
-export async function idiomaDaOrganizacaoDoTurno(
+export async function turnOrganizationLanguage(
   db: Pick<pg.Pool, 'query'>,
   tenantId: string,
   log: { warn: (msg: string, fields?: Record<string, unknown>) => void },
@@ -21,23 +21,23 @@ export async function idiomaDaOrganizacaoDoTurno(
       'select locale from organizations where id=$1',
       [tenantId],
     );
-    return normalizarIdioma(rows[0]?.locale ?? null);
+    return normalizeLanguage(rows[0]?.locale ?? null);
   } catch (err) {
     log.warn('passagem do roteador: locale da organização não lido — aviso sai em português', {
       tenantId,
       error: err instanceof Error ? err.message : String(err),
     });
-    return normalizarIdioma(null);
+    return normalizeLanguage(null);
   }
 }
 
 
-export const TITULO_DO_BLOCO_DE_PASSAGEM =
+export const HANDOFF_BLOCK_TITLE =
   '## Conversation handoff — this conversation JUST came to you';
 
 
-export function montarBlocoDePassagemDoRoteador(
-  passagem: PassagemRecebida | null | undefined,
+export function buildRouterHandoffBlock(
+  passagem: ReceivedHandoff | null | undefined,
   language: Idioma = 'en',
   customerNotified = false,
 ): string {
@@ -53,22 +53,22 @@ export function montarBlocoDePassagemDoRoteador(
     ? "- DON'T introduce yourself again or repeat the switch notice: the customer already got it. Resume the conversation saying where things stand."
     : '- Introduce yourself to the customer by your name and say, in one sentence, that you\'ll continue the conversation.';
   return [
-    TITULO_DO_BLOCO_DE_PASSAGEM,
+    HANDOFF_BLOCK_TITLE,
     `This number's router changed who handles this conversation: up to the previous message it was ${ofWho} replying, and now it's you. ${situationOfCustomer}`,
     '',
     firstInstruction,
     "- Continue from where the conversation is: DON'T start over, DON'T repeat questions the history already answers and don't ask again for details the customer already gave. What the previous agent agreed with the customer still applies.",
-    `- Speak ${IDIOMA_DA_CONVERSA[language]} — this organization's language.`,
+    `- Speak ${CONVERSATION_LANGUAGE[language]} — this organization's language.`,
   ].join('\n');
 }
 
 
 
 
-export const SEQ_DA_PASSAGEM_AO_CLIENTE = -1;
+export const CUSTOMER_HANDOFF_SEQUENCE = -1;
 
 
-export type DesfechoDoEnvioDaPassagem =
+export type HandoffSendOutcome =
   | 'sent'
   | 'already_sent'
   | 'queued'
@@ -77,7 +77,7 @@ export type DesfechoDoEnvioDaPassagem =
   | 'unavailable';
 
 
-export interface TrocaQuePedeAviso {
+export interface AgentChangeRequiringNotice {
 
   outcome: string;
 
@@ -88,7 +88,7 @@ export interface TrocaQuePedeAviso {
   agenteNovoId: string | null | undefined;
 }
 
-export type DesfechoDaPassagemAoCliente =
+export type CustomerHandoffOutcome =
   | { enviado: true; desfecho: 'sent' | 'already_sent' }
   | {
       enviado: false;
@@ -103,7 +103,7 @@ export type DesfechoDaPassagemAoCliente =
     };
 
 
-export function textoDaPassagemAoCliente(change: TrocaQuePedeAviso): string | null {
+export function customerHandoffText(change: AgentChangeRequiringNotice): string | null {
   if (change.outcome !== 'reclassified') return null;
   const text = change.textoConfigurado?.trim() ?? '';
   if (text === '') return null;
@@ -114,18 +114,18 @@ export function textoDaPassagemAoCliente(change: TrocaQuePedeAviso): string | nu
 }
 
 
-export async function avisarClienteDaTrocaDeAgente(
+export async function notifyCustomerOfAgentChange(
   deps: {
-    enviar: (textLocal: string) => Promise<DesfechoDoEnvioDaPassagem>;
+    enviar: (textLocal: string) => Promise<HandoffSendOutcome>;
     log: {
       info: (msg: string, fields?: Record<string, unknown>) => void;
       warn: (msg: string, fields?: Record<string, unknown>) => void;
     };
   },
-  changeLocal: TrocaQuePedeAviso,
-): Promise<DesfechoDaPassagemAoCliente> {
+  changeLocal: AgentChangeRequiringNotice,
+): Promise<CustomerHandoffOutcome> {
   if (changeLocal.outcome !== 'reclassified') return { enviado: false, motivo: 'nao_e_troca' };
-  const textLocal2 = textoDaPassagemAoCliente(changeLocal);
+  const textLocal2 = customerHandoffText(changeLocal);
   if (textLocal2 === null) {
     const reason =
       (changeLocal.textoConfigurado?.trim() ?? '') === '' ? 'sem_texto' : 'mesmo_agente';

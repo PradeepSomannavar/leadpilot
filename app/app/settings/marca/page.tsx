@@ -4,26 +4,26 @@
  */
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { marcaDaOrganizacaoDeSettings } from "@/lib/branding/organizacao";
-import { estadoDaContaResend } from "@/lib/email/resend-da-organizacao";
-import { dominioDeEndereco } from "@/lib/email/dominio-de-envio";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { organizationBrandingFromSettings } from "@/lib/branding/organizacao";
+import { resendAccountStatus } from "@/lib/email/resend-da-organizacao";
+import { domainFromAddress } from "@/lib/email/dominio-de-envio";
 import { env } from "@/lib/env";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDaMarcaDaOrganizacao } from "./_form";
-import { DominioDeEnvio } from "./_dominio-de-envio";
+import { OrganizationBrandingForm } from "./_form";
+import { SendingDomain } from "./_dominio-de-envio";
 
 export const metadata = { title: "Branding" };
 export const dynamic = "force-dynamic";
 
-export default async function MarcaDaOrganizacaoPage() {
+export default async function OrganizationBrandingPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -40,30 +40,30 @@ export default async function MarcaDaOrganizacaoPage() {
     .eq("id", activeOrg.orgId)
     .maybeSingle();
 
-  const gravada = marcaDaOrganizacaoDeSettings(data?.settings ?? null);
-  const linha = await marcaDaInstalacao();
+  const gravada = organizationBrandingFromSettings(data?.settings ?? null);
+  const linha = await installationBranding();
   const idioma = user.idioma;
   // O vocabulário da EMPRESA no país (#2503): a dica do relatório nomeia o
   // campo do cadastro e a lei, e os dois mudam com o país.
-  const perfil = perfilDoPais(data?.country);
+  const perfil = countryProfile(data?.country);
   // A CONTA Resend conectada (#3287, fatia da conta própria). A tabela tem RLS
   // SEM policy (a chave é segredo), então só o admin client lê — e ele lê SÓ as …
-  let contaResend: Awaited<ReturnType<typeof estadoDaContaResend>> = null;
+  let contaResend: Awaited<ReturnType<typeof resendAccountStatus>> = null;
   let contaIndisponivel = false;
-  try { contaResend = await estadoDaContaResend(createAdminClient(), activeOrg.orgId); }
+  try { contaResend = await resendAccountStatus(createAdminClient(), activeOrg.orgId); }
   catch { contaIndisponivel = true; }
   // Reply-To pode apontar a outra empresa; quem envia é o From da conta.
-  const dominioDoRemetente = dominioDeEndereco(contaResend?.from_email);
+  const dominioDoRemetente = domainFromAddress(contaResend?.from_email);
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Branding", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Branding", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {traduzir("The name and color your company shows to people working here.", idioma)}
+          {translate("The name and color your company shows to people working here.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
 
-      <FormularioDaMarcaDaOrganizacao
+      <OrganizationBrandingForm
         gravada={{
           app_name: gravada?.app_name ?? null,
           accent_hex: gravada?.accent_hex ?? null,
@@ -109,7 +109,7 @@ export default async function MarcaDaOrganizacaoPage() {
         }}
       />
 
-      <DominioDeEnvio key={dominioDoRemetente ?? "sem-conta"} dominioInicial={dominioDoRemetente} contaIndisponivel={contaIndisponivel} idioma={idioma} />
+      <SendingDomain key={dominioDoRemetente ?? "sem-conta"} dominioInicial={dominioDoRemetente} contaIndisponivel={contaIndisponivel} idioma={idioma} />
     </div>
   );
 }

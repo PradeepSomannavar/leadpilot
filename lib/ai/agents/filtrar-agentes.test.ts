@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filtrarAgentes } from "./filtrar-agentes";
+import { filterAgents } from "./filtrar-agentes";
 
 const AGENTS = [
   { name: "Atendimento Pós-venda" },
@@ -9,7 +9,7 @@ const AGENTS = [
   { name: "Finance" },
 ];
 
-const names = (term: string) => filtrarAgentes(AGENTS, term).map((a) => a.name);
+const names = (term: string) => filterAgents(AGENTS, term).map((a) => a.name);
 
 describe("Agents: \"pos-venda\" finds \"Pós-venda\" (#4165)", () => {
   it("without accents, the accented agent stays in the list", () => {
@@ -29,8 +29,8 @@ describe("Agents: \"pos-venda\" finds \"Pós-venda\" (#4165)", () => {
   });
 
   it("an empty term returns the whole list with the same reference", () => {
-    expect(filtrarAgentes(AGENTS, "")).toBe(AGENTS);
-    expect(filtrarAgentes(AGENTS, "   ")).toBe(AGENTS);
+    expect(filterAgents(AGENTS, "")).toBe(AGENTS);
+    expect(filterAgents(AGENTS, "   ")).toBe(AGENTS);
   });
 
   it("finds matches inside the name, not just at the start", () => {
@@ -45,7 +45,7 @@ const WITH_DESCRIPTION = [
   { name: "Sem descrição" },
 ];
 
-const foundItems = (term: string) => filtrarAgentes(WITH_DESCRIPTION, term).map((a) => a.name);
+const foundItems = (term: string) => filterAgents(WITH_DESCRIPTION, term).map((a) => a.name);
 
 describe("Agents: the term also matches the description (#4593)", () => {
   it("a term present only in the description finds the agent", () => {
@@ -68,7 +68,7 @@ describe("Agents: the term also matches the description (#4593)", () => {
   });
 
   it("null or absent descriptions do not crash the function", () => {
-    expect(() => filtrarAgentes(WITH_DESCRIPTION, "suporte")).not.toThrow();
+    expect(() => filterAgents(WITH_DESCRIPTION, "suporte")).not.toThrow();
     expect(foundItems("suporte")).toEqual(["Suporte técnico"]);
     expect(foundItems("sem descricao")).toEqual(["Sem descrição"]);
   });

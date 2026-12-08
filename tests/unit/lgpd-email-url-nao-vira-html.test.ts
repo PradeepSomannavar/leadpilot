@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
-import type { MarcaDeSaida } from "@/lib/branding/saida";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import type { OutputBranding } from "@/lib/branding/saida";
 
 const sent = vi.hoisted(() => [] as Array<{ html: string; text: string }>);
 vi.mock("@/lib/email/roteador", () => ({
@@ -14,7 +14,7 @@ import { sendExportEmail } from "@/lib/lgpd/email-delivery";
 beforeEach(() => {
   sent.length = 0;
 });
-const brand: MarcaDeSaida = {
+const brand: OutputBranding = {
   nome: "Marca sintética",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -34,7 +34,7 @@ describe("Report links retain URL and language without introducing HTML", () => 
       signedUrlDados: signedUrlData,
       expiresAt: new Date("2026-11-01T12:00:00Z"),
       marca: brand,
-      perfil: perfilDoPais(country),
+      perfil: countryProfile(country),
       fuso: "Europe/Lisbon",
     });
     const message = sent[0]!;

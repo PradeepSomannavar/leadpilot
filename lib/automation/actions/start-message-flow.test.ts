@@ -8,7 +8,7 @@ vi.mock("@/lib/followup/enroll", () => ({
 import { enrollFollowupFlow } from "@/lib/followup/enroll";
 import {
   EVENTO_SUBSTITUIDO_POR_REGRA,
-  MOTIVO_SUBSTITUIDO_POR_REGRA,
+  REPLACED_BY_RULE_REASON,
   executeStartMessageFlow,
 } from "@/lib/automation/actions/start-message-flow";
 
@@ -194,7 +194,7 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
     expect(update?.tabela).toBe("followup_enrollments");
     expect(update?.valor).toMatchObject({
       status: "cancelled",
-      cancel_reason: MOTIVO_SUBSTITUIDO_POR_REGRA,
+      cancel_reason: REPLACED_BY_RULE_REASON,
       next_eval_at: null,
     });
 

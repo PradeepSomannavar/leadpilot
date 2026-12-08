@@ -1,18 +1,18 @@
 
 import type pg from 'pg';
 
-import { FATOS_VAZIOS, montarFatosDoCrm, type LeituraDosFatosDoCrm } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { EMPTY_FACTS, buildCrmFacts, type CrmFactsRead } from '@/lib/leads/fatos-do-crm-no-prompt';
 
 
 
 export * from '@/lib/leads/fatos-do-crm-no-prompt';
 
 
-export async function carregarFatosDoCrmDoContato(
+export async function loadContactCrmFacts(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,
   contactId: string,
-): Promise<LeituraDosFatosDoCrm> {
+): Promise<CrmFactsRead> {
   try {
     const { rows } = await db.query<{ tags: unknown; funil: string | null; etapa: string | null }>(
       `select c.tags,
@@ -35,12 +35,12 @@ export async function carregarFatosDoCrmDoContato(
       [organizationId, contactId],
     );
     const first = rows[0];
-    if (first === undefined) return { fatos: FATOS_VAZIOS, motivo: 'contato_inexistente' };
+    if (first === undefined) return { fatos: EMPTY_FACTS, motivo: 'contato_inexistente' };
     const tagsLocal = Array.isArray(first.tags) ? first.tags : [];
-    return { fatos: montarFatosDoCrm(rows, tagsLocal), motivo: null };
+    return { fatos: buildCrmFacts(rows, tagsLocal), motivo: null };
   } catch {
     // O erro em si não é registrado aqui: quem chama tem o logger do turno e
 
-    return { fatos: FATOS_VAZIOS, motivo: 'falha_na_leitura' };
+    return { fatos: EMPTY_FACTS, motivo: 'falha_na_leitura' };
   }
 }

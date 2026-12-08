@@ -4,10 +4,10 @@ import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { BASE, CARD_ATTR, login } from "./qa-helpers";
-import { propoeReativacao } from "@/lib/leads/reactivation";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { proposeReactivation } from "@/lib/leads/reactivation";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
     last_activity_at: new Date(Date.now() - 100 * 3_600_000).toISOString(),
     position_in_stage: 1,
   });
-  const p = await propoeReativacao(admin, { organizationId: ORG, leadId, coldHours: 48 });
+  const p = await proposeReactivation(admin, { organizationId: ORG, leadId, coldHours: 48 });
   if (!p) throw new Error("a proposta não nasceu — sem alvo não há medição");
 
   const browser = await chromium.launch();

@@ -26,7 +26,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DotsThree, PencilSimple, Users } from "@/lib/ui/icons";
 import { useWinLead, useEditLead } from "@/hooks/kanban/useUpdateLead";
 import { useBulkAction } from "@/hooks/kanban/useBulkAction";
-import { usePropostaEnviadaDoLead } from "@/hooks/kanban/usePropostaEnviadaDoLead";
+import { useSentLeadProposal } from "@/hooks/kanban/usePropostaEnviadaDoLead";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAssignableAgents } from "@/hooks/kanban/useAssignableAgents";
 import { usePermission } from "@/hooks/auth/AuthProvider";
@@ -35,8 +35,8 @@ import { MoveToOtherPipelineDialog } from "./MoveToOtherPipelineDialog";
 import { EditLeadDialog } from "./EditLeadDialog";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
-import { etapasParaMover } from "@/lib/kanban/ordem-das-etapas";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
+import { stagesToMove } from "@/lib/kanban/ordem-das-etapas";
 
 interface KanbanCardActionsProps {
   lead: Lead;
@@ -54,11 +54,11 @@ export function KanbanCardActions({ lead, pipelineId, etapas: stages, onMoverPar
   const winMutation = useWinLead(pipelineId);
   const editMutation = useEditLead(pipelineId);
   const bulk = useBulkAction(pipelineId);
-  const { data: proposalSent } = usePropostaEnviadaDoLead(lead.id, deleteOpen);
+  const { data: proposalSent } = useSentLeadProposal(lead.id, deleteOpen);
   const canAssign = usePermission("pipeline.move_card");
   const { data: members } = useAssignableMembers(canAssign);
   const { data: agents } = useAssignableAgents(canAssign);
-  const destinations = etapasParaMover(stages ?? [], lead.stage_id);
+  const destinations = stagesToMove(stages ?? [], lead.stage_id);
 
   const reassignToUser = (ownerUserId: string | null) => {
     if (ownerUserId === lead.owner_user_id) return;
@@ -125,7 +125,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas: stages, onMoverPar
                     disabled={editMutation.isPending || m.user_id === lead.owner_user_id}
                     onSelect={() => reassignToUser(m.user_id)}
                   >
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                   </DropdownMenuItem>
                 ))}
                 {(agents ?? []).length > 0 && <DropdownMenuSeparator />}

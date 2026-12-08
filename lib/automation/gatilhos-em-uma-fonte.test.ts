@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { automationRulesHandler } from "./engine.handler";
-import { gatilhoDaTransicao } from "@/lib/agenda/laco";
-import { ENTIDADE_ESPERADA_POR_GATILHO, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
+import { transitionTrigger } from "@/lib/agenda/laco";
+import { EXPECTED_ENTITY_BY_TRIGGER, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 
 describe("automation triggers", () => {
   it("handler subscribes to exactly the options offered by the screen", () => {
@@ -11,7 +11,7 @@ describe("automation triggers", () => {
 
   it("every trigger declares the entity expected by the engine guard", () => {
     for (const trigger of TRIGGER_EVENTS) {
-      expect(ENTIDADE_ESPERADA_POR_GATILHO[trigger], trigger).toBeTruthy();
+      expect(EXPECTED_ENTITY_BY_TRIGGER[trigger], trigger).toBeTruthy();
     }
   });
 
@@ -31,14 +31,14 @@ describe("automation triggers", () => {
           ["confirmed", "no_show"],
         ] as const
       )
-        .map(([from, to]) => gatilhoDaTransicao(from, to))
+        .map(([from, to]) => transitionTrigger(from, to))
         .filter((g): g is string => g !== null),
     );
 
     expect(ofCalendar.size).toBeGreaterThan(0);
     for (const trigger of ofCalendar) {
       expect(TRIGGER_EVENTS as readonly string[], trigger).toContain(trigger);
-      expect(ENTIDADE_ESPERADA_POR_GATILHO[trigger as keyof typeof ENTIDADE_ESPERADA_POR_GATILHO])
+      expect(EXPECTED_ENTITY_BY_TRIGGER[trigger as keyof typeof EXPECTED_ENTITY_BY_TRIGGER])
         .toBe("calendar_appointment");
     }
   });

@@ -2,22 +2,22 @@ import { createClient } from "@supabase/supabase-js";
 
 import { expect, test } from "./helpers/test";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { PONTOS_DE_IA } from "@/lib/ai/pontos/registro";
-import { FONTE_MODELS_DEV, sincronizarModelosNativos } from "@/lib/ai/catalogo/models-dev";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { AI_POINTS } from "@/lib/ai/pontos/registro";
+import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalogo/models-dev";
 
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
-let creds: CredsE2E;
+let creds: E2eCredentials;
 
 test.describe.configure({ timeout: 90_000 });
 
 test.beforeAll(() => {
-  creds = lerCreds();
+  creds = readCredentials();
 });
 
 test.beforeEach(async ({ page }) => {
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
 });
 
 test("F0/F1 — the panel opens grouped, explains the points and tells the origin", async ({ page }) => {
@@ -26,7 +26,7 @@ test("F0/F1 — the panel opens grouped, explains the points and tells the origi
 
   await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
   await expect(page.locator('[data-testid="painel-de-provedores"]')).toContainText(
-    `${PONTOS_DE_IA.length} lugares`,
+    `${AI_POINTS.length} lugares`,
   );
 
   for (const role of ["atender", "entender", "proteger", "lembrar", "perceber", "melhorar"]) {
@@ -74,7 +74,7 @@ test("F3 — OpenRouter is offered and its models are in the selector", async ({
 test("new synchronized native models arrive in the selector without changing the default", async ({
   page,
 }) => {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const url = env.NEXT_PUBLIC_SUPABASE_URL!;
   if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
     throw new Error("A prova do catálogo exige banco local");
@@ -115,7 +115,7 @@ test("new synchronized native models arrive in the selector without changing the
     ]),
   );
   try {
-    expect(await sincronizarModelosNativos(admin, async () => source)).toMatchObject({
+    expect(await syncNativeModels(admin, async () => source)).toMatchObject({
       gravados: 2,
     });
     await page.goto("/app/ai/providers");
@@ -142,7 +142,7 @@ test("new synchronized native models arrive in the selector without changing the
     const { error } = await admin
       .from("ai_models")
       .delete()
-      .eq("source", FONTE_MODELS_DEV)
+      .eq("source", MODELS_DEV_SOURCE)
       .in(
         "model_id",
         templates.map((m) => m.id),
@@ -202,11 +202,11 @@ test("both screens have a navigation port — via the AI hub", async ({ page }) 
 });
 
 test("published agentless installation: the two main points are EDITABLE", async ({ page }) => {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const orgId = (creds as CredsE2E & { org_id?: string }).org_id;
+  const orgId = (creds as E2eCredentials & { org_id?: string }).org_id;
   if (!orgId) throw new Error(".e2e-creds.json sem org_id");
   const { data: published, error: errorReading } = await admin
     .from("ai_agents")

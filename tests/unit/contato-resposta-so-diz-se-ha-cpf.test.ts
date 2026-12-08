@@ -12,11 +12,11 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/contacts/conversa-ao-criar", () => ({
-  abrirConversaDoContatoNovo: vi.fn(async () => ({ aberta: false })),
+  openNewContactConversation: vi.fn(async () => ({ aberta: false })),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async () => {
   const real = await vi.importActual<typeof PerfilDoPais>("@/lib/legal/perfil-do-pais");
-  return { ...real, perfilDaOrganizacao: vi.fn(async () => real.perfilDoPais("BR")) };
+  return { ...real, organizationProfile: vi.fn(async () => real.countryProfile("BR")) };
 });
 
 const ORG = "c9f00000-0000-4000-8000-000000000001";
@@ -158,7 +158,7 @@ vi.mock("@/lib/auth/require-role", () => ({
         }
       : { ok: false, response: new Response(null, { status: 403 }) },
   ),
-  orgAtivaDaApi: vi.fn(async () => ({
+  apiActiveOrganization: vi.fn(async () => ({
     ok: true,
     org: { orgId: ORG, name: "Org", role: state.papel },
   })),

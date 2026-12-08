@@ -8,9 +8,9 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 import { apiClient } from "@/lib/api/client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { DescricaoDoAtendente } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
+import { AttendantDescription } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
 import type { AssignableMember } from "@/hooks/inbox/useAssignableMembers";
 
 afterEach(() => {
@@ -116,7 +116,7 @@ describe("the automation box describes the destination", () => {
     const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={customer}>
-        <DescricaoDoAtendente config={WITH_FALLBACK_FIXED.config as unknown as Record<string, unknown>} />
+        <AttendantDescription config={WITH_FALLBACK_FIXED.config as unknown as Record<string, unknown>} />
       </QueryClientProvider>,
     );
 

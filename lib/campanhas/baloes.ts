@@ -1,13 +1,13 @@
 
 import { splitForSend } from "@/lib/agent-engine/agent/split-message";
 
-export const MAX_BALOES_POR_DESTINATARIO = 3;
+export const MAX_BUBBLES_PER_RECIPIENT = 3;
 
 
-export function baloesDaCampanha(
+export function campaignBubbles(
   body: string,
   divide: boolean,
-  maxBubbles: number = MAX_BALOES_POR_DESTINATARIO,
+  maxBubbles: number = MAX_BUBBLES_PER_RECIPIENT,
 ): string[] {
   if (!divide) return [body];
   const bubbles = splitForSend(body, true, Number.POSITIVE_INFINITY, maxBubbles);
@@ -15,7 +15,7 @@ export function baloesDaCampanha(
 }
 
 
-export function pausaEntreBaloes(
+export function pauseBetweenBubbles(
   knobs: { throttleMs: number; jitterMaxMs: number },
   rng: () => number = Math.random,
 ): number {
@@ -23,7 +23,7 @@ export function pausaEntreBaloes(
 }
 
 
-export async function enviarEmBaloes<T extends { status?: string }>(
+export async function sendInBubbles<T extends { status?: string }>(
   bubbles: readonly string[],
   steps: {
     enviar: (body: string, index: number) => Promise<T>;

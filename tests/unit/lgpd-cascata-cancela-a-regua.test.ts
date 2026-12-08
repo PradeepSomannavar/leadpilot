@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type ClienteDaCascata,
-  completarRedacaoDoContato,
-  varrerRedacoesIncompletas,
+  type CascadeClient,
+  completeContactRedaction,
+  sweepIncompleteRedactions,
 } from "@/lib/lgpd/cascata";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -96,7 +96,7 @@ function database(rows: Row[]) {
         update: (patch: Record<string, unknown>) => construir("update", patch),
       };
     },
-  } as unknown as ClienteDaCascata;
+  } as unknown as CascadeClient;
 
   return { cliente: customer, escritas: writes, linhas: rows };
 }
@@ -136,7 +136,7 @@ describe("cascade clear contact recovery ruler", () => {
       registration("e4", "paused_manual"),
     ]);
 
-    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
 
     const writes = writesInRule(target);
     expect(writes, "a régua continuou correndo para o contato anonimizado").toHaveLength(1);
@@ -169,7 +169,7 @@ describe("cascade clear contact recovery ruler", () => {
       registration("e3", "active", { org: OTHER_ORG }),
     ]);
 
-    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
 
     const writes = writesInRule(target);
     expect(writes, "cancelou régua alheia").toHaveLength(1);
@@ -184,7 +184,7 @@ describe("cascade clear contact recovery ruler", () => {
       registration("e3", "dead"),
     ]);
 
-    const r = await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    const r = await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
 
     expect(writesInRule(target), "reescreveu régua que já tinha terminado").toEqual([]);
     expect(r.tabelas).not.toContain("followup_enrollments");
@@ -193,10 +193,10 @@ describe("cascade clear contact recovery ruler", () => {
   it("⭐ second pass doesn't write — idempotence is what makes daily cron safe", async () => {
     const target = database([contactAnonymized(), registration("e1", "active")]);
 
-    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
     const afterOfFirst = writesInRule(target).length;
-    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
-    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
+    await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
 
     expect(writesInRule(target), "a régua foi cancelada mais de uma vez").toHaveLength(afterOfFirst);
   });
@@ -204,7 +204,7 @@ describe("cascade clear contact recovery ruler", () => {
   it("⭐ `tabelas` starts quoting the ruler when it was touched", async () => {
     const target = database([contactAnonymized(), registration("e1", "active")]);
 
-    const r = await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    const r = await completeContactRedaction(target.cliente, { id: CONTACT, organizationId: ORG });
 
     expect(r.tabelas).toContain("followup_enrollments");
   });
@@ -216,7 +216,7 @@ describe("cascade clear contact recovery ruler", () => {
       registration("e1", "active"),
     ]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.completados).toHaveLength(1);
     const writes = writesInRule(target);

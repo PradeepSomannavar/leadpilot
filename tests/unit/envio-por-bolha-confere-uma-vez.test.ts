@@ -7,7 +7,7 @@ import { StaleServiceBoundaryError, type ServiceBoundary } from "@/lib/atendimen
 import { setExecutionAgentOperation, withServiceJob } from "@/lib/atendimento/fronteira-server";
 import type { JobRow, Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
@@ -74,7 +74,7 @@ function world() {
     },
   } as unknown as Queryable;
 
-  const { supabase, capturas, mensagens: messages } = criarDubleDoHandler({
+  const { supabase, capturas, mensagens: messages } = createHandlerDouble({
     conversation: {
       id: CONV,
       organization_id: ORG,

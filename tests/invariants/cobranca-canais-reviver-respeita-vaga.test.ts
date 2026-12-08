@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { assinar, chaveDeCobranca, criarOrg as createOrg, criarPlano as createPlano, criarUsuarios as createUsuarios, erroDe as errorDe, uuid, valor as value } from "./cobranca-helpers";
+import { subscribe, billingKey, createOrganization as createOrg, createPlan as createPlano, createUsers as createUsuarios, errorFrom as errorDe, uuid, value as value } from "./cobranca-helpers";
 
 const P = "c0b00009-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
@@ -47,9 +47,9 @@ beforeAll(() => {
     createOrg(org(n), `cob-reviver-${n}`);
     sql(`insert into public.user_organizations (organization_id, user_id, role, accepted_at)
            values ('${org(n)}', '${ADMIN}', 'admin', now()) on conflict do nothing;`);
-    assinar(org(n), PLAN_1);
+    subscribe(org(n), PLAN_1);
   }
-  chaveDeCobranca("ligado");
+  billingKey("ligado");
 });
 
 describe("inv. 6c — reviving the dead line without a number confers the vacancy (9036)", () => {
@@ -73,10 +73,10 @@ describe("inv. 6c — reviving the dead line without a number confers the vacanc
   it("CONTROL: dropped paired number reconnects just above ceiling — conference doesn't see it", () => {
     sql(`${insertionOfChannel(channel(5), org(3), { estado: "FAILED", telefone: "5511910000005" })};`);
     try {
-      chaveDeCobranca("desligado");
+      billingKey("desligado");
       sql(`${insertionOfChannel(channel(6), org(3), { estado: "WORKING", telefone: "5511910000006" })};`);
     } finally {
-      chaveDeCobranca("ligado");
+      billingKey("ligado");
     }
     expect(reviver(org(3), channel(5))).toBe("");
 

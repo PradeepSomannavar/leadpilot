@@ -4,35 +4,35 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import {
-  salvarConfiguracaoDaInstalacao,
-  voltarConfiguracaoAoPadrao,
+  saveInstallationSettings,
+  resetSettingsToDefaults,
 } from "@/app/actions/admin/salvarConfiguracaoDaInstalacao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { ChaveDaInstalacao } from "@/lib/instalacao/catalogo";
-import type { EstadoParaTela } from "@/lib/instalacao/config";
+import type { InstallationKey } from "@/lib/instalacao/catalogo";
+import type { ScreenState } from "@/lib/instalacao/config";
 
 /** UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre. */
-export interface LinhaDaInstalacao {
-  readonly definicao: ChaveDaInstalacao;
-  readonly estado: EstadoParaTela;
+export interface InstallationRow {
+  readonly definicao: InstallationKey;
+  readonly estado: ScreenState;
 }
 
 /**
  * De onde o valor em vigor veio. É a pergunta que o operador faz primeiro quando
  * algo não bate — "então de onde está saindo isso?" — e a tela responde sem que …
  */
-export function Origem({
+export function SourceBadge({
   fonte,
   idioma,
 }: {
   fonte: "banco" | "ambiente" | "ausente";
   idioma: Idioma;
 }) {
-  const t = (s: string) => traduzir(s, idioma);
+  const t = (s: string) => translate(s, idioma);
   if (fonte === "ausente") {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -57,8 +57,8 @@ export function Origem({
   );
 }
 
-export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+export function EditableField({ linha, idioma }: { linha: InstallationRow; idioma: Idioma }) {
+  const t = (s: string) => translate(s, idioma);
   const [valor, setValor] = useState("");
   const [salvando, comecar] = useTransition();
   const { definicao } = linha;
@@ -68,7 +68,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
 
   function salvar() {
     comecar(async () => {
-      const r = await salvarConfiguracaoDaInstalacao(definicao.chave, valor);
+      const r = await saveInstallationSettings(definicao.chave, valor);
       if (r.ok) {
         setValor("");
         setEstado(r.estado);
@@ -81,7 +81,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
 
   function limpar() {
     comecar(async () => {
-      const r = await voltarConfiguracaoAoPadrao(definicao.chave);
+      const r = await resetSettingsToDefaults(definicao.chave);
       if (r.ok) {
         setEstado(r.estado);
         toast.success(t("Reverted to the value from the installation file."));
@@ -100,7 +100,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
         <Label htmlFor={idCampo} className="text-sm font-medium">
           {t(definicao.rotulo)}
         </Label>
-        <Origem fonte={estado.fonte} idioma={idioma} />
+        <SourceBadge fonte={estado.fonte} idioma={idioma} />
       </div>
 
       <p id={idAjuda} className="text-sm text-text-muted">

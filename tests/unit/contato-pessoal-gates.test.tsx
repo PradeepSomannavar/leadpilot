@@ -34,18 +34,18 @@ vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
 }));
 
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
-  useIaComDono: () => ({ mutate: vi.fn(), isPending: false }),
+  useAiWithOwner: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: false }),
+  useAutomationEnabled: () => ({ data: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: markMutate, isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: uncheckMutate, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
-  useCarteiraDoContato: () => ({ data: { dono_user_id: null }, isLoading: false }),
-  useDefinirCarteira: () => ({ mutate: vi.fn(), isPending: false }),
+  useContactPortfolio: () => ({ data: { dono_user_id: null }, isLoading: false }),
+  useSetPortfolio: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [], isLoading: false }),
@@ -53,20 +53,20 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
-vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
+vi.mock("@/components/inbox/JanelaSelo", () => ({ WindowBadge: () => null }));
 
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
-  useEnderecoDaResposta: () => ({ data: undefined }),
+  useReplyAddress: () => ({ data: undefined }),
 }));
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
-  ParticipantesDaConversa: () => null,
-  DialogoDeConvite: () => null,
+  ConversationParticipants: () => null,
+  InvitationDialog: () => null,
 }));
 
-vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({ ItemReservarServico: () => null, ReservarServicoNaConversa: () => null }));
+vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({ BookServiceItem: () => null, BookServiceInConversation: () => null }));
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
-  ParticipantesDaConversa: () => null,
-  DialogoDeConvite: () => null,
+  ConversationParticipants: () => null,
+  InvitationDialog: () => null,
 }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({

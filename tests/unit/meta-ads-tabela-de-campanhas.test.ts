@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import type { CampanhaCrua, LinhaDeInsightCrua } from "@/lib/plataformas-de-anuncio/meta/insights";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import type { RawCampaign, RawInsightRow } from "@/lib/plataformas-de-anuncio/meta/insights";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 import {
-  calcularConnectRate,
-  calcularHookRate,
-  custoPorResultado,
-  montarTabelaDeCampanhas,
-  numeroOuNulo,
-  rotuloDoIndicador,
-  somaDeAcoes,
-  valorDaAcao,
-  valorIndicado,
+  calculateConnectRate,
+  calculateHookRate,
+  costPerResult,
+  buildCampaignTable,
+  numberOrNull,
+  indicatorLabel,
+  sumActions,
+  actionValue,
+  indicatedValue,
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 
 // ─── Fixtures collected from the live API ──────────────────────────────────
 
 
-const REGISTRATION_CALENDAR_FULL: LinhaDeInsightCrua = {
+const REGISTRATION_CALENDAR_FULL: RawInsightRow = {
   campaign_id: "120254402954150350",
   campaign_name: "Cadastro: Agenda Cheia",
   spend: "364.63",
@@ -43,7 +43,7 @@ const REGISTRATION_CALENDAR_FULL: LinhaDeInsightCrua = {
   video_thruplay_watched_actions: [{ action_type: "video_view", value: "7" }],
 };
 
-const WITHOUT_PLACEMENT: LinhaDeInsightCrua = {
+const WITHOUT_PLACEMENT: RawInsightRow = {
   campaign_id: "120251391310830350",
   campaign_name: "Engajamento: Astra Mídia",
   spend: "0",
@@ -55,7 +55,7 @@ const WITHOUT_PLACEMENT: LinhaDeInsightCrua = {
 };
 
 
-const WITHOUT_RESULTS: LinhaDeInsightCrua = {
+const WITHOUT_RESULTS: RawInsightRow = {
   campaign_id: "120253957246210350",
   campaign_name: "Formulário: Astra Mídia (Engenheiros)",
   spend: "0",
@@ -64,7 +64,7 @@ const WITHOUT_RESULTS: LinhaDeInsightCrua = {
   frequency: "0",
 };
 
-const CAMPAIGNS: CampanhaCrua[] = [
+const CAMPAIGNS: RawCampaign[] = [
   {
     id: "120254899459370350",
     name: "Engajamento: Astra Mídia",
@@ -95,7 +95,7 @@ const CAMPAIGNS: CampanhaCrua[] = [
   },
 ];
 
-function first(rows: LinhaDeCampanha[]): LinhaDeCampanha {
+function first(rows: CampaignRow[]): CampaignRow {
   const [row] = rows;
   if (!row) throw new Error("esperava ao menos uma linha na tabela");
   return row;
@@ -106,17 +106,17 @@ function first(rows: LinhaDeCampanha[]): LinhaDeCampanha {
 describe("absence does not become zero", () => {
   it("distinguishes missing metric from metric that came to zero", () => {
 
-    expect(numeroOuNulo("0")).toBe(0);
+    expect(numberOrNull("0")).toBe(0);
 
 
-    expect(numeroOuNulo(undefined)).toBeNull();
-    expect(numeroOuNulo(null)).toBeNull();
-    expect(numeroOuNulo("")).toBeNull();
-    expect(numeroOuNulo("abc")).toBeNull();
+    expect(numberOrNull(undefined)).toBeNull();
+    expect(numberOrNull(null)).toBeNull();
+    expect(numberOrNull("")).toBeNull();
+    expect(numberOrNull("abc")).toBeNull();
   });
 
   it("campaign without placement does not create CPM, CTR or CPC", () => {
-    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_PLACEMENT]));
+    const row = first(buildCampaignTable(CAMPAIGNS, [WITHOUT_PLACEMENT]));
     expect(row.cpm).toBeNull();
     expect(row.ctr).toBeNull();
     expect(row.cpc).toBeNull();
@@ -128,19 +128,19 @@ describe("absence does not become zero", () => {
 
 describe("results without values — the format that breaks naive access", () => {
   it("extracts indicator even when `values` did not come", () => {
-    const extracted = valorIndicado(WITHOUT_PLACEMENT.results);
+    const extracted = indicatedValue(WITHOUT_PLACEMENT.results);
     expect(extracted.valor).toBeNull();
     expect(extracted.indicador).toBe("actions:onsite_conversion.messaging_conversation_started_7d");
   });
 
   it("does not burst into campaign without any `results`", () => {
-    expect(() => montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_RESULTS])).not.toThrow();
-    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_RESULTS]));
+    expect(() => buildCampaignTable(CAMPAIGNS, [WITHOUT_RESULTS])).not.toThrow();
+    const row = first(buildCampaignTable(CAMPAIGNS, [WITHOUT_RESULTS]));
     expect(row.resultado).toEqual({ valor: null, custoPorResultado: null, indicador: null });
   });
 
   it("assembles the entire table from the 3 real lines without casting", () => {
-    const rows = montarTabelaDeCampanhas(CAMPAIGNS, [
+    const rows = buildCampaignTable(CAMPAIGNS, [
       REGISTRATION_CALENDAR_FULL,
       WITHOUT_PLACEMENT,
       WITHOUT_RESULTS,
@@ -152,7 +152,7 @@ describe("results without values — the format that breaks naive access", () =>
 
 describe("crossing by id, never by name", () => {
   it("keeps the two homonymous campaigns separate, with distinct statuses", () => {
-    const rows = montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_PLACEMENT]);
+    const rows = buildCampaignTable(CAMPAIGNS, [WITHOUT_PLACEMENT]);
     const homonimas = rows.filter((l) => l.nome === "Engajamento: Astra Mídia");
 
     expect(homonimas).toHaveLength(2);
@@ -167,13 +167,13 @@ describe("crossing by id, never by name", () => {
   });
 
   it("orphaned insight (campaign deleted between the two calls) preserves the numbers", () => {
-    const orphan: LinhaDeInsightCrua = {
+    const orphan: RawInsightRow = {
       campaign_id: "999999999999",
       campaign_name: "Campanha apagada",
       spend: "50.00",
       impressions: "1000",
     };
-    const row = first(montarTabelaDeCampanhas([], [orphan]));
+    const row = first(buildCampaignTable([], [orphan]));
     expect(row.gasto).toBe(50);
     expect(row.impressoes).toBe(1000);
 
@@ -182,7 +182,7 @@ describe("crossing by id, never by name", () => {
   });
 
   it("campaign without insight appears with zero metrics, does not disappear from the table", () => {
-    const rows = montarTabelaDeCampanhas(CAMPAIGNS, []);
+    const rows = buildCampaignTable(CAMPAIGNS, []);
     expect(rows).toHaveLength(4);
     expect(rows.every((l) => l.gasto === null)).toBe(true);
 
@@ -190,25 +190,25 @@ describe("crossing by id, never by name", () => {
   });
 
   it("prefers the registration name to the insight name (recent rename)", () => {
-    const renomeada: LinhaDeInsightCrua = {
+    const renomeada: RawInsightRow = {
       campaign_id: "120254402954150350",
       campaign_name: "Nome antigo do período",
       spend: "10",
     };
-    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [renomeada]));
+    const row = first(buildCampaignTable(CAMPAIGNS, [renomeada]));
     expect(row.nome).toBe("Cadastro: Agenda Cheia");
   });
 });
 
 describe("video metrics", () => {
   it("image-only campaign has empty Hook Rate and ThruPlays", () => {
-    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_PLACEMENT]));
+    const row = first(buildCampaignTable(CAMPAIGNS, [WITHOUT_PLACEMENT]));
     expect(row.hookRate).toBeNull();
     expect(row.thruPlays).toBeNull();
   });
 
   it("calculates the Hook Rate with the real numbers of the surveyed account", () => {
-    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [REGISTRATION_CALENDAR_FULL]));
+    const row = first(buildCampaignTable(CAMPAIGNS, [REGISTRATION_CALENDAR_FULL]));
 
     expect(row.hookRate).toBeCloseTo(1.9501, 3);
     expect(row.thruPlays).toBe(7);
@@ -216,7 +216,7 @@ describe("video metrics", () => {
 
   it("adds multiple action_types instead of just taking the first one", () => {
     expect(
-      somaDeAcoes([
+      sumActions([
         { action_type: "video_view", value: "100" },
         { action_type: "outro", value: "50" },
       ]),
@@ -224,55 +224,55 @@ describe("video metrics", () => {
   });
 
   it("empty list is absence, not zero", () => {
-    expect(somaDeAcoes([])).toBeNull();
-    expect(somaDeAcoes(undefined)).toBeNull();
+    expect(sumActions([])).toBeNull();
+    expect(sumActions(undefined)).toBeNull();
   });
 
   it("does not divide by zero when there was no printing", () => {
-    expect(calcularHookRate(415, 0)).toBeNull();
-    expect(calcularHookRate(null, 1000)).toBeNull();
+    expect(calculateHookRate(415, 0)).toBeNull();
+    expect(calculateHookRate(null, 1000)).toBeNull();
   });
 });
 
 describe("cost per result", () => {
   it("prefers the platform number over its own calculation", () => {
-    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [REGISTRATION_CALENDAR_FULL]));
+    const row = first(buildCampaignTable(CAMPAIGNS, [REGISTRATION_CALENDAR_FULL]));
 
 
     expect(row.resultado.custoPorResultado).toBeCloseTo(28.04846154, 6);
   });
 
   it("drops to expense ÷ result when the platform does not send the cost", () => {
-    expect(custoPorResultado(null, 100, 4)).toBe(25);
+    expect(costPerResult(null, 100, 4)).toBe(25);
   });
 
   it("does not return Infinity when the result is zero", () => {
-    expect(custoPorResultado(null, 100, 0)).toBeNull();
-    expect(custoPorResultado(null, null, 4)).toBeNull();
+    expect(costPerResult(null, 100, 0)).toBeNull();
+    expect(costPerResult(null, null, 4)).toBeNull();
   });
 });
 
 describe("indicator label", () => {
   it("translates the indicators seen on the real account", () => {
-    expect(rotuloDoIndicador("actions:offsite_conversion.fb_pixel_lead")).toBe("Registrations");
-    expect(rotuloDoIndicador("actions:onsite_conversion.messaging_conversation_started_7d")).toBe(
+    expect(indicatorLabel("actions:offsite_conversion.fb_pixel_lead")).toBe("Registrations");
+    expect(indicatorLabel("actions:onsite_conversion.messaging_conversation_started_7d")).toBe(
       "Conversations started",
     );
   });
 
   it("makes the unknown legible instead of hiding the column", () => {
-    expect(rotuloDoIndicador("actions:offsite_conversion.fb_pixel_custom")).toBe(
+    expect(indicatorLabel("actions:offsite_conversion.fb_pixel_custom")).toBe(
       "offsite conversion fb pixel custom",
     );
   });
 
   it("missing indicator is null, not empty string", () => {
-    expect(rotuloDoIndicador(null)).toBeNull();
+    expect(indicatorLabel(null)).toBeNull();
   });
 });
 
 
-const WITH_CONNECT_RATE: LinhaDeInsightCrua = {
+const WITH_CONNECT_RATE: RawInsightRow = {
   ...REGISTRATION_CALENDAR_FULL,
   actions: [
     { action_type: "link_click", value: "430" },
@@ -283,13 +283,13 @@ const WITH_CONNECT_RATE: LinhaDeInsightCrua = {
 };
 
 
-function rowInsight(insight: LinhaDeInsightCrua): LinhaDeCampanha {
-  return first(montarTabelaDeCampanhas(CAMPAIGNS, [insight]));
+function rowInsight(insight: RawInsightRow): CampaignRow {
+  return first(buildCampaignTable(CAMPAIGNS, [insight]));
 }
 
 describe("Connect rate — page views ÷ link clicks", () => {
   it("calculates the percentage like Ads Manager", () => {
-    expect(calcularConnectRate(301, 430)).toBeCloseTo(70, 5);
+    expect(calculateConnectRate(301, 430)).toBeCloseTo(70, 5);
   });
 
   it("take the numerator from `actions` and the denominator from `inline_link_clicks`", () => {
@@ -299,12 +299,12 @@ describe("Connect rate — page views ÷ link clicks", () => {
   it("takes ONE action by type, instead of summing the entire list", () => {
 
 
-    expect(valorDaAcao(WITH_CONNECT_RATE.actions)).toBe(301);
-    expect(somaDeAcoes(WITH_CONNECT_RATE.actions)).toBe(744);
+    expect(actionValue(WITH_CONNECT_RATE.actions)).toBe(301);
+    expect(sumActions(WITH_CONNECT_RATE.actions)).toBe(744);
   });
 
   it("`actions` without `landing_page_view` is null, not zero", () => {
-    const withoutVisualization: LinhaDeInsightCrua = {
+    const withoutVisualization: RawInsightRow = {
       ...WITH_CONNECT_RATE,
       actions: [{ action_type: "link_click", value: "430" }],
     };
@@ -312,7 +312,7 @@ describe("Connect rate — page views ÷ link clicks", () => {
   });
 
   it("without `inline_link_clicks` it is null — campaign without click has no fee", () => {
-    const withoutClicks: LinhaDeInsightCrua = {
+    const withoutClicks: RawInsightRow = {
       ...WITH_CONNECT_RATE,
       inline_link_clicks: undefined,
     };
@@ -325,25 +325,25 @@ describe("Connect rate — page views ÷ link clicks", () => {
   });
 
   it("zero clicks return null, never Infinity", () => {
-    expect(calcularConnectRate(301, 0)).toBeNull();
-    expect(calcularConnectRate(0, 0)).toBeNull();
-    const zerado: LinhaDeInsightCrua = { ...WITH_CONNECT_RATE, inline_link_clicks: "0" };
+    expect(calculateConnectRate(301, 0)).toBeNull();
+    expect(calculateConnectRate(0, 0)).toBeNull();
+    const zerado: RawInsightRow = { ...WITH_CONNECT_RATE, inline_link_clicks: "0" };
     expect(rowInsight(zerado).connectRate).toBeNull();
   });
 
   it("visualization reset with measured clicks gives 0, not null", () => {
 
 
-    expect(calcularConnectRate(0, 430)).toBe(0);
+    expect(calculateConnectRate(0, 430)).toBe(0);
   });
 
   it("accepts the omnichannel variant `omni_landing_page_view`", () => {
-    expect(valorDaAcao([{ action_type: "omni_landing_page_view", value: "301" }])).toBe(301);
+    expect(actionValue([{ action_type: "omni_landing_page_view", value: "301" }])).toBe(301);
   });
 
   it("prefer `landing_page_view` when both variants come", () => {
     expect(
-      valorDaAcao([
+      actionValue([
         { action_type: "omni_landing_page_view", value: "300" },
         { action_type: "landing_page_view", value: "301" },
       ]),
@@ -352,7 +352,7 @@ describe("Connect rate — page views ÷ link clicks", () => {
 
   it("campaign that only exists in registration (without insights) is null", () => {
 
-    const rows = montarTabelaDeCampanhas(CAMPAIGNS, [WITH_CONNECT_RATE]);
+    const rows = buildCampaignTable(CAMPAIGNS, [WITH_CONNECT_RATE]);
     const withoutInsight = rows.find((row) => row.campanhaId === "120254899459370350");
     if (!withoutInsight) throw new Error("esperava a campanha que só existe no cadastro");
     expect(withoutInsight.connectRate).toBeNull();

@@ -18,7 +18,7 @@ const PROVIDER_DEFAULT: Record<string, ModelCapabilities> = {
 const ROUTERS = new Set(["openrouter", "requesty", "custom"]);
 
 
-export function ehRoteador(provider: string): boolean {
+export function isRouter(provider: string): boolean {
   return ROUTERS.has(provider?.toLowerCase() ?? "");
 }
 
@@ -41,7 +41,7 @@ export function modelCapabilities(provider: string, modelId: string): ModelCapab
 }
 
 
-export function capacidadeEhConhecida(provider: string, modelId: string): boolean {
+export function isKnownCapability(provider: string, modelId: string): boolean {
   const id = (modelId ?? "").toLowerCase();
   if (TEXT_ONLY_HINTS.some((h) => id.includes(h))) return true;
   const p = provider?.toLowerCase() ?? "";
@@ -53,7 +53,7 @@ export function capacidadeEhConhecida(provider: string, modelId: string): boolea
 }
 
 
-export function transcreveAudio(provider: string, modelId: string): boolean {
+export function canTranscribeAudio(provider: string, modelId: string): boolean {
   const id = (modelId ?? "").toLowerCase();
   if (TEXT_ONLY_HINTS.some((h) => id.includes(h))) return false;
   const p = provider?.toLowerCase() ?? "";

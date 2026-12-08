@@ -6,20 +6,20 @@ import { generateText } from "ai";
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildModel, chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { buildModel, platformKey } from "@/lib/ai/runtime/agent";
 import { loadCredential } from "@/lib/ai/credentials";
-import { slugDeNome } from "@/lib/leads/stage-editing";
+import { slugFromName } from "@/lib/leads/stage-editing";
 import {
-  etapasParaGravar,
-  normalizarProposta,
-  validarProposta,
-  type PropostaDeFunil,
+  stagesToSave,
+  normalizeProposal,
+  validateProposal,
+  type PipelineProposal,
 } from "@/lib/onboarding/proposta-de-funil";
-import { escolherPacotePorTexto, sugerirFunil, type Sugestao } from "@/lib/onboarding/sugerir-funil";
+import { choosePackageFromText, suggestPipeline, type Suggestion } from "@/lib/onboarding/sugerir-funil";
 import { requireOnboardingCtx, patchOnboardingState, loadOnboardingState, OnboardingError } from "./_shared";
 
 /** The pipeline the trigger seeded — what the person has before this step. */
-export interface QuadroAtual {
+export interface CurrentBoard {
   pipelineId: string;
   nome: string;
   colunas: string[];
@@ -68,7 +68,7 @@ async function loadAgentModel(
     }
   }
 
-  const installationKey = chaveDePlataforma(provider);
+  const installationKey = platformKey(provider);
   if (!installationKey) return { erro: `this installation has no ${provider} key` };
   return { provider, model, apiKey: installationKey };
 }
@@ -76,7 +76,7 @@ async function loadAgentModel(
 async function loadCurrentBoard(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
-): Promise<QuadroAtual | null> {
+): Promise<CurrentBoard | null> {
   const { data: pipeline } = await admin
     .from("crm_pipelines")
     .select("id, name")
@@ -101,13 +101,13 @@ async function loadCurrentBoard(
   };
 }
 
-export interface DadosDoPasso {
-  atual: QuadroAtual | null;
-  sugestao: Sugestao;
+export interface StepData {
+  atual: CurrentBoard | null;
+  sugestao: Suggestion;
 }
 
 /** What the screen needs to render: the current board and the proposal. */
-export async function dadosDoPasso(orgId: string, business: string): Promise<DadosDoPasso> {
+export async function stepData(orgId: string, business: string): Promise<StepData> {
   const admin = createAdminClient();
   const current = await loadCurrentBoard(admin, orgId);
 
@@ -127,13 +127,13 @@ export async function dadosDoPasso(orgId: string, business: string): Promise<Dad
       atual: current,
       sugestao: {
         origem: "pacote",
-        pacote: escolherPacotePorTexto(`${business} ${businessActivity}`),
+        pacote: choosePackageFromText(`${business} ${businessActivity}`),
         porque: agentModel.erro,
       },
     };
   }
 
-  const suggestion = await sugerirFunil(ctx, async ({ system, prompt }) => {
+  const suggestion = await suggestPipeline(ctx, async ({ system, prompt }) => {
     const r = await generateText({
       model: buildModel(agentModel.provider, agentModel.apiKey, agentModel.model),
       system,
@@ -148,7 +148,7 @@ export async function dadosDoPasso(orgId: string, business: string): Promise<Dad
   return { atual: current, sugestao: suggestion };
 }
 
-export type ResultadoDoQuadro =
+export type BoardResult =
   | { ok: true }
   | {
       ok: false;
@@ -160,7 +160,7 @@ export type ResultadoDoQuadro =
     };
 
 /** Saves the board the person approved on screen. */
-export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuadro> {
+export async function applyBoard(formData: FormData): Promise<BoardResult> {
   let ctx;
   try {
     ctx = await requireOnboardingCtx();
@@ -178,10 +178,10 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
 
   // Validate again here: anything submitted by a form is external input,
   // even if it came from here two minutes ago.
-  const proposal: PropostaDeFunil = normalizarProposta(
+  const proposal: PipelineProposal = normalizeProposal(
     (rawProposal ?? {}) as { nome?: unknown; etapas?: unknown },
   );
-  const verdict = validarProposta(proposal);
+  const verdict = validateProposal(proposal);
   if (!verdict.ok) return { ok: false, erro: verdict.erros.join(" ") };
 
   const admin = createAdminClient();
@@ -195,7 +195,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     .select("slug")
     .eq("organization_id", ctx.orgId)
     .neq("id", current.pipelineId);
-  const slug = slugDeNome(
+  const slug = slugFromName(
     proposal.nome,
     (others ?? []).map((p) => String(p.slug ?? "")),
     "funil",
@@ -206,7 +206,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     p_pipeline_id: current.pipelineId,
     p_nome: proposal.nome,
     p_slug: slug,
-    p_etapas: etapasParaGravar(proposal, slugDeNome).map((e) => ({
+    p_etapas: stagesToSave(proposal, slugFromName).map((e) => ({
       nome: e.nome,
       slug: e.slug,
       position: e.position,
@@ -263,7 +263,7 @@ function explainRejection(reason: string | undefined, count: number | undefined)
   }
 }
 
-export async function pularQuadro(): Promise<void> {
+export async function skipBoard(): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { funil: { skipped: true } });
   // Skipping is also a decision, and it is what leaves the e-commerce board in place

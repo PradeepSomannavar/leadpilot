@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { criarEfeitoDasEscrituras } from "./efeito-das-escritas";
+import { createWriteEffect } from "./efeito-das-escritas";
 
 const receipt = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -11,12 +11,12 @@ const receipt = {
 
 describe("calendar receipts in the turn collector", () => {
   it("retains the bridge receipt separately from the effect boolean", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const generation = effects.iniciarAgendamento();
     effects.registrarRecibosDeAgendamento(generation, { marcado: true, compromisso: receipt });
     expect(effects.recibosDeAgendamento()).toEqual([receipt]);
     expect(effects.produziuEfeito("crm_book_appointment")).toBe(false);
-    expect(criarEfeitoDasEscrituras().recibosDeAgendamento()).toEqual([]);
+    expect(createWriteEffect().recibosDeAgendamento()).toEqual([]);
   });
 
   it.each([
@@ -32,14 +32,14 @@ describe("calendar receipts in the turn collector", () => {
     { error: "falha", compromisso: receipt },
     { resultado_incerto: true, compromisso: receipt },
   ])("does not turn invalid/pending/uncertain returns into confirmation: %j", (result) => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const generation = effects.iniciarAgendamento();
     effects.registrarRecibosDeAgendamento(generation, result);
     expect(effects.recibosDeAgendamento()).toEqual([]);
   });
 
   it("a new attempt invalidates the prior one even on failure; old replies cannot resurrect it", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const first = effects.iniciarAgendamento();
     effects.registrarRecibosDeAgendamento(first, { marcado: true, compromisso: receipt });
     effects.iniciarAgendamento();
@@ -49,7 +49,7 @@ describe("calendar receipts in the turn collector", () => {
   });
 
   it("returns copies: editing a result/read cannot fabricate another receipt", () => {
-    const effects = criarEfeitoDasEscrituras();
+    const effects = createWriteEffect();
     const result = { marcado: true, compromisso: { ...receipt } };
     effects.registrarRecibosDeAgendamento(effects.iniciarAgendamento(), result);
     result.compromisso.starts_at = "2026-12-11T13:00:00Z";

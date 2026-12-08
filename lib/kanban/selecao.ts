@@ -1,19 +1,19 @@
 
 
 
-export const LEADS_POR_REQUISICAO = 50;
+export const LEADS_PER_REQUEST = 50;
 
 
-export function lotesDeIds<T>(ids: readonly T[]): T[][] {
+export function idBatches<T>(ids: readonly T[]): T[][] {
   const batches: T[][] = [];
-  for (let i = 0; i < ids.length; i += LEADS_POR_REQUISICAO) {
-    batches.push(ids.slice(i, i + LEADS_POR_REQUISICAO));
+  for (let i = 0; i < ids.length; i += LEADS_PER_REQUEST) {
+    batches.push(ids.slice(i, i + LEADS_PER_REQUEST));
   }
   return batches;
 }
 
 
-export function intervaloDaColuna(
+export function columnRange(
   sorted: readonly string[],
   anchorId: string | null,
   targetId: string,

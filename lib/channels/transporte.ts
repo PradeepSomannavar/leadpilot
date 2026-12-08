@@ -1,18 +1,18 @@
 
-export type FonteDeAmbiente = Record<string, string | undefined>;
+export type EnvironmentSource = Record<string, string | undefined>;
 
-export interface TransporteDeWhatsapp {
+export interface WhatsAppTransport {
   apontado: boolean;
   comChave: boolean;
 }
 
 const PLACEHOLDER_OF_KEY = "dev_plaintext_change_me";
 
-function filled(src: FonteDeAmbiente, name: string): boolean {
+function filled(src: EnvironmentSource, name: string): boolean {
   return (src[name] ?? "").trim() !== "";
 }
 
-export function lerTransporteDeWhatsapp(src: FonteDeAmbiente): TransporteDeWhatsapp {
+export function readWhatsAppTransport(src: EnvironmentSource): WhatsAppTransport {
   return {
     apontado: filled(src, "WAHA_API_BASE_URL"),
     comChave:

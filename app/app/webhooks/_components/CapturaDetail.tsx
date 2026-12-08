@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import Link from "next/link";
 
@@ -14,11 +14,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ArrowSquareOut, Clock, Globe, IdentificationCard } from "@/lib/ui/icons";
-import { MOTIVO_DA_RECUSA_LABEL, type MotivoDaRecusa } from "@/lib/webhooks/captacao";
+import { REJECTION_REASON_LABEL, type RejectionReason } from "@/lib/webhooks/captacao";
 import type { LeadCaptureRow } from "@/hooks/webhooks/useLeadCaptures";
-import { DESFECHO_LABEL } from "./CapturasTab";
+import { OUTCOME_LABEL } from "./CapturasTab";
 import { useT } from "@/hooks/i18n/useT";
-import { CadastrarCampo, useCampoDoFunilDaCaptacao } from "./CadastrarCampo";
+import { RegisterField, useLeadCapturePipelineField } from "./CadastrarCampo";
 import { useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
 
 interface Props {
@@ -61,11 +61,11 @@ function valorLegivel(valor: unknown): string {
   return JSON.stringify(valor);
 }
 
-export function CapturaDetail({ captura, onOpenChange }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+export function LeadCaptureDetail({ captura, onOpenChange }: Props) {
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   // Antes do `return null`: hook não pode ficar depois de retorno condicional.
-  const funil = useCampoDoFunilDaCaptacao(captura?.webhook_source_id ?? null);
+  const funil = useLeadCapturePipelineField(captura?.webhook_source_id ?? null);
   const { data: fontesRes } = useWebhookSources();
   if (!captura) return null;
   const camposDaFonte =
@@ -73,7 +73,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
   const campos = Object.entries(captura.fields ?? {});
   const utms = Object.entries(captura.utm ?? {});
   const motivo = captura.reject_reason
-    ? t(MOTIVO_DA_RECUSA_LABEL[captura.reject_reason as MotivoDaRecusa] ?? captura.reject_reason)
+    ? t(REJECTION_REASON_LABEL[captura.reject_reason as RejectionReason] ?? captura.reject_reason)
     : null;
 
   return (
@@ -93,7 +93,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
                     : "neutral"
               }
             >
-              {t(DESFECHO_LABEL[captura.outcome])}
+              {t(OUTCOME_LABEL[captura.outcome])}
             </Badge>
           </div>
           <SheetDescription>
@@ -128,7 +128,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
                   <Linha key={chave} rotulo={campoDaFonte?.label ?? definicao?.label ?? chave}>
                     {valorLegivel(valor)}
                     {!definicao && funil.pronto ? (
-                      <CadastrarCampo
+                      <RegisterField
                         chave={chave}
                         valor={valor}
                         tipoInicial={campoDaFonte?.type === "currency" || campoDaFonte?.type === "number" ? campoDaFonte.type : undefined}

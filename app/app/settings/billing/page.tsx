@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { emailDeSuporte } from "@/lib/branding/saida";
+import { supportEmail } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
-import { AcoesDaAssinatura } from "@/components/cobranca/AcoesDaAssinatura";
-import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
-import { lerPainelDaAssinatura } from "@/lib/cobranca/painel";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { SubscriptionActions } from "@/components/cobranca/AcoesDaAssinatura";
+import { SubscriptionPanel } from "@/components/cobranca/PainelDaAssinatura";
+import { readSubscriptionDashboard } from "@/lib/cobranca/painel";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -27,23 +27,23 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   }
   const idioma = user.idioma;
   const admin = createAdminClient();
-  const painel = (await moduloLigado(admin, "cobranca"))
-    ? await lerPainelDaAssinatura(admin, activeOrg.orgId)
+  const painel = (await isModuleEnabled(admin, "cobranca"))
+    ? await readSubscriptionDashboard(admin, activeOrg.orgId)
     : null;
-  const suporte = painel ? null : await emailDeSuporte();
+  const suporte = painel ? null : await supportEmail();
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       {/* Mesmo nome do item de menu (catalogo.ts), ligada ou não. */}
-      <CabecalhoDaSubTela titulo={traduzir("Plan and billing", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Plan and billing", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Plans, invoices, and billing.", idioma)}
+          {translate("Plans, invoices, and billing.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       {painel ? (
         <>
-          <PainelDaAssinatura dados={painel} idioma={idioma} />
+          <SubscriptionPanel dados={painel} idioma={idioma} />
           {painel.assinatura && (
-            <AcoesDaAssinatura
+            <SubscriptionActions
               estado={painel.assinatura.estado}
               temProvedor={painel.assinatura.provedor !== null}
               assinaturasVivas={painel.assinatura.assinaturas_vivas}
@@ -66,19 +66,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </>
       ) : (
         <Card className="max-w-xl p-6">
-          <h2 className="text-sm font-semibold">{traduzir("Coming soon — Phase 2", idioma)}</h2>
+          <h2 className="text-sm font-semibold">{translate("Coming soon — Phase 2", idioma)}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            {traduzir("Billing comes in Phase 2 of the roadmap.", idioma)}{" "}
+            {translate("Billing comes in Phase 2 of the roadmap.", idioma)}{" "}
             {suporte ? (
               <>
-                {traduzir("For payment questions, contact", idioma)}{" "}
+                {translate("For payment questions, contact", idioma)}{" "}
                 <a className="underline" href={`mailto:${suporte}`}>
                   {suporte}
                 </a>
                 .
               </>
             ) : (
-              <>{traduzir("For payment questions, talk to whoever administers this system.", idioma)}</>
+              <>{translate("For payment questions, talk to whoever administers this system.", idioma)}</>
             )}
           </p>
         </Card>

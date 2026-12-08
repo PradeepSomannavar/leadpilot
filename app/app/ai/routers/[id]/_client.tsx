@@ -3,7 +3,7 @@ import { senderRoutesSchema, type SenderRoute } from "@/lib/ai/agents/sender-rou
 import * as React from "react";
 import Link from "next/link";
 import { useRouter as useNextRouter } from "next/navigation";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +40,7 @@ import {
   useDeleteRouter,
   useSaveMembers,
   useTestRouter,
-  useEstagiosDoFunil,
+  usePipelineStageSummaries,
   type RouterDetailState,
   type RouterMemberInput,
   type RouterTestResult,
@@ -51,7 +51,7 @@ import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 // #2155 — destination pipeline/stage for the intent: the card goes to the product pipeline.
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useT } from "@/hooks/i18n/useT";
-import type { NumeroSemRoteador } from "../estado-dos-numeros";
+import type { NumberWithoutRouter } from "../estado-dos-numeros";
 
 interface AgentLite {
   id: string;
@@ -74,7 +74,7 @@ interface Props {
    * #4340 — active numbers in this organization without a router, eligible
    * destinations for "move router to the new number."
    */
-  numerosLivres?: NumeroSemRoteador[];
+  numerosLivres?: NumberWithoutRouter[];
 }
 
 interface DraftMember extends RouterMemberInput {
@@ -140,7 +140,7 @@ export function RouterEditorClient({
   const members = data?.members ?? initialState.members;
 
   const channel = channelSessions.find((c) => c.id === router.channel_session_id);
-  const examplePhone = useTelefoneExemplo();
+  const examplePhone = useExamplePhone();
 
   const [senderRoutes, setSenderRoutes] = React.useState<SenderRoute[]>(() => {
     const parsed = senderRoutesSchema.safeParse(router.config?.sender_routes ?? []);
@@ -774,7 +774,7 @@ function DestinoDoCard({
   const { data: pipelinesRes } = usePipelines();
   const pipelines = pipelinesRes?.data ?? [];
   // #2569 — stages come from the pipeline's LIGHTWEIGHT route, not the full board:
-  const { data: pipelineStages } = useEstagiosDoFunil(pipelineId);
+  const { data: pipelineStages } = usePipelineStageSummaries(pipelineId);
   const stages = pipelineStages ?? [];
   /**
    * #2569 — the stored ID is authoritative; the pipeline/stage list supplies

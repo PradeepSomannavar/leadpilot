@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  EXPLICACAO_DA_ORIGEM,
-  escolherModeloEconomico,
-  type ModeloDoCatalogoEconomico,
+  SOURCE_EXPLANATION,
+  chooseEconomyModel,
+  type EconomyCatalogModel,
 } from "@/lib/ai/pontos/resolver";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { decidirParaOSeam, esquecerCatalogoEconomico } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
-import { precoDoModelo, temPrecoNoMotor } from "@/lib/agent-engine/edge/llm/pricing";
+import { translate } from "@/lib/i18n/dicionario";
+import { decideForSeam, clearEconomyCatalog } from "@/lib/agent-engine/edge/llm/binding-do-ponto";
+import { modelPrice, hasEnginePrice } from "@/lib/agent-engine/edge/llm/pricing";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -36,7 +36,7 @@ import { GET } from "@/app/api/v1/ai/providers/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const m = (model_id: string, input: number, output: number): ModeloDoCatalogoEconomico => ({
+const m = (model_id: string, input: number, output: number): EconomyCatalogModel => ({
   provider: "openai",
   model_id,
   input_price_per_million_cents: input,
@@ -58,25 +58,25 @@ const ONLY_MINI = ["gpt-5.6-terra", "gpt-5-mini"];
 
 
 it("premise: the engine charges the ground and does not charge the gpt-5-mini", () => {
-  expect(precoDoModelo("gpt-5.6-terra")).toBeDefined();
-  expect(precoDoModelo("gpt-5-mini")).toBeUndefined();
+  expect(modelPrice("gpt-5.6-terra")).toBeDefined();
+  expect(modelPrice("gpt-5-mini")).toBeUndefined();
 });
 
 describe("chooseModeloEconomico with temPrecoNoEngine", () => {
   it("Don’t choose a candidate without a price on the engine when the current one has one — stay with the one from before", () => {
-    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, temPrecoNoMotor)).toBeNull();
+    expect(chooseEconomyModel(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, hasEnginePrice)).toBeNull();
   });
 
   it("choose the cheapest AMONG those charged by the engine, even if there is a cheaper one with no price", () => {
 
     const withFantasma = [...CATALOG, m("gpt-fantasma", 10, 40)];
     expect(
-      escolherModeloEconomico(
+      chooseEconomyModel(
         withFantasma,
         "openai",
         "gpt-5.6-terra",
         [...ONLY_MINI, "gpt-5.4-nano", "gpt-fantasma"],
-        temPrecoNoMotor,
+        hasEnginePrice,
       ),
     ).toBe("gpt-5.4-nano");
   });
@@ -84,14 +84,14 @@ describe("chooseModeloEconomico with temPrecoNoEngine", () => {
   it("current no price on the engine: the restriction does not apply (the cost was already null)", () => {
     const withCurrentWithoutPrice = [...CATALOG, m("gpt-5-sem-tabela", 300, 1500)];
     expect(
-      escolherModeloEconomico(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], temPrecoNoMotor),
+      chooseEconomyModel(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], hasEnginePrice),
     ).toBe("gpt-5-mini");
   });
 });
 
 async function templateSeam(enabled: readonly string[]): Promise<string | null> {
   const query = vi.fn(async (sql: string) => (sql.includes("from ai_models") ? { rows: CATALOG } : { rows: [] }));
-  const d = await decidirParaOSeam({ query } as never, {
+  const d = await decideForSeam({ query } as never, {
     organizationId: ORG,
     purpose: "stage_classifier",
     modeloDoCallSite: undefined,
@@ -122,7 +122,7 @@ async function templateOfScreen(enabled: readonly string[]): Promise<string | nu
 
 describe("screen and seam agree", () => {
   beforeEach(() => {
-    esquecerCatalogoEconomico();
+    clearEconomyCatalog();
     database.lista = {};
     database.unica = {};
 
@@ -149,7 +149,7 @@ describe("screen and seam agree", () => {
 describe("the economic error line only states what is already true when recorded", () => {
 
 
-  const text = EXPLICACAO_DA_ORIGEM.economico_coberto_pela_reserva;
+  const text = SOURCE_EXPLANATION.economico_coberto_pela_reserva;
 
   it("does not promise the outcome of the reservation", () => {
     expect(text).not.toMatch(/nada se perdeu/i);

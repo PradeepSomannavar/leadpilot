@@ -9,8 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/cor-da-etiqueta";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +22,7 @@ interface Props {
   disabled?: boolean;
 }
 
-export function DialogoDeNovaEtiqueta({
+export function NewTagDialog({
   tag,
   corInicial: colorInitial,
   onFechar: onClose,
@@ -47,18 +47,18 @@ export function DialogoDeNovaEtiqueta({
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>{t("Preview:")}</span>
-            <ChipDeEtiqueta tag={tag} cor={tone} />
+            <TagChip tag={tag} cor={tone} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {PALETA_DE_ETIQUETAS.map((toneOfPalette) => (
+            {TAG_PALETTE.map((toneOfPalette) => (
               <button
                 key={toneOfPalette}
                 type="button"
                 onClick={() => setTone(toneOfPalette)}
                 disabled={disabled}
                 aria-pressed={tone === toneOfPalette}
-                aria-label={t(NOME_DO_TOM[toneOfPalette] ?? toneOfPalette)}
+                aria-label={t(SHADE_NAME[toneOfPalette] ?? toneOfPalette)}
                 title={toneOfPalette}
                 className={cn(
                   "size-7 rounded-full border-2 transition-transform disabled:opacity-50",

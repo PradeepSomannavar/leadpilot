@@ -5,11 +5,11 @@
 import { z } from "zod";
 
 import {
-  LIMIAR_PADRAO_BUSCA,
-  buscarConhecimento,
-  resolverAcervoDoAgente,
+  DEFAULT_SEARCH_THRESHOLD,
+  searchKnowledge,
+  resolveAgentKnowledgeCollection,
 } from "@/lib/ai/knowledge/busca";
-import { dataIsoNoFuso, fusoDaOrganizacao } from "@/lib/propostas/data-no-fuso";
+import { isoDateInTimeZone, organizationTimeZone } from "@/lib/propostas/data-no-fuso";
 import type { McpToolDefinition } from "../types";
 
 // buscar no acervo
@@ -44,7 +44,7 @@ export const crmSearchKnowledge: McpToolDefinition<typeof searchInputShape> = {
       };
     }
 
-    const sources = await resolverAcervoDoAgente(ctx.supabase, ctx.organizationId, agentId);
+    const sources = await resolveAgentKnowledgeCollection(ctx.supabase, ctx.organizationId, agentId);
     if (sources.length === 0) {
       // Nao e erro: e um estado legitimo e acionavel — o assistente ainda nao
       // tem material publicado.
@@ -55,12 +55,12 @@ export const crmSearchKnowledge: McpToolDefinition<typeof searchInputShape> = {
       };
     }
 
-    const result = await buscarConhecimento(ctx.supabase, {
+    const result = await searchKnowledge(ctx.supabase, {
       organizationId: ctx.organizationId,
       knowledgeSourceIds: sources,
       pergunta: input.pergunta,
       topK: input.quantidade,
-      limiar: LIMIAR_PADRAO_BUSCA,
+      limiar: DEFAULT_SEARCH_THRESHOLD,
     });
 
     return {
@@ -148,7 +148,7 @@ export const crmGetOrgMemory: McpToolDefinition<typeof readMemoryInputShape> = {
   handler: async (input, ctx) => {
     // #2369 — o prazo é decidido no fuso da ORGANIZAÇÃO (`dataIsoNoFuso`, a régua
     // de D8), e não em `new Date().toISOString()`:
-    const today = dataIsoNoFuso(new Date(), await fusoDaOrganizacao(ctx.supabase, ctx.organizationId));
+    const today = isoDateInTimeZone(new Date(), await organizationTimeZone(ctx.supabase, ctx.organizationId));
     const { data, error } = await ctx.supabase
       .from("org_memory_entries")
       .select("id, title, body, source, status, created_at, updated_at, valid_until")

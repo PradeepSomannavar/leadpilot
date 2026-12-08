@@ -5,21 +5,21 @@ import { useId } from "react";
 import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { CartaoDaPassagem } from "@/lib/escalacao/cartao-da-passagem";
+import type { HandoffCard } from "@/lib/escalacao/cartao-da-passagem";
 import { Robot, Warning } from "@/lib/ui/icons";
 
 interface Props {
-  cartao: CartaoDaPassagem;
+  cartao: HandoffCard;
   contatoId: string | null;
   onAssumir: () => void;
   assumindo: boolean;
 }
 
-export function PassagemCard({ cartao: card, contatoId: contactId, onAssumir: onClaim, assumindo: claiming }: Props) {
+export function ConversationHandoffCard({ cartao: card, contatoId: contactId, onAssumir: onClaim, assumindo: claiming }: Props) {
   const t = useT();
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const titleId = useId();
   const time = format(new Date(card.criadoEm), "dd/MM HH:mm", { locale: localeOfData });
 
@@ -78,7 +78,7 @@ export function PassagemCard({ cartao: card, contatoId: contactId, onAssumir: on
   );
 }
 
-function Body({ cartao: cardLocal, tituloId: titleIdLocal }: { cartao: CartaoDaPassagem; tituloId: string }) {
+function Body({ cartao: cardLocal, tituloId: titleIdLocal }: { cartao: HandoffCard; tituloId: string }) {
   const t = useT();
 
   if (cardLocal.anonimizada) {
@@ -182,7 +182,7 @@ function Footer({
   onAssumir: onClaimLocal,
   assumindo: claimingLocal,
 }: {
-  cartao: CartaoDaPassagem;
+  cartao: HandoffCard;
   contatoId: string | null;
   onAssumir: () => void;
   assumindo: boolean;

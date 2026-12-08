@@ -2,8 +2,8 @@ import { chromium, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { BASE, CREDS, carimbar, criarPlacar, login, mensagemDeSonda } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CREDS, stamp, createScorecard, login, probeMessage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 const ROW_OF_BASE = {
   quando: "25/07, medida pelo caminho de produção",
@@ -26,7 +26,7 @@ const SEVERITY: Outcome[] = [
   "indecidível",
 ];
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -61,7 +61,7 @@ async function round(page: Page, conversationId: string, contactId: string, sess
   if (before.includes(brand)) throw new Error("a marca já estava na tela antes da ação");
 
   const t0 = Date.now();
-  const msg = await mensagemDeSonda(admin, {
+  const msg = await probeMessage(admin, {
     organizationId: ORG,
     conversationId: conversationId,
     contactId,
@@ -117,7 +117,7 @@ async function round(page: Page, conversationId: string, contactId: string, sess
 }
 
 async function main(): Promise<void> {
-  carimbar([
+  stamp([
     "tests/prova-inbox-costura.ts",
     "hooks/inbox/useMessagesRealtime.ts",
     "hooks/inbox/useConversationsRealtime.ts",
@@ -160,7 +160,7 @@ async function main(): Promise<void> {
   const listOk = rs.filter((r) => r.lista !== null).length;
 
 
-  const { record, fechar: close } = criarPlacar("CENÁRIO 27 · a lista acompanha a conversa", ["C27.costura"]);
+  const { record, fechar: close } = createScorecard("CENÁRIO 27 · a lista acompanha a conversa", ["C27.costura"]);
   const recarregou = rs.some((r) => r.recarregouCorrigiu === true);
   const undone = rs.some((r) => r.sumiuDepois);
   const outcomeMeasured: Outcome =

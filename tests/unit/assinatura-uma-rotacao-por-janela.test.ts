@@ -5,24 +5,24 @@ vi.hoisted(() => {
 });
 
 import {
-  JANELA_DA_TRAVA_MS,
-  lerLoginCodexRenovandoSeProxima,
+  LOCK_WINDOW_MS,
+  readCodexLoginRenewingIfDue,
 } from "@/lib/ai/credenciais/login-codex";
-import type { TokensDoCodex } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import type { CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import {
-  FRACAO_DA_VIDA_PARA_RENOVAR,
-  precisaRenovar,
-  proximaRenovacaoEm,
+  LIFETIME_FRACTION_FOR_RENEWAL,
+  needsRefresh,
+  nextRenewalAt,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
-import { fecharAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => true),
+  isModuleEnabled: vi.fn(async () => true),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
@@ -30,7 +30,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/ai/credenciais/aviso-da-assinatura", () => ({
-  fecharAvisoDaAssinatura: vi.fn(async () => "resolvido"),
+  closeSubscriptionNotice: vi.fn(async () => "resolvido"),
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -39,7 +39,7 @@ const ONE_HOUR = 60 * 60 * 1000;
 
 
 function rowExpiringIn(ms: number) {
-  const stored: TokensDoCodex = {
+  const stored: CodexTokens = {
     access_token: "at-velho",
     refresh_token: "rt-velho",
     client_id: "siwc-client-test",
@@ -50,14 +50,14 @@ function rowExpiringIn(ms: number) {
   return {
     id: CRED,
     organization_id: ORG,
-    provider: PROVEDOR_POR_ASSINATURA,
+    provider: SUBSCRIPTION_PROVIDER,
     is_active: true,
     validated_at: new Date().toISOString(),
     api_key_encrypted: bufToBytea(c.ciphertext),
     api_key_iv: bufToBytea(c.iv),
     api_key_tag: bufToBytea(c.tag),
 
-    updated_at: new Date(Date.now() - JANELA_DA_TRAVA_MS - 5_000).toISOString(),
+    updated_at: new Date(Date.now() - LOCK_WINDOW_MS - 5_000).toISOString(),
   };
 }
 
@@ -81,7 +81,7 @@ function dublarSwitchOfToken() {
 
 
 function passTrintaEFiveSeconds(fake: FakeSupabase) {
-  fake.linha!.updated_at = new Date(Date.now() - JANELA_DA_TRAVA_MS - 5_000).toISOString();
+  fake.linha!.updated_at = new Date(Date.now() - LOCK_WINDOW_MS - 5_000).toISOString();
 }
 
 
@@ -106,35 +106,35 @@ beforeEach(() => {
 describe("the window frame, pure", () => {
   it("end of window = last slice of token life, with floor of 1 minute", () => {
     const now = 1_800_000_000_000;
-    expect(FRACAO_DA_VIDA_PARA_RENOVAR).toBe(0.1);
+    expect(LIFETIME_FRACTION_FOR_RENEWAL).toBe(0.1);
 
-    expect(proximaRenovacaoEm(now + ONE_HOUR, now)).toBe(now + 54 * 60 * 1000);
+    expect(nextRenewalAt(now + ONE_HOUR, now)).toBe(now + 54 * 60 * 1000);
 
-    expect(proximaRenovacaoEm(now + 30 * 24 * ONE_HOUR, now)).toBe(
+    expect(nextRenewalAt(now + 30 * 24 * ONE_HOUR, now)).toBe(
       now + 27 * 24 * ONE_HOUR,
     );
 
-    expect(proximaRenovacaoEm(now + 30_000, now)).toBeLessThanOrEqual(now);
+    expect(nextRenewalAt(now + 30_000, now)).toBeLessThanOrEqual(now);
 
-    expect(proximaRenovacaoEm(null, now)).toBeNull();
+    expect(nextRenewalAt(null, now)).toBeNull();
   });
 
   it("needsRenewing requires TWO conditions: within the window AND expired milestone", () => {
     const now = 1_800_000_000_000;
 
     expect(
-      precisaRenovar(
+      needsRefresh(
         { expires_at: now + ONE_HOUR, proxima_renovacao_em: now + 54 * 60 * 1000 },
         now,
       ),
     ).toBe(false);
 
     expect(
-      precisaRenovar({ expires_at: now + 6 * 60 * 1000, proxima_renovacao_em: now - 1 }, now),
+      needsRefresh({ expires_at: now + 6 * 60 * 1000, proxima_renovacao_em: now - 1 }, now),
     ).toBe(true);
 
-    expect(precisaRenovar({ expires_at: now + ONE_HOUR }, now)).toBe(true);
-    expect(precisaRenovar({ expires_at: now + 30 * 24 * ONE_HOUR }, now)).toBe(false);
+    expect(needsRefresh({ expires_at: now + ONE_HOUR }, now)).toBe(true);
+    expect(needsRefresh({ expires_at: now + 30 * 24 * ONE_HOUR }, now)).toBe(false);
   });
 });
 
@@ -144,13 +144,13 @@ describe("two turns in a row make ONE POST — the new token window is respected
     fake.linha = rowExpiringIn(ONE_HOUR);
     const fetchDouble = dublarSwitchOfToken();
 
-    const first = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    const first = await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
     expect(first?.access_token).toBe("at-novo");
     expect(fetchDouble).toHaveBeenCalledTimes(1);
 
 
     passTrintaEFiveSeconds(fake);
-    const second = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    const second = await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
 
 
     expect(
@@ -166,7 +166,7 @@ describe("two turns in a row make ONE POST — the new token window is respected
     dublarSwitchOfToken();
 
     const before = Date.now();
-    const returned = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    const returned = await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
     const recorded = storedInRow(fake);
 
     expect(recorded.access_token).toBe("at-novo");
@@ -175,7 +175,7 @@ describe("two turns in a row make ONE POST — the new token window is respected
     expect(Number(recorded.expires_at)).toBeGreaterThanOrEqual(before + ONE_HOUR - 5_000);
 
     expect(Number(recorded.proxima_renovacao_em)).toBe(
-      proximaRenovacaoEm(Number(recorded.expires_at)),
+      nextRenewalAt(Number(recorded.expires_at)),
     );
     expect(Number(recorded.proxima_renovacao_em)).toBeGreaterThan(Date.now());
   });
@@ -185,14 +185,14 @@ describe("two turns in a row make ONE POST — the new token window is respected
     fake.linha = rowExpiringIn(ONE_HOUR);
     const fetchDouble = dublarSwitchOfToken();
 
-    await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
     expect(fetchDouble).toHaveBeenCalledTimes(1);
 
     const milestone = Number(storedInRow(fake).proxima_renovacao_em);
     passTrintaEFiveSeconds(fake);
 
 
-    await lerLoginCodexRenovandoSeProxima({
+    await readCodexLoginRenewingIfDue({
       admin: fake as never,
       orgId: ORG,
       agora: milestone + 60_000,
@@ -207,12 +207,12 @@ describe("the renewal that works again closes the notice from the Central", () =
     fake.linha = rowExpiringIn(ONE_HOUR);
     dublarSwitchOfToken();
 
-    await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
 
 
 
-    expect(vi.mocked(fecharAvisoDaAssinatura)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fecharAvisoDaAssinatura).mock.calls[0]?.[1]).toBe(ORG);
+    expect(vi.mocked(closeSubscriptionNotice)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(closeSubscriptionNotice).mock.calls[0]?.[1]).toBe(ORG);
   });
 
   it("renewal that fails DOES NOT close the notice", async () => {
@@ -222,8 +222,8 @@ describe("the renewal that works again closes the notice from the Central", () =
       throw new TypeError("fetch failed");
     }) as never;
 
-    await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
+    await readCodexLoginRenewingIfDue({ admin: fake as never, orgId: ORG });
 
-    expect(vi.mocked(fecharAvisoDaAssinatura)).not.toHaveBeenCalled();
+    expect(vi.mocked(closeSubscriptionNotice)).not.toHaveBeenCalled();
   });
 });

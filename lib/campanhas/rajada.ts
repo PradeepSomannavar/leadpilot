@@ -1,6 +1,6 @@
 
 
-export const RAJADA = {
+export const BURST = {
 
   concorrencia: 4,
 
@@ -11,7 +11,7 @@ export const RAJADA = {
   prazoMs: 38_000,
 } as const;
 
-export interface DesfechoDeUm {
+export interface SingleOutcome {
   enviadas: number;
   pulados: number;
   concluidas: number;
@@ -21,19 +21,19 @@ export interface DesfechoDeUm {
 }
 
 
-export interface DesfechoDaRajada extends DesfechoDeUm {
+export interface BurstOutcome extends SingleOutcome {
   numeros: string[];
 }
 
-export interface DependenciasDaRajada<T> {
+export interface BurstDependencies<T> {
 
   buscarLote: (howMany: number) => Promise<T[]>;
 
-  enviarUm: (target: T) => Promise<DesfechoDeUm>;
+  enviarUm: (target: T) => Promise<SingleOutcome>;
 
   aindaEmAndamento: () => Promise<boolean>;
 
-  concluirSeAcabou: () => Promise<DesfechoDeUm>;
+  concluirSeAcabou: () => Promise<SingleOutcome>;
   agora: () => number;
   esperar: (ms: number) => Promise<void>;
 }
@@ -43,21 +43,21 @@ export interface DependenciasDaRajada<T> {
 const STOP_THE_BURST = /^(pausada:|ritmo:|canal:|limite:|erro_na_reserva|org_nao_operante)/;
 
 
-export function desfechoParaARajada(detail: string): boolean {
+export function outcomeForBurst(detail: string): boolean {
   return STOP_THE_BURST.test(detail);
 }
 
-export async function rodarEmRajada<T>(
-  dep: DependenciasDaRajada<T>,
+export async function runInBurst<T>(
+  dep: BurstDependencies<T>,
   config: {
     concorrencia: number;
     intervaloEntreIniciosMs: number;
     tamanhoDoLote: number;
     prazoMs: number;
-  } = RAJADA,
-): Promise<DesfechoDaRajada> {
+  } = BURST,
+): Promise<BurstOutcome> {
   const start = dep.agora();
-  const total: DesfechoDaRajada = { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "", numeros: [] };
+  const total: BurstOutcome = { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "", numeros: [] };
   const numbers = new Set<string>();
   const reasons = new Map<string, number>();
   let lastDetail: string | null = null;
@@ -65,7 +65,7 @@ export async function rodarEmRajada<T>(
   let lastStart = -Infinity;
   const inDeadline = () => dep.agora() - start < config.prazoMs;
 
-  const sum = (r: DesfechoDeUm) => {
+  const sum = (r: SingleOutcome) => {
     total.enviadas += r.enviadas;
     total.pulados += r.pulados;
     total.concluidas += r.concluidas;
@@ -112,7 +112,7 @@ export async function rodarEmRajada<T>(
         if (stop !== null || !inDeadline()) return;
         const r = await dep.enviarUm(target);
         sum(r);
-        if (desfechoParaARajada(r.detalhe)) stop = r.detalhe;
+        if (outcomeForBurst(r.detalhe)) stop = r.detalhe;
       }
     };
     await Promise.all(Array.from({ length: Math.min(config.concorrencia, batch.length) }, range));

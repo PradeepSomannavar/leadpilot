@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  EVENTO_CASO_ABERTO,
-  aplicaAvisoDeCaso,
-  type AvisoDb,
-  type AvisoDeps,
-  type EntregaDoAviso,
+  CASE_OPENED_EVENT,
+  applyCaseNotice,
+  type NoticeDb,
+  type NoticeDeps,
+  type NoticeDelivery,
 } from "@/lib/escalacao/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import {
-  FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO,
+  OPEN_CASE_REQUEST_CUSTOMER_REPLY,
   openCase,
-  registrarNotaDoAgente,
+  recordAgentNote,
   type CaseIds,
 } from "./human-cases";
 
@@ -44,7 +44,7 @@ function poolOfEngine(rowsLocal: Array<{ case_id: string }>, rowCount = rowsLoca
 }
 
 
-function delivery(over: Partial<EntregaDoAviso> = {}): EntregaDoAviso {
+function delivery(over: Partial<NoticeDelivery> = {}): NoticeDelivery {
   return {
     id: "55555555-5555-4555-8555-555555555555",
     organization_id: ORG,
@@ -59,11 +59,11 @@ function delivery(over: Partial<EntregaDoAviso> = {}): EntregaDoAviso {
 }
 
 function buildsNotice() {
-  const deliveries = new Map<string, EntregaDoAviso>();
+  const deliveries = new Map<string, NoticeDelivery>();
   const eventsOfCase: Array<{ kind: string; actorKind: string }> = [];
   const sends: string[] = [];
 
-  const db: AvisoDb = {
+  const db: NoticeDb = {
     async carregaConfig() {
       return {
         organization_id: ORG,
@@ -101,7 +101,7 @@ function buildsNotice() {
     async atualizaEntrega(_org, deliveryId, patch) {
       for (const [keyLocal, row] of deliveries) {
         if (row.id !== deliveryId) continue;
-        deliveries.set(keyLocal, { ...row, ...patch } as EntregaDoAviso);
+        deliveries.set(keyLocal, { ...row, ...patch } as NoticeDelivery);
       }
     },
     async cancelaPendentesDoCaso() {
@@ -126,7 +126,7 @@ function buildsNotice() {
     },
   };
 
-  const deps: AvisoDeps = {
+  const deps: NoticeDeps = {
     db,
     transporte: {
       async configurado() {
@@ -159,7 +159,7 @@ function buildsNotice() {
 const ROW_OF_CASE: EventRow = {
   id: "66666666-6666-4666-8666-666666666666",
   organization_id: ORG,
-  event_type: EVENTO_CASO_ABERTO,
+  event_type: CASE_OPENED_EVENT,
   entity_kind: "agent_case",
   entity_id: CASE_OLD,
   payload: {
@@ -198,9 +198,9 @@ describe("new request in an already open case (#3097)", () => {
     expect(instruction).toContain("Se você tiver a ferramenta crm_add_case_note");
     expect(instruction).toContain("NÃO use provide_case_update");
     expect(instruction).toContain("Só diga ao cliente que o pedido ficou registrado no caso se você registrou de fato");
-    expect(instruction).toContain(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO);
+    expect(instruction).toContain(OPEN_CASE_REQUEST_CUSTOMER_REPLY);
 
-    expect(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO).not.toContain("registrado no caso");
+    expect(OPEN_CASE_REQUEST_CUSTOMER_REPLY).not.toContain("registrado no caso");
   });
 
   it("control — the first request is unchanged: no open case means a new case without instructions", async () => {
@@ -219,7 +219,7 @@ describe("new request in an already open case (#3097)", () => {
   it("agent notes in the open case record agent_noted and NEVER alert_sent; notes notify nobody", async () => {
     const { pool, consultas: queriesLocal2 } = poolOfEngine([], 1);
 
-    const recorded = await registrarNotaDoAgente(pool, ORG, CASE_OLD, "pedido novo do cliente");
+    const recorded = await recordAgentNote(pool, ORG, CASE_OLD, "pedido novo do cliente");
 
     expect(recorded).toBe(true);
     expect(queriesLocal2).toHaveLength(1);
@@ -233,7 +233,7 @@ describe("new request in an already open case (#3097)", () => {
     const { deps, entregas: deliveriesLocal, eventosDoCaso: eventsOfCaseLocal, envios: sendsLocal } = buildsNotice();
 
 
-    const first = await aplicaAvisoDeCaso(deps, ROW_OF_CASE);
+    const first = await applyCaseNotice(deps, ROW_OF_CASE);
     expect(first.status).toBe("ok");
     expect(deliveriesLocal.size).toBe(1);
     expect(sendsLocal).toHaveLength(1);
@@ -241,7 +241,7 @@ describe("new request in an already open case (#3097)", () => {
 
 
 
-    const second = await aplicaAvisoDeCaso(deps, ROW_OF_CASE);
+    const second = await applyCaseNotice(deps, ROW_OF_CASE);
     expect(second.status).toBe("skipped");
     expect(second.detail).toContain("ja_resolvido:enviado");
     expect(deliveriesLocal.size).toBe(1);

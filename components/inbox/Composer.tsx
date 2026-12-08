@@ -19,51 +19,51 @@ import { AudioRecorder } from "@/components/inbox/composer/AudioRecorder";
 import { ReplyReviewPanel } from "@/components/inbox/composer/ReplyReviewPanel";
 import { DraftReplyButton } from "@/components/inbox/composer/DraftReplyButton";
 import { EmojiButton } from "@/components/inbox/composer/EmojiButton";
-import { anexoLevaLegenda, indiceDaLegenda } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/legenda-do-anexo";
 import {
   MentionMenu,
-  opcoesDeMencao,
-  resolverMencao,
-  type OpcaoDeMencao,
+  mentionOptions,
+  resolveMention,
+  type MentionOption,
 } from "@/components/inbox/composer/MentionMenu";
 import { resolveSlash, TemplateMenu } from "@/components/inbox/composer/TemplateMenu";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useCreateNote } from "@/hooks/inbox/useCreateNote";
-import { useGruposDeRespostas, useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
+import { useReplyGroups, useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { useUploadMedia, type DestinoDoUpload } from "@/hooks/inbox/useUploadMedia";
-import { useRascunhoAssistido } from "@/hooks/inbox/useRascunhoAssistido";
-import { imagemDoClipboard } from "@/lib/inbox/clipboard-image";
+import { useUploadMedia, type UploadDestination } from "@/hooks/inbox/useUploadMedia";
+import { useAssistedDraft } from "@/hooks/inbox/useRascunhoAssistido";
+import { clipboardImage } from "@/lib/inbox/clipboard-image";
 import {
   interpolateTemplate,
-  motivoDoCuringaLiteral,
-  payloadDeUso,
+  literalPlaceholderReason,
+  usagePayload,
   type TemplateContact,
 } from "@/lib/inbox/template-vars";
 import {
-  type AvisoDeRascunho,
+  type DraftNotice,
   type MotivoDeRecusa,
 } from "@/lib/inbox/rascunho-sugerido";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { avisoDaContinua } from "@/lib/channels/numero-do-atendente";
+import { continuationNotice } from "@/lib/channels/numero-do-atendente";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { mimeDaMidia, type MidiaDeTemplate } from "@/lib/templates/midias";
+import { mediaMime, type TemplateMedia } from "@/lib/templates/midias";
 import {
-  embutirMencoes,
-  podarMencoes,
-  podarMencoesDaEdicao,
-  type MencaoEscolhida,
+  embedMentions,
+  pruneMentions,
+  pruneMentionsAfterEdit,
+  type SelectedMention,
 } from "@/lib/notifications/mentions";
 import { cn } from "@/lib/utils";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
-import { type Recurso } from "@/lib/inbox/recursos";
-import { lerRespostaRapidaGravada } from "@/lib/inbox/resposta-rapida";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
+import { type Feature } from "@/lib/inbox/recursos";
+import { readSavedQuickReply } from "@/lib/inbox/resposta-rapida";
 import type { Message } from "@/lib/types/messaging";
-import { MensagensAgendadasBotao } from "./MensagensAgendadas";
+import { ScheduledMessagesButton } from "./MensagensAgendadas";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -104,7 +104,7 @@ interface Props {
   contactName?: string | null;
   contactDisplayName?: string | null;
   currentContactId?: string | null;
-  rascunho?: AvisoDeRascunho | null;
+  rascunho?: DraftNotice | null;
   usuarioId?: string | null;
   onAbrirConversa?: (id: string) => void;
   recusaNotaDeVoz?: boolean;
@@ -147,7 +147,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const [menuDismissed, setMenuDismissed] = useState(false);
   const [mode, setMode] = useState<"reply" | "note">(initialMode);
   const [caret, setCaret] = useState(initialDraft.length);
-  const [mentions, setMentions] = useState<MencaoEscolhida[]>([]);
+  const [mentions, setMentions] = useState<SelectedMention[]>([]);
   const [mentionDismissed, setMentionDismissed] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [continues, setContinues] = useState<{
@@ -165,12 +165,12 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const upload = useUploadMedia();
   const createNote = useCreateNote();
   const templates = useMessageTemplates();
-  const groups = useGruposDeRespostas();
+  const groups = useReplyGroups();
   const slash = resolveSlash(text);
   if (menuDismissed && !slash.open) setMenuDismissed(false);
   const menuOpen = mode === "reply" && slash.open && !menuDismissed;
 
-  const { sugestao: suggestion, invalidar: invalidate } = useRascunhoAssistido(
+  const { sugestao: suggestion, invalidar: invalidate } = useAssistedDraft(
     conversationId,
     mode === "reply" && !blockedReason,
   );
@@ -180,9 +180,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     displayName: contactDisplayName ?? null,
   };
 
-  const trigger = mode === "note" && !mentionDismissed ? resolverMencao(text, caret) : null;
+  const trigger = mode === "note" && !mentionDismissed ? resolveMention(text, caret) : null;
   const members = useAssignableMembers(trigger !== null);
-  const options = trigger ? opcoesDeMencao(members.data ?? [], trigger.query, t) : [];
+  const options = trigger ? mentionOptions(members.data ?? [], trigger.query, t) : [];
   const mentionOpen = trigger !== null;
   const optionCurrent = options[mentionIndex] ?? options[0];
 
@@ -198,7 +198,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   const draftInField = !responseBlocked && text.trim() !== "" && !slash.open;
 
-  const reasonWildcard = mode === "reply" ? motivoDoCuringaLiteral(text, contact) : null;
+  const reasonWildcard = mode === "reply" ? literalPlaceholderReason(text, contact) : null;
   const sendingBlocked = responseBlocked || !!reasonWildcard;
 
   function chooseFiles(files: File[]) {
@@ -230,14 +230,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     });
   }
 
-  function chooseMention(option: OpcaoDeMencao): void {
-    const triggerHere = resolverMencao(text, caret);
+  function chooseMention(option: MentionOption): void {
+    const triggerHere = resolveMention(text, caret);
     if (!triggerHere) return;
     const inserted = `@${option.rotulo} `;
     const newLocal = text.slice(0, triggerHere.start) + inserted + text.slice(caret);
     setText(newLocal);
     setMentions((currentLocal) => [
-      ...podarMencoesDaEdicao(text, newLocal, currentLocal),
+      ...pruneMentionsAfterEdit(text, newLocal, currentLocal),
       { id: option.membro.user_id, nome: option.rotulo, inicio: triggerHere.start },
     ]);
     const pos = triggerHere.start + inserted.length;
@@ -258,7 +258,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
     const bodyLocal =
       mode === "note"
-        ? embutirMencoes(readable, mentions)
+        ? embedMentions(readable, mentions)
         : interpolateTemplate(readable, contact, instantOfComposer());
 
     setText("");
@@ -279,7 +279,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             restoreOnError();
             const restored = restore(taRef.current?.value ?? "");
             setMentions((currentLocal2) =>
-              podarMencoes(restored, [
+              pruneMentions(restored, [
                 ...mentionsSent.map(({ id, nome: nameLocal }) => ({ id, nome: nameLocal })),
                 ...currentLocal2.filter((m) => !mentionsSent.includes(m)),
               ]),
@@ -307,7 +307,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         },
         onError: (errorLocal) => {
           restoreOnError();
-          const notice = errorLocal instanceof ApiError ? avisoDaContinua(errorLocal.code, errorLocal.details) : null;
+          const notice = errorLocal instanceof ApiError ? continuationNotice(errorLocal.code, errorLocal.details) : null;
           if (notice) setContinues({ conversationId, ...notice });
         },
       },
@@ -328,7 +328,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   function writeInField(content: string, focusLocal = true) {
     setText(content);
-    setMentions((currentLocal4) => podarMencoesDaEdicao(text, content, currentLocal4));
+    setMentions((currentLocal4) => pruneMentionsAfterEdit(text, content, currentLocal4));
     const ta = taRef.current;
     if (!ta) return;
     requestAnimationFrame(() => {
@@ -340,34 +340,34 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     });
   }
 
-  function chooseFeature(feature: Recurso) {
+  function chooseFeature(feature: Feature) {
     void applyTemplate(feature);
   }
 
   async function fileOfMedia(
     templateId: string,
-    media: MidiaDeTemplate,
+    media: TemplateMedia,
     index: number,
   ): Promise<File> {
     const res = await fetch(`/api/v1/message-templates/${templateId}/midias/${index}`);
     if (!res.ok) throw new ApiError(res.status, "midia_indisponivel", undefined, "", "");
     const blob = await res.blob();
     const nameLocal2 = media.storage_path.split("/").pop() ?? `imagem-${index + 1}`;
-    return new File([blob], nameLocal2, { type: mimeDaMidia(media.storage_path) });
+    return new File([blob], nameLocal2, { type: mediaMime(media.storage_path) });
   }
 
-  async function applyTemplate(template: Recurso) {
-    const readLocal = lerRespostaRapidaGravada(template);
+  async function applyTemplate(template: Feature) {
+    const readLocal = readSavedQuickReply(template);
     if (!readLocal.ok) {
       setMenuDismissed(true);
       toast.error(t(readLocal.motivo));
       return;
     }
 
-    const payload = payloadDeUso(template, contact, instantOfComposer());
+    const payload = usagePayload(template, contact, instantOfComposer());
     setMenuDismissed(true);
 
-    if (motivoDoCuringaLiteral(template.body, contact)) {
+    if (literalPlaceholderReason(template.body, contact)) {
       toast.warning(
         t("Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending."),
       );
@@ -384,7 +384,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       );
       setPendingIn("reply");
       setPendingFiles(filesLocal);
-      if (filesLocal.some(anexoLevaLegenda)) {
+      if (filesLocal.some(attachmentSupportsCaption)) {
         setCaptionInitial(payload.texto);
         setText("");
       } else {
@@ -404,8 +404,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       setCaptionInitial(null);
       return;
     }
-    const destination: DestinoDoUpload = pendingIn === "note" ? "nota" : "mensagem";
-    const indexCaption = indiceDaLegenda(pendingFiles);
+    const destination: UploadDestination = pendingIn === "note" ? "nota" : "mensagem";
+    const indexCaption = captionIndex(pendingFiles);
     const captionLocal =
       destination === "nota" ? caption : indexLocal2 === indexCaption ? caption || undefined : undefined;
     void upload
@@ -450,7 +450,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
     if (responseBlocked || pendingFiles.length > 0) return;
-    const image = imagemDoClipboard(e.clipboardData, new Date());
+    const image = clipboardImage(e.clipboardData, new Date());
     if (!image) return;
     e.preventDefault();
     chooseFile(image);
@@ -683,7 +683,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           </div>
         )}
         {mode === "reply" && (
-          <BarraDeRecursos
+          <ToolsBar
             recursos={templates.data ?? []}
             grupos={groups.data ?? []}
             disabled={responseBlocked || draftInField}
@@ -717,7 +717,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               const end = ta.selectionEnd ?? text.length;
               const next = text.slice(0, start) + emoji + text.slice(end);
               setText(next);
-              setMentions((currentLocal5) => podarMencoesDaEdicao(text, next, currentLocal5));
+              setMentions((currentLocal5) => pruneMentionsAfterEdit(text, next, currentLocal5));
               requestAnimationFrame(() => {
                 ta.focus();
                 ta.selectionStart = ta.selectionEnd = start + emoji.length;
@@ -742,8 +742,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               const pos = e.target.selectionStart ?? e.target.value.length;
               setCaret(pos);
               setMentionIndex(0);
-              setMentions((currentLocal6) => podarMencoesDaEdicao(text, e.target.value, currentLocal6));
-              if (!resolverMencao(e.target.value, pos)) setMentionDismissed(false);
+              setMentions((currentLocal6) => pruneMentionsAfterEdit(text, e.target.value, currentLocal6));
+              if (!resolveMention(e.target.value, pos)) setMentionDismissed(false);
               autoresize();
             }}
             onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
@@ -768,7 +768,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             aria-label={t("Message")}
           />
           {appointmentEnabled && mode === "reply" ? (
-            <MensagensAgendadasBotao
+            <ScheduledMessagesButton
               conversationId={conversationId}
               textoInicial={text}
               aberto={calendarOpen}
@@ -804,7 +804,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         }}
         onRemove={(indexLocal3, caption) => {
           const rest = pendingFiles.filter((_, i) => i !== indexLocal3);
-          if (rest.length === 0 || (pendingIn !== "note" && indiceDaLegenda(rest) === -1)) {
+          if (rest.length === 0 || (pendingIn !== "note" && captionIndex(rest) === -1)) {
             setPendingFiles(rest);
             setCaptionInitial(null);
             if (caption) writeInField(caption, false);

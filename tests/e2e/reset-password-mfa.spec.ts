@@ -4,9 +4,9 @@ import * as path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { test, expect } from "./helpers/test";
 
-import { seguirLinkDeAcesso } from "./helpers/auth";
+import { followAccessLink } from "./helpers/auth";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -17,7 +17,7 @@ interface Creds {
 }
 
 function readServiceEnv(): { url: string; serviceRole: string } {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   return { url: env.NEXT_PUBLIC_SUPABASE_URL!, serviceRole: env.SUPABASE_SERVICE_ROLE_KEY! };
 }
 
@@ -47,7 +47,7 @@ test("password reset with MFA asks for TOTP code and completes", async ({ page }
   const tokenHash = link.data.properties?.hashed_token;
   expect(tokenHash).toBeTruthy();
 
-  await seguirLinkDeAcesso(page, `/auth/confirm?token_hash=${tokenHash}&type=recovery`);
+  await followAccessLink(page, `/auth/confirm?token_hash=${tokenHash}&type=recovery`);
   await page.waitForURL(/\/login\/reset/);
 
   const temp = "TempReset!2026x";

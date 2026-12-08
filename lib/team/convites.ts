@@ -6,22 +6,22 @@ import { env } from "@/lib/env";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { signInviteToken } from "@/lib/auth/invite-token";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 import type { Role } from "@/lib/schemas/team";
 import {
-  conviteEstaEmAberto,
-  statusConvite,
-  type CamposDeStatus,
-  type StatusConvite,
+  isInvitationOpen,
+  invitationStatus,
+  type StatusFields,
+  type InvitationStatus,
 } from "@/lib/team/convite-status";
 
-export { conviteEstaEmAberto, statusConvite };
-export type { CamposDeStatus, StatusConvite };
+export { isInvitationOpen, invitationStatus };
+export type { StatusFields, InvitationStatus };
 
-export interface ConviteDeTime {
+export interface TeamInvitation {
   id: string;
   organization_id: string;
   email: string;
@@ -38,7 +38,7 @@ export interface ConviteDeTime {
   revoked_at: string | null;
 }
 
-export function linkDeAceite(row: ConviteDeTime): string {
+export function acceptanceLink(row: TeamInvitation): string {
   const token = signInviteToken({
     invite_id: row.id,
     email: row.email,
@@ -63,21 +63,21 @@ interface EmitParams {
   requestId: string;
 }
 
-export interface ResultadoEmissao {
-  convite: ConviteDeTime;
+export interface IssuanceResult {
+  convite: TeamInvitation;
   accept_url: string;
   email_dispatched: boolean;
   email_error?: EmailDeliveryError;
   renovado: boolean;
 }
 
-export async function emitirConvite(
+export async function issueInvitation(
   admin: SupabaseClient,
   params: EmitParams,
-): Promise<ResultadoEmissao> {
+): Promise<IssuanceResult> {
   const email = params.email.trim().toLowerCase();
   const interfaceSettings = interfaceSettingsSchema.parse(
-    params.interfaceSettings ?? INTERFACE_COMPLETA,
+    params.interfaceSettings ?? FULL_INTERFACE,
   );
 
   const { data: pending } = await admin
@@ -134,7 +134,7 @@ export async function emitirConvite(
   if (error) throw error;
 
   return {
-    convite: row as ConviteDeTime,
+    convite: row as TeamInvitation,
     accept_url: issued.accept_url,
     email_dispatched: issued.email_dispatched,
     email_error: issued.email_error,
@@ -142,16 +142,16 @@ export async function emitirConvite(
   };
 }
 
-export async function reenviarConvite(
+export async function resendInvitation(
   admin: SupabaseClient,
   params: {
-    convite: ConviteDeTime;
+    convite: TeamInvitation;
     orgName: string;
     actorId: string;
     actorName: string;
     requestId: string;
   },
-): Promise<ResultadoEmissao | null> {
+): Promise<IssuanceResult | null> {
   const { convite: invitation } = params;
   const issuedLocal = await issueInvite({
     email: invitation.email,
@@ -184,7 +184,7 @@ export async function reenviarConvite(
   if (!row) return null;
 
   return {
-    convite: row as ConviteDeTime,
+    convite: row as TeamInvitation,
     accept_url: issuedLocal.accept_url,
     email_dispatched: issuedLocal.email_dispatched,
     email_error: issuedLocal.email_error,

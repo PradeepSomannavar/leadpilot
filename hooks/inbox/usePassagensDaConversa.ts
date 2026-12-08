@@ -6,9 +6,9 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { apiClient } from "@/lib/api/client";
-import type { PassagemDaConversa } from "@/lib/escalacao/cartao-da-passagem";
+import type { ConversationHandoff } from "@/lib/escalacao/cartao-da-passagem";
 
-export function usePassagensDaConversa(conversationId: string | null): PassagemDaConversa[] {
+export function useConversationHandoffs(conversationId: string | null): ConversationHandoff[] {
   const canQuery = usePermission("inbox.passagens.view");
   const qc = useQueryClient();
   const queryKey = ["passagens", conversationId] as const;
@@ -18,7 +18,7 @@ export function usePassagensDaConversa(conversationId: string | null): PassagemD
     enabled: !!conversationId && canQuery,
     queryFn: async () => {
       try {
-        return await apiClient.get<{ data: PassagemDaConversa[] }>(
+        return await apiClient.get<{ data: ConversationHandoff[] }>(
           `/api/v1/conversations/${conversationId}/passagens`,
         );
       } catch (err) {

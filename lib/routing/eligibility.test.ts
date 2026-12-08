@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { estaDePlantao, isAttendantEligible, isWithinSchedule } from "./eligibility";
+import { isOnDuty, isAttendantEligible, isWithinSchedule } from "./eligibility";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
 const MON_1400_BRT = new Date("2026-07-13T17:00:00Z");
@@ -65,28 +65,28 @@ describe("On-duty rules with injected clock", () => {
   const OUTSIDE = new Date("2026-09-15T01:00:00Z");
 
   it("Disabled availability overrides all schedules as a human decision", () => {
-    expect(estaDePlantao({ isAvailable: false, schedule: SCHEDULE }, INSIDE)).toBe(false);
-    expect(estaDePlantao({ isAvailable: false, schedule: null }, INSIDE)).toBe(false);
+    expect(isOnDuty({ isAvailable: false, schedule: SCHEDULE }, INSIDE)).toBe(false);
+    expect(isOnDuty({ isAvailable: false, schedule: null }, INSIDE)).toBe(false);
   });
 
   it("Enabled WITHOUT a published schedule means 24/7", () => {
-    expect(estaDePlantao({ isAvailable: true, schedule: null }, INSIDE)).toBe(true);
-    expect(estaDePlantao({ isAvailable: true, schedule: null }, OUTSIDE)).toBe(true);
-    expect(estaDePlantao({ isAvailable: true, schedule: { timezone: "America/Sao_Paulo", windows: [] } }, OUTSIDE)).toBe(true);
+    expect(isOnDuty({ isAvailable: true, schedule: null }, INSIDE)).toBe(true);
+    expect(isOnDuty({ isAvailable: true, schedule: null }, OUTSIDE)).toBe(true);
+    expect(isOnDuty({ isAvailable: true, schedule: { timezone: "America/Sao_Paulo", windows: [] } }, OUTSIDE)).toBe(true);
   });
 
   it("Enabled WITH schedule means on inside it", () => {
-    expect(estaDePlantao({ isAvailable: true, schedule: SCHEDULE }, INSIDE)).toBe(true);
+    expect(isOnDuty({ isAvailable: true, schedule: SCHEDULE }, INSIDE)).toBe(true);
   });
 
   it("Enabled WITH schedule means off outside it without manual disabling", () => {
-    expect(estaDePlantao({ isAvailable: true, schedule: SCHEDULE }, OUTSIDE)).toBe(false);
+    expect(isOnDuty({ isAvailable: true, schedule: SCHEDULE }, OUTSIDE)).toBe(false);
   });
 
   it("AUTOMATIC REACTIVATION: the SAME database row gives different answers at two instants", () => {
     const row = { isAvailable: true, schedule: SCHEDULE };
-    expect(estaDePlantao(row, OUTSIDE)).toBe(false);
-    expect(estaDePlantao(row, new Date("2026-09-21T12:00:00Z"))).toBe(true);
+    expect(isOnDuty(row, OUTSIDE)).toBe(false);
+    expect(isOnDuty(row, new Date("2026-09-21T12:00:00Z"))).toBe(true);
   });
 
   it("Uses the SAME router calculation without capacity so screen and engine agree", () => {
@@ -99,7 +99,7 @@ describe("On-duty rules with injected clock", () => {
       expect(
         isAttendantEligible({ ...rowLocal, capacity: 5, currentLoad: 0 }, now),
         JSON.stringify({ linha: rowLocal, now }),
-      ).toBe(estaDePlantao(rowLocal, now));
+      ).toBe(isOnDuty(rowLocal, now));
     }
   });
 });

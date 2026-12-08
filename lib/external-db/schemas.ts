@@ -1,25 +1,25 @@
 
 import { z } from "zod";
 
-import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_PADRAO_DA_GRADE, LIMITE_RESPOSTA_BYTES } from "./limites";
-import { fontesSchema, MODOS_DE_FONTES } from "./fontes";
+import { FILTER_LIMIT, ROW_LIMIT, DEFAULT_GRID_LIMIT, RESPONSE_BYTE_LIMIT } from "./limites";
+import { sourcesSchema, SOURCE_MODES } from "./fontes";
 
 /** Espelha o CHECK de `external_db_connections.ssl_mode` e `ModoTls`. */
-export const MODOS_TLS = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const;
+export const TLS_MODES = ["disable", "prefer", "require", "verify-ca", "verify-full"] as const;
 
-const modeTls = z.enum(MODOS_TLS);
+const modeTls = z.enum(TLS_MODES);
 
 
-export const TIPOS_DE_IDENTIFICADOR = ["phone", "email"] as const;
-export type TipoDeIdentificador = (typeof TIPOS_DE_IDENTIFICADOR)[number];
+export const IDENTIFIER_TYPES = ["phone", "email"] as const;
+export type IdentifierType = (typeof IDENTIFIER_TYPES)[number];
 
 /** Espelha o CHECK de `external_db_connections.db_type` e `TipoBanco`. */
-export const TIPOS_DE_BANCO = ["postgres", "mysql"] as const;
+export const DATABASE_TYPES = ["postgres", "mysql"] as const;
 
-export const TIPOS_DE_BANCO_ACEITOS = ["postgres", "mysql"] as const;
+export const SUPPORTED_DATABASE_TYPES = ["postgres", "mysql"] as const;
 
 
-export function portaPadraoDoMotor(type: (typeof TIPOS_DE_BANCO)[number]): number {
+export function engineDefaultPort(type: (typeof DATABASE_TYPES)[number]): number {
   return type === "mysql" ? 3306 : 5432;
 }
 
@@ -33,16 +33,16 @@ const fieldsOfConnection = {
   ssl_mode: modeTls,
   enabled: z.boolean(),
 
-  max_rows: z.number().int().min(LIMITE_LINHAS.minimo).max(LIMITE_LINHAS.maximo),
-  max_filters: z.number().int().min(LIMITE_FILTROS.minimo).max(LIMITE_FILTROS.maximo),
+  max_rows: z.number().int().min(ROW_LIMIT.minimo).max(ROW_LIMIT.maximo),
+  max_filters: z.number().int().min(FILTER_LIMIT.minimo).max(FILTER_LIMIT.maximo),
   max_response_bytes: z
     .number()
     .int()
-    .min(LIMITE_RESPOSTA_BYTES.minimo)
-    .max(LIMITE_RESPOSTA_BYTES.maximo),
+    .min(RESPONSE_BYTE_LIMIT.minimo)
+    .max(RESPONSE_BYTE_LIMIT.maximo),
 
   customer_key_column: z.string().trim().min(1).max(128).nullable(),
-  customer_key_kind: z.enum(TIPOS_DE_IDENTIFICADOR).nullable(),
+  customer_key_kind: z.enum(IDENTIFIER_TYPES).nullable(),
 };
 
 
@@ -61,32 +61,32 @@ const KEY_INCOMPLETE = {
 };
 
 
-export const criarConexaoSchema = z
+export const createConnectionSchema = z
   .object({
     label: fieldsOfConnection.label,
     host: fieldsOfConnection.host,
     port: fieldsOfConnection.port.optional(),
-    db_type: z.enum(TIPOS_DE_BANCO_ACEITOS).default("postgres"),
+    db_type: z.enum(SUPPORTED_DATABASE_TYPES).default("postgres"),
     database_name: fieldsOfConnection.database_name,
     username: fieldsOfConnection.username,
     password: fieldsOfConnection.password,
     ssl_mode: fieldsOfConnection.ssl_mode.default("require"),
     enabled: fieldsOfConnection.enabled.default(true),
-    max_rows: fieldsOfConnection.max_rows.default(LIMITE_LINHAS.padrao),
-    max_filters: fieldsOfConnection.max_filters.default(LIMITE_FILTROS.padrao),
-    max_response_bytes: fieldsOfConnection.max_response_bytes.default(LIMITE_RESPOSTA_BYTES.padrao),
+    max_rows: fieldsOfConnection.max_rows.default(ROW_LIMIT.padrao),
+    max_filters: fieldsOfConnection.max_filters.default(FILTER_LIMIT.padrao),
+    max_response_bytes: fieldsOfConnection.max_response_bytes.default(RESPONSE_BYTE_LIMIT.padrao),
     customer_key_column: fieldsOfConnection.customer_key_column.default(null),
     customer_key_kind: fieldsOfConnection.customer_key_kind.default(null),
   })
   .strict()
   .refine(keyOfCustomerComplete, KEY_INCOMPLETE)
-  .transform((v) => ({ ...v, port: v.port ?? portaPadraoDoMotor(v.db_type) }));
+  .transform((v) => ({ ...v, port: v.port ?? engineDefaultPort(v.db_type) }));
 
 /**
  * Atualização parcial. `password` é opcional: ausente = não mexer na senha
  * guardada; presente = recifrar. Nunca aceitamos as colunas cifradas cruas.
  */
-export const atualizarConexaoSchema = z
+export const updateConnectionSchema = z
   .object({
     label: fieldsOfConnection.label.optional(),
     host: fieldsOfConnection.host.optional(),
@@ -112,7 +112,7 @@ export const atualizarConexaoSchema = z
 export const leituraQuerySchema = z
   .object({
 
-    limit: z.coerce.number().int().min(1).max(LIMITE_LINHAS.maximo).default(LIMITE_PADRAO_DA_GRADE),
+    limit: z.coerce.number().int().min(1).max(ROW_LIMIT.maximo).default(DEFAULT_GRID_LIMIT),
     offset: z.coerce.number().int().min(0).default(0),
     order_by: z.string().trim().min(1).max(128).optional(),
     order_desc: z.enum(["true", "false", "1", "0"]).optional(),
@@ -122,9 +122,9 @@ export const leituraQuerySchema = z
   .strict();
 
 
-export const atualizarFontesSchema = z
+export const updateSourcesSchema = z
   .object({
-    source_mode: z.enum(MODOS_DE_FONTES),
-    sources: fontesSchema,
+    source_mode: z.enum(SOURCE_MODES),
+    sources: sourcesSchema,
   })
   .strict();

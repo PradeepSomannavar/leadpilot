@@ -6,11 +6,11 @@ import { decideRegistrationRequest } from "@/app/actions/registration/decide";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-admin";
-import type { PedidoPendente } from "@/lib/auth/registration-requests";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
+import type { PendingRequest } from "@/lib/auth/registration-requests";
 
 const ERRORS: Record<string, string> = {
-  ...MENSAGEM_DA_RECUSA_DE_ESCRITA,
+  ...WRITE_REJECTION_MESSAGE,
   not_found: "This request has already been decided.",
   account_unavailable: "The account for this request no longer exists or hasn't confirmed its email yet.",
 };
@@ -19,7 +19,7 @@ const ERRORS: Record<string, string> = {
  * The queue for `com_aprovacao` mode (migration 0383). Approval creates the
  * company and makes the requester its administrator.
  */
-export function PedidosPendentes({ pedidos: requests }: { pedidos: PedidoPendente[] }) {
+export function PendingRequests({ pedidos: requests }: { pedidos: PendingRequest[] }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [inProgress, startTransition] = useTransition();

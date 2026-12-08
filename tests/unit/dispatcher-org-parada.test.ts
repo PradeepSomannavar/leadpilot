@@ -9,32 +9,32 @@ import {
 } from "@/lib/event-log/dispatcher";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
-import { pinoReintentoHandler } from "@/lib/channels/zernio/pino-reintento.handler";
-import { reenvioDesaceleradoHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
+import { pinRetryHandler } from "@/lib/channels/zernio/pino-reintento.handler";
+import { throttledRetryHandler } from "@/lib/messaging/reenvio-desacelerado.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
-import { campanhaRespostaHandler } from "@/lib/campanhas/resposta.handler";
-import { cobrancaSinalHandler } from "@/lib/cobranca/sinal.handler";
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
-import { conversaoDeQualificacaoHandler } from "@/lib/conversoes/qualificacao.handler";
-import { conversaoDeEtapaMetaHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { conversaoDeNascimentoMetaHandler } from "@/lib/conversoes/nascimento-meta.handler";
-import { conversaoDeCliqueMetaHandler } from "@/lib/conversoes/clique-meta.handler";
-import { avisoDeAgendamentoNoWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
-import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
-import { avisoDeHandoffHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
-import { casoNaCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
-import { followupGatilhoCasoHandler } from "@/lib/followup/gatilho-caso.handler";
-import { followupGatilhoEtapaHandler } from "@/lib/followup/gatilho-etapa.handler";
-import { followupGatilhoLeadHandler } from "@/lib/followup/gatilho-lead.handler";
-import { followupGatilhoPresencaHandler } from "@/lib/followup/gatilho-presenca.handler";
-import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
+import { campaignReplyHandler } from "@/lib/campanhas/resposta.handler";
+import { billingSignalHandler } from "@/lib/cobranca/sinal.handler";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
+import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
+import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
+import { metaLeadCreationConversionHandler } from "@/lib/conversoes/nascimento-meta.handler";
+import { metaClickConversionHandler } from "@/lib/conversoes/clique-meta.handler";
+import { appointmentNoticeOnWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
+import { supportCaseNoticeHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { handoffNoticeHandler } from "@/lib/escalacao/aviso-de-handoff.handler";
+import { caseInCentralHandler } from "@/lib/escalacao/caso-na-central.handler";
+import { followupCaseTriggerHandler } from "@/lib/followup/gatilho-caso.handler";
+import { followupStageTriggerHandler } from "@/lib/followup/gatilho-etapa.handler";
+import { followupLeadTriggerHandler } from "@/lib/followup/gatilho-lead.handler";
+import { followupPresenceTriggerHandler } from "@/lib/followup/gatilho-presenca.handler";
+import { followupReturnTriggerHandler } from "@/lib/followup/gatilho-retorno.handler";
 import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
-import { followupSaidaDaEtapaHandler } from "@/lib/followup/saida-da-etapa.handler";
-import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
-import { avisoAoDonoDaCarteira } from "@/lib/carteira/aviso-ao-dono";
-import { comandaDoGanhoHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
+import { followupStageExitHandler } from "@/lib/followup/saida-da-etapa.handler";
+import { stageNoticeHandler } from "@/lib/leads/aviso-de-etapa.handler";
+import { notifyPortfolioOwner } from "@/lib/carteira/aviso-ao-dono";
+import { wonDealOrderTicketHandler } from "@/lib/financeiro/comanda-do-ganho.handler";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
-import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
+import { proposalNoticeOnWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { aiHandoffFromSentimentHandler } from "@/workers/ai-handoff-from-sentiment.handler";
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";
@@ -46,18 +46,18 @@ import { ragIndexerHandler } from "@/workers/rag-indexer.handler";
 
 const WHEEL: EventHandler[] = [
   followupReactivityHandler,
-  campanhaRespostaHandler,
-  avisoDeEtapaHandler,
-  casoNaCentralHandler,
-  comandaDoGanhoHandler,
+  campaignReplyHandler,
+  stageNoticeHandler,
+  caseInCentralHandler,
+  wonDealOrderTicketHandler,
   mediaPersistHandler,
   lgpdExportHandler,
   lgpdRedactHandler,
-  cobrancaSinalHandler,
+  billingSignalHandler,
 
 
-  avisoAoDonoDaCarteira,
-  followupSaidaDaEtapaHandler,
+  notifyPortfolioOwner,
+  followupStageExitHandler,
 ];
 
 const JUMP: EventHandler[] = [
@@ -67,24 +67,24 @@ const JUMP: EventHandler[] = [
   ragIndexerHandler,
   mediaDeriveHandler,
   automationRulesHandler,
-  followupGatilhoRetornoHandler,
-  followupGatilhoEtapaHandler,
-  followupGatilhoLeadHandler,
-  followupGatilhoCasoHandler,
-  followupGatilhoPresencaHandler,
+  followupReturnTriggerHandler,
+  followupStageTriggerHandler,
+  followupLeadTriggerHandler,
+  followupCaseTriggerHandler,
+  followupPresenceTriggerHandler,
   webPushInboundHandler,
-  avisoDeCasoAoSuporteHandler,
-  avisoDeHandoffHandler,
-  avisoDePropostaNoWhatsAppHandler,
-  avisoDeAgendamentoNoWhatsAppHandler,
-  conversaoDeVendaHandler,
-  conversaoDeQualificacaoHandler,
-  conversaoDeEtapaMetaHandler,
-  conversaoDeNascimentoMetaHandler,
-  conversaoDeCliqueMetaHandler,
-  pinoReintentoHandler,
+  supportCaseNoticeHandler,
+  handoffNoticeHandler,
+  proposalNoticeOnWhatsAppHandler,
+  appointmentNoticeOnWhatsAppHandler,
+  saleConversionHandler,
+  qualificationConversionHandler,
+  metaStageConversionHandler,
+  metaLeadCreationConversionHandler,
+  metaClickConversionHandler,
+  pinRetryHandler,
 
-  reenvioDesaceleradoHandler,
+  throttledRetryHandler,
 ];
 
 const PREFIX_OF_TEST = "teste-org-parada";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 
 const TZ = "America/Sao_Paulo";
 const ORG = "org-1";

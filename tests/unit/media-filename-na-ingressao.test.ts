@@ -2,16 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async () => undefined,
+  applyPostInboundEffects: async () => undefined,
 }));
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
+  findContactByPhone: async () => null,
 }));
 
-import { nomeOriginalDoDocumento } from "@/components/inbox/media/media-utils";
+import { originalDocumentName } from "@/components/inbox/media/media-utils";
 import { ingestMetaEcho, ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import { parseMetaWebhook, type InboundMessageEvent, type OutboundEchoEvent } from "@/lib/channels/meta/webhook";
-import { conferirContratoWaha, lerRoteamentoWaha } from "@/lib/waha/envelope";
+import { checkWahaContract, readWahaRouting } from "@/lib/waha/envelope";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 type Row = Record<string, unknown>;
@@ -77,9 +77,9 @@ function adminFalse(): Duplo {
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
 
 function hireWaha(corp: unknown) {
-  const stage1 = lerRoteamentoWaha(JSON.stringify(corp));
+  const stage1 = readWahaRouting(JSON.stringify(corp));
   if (!stage1.ok) throw new Error(`estágio 1 recusou: ${stage1.motivo}`);
-  const contract = conferirContratoWaha(stage1.envelope);
+  const contract = checkWahaContract(stage1.envelope);
   if (!contract.ok) {
     throw new Error(`contrato recusou: ${contract.motivo} (${contract.campos.join(", ")})`);
   }
@@ -195,7 +195,7 @@ describe("WAHA: input passes name through schema and writes metadata.media_filen
 
     expect(row.metadata).toMatchObject({ media_filename: "Relatorio Mensal.xlsx" });
 
-    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Relatorio Mensal.xlsx");
+    expect(originalDocumentName(row.metadata)).toBe("Relatorio Mensal.xlsx");
   });
 
   it("document WITHOUT the field (NOWEB sends filename: null) → the key is not created", async () => {
@@ -225,7 +225,7 @@ describe("Meta: Media parser and ingestion write metadata.media_filename", () =>
       meta_media_id: "2135061100747403",
       media_filename: "Relatorio Mensal.xlsx",
     });
-    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Relatorio Mensal.xlsx");
+    expect(originalDocumentName(row.metadata)).toBe("Relatorio Mensal.xlsx");
   });
 
   it("image without `filename` in Cloud API → the key is not created", async () => {
@@ -257,7 +257,7 @@ describe("Meta: Media parser and ingestion write metadata.media_filename", () =>
 
     const row = await ingerirGoalEcho(echo);
     expect(row.metadata).toMatchObject({ from_business_app: true, media_filename: "Contrato assinado.pdf" });
-    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Contrato assinado.pdf");
+    expect(originalDocumentName(row.metadata)).toBe("Contrato assinado.pdf");
   });
 });
 
@@ -314,6 +314,6 @@ describe("the name is cleaned of invisible characters and limited in size, when 
   });
 
   it("reading the card also clears what was already recorded", () => {
-    expect(nomeOriginalDoDocumento({ media_filename: `Nota${DIRECTION}${CONTROL}.pdf` })).toBe("Nota.pdf");
+    expect(originalDocumentName({ media_filename: `Nota${DIRECTION}${CONTROL}.pdf` })).toBe("Nota.pdf");
   });
 });

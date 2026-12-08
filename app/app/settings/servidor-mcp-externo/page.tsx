@@ -1,25 +1,25 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
-import { exigirProvaDeMfa, mfaEmDividaEstrita, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  CONEXAO_COMPARTILHADA,
-  escritasLiberadasDaConexao,
-  lerEscritaLiberada,
+  SHARED_CONNECTION,
+  connectionWriteAllowlist,
+  readWriteAllowlist,
 } from "@/lib/mcp/servidor-externo/escrita-liberada";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CadastroDoServidorMcpExterno } from "./_components/CadastroDoServidorMcpExterno";
+import { ExternalMcpServerRegistration } from "./_components/CadastroDoServidorMcpExterno";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "External MCP server" };
 
 /** A tela do servidor MCP externo da empresa (#2948). */
-export default async function ServidorMcpExternoPage() {
+export default async function ExternalMcpServerPage() {
   const user = await requireAuth();
   if (!user.is_platform_admin || user.support) redirect("/403");
   // A action que grava exige o código provado nesta sessão: vai a ele antes.
-  await exigirProvaDeMfa(mfaEmDividaEstrita);
+  await requireMfaProof(isMfaOutstandingStrict);
 
   // A organização sai da SESSÃO, como na action que grava — nunca da URL.
   const org = await resolveActiveOrg(user);
@@ -29,24 +29,24 @@ export default async function ServidorMcpExternoPage() {
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  const liberadasIniciais = escritasLiberadasDaConexao(
-    lerEscritaLiberada(data?.settings),
-    CONEXAO_COMPARTILHADA,
+  const liberadasIniciais = connectionWriteAllowlist(
+    readWriteAllowlist(data?.settings),
+    SHARED_CONNECTION,
   ).join("\n");
 
   const idioma = user.idioma;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("External MCP server", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("External MCP server", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "The address and key of the outside system this company's AI can query. Only the installation owner sees this screen.",
             idioma,
           )}
         </p>
-      </CabecalhoDaSubTela>
-      <CadastroDoServidorMcpExterno liberadasIniciais={liberadasIniciais} />
+      </SubpageHeader>
+      <ExternalMcpServerRegistration liberadasIniciais={liberadasIniciais} />
     </div>
   );
 }

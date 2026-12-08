@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useState } from "react";
@@ -16,7 +16,7 @@ import { DuplicateFollowupFlowButton } from "./DuplicateFollowupFlowButton";
 import { ExportFollowupFlowButton } from "./ExportFollowupFlowButton";
 import { FlowStatusBadge } from "./FlowStatusBadge";
 import { ImportFlowDialog } from "./ImportFlowDialog";
-import { ModelosDialog } from "./ModelosDialog";
+import { TemplatesDialog } from "./ModelosDialog";
 import { NewFlowDialog } from "./NewFlowDialog";
 import { RenameFollowupFlowButton } from "./RenameFollowupFlowButton";
 
@@ -43,7 +43,7 @@ const HANDOFF_IN_PLAIN_LANGUAGE: Record<string, string> = {
 };
 
 export function FlowsList({ initialData, canWrite, surface }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { data } = useFollowupFlows({ initialData, ...(surface ? { surface } : {}) });
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -93,7 +93,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
       <NewFlowDialog open={dialogOpen} onOpenChange={setDialogOpen} surface={surface} />
       <ImportFlowDialog open={importOpen} onOpenChange={setImportOpen} baseHref={baseHref} />
       {!fromServiceFlow && (
-        <ModelosDialog
+        <TemplatesDialog
           open={templatesOpen}
           onOpenChange={setTemplatesOpen}
           nomesExistentes={flows.map((f) => f.name)}

@@ -3,19 +3,19 @@ import { TOOL_CATALOG, catalogEntry } from '@/lib/mcp/tools/catalog';
 import { CHANNEL_CAPABILITIES } from '@/lib/channels/capabilities';
 
 /** Categoria da regra que pegou o termo — vai ao trace (rótulo nosso, nunca o corpo). */
-export type CategoriaVazamento = 'snake_case' | 'tool' | 'papel' | 'arquitetura' | 'erro_cru';
+export type LeakCategory = 'snake_case' | 'tool' | 'papel' | 'arquitetura' | 'erro_cru';
 
-export interface VazamentoInterno {
+export interface InternalLeak {
   achou: boolean;
 
   termos: string[];
 
-  categorias: CategoriaVazamento[];
+  categorias: LeakCategory[];
 }
 
 
 interface TextRule {
-  readonly categoria: CategoriaVazamento;
+  readonly categoria: LeakCategory;
   readonly re: RegExp;
   readonly rotulo?: string;
 }
@@ -148,7 +148,7 @@ function withoutDiacritics(body: string): string {
 
 interface Finding {
   termo: string;
-  categoria: CategoriaVazamento;
+  categoria: LeakCategory;
   posicao: number;
 }
 
@@ -177,7 +177,7 @@ function findSnakeCase(text: string): Finding[] {
 }
 
 
-export function detectarVazamentoInterno(body: string): VazamentoInterno {
+export function detectInternalLeak(body: string): InternalLeak {
   if (body.trim() === '') return { achou: false, termos: [], categorias: [] };
 
 
@@ -197,7 +197,7 @@ export function detectarVazamentoInterno(body: string): VazamentoInterno {
 
   foundItems.sort((a, b) => a.posicao - b.posicao);
   const terms: string[] = [];
-  const categories = new Set<CategoriaVazamento>();
+  const categories = new Set<LeakCategory>();
   for (const a of foundItems) {
     if (!terms.includes(a.termo)) terms.push(a.termo);
     categories.add(a.categoria);
@@ -206,7 +206,7 @@ export function detectarVazamentoInterno(body: string): VazamentoInterno {
 }
 
 
-export function renderVetoDeVazamento(terms: readonly string[]): string {
+export function renderLeakVeto(terms: readonly string[]): string {
   const parts = terms.slice(0, 3).map((t) => {
     const input = catalogEntry(t);
     return input === undefined ? `"${t}"` : `"${t}" (it's the internal name of «${input.rotulo.toLowerCase()}»)`;

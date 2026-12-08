@@ -6,26 +6,26 @@ import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 
 /** How much of each pipeline the assistant can navigate (spec 17 step 4). */
-export interface CoberturaPorFunil {
+export interface CoverageByPipeline {
   [pipelineId: string]: { traduzidos: number; total: number; mudo: boolean };
 }
 
 interface Props {
-  funis: FunilDaResposta[];
+  funis: PipelineResponseItem[];
   /**
    * Optional: when absent, the screen says nothing about translation. Better
    * to stay quiet than show "0 of 5" for every pipeline just because the data has not arrived.
    */
-  cobertura?: CoberturaPorFunil;
+  cobertura?: CoverageByPipeline;
   value: string[];
   onChange: (ids: string[]) => void;
   disabled?: boolean;
 }
 
-export function FunisDoAgente({ funis: pipelines, value, onChange, cobertura: coverage, disabled = false }: Props) {
+export function AgentPipelines({ funis: pipelines, value, onChange, cobertura: coverage, disabled = false }: Props) {
   const t = useT();
   const checkedItems = new Set(value);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientePelaAgendaLigado } from "@/lib/schemas/settings";
+import { isCustomerByCalendarEnabled } from "@/lib/schemas/settings";
 
 describe("clientePelaAgendaLigado", () => {
   it.each([
@@ -16,13 +16,13 @@ describe("clientePelaAgendaLigado", () => {
     ["número 1", { crm: { cliente_pela_agenda: 1 } }],
     ["settings array", [{ crm: { cliente_pela_agenda: true } }]],
   ])("%s → desligado", (name, settings) => {
-    expect(clientePelaAgendaLigado(settings)).toBe(false);
+    expect(isCustomerByCalendarEnabled(settings)).toBe(false);
   });
 
   it("only the boolean true turns on, and the rest of the settings do not interfere", () => {
-    expect(clientePelaAgendaLigado({ crm: { cliente_pela_agenda: true } })).toBe(true);
+    expect(isCustomerByCalendarEnabled({ crm: { cliente_pela_agenda: true } })).toBe(true);
     expect(
-      clientePelaAgendaLigado({
+      isCustomerByCalendarEnabled({
         visibility_mode: "all",
         agenda: { confirmation_delay_minutes: 10 },
         crm: { cliente_pela_agenda: true, outra: "coisa" },

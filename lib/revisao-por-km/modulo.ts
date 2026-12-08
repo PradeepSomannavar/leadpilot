@@ -1,19 +1,19 @@
-import { moduloLigado, moduloLigadoComMemo } from "@/lib/instalacao/modulos";
+import { isModuleEnabled, isModuleEnabledWithMemo } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const MODULO_REVISAO_POR_KM = "revisao_por_km" as const;
+export const MILEAGE_REVIEW_MODULE = "revisao_por_km" as const;
 
-export async function revisaoPorKmLigada(): Promise<boolean> {
+export async function isMileageReviewEnabled(): Promise<boolean> {
   try {
-    return await moduloLigado(createAdminClient(), MODULO_REVISAO_POR_KM);
+    return await isModuleEnabled(createAdminClient(), MILEAGE_REVIEW_MODULE);
   } catch {
     return false;
   }
 }
 
-export async function revisaoPorKmLigadaComMemo(): Promise<boolean> {
+export async function isMileageReviewEnabledWithMemo(): Promise<boolean> {
   try {
-    return await moduloLigadoComMemo(createAdminClient(), MODULO_REVISAO_POR_KM);
+    return await isModuleEnabledWithMemo(createAdminClient(), MILEAGE_REVIEW_MODULE);
   } catch {
     return false;
   }

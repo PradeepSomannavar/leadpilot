@@ -1,7 +1,7 @@
 // lib/propostas/pdf-da-proposta.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CampoFaltando } from "./documento/documento-da-proposta";
+import type { MissingField } from "./documento/documento-da-proposta";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({
@@ -10,22 +10,22 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   marcaDaOrganizacaoParaPdf: vi.fn(),
 }));
 
-const state: { camposFaltando: CampoFaltando[] } = vi.hoisted(() => ({ camposFaltando: [] }));
+const state: { camposFaltando: MissingField[] } = vi.hoisted(() => ({ camposFaltando: [] }));
 
 vi.mock("./documento/documento-da-proposta", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;
-  return { ...original, montarDocumentoDaProposta: mocks.montarDocumentoDaProposta };
+  return { ...original, buildProposalDocument: mocks.montarDocumentoDaProposta };
 });
-vi.mock("./documento/pdf-do-documento", () => ({ renderDocumentoPdf: mocks.renderDocumentoPdf }));
+vi.mock("./documento/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
 vi.mock("./marca-da-organizacao-para-pdf", () => ({
-  marcaDaOrganizacaoParaPdf: mocks.marcaDaOrganizacaoParaPdf,
+  organizationBrandForPdf: mocks.marcaDaOrganizacaoParaPdf,
 }));
 
-import { montarPdfDaProposta, type PropostaParaPdf } from "./pdf-da-proposta";
+import { buildProposalPdf, type ProposalForPdf } from "./pdf-da-proposta";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-function proposalBase(slug: string | null): PropostaParaPdf {
+function proposalBase(slug: string | null): ProposalForPdf {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     contact_id: "contato-1",
@@ -91,7 +91,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   state.camposFaltando = [];
   mocks.montarDocumentoDaProposta.mockImplementation(
-    async (_db: unknown, _org: string, proposal: PropostaParaPdf) => {
+    async (_db: unknown, _org: string, proposal: ProposalForPdf) => {
       if (!proposal.template_slug) return null;
       return {
         modelo: { slug: proposal.template_slug },
@@ -110,7 +110,7 @@ describe("montarPdfDaProposta", () => {
     state.camposFaltando = [
       { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ];
-    const result = await montarPdfDaProposta(buildAdmin() as never, ORG_ID, proposalBase("site"), {
+    const result = await buildProposalPdf(buildAdmin() as never, ORG_ID, proposalBase("site"), {
       numero: 1,
       ano: 2026,
       t: (text: string) => text,
@@ -124,7 +124,7 @@ describe("montarPdfDaProposta", () => {
     state.camposFaltando = [
       { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ];
-    const result = await montarPdfDaProposta(buildAdmin() as never, ORG_ID, proposalBase("site"), {
+    const result = await buildProposalPdf(buildAdmin() as never, ORG_ID, proposalBase("site"), {
       numero: 1,
       ano: 2026,
       t: (text: string) => text,
@@ -137,7 +137,7 @@ describe("montarPdfDaProposta", () => {
 
   it("without model rejection nos dois cases", async () => {
     const admin = buildAdmin() as never;
-    const withoutOption = await montarPdfDaProposta(admin, ORG_ID, proposalBase(null), {
+    const withoutOption = await buildProposalPdf(admin, ORG_ID, proposalBase(null), {
       numero: null,
       ano: null,
       t: (text: string) => text,
@@ -145,7 +145,7 @@ describe("montarPdfDaProposta", () => {
     expect(withoutOption.ok).toBe(false);
     if (!withoutOption.ok) expect(withoutOption.motivo).toContain("Choose and confirm the proposal's template before sending.");
 
-    const withOption = await montarPdfDaProposta(admin, ORG_ID, proposalBase(null), {
+    const withOption = await buildProposalPdf(admin, ORG_ID, proposalBase(null), {
       numero: null,
       ano: null,
       t: (text: string) => text,

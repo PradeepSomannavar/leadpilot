@@ -1,9 +1,9 @@
-import { protecaoAgendaSupabase, type ProtecaoAgenda } from "@/lib/agenda/protecao-followup";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/agenda/protecao-followup";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 
 import {
   classifyRisk,
@@ -43,11 +43,11 @@ export interface AtRiskLead {
   next_followup_at: string | null;
   conversation_id: string | null;
   pipeline_id: string;
-  agenda?: ProtecaoAgenda;
+  agenda?: CalendarProtection;
 }
 
 
-export interface DemandaSemProximoPasso {
+export interface RequestWithoutNextStep {
   id: string;
   contact_id: string;
   contact_name: string | null;
@@ -59,7 +59,7 @@ export interface DemandaSemProximoPasso {
 }
 
 
-export interface PropostaVencidaSemRetomada {
+export interface ExpiredProposalWithoutFollowup {
   lead_id: string;
   proposal_id: string;
   numero: number | null;
@@ -68,7 +68,7 @@ export interface PropostaVencidaSemRetomada {
 }
 
 
-export interface PropostaEsperandoRevisao {
+export interface ProposalAwaitingReview {
   proposal_id: string;
   lead_id: string;
   titulo: string | null;
@@ -82,14 +82,14 @@ export interface RadarDeRisco {
 
   total: number;
 
-  sem_proximo_passo: DemandaSemProximoPasso[];
+  sem_proximo_passo: RequestWithoutNextStep[];
   total_sem_proximo_passo: number;
-  propostas_vencidas_sem_retomada: PropostaVencidaSemRetomada[];
+  propostas_vencidas_sem_retomada: ExpiredProposalWithoutFollowup[];
 
-  propostas_esperando_revisao: PropostaEsperandoRevisao[];
+  propostas_esperando_revisao: ProposalAwaitingReview[];
 }
 
-export interface OpcoesDoRadar {
+export interface RadarOptions {
   organizationId: string;
   limit?: number;
   minHours?: number;
@@ -100,9 +100,9 @@ export interface OpcoesDoRadar {
   contactId?: string;
 }
 
-export async function carregaRadarDeRisco(
+export async function loadRiskRadar(
   admin: SupabaseClient,
-  opts: OpcoesDoRadar,
+  opts: RadarOptions,
 ): Promise<RadarDeRisco> {
   const organizationId = opts.organizationId;
   const limit = opts.limit ?? 50;
@@ -186,7 +186,7 @@ export async function carregaRadarDeRisco(
 
 
     const [followups, convs, contacts] = await Promise.all([
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         admin
           .from("cron_jobs")
           .select("contact_id, next_run_at")
@@ -196,14 +196,14 @@ export async function carregaRadarDeRisco(
           .gt("next_run_at", nowIso)
           .in("contact_id", batch),
       ),
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         admin
           .from("conversations")
           .select("id, contact_id, assignee_kind")
           .eq("organization_id", organizationId)
           .in("contact_id", batch),
       ),
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         admin
           .from("contacts")
           .select("id, name, display_name")
@@ -225,11 +225,11 @@ export async function carregaRadarDeRisco(
       }
     }
     for (const p of contacts.data) {
-      nameByContact.set(p.id, nomeDoContato(p));
+      nameByContact.set(p.id, contactName(p));
     }
   }
 
-  const calendar = await protecaoAgendaSupabase(admin, organizationId, contactIds, now);
+  const calendar = await calendarProtectionSupabase(admin, organizationId, contactIds, now);
   if ([...calendar.values()].some(p => p.motivo === "leitura_indisponivel")) throw new Error("radar_agenda_indisponivel");
   const radar: AtRiskLead[] = [];
   const counts: Record<RiskBucket, number> = { critico: 0, em_risco: 0, em_voo: 0, em_dia: 0 };
@@ -358,14 +358,14 @@ export async function carregaRadarDeRisco(
     }
   }
 
-  const withoutNextStep: DemandaSemProximoPasso[] = requestsVisibleItems.map((d) => {
+  const withoutNextStep: RequestWithoutNextStep[] = requestsVisibleItems.map((d) => {
 
-    const rel = d.contacts as unknown as ContatoNomeavel[] | ContatoNomeavel | null;
+    const rel = d.contacts as unknown as NameableContact[] | NameableContact | null;
     const contact = Array.isArray(rel) ? (rel[0] ?? null) : rel;
     return {
       id: d.id as string,
       contact_id: d.contact_id as string,
-      contact_name: nomeDoContato(contact),
+      contact_name: contactName(contact),
       aberta_em: d.aberta_em as string,
       horas_aberta: Math.floor(
         (now.getTime() - new Date(d.aberta_em as string).getTime()) / 3_600_000,
@@ -404,7 +404,7 @@ export async function carregaRadarDeRisco(
 
     if (!moreRecentByLead.has(p.lead_id as string)) moreRecentByLead.set(p.lead_id as string, p);
   }
-  const proposalsExpiredItemsWithoutResumption: PropostaVencidaSemRetomada[] = [...moreRecentByLead.values()]
+  const proposalsExpiredItemsWithoutResumption: ExpiredProposalWithoutFollowup[] = [...moreRecentByLead.values()]
     .filter((p) => p.status === "vencida")
     .map((p) => ({ lead_id: p.lead_id as string, proposal_id: p.id as string, numero: p.numero as number | null, ano: p.ano as number | null, valid_until: p.valid_until as string | null }));
 
@@ -459,10 +459,10 @@ export async function carregaRadarDeRisco(
       .in("id", contactsMissing);
     if (contactsExtrasErr) throw new Error(`radar_proposta_contatos_failed: ${contactsExtrasErr.message}`);
     for (const c of (contactsExtras ?? []) as Array<{ id: string; name: string | null; display_name: string | null }>) {
-      nameByContactLocal.set(c.id, nomeDoContato(c));
+      nameByContactLocal.set(c.id, contactName(c));
     }
   }
-  const proposalsWaitingRevision: PropostaEsperandoRevisao[] = draftsWaiting.map((p) => ({
+  const proposalsWaitingRevision: ProposalAwaitingReview[] = draftsWaiting.map((p) => ({
     proposal_id: p.id as string,
     lead_id: p.lead_id as string,
     titulo: (p.titulo as string | null) ?? null,

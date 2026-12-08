@@ -1,7 +1,7 @@
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
 import { flowNodeSchema } from "@/lib/followup/graph-schema";
 
-export interface EnumDoGrafo {
+export interface GraphEnum {
 
   caminho: string;
   valores: string[];
@@ -10,8 +10,8 @@ export interface EnumDoGrafo {
 /* eslint-disable @typescript-eslint/no-explicit-any -- reading the schema as DATA is
    the point: trusting the exported type would trust exactly what changes. */
 
-export function enumsAlcancaveis(root: unknown, prefix = ""): EnumDoGrafo[] {
-  const achados: EnumDoGrafo[] = [];
+export function reachableEnums(root: unknown, prefix = ""): GraphEnum[] {
+  const achados: GraphEnum[] = [];
   const seen = new Set<unknown>();
 
   const desce = (inValue: any, path: string): void => {
@@ -43,10 +43,10 @@ export function enumsAlcancaveis(root: unknown, prefix = ""): EnumDoGrafo[] {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 
-export function enumsDoFollowup(): EnumDoGrafo[] {
-  return [...enumsAlcancaveis(flowNodeSchema, "flowNode"), ...enumsAlcancaveis(triggerConfigSchema, "trigger")];
+export function followUpEnums(): GraphEnum[] {
+  return [...reachableEnums(flowNodeSchema, "flowNode"), ...reachableEnums(triggerConfigSchema, "trigger")];
 }
 
-export const VALORES_DE_WIRE_NA_TELA_PROIBIDOS = [
-  ...new Set(enumsDoFollowup().flatMap((e) => e.valores)),
+export const FORBIDDEN_UI_WIRE_VALUES = [
+  ...new Set(followUpEnums().flatMap((e) => e.valores)),
 ].filter((v) => v !== "custom" && v !== "contato");

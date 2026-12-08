@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { HealthCard } from "./HealthCard";
 import {
@@ -49,7 +49,7 @@ interface HealthGridProps {
 // Component
 
 export function HealthGrid({ health }: HealthGridProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { waha, nuvemshop, ai, audit } = health;
 

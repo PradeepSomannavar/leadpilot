@@ -25,7 +25,7 @@ import { DotsThree, PencilSimple, Copy, Pause, Play, Archive } from "@/lib/ui/ic
 import { useT } from "@/hooks/i18n/useT";
 import { deriveAgentStatus } from "./AgentStatusBadge";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { useRecarregarListaDeAgentes } from "@/hooks/ai/useAgents";
+import { useReloadAgentList } from "@/hooks/ai/useAgents";
 import {
   archiveAgentAction,
   duplicateAgentAction,
@@ -40,7 +40,7 @@ interface Props {
 
 export function AgentRowMenu({ agent }: Props) {
   const t = useT();
-  const reloadList = useRecarregarListaDeAgentes();
+  const reloadList = useReloadAgentList();
   const [isPending, startTransition] = useTransition();
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);

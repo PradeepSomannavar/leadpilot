@@ -1,6 +1,6 @@
-import { MENSAGEM_DE_CNPJ_INVALIDO, normalizePersonName } from "../../lib/crm-b2b/normalize";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
+import { INVALID_CNPJ_MESSAGE, normalizePersonName } from "../../lib/crm-b2b/normalize";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const id = (type: number, n: number) =>
   `f1a0${type}${String(n).padStart(3, "0")}-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -123,7 +123,7 @@ const ROWS: Row[] = [
     planilha: { empresa: "Academia Movimento Livre", cnpj: "", nome: "Diego Fontana", cargo: "Sócio", telefone: "(11) 97654-1006", email: "" } },
   { n: 8, lote: 1, status: "conflict", erro: "Telefone já vinculado a outra pessoa.", empresa: 4, pessoa: 7, telefone: 3,
     planilha: { empresa: "Transportes Rota Sul", cnpj: "73.820.564/0001-44", nome: "Paulo Henrique Sales", cargo: "Coordenador de frota", telefone: "(11) 97654-1003", email: "" } },
-  { n: 9, lote: 1, status: "failed", erro: MENSAGEM_DE_CNPJ_INVALIDO,
+  { n: 9, lote: 1, status: "failed", erro: INVALID_CNPJ_MESSAGE,
     planilha: { empresa: "Mercado Bom Preço", cnpj: "52.638.417/0001-00", nome: "Rogério Antunes", cargo: "Comprador", telefone: "(11) 97654-1008", email: "" } },
   { n: 10, lote: 1, status: "failed", erro: "Invalid phone number.",
     planilha: { empresa: "Lavanderia Bolha Azul", cnpj: "", nome: "Tânia Reis", cargo: "Manager", telefone: "9765-41", email: "" } },
@@ -136,28 +136,28 @@ const BATCHES = [
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
-export async function limpar(c: Contexto) {
+export async function clear(c: Context) {
   const { db, org } = c;
-  semErro(await db.from("import_batches").delete().eq("organization_id", org).in("id", BATCHES.map((l) => batchId(l.n))), "limpar lotes de importação");
-  semErro(await db.from("contacts").delete().eq("organization_id", org).in("id", PHONES.map((t) => phoneId(t.n))), "limpar telefones das pessoas");
-  semErro(await db.from("people").delete().eq("organization_id", org).in("id", PEOPLE.map((p) => personId(p.n))), "limpar pessoas");
-  semErro(await db.from("people").delete().eq("organization_id", org).eq("full_name", PERSON_CREATED_IN_LESSON), "limpar pessoa criada na lição");
-  semErro(await db.from("companies").delete().eq("organization_id", org).in("id", COMPANIES.map((e) => companyId(e.n))), "limpar empresas");
-  semErro(await db.from("companies").delete().eq("organization_id", org).eq("trade_name", COMPANY_CREATED_IN_LESSON), "limpar empresa criada na lição");
+  assertNoError(await db.from("import_batches").delete().eq("organization_id", org).in("id", BATCHES.map((l) => batchId(l.n))), "limpar lotes de importação");
+  assertNoError(await db.from("contacts").delete().eq("organization_id", org).in("id", PHONES.map((t) => phoneId(t.n))), "limpar telefones das pessoas");
+  assertNoError(await db.from("people").delete().eq("organization_id", org).in("id", PEOPLE.map((p) => personId(p.n))), "limpar pessoas");
+  assertNoError(await db.from("people").delete().eq("organization_id", org).eq("full_name", PERSON_CREATED_IN_LESSON), "limpar pessoa criada na lição");
+  assertNoError(await db.from("companies").delete().eq("organization_id", org).in("id", COMPANIES.map((e) => companyId(e.n))), "limpar empresas");
+  assertNoError(await db.from("companies").delete().eq("organization_id", org).eq("trade_name", COMPANY_CREATED_IN_LESSON), "limpar empresa criada na lição");
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  semErro(
+  assertNoError(
     await db.from("platform_config").upsert(
       { chave: "MODULO_CRM_B2B", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
       { onConflict: "chave" },
     ),
     "ligar o módulo Empresas e pessoas",
   );
-  await limpar(c);
+  await clear(c);
 
-  semErro(
+  assertNoError(
     await db.from("companies").insert(
       COMPANIES.map((e) => {
         const cnpj = e.cnpj ? digits(e.cnpj) : null;
@@ -183,17 +183,17 @@ export async function semear(c: Contexto) {
           zip_code: e.receita?.zip_code ?? null,
           enrichment_status: e.receita ? "completed" : e.falhaNaConsulta ? "failed" : "pending",
           enrichment_error: e.falhaNaConsulta ?? null,
-          enriched_at: queried ? ha(e.atualizada) : null,
+          enriched_at: queried ? timeAgo(e.atualizada) : null,
           created_by: person.helena,
-          created_at: ha(e.atualizada + 2),
-          updated_at: ha(e.atualizada),
+          created_at: timeAgo(e.atualizada + 2),
+          updated_at: timeAgo(e.atualizada),
         };
       }),
     ),
     "empresas",
   );
 
-  semErro(
+  assertNoError(
     await db.from("people").insert(
       PEOPLE.map((p) => ({
         id: personId(p.n),
@@ -202,14 +202,14 @@ export async function semear(c: Contexto) {
         normalized_name: normalizePersonName(p.nome),
         email: p.email ?? null,
         created_by: person.helena,
-        created_at: ha(p.atualizada),
-        updated_at: ha(p.atualizada),
+        created_at: timeAgo(p.atualizada),
+        updated_at: timeAgo(p.atualizada),
       })),
     ),
     "pessoas",
   );
 
-  semErro(
+  assertNoError(
     await db.from("company_people").insert(
       PEOPLE.flatMap((p) =>
         p.empresa === undefined
@@ -227,7 +227,7 @@ export async function semear(c: Contexto) {
     "pessoas ligadas às empresas",
   );
 
-  semErro(
+  assertNoError(
     await db.from("contacts").insert(
       PHONES.map((t) => {
         const name = PEOPLE.find((p) => p.n === t.pessoa)?.nome;
@@ -249,7 +249,7 @@ export async function semear(c: Contexto) {
     "telefones das pessoas",
   );
 
-  semErro(
+  assertNoError(
     await db.from("import_batches").insert(
       BATCHES.map((l) => {
         const rows = ROWS.filter((x) => x.lote === l.n);
@@ -267,15 +267,15 @@ export async function semear(c: Contexto) {
           failed_rows: account("failed"),
           column_mapping: MAPPING,
           created_by: person.helena,
-          created_at: ha(l.criado),
-          completed_at: ha(l.criado - 1),
+          created_at: timeAgo(l.criado),
+          completed_at: timeAgo(l.criado - 1),
         };
       }),
     ),
     "lotes de importação",
   );
 
-  semErro(
+  assertNoError(
     await db.from("import_rows").insert(
       BATCHES.flatMap((l) =>
         ROWS.filter((x) => x.lote === l.n).map((x, i) => {
@@ -296,14 +296,14 @@ export async function semear(c: Contexto) {
               phone: x.planilha.telefone,
               email: x.planilha.email,
               phone_e164: x.status === "failed" ? null : (tel?.numero ?? null),
-              normalized_cnpj: x.erro === MENSAGEM_DE_CNPJ_INVALIDO || !x.planilha.cnpj ? null : digits(x.planilha.cnpj),
+              normalized_cnpj: x.erro === INVALID_CNPJ_MESSAGE || !x.planilha.cnpj ? null : digits(x.planilha.cnpj),
             },
             status: x.status,
             error: x.erro ?? null,
             company_id: x.empresa ? companyId(x.empresa) : null,
             person_id: x.pessoa ? personId(x.pessoa) : null,
             contact_id: x.telefone ? phoneId(x.telefone) : null,
-            created_at: ha(l.criado - 1),
+            created_at: timeAgo(l.criado - 1),
           };
         }),
       ),

@@ -1,36 +1,36 @@
 
 import type {
-  CategoriaMapeada,
-  CampoMapeado,
-  EsconderMapeado,
-  FiltroDeCampo,
-  FiltroDeCategoria,
-  TipoDeCampo,
+  MappedCategory,
+  MappedField,
+  MappedHideWhen,
+  FieldFilter,
+  CategoryFilter,
+  FieldType,
 } from "./wordpress-conteudo";
 
 
-import type { NivelDaTaxonomia } from "./taxonomia";
+import type { TaxonomyLevel } from "./taxonomia";
 
 
-export interface CampoModelado {
+export interface TemplateField {
   chave: string;
   rotulo: string;
   meta_key: string;
-  tipo: TipoDeCampo;
-  filtro: FiltroDeCampo;
+  tipo: FieldType;
+  filtro: FieldFilter;
 }
 
 
-export interface CategoriaModelada {
+export interface TemplateCategory {
   chave: string;
   rotulo: string;
   taxonomia: string;
-  nivel: NivelDaTaxonomia;
-  filtro: FiltroDeCategoria;
+  nivel: TaxonomyLevel;
+  filtro: CategoryFilter;
 }
 
 
-export interface ModeloDeReceita {
+export interface RecipeTemplate {
 
   id: string;
 
@@ -40,15 +40,15 @@ export interface ModeloDeReceita {
 
   post_type: string;
 
-  campos: CampoModelado[];
+  campos: TemplateField[];
 
-  categorias: CategoriaModelada[];
+  categorias: TemplateCategory[];
 
-  esconder?: EsconderMapeado;
+  esconder?: MappedHideWhen;
 }
 
 
-export const MODELO_IMOVEIS: ModeloDeReceita = {
+export const REAL_ESTATE_TEMPLATE: RecipeTemplate = {
   id: "imoveis",
   rotulo: "Properties",
   descricao:
@@ -75,7 +75,7 @@ export const MODELO_IMOVEIS: ModeloDeReceita = {
 };
 
 
-export const MODELO_EM_BRANCO: ModeloDeReceita = {
+export const BLANK_TEMPLATE: RecipeTemplate = {
   id: "em-branco",
   rotulo: "Blank",
   descricao: "Start from scratch: write the post type and map the data the site stores.",
@@ -85,15 +85,15 @@ export const MODELO_EM_BRANCO: ModeloDeReceita = {
 };
 
 
-export const MODELOS_WORDPRESS: readonly ModeloDeReceita[] = [MODELO_IMOVEIS, MODELO_EM_BRANCO];
+export const WORDPRESS_TEMPLATES: readonly RecipeTemplate[] = [REAL_ESTATE_TEMPLATE, BLANK_TEMPLATE];
 
 
-export function modeloDe(id: string): ModeloDeReceita | undefined {
-  return MODELOS_WORDPRESS.find((m) => m.id === id);
+export function templateFor(id: string): RecipeTemplate | undefined {
+  return WORDPRESS_TEMPLATES.find((m) => m.id === id);
 }
 
 
-export function camposDoModelo(model: ModeloDeReceita): CampoMapeado[] {
+export function templateFields(model: RecipeTemplate): MappedField[] {
   return model.campos.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo,
@@ -104,7 +104,7 @@ export function camposDoModelo(model: ModeloDeReceita): CampoMapeado[] {
 }
 
 
-export function categoriasDoModelo(modelLocal: ModeloDeReceita): CategoriaMapeada[] {
+export function templateCategories(modelLocal: RecipeTemplate): MappedCategory[] {
   return modelLocal.categorias.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo,

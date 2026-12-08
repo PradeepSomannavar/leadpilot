@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { CanalDoAviso, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
+import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import {
-  aplicaAvisoDeAgendamento,
-  aplicaResumoDoDia,
-  ehMadrugada,
-  type AgendamentoDoAviso,
-  type AvisoDeAgendamentoDb,
-  type AvisoDeAgendamentoDeps,
-  type ConfigDoAvisoDeAgendamento,
-  type EntregaDeAgendamento,
+  applyAppointmentNotice,
+  applyDailySummary,
+  isOvernight,
+  type NoticeAppointment,
+  type AppointmentNoticeDb,
+  type AppointmentNoticeDeps,
+  type AppointmentNoticeConfig,
+  type AppointmentDelivery,
 } from "./aviso-de-agendamento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -23,13 +23,13 @@ const NIGHT = new Date("2026-10-22T02:00:00.000Z");
 const SEVEN_AND_TEN = new Date("2026-10-22T10:10:00.000Z");
 
 interface World {
-  config: ConfigDoAvisoDeAgendamento | null;
-  agendamento: AgendamentoDoAviso | null;
-  canal: CanalDoAviso | null;
+  config: AppointmentNoticeConfig | null;
+  agendamento: NoticeAppointment | null;
+  canal: NoticeChannel | null;
   pacing: DecisaoDePacing;
   destinoProprio: boolean;
   anonimizado: boolean;
-  entregas: Map<string, EntregaDeAgendamento & { event_id?: string; dia?: string; alvo?: string }>;
+  entregas: Map<string, AppointmentDelivery & { event_id?: string; dia?: string; alvo?: string }>;
   enviadas: string[];
   para: string[];
   grupoFalha: boolean;
@@ -76,8 +76,8 @@ function newWorld(): World {
 let world: World;
 let seq = 0;
 
-function db(): AvisoDeAgendamentoDb {
-  const newValue = (fields: Partial<EntregaDeAgendamento> & { event_id?: string; dia?: string; alvo?: string }) => {
+function db(): AppointmentNoticeDb {
+  const newValue = (fields: Partial<AppointmentDelivery> & { event_id?: string; dia?: string; alvo?: string }) => {
     seq += 1;
     const now = new Date().toISOString();
     const e = {
@@ -164,7 +164,7 @@ function db(): AvisoDeAgendamentoDb {
   };
 }
 
-function deps(now: Date, origin: "worker" | "request" = "worker"): AvisoDeAgendamentoDeps {
+function deps(now: Date, origin: "worker" | "request" = "worker"): AppointmentNoticeDeps {
   world.relogio = now;
   return {
     db: db(),
@@ -218,27 +218,27 @@ describe("overnight period — from 22:00 to 07:00", () => {
     [7, false],
     [12, false],
   ])("%ih → %s", (time, expected) => {
-    expect(ehMadrugada(time)).toBe(expected);
+    expect(isOvernight(time)).toBe(expected);
   });
 });
 
 describe("apply appointment notice", () => {
   it("off by default: no configuration sends nothing and is not an error", async () => {
     world.config = null;
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r).toEqual({ status: "skipped", detail: "sem_configuracao" });
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("paused configuration (`ligado=false`) also sends nothing", async () => {
     world.config = { ...world.config!, ligado: false };
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("skipped");
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("an afternoon booking sends a notice with customer, service, local time, professional, and origin", async () => {
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("ok");
     expect(world.enviadas).toHaveLength(1);
     const bodyLocal = world.enviadas[0]!;
@@ -253,7 +253,7 @@ describe("apply appointment notice", () => {
   });
 
   it("the change author in the payload decides the origin (Google Calendar)", async () => {
-    await aplicaAvisoDeAgendamento(
+    await applyAppointmentNotice(
       deps(AFTERNOON),
       event("appointment.rescheduled", "ev1", AFTERNOON, { autor: "google" }),
     );
@@ -262,27 +262,27 @@ describe("apply appointment notice", () => {
   });
 
   it("delivering the SAME event twice sends it only once", async () => {
-    await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
-    const second = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const second = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(second).toEqual({ status: "skipped", detail: "ja_resolvido:enviado" });
     expect(world.enviadas).toHaveLength(1);
   });
 
   it("rescheduling is different news: new event, new notice", async () => {
-    await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
-    await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.rescheduled", "ev2", AFTERNOON));
+    await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    await applyAppointmentNotice(deps(AFTERNOON), event("appointment.rescheduled", "ev2", AFTERNOON));
     expect(world.enviadas).toHaveLength(2);
   });
 
   it("discards events older than 30 minutes", async () => {
     const issued = new Date(AFTERNOON.getTime() - 31 * 60 * 1000);
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", issued));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", issued));
     expect(r).toEqual({ status: "skipped", detail: "evento_velho" });
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("does not send overnight: delivery waits for the 07:00 summary", async () => {
-    const r = await aplicaAvisoDeAgendamento(deps(NIGHT), event("appointment.created", "ev1", NIGHT));
+    const r = await applyAppointmentNotice(deps(NIGHT), event("appointment.created", "ev1", NIGHT));
     expect(r).toEqual({ status: "skipped", detail: "madrugada:vai_no_resumo" });
     expect(world.enviadas).toHaveLength(0);
     expect([...world.entregas.values()][0]?.status).toBe("para_o_resumo");
@@ -290,23 +290,23 @@ describe("apply appointment notice", () => {
 
   it("cancelled before the notice is sent: cancels pending delivery and does not announce cancellation", async () => {
     world.pacing = { liberado: false, motivo: "espacamento", liberaEm: new Date(AFTERNOON.getTime() + 2000) };
-    const first = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const first = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(first.status).toBe("retry");
 
     world.pacing = { liberado: true };
     world.agendamento = { ...world.agendamento!, status: "cancelled" };
-    const cancel = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
+    const cancel = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
     expect(cancel).toEqual({ status: "ok", detail: "cancelado=1:nada_a_avisar" });
 
-    const resumption = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const resumption = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(resumption.status).toBe("skipped");
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("cancelled AFTER notification: announces cancellation", async () => {
-    await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     world.agendamento = { ...world.agendamento!, status: "cancelled" };
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
     expect(r.status).toBe("ok");
     expect(world.enviadas).toHaveLength(2);
     expect(world.enviadas[1]).toContain("appointment canceled");
@@ -314,21 +314,21 @@ describe("apply appointment notice", () => {
 
   it("booked and already cancelled when draining begins: does not announce the booking", async () => {
     world.agendamento = { ...world.agendamento!, status: "cancelled" };
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r).toEqual({ status: "skipped", detail: "agendamento_cancelled" });
   });
 
   it("respects number spacing and daily limits (retry, never error)", async () => {
     const release = new Date(AFTERNOON.getTime() + 60 * 60 * 1000);
     world.pacing = { liberado: false, motivo: "teto_diario", liberaEm: release };
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r).toMatchObject({ status: "retry", retry_at: release.toISOString() });
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("rejects a destination that became a number of the organization's own connection", async () => {
     world.destinoProprio = true;
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r).toEqual({ status: "skipped", detail: "falhou:destino_da_propria_organizacao" });
     expect(world.enviadas).toHaveLength(0);
     expect(world.auditadas).toEqual(["agenda.aviso_whatsapp_falhou"]);
@@ -336,46 +336,46 @@ describe("apply appointment notice", () => {
 
   it("an offline channel postpones; transport refusal postpones — neither is `error`", async () => {
     world.canal = { ...world.canal!, status: "STOPPED" };
-    expect((await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON))).status).toBe(
+    expect((await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON))).status).toBe(
       "retry",
     );
     world.canal = { ...world.canal!, status: "WORKING" };
     world.envioFalha = true;
     const after = new Date(AFTERNOON.getTime() + 3 * 60 * 1000);
-    expect((await aplicaAvisoDeAgendamento(deps(after), event("appointment.created", "ev1", AFTERNOON))).status).toBe(
+    expect((await applyAppointmentNotice(deps(after), event("appointment.created", "ev1", AFTERNOON))).status).toBe(
       "retry",
     );
   });
 
   it("draining inside a webhook postpones without network access", async () => {
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON, "request"), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON, "request"), event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("retry");
     expect(world.entregas.size).toBe(0);
   });
 
   it("an anonymized contact is not notified", async () => {
     world.anonimizado = true;
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r).toEqual({ status: "skipped", detail: "titular_anonimizado" });
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("ignores events outside the notice vocabulary", async () => {
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.no_show", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.no_show", "ev1", AFTERNOON));
     expect(r).toEqual({ status: "skipped", detail: "evento_ignorado" });
   });
 });
 
 describe("apply daily summary", () => {
   it("does nothing outside local 07:00–10:00", async () => {
-    const r = await aplicaResumoDoDia(deps(AFTERNOON), ORG);
+    const r = await applyDailySummary(deps(AFTERNOON), ORG);
     expect(r).toEqual({ status: "skipped", detail: "fora_da_hora" });
     expect(world.enviadas).toHaveLength(0);
   });
 
   it("at 07:00 sends the summary with buffered overnight changes exactly once", async () => {
-    await aplicaAvisoDeAgendamento(deps(NIGHT), event("appointment.created", "ev1", NIGHT));
-    const r = await aplicaResumoDoDia(deps(SEVEN_AND_TEN), ORG);
+    await applyAppointmentNotice(deps(NIGHT), event("appointment.created", "ev1", NIGHT));
+    const r = await applyDailySummary(deps(SEVEN_AND_TEN), ORG);
     expect(r.status).toBe("ok");
     expect(world.enviadas).toHaveLength(1);
     const bodyLocal = world.enviadas[0]!;
@@ -384,19 +384,19 @@ describe("apply daily summary", () => {
     expect(bodyLocal).toContain("Overnight (10 p.m. to 7 a.m.):");
     expect([...world.entregas.values()].find((e) => e.event_id === "ev1")?.status).toBe("no_resumo");
 
-    const second = await aplicaResumoDoDia(deps(new Date(SEVEN_AND_TEN.getTime() + 10 * 60 * 1000)), ORG);
+    const second = await applyDailySummary(deps(new Date(SEVEN_AND_TEN.getTime() + 10 * 60 * 1000)), ORG);
     expect(second).toEqual({ status: "skipped", detail: "ja_resolvido:enviado" });
     expect(world.enviadas).toHaveLength(1);
   });
 
   it("does not send a summary without configuration", async () => {
     world.config = null;
-    expect(await aplicaResumoDoDia(deps(SEVEN_AND_TEN), ORG)).toEqual({ status: "skipped", detail: "sem_configuracao" });
+    expect(await applyDailySummary(deps(SEVEN_AND_TEN), ORG)).toEqual({ status: "skipped", detail: "sem_configuracao" });
   });
 
   it("the summary also respects the number's limit", async () => {
     world.pacing = { liberado: false, motivo: "teto_diario", liberaEm: new Date(SEVEN_AND_TEN.getTime() + 3600_000) };
-    const r = await aplicaResumoDoDia(deps(SEVEN_AND_TEN), ORG);
+    const r = await applyDailySummary(deps(SEVEN_AND_TEN), ORG);
     expect(r.status).toBe("retry");
     expect(world.enviadas).toHaveLength(0);
   });
@@ -413,11 +413,11 @@ describe("notices also reach the WhatsApp group", () => {
   it.each(["appointment.created", "appointment.rescheduled"])(
     "%s: one delivery to the number and one to the group, each exactly once",
     async (type) => {
-      const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event(type, "ev1", AFTERNOON));
+      const r = await applyAppointmentNotice(deps(AFTERNOON), event(type, "ev1", AFTERNOON));
       expect(r.status).toBe("ok");
       expect(world.para).toEqual([NUMBER, GROUP]);
 
-      const second = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event(type, "ev1", AFTERNOON));
+      const second = await applyAppointmentNotice(deps(AFTERNOON), event(type, "ev1", AFTERNOON));
       expect(second.status).toBe("skipped");
       expect(world.para).toHaveLength(2);
       expect([...world.entregas.values()].map((e) => e.alvo)).toEqual(["numero", "grupo"]);
@@ -426,10 +426,10 @@ describe("notices also reach the WhatsApp group", () => {
   );
 
   it("cancelled after notification: cancellation goes to both exactly once", async () => {
-    await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     world.agendamento = { ...world.agendamento!, status: "cancelled" };
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
-    await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
+    await applyAppointmentNotice(deps(AFTERNOON), event("appointment.cancelled", "ev2", AFTERNOON));
     expect(r.status).toBe("ok");
     expect(world.para).toEqual([NUMBER, GROUP, NUMBER, GROUP]);
     expect(world.enviadas[3]).toContain("appointment canceled");
@@ -437,32 +437,32 @@ describe("notices also reach the WhatsApp group", () => {
 
   it("cancelled when only the number was notified: the group does not receive an unseen booking's cancellation", async () => {
     world.grupoFalha = true;
-    const first = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const first = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(first.status).toBe("retry");
     expect(world.para).toEqual([NUMBER]);
 
     world.grupoFalha = false;
     world.agendamento = { ...world.agendamento!, status: "cancelled" };
     const after = new Date(AFTERNOON.getTime() + 3 * 60 * 1000);
-    const cancel = await aplicaAvisoDeAgendamento(deps(after), event("appointment.cancelled", "ev2", after));
+    const cancel = await applyAppointmentNotice(deps(after), event("appointment.cancelled", "ev2", after));
     expect(cancel.status).toBe("ok");
     expect(cancel.detail).toContain("grupo:cancelado=1:nada_a_avisar");
     expect(world.para).toEqual([NUMBER, NUMBER]);
     expect(world.enviadas[1]).toContain("appointment canceled");
 
-    await aplicaAvisoDeAgendamento(deps(after), event("appointment.created", "ev1", AFTERNOON));
+    await applyAppointmentNotice(deps(after), event("appointment.created", "ev1", AFTERNOON));
     expect(world.para).toEqual([NUMBER, NUMBER]);
   });
 
   it("only a group without a number: sends the notice to the group", async () => {
     world.config = { ...world.config!, telefone_destino: null };
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("ok");
     expect(world.para).toEqual([GROUP]);
   });
 
   it("the group also waits overnight; the 07:00 summary goes to both exactly once", async () => {
-    const r = await aplicaAvisoDeAgendamento(deps(NIGHT), event("appointment.created", "ev1", NIGHT));
+    const r = await applyAppointmentNotice(deps(NIGHT), event("appointment.created", "ev1", NIGHT));
     expect(r.status).toBe("skipped");
     expect(world.para).toHaveLength(0);
     expect([...world.entregas.values()].map((e) => `${e.alvo}:${e.status}`)).toEqual([
@@ -470,7 +470,7 @@ describe("notices also reach the WhatsApp group", () => {
       "grupo:para_o_resumo",
     ]);
 
-    const summary = await aplicaResumoDoDia(deps(SEVEN_AND_TEN), ORG);
+    const summary = await applyDailySummary(deps(SEVEN_AND_TEN), ORG);
     expect(summary.status).toBe("ok");
     expect(world.para).toEqual([NUMBER, GROUP]);
     for (const bodyLocal of world.enviadas) expect(bodyLocal).toContain("Overnight (10 p.m. to 7 a.m.):");
@@ -479,19 +479,19 @@ describe("notices also reach the WhatsApp group", () => {
       "no_resumo",
     ]);
 
-    await aplicaResumoDoDia(deps(new Date(SEVEN_AND_TEN.getTime() + 10 * 60 * 1000)), ORG);
+    await applyDailySummary(deps(new Date(SEVEN_AND_TEN.getTime() + 10 * 60 * 1000)), ORG);
     expect(world.para).toHaveLength(2);
   });
 
   it("a group refusing delivery only postpones the group: the number sends and is not repeated", async () => {
     world.grupoFalha = true;
-    const r = await aplicaAvisoDeAgendamento(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(deps(AFTERNOON), event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("retry");
     expect(world.para).toEqual([NUMBER]);
 
     world.grupoFalha = false;
     const after = new Date(AFTERNOON.getTime() + 3 * 60 * 1000);
-    const resumption = await aplicaAvisoDeAgendamento(deps(after), event("appointment.created", "ev1", AFTERNOON));
+    const resumption = await applyAppointmentNotice(deps(after), event("appointment.created", "ev1", AFTERNOON));
     expect(resumption.status).toBe("ok");
     expect(world.para).toEqual([NUMBER, GROUP]);
   });
@@ -500,7 +500,7 @@ describe("notices also reach the WhatsApp group", () => {
     const d = deps(AFTERNOON);
     const resolve = d.transporte.resolveDestino;
     d.transporte.resolveDestino = async (o, c, tel) => (tel.endsWith("@g.us") ? null : resolve(o, c, tel));
-    const r = await aplicaAvisoDeAgendamento(d, event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(d, event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("ok");
     expect(r.detail).toContain("grupo:falhou:destino_invalido");
     expect(world.para).toEqual([NUMBER]);
@@ -515,7 +515,7 @@ describe("notices also reach the WhatsApp group", () => {
       if (e.alvo === "grupo") throw new Error("banco fora");
       return claim(e);
     };
-    const r = await aplicaAvisoDeAgendamento(d, event("appointment.created", "ev1", AFTERNOON));
+    const r = await applyAppointmentNotice(d, event("appointment.created", "ev1", AFTERNOON));
     expect(r.status).toBe("retry");
     expect(world.para).toEqual([NUMBER]);
   });

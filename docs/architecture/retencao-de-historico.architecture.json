@@ -25,9 +25,9 @@
 
     { "id": "rota", "lane": "borda", "col": 2, "type": "api", "label": "GET/POST /api/v1/cron/data-retention", "sublabel": "Bearer fail-closed; só relógio e laço — não decide o que é podável" },
 
-    { "id": "politica", "lane": "regra", "col": 1, "type": "service", "label": "lib/retencao/politica.ts", "sublabel": "interpretarRetencao — lixo vira padrão COM aviso; nunca lança (env.ts derrubaria o app)" },
-    { "id": "podar", "lane": "regra", "col": 2, "type": "service", "label": "podarHistorico() — lotes de 1000, teto de 20", "sublabel": "para no lote incompleto; declara fila_tem_resto quando sobrou trabalho" },
-    { "id": "efeito", "lane": "regra", "col": 3, "type": "service", "label": "houveEfeito()", "sublabel": "rodada que não apagou nada não ocupa linha de auditoria" },
+    { "id": "politica", "lane": "regra", "col": 1, "type": "service", "label": "lib/retencao/politica.ts", "sublabel": "parseRetention — lixo vira padrão COM aviso; nunca lança (env.ts derrubaria o app)" },
+    { "id": "podar", "lane": "regra", "col": 2, "type": "service", "label": "pruneHistory() — lotes de 1000, teto de 20", "sublabel": "para no lote incompleto; declara fila_tem_resto quando sobrou trabalho" },
+    { "id": "efeito", "lane": "regra", "col": 3, "type": "service", "label": "hadEffect()", "sublabel": "rodada que não apagou nada não ocupa linha de auditoria" },
 
     { "id": "fnpoda", "lane": "banco", "col": 1, "type": "database", "label": "fn_podar_fila_de_jobs (definer)", "sublabel": "terminais done/failed/dead · piso 7d no corpo · anti-join ANTES do limit" },
     { "id": "fnexpurgo", "lane": "banco", "col": 2, "type": "database", "label": "fn_expurgar_auditoria_vencida (definer)", "sublabel": "sem seletor de linha · piso 90d no corpo · revogada de anon/authenticated" },

@@ -14,16 +14,16 @@ const CALLERS = [
 ] as const;
 
 
-const PROIBIDOS = [/\bidsDeOrgsParadas\(/g, /\.not\("organization_id",\s*"in"/g, /<> all\(\$/g];
+const PROIBIDOS = [/\binactiveOrgIds\(/g, /\.not\("organization_id",\s*"in"/g, /<> all\(\$/g];
 
 const EMBED_INNER = /organizations:organization_id!inner\(status\)/;
-const FILTER_IN_DATABASE = /\.eq\("organizations\.status",\s*STATUS_OPERANTE\)/;
+const FILTER_IN_DATABASE = /\.eq\("organizations\.status",\s*OPERATING_STATUS\)/;
 const REQUIRED: Record<(typeof CALLERS)[number], RegExp[]> = {
-  "lib/campanhas/rodada.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
+  "lib/campanhas/rodada.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
   "lib/prospecting/worker.ts": [/fn_org_operante\(/],
-  "lib/relogio/executar.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
-  "app/api/v1/cron/agenda-reminder/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
-  "app/api/v1/cron/kb-conversations-batch/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
+  "lib/relogio/executar.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
+  "app/api/v1/cron/agenda-reminder/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
+  "app/api/v1/cron/kb-conversations-batch/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
 };
 
 function sourceOf(rel: string): string {
@@ -47,7 +47,7 @@ describe("stopped companies did not see a list of ids in the URL", () => {
 
   it("the ruler continues exporting the SQL pair (the list of ids continues where the bank decides)", () => {
     const operante = sourceOf("lib/organizacao/operante.ts");
-    expect(operante).toMatch(/export async function idsDeOrgsParadas/);
-    expect(operante).toMatch(/export function statusDaOrgEmbutida/);
+    expect(operante).toMatch(/export async function inactiveOrgIds/);
+    expect(operante).toMatch(/export function embeddedOrgStatus/);
   });
 });

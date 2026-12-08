@@ -4,42 +4,42 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { chaveDaEtiqueta, coresDoVocabulario, type CoresPorEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { tagKey, vocabularyColors, type ColorsByTag } from "@/lib/tags/cor-da-etiqueta";
 
-export const CHAVE_DAS_CORES = "cores-das-etiquetas";
+export const COLORS_KEY = "cores-das-etiquetas";
 
-export function invalidarCoresDasEtiquetas(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_CORES] });
+export function invalidateTagColors(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [COLORS_KEY] });
 }
 
-const EMPTY: CoresPorEtiqueta = {};
+const EMPTY: ColorsByTag = {};
 
-const Ctx = createContext<CoresPorEtiqueta>(EMPTY);
+const Ctx = createContext<ColorsByTag>(EMPTY);
 
-export function ProvedorDeCoresDasEtiquetas({ children }: { children: ReactNode }) {
+export function TagColorsProvider({ children }: { children: ReactNode }) {
   const { activeOrg } = useAuth();
   const orgId = activeOrg?.orgId ?? null;
   const { data } = useQuery({
-    queryKey: [CHAVE_DAS_CORES, orgId],
+    queryKey: [COLORS_KEY, orgId],
     enabled: !!orgId,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<CoresPorEtiqueta> => {
+    queryFn: async (): Promise<ColorsByTag> => {
       const res = await apiClient.get<{ data: { tag: string; cor: string }[] }>(
         "/api/v1/tags/cores",
       );
-      return coresDoVocabulario({ tags: res.data });
+      return vocabularyColors({ tags: res.data });
     },
   });
   const valueLocal = useMemo(() => data ?? EMPTY, [data]);
   return <Ctx.Provider value={valueLocal}>{children}</Ctx.Provider>;
 }
 
-export function useCoresDasEtiquetas(): CoresPorEtiqueta {
+export function useTagColors(): ColorsByTag {
   return useContext(Ctx);
 }
 
-export function useCorDaEtiqueta(tag: string | null | undefined): string | null {
-  const map = useCoresDasEtiquetas();
+export function useTagColor(tag: string | null | undefined): string | null {
+  const map = useTagColors();
   if (!tag) return null;
-  return map[chaveDaEtiqueta(tag)] ?? null;
+  return map[tagKey(tag)] ?? null;
 }

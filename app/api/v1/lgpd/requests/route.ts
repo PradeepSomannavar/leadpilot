@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();

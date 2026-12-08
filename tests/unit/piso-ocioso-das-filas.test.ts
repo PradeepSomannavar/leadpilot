@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { esquecerRetrato, RECURSOS_DO_CRON, type RecursoDoCron, semearRetrato } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, CRON_RESOURCES, type CronResource, seedSnapshot } from "@/lib/cron/piso-ocioso";
 
 const state = vi.hoisted(() => ({
 
@@ -51,7 +51,7 @@ const customerFalse = {
   },
 };
 
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/logger", () => ({ logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
@@ -62,7 +62,7 @@ vi.mock("@/lib/lgpd/storage-redaction-queue", () => ({
   },
 }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/revogacao", () => ({
-  revogarVencidas: async () => {
+  revokeExpired: async () => {
     state.revogacaoDeMcp += 1;
     return { revogadas: 0, apagadas: 0, pedidosPodados: 0 };
   },
@@ -79,16 +79,16 @@ async function call(route: string): Promise<{ status: number; body: { data?: { p
 }
 
 const all = (value: boolean) =>
-  Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, value])) as Record<RecursoDoCron, boolean>;
+  Object.fromEntries(CRON_RESOURCES.map((r) => [r, value])) as Record<CronResource, boolean>;
 
 
-function snapshot(turnedOff: Partial<Record<RecursoDoCron, false>> = {}): void {
-  semearRetrato({ ...all(true), ...turnedOff });
+function snapshot(turnedOff: Partial<Record<CronResource, false>> = {}): void {
+  seedSnapshot({ ...all(true), ...turnedOff });
 }
 
 interface Case {
   rota: string;
-  recurso: RecursoDoCron;
+  recurso: CronResource;
 
   prova: () => number;
 }
@@ -107,7 +107,7 @@ const CASES: Case[] = [
 ];
 
 beforeEach(() => {
-  esquecerRetrato();
+  forgetSnapshot();
   state.consultas = {};
   state.rpcs = [];
   state.podaDaFilaDeRedacao = 0;
@@ -117,7 +117,7 @@ beforeEach(() => {
 
 
 afterEach(() => {
-  esquecerRetrato();
+  forgetSnapshot();
 });
 
 describe.each(CASES)("cron $route", ({ rota: route, recurso: resource, prova: proof }) => {
@@ -148,7 +148,7 @@ describe("⭐ the resource that starts to be used returns in the next cycle", ()
     snapshot({ fila_de_soneca: false });
     expect((await call("snooze-watcher")).body.data?.pulado).toBe("recurso_ocioso");
 
-    semearRetrato(all(true), Date.now() - 1);
+    seedSnapshot(all(true), Date.now() - 1);
     const response = await call("snooze-watcher");
     expect(response.body.data?.pulado).toBeUndefined();
     expect(state.consultas.conversations ?? 0).toBeGreaterThan(0);

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  escolherPacotePorTexto,
-  extrairJson,
-  pedidoDeSugestao,
-  sugerirFunil,
-  type Gerar,
+  choosePackageFromText,
+  extractJson,
+  suggestionRequest,
+  suggestPipeline,
+  type Generate,
 } from "@/lib/onboarding/sugerir-funil";
-import { PACOTE_PADRAO } from "@/lib/onboarding/pacotes-de-funil";
+import { DEFAULT_PACKAGE } from "@/lib/onboarding/pacotes-de-funil";
 
 const CTX = { nome: "Clínica Bem Viver", oQueFaz: "Atendimento odontológico" };
 
@@ -22,33 +22,33 @@ const BOM = JSON.stringify({
   ],
 });
 
-const respond = (text: string): Gerar => vi.fn(async () => text);
+const respond = (text: string): Generate => vi.fn(async () => text);
 
 describe("escolher the pacote by the that the dono escreveu", () => {
   it("reconhece the ramo pelas palavras that ele usaria", () => {
-    expect(escolherPacotePorTexto("Consultório odontológico").id).toBe("clinica");
-    expect(escolherPacotePorTexto("Sou corretor de imóveis").id).toBe("imobiliaria");
-    expect(escolherPacotePorTexto("Agência de arquitetura").id).toBe("servicos");
-    expect(escolherPacotePorTexto("Curso online de inglês").id).toBe("curso");
-    expect(escolherPacotePorTexto("Loja de roupas").id).toBe("loja");
+    expect(choosePackageFromText("Consultório odontológico").id).toBe("clinica");
+    expect(choosePackageFromText("Sou corretor de imóveis").id).toBe("imobiliaria");
+    expect(choosePackageFromText("Agência de arquitetura").id).toBe("servicos");
+    expect(choosePackageFromText("Curso online de inglês").id).toBe("curso");
+    expect(choosePackageFromText("Loja de roupas").id).toBe("loja");
   });
 
   it("cai in the genérico when nãthe reconhece — NEVER in nada", () => {
-    expect(escolherPacotePorTexto("xyzzy").id).toBe(PACOTE_PADRAO.id);
-    expect(escolherPacotePorTexto("").id).toBe(PACOTE_PADRAO.id);
+    expect(choosePackageFromText("xyzzy").id).toBe(DEFAULT_PACKAGE.id);
+    expect(choosePackageFromText("").id).toBe(DEFAULT_PACKAGE.id);
   });
 
   it("nãthe if importa with acento nem caixa", () => {
 
-    expect(escolherPacotePorTexto("CLINICA DE ESTETICA").id).toBe("clinica");
-    expect(escolherPacotePorTexto("clinica").id).toBe("clinica");
+    expect(choosePackageFromText("CLINICA DE ESTETICA").id).toBe("clinica");
+    expect(choosePackageFromText("clinica").id).toBe("clinica");
   });
 });
 
 describe("the pedido", () => {
   it("leva the exemplo of the ramo, nãthe the descriçãthe of the formato in prosa", () => {
 
-    const { prompt } = pedidoDeSugestao(CTX, escolherPacotePorTexto("clínica"));
+    const { prompt } = suggestionRequest(CTX, choosePackageFromText("clínica"));
     expect(prompt).toContain("Appointment booked");
     expect(prompt).toContain("Clínica Bem Viver");
     expect(prompt).toContain("Atendimento odontológico");
@@ -57,38 +57,38 @@ describe("the pedido", () => {
   it("manda nãthe copiar the exemplo", () => {
 
 
-    const { prompt } = pedidoDeSugestao(CTX, escolherPacotePorTexto("clínica"));
+    const { prompt } = suggestionRequest(CTX, choosePackageFromText("clínica"));
     expect(prompt).toMatch(/Format example \(it's from another business — don't copy the names, adapt them to "/i);
   });
 
   it("proíbe explicitamente the língua of manual of vendas", () => {
-    const { system } = pedidoDeSugestao(CTX, PACOTE_PADRAO);
+    const { system } = suggestionRequest(CTX, DEFAULT_PACKAGE);
     expect(system).toMatch(/MQL/);
   });
 });
 
 describe("achar the JSON in the meio of the resposta", () => {
   it("aceita the objeto limpo", () => {
-    expect(extrairJson('{"a":1}')).toEqual({ a: 1 });
+    expect(extractJson('{"a":1}')).toEqual({ a: 1 });
   });
 
   it("aceita cercado of crases and of prosa", () => {
 
-    expect(extrairJson('Claro! Aqui está:\n```json\n{"a":1}\n```\nEspero ter ajudado.')).toEqual({
+    expect(extractJson('Claro! Aqui está:\n```json\n{"a":1}\n```\nEspero ter ajudado.')).toEqual({
       a: 1,
     });
   });
 
   it("returns null when nãthe há objeto none", () => {
-    expect(extrairJson("Desculpe, não posso ajudar com isso.")).toBeNull();
-    expect(extrairJson("")).toBeNull();
-    expect(extrairJson("{quebrado")).toBeNull();
+    expect(extractJson("Desculpe, não posso ajudar com isso.")).toBeNull();
+    expect(extractJson("")).toBeNull();
+    expect(extractJson("{quebrado")).toBeNull();
   });
 });
 
 describe("sugerir", () => {
   it("usa the proposta of the IA when ela serve", async () => {
-    const s = await sugerirFunil(CTX, respond(BOM));
+    const s = await suggestPipeline(CTX, respond(BOM));
     expect(s.origem).toBe("ia");
     expect(s.origem === "ia" && s.proposta.nome).toBe("Appointments");
   });
@@ -96,7 +96,7 @@ describe("sugerir", () => {
   it("cai in the pacote of the RAMO when the model nãthe responde JSON", async () => {
 
 
-    const s = await sugerirFunil(CTX, respond("Desculpe, não entendi."));
+    const s = await suggestPipeline(CTX, respond("Desculpe, não entendi."));
     expect(s.origem).toBe("pacote");
     expect(s.origem === "pacote" && s.pacote.id).toBe("clinica");
     expect(s.origem === "pacote" && s.porque).toBeTruthy();
@@ -112,7 +112,7 @@ describe("sugerir", () => {
         { nome: "D", passo: "lost" },
       ],
     });
-    const s = await sugerirFunil(CTX, respond(withoutWon));
+    const s = await suggestPipeline(CTX, respond(withoutWon));
     expect(s.origem).toBe("pacote");
     expect(s.origem === "pacote" && s.porque).toMatch(/Closed/i);
   });
@@ -120,7 +120,7 @@ describe("sugerir", () => {
   it("the chave without saldo vira pacote + reason, NEVER the tela quebrada", async () => {
 
     // que nunca gerou um token.
-    const s = await sugerirFunil(CTX, async () => {
+    const s = await suggestPipeline(CTX, async () => {
       throw new Error("insufficient_quota");
     });
     expect(s.origem).toBe("pacote");
@@ -132,7 +132,7 @@ describe("sugerir", () => {
 
     const responses = ["", "não", "{}", '{"etapas":[]}', BOM];
     for (const r of responses) {
-      const s = await sugerirFunil(CTX, respond(r));
+      const s = await suggestPipeline(CTX, respond(r));
       const stages = s.origem === "ia" ? s.proposta.etapas : s.pacote.proposta.etapas;
       expect(stages.length, `resposta ${JSON.stringify(r)}`).toBeGreaterThanOrEqual(4);
     }

@@ -3,20 +3,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import type { CredencialDeLeitura, PlataformaDeAnuncio } from "./types";
+import type { ReadCredential, AdPlatform } from "./types";
 
 
-export type MotivoSemLeitura = "sem_conexao" | "cifra_indisponivel";
+export type NoReadAccessReason = "sem_conexao" | "cifra_indisponivel";
 
-export type LeituraDeCredencialDeLeitura =
-  | { ok: true; credencial: CredencialDeLeitura }
-  | { ok: false; motivo: MotivoSemLeitura };
+export type ReadCredentialResult =
+  | { ok: true; credencial: ReadCredential }
+  | { ok: false; motivo: NoReadAccessReason };
 
-export async function lerCredencialDeLeitura(
+export async function readReadCredential(
   admin: SupabaseClient,
   organizationId: string,
-  platform: PlataformaDeAnuncio,
-): Promise<LeituraDeCredencialDeLeitura> {
+  platform: AdPlatform,
+): Promise<ReadCredentialResult> {
   const { data, error } = await admin
     .from("ad_insights_connections")
     .select("access_token_encrypted, default_account_id")
@@ -54,10 +54,10 @@ export async function lerCredencialDeLeitura(
 }
 
 /** Existe conexão? — sem decifrar nada. */
-export async function existeConexaoDeLeitura(
+export async function hasReadConnection(
   admin: SupabaseClient,
   organizationId: string,
-  platform: PlataformaDeAnuncio,
+  platform: AdPlatform,
 ): Promise<{ conectada: boolean; contaPadrao: string | null }> {
   const { data, error } = await admin
     .from("ad_insights_connections")

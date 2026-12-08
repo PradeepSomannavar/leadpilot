@@ -39,9 +39,9 @@ vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   return { ...real, useChannelSessions: () => listing };
 });
 
-import { ConnectionsClient, frasesDoLoteDePausa } from "@/components/connections/ConnectionsClient";
+import { ConnectionsClient, bulkPauseMessages } from "@/components/connections/ConnectionsClient";
 
-type Result = Parameters<typeof frasesDoLoteDePausa>[0];
+type Result = Parameters<typeof bulkPauseMessages>[0];
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -222,7 +222,7 @@ describe("Pause all / Resume all", () => {
 describe("frasesDoLoteDePausa", () => {
   it("brings together what changed, what was already there and what was left out — without turning into a mistake", () => {
     expect(
-      frasesDoLoteDePausa({
+      bulkPauseMessages({
         disabled: true,
         pedidos: 3,
         alterados: 1,
@@ -238,7 +238,7 @@ describe("frasesDoLoteDePausa", () => {
 
   it("archived alone is neither success nor error: it is a 'nothing changed' that says why", () => {
     expect(
-      frasesDoLoteDePausa({
+      bulkPauseMessages({
         disabled: true,
         pedidos: 1,
         alterados: 0,
@@ -250,7 +250,7 @@ describe("frasesDoLoteDePausa", () => {
   });
 
   it("any id in failed kills the success phrase", () => {
-    const phrases = frasesDoLoteDePausa({
+    const phrases = bulkPauseMessages({
       disabled: true,
       pedidos: 3,
       alterados: 3,
@@ -264,7 +264,7 @@ describe("frasesDoLoteDePausa", () => {
 
   it("resume talks about reactivating, and the singular of a single account", () => {
     expect(
-      frasesDoLoteDePausa({
+      bulkPauseMessages({
         disabled: false,
         pedidos: 1,
         alterados: 1,
@@ -274,7 +274,7 @@ describe("frasesDoLoteDePausa", () => {
       }),
     ).toEqual({ sucesso: "Done: 1 channel resumed now.", erro: null });
     expect(
-      frasesDoLoteDePausa({
+      bulkPauseMessages({
         disabled: false,
         pedidos: 2,
         alterados: 0,
@@ -287,7 +287,7 @@ describe("frasesDoLoteDePausa", () => {
 
   it("fails without anything changed, does not create an account: only the ids that did not leave", () => {
     expect(
-      frasesDoLoteDePausa({
+      bulkPauseMessages({
         disabled: true,
         pedidos: 2,
         alterados: 0,

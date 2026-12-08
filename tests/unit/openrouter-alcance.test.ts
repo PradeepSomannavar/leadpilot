@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validarBinding } from "@/lib/ai/pontos/validar-binding";
+import { validateBinding } from "@/lib/ai/pontos/validar-binding";
 
 const ROOT = resolve(__dirname, "../..");
 
@@ -57,14 +57,14 @@ describe("range of OPENROUTER_API_KEY", () => {
       conhecido: true,
     };
     for (const point of ["agent_turn", "operator_turn", "followup_turn"]) {
-      const r = validarBinding({ pontoId: point, provider: "openrouter", modelo: withoutTools });
+      const r = validateBinding({ pontoId: point, provider: "openrouter", modelo: withoutTools });
       expect(r.ok, `${point} aceitou modelo sem ferramentas`).toBe(false);
       if (!r.ok) expect(r.codigo).toBe("modelo_sem_ferramentas");
     }
   });
 
   it("the ratchet is not too general — classifier accepts model without tools", () => {
-    const r = validarBinding({
+    const r = validateBinding({
       pontoId: "stage_classifier",
       provider: "openrouter",
       modelo: {

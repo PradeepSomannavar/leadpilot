@@ -10,11 +10,11 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import {
-  rotuloDaVariavel,
-  rotulosDoNegocio,
-  type CampoDoFunilParaRotulo,
+  variableLabel,
+  dealLabels,
+  type PipelineFieldForLabel,
 } from "@/lib/propostas/documento/rotulos-das-variaveis";
-import { CHAVE_DO_MODELO_IMPORTADO } from "../_client";
+import { IMPORTED_TEMPLATE_KEY } from "../_client";
 
 interface Secao { id: string; title: string; body: string; required: boolean; conditional: boolean }
 interface Modelo { nome: string; descricao: string | null; sections: Secao[]; sectionOrder: string[]; origem?: string }
@@ -26,7 +26,7 @@ function RotuloDaVariavel({ caminho, rotulos }: { caminho: string; rotulos: Reco
   const t = useT();
   const doFunil = rotulos[caminho];
   if (doFunil !== undefined) return <>{doFunil}</>;
-  return <>{t(rotuloDaVariavel(caminho))}</>;
+  return <>{t(variableLabel(caminho))}</>;
 }
 
 /** Variável que o sistema preenche sozinho — nunca é pergunta ao cliente. */
@@ -49,13 +49,13 @@ function idLivre(secoes: Secao[]): string {
   return `secao_${n}`;
 }
 
-export function EditorDeModelo({
+export function TemplateEditor({
   slug,
   camposDoFunil = [],
 }: {
   slug: string;
   /** Os campos do negócio com o rótulo da empresa (#4533) — lidos no servidor. */
-  camposDoFunil?: CampoDoFunilParaRotulo[];
+  camposDoFunil?: PipelineFieldForLabel[];
 }) {
   const t = useT();
   const router = useRouter();
@@ -64,12 +64,12 @@ export function EditorDeModelo({
   const [ocupado, setOcupado] = useState(false);
   const importado = slug === "novo";
 
-  const rotulosDoNegocioDoFunil = useMemo(() => rotulosDoNegocio(camposDoFunil), [camposDoFunil]);
+  const rotulosDoNegocioDoFunil = useMemo(() => dealLabels(camposDoFunil), [camposDoFunil]);
 
   useEffect(() => {
     if (importado) {
       try {
-        const bruto = window.sessionStorage.getItem(CHAVE_DO_MODELO_IMPORTADO);
+        const bruto = window.sessionStorage.getItem(IMPORTED_TEMPLATE_KEY);
         if (bruto) {
           const m = JSON.parse(bruto) as Modelo;
           setModelo({ ...m, descricao: m.descricao ?? null, sections: m.sections.map((s) => ({ ...s })), sectionOrder: m.sectionOrder });
@@ -132,7 +132,7 @@ export function EditorDeModelo({
     try {
       if (importado) {
         await apiClient.post<ApiSuccess<{ slug: string }>>("/api/v1/settings/proposal-templates", { acao: "novo", ...corpo });
-        try { window.sessionStorage.removeItem(CHAVE_DO_MODELO_IMPORTADO); } catch { /* ignore */ }
+        try { window.sessionStorage.removeItem(IMPORTED_TEMPLATE_KEY); } catch { /* ignore */ }
         router.push(`/app/settings/tenant/proposals/modelos?salvo=${encodeURIComponent(modelo.nome)}`);
       } else {
         await apiClient.patch(`/api/v1/settings/proposal-templates/${slug}`, corpo);

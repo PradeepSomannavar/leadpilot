@@ -1,16 +1,16 @@
-import type { LinhaDeClique } from "@/lib/conversoes/historico-de-cliques";
-import { traduzir } from "@/lib/i18n/dicionario";
+import type { ClickRow } from "@/lib/conversoes/historico-de-cliques";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { ReprocessarClique } from "./_reprocessarClique";
+import { ReprocessClick } from "./_reprocessarClique";
 
-export function HistoricoDeCliques({
+export function ClickHistory({
   linhas,
   idioma,
 }: {
-  linhas: LinhaDeClique[];
+  linhas: ClickRow[];
   idioma: Idioma;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   return (
     <section className="flex flex-col gap-3" data-testid="historico-de-cliques-ctwa">
       <h2 className="text-base font-semibold">{t("LeadSubmitted per CTWA click")}</h2>
@@ -55,7 +55,7 @@ export function HistoricoDeCliques({
                     </p>
                   )}
                   {linha.status !== "sent" && linha.reason !== "lead_submitted_desativado" && (
-                    <ReprocessarClique clickId={linha.id} idioma={idioma} />
+                    <ReprocessClick clickId={linha.id} idioma={idioma} />
                   )}
                 </div>
               </details>

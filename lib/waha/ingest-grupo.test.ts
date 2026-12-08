@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/channels/pos-entrada", () => ({ aplicarEfeitosPosEntrada: vi.fn() }));
-vi.mock("@/lib/dev/kick-local-pipeline", () => ({ acelerarPipelineDeEventos: vi.fn() }));
-vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pausarIaPorAtendimentoManual: vi.fn() }));
-vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ estamparAtribuicaoDoContato: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({ extrairEEstamparAtribuicaoGoogle: vi.fn() }));
+vi.mock("@/lib/channels/pos-entrada", () => ({ applyPostInboundEffects: vi.fn() }));
+vi.mock("@/lib/dev/kick-local-pipeline", () => ({ accelerateEventPipeline: vi.fn() }));
+vi.mock("@/lib/escalacao/atendimento-manual", () => ({ pauseAiForManualCustomerService: vi.fn() }));
+vi.mock("@/lib/leads/atribuicao-de-anuncio", () => ({ stampContactAttribution: vi.fn() }));
+vi.mock("@/lib/plataformas-de-anuncio/google/atribuicao", () => ({ extractAndStampGoogleAttribution: vi.fn() }));
 
 import { audit } from "@/lib/audit";
-import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
-import { acelerarPipelineDeEventos } from "@/lib/dev/kick-local-pipeline";
-import { pausarIaPorAtendimentoManual } from "@/lib/escalacao/atendimento-manual";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
-import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+import { applyPostInboundEffects } from "@/lib/channels/pos-entrada";
+import { accelerateEventPipeline } from "@/lib/dev/kick-local-pipeline";
+import { pauseAiForManualCustomerService } from "@/lib/escalacao/atendimento-manual";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import {
   dispatchWahaEvent,
-  mencoesDoGrupo,
-  remetenteDoGrupo,
+  groupMentions,
+  groupSender,
   type WahaEnvelope,
   type WahaPayload,
 } from "@/lib/waha/ingest";
@@ -122,11 +122,11 @@ const OF_MOBILE: WahaPayload = {
 };
 
 const effectsOfConversationIndividual = [
-  aplicarEfeitosPosEntrada,
-  acelerarPipelineDeEventos,
-  pausarIaPorAtendimentoManual,
-  estamparAtribuicaoDoContato,
-  extrairEEstamparAtribuicaoGoogle,
+  applyPostInboundEffects,
+  accelerateEventPipeline,
+  pauseAiForManualCustomerService,
+  stampContactAttribution,
+  extractAndStampGoogleAttribution,
   audit,
 ];
 
@@ -201,11 +201,11 @@ describe("ENABLED groups save sender metadata without individual-conversation ef
 
 describe("Group sender comes from author, never from", () => {
   it("Author @lid with participantAlt yields lid and real phone", () => {
-    expect(remetenteDoGrupo(RECEIVED)).toEqual({ name: "Maria", phone: "+5521999990000", lid: "100000000000001" });
+    expect(groupSender(RECEIVED)).toEqual({ name: "Maria", phone: "+5521999990000", lid: "100000000000001" });
   });
 
   it("Phone authors supply their own phone", () => {
-    expect(remetenteDoGrupo({ from: GROUP, author: "5521999990000@c.us", _data: { notifyName: "João" } })).toEqual({
+    expect(groupSender({ from: GROUP, author: "5521999990000@c.us", _data: { notifyName: "João" } })).toEqual({
       name: "João",
       phone: "+5521999990000",
       lid: null,
@@ -213,7 +213,7 @@ describe("Group sender comes from author, never from", () => {
   });
 
   it("Reads Baileys _data.key.participant authors too", () => {
-    expect(remetenteDoGrupo({ from: GROUP, _data: { key: { participant: "100000000000001@lid" } } })).toEqual({
+    expect(groupSender({ from: GROUP, _data: { key: { participant: "100000000000001@lid" } } })).toEqual({
       name: null,
       phone: null,
       lid: "100000000000001",
@@ -221,11 +221,11 @@ describe("Group sender comes from author, never from", () => {
   });
 
   it("Never uses group from as sender", () => {
-    expect(remetenteDoGrupo({ from: GROUP })).toBeNull();
+    expect(groupSender({ from: GROUP })).toBeNull();
   });
 
   it("@lid authors with :4 device suffix retain lid", () => {
-    expect(remetenteDoGrupo({ from: GROUP, author: "123456:4@lid", _data: { pushName: "Zé" } })).toEqual({
+    expect(groupSender({ from: GROUP, author: "123456:4@lid", _data: { pushName: "Zé" } })).toEqual({
       name: "Zé",
       phone: null,
       lid: "123456",
@@ -234,7 +234,7 @@ describe("Group sender comes from author, never from", () => {
 
   it("Phone authors with :12 device suffix retain number", () => {
     expect(
-      remetenteDoGrupo({ from: GROUP, author: "5511999990000:12@s.whatsapp.net", _data: { pushName: "Ana" } }),
+      groupSender({ from: GROUP, author: "5511999990000:12@s.whatsapp.net", _data: { pushName: "Ana" } }),
     ).toEqual({
       name: "Ana",
       phone: "+5511999990000",
@@ -243,7 +243,7 @@ describe("Group sender comes from author, never from", () => {
   });
 
   it("Unknown shapes never throw; wrong types, garbage and huge names retain safely storable data", () => {
-    const r = remetenteDoGrupo({
+    const r = groupSender({
       from: GROUP,
       participant: 42 as never,
       author: "lixo@c.us",
@@ -335,12 +335,12 @@ describe("#3566 — group mentions save the list WITHOUT rewriting text", () => 
 
 describe("Group mentions share the sender JID reader", () => {
   it("Reads mentionedJid from Baileys contextInfo", () => {
-    expect(mencoesDoGrupo(MENTIONING)).toEqual([{ name: null, phone: null, lid: "75235009282237" }]);
+    expect(groupMentions(MENTIONING)).toEqual([{ name: null, phone: null, lid: "75235009282237" }]);
   });
 
   it("Device suffixes, wrong item types, unknown JIDs and duplicates never pollute the list", () => {
     expect(
-      mencoesDoGrupo({
+      groupMentions({
         from: GROUP,
         _data: {
           message: {
@@ -359,9 +359,9 @@ describe("Group mentions share the sender JID reader", () => {
   });
 
   it("Missing contextInfo/list/mentions returns empty without throwing", () => {
-    expect(mencoesDoGrupo({ from: GROUP })).toEqual([]);
-    expect(mencoesDoGrupo({ from: GROUP, _data: { message: { extendedTextMessage: {} } } })).toEqual([]);
-    expect(mencoesDoGrupo({ from: GROUP, _data: { message: { contextInfo: { mentionedJid: "x" } } } })).toEqual([]);
-    expect(mencoesDoGrupo({ from: GROUP, participant: "100000000000001@lid" })).toEqual([]);
+    expect(groupMentions({ from: GROUP })).toEqual([]);
+    expect(groupMentions({ from: GROUP, _data: { message: { extendedTextMessage: {} } } })).toEqual([]);
+    expect(groupMentions({ from: GROUP, _data: { message: { contextInfo: { mentionedJid: "x" } } } })).toEqual([]);
+    expect(groupMentions({ from: GROUP, participant: "100000000000001@lid" })).toEqual([]);
   });
 });

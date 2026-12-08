@@ -8,58 +8,58 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { useCapacidadesLigadas } from "@/hooks/auth/AuthProvider";
+import { useEnabledCapabilities } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { usePipelineStages, usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { acoesQueFechamLaco, MENSAGEM_DO_LACO_DE_LEAD, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
+import { actionsThatCloseLoop, LEAD_LOOP_MESSAGE, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import {
-  CAMPOS_ALTERAVEIS_DO_NEGOCIO,
-  CONDICOES_DO_CONTATO,
-  contarCondicoes,
-  OPERADORES_SEM_VALOR,
-  operadorCabeNoCampo,
-  rotuloDoCampoAlterado,
-  valorPadraoDoCampo,
+  CHANGEABLE_DEAL_FIELDS,
+  CONTACT_CONDITIONS,
+  countConditions,
+  VALUELESS_OPERATORS,
+  isOperatorValidForField,
+  changedFieldLabel,
+  fieldDefaultValue,
 } from "@/lib/automation/conditions";
-import { DIAS_MAX, DIAS_MIN, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
+import { MAX_DAYS, MIN_DAYS, GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
 import {
-  DIRECOES_DO_SILENCIO,
+  SILENCE_DIRECTIONS,
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
-  type DirecaoDoSilencio,
+  type SilenceDirection,
 } from "@/lib/automation/gatilhos-de-tempo";
 import {
-  MAXIMO_DE_CONDICOES,
-  type AcaoDaRegra,
-  type DadosDasCondicoes,
-  type DadosDoGatilho,
-  type LinhaDeCondicao,
-  type Percurso,
-  type ProblemaDoDesenho,
-  type TelaDoGatilho,
+  MAX_CONDITIONS,
+  type RuleAction,
+  type ConditionData,
+  type TriggerData,
+  type ConditionRow,
+  type Traversal,
+  type DiagramIssue,
+  type TriggerScreen,
 } from "@/lib/automation/desenho-da-regra";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/campos-do-funil";
 import { ActionConfigForm, type ActionItem } from "@/app/app/webhooks/_components/ActionConfigForm";
 import {
-  ValorDaCondicaoDoContato,
-  valorDaCondicaoNaTela,
+  ContactConditionValue,
+  displayedConditionValue,
 } from "@/app/app/webhooks/_components/CondicaoDoContato";
 import { CURATED_FIELDS, OP_LABELS, type CuratedField, type Op } from "@/app/app/webhooks/_components/RuleEditor";
 import {
   ACTION_LABELS,
   TRIGGER_LABELS,
-  gatilhoOferecido,
+  offeredTrigger,
   type ActionType,
   type TriggerEvent,
 } from "@/app/app/webhooks/_components/labels";
 
-import { VISUAL_DAS_CONDICOES, VISUAL_DO_GATILHO, visualDaAcao, type VisualDaCaixa } from "./visual";
+import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual, type BoxVisual } from "./visual";
 
 const QUALQUER_FONTE = "__qualquer_fonte__";
 /** O formulário em gaveta vive na aba de automações — o "editar pelo formulário". */
 const VOLTAR = "/app/webhooks?aba=automacoes";
 
-function Cabecalho({ visual, titulo, etapa }: { visual: VisualDaCaixa; titulo: string; etapa?: string }) {
+function Cabecalho({ visual, titulo, etapa }: { visual: BoxVisual; titulo: string; etapa?: string }) {
   const Icone = visual.icon;
   return (
     <div className="flex items-start gap-2">
@@ -74,7 +74,7 @@ function Cabecalho({ visual, titulo, etapa }: { visual: VisualDaCaixa; titulo: s
   );
 }
 
-function Problemas({ lista }: { lista?: ProblemaDoDesenho[] }) {
+function Problemas({ lista }: { lista?: DiagramIssue[] }) {
   const t = useT();
   if (!lista || lista.length === 0) return null;
   return (
@@ -91,31 +91,31 @@ function Problemas({ lista }: { lista?: ProblemaDoDesenho[] }) {
 
 /* ───────────────────────── gatilho ───────────────────────── */
 
-export function PainelDoGatilho({
+export function TriggerPanel({
   dados,
   etapa,
   onEvento,
   onTela,
 }: {
-  dados: DadosDoGatilho;
+  dados: TriggerData;
   etapa?: string;
   onEvento: (evento: string) => void;
-  onTela: (tela: TelaDoGatilho) => void;
+  onTela: (tela: TriggerScreen) => void;
 }) {
   const t = useT();
-  const capacidadesLigadas = useCapacidadesLigadas();
+  const capacidadesLigadas = useEnabledCapabilities();
   const { data: funisRes } = usePipelines();
   const { data: fontesRes } = useWebhookSources();
   const funis = funisRes?.data ?? [];
   const fontes = fontesRes?.data ?? [];
   const evento = dados.evento;
   const tela = dados.tela;
-  const camposDeData = camposDeDataDoNegocio(funis.find((p) => p.id === tela.data.pipeline_id)?.settings ?? null);
+  const camposDeData = dealDateFields(funis.find((p) => p.id === tela.data.pipeline_id)?.settings ?? null);
   const valorDaFonte = tela.fonte ?? QUALQUER_FONTE;
 
   return (
     <div className="space-y-4">
-      <Cabecalho visual={VISUAL_DO_GATILHO} titulo={t("Trigger")} etapa={etapa} />
+      <Cabecalho visual={TRIGGER_VISUAL} titulo={t("Trigger")} etapa={etapa} />
       <Problemas lista={dados.problemas} />
       <div className="space-y-1">
         <Label>{t("What triggers the automation")}</Label>
@@ -124,7 +124,7 @@ export function PainelDoGatilho({
             <SelectValue placeholder={t("Choose the trigger")} />
           </SelectTrigger>
           <SelectContent>
-            {TRIGGER_EVENTS.filter((ev) => gatilhoOferecido(ev, capacidadesLigadas, evento)).map((ev) => (
+            {TRIGGER_EVENTS.filter((ev) => offeredTrigger(ev, capacidadesLigadas, evento)).map((ev) => (
               <SelectItem key={ev} value={ev}>
                 {t(TRIGGER_LABELS[ev])}
               </SelectItem>
@@ -221,8 +221,8 @@ export function PainelDoGatilho({
               id="designer-dias-da-data"
               type="number"
               inputMode="numeric"
-              min={DIAS_MIN}
-              max={DIAS_MAX}
+              min={MIN_DAYS}
+              max={MAX_DAYS}
               value={tela.data.dias}
               onChange={(e) => onTela({ ...tela, data: { ...tela.data, dias: e.target.value } })}
             />
@@ -258,13 +258,13 @@ export function PainelDoGatilho({
               <Label>{t("Silence of")}</Label>
               <Select
                 value={tela.tempo.direcao}
-                onValueChange={(v) => onTela({ ...tela, tempo: { ...tela.tempo, direcao: v as DirecaoDoSilencio } })}
+                onValueChange={(v) => onTela({ ...tela, tempo: { ...tela.tempo, direcao: v as SilenceDirection } })}
               >
                 <SelectTrigger aria-label={t("Silence of")}>
                   <SelectValue placeholder={t("Whose silence it is")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {DIRECOES_DO_SILENCIO.map((d) => (
+                  {SILENCE_DIRECTIONS.map((d) => (
                     <SelectItem key={d} value={d}>
                       {t(
                         d === "da_equipe"
@@ -290,8 +290,8 @@ export function PainelDoGatilho({
         </div>
       ) : null}
 
-      {acoesQueFechamLaco(evento, [{ type: "assign_owner" }]).length > 0 ? (
-        <p className="rounded-md border border-border bg-muted p-3 text-xs text-text-muted">{t(MENSAGEM_DO_LACO_DE_LEAD)}</p>
+      {actionsThatCloseLoop(evento, [{ type: "assign_owner" }]).length > 0 ? (
+        <p className="rounded-md border border-border bg-muted p-3 text-xs text-text-muted">{t(LEAD_LOOP_MESSAGE)}</p>
       ) : null}
     </div>
   );
@@ -299,16 +299,16 @@ export function PainelDoGatilho({
 
 /* ───────────────────────── condições ───────────────────────── */
 
-export function PainelDasCondicoes({
+export function ConditionsPanel({
   dados,
   evento,
   etapa,
   onLinhas,
 }: {
-  dados: DadosDasCondicoes;
+  dados: ConditionData;
   evento: string;
   etapa?: string;
-  onLinhas: (linhas: LinhaDeCondicao[]) => void;
+  onLinhas: (linhas: ConditionRow[]) => void;
 }) {
   const t = useT();
   const { data: funisRes } = usePipelines();
@@ -318,18 +318,18 @@ export function PainelDasCondicoes({
   // As condições do contato (#3814) valem em qualquer gatilho: entram depois
   // das do evento, e não na tabela de cada um.
   const campos: CuratedField[] = evento
-    ? [...(CURATED_FIELDS[evento as TriggerEvent] ?? []), ...CONDICOES_DO_CONTATO]
+    ? [...(CURATED_FIELDS[evento as TriggerEvent] ?? []), ...CONTACT_CONDITIONS]
     : [];
   const linhas = dados.linhas;
   const grupoPreservado = dados.grupoPreservado;
-  const mudar = (i: number, patch: Partial<LinhaDeCondicao>) =>
+  const mudar = (i: number, patch: Partial<ConditionRow>) =>
     onLinhas(linhas.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   /** #2727 — o desenho NÃO edita a regra que não sabe representar. */
   if (grupoPreservado) {
     return (
       <div className="space-y-4" data-testid="condicoes-preservadas">
-        <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Terms")} etapa={etapa} />
+        <Cabecalho visual={CONDITIONS_VISUAL} titulo={t("Terms")} etapa={etapa} />
         <Problemas lista={dados.problemas} />
         <p role="note" className="rounded-md border border-border bg-muted p-3 text-sm text-text-muted">
           {t(
@@ -345,22 +345,22 @@ export function PainelDasCondicoes({
             // pessoa lê é `Sim · 7 dias · Manutenção`.
             const valor =
               curado?.kind === "sim_nao"
-                ? valorDaCondicaoNaTela(linha.value, t)
+                ? displayedConditionValue(linha.value, t)
                 : linha.op === "campo_alterado"
-                  ? t(rotuloDoCampoAlterado(linha.value))
+                  ? t(changedFieldLabel(linha.value))
                   : linha.value;
             return (
               <li key={i} className="rounded-md border border-border px-3 py-2 text-text" data-testid={`condicao-${i}`}>
                 <span className="font-medium">{curado ? t(curado.label) : linha.field}</span>
                 <span className="text-text-muted">
-                  {` ${operador} ${OPERADORES_SEM_VALOR.has(linha.op) ? "" : valor}`.trimEnd()}
+                  {` ${operador} ${VALUELESS_OPERATORS.has(linha.op) ? "" : valor}`.trimEnd()}
                 </span>
               </li>
             );
           })}
         </ul>
         <p className="text-xs text-text-muted">
-          {`${contarCondicoes(grupoPreservado)} ${contarCondicoes(grupoPreservado) === 1 ? t("condition") : t("conditions")}`}
+          {`${countConditions(grupoPreservado)} ${countConditions(grupoPreservado) === 1 ? t("condition") : t("conditions")}`}
         </p>
         <Button asChild type="button" variant="secondary" size="sm">
           <Link href={VOLTAR}>{t("Edit in the form")}</Link>
@@ -371,7 +371,7 @@ export function PainelDasCondicoes({
 
   return (
     <div className="space-y-4">
-      <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Terms")} etapa={etapa} />
+      <Cabecalho visual={CONDITIONS_VISUAL} titulo={t("Terms")} etapa={etapa} />
       <Problemas lista={dados.problemas} />
       <p className="text-sm text-text-muted">
         {t("All conditions must match for the actions to run. If any doesn't match, nothing happens.")}
@@ -411,7 +411,7 @@ export function PainelDasCondicoes({
                 onValueChange={(v) => {
                   // A condição do contato nasce com um valor aceito pela porta
                   // ("sim"); sem isso a linha nova já seria recusada ao salvar.
-                  const padrao = valorPadraoDoCampo(v, linha.value);
+                  const padrao = fieldDefaultValue(v, linha.value);
                   mudar(i, {
                     field: v,
                     op: campos.find((c) => c.value === v)?.op ?? "eq",
@@ -438,7 +438,7 @@ export function PainelDasCondicoes({
                 </SelectTrigger>
                 <SelectContent>
                   {(Object.keys(OP_LABELS) as Op[])
-                    .filter((op) => operadorCabeNoCampo(op, linha.field))
+                    .filter((op) => isOperatorValidForField(op, linha.field))
                     .map((op) => (
                       <SelectItem key={op} value={op}>
                         {t(curado?.lista && op === "contains" ? "has the tag" : OP_LABELS[op])}
@@ -449,7 +449,7 @@ export function PainelDasCondicoes({
               {/* `esta vazio`/`esta preenchido` perguntam pelo CAMPO, não por um
                   texto: sem valor a pedir, o campo de valor não é desenhado — a
                   mesma decisão do formulário em `RuleEditor` (#2727). */}
-              {OPERADORES_SEM_VALOR.has(linha.op) ? null : curado?.kind === "stage" && !avancado ? (
+              {VALUELESS_OPERATORS.has(linha.op) ? null : curado?.kind === "stage" && !avancado ? (
                 <Select value={linha.value} onValueChange={(v) => mudar(i, { value: v })}>
                   <SelectTrigger className="flex-1" aria-label={t("Stage")}>
                     <SelectValue placeholder={t("Stage")} />
@@ -463,7 +463,7 @@ export function PainelDasCondicoes({
                   </SelectContent>
                 </Select>
               ) : curado?.kind === "sim_nao" && !avancado ? (
-                <ValorDaCondicaoDoContato
+                <ContactConditionValue
                   campo={linha.field}
                   valor={linha.value}
                   onChange={(v) => mudar(i, { value: v })}
@@ -474,9 +474,9 @@ export function PainelDasCondicoes({
                     <SelectValue placeholder={t("Choose the field")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.keys(CAMPOS_ALTERAVEIS_DO_NEGOCIO).map((nome) => (
+                    {Object.keys(CHANGEABLE_DEAL_FIELDS).map((nome) => (
                       <SelectItem key={nome} value={nome}>
-                        {t(rotuloDoCampoAlterado(nome))}
+                        {t(changedFieldLabel(nome))}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -506,7 +506,7 @@ export function PainelDasCondicoes({
         variant="secondary"
         size="sm"
         onClick={() => onLinhas([...linhas, { field: "", op: "eq", value: "" }])}
-        disabled={!evento || linhas.length >= MAXIMO_DE_CONDICOES}
+        disabled={!evento || linhas.length >= MAX_CONDITIONS}
       >
         <Plus size={14} aria-hidden /> {t("Add condition")}
       </Button>
@@ -519,21 +519,21 @@ export function PainelDasCondicoes({
 
 /* ───────────────────────── ação ───────────────────────── */
 
-export function PainelDaAcao({
+export function ActionPanel({
   acao,
   problemas,
   etapa,
   evento,
   onAcao,
 }: {
-  acao: AcaoDaRegra;
-  problemas?: ProblemaDoDesenho[];
+  acao: RuleAction;
+  problemas?: DiagramIssue[];
   etapa?: string;
   evento: string;
-  onAcao: (acao: AcaoDaRegra) => void;
+  onAcao: (acao: RuleAction) => void;
 }) {
   const t = useT();
-  const visual = visualDaAcao(acao.type);
+  const visual = actionVisual(acao.type);
   if (acao.type === "ai_decide") {
     const opcoes = Array.isArray(acao.config.opcoes)
       ? (acao.config.opcoes as Array<{ id?: unknown; rotulo?: unknown; acao?: { type?: unknown } | null }>)
@@ -578,15 +578,15 @@ export function PainelDaAcao({
         etapa={etapa}
       />
       <Problemas lista={problemas} />
-      {acoesQueFechamLaco(evento, [acao]).length > 0 ? (
+      {actionsThatCloseLoop(evento, [acao]).length > 0 ? (
         <p role="alert" className="rounded-md border border-error/40 bg-error-bg p-3 text-sm text-error-fg">
-          {t(MENSAGEM_DO_LACO_DE_LEAD)}
+          {t(LEAD_LOOP_MESSAGE)}
         </p>
       ) : null}
       {conhecida ? (
         <ActionConfigForm
           action={acao as unknown as ActionItem}
-          onChange={(next) => onAcao(next as unknown as AcaoDaRegra)}
+          onChange={(next) => onAcao(next as unknown as RuleAction)}
         />
       ) : (
         <p className="text-sm text-text-muted">
@@ -599,7 +599,7 @@ export function PainelDaAcao({
 
 /* ───────────────────────── ligação e resumo ───────────────────────── */
 
-export function PainelDaLigacao({ origem, destino, onExcluir }: { origem: string; destino: string; onExcluir: () => void }) {
+export function CallPanel({ origem, destino, onExcluir }: { origem: string; destino: string; onExcluir: () => void }) {
   const t = useT();
   return (
     <div className="space-y-3">
@@ -618,18 +618,18 @@ export function PainelDaLigacao({ origem, destino, onExcluir }: { origem: string
   );
 }
 
-export function ResumoDaAutomacao({
+export function AutomationSummary({
   percurso,
   evento,
   problemasGerais,
   nova,
   tituloDaAcao,
 }: {
-  percurso: Percurso;
+  percurso: Traversal;
   evento: string;
-  problemasGerais: ProblemaDoDesenho[];
+  problemasGerais: DiagramIssue[];
   nova: boolean;
-  tituloDaAcao: (acao: AcaoDaRegra) => string;
+  tituloDaAcao: (acao: RuleAction) => string;
 }) {
   const t = useT();
   const caixaDeCondicoes = percurso.condicoes?.data.kind === "condicoes" ? percurso.condicoes.data : null;
@@ -637,8 +637,8 @@ export function ResumoDaAutomacao({
   // valor (contá-los por `value.trim()` devolvia 0 para uma regra que tem …
   const condicoes = caixaDeCondicoes
     ? caixaDeCondicoes.grupoPreservado
-      ? contarCondicoes(caixaDeCondicoes.grupoPreservado)
-      : caixaDeCondicoes.linhas.filter((l) => l.field.trim() && (OPERADORES_SEM_VALOR.has(l.op) || l.value.trim()))
+      ? countConditions(caixaDeCondicoes.grupoPreservado)
+      : caixaDeCondicoes.linhas.filter((l) => l.field.trim() && (VALUELESS_OPERATORS.has(l.op) || l.value.trim()))
           .length
     : 0;
   const emGrupo = Boolean(caixaDeCondicoes?.grupoPreservado);

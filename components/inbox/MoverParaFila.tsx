@@ -13,13 +13,13 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { useDefinirFilaDaConversa } from "@/hooks/inbox/useDefinirFilaDaConversa";
+import { useSetConversationQueue } from "@/hooks/inbox/useDefinirFilaDaConversa";
 import { useSectors, type Sector } from "@/hooks/team/useSectors";
 import { ApiError } from "@/lib/api/types";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
-export function podeMoverParaFila(args: {
+export function canMoveToQueue(args: {
   papel: Role | undefined;
   modulos: readonly string[];
   encerrada: boolean;
@@ -48,11 +48,11 @@ interface ItemProps {
   onAbrir: () => void;
 }
 
-export function ItemMoverParaFila({ onAbrir: onOpen, encerrada: closed }: ItemProps) {
+export function MoveToQueueItem({ onAbrir: onOpen, encerrada: closed }: ItemProps) {
   const t = useT();
   const { user, activeOrg } = useAuth();
   const modules = activeOrg?.modulos_ligados ?? [];
-  const can = podeMoverParaFila({
+  const can = canMoveToQueue({
     papel: activeOrg?.role,
     modulos: modules,
     encerrada: closed,
@@ -80,7 +80,7 @@ interface DialogProps {
   onAbertoChange: (openLocal: boolean) => void;
 }
 
-export function DialogoMoverParaFila({
+export function MoveToQueueDialog({
   conversationId,
   filaAtual: queueCurrent,
   aberto: openLocal2,
@@ -91,7 +91,7 @@ export function DialogoMoverParaFila({
   const modulesLocal = activeOrg?.modulos_ligados ?? [];
   const { data: responseOfQueues } = useSectors(modulesLocal.includes("setores") && openLocal2);
   const queues: Sector[] = responseOfQueues?.data ?? [];
-  const move = useDefinirFilaDaConversa();
+  const move = useSetConversationQueue();
   const [chosen, setChosen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 

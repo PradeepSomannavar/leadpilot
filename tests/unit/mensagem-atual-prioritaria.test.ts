@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  MAX_VETOS_DE_FALSO_VAZIO,
+  MAX_FALSE_EMPTY_VETOES,
   buildOpeningMessage,
   claimsCurrentInboundIsEmpty,
 } from "@/lib/agent-engine/agent/inbound-turn";
@@ -117,7 +117,7 @@ describe("the barrier is in the sending path, not in anyone's function", () => {
 
   it("the veto has a CEILING — persisting releases the sending, with registration", () => {
     expect(bodySend).toMatch(/falseEmptyInboundVetoCount \+= 1/);
-    expect(bodySend).toMatch(/falseEmptyInboundVetoCount < MAX_VETOS_DE_FALSO_VAZIO/);
+    expect(bodySend).toMatch(/falseEmptyInboundVetoCount < MAX_FALSE_EMPTY_VETOES/);
     expect(bodySend).toMatch(
       /runLog\.warn\(\s*'fail-safe do gate de falso-vazio[\s\S]{0,160}?vetos: falseEmptyInboundVetoCount/,
     );
@@ -126,7 +126,7 @@ describe("the barrier is in the sending path, not in anyone's function", () => {
   it("the ceiling leaves at least ONE chance for a rewrite before letting go", () => {
 
 
-    expect(MAX_VETOS_DE_FALSO_VAZIO).toBeGreaterThanOrEqual(2);
+    expect(MAX_FALSE_EMPTY_VETOES).toBeGreaterThanOrEqual(2);
   });
 
   it("he vetoes BEFORE the submission cap — refusing content does not use up the shift quota", () => {

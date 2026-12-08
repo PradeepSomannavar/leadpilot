@@ -2,14 +2,14 @@
 import { chromium } from "@playwright/test";
 import pg from "pg";
 
-import { BASE, CREDS, carimbar, login, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CREDS, stamp, login, shotPage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const ORG = CREDS.org_id as string;
 
 async function main(): Promise<void> {
-  const suffix = carimbar([
+  const suffix = stamp([
     "tests/sonda-ambiguo-na-caixa.ts",
     "app/api/v1/pipelines/[id]/board/route.ts",
     "lib/ai/agent-inbox-copy.ts",

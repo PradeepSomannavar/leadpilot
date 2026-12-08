@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import type { ResultadoDaFusao } from "@/hooks/contacts/useMergeContacts";
+import type { MergeResult } from "@/hooks/contacts/useMergeContacts";
 
 interface Props {
   aberto: boolean;
@@ -23,7 +23,7 @@ interface Props {
   onConfirmar: () => void;
 }
 
-export function ConfirmarJuncao({
+export function ConfirmMerge({
   aberto: openLocal2,
   onAbertoChange: onOpenChangeLocal,
   nomeDeQuemFica: nameOfWhoStays,
@@ -54,8 +54,8 @@ export function ConfirmarJuncao({
   );
 }
 
-export function avisarResultadoDaJuncao(
-  res: ResultadoDaFusao,
+export function notifyMergeResult(
+  res: MergeResult,
   t: (text: string) => string,
 ): void {
   const pendingItems = Object.values(res.nao_repontado).reduce((a, b) => a + b, 0);

@@ -1,17 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
-  TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
-  copyDoResumoDaRecuperacao,
-  type MotivoDoResumoDaRecuperacao,
+  UNANSWERED_CUSTOMER_ON_FAILURE_BODY,
+  UNANSWERED_CUSTOMER_ON_FAILURE_TITLE,
+  recoverySummaryCopy,
+  type RecoverySummaryReason,
 } from "@/lib/ai/agent-inbox-copy";
 import { logger } from "@/lib/logger";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE } from "@/lib/tempo/fusos";
 
-export type MotivoDoResumo = MotivoDoResumoDaRecuperacao;
+export type SummaryReason = RecoverySummaryReason;
 
 const KIND_SUMMARY = "recuperacao_da_queda" as const;
 const KIND_CUSTOMER = "cliente_sem_resposta_na_queda" as const;
@@ -25,16 +25,16 @@ function formatMoment(iso: string): string {
   return new Intl.DateTimeFormat(tagDeIdioma(LANGUAGE_OF_NOTICE), {
     dateStyle: "short",
     timeStyle: "short",
-    timeZone: FUSO_PADRAO,
+    timeZone: DEFAULT_TIME_ZONE,
   }).format(new Date(iso));
 }
 
-export async function avisarResumoDaRecuperacao(
+export async function notifyRecoverySummary(
   admin: SupabaseClient,
   args: {
     organizationId: string;
     channelSessionId: string;
-    motivo: MotivoDoResumoDaRecuperacao;
+    motivo: RecoverySummaryReason;
     mensagens?: number;
     conversas?: number;
     desde?: string;
@@ -45,7 +45,7 @@ export async function avisarResumoDaRecuperacao(
   try {
     if (args.motivo === "concluida" && !((args.mensagens ?? 0) > 0)) return;
 
-    const { title, body } = copyDoResumoDaRecuperacao(args.motivo, {
+    const { title, body } = recoverySummaryCopy(args.motivo, {
       mensagens: args.mensagens,
       conversas: args.conversas,
       desde: args.desde ? formatMoment(args.desde) : undefined,
@@ -94,7 +94,7 @@ export async function avisarResumoDaRecuperacao(
   }
 }
 
-export async function fecharResumoDaRecuperacao(
+export async function closeRecoverySummary(
   admin: SupabaseClient,
   args: { organizationId: string; channelSessionId: string },
 ): Promise<void> {
@@ -120,7 +120,7 @@ export async function fecharResumoDaRecuperacao(
   }
 }
 
-export async function avisarClienteSemResposta(
+export async function notifyUnansweredCustomer(
   admin: SupabaseClient,
   args: { organizationId: string; conversationId: string; contactId: string },
 ): Promise<void> {
@@ -129,8 +129,8 @@ export async function avisarClienteSemResposta(
       organization_id: args.organizationId,
       kind: KIND_CUSTOMER,
       severity: "warn",
-      title: TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
-      body: CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
+      title: UNANSWERED_CUSTOMER_ON_FAILURE_TITLE,
+      body: UNANSWERED_CUSTOMER_ON_FAILURE_BODY,
       ref_kind: "conversation",
       ref_id: args.conversationId,
       status: "open",
@@ -150,7 +150,7 @@ export async function avisarClienteSemResposta(
   }
 }
 
-export async function fecharAvisosDeClienteRespondido(
+export async function closeAnsweredCustomerNotices(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {

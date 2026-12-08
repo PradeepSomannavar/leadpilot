@@ -5,7 +5,7 @@ const send = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({ runBeforeSend }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
-  expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
+  customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/lib/agent-engine/guardrails/lgpd/legal-basis", () => ({
   deriveLgpdFromContact: vi.fn(() => ({})),
@@ -14,15 +14,15 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
-  carregarRosterDeAtendimento: vi.fn(async () => []),
-  podeAssumirAgora: vi.fn(() => false),
+  loadCustomerServiceRoster: vi.fn(async () => []),
+  canTakeOverNow: vi.fn(() => false),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { avisarLeadDaEscalacao } from "@/lib/agent-engine/agent/aviso-de-escalacao";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyLeadOfEscalation } from "@/lib/agent-engine/agent/aviso-de-escalacao";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const PHRASE = "Já chamei o time, pode ficar tranquilo!";
 const FECHO_OF_OPT_OUT = "I forwarded your request to a person from the team to confirm.";
@@ -39,7 +39,7 @@ beforeEach(() => {
   send.mockResolvedValue({ status: "sent", error_code: null });
 });
 
-describe("shift sender (`avisarLeadDaEscalacao`)", () => {
+describe("shift sender (`notifyLeadOfEscalation`)", () => {
   const pool = { query: async () => ({ rows: [{ locale: "pt-BR" }] }) } as never;
   const ids = {
     tenantId: ORG,
@@ -50,7 +50,7 @@ describe("shift sender (`avisarLeadDaEscalacao`)", () => {
   };
 
   async function bodyLocal(reasonLocal: "suspeita_de_opt_out" | "pediu_humano"): Promise<string> {
-    await avisarLeadDaEscalacao(pool, ids, {
+    await notifyLeadOfEscalation(pool, ids, {
       motivo: reasonLocal,
       channel: {} as never,
       optedOutThisTurn: false,
@@ -111,7 +111,7 @@ describe("emissor do CRM (`avisarLeadDoCrm`)", () => {
   }
 
   async function bodyLocal(reason: string): Promise<string> {
-    await avisarLeadDoCrm(database(), {
+    await notifyCrmLead(database(), {
       organizationId: ORG,
       conversationId: CONVERSATION,
       contactId: CONTACT,

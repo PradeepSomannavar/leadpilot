@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
-import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
+import { optedOutOfMarketing } from "@/lib/campanhas/elegibilidade";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 
 const ROOT = process.cwd();
@@ -28,12 +28,12 @@ describe("the ruler", () => {
     ["consentimento nulo", null, false],
     ["consentimento que não é objeto", "recusado", false],
   ] as const)("%s → %s", (r, consent, expected) => {
-    expect(recusaRegistrada(consent)).toBe(expected);
+    expect(recordedRejection(consent)).toBe(expected);
   });
 
   it("the purpose is what is asked", () => {
-    expect(recusaRegistrada({ transactional: { granted: false } }, "transactional")).toBe(true);
-    expect(recusaRegistrada({ marketing: { granted: false } }, "transactional")).toBe(false);
+    expect(recordedRejection({ transactional: { granted: false } }, "transactional")).toBe(true);
+    expect(recordedRejection({ marketing: { granted: false } }, "transactional")).toBe(false);
   });
 });
 
@@ -42,16 +42,16 @@ describe("the shipping guards read the refusal form", () => {
 
   it("that of automation (WhatsApp, AI messaging, message flow)", () => {
     const contact = { id: "c1", is_blocked: false, phone_number: "+5511900000001" };
-    expect(checarGuardasDeContato({ context: { contact: { ...contact, consent: OF_RECORD } } } as never)).toEqual({
+    expect(checkContactGuards({ context: { contact: { ...contact, consent: OF_RECORD } } } as never)).toEqual({
       ok: false,
       reason: "consent_declined",
     });
-    expect(checarGuardasDeContato({ context: { contact: { ...contact, consent: { marketing: { granted: true } } } } } as never).ok).toBe(true);
+    expect(checkContactGuards({ context: { contact: { ...contact, consent: { marketing: { granted: true } } } } } as never).ok).toBe(true);
   });
 
   it("campaign eligibility", () => {
-    expect(recusouMarketing(OF_RECORD)).toBe(true);
-    expect(recusouMarketing({ marketing: { granted: true } })).toBe(false);
+    expect(optedOutOfMarketing(OF_RECORD)).toBe(true);
+    expect(optedOutOfMarketing({ marketing: { granted: true } })).toBe(false);
   });
 
   it("the guard of prospecting", () => {
@@ -69,7 +69,7 @@ describe("the shipping guards read the refusal form", () => {
         .map((l) => l.replace(/\/\/.*$/, ""))
         .join("\n");
       expect(code, file).not.toMatch(/declined_at/);
-      expect(code, file).toMatch(/recusaRegistrada\(/);
+      expect(code, file).toMatch(/recordedRejection\(/);
     }
   });
 });

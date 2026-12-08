@@ -2,26 +2,26 @@
 
 import { format } from "date-fns";
 
-import { AnuncioCard, type AnuncioParaMostrar } from "@/components/inbox/AnuncioCard";
-import { useHierarquiaDoAnuncio } from "@/hooks/contacts/useHierarquiaDoAnuncio";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { AdCard, type DisplayAd } from "@/components/inbox/AnuncioCard";
+import { useAdHierarchy } from "@/hooks/contacts/useHierarquiaDoAnuncio";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 
-export type AnuncioDeOrigem = AnuncioParaMostrar & { ad_id: string | null; capturado_em: string | null };
-export type AnuncioMaisRecente = AnuncioParaMostrar & { ad_id: string | null; recebido_em: string };
+export type SourceAd = DisplayAd & { ad_id: string | null; capturado_em: string | null };
+export type MostRecentAd = DisplayAd & { ad_id: string | null; recebido_em: string };
 
-export function AnuncioDoContato({
+export function ContactAd({
   contactId,
   origem: source,
   recente: recent,
 }: {
   contactId: string;
-  origem: AnuncioDeOrigem | null;
-  recente: AnuncioMaisRecente | null;
+  origem: SourceAd | null;
+  recente: MostRecentAd | null;
 }) {
   const t = useT();
-  const localeOfData = useLocaleDeData();
-  const hierarchy = useHierarquiaDoAnuncio(contactId, Boolean(source?.ad_id));
+  const localeOfData = useDateLocale();
+  const hierarchy = useAdHierarchy(contactId, Boolean(source?.ad_id));
   if (!source && !recent) return null;
 
   const when = (iso: string | null) => {
@@ -42,7 +42,7 @@ export function AnuncioDoContato({
       </h3>
       {source && (
         <div className="mt-2 space-y-1.5">
-          <AnuncioCard anuncio={source} />
+          <AdCard anuncio={source} />
           {names.length > 0 && (
             <dl className="space-y-0.5 text-[11px]">
               {names.map(([label, value]) => (
@@ -65,7 +65,7 @@ export function AnuncioDoContato({
           {source && (
             <div className="text-[11px] font-medium text-muted-foreground">{t("Came back through another ad")}</div>
           )}
-          <AnuncioCard anuncio={recent} />
+          <AdCard anuncio={recent} />
           {when(recent.recebido_em) && (
             <p className="text-[11px] text-muted-foreground">
               {t("Clicked on {data}").replace("{data}", when(recent.recebido_em)!)}

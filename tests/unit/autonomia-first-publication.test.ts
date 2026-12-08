@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ channels: vi.fn(), publish: vi.fn(), platformKey: vi.fn() }));
 vi.mock('@/lib/channels/selectable', () => ({ listSelectableChannels: mocks.channels }));
 vi.mock('@/lib/ai/agents/publish', () => ({ publishAgentVersion: mocks.publish }));
-vi.mock('@/lib/ai/runtime/agent', () => ({ chaveDePlataforma: mocks.platformKey }));
+vi.mock('@/lib/ai/runtime/agent', () => ({ platformKey: mocks.platformKey }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }));
 
 import { publishFirstVersion } from '@/lib/ai/agents/first-publication';

@@ -1,15 +1,15 @@
 import { test } from "./helpers/test";
 
 import {
-  abreConversa,
+  openConversation,
   admin,
-  captura,
-  insere,
+  capture,
+  insertQaRecord,
   creds,
   expect,
   login,
-  registra,
-  transbordoDaPagina,
+  recordQaEvidence,
+  pageOverflow,
   type Creds,
 } from "./qa-l12-comum";
 
@@ -34,11 +34,11 @@ test.describe("Lot 12 — #931/#933 going to Google", () => {
     await page.waitForLoadState("networkidle").catch(() => {});
     const retorno = page.locator('[data-testid="endereco-de-retorno"]');
     const hasButton = await page.locator('[data-testid="conectar-google"]').count();
-    registra(`#931 fresco · [endereco-de-retorno] = ${await retorno.count()} · [conectar-google] = ${hasButton}`);
+    recordQaEvidence(`#931 fresco · [endereco-de-retorno] = ${await retorno.count()} · [conectar-google] = ${hasButton}`);
     if (await retorno.count()) {
-      registra(`#931 fresco · endereço de retorno na tela = "${await retorno.innerText()}"`);
+      recordQaEvidence(`#931 fresco · endereço de retorno na tela = "${await retorno.innerText()}"`);
     }
-    await captura(page, "931-01-agenda-sem-google");
+    await capture(page, "931-01-agenda-sem-google");
   });
 
   test("with the app configured: the button leads to the route, and the route sends prompt=consent select_account", async ({
@@ -50,16 +50,16 @@ test.describe("Lot 12 — #931/#933 going to Google", () => {
     const button = page.locator('[data-testid="conectar-google"]');
     await expect(button).toBeVisible({ timeout: 60_000 });
     const href = await button.getAttribute("href");
-    registra(`#933 · href do botão "Conectar Google" = ${href}`);
+    recordQaEvidence(`#933 · href do botão "Conectar Google" = ${href}`);
     expect(href).toBe("/api/v1/agenda/google/connect");
-    await captura(page, "933-02-botao-conectar-google");
+    await capture(page, "933-02-botao-conectar-google");
 
     await page.route("https://accounts.google.com/**", (route) => route.abort());
     const response = page.waitForResponse((r) => r.url().includes("/api/v1/agenda/google/connect"));
     await button.click();
     const r = await response;
     const location = r.headers()["location"] ?? "";
-    registra(`#933 · status = ${r.status()} · Location = ${location}`);
+    recordQaEvidence(`#933 · status = ${r.status()} · Location = ${location}`);
     expect(r.status()).toBeGreaterThanOrEqual(300);
 
     const url = new URL(location);
@@ -75,7 +75,7 @@ test.describe("Lot 12 — #931/#933 going to Google", () => {
       tem_state: Boolean(p.get("state")),
       client_id: p.get("client_id"),
     };
-    registra(`#933 · parâmetros MEDIDOS = ${JSON.stringify(measured, null, 1)}`);
+    recordQaEvidence(`#933 · parâmetros MEDIDOS = ${JSON.stringify(measured, null, 1)}`);
     expect(url.host).toBe("accounts.google.com");
     expect((p.get("prompt") ?? "").split(/[\s+]/)).toEqual(
       expect.arrayContaining(["consent", "select_account"]),
@@ -85,8 +85,8 @@ test.describe("Lot 12 — #931/#933 going to Google", () => {
 
     const cookies = await page.context().cookies();
     const bond = cookies.find((k) => k.name.includes("google") || k.name.includes("vinculo"));
-    registra(`#933 · cookie de vínculo = ${JSON.stringify(bond ?? null)}`);
-    await captura(page, "933-03-depois-do-clique");
+    recordQaEvidence(`#933 · cookie de vínculo = ${JSON.stringify(bond ?? null)}`);
+    await capture(page, "933-03-depois-do-clique");
   });
 });
 
@@ -105,7 +105,7 @@ test.describe("Lot 12 — #915 commitment that crosses the edge of the window", 
       .eq("organization_id", c.org_id)
       .eq("user_id", user)
       .like("account_email", "qa.l12.%");
-    connectionId = await insere("calendar_connections", {
+    connectionId = await insertQaRecord("calendar_connections", {
       organization_id: c.org_id,
       user_id: user,
       provider: "google_calendar",
@@ -114,7 +114,7 @@ test.describe("Lot 12 — #915 commitment that crosses the edge of the window", 
       last_sync_at: new Date().toISOString(),
       scopes: ["https://www.googleapis.com/auth/calendar"],
     });
-    await insere("calendar_connection_calendars", {
+    await insertQaRecord("calendar_connection_calendars", {
       organization_id: c.org_id,
       connection_id: connectionId,
       external_calendar_id: `qa.l12.${S}@gmail.test`,
@@ -134,7 +134,7 @@ test.describe("Lot 12 — #915 commitment that crosses the edge of the window", 
     yesterday2330.setHours(23, 30, 0, 0);
     const today0030 = new Date(today);
     today0030.setHours(0, 30, 0, 0);
-    await insere("calendar_external_events", {
+    await insertQaRecord("calendar_external_events", {
       organization_id: c.org_id,
       connection_id: connectionId,
       external_calendar_id: `qa.l12.${S}@gmail.test`,
@@ -146,7 +146,7 @@ test.describe("Lot 12 — #915 commitment that crosses the edge of the window", 
       status: "confirmed",
       transparency: "opaque",
     });
-    registra(
+    recordQaEvidence(
       `#915 · evento semeado: ${yesterday2330.toISOString()} → ${today0030.toISOString()} (atravessa a meia-noite)`,
     );
   });
@@ -185,8 +185,8 @@ test.describe("Lot 12 — #915 commitment that crosses the edge of the window", 
     } catch {
       /* the page may serve the first server render */
     }
-    registra(`#915 · janela PEDIDA pela tela: ${window}`);
-    registra(`#915 · corpo de /agenda/agendamentos = ${bodyRoute.slice(0, 1200)}`);
+    recordQaEvidence(`#915 · janela PEDIDA pela tela: ${window}`);
+    recordQaEvidence(`#915 · corpo de /agenda/agendamentos = ${bodyRoute.slice(0, 1200)}`);
     if (window.includes("de=2") && bodyRoute.includes("iniciaEm")) {
       const of = new Date(window.split(" ")[0]!.slice(3));
       const until = new Date(window.split(" ")[1]!.slice(4));
@@ -194,18 +194,18 @@ test.describe("Lot 12 — #915 commitment that crosses the edge of the window", 
       for (const it of items) {
         const recortado =
           new Date(it.iniciaEm) >= of && new Date(it.terminaEm) <= until;
-        registra(
+        recordQaEvidence(
           `#915 · bloco ${it.iniciaEm}→${it.terminaEm} dentro da janela ${of.toISOString()}→${until.toISOString()}? ${recortado}`,
         );
       }
     }
 
     const text = await page.locator("main").innerText();
-    registra(`#915 · a tela contém "Ocupado" = ${text.includes("Busy")}`);
-    registra(`#915 · a tela contém o título sensível "SEGREDO ${S}" = ${text.includes(`SEGREDO ${S}`)}`);
+    recordQaEvidence(`#915 · a tela contém "Ocupado" = ${text.includes("Busy")}`);
+    recordQaEvidence(`#915 · a tela contém o título sensível "SEGREDO ${S}" = ${text.includes(`SEGREDO ${S}`)}`);
     expect(text, "o título do evento do Google não pode chegar à tela").not.toContain(`SEGREDO ${S}`);
     expect(bodyRoute, "nem à rota").not.toContain(`SEGREDO ${S}`);
-    await captura(page, "915-04-agenda-com-bloco-ocupado");
+    await capture(page, "915-04-agenda-com-bloco-ocupado");
   });
 });
 
@@ -218,25 +218,25 @@ test.describe("Lot 12 — #907 the edited name beats the WhatsApp profile name",
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     c = creds();
-    contactId = await insere("contacts", {
+    contactId = await insertQaRecord("contacts", {
       organization_id: c.org_id,
       display_name: `Ze do Pix ${S}`,
       phone_number: `+55118${S}`,
     });
-    const channel = await insere("channel_sessions", {
+    const channel = await insertQaRecord("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-l12-nome-${S}`,
       display_name: "Canal Nome",
       status: "WORKING",
       webhook_secret_encrypted: "\\x00",
     });
-    conversationId = await insere("conversations", {
+    conversationId = await insertQaRecord("conversations", {
       organization_id: c.org_id,
       contact_id: contactId,
       channel_session_id: channel,
       status: "open",
     });
-    await insere("messages", {
+    await insertQaRecord("messages", {
       organization_id: c.org_id,
       contact_id: contactId,
       conversation_id: conversationId,
@@ -262,8 +262,8 @@ test.describe("Lot 12 — #907 the edited name beats the WhatsApp profile name",
 
     await page.goto(`/app/contacts/${contactId}`);
     await expect(page.getByText(`Ze do Pix ${S}`).first()).toBeVisible({ timeout: 60_000 });
-    registra(`#907 · antes de editar, a ficha mostra o nome do perfil do WhatsApp`);
-    await captura(page, "907-05-ficha-com-nome-do-whatsapp");
+    recordQaEvidence(`#907 · antes de editar, a ficha mostra o nome do perfil do WhatsApp`);
+    await capture(page, "907-05-ficha-com-nome-do-whatsapp");
 
     await page.getByRole("button", { name: "Edit", exact: true }).first().click();
     await expect(page.locator("#ec-name")).toBeVisible({ timeout: 30_000 });
@@ -273,7 +273,7 @@ test.describe("Lot 12 — #907 the edited name beats the WhatsApp profile name",
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
     const r = await response;
-    registra(`#907 · PATCH do nome = ${r.status()}`);
+    recordQaEvidence(`#907 · PATCH do nome = ${r.status()}`);
     expect(r.status()).toBe(200);
 
     const { data: date } = await admin
@@ -281,29 +281,29 @@ test.describe("Lot 12 — #907 the edited name beats the WhatsApp profile name",
       .select("name, display_name")
       .eq("id", contactId)
       .single();
-    registra(`#907 · banco = ${JSON.stringify(date)} (as DUAS colunas continuam preenchidas)`);
+    recordQaEvidence(`#907 · banco = ${JSON.stringify(date)} (as DUAS colunas continuam preenchidas)`);
     expect((date as { display_name: string }).display_name).toBe(`Ze do Pix ${S}`);
 
     await page.reload();
     await expect(page.getByText(`Maria Silva ${S}`).first()).toBeVisible({ timeout: 60_000 });
     const ficha = await page.locator("main").innerText();
-    registra(`#907 ficha · "Maria Silva" = ${ficha.includes(`Maria Silva ${S}`)} · "Ze do Pix" = ${ficha.includes(`Ze do Pix ${S}`)}`);
+    recordQaEvidence(`#907 ficha · "Maria Silva" = ${ficha.includes(`Maria Silva ${S}`)} · "Ze do Pix" = ${ficha.includes(`Ze do Pix ${S}`)}`);
     expect(ficha).toContain(`Maria Silva ${S}`);
-    await captura(page, "907-06-ficha-com-nome-escolhido");
+    await capture(page, "907-06-ficha-com-nome-escolhido");
 
-    await abreConversa(page, conversationId);
+    await openConversation(page, conversationId);
     await expect(page.getByText(`Maria Silva ${S}`).first()).toBeVisible({ timeout: 60_000 });
     await page.waitForLoadState("networkidle").catch(() => {});
     const inbox = await page.locator("body").innerText();
-    registra(`#907 inbox · "Maria Silva" = ${inbox.includes(`Maria Silva ${S}`)} · "Ze do Pix" = ${inbox.includes(`Ze do Pix ${S}`)}`);
+    recordQaEvidence(`#907 inbox · "Maria Silva" = ${inbox.includes(`Maria Silva ${S}`)} · "Ze do Pix" = ${inbox.includes(`Ze do Pix ${S}`)}`);
     expect(inbox).toContain(`Maria Silva ${S}`);
     expect(inbox, "o nome do perfil não pode sobrar em canto nenhum do Inbox").not.toContain(
       `Ze do Pix ${S}`,
     );
-    await captura(page, "907-07-inbox-com-nome-escolhido");
+    await capture(page, "907-07-inbox-com-nome-escolhido");
 
     const resp = await page.request.get(`/api/v1/conversations?limit=50`);
     const body = await resp.text();
-    registra(`#907 · GET /api/v1/conversations = ${resp.status()} · contém "Maria Silva" = ${body.includes(`Maria Silva ${S}`)} · contém "Ze do Pix" = ${body.includes(`Ze do Pix ${S}`)}`);
+    recordQaEvidence(`#907 · GET /api/v1/conversations = ${resp.status()} · contém "Maria Silva" = ${body.includes(`Maria Silva ${S}`)} · contém "Ze do Pix" = ${body.includes(`Ze do Pix ${S}`)}`);
   });
 });

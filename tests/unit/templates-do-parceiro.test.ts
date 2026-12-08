@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { fonteDeTemplates, rotaDeTemplates } from "@/lib/channels/templates-fonte";
+import { templateSource, templateRoute } from "@/lib/channels/templates-fonte";
 import {
-  contarVariaveis,
-  IDIOMAS_DA_DEFINICAO,
-  lerConteudo,
-  LIMITE_BOTOES,
-  LIMITE_CORPO,
-  LIMITE_RODAPE,
-  montarComponents,
+  countVariables,
+  DEFINITION_LANGUAGES,
+  readContent,
+  BUTTON_LIMIT,
+  BODY_LIMIT,
+  FOOTER_LIMIT,
+  buildComponents,
 } from "@/lib/channels/template-conteudo";
 
 const FORM = "components/connections/FormularioDaDefinicao.tsx";
@@ -22,43 +22,43 @@ const MEDIA = "lib/channels/templates-midia.ts";
 
 describe("Where do the definitions come from?", () => {
   it("intermediated channel searches the partner route", () => {
-    expect(fonteDeTemplates("zernio")).toBe("parceiro");
+    expect(templateSource("zernio")).toBe("parceiro");
   });
 
   it("official channel search on the usual route", () => {
-    expect(fonteDeTemplates("meta_cloud")).toBe("oficial");
+    expect(templateSource("meta_cloud")).toBe("oficial");
   });
 
   it("Graph-compatible partner searches on own route", () => {
-    expect(fonteDeTemplates("datafy")).toBe("graph");
+    expect(templateSource("datafy")).toBe("graph");
   });
 
   it("number per QR has no definition to list", () => {
 
 
-    expect(fonteDeTemplates("waha")).toBeNull();
+    expect(templateSource("waha")).toBeNull();
   });
 
   it("no channel resolved, doesn't search for anything", () => {
-    expect(fonteDeTemplates(null)).toBeNull();
-    expect(fonteDeTemplates(undefined)).toBeNull();
+    expect(templateSource(null)).toBeNull();
+    expect(templateSource(undefined)).toBeNull();
   });
 
   it("each source has its own route, and they are DIFFERENT", () => {
 
 
-    expect(rotaDeTemplates("parceiro")).toBe("/api/v1/channels/partner/templates");
-    expect(rotaDeTemplates("oficial")).toBe("/api/v1/channels/templates");
-    expect(rotaDeTemplates("graph")).toBe("/api/v1/channels/graph-partner/templates");
-    expect(rotaDeTemplates("parceiro")).not.toBe(rotaDeTemplates("oficial"));
-    expect(rotaDeTemplates("graph")).not.toBe(rotaDeTemplates("parceiro"));
+    expect(templateRoute("parceiro")).toBe("/api/v1/channels/partner/templates");
+    expect(templateRoute("oficial")).toBe("/api/v1/channels/templates");
+    expect(templateRoute("graph")).toBe("/api/v1/channels/graph-partner/templates");
+    expect(templateRoute("parceiro")).not.toBe(templateRoute("oficial"));
+    expect(templateRoute("graph")).not.toBe(templateRoute("parceiro"));
   });
 });
 
 describe("the links that disappear without noise", () => {
   it("the inbox screen DOES NOT decide on the name of the provider", () => {
     const source = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
-    expect(source).toMatch(/fonteDeTemplates/);
+    expect(source).toMatch(/templateSource/);
     expect(source, "a tela está nomeando provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
   });
 
@@ -72,13 +72,13 @@ describe("the links that disappear without noise", () => {
   it("the tab exists within the partner channel", () => {
 
     const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
-    expect(source).toMatch(/\n\s*<TemplatesParceiroClient \/>/);
+    expect(source).toMatch(/\n\s*<PartnerTemplatesClient \/>/);
     expect(source).toMatch(/Partner templates/);
   });
 
   it("the Graph tab MANAGE model — manage={false} is gone (#1734)", () => {
     const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
-    expect(source).toContain('<TemplatesParceiroClient rota={rotaDeTemplates("graph")} />');
+    expect(source).toContain('<PartnerTemplatesClient rota={templateRoute("graph")} />');
     expect(source, "a aba Graph ainda entrega o cliente com gerenciar desligado").not.toContain(
       "gerenciar={false}",
     );
@@ -114,7 +114,7 @@ describe("the links that disappear without noise", () => {
 
 describe("the content of the definition, and the field that caused the refusals", () => {
   it("reads body, header, footer and buttons of raw payload", () => {
-    const c = lerConteudo([
+    const c = readContent([
       { type: "HEADER", format: "TEXT", text: "Olá" },
       { type: "BODY", text: "Seu pedido {{1}} chega dia {{2}}." },
       { type: "FOOTER", text: "Team" },
@@ -129,12 +129,12 @@ describe("the content of the definition, and the field that caused the refusals"
   it("tolerates lower case — reading and writing use different formats", () => {
 
 
-    const c = lerConteudo([{ type: "body", text: "oi" }]);
+    const c = readContent([{ type: "body", text: "oi" }]);
     expect(c.body).toBe("oi");
   });
 
   it("definition without footer is not an error", () => {
-    const c = lerConteudo([{ type: "BODY", text: "oi" }]);
+    const c = readContent([{ type: "BODY", text: "oi" }]);
     expect(c.footer).toBeNull();
     expect(c.botoes).toEqual([]);
   });
@@ -142,15 +142,15 @@ describe("the content of the definition, and the field that caused the refusals"
   it("counts variables by the BIGGEST index, not by occurrences", () => {
 
 
-    expect(contarVariaveis("oi {{1}}, tudo bem {{1}}?")).toBe(1);
-    expect(contarVariaveis("{{1}} e {{3}}")).toBe(3);
-    expect(contarVariaveis("sem variável")).toBe(0);
+    expect(countVariables("oi {{1}}, tudo bem {{1}}?")).toBe(1);
+    expect(countVariables("{{1}} e {{3}}")).toBe(3);
+    expect(countVariables("sem variável")).toBe(0);
   });
 
   it("Assemble the example that the review requires — the cause of the refusals", () => {
 
 
-    const comps = montarComponents({ body: "Olá {{1}}", exemplos: ["María"] }) as {
+    const comps = buildComponents({ body: "Olá {{1}}", exemplos: ["María"] }) as {
       type: string;
       example?: { body_text: string[][] };
     }[];
@@ -158,21 +158,21 @@ describe("the content of the definition, and the field that caused the refusals"
   });
 
   it("the example is ARRAY OF ARRAYS — simple array is rejected", () => {
-    const comps = montarComponents({ body: "{{1}} {{2}}", exemplos: ["a", "b"] }) as {
+    const comps = buildComponents({ body: "{{1}} {{2}}", exemplos: ["a", "b"] }) as {
       example?: { body_text: string[][] };
     }[];
     expect(Array.isArray(comps[0]?.example?.body_text?.[0])).toBe(true);
   });
 
   it("blank field becomes a marker, not empty — empty is also rejected", () => {
-    const comps = montarComponents({ body: "Olá {{1}}", exemplos: ["  "] }) as {
+    const comps = buildComponents({ body: "Olá {{1}}", exemplos: ["  "] }) as {
       example?: { body_text: string[][] };
     }[];
     expect(comps[0]?.example?.body_text?.[0]?.[0]).toBe("exemplo");
   });
 
   it("without a variable DO NOT send an example — an empty field is also a refusal", () => {
-    const comps = montarComponents({ body: "Fixed text", exemplos: [] }) as {
+    const comps = buildComponents({ body: "Fixed text", exemplos: [] }) as {
       example?: unknown;
     }[];
     expect(comps[0]?.example).toBeUndefined();
@@ -191,7 +191,7 @@ describe("the content of the definition, and the field that caused the refusals"
     const source = screenTemplate();
 
 
-    expect(source).toMatch(/montarComponents\(\{[\s\S]{0,200}?exemplos,/);
+    expect(source).toMatch(/buildComponents\(\{[\s\S]{0,200}?exemplos,/);
     expect(source).toMatch(/nVariaveis > 0 &&/);
   });
 
@@ -206,7 +206,7 @@ describe("the complete form — language, header and buttons", () => {
 
 
     const source = screenTemplate();
-    expect(source).toMatch(/IDIOMAS_DA_DEFINICAO\.map/);
+    expect(source).toMatch(/DEFINITION_LANGUAGES\.map/);
     expect(source, "o idioma ainda é campo livre").not.toMatch(
       /placeholder="es"\s*\n\s*aria-label="Idioma"/,
     );
@@ -214,7 +214,7 @@ describe("the complete form — language, header and buttons", () => {
 
   it("the list brings the codes in the platform format", () => {
 
-    for (const i of IDIOMAS_DA_DEFINICAO) {
+    for (const i of DEFINITION_LANGUAGES) {
       expect(i.codigo, i.codigo).toMatch(/^[a-z]{2}(_[A-Z]{2})?$/);
     }
   });
@@ -222,7 +222,7 @@ describe("the complete form — language, header and buttons", () => {
   it("TEXT header takes OWN example", () => {
 
 
-    const c = montarComponents({
+    const c = buildComponents({
       body: "corpo",
       exemplos: [],
       cabecalho: { texto: "Oi {{1}}" },
@@ -232,7 +232,7 @@ describe("the complete form — language, header and buttons", () => {
   });
 
   it("MEDIA header uses header_handle, not text", () => {
-    const c = montarComponents({
+    const c = buildComponents({
       body: "corpo",
       exemplos: [],
       cabecalho: { midiaUrl: "https://exemplo/foto.jpg" },
@@ -242,7 +242,7 @@ describe("the complete form — language, header and buttons", () => {
   });
 
   it("the header comes BEFORE the body — the order is that of the message", () => {
-    const c = montarComponents({
+    const c = buildComponents({
       body: "corpo",
       exemplos: [],
       cabecalho: { texto: "Title" },
@@ -251,7 +251,7 @@ describe("the complete form — language, header and buttons", () => {
   });
 
   it("the buttons come out in a SINGLE component, as requested by the contract", () => {
-    const c = montarComponents({
+    const c = buildComponents({
       body: "corpo",
       exemplos: [],
       botoes: [
@@ -266,7 +266,7 @@ describe("the complete form — language, header and buttons", () => {
   it("URL without address and phone number without number are NOT sent", () => {
 
 
-    const c = montarComponents({
+    const c = buildComponents({
       body: "corpo",
       exemplos: [],
       botoes: [
@@ -280,7 +280,7 @@ describe("the complete form — language, header and buttons", () => {
   });
 
   it("button without text does not enter, and the ceiling is respected", () => {
-    const c = montarComponents({
+    const c = buildComponents({
       body: "corpo",
       exemplos: [],
       botoes: [
@@ -291,18 +291,18 @@ describe("the complete form — language, header and buttons", () => {
         { tipo: "quick_reply", texto: "d" },
       ],
     }) as { type: string; buttons?: unknown[] }[];
-    expect(c.find((x) => x.type === "BUTTONS")?.buttons).toHaveLength(LIMITE_BOTOES);
+    expect(c.find((x) => x.type === "BUTTONS")?.buttons).toHaveLength(BUTTON_LIMIT);
   });
 
   it("the screen COUNTS the limits and BLOCKs sending — does not cut the text silently", () => {
     const source = screenTemplate();
     expect(source, "o corte silencioso voltou").not.toMatch(/slice\(0, LIMITE_/);
-    expect(source).toMatch(/problemasDoModelo\(/);
+    expect(source).toMatch(/templateIssues\(/);
     expect(source).toMatch(/data-contador/);
     expect(source).toMatch(/const temProblema = problemas\.length > 0;/);
     expect(source).toMatch(/disabled=\{[^}]*\|\| temProblema\}/);
-    expect(LIMITE_CORPO).toBe(1024);
-    expect(LIMITE_RODAPE).toBe(60);
+    expect(BODY_LIMIT).toBe(1024);
+    expect(FOOTER_LIMIT).toBe(60);
   });
 
   it("text and media in the header are EXCLUDED — sending both is refusal", () => {
@@ -343,7 +343,7 @@ describe("Upload the image and see the preview", () => {
 
 
     const source = screenTemplate();
-    expect(source).toMatch(/\n\s*<PreviaDaDefinicao/);
+    expect(source).toMatch(/\n\s*<DefinitionPreview/);
     expect(source).toMatch(/lg:grid-cols-\[1fr_20rem\]/);
   });
 

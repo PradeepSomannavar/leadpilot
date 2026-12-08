@@ -2,12 +2,12 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { auditQuerySchema } from "@/lib/schemas/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { neutralizarFormula } from "@/lib/csv/neutralizar-formula";
+import { translate } from "@/lib/i18n/dicionario";
+import { neutralizeFormula } from "@/lib/csv/neutralizar-formula";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ const HEADER = [
 
 function csvEscape(v: unknown): string {
   if (v === null || v === undefined) return "";
-  const s = neutralizarFormula(typeof v === "string" ? v : JSON.stringify(v));
+  const s = neutralizeFormula(typeof v === "string" ? v : JSON.stringify(v));
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: "leitura",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
@@ -135,7 +135,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     );
   }
   const csv = lines.join("\n") + "\n";
-  return comIdDaRequisicao(new Response(csv, {
+  return withRequestId(new Response(csv, {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

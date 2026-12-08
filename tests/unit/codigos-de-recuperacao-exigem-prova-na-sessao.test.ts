@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => ({ get: () => null })) }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: vi.fn(async () => ({ nome: "Branding" })) }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: vi.fn(async () => ({ nome: "Branding" })) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: () => state.servico }));
 
 const table = (who: string) => () => ({

@@ -40,7 +40,7 @@ function messagesErrorExtraction(file: string): {
     if (
       ts.isNewExpression(inValue) &&
       ts.isIdentifier(inValue.expression) &&
-      inValue.expression.text === "ErroDeExtracao"
+      inValue.expression.text === "ExtractionError"
     ) {
       const first = inValue.arguments?.[0];
       const row = source.getLineAndCharacterOfPosition(inValue.getStart()).line + 1;
@@ -71,7 +71,7 @@ describe("extraction errors arriving on the screen", () => {
   it("the upload route translates the ExtractionError message before responding", () => {
     const route = readFileSync(ROUTE_UPLOAD, "utf8");
     expect(route).toMatch(
-      /err instanceof ErroDeExtracao[\s\S]{0,800}t\(err\.message\)/,
+      /err instanceof ExtractionError[\s\S]{0,800}t\(err\.message\)/,
     );
   });
 });

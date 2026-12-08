@@ -1,19 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-export type OperacaoDaCadeia = "select" | "insert" | "update" | "upsert" | "delete";
+export type ChainOperation = "select" | "insert" | "update" | "upsert" | "delete";
 
-export type CadeiaRegistrada = {
+export type RecordedChain = {
   tabela: string;
-  operacao: OperacaoDaCadeia;
+  operacao: ChainOperation;
   filtros: Array<[coluna: string, valor: unknown]>;
   payload?: unknown;
 };
 
-export type RpcRegistrada = { nome: string; args: Record<string, unknown> };
+export type RecordedRpc = { nome: string; args: Record<string, unknown> };
 
-export type ArquivoRegistrado = { bucket: string; caminho: string; operacao: string };
+export type RecordedFile = { bucket: string; caminho: string; operacao: string };
 
-export type OpcoesDoFalso = {
+export type FakeOptions = {
   orgDona: string;
   linhas?: Record<string, Record<string, unknown>[]>;
 
@@ -29,9 +29,9 @@ type Result = { data: unknown; error: unknown; count: number | null; status: num
 type Context = {
   linhas: Record<string, Row[]>;
   semOrganizacao: ReadonlySet<string>;
-  cadeias: CadeiaRegistrada[];
-  rpcs: RpcRegistrada[];
-  uploads: ArquivoRegistrado[];
+  cadeias: RecordedChain[];
+  rpcs: RecordedRpc[];
+  uploads: RecordedFile[];
   rpc: Record<string, unknown>;
 };
 
@@ -82,7 +82,7 @@ function compare(a: unknown, b: unknown): number | null {
 
 class Chain {
   private readonly condicoes: Condition[] = [];
-  private operacao: OperacaoDaCadeia | null = null;
+  private operacao: ChainOperation | null = null;
   private payload: unknown = undefined;
   private devolveLinhas = false;
   private contagem: { head: boolean } | null = null;
@@ -95,10 +95,10 @@ class Chain {
   constructor(
     private readonly ctx: Context,
     private readonly tabela: string,
-    private readonly registro: CadeiaRegistrada,
+    private readonly registro: RecordedChain,
   ) {}
 
-  private definir(operation: OperacaoDaCadeia, payload?: unknown): this {
+  private definir(operation: ChainOperation, payload?: unknown): this {
     if (this.operacao === null) {
       this.operacao = operation;
       this.registro.operacao = operation;
@@ -410,11 +410,11 @@ function bucketLocal(ctx: Context, bucket: string) {
   );
 }
 
-export function criarClienteAdminFalso(opts: OpcoesDoFalso): {
+export function createFakeAdminClient(opts: FakeOptions): {
   cliente: unknown;
-  cadeias: CadeiaRegistrada[];
-  rpcs: RpcRegistrada[];
-  uploads: ArquivoRegistrado[];
+  cadeias: RecordedChain[];
+  rpcs: RecordedRpc[];
+  uploads: RecordedFile[];
 
   linhas: Record<string, Record<string, unknown>[]>;
 } {
@@ -431,7 +431,7 @@ export function criarClienteAdminFalso(opts: OpcoesDoFalso): {
   const customer = blindar(
     {
       from(table: string) {
-        const recordLocal: CadeiaRegistrada = { tabela: table, operacao: "select", filtros: [] };
+        const recordLocal: RecordedChain = { tabela: table, operacao: "select", filtros: [] };
         ctx.cadeias.push(recordLocal);
         return blindar(new Chain(ctx, table, recordLocal), `from("${table}")`);
       },
@@ -447,13 +447,13 @@ export function criarClienteAdminFalso(opts: OpcoesDoFalso): {
   return { cliente: customer, cadeias: ctx.cadeias, rpcs: ctx.rpcs, uploads: ctx.uploads, linhas: rows };
 }
 
-export function cadeiasForaDaOrganizacao(
-  cadeias: CadeiaRegistrada[],
+export function chainsOutsideOrganization(
+  cadeias: RecordedChain[],
   org: string,
   options?: { tabelasSemOrganizacao?: readonly string[] },
-): CadeiaRegistrada[] {
+): RecordedChain[] {
   const withoutOrganization = new Set(options?.tabelasSemOrganizacao ?? []);
-  const filters = (c: CadeiaRegistrada, column: string) =>
+  const filters = (c: RecordedChain, column: string) =>
     c.filtros.some(([col, value]) => col === column && igual(value, org));
   return cadeias.filter((c) => {
     if (withoutOrganization.has(c.tabela)) return false;
@@ -469,14 +469,14 @@ export function cadeiasForaDaOrganizacao(
   });
 }
 
-export function cadeiasDeEscrita(cadeias: CadeiaRegistrada[]): CadeiaRegistrada[] {
+export function writeChains(cadeias: RecordedChain[]): RecordedChain[] {
   return cadeias.filter((c) => c.operacao !== "select");
 }
 
 const KEYS_OF_ORGANIZATION = ["p_org", "p_org_id", "p_organization_id", "organization_id"];
 
 
-export function rpcsForaDaOrganizacao(rpcs: RpcRegistrada[], org: string): string[] {
+export function rpcsOutsideOrganization(rpcs: RecordedRpc[], org: string): string[] {
   return rpcs
     .filter((r) =>
       KEYS_OF_ORGANIZATION.some((k) => r.args[k] !== undefined && r.args[k] !== null && !igual(r.args[k], org)),
@@ -485,6 +485,6 @@ export function rpcsForaDaOrganizacao(rpcs: RpcRegistrada[], org: string): strin
 }
 
 
-export function arquivosForaDaOrganizacao(uploads: ArquivoRegistrado[], org: string): ArquivoRegistrado[] {
+export function filesOutsideOrganization(uploads: RecordedFile[], org: string): RecordedFile[] {
   return uploads.filter((u) => !u.caminho.split("/").includes(org));
 }

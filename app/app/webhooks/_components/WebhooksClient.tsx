@@ -5,14 +5,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SourcesTab } from "./SourcesTab";
 import { RulesTab } from "./RulesTab";
 import { ActivityTab } from "./ActivityTab";
-import { CapturasTab } from "./CapturasTab";
+import { LeadCapturesTab } from "./CapturasTab";
 import { useT } from "@/hooks/i18n/useT";
 
 /** As abas que um link pode abrir direto (`/app/webhooks?aba=automacoes`, a volta do designer). */
 const ABAS = { receber: "sources", leads: "capturas", automacoes: "rules", atividade: "activity" } as const;
-export type AbaDosWebhooks = keyof typeof ABAS;
+export type WebhooksTab = keyof typeof ABAS;
 
-export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) {
+export function WebhooksClient({ abaInicial }: { abaInicial?: WebhooksTab }) {
   const t = useT();
   // Radix Tabs gera ids via useId; com SSR streamado (Next 15) os ids divergem
   // entre server e client e o React acusa hydration mismatch.
@@ -41,7 +41,7 @@ export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) 
         <TabsTrigger value="activity">{t("Activity")}</TabsTrigger>
       </TabsList>
       <TabsContent value="sources"><SourcesTab /></TabsContent>
-      <TabsContent value="capturas"><CapturasTab /></TabsContent>
+      <TabsContent value="capturas"><LeadCapturesTab /></TabsContent>
       <TabsContent value="rules"><RulesTab /></TabsContent>
       <TabsContent value="activity"><ActivityTab /></TabsContent>
     </Tabs>

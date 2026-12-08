@@ -8,16 +8,16 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
-import { devolverAtendimentoAoAgente, type RetomadaResultado } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent, type ResumeResult } from "@/lib/escalacao/retomada";
 import { logger } from "@/lib/logger";
 import type { Actor } from "@/lib/api/handlers/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Conversation } from "@/lib/types/messaging";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ApiError } from "@/lib/api/types";
-import { exigirControleDaConversa } from "@/lib/inbox/controle-da-conversa";
-import { pedirSatisfacaoAoEncerrar } from "@/lib/atendimento/satisfacao";
+import { requireConversationControl } from "@/lib/inbox/controle-da-conversa";
+import { requestSatisfactionOnClose } from "@/lib/atendimento/satisfacao";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ interface RouteContext {
  * The return outcome, as the UI needs to read it. `null` = no return was
  * requested (conversation without a locked contact, or an older API client):
  */
-export type DesfechoDaDevolucao = { ok: true } | { ok: false; motivo: string };
+export type ReturnOutcome = { ok: true } | { ok: false; motivo: string };
 
 export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // Spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
 
   const { data: visible, error: readError } = await supabase.from("conversations")
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (readError) return fail("internal_error", readError.message, 500, { requestId });
   if (!visible) return fail("not_found", t("Conversation not found."), 404, { requestId });
   try {
-    await exigirControleDaConversa(supabase, {
+    await requireConversationControl(supabase, {
       organization_id: authz.org.orgId, actor: { type: "user", id: user.id }, requestId,
       idioma: user.idioma,
     }, visible);
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // (2) MAKE THE CHOICE BEFORE CLOSING — this order fixes the CR (#3323).
   const assignee = visible.assigned_to_user_id ?? null;
-  const returnOutcome: DesfechoDaDevolucao | null = parsed.data.devolver_ao_automatico !== true
+  const returnOutcome: ReturnOutcome | null = parsed.data.devolver_ao_automatico !== true
     ? null
     : assignee !== null && assignee !== user.id && !roleAtLeast(authz.org.role, "manager")
       ? { ok: false, motivo: "conversa_de_outro_atendente" }
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // The close ABOVE is the requested action and has already happened. The survey
   // comes afterward and must not undo it or change this route's response (the body remains identical to …
-  const survey = await pedirSatisfacaoAoEncerrar(admin, {
+  const survey = await requestSatisfactionOnClose(admin, {
     organizationId: closedConversation.organization_id,
     conversationId: closedConversation.id,
     contactId: closedConversation.contact_id ?? null,
@@ -151,8 +151,8 @@ async function returnBeforeClosing(deps: {
   actor: Actor;
   requestId: string;
   expectedAssignee: string | null;
-}): Promise<DesfechoDaDevolucao> {
-  const result: RetomadaResultado = await devolverAtendimentoAoAgente(
+}): Promise<ReturnOutcome> {
+  const result: ResumeResult = await returnCustomerServiceToAgent(
     {
       supabase: deps.supabase,
       organizationId: deps.organizationId,

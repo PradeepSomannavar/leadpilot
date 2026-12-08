@@ -7,10 +7,10 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { modulosLigados } from "@/lib/instalacao/modulos";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { enabledModules } from "@/lib/instalacao/modulos";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TaskSourceKind } from "@/lib/tarefas/vocabulario-de-origem";
 
@@ -23,7 +23,7 @@ interface PromiseTask {
 }
 interface MinimalProposal { id: string; organization_id: string; lead_id: string; created_at: string }
 
-export function encontrarPromessasSemProposta(
+export function findPromisesWithoutProposal(
   input: {
     tarefas: readonly PromiseTask[];
     propostas: readonly MinimalProposal[];
@@ -45,9 +45,9 @@ export function encontrarPromessasSemProposta(
   });
 }
 
-export interface PromessaSemPropostaResult { sinalizadas: number }
+export interface PromiseWithoutProposalResult { sinalizadas: number }
 
-async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<PromessaSemPropostaResult> {
+async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<PromiseWithoutProposalResult> {
   const { data: tasks, error: tasksError } = await admin
     .from("crm_tasks")
     .select("id, organization_id, lead_id, source_kind, due_date, status, created_at")
@@ -62,12 +62,12 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
 
   const { data: orgs, error: orgsErr } = await admin.from("organizations").select("id, settings");
   if (orgsErr) throw new Error(`query_orgs_failed: ${orgsErr.message}`);
-  const modules = await modulosLigados(admin);
+  const modules = await enabledModules(admin);
   const enabledOrgs = new Set(
-    (orgs ?? []).filter((o) => capacidadesLigadas(o.settings, modules).includes("propostas")).map((o) => o.id),
+    (orgs ?? []).filter((o) => enabledCapabilities(o.settings, modules).includes("propostas")).map((o) => o.id),
   );
 
-  const found = encontrarPromessasSemProposta(
+  const found = findPromisesWithoutProposal(
     { tarefas: tasks ?? [], propostas: proposals ?? [], orgsLigadas: enabledOrgs },
     new Date(),
   );
@@ -97,11 +97,11 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let result: PromessaSemPropostaResult;
+  let result: PromiseWithoutProposalResult;
   try {
     result = await run(createAdminClient(), requestId);
   } catch (err) {

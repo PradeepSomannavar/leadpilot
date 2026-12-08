@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { adminEmConexao, novaConexaoDeCadencias } from "../support/cadencias-pg";
-const pg = novaConexaoDeCadencias();
-const admin = adminEmConexao(pg);
+import { adminOnConnection, newCadenceConnection } from "../support/cadencias-pg";
+const pg = newCadenceConnection();
+const admin = adminOnConnection(pg);
 const now = "2026-10-26T12:00:00Z";
 beforeAll(async () => { await pg.connect(); await pg.query("create table public.sonda_cadencias_pg(id integer primary key,vence timestamptz,claim timestamptz,grupo text); create table public.sonda_cadencias_arrays(id integer primary key,documento jsonb check(jsonb_typeof(documento)='array'), legado json check(json_typeof(legado)='array'), etiquetas text[])"); });
 afterAll(async () => { await pg.end(); });

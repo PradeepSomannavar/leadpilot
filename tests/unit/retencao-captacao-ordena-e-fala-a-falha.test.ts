@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { podarHistoricoDeCaptacao } from "@/lib/webhooks/retencao-da-captacao";
+import { pruneLeadCaptureHistory } from "@/lib/webhooks/retencao-da-captacao";
 
 vi.mock("@/lib/env", () => ({
   env: {
@@ -95,13 +95,13 @@ async function database(overwrites?: Partial<typeof answerDelete>) {
 describe("capture DELETE sorts the batch before limiting it", () => {
   it("send `order` by primary key, and in ascending order", async () => {
     const admin = await database({ data: [{ id: "c1" }] });
-    await podarHistoricoDeCaptacao(admin, { diasBrutos: "365" });
+    await pruneLeadCaptureHistory(admin, { diasBrutos: "365" });
     expect(ordersRequests).toEqual([{ coluna: "id" }]);
   });
 
   it("orders BEFORE limiting — stuntman refuses `limit` without `order` (PGRST109)", async () => {
     const admin = await database({ data: [{ id: "c1" }] });
-    const r = await podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 7 });
+    const r = await pruneLeadCaptureHistory(admin, { diasBrutos: "365", lote: 7 });
 
 
     expect(r.apagadas).toBe(1);
@@ -110,10 +110,10 @@ describe("capture DELETE sorts the batch before limiting it", () => {
 
   it("order leaves drainage REPRODUCABLE: two batches of the same clipping, same order", async () => {
     const admin = await database({ data: [{ id: "c1" }] });
-    await podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 500 });
+    await pruneLeadCaptureHistory(admin, { diasBrutos: "365", lote: 500 });
     const first = JSON.stringify(ordersRequests);
     ordersRequests = [];
-    await podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 500 });
+    await pruneLeadCaptureHistory(admin, { diasBrutos: "365", lote: 500 });
     expect(JSON.stringify(ordersRequests)).toBe(first);
   });
 });
@@ -123,14 +123,14 @@ describe("the DELETE failure goes up — it doesn't become `apagadas: 0`", () =>
     const admin = await database({
       error: { message: "permission denied for table webhook_lead_captures" },
     });
-    await expect(podarHistoricoDeCaptacao(admin, { diasBrutos: "365" })).rejects.toThrow(
+    await expect(pruneLeadCaptureHistory(admin, { diasBrutos: "365" })).rejects.toThrow(
       /webhook_lead_captures: permission denied/,
     );
   });
 
   it("DOES NOT return a success result — the caller cannot read `apagadas: 0`", async () => {
     const admin = await database({ error: { message: "connection reset by peer" } });
-    await expect(podarHistoricoDeCaptacao(admin, { diasBrutos: "365" })).rejects.toBeInstanceOf(
+    await expect(pruneLeadCaptureHistory(admin, { diasBrutos: "365" })).rejects.toBeInstanceOf(
       Error,
     );
   });

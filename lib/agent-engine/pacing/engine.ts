@@ -182,7 +182,7 @@ export function dayStartInTz(instant: Date, timezone: string): Date {
 }
 
 
-export function janelaDeEnvioAberta(
+export function isSendWindowOpen(
   now: Date,
   knobs: PacingKnobs,
   response = false,
@@ -191,7 +191,7 @@ export function janelaDeEnvioAberta(
 }
 
 
-export function proximaAberturaDaJanela(
+export function nextWindowOpening(
   now: Date,
   knobs: PacingKnobs,
   response = false,
@@ -288,7 +288,7 @@ function nextDayOpen(now: Date, knobs: PacingKnobs, prospectingDays?: number[] |
 }
 
 
-export function janelaDeProspeccaoAberta(now: Date, knobs: PacingKnobs): boolean {
+export function isProspectingWindowOpen(now: Date, knobs: PacingKnobs): boolean {
   return insideWindow(
     wallClock(now, knobs.timezone),
     knobs,
@@ -298,7 +298,7 @@ export function janelaDeProspeccaoAberta(now: Date, knobs: PacingKnobs): boolean
 }
 
 
-export function proximaAberturaDaProspeccao(
+export function nextProspectingOpening(
   now: Date,
   knobs: PacingKnobs,
   rng: () => number = Math.random,

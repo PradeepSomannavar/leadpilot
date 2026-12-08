@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export function valoresDoCheckNoBaseline(constraint: string): string[] {
+export function baselineCheckValues(constraint: string): string[] {
   const path = resolve(process.cwd(), "supabase/baseline.sql");
   const sql = readFileSync(path, "utf8");
 

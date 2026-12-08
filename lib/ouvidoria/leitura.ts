@@ -4,24 +4,24 @@ import { z } from "zod";
 
 import { logger } from "@/lib/logger";
 
-import type { CanalDaOuvidoria, StatusDaOuvidoria } from "./registro";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "./registro";
 
-export interface ManifestacaoLida {
+export interface ReadReport {
   id: string;
   protocolo: string;
-  canal: CanalDaOuvidoria;
+  canal: OmbudsmanChannel;
   texto: string;
   contactId: string | null;
-  status: StatusDaOuvidoria;
+  status: OmbudsmanStatus;
   createdAt: string;
   updatedAt: string;
 }
 
-export type ResultadoDaLeitura =
-  | { ok: true; manifestacao: ManifestacaoLida }
+export type ReadResult =
+  | { ok: true; manifestacao: ReadReport }
   | { ok: false; erro: "nao_encontrada" | "erro_ao_ler" };
 
-export interface DepsDaLeitura {
+export interface ReadDeps {
   supabase: SupabaseClient;
   /** A organização ATIVA da sessão — nunca id de argumento. */
   organizationId: string;
@@ -34,10 +34,10 @@ function object(v: unknown): Record<string, unknown> | null {
 }
 
 /** Uma manifestação da organização, ou `nao_encontrada`. Nunca lança. */
-export async function lerManifestacao(
-  deps: DepsDaLeitura,
+export async function readReport(
+  deps: ReadDeps,
   id: unknown,
-): Promise<ResultadoDaLeitura> {
+): Promise<ReadResult> {
   const read = z.uuid().safeParse(id);
 
   if (!read.success) return { ok: false, erro: "nao_encontrada" };
@@ -65,10 +65,10 @@ export async function lerManifestacao(
     manifestacao: {
       id: String(row.id),
       protocolo: String(row.protocolo),
-      canal: row.canal as CanalDaOuvidoria,
+      canal: row.canal as OmbudsmanChannel,
       texto: String(row.texto),
       contactId: row.contact_id === null || row.contact_id === undefined ? null : String(row.contact_id),
-      status: row.status as StatusDaOuvidoria,
+      status: row.status as OmbudsmanStatus,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
     },

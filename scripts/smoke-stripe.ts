@@ -4,14 +4,14 @@
 
 import { randomUUID } from "node:crypto";
 
-import { criarAdaptadorStripe, emFormulario, modoDaChaveStripe, STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/cobranca/provedores/stripe";
+import { createStripeAdapter, inForm, stripeKeyMode, STRIPE_API_BASE, STRIPE_VERSION } from "@/lib/cobranca/provedores/stripe";
 
 const key = process.env.STRIPE_TEST_SECRET_KEY ?? "";
 if (!key) {
   console.error("✗ falta STRIPE_TEST_SECRET_KEY");
   process.exit(2);
 }
-if (modoDaChaveStripe(key) !== "teste") {
+if (stripeKeyMode(key) !== "teste") {
   console.error("✗ RECUSADO: o smoke só roda com chave de TESTE (sk_test_ ou rk_test_). Chave de produção nunca.");
   process.exit(3);
 }
@@ -34,7 +34,7 @@ async function stripe(methodLocal: "GET" | "POST" | "DELETE", path: string, body
       "stripe-version": STRIPE_VERSION,
       ...(bodyLocal ? { "content-type": "application/x-www-form-urlencoded" } : {}),
     },
-    body: bodyLocal ? emFormulario(bodyLocal) : undefined,
+    body: bodyLocal ? inForm(bodyLocal) : undefined,
   });
   const json = (await r.json()) as Record<string, unknown>;
   if (!r.ok) failure(`${methodLocal} ${path.split("?")[0]} → ${r.status} ${JSON.stringify((json.error as { code?: string } | undefined)?.code ?? "")}`);
@@ -43,7 +43,7 @@ async function stripe(methodLocal: "GET" | "POST" | "DELETE", path: string, body
 
 async function main(): Promise<void> {
   const orgId = randomUUID();
-  const adapter = criarAdaptadorStripe({ lerChave: async () => key, marca: `smoke-${orgId.slice(0, 8)}` });
+  const adapter = createStripeAdapter({ lerChave: async () => key, marca: `smoke-${orgId.slice(0, 8)}` });
   const plan = { id: randomUUID(), nome: "Smoke mensal", precoCents: 4990, moeda: "BRL" as const, intervalo: "mes" as const };
   const newValue = { id: randomUUID(), nome: "Smoke maior", precoCents: 9990, moeda: "BRL" as const, intervalo: "mes" as const };
   const urlOfWebhook = `https://example.com/api/v1/webhooks/cobranca/stripe-smoke-${orgId}`;

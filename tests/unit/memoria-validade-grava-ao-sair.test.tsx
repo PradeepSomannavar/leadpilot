@@ -2,14 +2,14 @@ import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { ValidadeDaLinha, formatDateOnly } from "@/app/app/ai/memory/_client";
+import { RowValidity, formatDateOnly } from "@/app/app/ai/memory/_client";
 
 function build(value: string) {
   const onSave = vi.fn();
   render(
     <>
       <label htmlFor="v">Vale até</label>
-      <ValidadeDaLinha id="v" valor={value} onSalvar={onSave} />
+      <RowValidity id="v" valor={value} onSalvar={onSave} />
     </>,
   );
   return { onSalvar: onSave, campo: screen.getByLabelText("Vale até") as HTMLInputElement };

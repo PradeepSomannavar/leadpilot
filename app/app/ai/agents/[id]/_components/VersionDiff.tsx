@@ -5,7 +5,7 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/hooks/i18n/useT";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
-import { callbacksHabilitados } from "@/lib/followup/callback-policy";
+import { callbacksEnabled } from "@/lib/followup/callback-policy";
 
 interface Props {
   versionA: AgentVersionRow; // older / base
@@ -111,8 +111,8 @@ export function VersionDiff({ versionA, versionB }: Props) {
   );
   const followupEnabledChanged =
     (versionA.followup?.enabled ?? false) !== (versionB.followup?.enabled ?? false);
-  const callbackEnabledA = callbacksHabilitados(versionA.followup);
-  const callbackEnabledB = callbacksHabilitados(versionB.followup);
+  const callbackEnabledA = callbacksEnabled(versionA.followup);
+  const callbackEnabledB = callbacksEnabled(versionB.followup);
   const callbackEnabledChanged = callbackEnabledA !== callbackEnabledB;
   const fields = buildFieldChanges(versionA, versionB);
   const lines = calculateLineDiff(versionA.system_prompt ?? "", versionB.system_prompt ?? "");

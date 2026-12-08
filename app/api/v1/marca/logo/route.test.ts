@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import type { AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
-  mfaEmDivida: vi.fn(async () => false),
+  activeOrganizationWithoutGate: vi.fn(),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
     ...actual,
     // Use the test's user: the server owner passes; everyone else gets the
     // redirect from the real helper. Scope and MFA: lib/auth/requirePlatformAdmin.test.ts.
-    requirePlatformAdminEscrita: async () => {
+    requirePlatformAdminWrite: async () => {
       const u = await testUser();
       if (!u?.is_platform_admin) throw new Error("NEXT_REDIRECT;/admin/forbidden");
       return { user: { id: u.id }, platformAdmin: { user_id: u.id, scope: "full", mfa_required: false } };
@@ -116,7 +116,7 @@ function serverOwnerUser(): AuthUser {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "admin", org_status: "active" } as never);
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "admin", org_status: "active" } as never);
 });
 
 describe("POST /api/v1/marca/logo — organization scope never touches platform_branding", () => {
@@ -131,7 +131,7 @@ describe("POST /api/v1/marca/logo — organization scope never touches platform_
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status, await res.clone().text()).toBe(200);
@@ -147,14 +147,14 @@ describe("POST /api/v1/marca/logo — organization scope never touches platform_
     vi.mocked(loadAuthUser).mockResolvedValue({
       ...organizationAdminUser(), is_platform_admin: true, platform_admin_scope: "support_readonly",
     } as AuthUser);
-    vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "viewer", org_status: "active" } as never);
+    vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "viewer", org_status: "active" } as never);
     const spy = createAdminSpy();
     vi.mocked(createAdminClient).mockReturnValue(spy.client as never);
     const form = new FormData();
     form.set("escopo", "organizacao");
     form.set("file", pngFile());
     const { POST } = await import("./route");
-    const res = await POST(await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }));
+    const res = await POST(await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }));
     expect(res.status).toBe(403);
     expect(spy.fromChamadas).toHaveLength(0);
   });
@@ -236,7 +236,7 @@ describe("escopo=instalacao — only the server owner can access it, without tou
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status).toBe(403);
@@ -255,7 +255,7 @@ describe("escopo=instalacao — only the server owner can access it, without tou
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status, await res.clone().text()).toBe(200);
@@ -281,7 +281,7 @@ describe("peca=icone — the tab icon writes favicon_path only at installation s
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status, await res.clone().text()).toBe(200);
@@ -323,7 +323,7 @@ describe("peca=icone — the tab icon writes favicon_path only at installation s
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status).toBe(422);
@@ -343,7 +343,7 @@ describe("peca=icone — the tab icon writes favicon_path only at installation s
 
     const { POST } = await import("./route");
     const res = await POST(
-      await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+      await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
     );
 
     expect(res.status).toBe(422);

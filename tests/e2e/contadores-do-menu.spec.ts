@@ -3,11 +3,11 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 import { expect, test, type Page } from "./helpers/test";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -163,7 +163,7 @@ test.describe("menu counters", () => {
   test.describe.configure({ mode: "serial", timeout: 240_000 });
 
   test.beforeAll(async () => {
-    orgId = (lerCreds() as unknown as { org_id: string }).org_id;
+    orgId = (readCredentials() as unknown as { org_id: string }).org_id;
     await seed();
   });
 
@@ -175,7 +175,7 @@ test.describe("menu counters", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
 
     await openCases(page, false);
     const before = await casesWaitingInScreen(page);
@@ -222,7 +222,7 @@ test.describe("menu counters", () => {
 
   test("Inbox shows how many conversations are waiting for a person — the same number as in the Queue tab", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
 
     await page.goto("/app/inbox");
     await expect(page.getByText(CONTACT).first()).toBeVisible({ timeout: WAIT });

@@ -1,7 +1,7 @@
-import type { AtribuicaoDeAnuncio, Bruto } from "@/lib/leads/atribuicao-de-anuncio";
+import type { AdAttribution, Bruto } from "@/lib/leads/atribuicao-de-anuncio";
 import { obj, str } from "@/lib/leads/atribuicao-de-anuncio";
 
-export function extrairAtribuicaoMeta(referral: unknown): AtribuicaoDeAnuncio | null {
+export function extractMetaAttribution(referral: unknown): AdAttribution | null {
   const r = obj(referral);
   if (!r) return null;
   const typeLocal = str(r.source_type) ?? str(r.sourceType);

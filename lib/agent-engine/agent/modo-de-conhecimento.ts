@@ -1,21 +1,21 @@
 
 
 
-export type ModoDeConhecimento = "busca" | "leitura_direta";
+export type KnowledgeMode = "busca" | "leitura_direta";
 
 
-export const MODO_DE_CONHECIMENTO_PADRAO: ModoDeConhecimento = "busca";
+export const DEFAULT_KNOWLEDGE_MODE: KnowledgeMode = "busca";
 
 
-export interface ContextoDeConhecimentoDoTurno {
-  modo: ModoDeConhecimento;
+export interface TurnKnowledgeContext {
+  modo: KnowledgeMode;
   knowledgeSourceIds: readonly string[];
   activeKbVersionId: string | null;
 }
 
-export interface PlanoDeConhecimentoDoTurno {
+export interface TurnKnowledgePlan {
 
-  modo: ModoDeConhecimento;
+  modo: KnowledgeMode;
 
   injetaIndice: boolean;
 
@@ -25,23 +25,23 @@ export interface PlanoDeConhecimentoDoTurno {
 }
 
 
-export function lerModoDeConhecimento(config: unknown): ModoDeConhecimento {
-  if (config === null || typeof config !== "object") return MODO_DE_CONHECIMENTO_PADRAO;
+export function readKnowledgeMode(config: unknown): KnowledgeMode {
+  if (config === null || typeof config !== "object") return DEFAULT_KNOWLEDGE_MODE;
   const raw = (config as Record<string, unknown>).knowledge_mode;
-  return raw === "leitura_direta" ? "leitura_direta" : MODO_DE_CONHECIMENTO_PADRAO;
+  return raw === "leitura_direta" ? "leitura_direta" : DEFAULT_KNOWLEDGE_MODE;
 }
 
 
-export function modoEfetivoDeConhecimento(ctx: ContextoDeConhecimentoDoTurno): ModoDeConhecimento {
-  if (ctx.modo !== "leitura_direta") return MODO_DE_CONHECIMENTO_PADRAO;
-  return ctx.knowledgeSourceIds.length > 0 ? "leitura_direta" : MODO_DE_CONHECIMENTO_PADRAO;
+export function effectiveKnowledgeMode(ctx: TurnKnowledgeContext): KnowledgeMode {
+  if (ctx.modo !== "leitura_direta") return DEFAULT_KNOWLEDGE_MODE;
+  return ctx.knowledgeSourceIds.length > 0 ? "leitura_direta" : DEFAULT_KNOWLEDGE_MODE;
 }
 
 
-export function planejarConhecimentoDoTurno(
-  ctx: ContextoDeConhecimentoDoTurno,
-): PlanoDeConhecimentoDoTurno {
-  const mode = modoEfetivoDeConhecimento(ctx);
+export function planTurnKnowledge(
+  ctx: TurnKnowledgeContext,
+): TurnKnowledgePlan {
+  const mode = effectiveKnowledgeMode(ctx);
   const hasBase = ctx.knowledgeSourceIds.length > 0 || ctx.activeKbVersionId != null;
   if (!hasBase) {
     return { modo: mode, injetaIndice: false, montaLeitura: false, montaBusca: false };
@@ -53,12 +53,12 @@ export function planejarConhecimentoDoTurno(
 }
 
 
-export function aplicarGateDasFerramentasDeConhecimento(
+export function applyKnowledgeToolsGate(
   tools: object,
-  ctx: ContextoDeConhecimentoDoTurno,
+  ctx: TurnKnowledgeContext,
 ): void {
   const target = tools as Record<string, unknown>;
-  const plan = planejarConhecimentoDoTurno(ctx);
+  const plan = planTurnKnowledge(ctx);
   if (!plan.montaBusca) delete target.search_knowledge;
   if (!plan.montaLeitura) delete target.ler_documento;
 }

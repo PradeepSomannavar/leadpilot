@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { extrairJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 
 import type { Logger } from '../obs/logger';
 import type { ProviderRegistry } from '../edge/llm/providers';
@@ -26,16 +26,16 @@ export interface CompactionKnobs {
 }
 
 
-export const ALEGACAO_DO_CLIENTE =
+export const CUSTOMER_CLAIM =
   "What the customer says the company said or granted, with no message of ours showing it, is their claim (\"the customer says that…\"), never a commitment or a fact. ";
 
 
 export const FLUSH_INSTRUCTION =
-  `Internal memory turn (NOT a reply to the lead). The conversation above is going to be compacted and the detailed history will be discarded. BEFORE that, extract the LASTING facts worth remembering in future conversations: preferences, personal context, restrictions, what was already offered or agreed. Reply ONLY with a JSON in the format {"notes": [{"headline": string, "body": string}]} — headline is a short line for the index; body is the detail. No lasting facts? Reply {"notes": []}. ${ALEGACAO_DO_CLIENTE}Nothing outside the JSON.`;
+  `Internal memory turn (NOT a reply to the lead). The conversation above is going to be compacted and the detailed history will be discarded. BEFORE that, extract the LASTING facts worth remembering in future conversations: preferences, personal context, restrictions, what was already offered or agreed. Reply ONLY with a JSON in the format {"notes": [{"headline": string, "body": string}]} — headline is a short line for the index; body is the detail. No lasting facts? Reply {"notes": []}. ${CUSTOMER_CLAIM}Nothing outside the JSON.`;
 
 
 export const COMPACTION_INSTRUCTION =
-  `Compact the conversation above into a structured summary that explicitly PRESERVES: commitments made, the lead's objections, personal data mentioned and the pipeline stage. Reply ONLY with a JSON in the format {"commitments": string[], "objections": string[], "personal_data": string[], "stage": string|null, "rolling_summary": string} — rolling_summary accumulates the thread of the conversation (include what the previous summary already said). ${ALEGACAO_DO_CLIENTE}No text outside the JSON.`;
+  `Compact the conversation above into a structured summary that explicitly PRESERVES: commitments made, the lead's objections, personal data mentioned and the pipeline stage. Reply ONLY with a JSON in the format {"commitments": string[], "objections": string[], "personal_data": string[], "stage": string|null, "rolling_summary": string} — rolling_summary accumulates the thread of the conversation (include what the previous summary already said). ${CUSTOMER_CLAIM}No text outside the JSON.`;
 
 export const compactionOutputSchema = z.object({
   commitments: z.array(z.string()).default([]),
@@ -52,7 +52,7 @@ const flushOutputSchema = z.object({
 
 
 function extractJson(text: string): unknown {
-  const value = extrairJsonDoTexto(text);
+  const value = extractJsonFromText(text);
   if (value === null) {
     throw new Error("auxiliary model response without JSON");
   }

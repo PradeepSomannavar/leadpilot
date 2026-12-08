@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
-import { nomeDaTabela } from "@/lib/modulos/dados/nome";
+import { tableName } from "@/lib/modulos/dados/nome";
 
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
 const pool = new Pool({
@@ -300,7 +300,7 @@ describe("data module: TypeScript and SQL calculate the SAME table name", () => 
       name: string;
       data: { objetos: { slug: string }[] };
     };
-    const expected = m.data.objetos.map((o) => nomeDaTabela(m.publisher, m.name, o.slug));
+    const expected = m.data.objetos.map((o) => tableName(m.publisher, m.name, o.slug));
 
     expect(created).toEqual(expected);
 

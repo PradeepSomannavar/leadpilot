@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export interface FalhaDeAtividade {
+export interface ActivityFailure {
   organizationId: string;
   leadId: string;
 
@@ -13,9 +13,9 @@ export interface FalhaDeAtividade {
 }
 
 
-export async function registraFalhaDeAtividade(
+export async function recordActivityFailure(
   supabase: SupabaseClient,
-  f: FalhaDeAtividade,
+  f: ActivityFailure,
 ): Promise<void> {
   const { error } = await supabase.rpc("emit_event", {
     p_event_type: "crm.activity_write_failed",

@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true, vapidPublica: () => "pub", vapidSubject: async () => "mailto:x@y" }));
+vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true, publicVapidKey: () => "pub", vapidSubject: async () => "mailto:x@y" }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushDaOrg: vi.fn().mockResolvedValue({ sent: 1, gone: 0 }),
-  enviarPushAoUsuario: vi.fn().mockResolvedValue({ sent: 1, gone: 0 }),
-  enviarPushDaEtapaAQuemVeONegocio: vi.fn().mockResolvedValue({ sent: 1, gone: 0 }),
+  sendOrgPush: vi.fn().mockResolvedValue({ sent: 1, gone: 0 }),
+  sendPushToUser: vi.fn().mockResolvedValue({ sent: 1, gone: 0 }),
+  sendStagePushToDealViewers: vi.fn().mockResolvedValue({ sent: 1, gone: 0 }),
 }));
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enviarPushDaEtapaAQuemVeONegocio, enviarPushDaOrg } from "@/lib/notifications/web_push";
+import { sendStagePushToDealViewers, sendOrgPush } from "@/lib/notifications/web_push";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { dispatchEvent, registerHandler, type EventRow } from "@/lib/event-log/dispatcher";
-import { corpoDoAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
-import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
+import { stageNoticeBody, stageNoticeTitle } from "@/lib/leads/aviso-de-etapa";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -48,8 +48,8 @@ const event = (event_type: string, payload: Record<string, unknown>): EventRow =
 });
 
 beforeEach(() => {
-  vi.mocked(enviarPushDaOrg).mockClear();
-  vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mockClear();
+  vi.mocked(sendOrgPush).mockClear();
+  vi.mocked(sendStagePushToDealViewers).mockClear();
   filters.length = 0;
 });
 
@@ -65,7 +65,7 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "es" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i2" }));
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
+    expect(vi.mocked(sendOrgPush).mock.calls[0]![1]).toEqual({
       title: "La IA pasó una conversación al equipo",
       body: "Abre la conversación para responder al cliente.",
 
@@ -82,7 +82,7 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "pt-BR" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i3" }));
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toMatchObject({
+    expect(vi.mocked(sendOrgPush).mock.calls[0]![1]).toMatchObject({
       title: "The AI handed a conversation to the team",
       href: "/app/contacts/k1",
     });
@@ -97,7 +97,7 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "es" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i4" }));
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
+    expect(vi.mocked(sendOrgPush).mock.calls[0]![1]).toEqual({
       title: "La IA se quedó sin saldo en el proveedor",
       body: "Recarga el saldo en la cuenta del proveedor: las respuestas salen solas cuando vuelva.",
 
@@ -120,7 +120,7 @@ describe("Central notice → cell phone", () => {
     expect(r.status).toBe("ok");
 
 
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
+    expect(vi.mocked(sendOrgPush).mock.calls[0]![1]).toEqual({
 
 
       title: "Proposal «Site» for Maria Souza is ready for review",
@@ -142,7 +142,7 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "es" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i8" }));
-    const payload = vi.mocked(enviarPushDaOrg).mock.calls[0]![1];
+    const payload = vi.mocked(sendOrgPush).mock.calls[0]![1];
     expect(payload.body).toBe("The AI prepared a proposal. Check it before sending.");
 
     expect(JSON.stringify(payload)).not.toMatch(/conversación|equipo|responder al cliente/i);
@@ -155,7 +155,7 @@ describe("Central notice → cell phone", () => {
     }) as never);
     const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i5" }));
     expect(r.status).toBe("skipped");
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("the declined step mirror (also `other` + business) does NOT become a step push", async () => {
@@ -168,7 +168,7 @@ describe("Central notice → cell phone", () => {
     }) as never);
     const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i6" }));
     expect(r.status).toBe("skipped");
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("the push follows the role of the recipient: the company's notice goes to those who see the Center", async () => {
@@ -177,13 +177,13 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "pt-BR" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i9" }));
-    expect(PAPEL_MINIMO_DA_CENTRAL).toBe("agent");
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL });
+    expect(INBOX_MINIMUM_ROLE).toBe("agent");
+    expect(vi.mocked(sendOrgPush).mock.calls[0]![2]).toEqual({ papelMinimo: INBOX_MINIMUM_ROLE });
   });
 
   describe("ticket with responsible goes only to him", () => {
     const NOTICE = { id: "i20", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff", body: null, para_user_id: null };
-    const DO_TIME = { papelMinimo: PAPEL_MINIMO_DA_CENTRAL };
+    const DO_TIME = { papelMinimo: INBOX_MINIMUM_ROLE };
     const conversation = (fields: Record<string, unknown>) => ({ assigned_to_user_id: null, contact_id: "k1", is_group: false, ...fields });
     const deliver = (conv: Record<string, unknown> | null, deals: Array<Record<string, unknown>> = []) => {
       vi.mocked(createAdminClient).mockReturnValue(database(
@@ -193,17 +193,17 @@ describe("Central notice → cell phone", () => {
       ) as never);
       return webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i20" }));
     };
-    const destinations = () => vi.mocked(enviarPushDaOrg).mock.calls.map((c) => c[2]);
+    const destinations = () => vi.mocked(sendOrgPush).mock.calls.map((c) => c[2]);
 
     it("assigned conversation: only the attendant, and the business owner does not enter", async () => {
       await deliver(conversation({ assigned_to_user_id: "u-atende" }), [{ owner_user_id: "u-dono" }]);
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-atende"] }]);
       expect(filters).toContainEqual(["conversations", "organization_id", ORG]);
     });
 
     it("conversation in line with an open owner's business: only the owner", async () => {
       await deliver(conversation({}), [{ owner_user_id: "u-dono" }, { owner_user_id: null }]);
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-dono"] }]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-dono"] }]);
       expect(filters).toEqual(expect.arrayContaining([
         ["crm_leads", "organization_id", ORG],
         ["crm_leads", "contact_id", "k1"],
@@ -213,7 +213,7 @@ describe("Central notice → cell phone", () => {
 
     it("two businesses opened with different owners: both, without repeating", async () => {
       await deliver(conversation({}), [{ owner_user_id: "u-a" }, { owner_user_id: "u-b" }, { owner_user_id: "u-a" }]);
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-a", "u-b"] }]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-a", "u-b"] }]);
     });
 
     it("without a person responsible, the warning continues to go to the team", async () => {
@@ -227,9 +227,9 @@ describe("Central notice → cell phone", () => {
     });
 
     it("responsible person without registered cell phone: the notice returns to the team, once", async () => {
-      vi.mocked(enviarPushDaOrg).mockResolvedValueOnce({ sent: 0, gone: 0 });
+      vi.mocked(sendOrgPush).mockResolvedValueOnce({ sent: 0, gone: 0 });
       const r = await deliver(conversation({ assigned_to_user_id: "u-atende" }));
-      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }, DO_TIME]);
+      expect(destinations()).toEqual([{ papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: ["u-atende"] }, DO_TIME]);
       expect(r.detail).toBe("sent:1");
     });
 
@@ -265,8 +265,8 @@ describe("Central notice → cell phone", () => {
       organizations: { locale: "pt-BR" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i10" }));
-    expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({
-      papelMinimo: PAPEL_MINIMO_DA_CENTRAL,
+    expect(vi.mocked(sendOrgPush).mock.calls[0]![2]).toEqual({
+      papelMinimo: INBOX_MINIMUM_ROLE,
       soUsuario: "u-dono",
     });
   });
@@ -275,16 +275,16 @@ describe("Central notice → cell phone", () => {
     vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i11", kind: "other", ref_kind: "lead", ref_id: "l1",
-        title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"), para_user_id: "u-dono",
+        title: stageNoticeTitle("Pago", "en"), body: stageNoticeBody("en"), para_user_id: "u-dono",
       },
       organizations: { locale: "pt-BR" },
       crm_leads: { pipeline_id: "p1", value_cents: 125000, currency: "BRL" },
     }) as never);
     await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i11" }));
-    expect(enviarPushDaEtapaAQuemVeONegocio).not.toHaveBeenCalled();
-    const [, payload, to] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
-    expect(to).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
-    expect(payload.title).toBe(tituloDoAvisoDeEtapa("Pago", "en"));
+    expect(sendStagePushToDealViewers).not.toHaveBeenCalled();
+    const [, payload, to] = vi.mocked(sendOrgPush).mock.calls[0]!;
+    expect(to).toEqual({ papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: "u-dono" });
+    expect(payload.title).toBe(stageNoticeTitle("Pago", "en"));
     expect(JSON.stringify(payload)).not.toContain("R$");
   });
 
@@ -292,7 +292,7 @@ describe("Central notice → cell phone", () => {
     vi.mocked(createAdminClient).mockReturnValue(database({ agent_inbox_items: null }) as never);
     const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "ausente" }));
     expect(r.status).toBe("skipped");
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -311,7 +311,7 @@ describe("Central notice → cell phone", () => {
       consumer_key: webPushInboundHandler.key, status: "error",
       detail: expect.stringContaining(error.message),
     }]);
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
     expect(filters).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
     expect(filters).toContainEqual(["agent_inbox_items", "id", "i1"]);
   });
@@ -322,7 +322,7 @@ describe("Central notice → cell phone", () => {
     }) as never);
     const row = event("central.aviso_criado", { item_id: "i1" });
     await expect(webPushInboundHandler.handle(row)).rejects.toThrow("statement timeout");
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
 
     vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
@@ -334,9 +334,9 @@ describe("Central notice → cell phone", () => {
     await expect(webPushInboundHandler.handle({ ...row, attempts: 1 })).resolves.toMatchObject({
       status: "ok", detail: "sent:1",
     });
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
-    expect(enviarPushDaOrg).toHaveBeenCalledWith(ORG, expect.objectContaining({
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
+    expect(sendOrgPush).toHaveBeenCalledWith(ORG, expect.objectContaining({
       tag: "aviso:i1", href: "/app/inbox/c1",
-    }), { papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
+    }), { papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: "u-dono" });
   });
 });

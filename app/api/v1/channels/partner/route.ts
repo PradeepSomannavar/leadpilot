@@ -10,21 +10,21 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { umCliqueDisponivel } from "@/lib/channels/conexao-um-clique";
+import { oneClickAvailable } from "@/lib/channels/conexao-um-clique";
 import {
   PARTNER_CHANNEL_LABEL,
   findPartnerSession,
   partnerEndpoint,
-  registrarWebhookDoNumero,
+  registerNumberWebhook,
   savePartnerSession,
-  segredoAtualDoWebhook,
+  currentWebhookSecret,
   validatePartnerCredentials,
 } from "@/lib/channels/connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { installationPublicBase } from "@/lib/webhooks/url-publica";
+import { translate } from "@/lib/i18n/dicionario";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ const connectSchema = z.object({
 
 /** Public address of this installation — what the operator pastes into the provider. */
 function urlDoWebhook(req: NextRequest, token: string): string {
-  return `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${token}`;
+  return `${installationPublicBase(req)}/api/v1/webhooks/channel/${token}`;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   const session = await findPartnerSession(createAdminClient(), orgId);
   const connected = !!session && !session.archivedAt;
-  const oneClick = await umCliqueDisponivel();
+  const oneClick = await oneClickAvailable();
 
   return ok(
     {
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // decision, not the attendant's.
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = connectSchema.safeParse(await req.json().catch(() => null));
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const sameNumber =
     !!existing && !existing.archivedAt && existing.accountId === parsed.data.account_id.trim();
   const currentSecret =
-    sameNumber && existing ? await segredoAtualDoWebhook(admin, orgId, existing.id) : null;
+    sameNumber && existing ? await currentWebhookSecret(admin, orgId, existing.id) : null;
   const webhookSecret = currentSecret ?? randomBytes(32).toString("hex");
   const encryptedSecret = await encryptWebhookSecret(admin, webhookSecret);
 
@@ -154,13 +154,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
   if (error) {
     // `savePartnerSession` returns only the message: that's what carries the plan limit.
-    const planLimit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    const planLimit = translatePlanLimit(error, authz.user.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     return fail("internal_error", error, 500, { requestId });
   }
 
   const webhookId = id
-    ? await registrarWebhookDoNumero(admin, {
+    ? await registerNumberWebhook(admin, {
         organizationId: orgId,
         sessionId: id,
         apiKey: parsed.data.api_key,

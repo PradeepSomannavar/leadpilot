@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 
 const { consulta: query, salvar: save, grupos: groups } = vi.hoisted(() => ({
   consulta: vi.fn(),
@@ -12,20 +12,20 @@ const { consulta: query, salvar: save, grupos: groups } = vi.hoisted(() => ({
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/hooks/agenda/useAvisoDeAgendamento", () => ({
-  CHAVE_DO_AVISO_DE_AGENDAMENTO: ["agenda-aviso-de-agendamento"],
-  useAvisoDeAgendamento: () => query(),
-  useGruposDaConexao: (id: string | null) => groups(id),
-  useSalvarAvisoDeAgendamento: () => ({ mutateAsync: save, isPending: false }),
-  useTestarAvisoDeAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false, data: undefined }),
+  APPOINTMENT_NOTICE_KEY: ["agenda-aviso-de-agendamento"],
+  useAppointmentNotice: () => query(),
+  useConnectionGroups: (id: string | null) => groups(id),
+  useSaveAppointmentNotice: () => ({ mutateAsync: save, isPending: false }),
+  useTestAppointmentNotice: () => ({ mutateAsync: vi.fn(), isPending: false, data: undefined }),
 }));
 
-import { AvisoDeAgendamento } from "@/app/app/agenda/avisos/_components/AvisoDeAgendamento";
+import { AppointmentNotice } from "@/app/app/agenda/avisos/_components/AvisoDeAgendamento";
 
 const CONNECTION_OWN = "11111111-1111-4111-8111-111111111111";
 const CONNECTION_OF_CASE = "22222222-2222-4222-8222-222222222222";
 const GROUP_OF_OWN = "120363000000000001@g.us";
 
-function state(): EstadoDaTelaDoAvisoDeAgendamento {
+function state(): AppointmentNoticeScreenState {
   return {
     config: {
       usa_numero_do_aviso_de_caso: false,
@@ -42,14 +42,14 @@ function state(): EstadoDaTelaDoAvisoDeAgendamento {
     ],
     entregas: [],
     fuso: "America/Sao_Paulo",
-  } as EstadoDaTelaDoAvisoDeAgendamento;
+  } as AppointmentNoticeScreenState;
 }
 
 function build() {
   query.mockReturnValue({ data: state(), isLoading: false, error: null });
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AvisoDeAgendamento />
+      <AppointmentNotice />
     </QueryClientProvider>,
   );
 }

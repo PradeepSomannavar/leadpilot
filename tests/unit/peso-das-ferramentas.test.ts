@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   AGENT_TOOL_DEFS,
-  SCHEDULE_FOLLOWUP_COM_NEGOCIO,
+  SCHEDULE_FOLLOWUP_WITH_DEAL,
 } from "@/lib/agent-engine/agent/inbound-turn";
 import {
-  ESQUEMA_SEM_PADRAO_PADRAO,
-  esquemaParaOProvedor,
+  DEFAULT_SCHEMA_WITHOUT_DEFAULTS,
+  schemaForProvider,
 } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
@@ -144,15 +144,15 @@ const TOOLS: ReadonlyArray<{
   {
     chave: VARIANTE,
     nome: "schedule_followup",
-    description: SCHEDULE_FOLLOWUP_COM_NEGOCIO.description,
-    schema: SCHEDULE_FOLLOWUP_COM_NEGOCIO.inputSchema,
+    description: SCHEDULE_FOLLOWUP_WITH_DEAL.description,
+    schema: SCHEDULE_FOLLOWUP_WITH_DEAL.inputSchema,
   },
 ];
 
 async function measure(): Promise<Map<string, number>> {
   const measurements = new Map<string, number>();
   for (const f of TOOLS) {
-    const parameters = await esquemaParaOProvedor(f.schema, { semPadrao: ESQUEMA_SEM_PADRAO_PADRAO });
+    const parameters = await schemaForProvider(f.schema, { semPadrao: DEFAULT_SCHEMA_WITHOUT_DEFAULTS });
     measurements.set(f.chave, countTokens(JSON.stringify({ name: f.nome, description: f.description, parameters })));
   }
   return measurements;

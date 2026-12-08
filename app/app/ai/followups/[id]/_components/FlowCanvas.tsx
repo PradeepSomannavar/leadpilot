@@ -19,7 +19,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { estimateNodeSize, layoutFlowGraph, LAYOUT_NODE_WIDTH } from "@/lib/followup/auto-layout";
-import { semAresta, semArestasDoNo, semNo } from "@/lib/followup/excluir-do-grafo";
+import { withoutEdge, withoutNodeEdges, withoutNode } from "@/lib/followup/excluir-do-grafo";
 import {
   toReactFlow,
   fromReactFlow,
@@ -39,7 +39,7 @@ import {
   type FlowGraph,
   type NodeType,
 } from "@/lib/followup/graph-schema";
-import { rotuloDoRamo } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
 import { useFollowupFlow, type FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
@@ -47,10 +47,10 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Plus, X } from "@/lib/ui/icons";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { EdgeConfigPanel } from "./EdgeConfigPanel";
-import { EtapasDoFluxoProvider, useEtapasDoFluxo } from "./EtapasDoFluxo";
+import { FlowStagesProvider, useFlowStages } from "./EtapasDoFluxo";
 import { NodePalette } from "./NodePalette";
 import { PublishBar } from "./PublishBar";
-import { NODE_VISUALS, configPadraoDaAcao } from "./nodes/nodeVisuals";
+import { NODE_VISUALS, defaultActionConfig } from "./nodes/nodeVisuals";
 import { TriggerNode } from "./nodes/TriggerNode";
 import { WaitNode } from "./nodes/WaitNode";
 import { ConditionNode } from "./nodes/ConditionNode";
@@ -97,7 +97,7 @@ interface Props {
 
 function FlowCanvasInner({ flowId, initialData }: Props) {
   const t = useT();
-  const { nomes: names } = useEtapasDoFluxo();
+  const { nomes: names } = useFlowStages();
   const { data: flow } = useFollowupFlow(flowId, { initialData });
   // `initial` seeds React Flow state ONCE on mount — it must NOT react to
   // `flow` changing on every refetch (that would clobber in-progress edits).
@@ -187,7 +187,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         return {
           ...e,
           type: "smoothstep" as const,
-          label: branch ? t(rotuloDoRamo(branch, names)) : t(conditionLabel(condition)),
+          label: branch ? t(branchLabel(branch, names)) : t(conditionLabel(condition)),
           selected: e.id === selectedEdgeId,
         };
       }),
@@ -236,7 +236,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
     (type: NodeType, position: { x: number; y: number }) => {
       const visual = NODE_VISUALS[type];
       const id = `${type}-${nextId.current++}`;
-      const config = type === "action" ? configPadraoDaAcao(triggerKind) : visual.defaultConfig();
+      const config = type === "action" ? defaultActionConfig(triggerKind) : visual.defaultConfig();
       const newNode: RFNode = {
         id,
         type,
@@ -258,8 +258,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const deleteNode = useCallback(
     (id: string) => {
-      setNodes((nds) => semNo(nds, id));
-      setEdges((eds) => semArestasDoNo(eds, id));
+      setNodes((nds) => withoutNode(nds, id));
+      setEdges((eds) => withoutNodeEdges(eds, id));
       setSelectedNodeId((cur) => (cur === id ? null : cur));
     },
     [setNodes, setEdges],
@@ -267,7 +267,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const deleteEdge = useCallback(
     (id: string) => {
-      setEdges((eds) => semAresta(eds, id));
+      setEdges((eds) => withoutEdge(eds, id));
       setSelectedEdgeId((cur) => (cur === id ? null : cur));
     },
     [setEdges],
@@ -462,9 +462,9 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 export function FlowCanvas(props: Props) {
   return (
     <ReactFlowProvider>
-      <EtapasDoFluxoProvider>
+      <FlowStagesProvider>
         <FlowCanvasInner {...props} />
-      </EtapasDoFluxoProvider>
+      </FlowStagesProvider>
     </ReactFlowProvider>
   );
 }

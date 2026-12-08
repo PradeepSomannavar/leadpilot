@@ -10,24 +10,24 @@ import {
   type AriEvent,
 } from "@/lib/voip/ariClient";
 import { AudioSocketCallBridge } from "./audioSocketBridge";
-import { montarAgendaDaVoz } from "./agenda-da-voz";
-import { idsDaLinhaDoCanal, uuidDoAudioSocketDeEntrada } from "./canal-de-entrada";
+import { buildVoiceCalendar } from "./agenda-da-voz";
+import { channelRowIds, inboundAudioSocketUuid } from "./canal-de-entrada";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveVoiceAgent } from "@/lib/ai/agents";
-import { resolveOrCreateCallerContact, type ContatoDaChamada } from "@/lib/voip/resolve-caller";
+import { resolveOrCreateCallerContact, type CallContact } from "@/lib/voip/resolve-caller";
 import {
-  deveRecusarChamada,
-  deveRecusarChamadaPessoal,
+  shouldRejectCall,
+  shouldRejectPersonalCall,
   END_REASON_CONTACT_BLOCKED,
   END_REASON_CONTACT_PERSONAL,
 } from "./recusa-bloqueado";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
-import { buscarConhecimento, resolverAcervoDoAgente } from "@/lib/ai/knowledge/busca";
-import { ehOperante } from "@/lib/organizacao/operante";
-import { registrarChamadaDeIa } from "@/lib/ai/usage/registrar-chamada";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { searchKnowledge, resolveAgentKnowledgeCollection } from "@/lib/ai/knowledge/busca";
+import { isOperating } from "@/lib/organizacao/operante";
+import { recordAiCall } from "@/lib/ai/usage/registrar-chamada";
 import { logger } from "@/lib/logger";
-import { publicarLigacaoPerdida } from "@/lib/voip/evento-de-ligacao-perdida";
-import { linhaDaLigacao } from "./uso-da-sessao";
+import { publishMissedCall } from "@/lib/voip/evento-de-ligacao-perdida";
+import { callRow } from "./uso-da-sessao";
 
 const supabaseAdmin = createAdminClient();
 
@@ -56,7 +56,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  let contatoDeQuemLiga: ContatoDaChamada | null = null;
+  let contatoDeQuemLiga: CallContact | null = null;
   try {
     contatoDeQuemLiga = await resolveOrCreateCallerContact(
       supabaseAdmin,
@@ -70,7 +70,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  if (deveRecusarChamada(contatoDeQuemLiga?.is_blocked)) {
+  if (shouldRejectCall(contatoDeQuemLiga?.is_blocked)) {
     const now = new Date().toISOString();
     const { error: refuseError } = await supabaseAdmin.from("voice_calls").insert({
       organization_id: routing.organization_id,
@@ -96,7 +96,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  if (deveRecusarChamadaPessoal(contatoDeQuemLiga?.is_personal)) {
+  if (shouldRejectPersonalCall(contatoDeQuemLiga?.is_personal)) {
     const now = new Date().toISOString();
     const { error: refuseError } = await supabaseAdmin.from("voice_calls").insert({
       organization_id: routing.organization_id,
@@ -122,7 +122,7 @@ export async function handleStasisStart(event: AriEvent) {
 
 
 
-  const audioSocketUuid = uuidDoAudioSocketDeEntrada(channel.id);
+  const audioSocketUuid = inboundAudioSocketUuid(channel.id);
 
   const { data: callRow, error } = await supabaseAdmin
     .from("voice_calls")
@@ -148,7 +148,7 @@ export async function handleStasisStart(event: AriEvent) {
 
   if (callerContactId) {
     try {
-      const leadBirth = await garantirLeadDaConversa(supabaseAdmin, {
+      const leadBirth = await ensureConversationLead(supabaseAdmin, {
         organizationId: routing.organization_id,
         contactId: callerContactId,
         conversationId: callRow.id,
@@ -249,9 +249,9 @@ async function finalizeAudioSocketCall(uuid: string) {
 
 
   const session = call.bridge.usoDaSessao();
-  await registrarChamadaDeIa(
+  await recordAiCall(
     supabaseAdmin,
-    linhaDaLigacao({
+    callRow({
       organizationId: call.organizationId,
       agentId: call.agentId,
       contactId: call.contactId,
@@ -303,7 +303,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
     .select("status")
     .eq("id", callRow.organization_id)
     .maybeSingle();
-  if (orgErr || !ehOperante(org?.status)) {
+  if (orgErr || !isOperating(org?.status)) {
     console.warn(`[audiosocket] voz_org_suspensa org ${callRow.organization_id} — encerrando`);
     socket.end();
     return;
@@ -318,7 +318,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
 
 
 
-  const knowledgeSourceIdsPromise = resolverAcervoDoAgente(
+  const knowledgeSourceIdsPromise = resolveAgentKnowledgeCollection(
     supabaseAdmin,
     callRow.organization_id,
     agent.id,
@@ -363,7 +363,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
     searchKnowledge: async (question: string) => {
       const knowledgeSourceIds = await knowledgeSourceIdsPromise;
       if (knowledgeSourceIds.length === 0) return { trechos: [] };
-      const result = await buscarConhecimento(supabaseAdmin, {
+      const result = await searchKnowledge(supabaseAdmin, {
         organizationId: callRow.organization_id,
         knowledgeSourceIds,
         pergunta: question,
@@ -376,7 +376,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
 
     ...(agent.agendaNaLigacao && contactIdOfCall
       ? {
-          agenda: montarAgendaDaVoz({
+          agenda: buildVoiceCalendar({
             supabase: supabaseAdmin,
             organizationId: callRow.organization_id,
             callId: callRow.id,
@@ -459,7 +459,7 @@ export async function handleChannelDestroyed(event: AriEvent) {
   const { data, error } = await supabaseAdmin
     .from("voice_calls")
     .update({ status: "ended", end_reason: "timeout", ended_at: new Date().toISOString() })
-    .in("asterisk_channel_id", idsDaLinhaDoCanal(channelId))
+    .in("asterisk_channel_id", channelRowIds(channelId))
     .eq("status", "ringing")
     .select("id, organization_id, direction, contact_id, peer_phone")
     .maybeSingle();
@@ -477,7 +477,7 @@ export async function handleChannelDestroyed(event: AriEvent) {
 
 
   if (data.direction !== "inbound") return;
-  await publicarLigacaoPerdida(supabaseAdmin, {
+  await publishMissedCall(supabaseAdmin, {
     organizationId: data.organization_id as string,
     callId: data.id as string,
     contactId: (data.contact_id as string | null) ?? null,

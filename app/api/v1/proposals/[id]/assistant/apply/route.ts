@@ -6,17 +6,17 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { aplicarMudancas, mudancaSchema, type EstadoDaProposta } from "@/lib/propostas/assistente";
-import { resolverItensDaProposta } from "@/lib/propostas/itens";
+import { applyChanges, changeSchema, type ProposalState } from "@/lib/propostas/assistente";
+import { resolveProposalItems } from "@/lib/propostas/itens";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({
   revision: z.number().int().positive(),
-  mudancas: z.array(mudancaSchema),
+  mudancas: z.array(changeSchema),
 });
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -64,18 +64,18 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       ? (proposal.briefing_json as Record<string, unknown>)
       : {};
 
-  const previousState: EstadoDaProposta = {
+  const previousState: ProposalState = {
     titulo: proposal.titulo,
     condicoes: proposal.condicoes,
     valid_until: proposal.valid_until,
     briefing,
     itens: items ?? [],
   };
-  const nextState = aplicarMudancas(previousState, parsed.data.mudancas);
+  const nextState = applyChanges(previousState, parsed.data.mudancas);
 
   // C3 (review) — the assistant is another path that writes proposal items,
   // and a catalog item's price must never come from outside the catalog.
-  const resolvido = await resolverItensDaProposta(
+  const resolvido = await resolveProposalItems(
     supabase,
     authz.org.orgId,
     nextState.itens,

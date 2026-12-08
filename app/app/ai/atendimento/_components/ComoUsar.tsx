@@ -6,7 +6,7 @@ type Translate = (text: string) => string;
  * Quick guide for people who do NOT code. It lives on the scripts page itself:
  * this feature is new, and the explanation belongs where it is used.
  */
-export function ComoUsar({ t }: { t: Translate }) {
+export function HowToUse({ t }: { t: Translate }) {
   return (
     <details className="group rounded-md border border-border bg-surface p-4" data-testid="como-usar">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">

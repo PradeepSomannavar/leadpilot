@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  encontrarContatosDuplicados,
-  encontrarParecidosPorNome,
-  nomeDoContatoParaComparar,
-  palavrasDoNome,
-  parDeContatos,
-  type ContatoParaDeduplicar,
+  findDuplicateContacts,
+  findSimilarByName,
+  comparableContactName,
+  nameWords,
+  contactPair,
+  type ContactForDeduplication,
 } from "@/lib/contacts/duplicados";
-import { fichaVivaDe } from "@/lib/contacts/dispensar-par";
+import { liveRecordFor } from "@/lib/contacts/dispensar-par";
 
-function contact(id: string, fields: Partial<ContatoParaDeduplicar> = {}): ContatoParaDeduplicar {
+function contact(id: string, fields: Partial<ContactForDeduplication> = {}): ContactForDeduplication {
   return {
     id,
     name: null,
@@ -33,7 +33,7 @@ function contact(id: string, fields: Partial<ContatoParaDeduplicar> = {}): Conta
 describe("similar name: rare words", () => {
   it("1. two names that share 2 rare words form 1 pair", () => {
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Clínica Santos Odontologia" }),
       contact("b", { name: "Santos Odontologia Clínica Avançada" }),
     ]);
@@ -45,7 +45,7 @@ describe("similar name: rare words", () => {
   it("2. the niche word, present in 5 cards, does not form a pair", () => {
 
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Alfa Odontologia" }),
       contact("b", { name: "Beta Odontologia" }),
       contact("c", { name: "Gama Odontologia" }),
@@ -60,7 +60,7 @@ describe("similar name: full name contained", () => {
   it("3. 'Guarnieri Materials' within 'Commercial - Guarnieri Materials' forms 1 pair", () => {
 
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Guarnieri Materiais" }),
       contact("b", { name: "Comercial - Guarnieri Materiais" }),
     ]);
@@ -69,7 +69,7 @@ describe("similar name: full name contained", () => {
 
   it("4. short contained name ('Ana' in 'Ana Paula Doces') does not form a pair", () => {
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Ana" }),
       contact("b", { name: "Ana Paula Doces" }),
     ]);
@@ -78,7 +78,7 @@ describe("similar name: full name contained", () => {
 
   it("8. box and accent do not impede the pair: 'JOSÉ CONFEITARIA DOCE' and 'jose confeitaria doce lar'", () => {
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "JOSÉ CONFEITARIA DOCE" }),
       contact("b", { name: "jose confeitaria doce lar" }),
     ]);
@@ -89,7 +89,7 @@ describe("similar name: full name contained", () => {
 describe("similar name: the name that the scan reads", () => {
   it("5. token with null name and the name only in display_name enters the pair", () => {
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: null, display_name: "Confeitaria Doce Lar" }),
       contact("b", { name: "Confeitaria Doce Lar Centro" }),
     ]);
@@ -98,12 +98,12 @@ describe("similar name: the name that the scan reads", () => {
 
   it("5b. record with just the name of the cell phone book (address_book_name) is also included", () => {
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: null, display_name: null, address_book_name: "Mercado Central Norte" }),
       contact("b", { name: "Mercado Central Norte Filial" }),
     ]);
     expect(pairs).toHaveLength(1);
-    expect(nomeDoContatoParaComparar({ name: "  ", display_name: null, address_book_name: "Calendar" })).toBe("Calendar");
+    expect(comparableContactName({ name: "  ", display_name: null, address_book_name: "Calendar" })).toBe("Calendar");
   });
 });
 
@@ -113,8 +113,8 @@ describe("similar name: does not mix with the strong group", () => {
     const a = contact("a", { name: "Clínica Santos Odontologia", phone_number: "+553198966398" });
     const b = contact("b", { name: "Santos Odontologia Clínica", phone_number: "+5531998966398" });
 
-    expect(encontrarParecidosPorNome([a, b])).toEqual([]);
-    const strong = encontrarContatosDuplicados([a, b]);
+    expect(findSimilarByName([a, b])).toEqual([]);
+    const strong = findDuplicateContacts([a, b]);
     expect(strong).toHaveLength(1);
     expect(strong[0]!.motivos).toEqual(["telefone"]);
   });
@@ -126,18 +126,18 @@ describe("similar name: dispensation", () => {
 
     const a = contact("aaa", { name: "Clínica Santos Odontologia" });
     const b = contact("bbb", { name: "Santos Odontologia Clínica" });
-    expect(parDeContatos("bbb", "aaa")).toBe(parDeContatos("aaa", "bbb"));
+    expect(contactPair("bbb", "aaa")).toBe(contactPair("aaa", "bbb"));
 
-    const dispensados = new Set([parDeContatos("bbb", "aaa")]);
-    expect(encontrarParecidosPorNome([a, b], { dispensados })).toEqual([]);
-    expect(encontrarParecidosPorNome([a, b])).toHaveLength(1);
+    const dispensados = new Set([contactPair("bbb", "aaa")]);
+    expect(findSimilarByName([a, b], { dispensados })).toEqual([]);
+    expect(findSimilarByName([a, b])).toHaveLength(1);
   });
 });
 
 describe("similar name: who is not suggested", () => {
   it("9. anonymized or merged does not enter", () => {
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Clínica Santos Odontologia" }),
       contact("b", { name: "Santos Odontologia Clínica", is_anonymized: true }),
       contact("c", { name: "Santos Odontologia Clínica Avançada", is_merged_into: "a" }),
@@ -148,7 +148,7 @@ describe("similar name: who is not suggested", () => {
 
 describe("palavrasDoNome", () => {
   it("remove accent, punctuation and connecting words, without repeating", () => {
-    expect(palavrasDoNome("Clínica - Santos DA Santos, Dr.")).toEqual(["clinica", "santos"]);
+    expect(nameWords("Clínica - Santos DA Santos, Dr.")).toEqual(["clinica", "santos"]);
   });
 });
 
@@ -160,7 +160,7 @@ describe("chipVivaDe (dismissal follows the merger)", () => {
       ["B", "C"],
       ["C", null],
     ]);
-    expect(fichaVivaDe("A", map)).toBe("C");
+    expect(liveRecordFor("A", map)).toBe("C");
   });
 
   it("10b. cycle does not spin forever: returns a seen id", () => {
@@ -168,25 +168,25 @@ describe("chipVivaDe (dismissal follows the merger)", () => {
       ["X", "Y"],
       ["Y", "X"],
     ]);
-    expect(["X", "Y"]).toContain(fichaVivaDe("X", map));
+    expect(["X", "Y"]).toContain(liveRecordFor("X", map));
   });
 
   it("10c. more than 5 jumps to the 5th tile, no loop", () => {
     const map = new Map<string, string | null>();
     for (let i = 1; i <= 8; i++) map.set(String(i), String(i + 1));
-    expect(fichaVivaDe("1", map)).toBe("6");
+    expect(liveRecordFor("1", map)).toBe("6");
   });
 });
 
 describe("similar name: same name", () => {
   it("11. short equal name ('João' and 'João') does not form a pair; equal with 6 letters or more form", () => {
 
-    const short = encontrarParecidosPorNome([
+    const short = findSimilarByName([
       contact("a", { name: "João" }),
       contact("b", { name: "joao" }),
     ]);
     expect(short).toEqual([]);
-    const long = encontrarParecidosPorNome([
+    const long = findSimilarByName([
       contact("a", { name: "Guarnieri" }),
       contact("b", { name: "GUARNIERI" }),
     ]);
@@ -196,7 +196,7 @@ describe("similar name: same name", () => {
 
 describe("similar name: only the criteria of the name contained", () => {
   it("12. 'Guarnieri' within 'Comercial Guarnieri' forms a pair even with common 'commercial'", () => {
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Guarnieri" }),
       contact("b", { name: "Comercial Guarnieri" }),
       contact("c", { name: "Comercial Alfa" }),

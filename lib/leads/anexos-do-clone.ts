@@ -32,25 +32,25 @@ interface DestinationAttachment {
   created_by: string | null;
 }
 
-export interface ResultadoDaCopiaDeAnexos {
+export interface AttachmentCopyResult {
   copiados: number;
 
   falhas: number;
 }
 
-export interface ArgsDaCopiaDeAnexos {
+export interface AttachmentCopyArgs {
   organizationId: string;
   origemLeadId: string;
   destinoLeadId: string;
 }
 
 
-export type CopiarObjetoDoStorage = (
+export type CopyStorageObject = (
   of: string,
   to: string,
 ) => Promise<{ error: { message: string } | null }>;
 
-function copiarPeloAdmin(): CopiarObjetoDoStorage {
+function copiarPeloAdmin(): CopyStorageObject {
   return (of, to) => createAdminClient().storage.from(BUCKET).copy(of, to);
 }
 
@@ -65,11 +65,11 @@ function extensionOfPath(path: string): string {
 }
 
 
-export async function copiarAnexosDoClone(
+export async function copyCloneAttachments(
   db: SupabaseClient,
-  args: ArgsDaCopiaDeAnexos,
-  copyObject?: CopiarObjetoDoStorage,
-): Promise<ResultadoDaCopiaDeAnexos> {
+  args: AttachmentCopyArgs,
+  copyObject?: CopyStorageObject,
+): Promise<AttachmentCopyResult> {
   const { data, error } = await db
     .from("crm_lead_attachments")
     .select("id, field_key, file_name, file_size, mime_type, storage_path, created_by")

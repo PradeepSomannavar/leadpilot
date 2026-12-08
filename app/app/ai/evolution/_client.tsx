@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import Link from "next/link";
 import {
@@ -64,7 +64,7 @@ const HANDOFF_EXPLANATION =
  * One handoff in 5,000 messages is 0.02 per 100. Rounding to one decimal place
  * shows "0", which reads as "never needed a person".
  */
-export function taxaDeAjuda(rate: number, t: (text: string) => string = (text) => text): string {
+export function helpRate(rate: number, t: (text: string) => string = (text) => text): string {
   if (rate <= 0) return "0";
   const perHundred = rate * 100;
   if (perHundred < 0.1) return t("less than 0.1 per 100");
@@ -82,7 +82,7 @@ const NO_ACTIVITY_OUTCOME_DESCRIPTION =
  * The description is chosen using only `messages_received`, even though this
  * function deliberately takes the entire `outcome`.
  */
-export function descricaoResultado(
+export function resultDescription(
   outcome: EvolutionPayload["outcome"],
   t: (text: string) => string = (text) => text,
 ): string {
@@ -183,7 +183,7 @@ function DailyChart({
   cor: string;
   vazio: React.ReactNode;
 }) {
-  const localeTag = useTagDeIdioma();
+  const localeTag = useLanguageTag();
   const t = useT();
   const hasData = data.some((p) => p.value > 0);
   const total = data.reduce((acc, p) => acc + p.value, 0);
@@ -533,7 +533,7 @@ function Content({ payload }: { payload: NonNullable<ReturnType<typeof useEvolut
       <Section
         testId="bloco-resultado"
         titulo={t("What changed in the outcome")}
-        descricao={descricaoResultado(outcome, t)}
+        descricao={resultDescription(outcome, t)}
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard
@@ -553,7 +553,7 @@ function Content({ payload }: { payload: NonNullable<ReturnType<typeof useEvolut
           />
           <StatCard
             rotulo={t("Cases that needed a person")}
-            valor={taxaDeAjuda(outcome.handoff_rate, t)}
+            valor={helpRate(outcome.handoff_rate, t)}
             significa={t(HANDOFF_EXPLANATION)}
           />
           <StatCard

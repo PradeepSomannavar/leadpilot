@@ -1,9 +1,9 @@
 
 
 
-export const DETALHE_TECNICO = "Technical detail, for whoever provides support:";
+export const TECHNICAL_DETAIL = "Technical detail, for whoever provides support:";
 
-export interface EventoMorto {
+export interface DeadEvent {
   eventType: string;
 
   tentativas: number;
@@ -12,10 +12,10 @@ export interface EventoMorto {
   efeito?: { titulo: string; consequencia: string; rearme: string };
 }
 
-export type EfeitoDoEvento = NonNullable<EventoMorto["efeito"]>;
+export type EventEffect = NonNullable<DeadEvent["efeito"]>;
 
 
-export const IA_QUE_NAO_RESPONDEU = {
+export const AI_DID_NOT_RESPOND = {
   titulo: "The AI stopped replying to a customer message",
   consequencia:
     "A customer wrote and the AI didn't reply; if they don't write again, the conversation goes unanswered. Open the Inbox and reply to the conversations that are waiting.",
@@ -24,7 +24,7 @@ export const IA_QUE_NAO_RESPONDEU = {
 } as const;
 
 
-export const MENSAGEM_QUE_NAO_ENTROU = {
+export const MESSAGE_NOT_RECEIVED = {
   titulo: "A WhatsApp message didn't make it into the CRM",
   consequencia:
     "A customer sent a message, but the database was unavailable and it couldn't be saved, even after several attempts. It doesn't appear in the Inbox and the AI didn't reply to it: check the conversations received at that time on the number's phone and reply there.",
@@ -33,7 +33,7 @@ export const MENSAGEM_QUE_NAO_ENTROU = {
 } as const;
 
 
-export const MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU = {
+export const OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED = {
   titulo: "A message to the official number didn't make it into the CRM",
   consequencia:
     "A customer wrote to the official number, but the message couldn't be saved, even after several attempts. It doesn't appear in the Inbox and the AI didn't reply to it: check the conversations from that time in the number's provider dashboard and reply there.",
@@ -42,7 +42,7 @@ export const MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU = {
 } as const;
 
 
-export const MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO = {
+export const OFFICIAL_NUMBER_MESSAGE_UNHANDLED = {
   titulo: "A message to the official number was left unhandled",
   consequencia:
     "A customer wrote to the official number and the message is in the Inbox, but its processing stopped halfway and the deadline to resume it passed. The AI won't reply to this message and no deal comes from it: check the conversations from that time and reply there.",
@@ -51,14 +51,14 @@ export const MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO = {
 } as const;
 
 
-export function avisoDaMensagemDoNumeroOficial(
+export function officialNumberMessageNotice(
   event: { eventType: string; tentativas: number; motivo: string },
-  effect: EfeitoDoEvento = MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
+  effect: EventEffect = OFFICIAL_NUMBER_MESSAGE_NOT_RECEIVED,
 ): { title: string; body: string } {
-  return avisoDeEventoMorto({ ...event, efeito: effect });
+  return deadEventNotice({ ...event, efeito: effect });
 }
 
-export const TITULO_GENERICO = "An automatic task stopped trying";
+export const GENERIC_TITLE = "An automatic task stopped trying";
 
 const CONSEQUENCE_GENERIC =
   "An automatic system task failed and stopped trying: what it was going to do didn't happen, and won't be tried again.";
@@ -71,13 +71,13 @@ function countOfAttempts(n: number): string {
   return n === 1 ? "1 tentativa" : `${n} tentativas`;
 }
 
-export function avisoDeEventoMorto(eventLocal: EventoMorto): { title: string; body: string } {
+export function deadEventNotice(eventLocal: DeadEvent): { title: string; body: string } {
   return {
-    title: eventLocal.efeito?.titulo ?? TITULO_GENERICO,
+    title: eventLocal.efeito?.titulo ?? GENERIC_TITLE,
     body:
       `${eventLocal.efeito?.consequencia ?? CONSEQUENCE_GENERIC} ` +
       `${eventLocal.efeito?.rearme ?? REARMING_GENERIC} ` +
-      `${DETALHE_TECNICO} evento ${eventLocal.eventType}, ${countOfAttempts(eventLocal.tentativas)}; ` +
+      `${TECHNICAL_DETAIL} evento ${eventLocal.eventType}, ${countOfAttempts(eventLocal.tentativas)}; ` +
       `motivo: ${eventLocal.motivo.slice(0, 400)}`,
   };
 }

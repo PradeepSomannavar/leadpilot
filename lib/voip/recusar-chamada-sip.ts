@@ -2,20 +2,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RINGING = ["starting", "ringing"] as const;
 
-export const END_REASON_RECUSADA = "declined";
+export const END_REASON_DECLINED = "declined";
 
-export type ResultadoDaRecusa = "recusada" | "ja_encerrada" | "ja_atendida" | "nao_encontrada";
+export type SipDeclineResult = "recusada" | "ja_encerrada" | "ja_atendida" | "nao_encontrada";
 
-export async function recusarChamadaSip(
+export async function declineSipCall(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   organizationId: string,
   voiceCallId: string,
   now: Date,
-): Promise<ResultadoDaRecusa> {
+): Promise<SipDeclineResult> {
   const { data: rejectedItems, error } = await supabase
     .from("voice_calls")
-    .update({ status: "ended", end_reason: END_REASON_RECUSADA, ended_at: now.toISOString() })
+    .update({ status: "ended", end_reason: END_REASON_DECLINED, ended_at: now.toISOString() })
     .eq("organization_id", organizationId)
     .eq("id", voiceCallId)
     .eq("provider", "sip")

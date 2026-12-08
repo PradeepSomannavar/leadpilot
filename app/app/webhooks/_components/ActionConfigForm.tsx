@@ -5,8 +5,8 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Input } from "@/components/ui/input";
-import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
-import { SeletorDeVariavel, type AtalhoDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
+import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
+import { VariablePicker, type VariableShortcut } from "@/components/variaveis/SeletorDeVariavel";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,34 +27,34 @@ import { useSectors } from "@/hooks/team/useSectors";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import {
   CHAVE_DA_ESCOLHA,
-  ESCOLHA_PADRAO,
-  lerEscolhaNoEnvio,
-  type EscolhaNoEnvio,
+  DEFAULT_CHOICE,
+  readSendChoice,
+  type SendChoice,
 } from "@/lib/agenda/escolha-no-envio";
-import { EscolhaQuandoHaCompromisso } from "@/components/agenda/EscolhaQuandoHaCompromisso";
-import { camposDeDataDoNegocio, camposDoFunil } from "@/lib/leads/campos-do-funil";
-import { motivosDoFunil, opcoesDeMotivoDePerda } from "@/lib/leads/motivos-de-perda-do-funil";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { ExistingAppointmentChoice } from "@/components/agenda/EscolhaQuandoHaCompromisso";
+import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
+import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import { apiClient } from "@/lib/api/client";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import {
   followupFlowsListQueryKey,
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
-import type { PlanoDeTarefas } from "@/lib/tarefas/plano";
+import type { TaskPlan } from "@/lib/tarefas/plano";
 import { CaretDown, CaretUp, Pause, Play, X } from "@/lib/ui/icons";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 import {
-  CAMPOS_DE_ETIQUETA_GOOGLE_ADS,
-  ROTULOS_DE_ETIQUETA_GOOGLE_ADS,
-  type CampoDeEtiquetaGoogleAds,
+  GOOGLE_ADS_LABEL_FIELDS,
+  GOOGLE_ADS_LABEL_FIELD_NAMES,
+  type GoogleAdsLabelField,
 } from "@/lib/automation/etiquetas-google-ads";
 
 /**
  * #2041 — uma pessoa fixa (a forma de sempre, sem `modo`) ou um rodízio, em que
  * a posição na `fila` é a ordem. Mesma forma do `configDoAtribuirSchema` da API.
  */
-export type ConfigDoAtribuir =
+export type AssignmentConfig =
   | {
       modo?: "fixo";
       user_id: string;
@@ -65,7 +65,7 @@ export type ConfigDoAtribuir =
       contato?: boolean;
       conversas?: boolean;
     }
-  | { modo: "rodizio"; fila: FilaDaAtribuicao }
+  | { modo: "rodizio"; fila: AssignmentQueue }
   /**
    * #3804 — o destino dinâmico: quem recebe é o que o NEGÓCIO já tem
    * (responsável e/ou dono da carteira do cliente), e o `fallback` decide quando
@@ -73,29 +73,29 @@ export type ConfigDoAtribuir =
    */
   | {
       modo: "destino";
-      destinos: DestinoDoAtribuir[];
+      destinos: AssignmentDestination[];
       fallback:
         | { modo: "fixo"; user_id: string }
-        | { modo: "rodizio"; fila: FilaDaAtribuicao };
+        | { modo: "rodizio"; fila: AssignmentQueue };
       contato?: boolean;
       conversas?: boolean;
     };
 
 /** Uma pessoa da fila do rodízio — a posição no array é a ordem da vez. */
-export type FilaDaAtribuicao = Array<{ user_id: string; pausado: boolean }>;
+export type AssignmentQueue = Array<{ user_id: string; pausado: boolean }>;
 
 /** O `config` quando o modo é o destino dinâmico (#3804). */
-export type ConfigDoDestino = Extract<ConfigDoAtribuir, { modo: "destino" }>;
+export type DestinationConfig = Extract<AssignmentConfig, { modo: "destino" }>;
 
 /** Os três jeitos de a ação escolher quem recebe. */
-export type ModoDaAtribuicao = "fixo" | "rodizio" | "destino";
+export type AssignmentMode = "fixo" | "rodizio" | "destino";
 
 /**
  * Os destinos do #3804, na ordem em que são tentados — o MESMO vocabulário de
  * `DESTINOS_DO_ATRIBUTO` no schema da API (`lib/schemas/webhooks`).
  */
-export const DESTINOS_DO_ATRIBUIR = ["responsavel_do_negocio", "dono_da_carteira"] as const;
-export type DestinoDoAtribuir = (typeof DESTINOS_DO_ATRIBUIR)[number];
+export const ASSIGNMENT_DESTINATIONS = ["responsavel_do_negocio", "dono_da_carteira"] as const;
+export type AssignmentDestination = (typeof ASSIGNMENT_DESTINATIONS)[number];
 
 export type ActionItem =
   | {
@@ -117,7 +117,7 @@ export type ActionItem =
         template: string;
         media_url?: string | null;
         /** #3813 — o que o passo faz com quem tem horário marcado. Ausente = `adiar`. */
-        quando_ha_compromisso?: EscolhaNoEnvio;
+        quando_ha_compromisso?: SendChoice;
       };
     }
   // #2726 — o e-mail de saída: mesmo campo que a irmã de WhatsApp (`assunto`/
@@ -142,18 +142,18 @@ export type ActionItem =
         channel_session_id: string;
         instruction: string;
         /** #3813 — mesma escolha da irmã de WhatsApp. Ausente = `adiar`. */
-        quando_ha_compromisso?: EscolhaNoEnvio;
+        quando_ha_compromisso?: SendChoice;
       };
     }
   | {
       type: "add_tag";
-      config: { tags: string[]; destino?: "card" | "contato"; google_ads_fields?: CampoDeEtiquetaGoogleAds[] };
+      config: { tags: string[]; destino?: "card" | "contato"; google_ads_fields?: GoogleAdsLabelField[] };
     }
   | {
       type: "remove_tag";
       config: { tags: string[]; destino?: "card" | "contato" };
     }
-  | { type: "assign_owner"; config: ConfigDoAtribuir }
+  | { type: "assign_owner"; config: AssignmentConfig }
   | { type: "call_webhook"; config: { url: string; secret?: string; secret_enc?: string; include_owner?: boolean } }
   | {
       type: "start_message_flow";
@@ -249,10 +249,10 @@ interface FormProps<T> {
 }
 
 /** O CONFIG DO PASSO com a escolha nova — preservando o resto. */
-function configComEscolha<T extends object>(config: T, escolha: EscolhaNoEnvio): T {
+function configComEscolha<T extends object>(config: T, escolha: SendChoice): T {
   const { [CHAVE_DA_ESCOLHA]: _anterior, ...resto } = config as Record<string, unknown>;
   return (
-    escolha === ESCOLHA_PADRAO ? resto : { ...resto, [CHAVE_DA_ESCOLHA]: escolha }
+    escolha === DEFAULT_CHOICE ? resto : { ...resto, [CHAVE_DA_ESCOLHA]: escolha }
   ) as T;
 }
 
@@ -271,7 +271,7 @@ function CreateOrMoveLeadForm({
   const funil = pipelines.find((p) => p.id === config.pipeline_id) ?? null;
   /** #4297 — A ETAPA DE DESTINO FECHA O NEGÓCIO COMO PERDA? */
   const etapaDePerda = stages.find((s) => s.id === config.stage_id)?.is_lost === true;
-  const motivos = opcoesDeMotivoDePerda(motivosDoFunil(funil?.settings ?? null));
+  const motivos = lossReasonOptions(pipelineReasons(funil?.settings ?? null));
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -340,7 +340,7 @@ function CreateOrMoveLeadForm({
                       aparece como ele escreveu, em qualquer idioma. O canônico
                       é texto do produto e passa por t(), pelo mesmo rótulo do
                       diálogo de perda (`rotuloDoMotivoDePerda`). */}
-                  {opcao.doFunil ? opcao.valor : t(rotuloDoMotivoDePerda(opcao.valor))}
+                  {opcao.doFunil ? opcao.valor : t(lossReasonLabel(opcao.valor))}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -358,10 +358,10 @@ function CreateOrMoveLeadForm({
  * O que a automação oferece além do catálogo (#3687): o título do card e os
  * campos que a organização criou no funil. Os campos NÃO entram no
  */
-function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): AtalhoDeVariavel[] {
+function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): VariableShortcut[] {
   return [
     { chave: "lead.title", rotulo: t("Lead title"), grupo: "campo-do-negocio" },
-    ...camposDoFunil(settings as Parameters<typeof camposDoFunil>[0]).map((f) => ({
+    ...pipelineFields(settings as Parameters<typeof pipelineFields>[0]).map((f) => ({
       chave: f.key,
       rotulo: f.label,
     })),
@@ -375,7 +375,7 @@ function SendWhatsappForm({
   channel_session_id: string;
   template: string;
   media_url?: string | null;
-  quando_ha_compromisso?: EscolhaNoEnvio;
+  quando_ha_compromisso?: SendChoice;
 }>) {
   const t = useT();
   const { data: sessions } = useChannelSessions();
@@ -428,7 +428,7 @@ function SendWhatsappForm({
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <Label>{t("Message")}</Label>
-          <SeletorDeVariavel fonte="automacao" onInserir={insertVar} extras={atalhos} />
+          <VariablePicker fonte="automacao" onInserir={insertVar} extras={atalhos} />
         </div>
         <Textarea
           ref={textareaRef}
@@ -437,7 +437,7 @@ function SendWhatsappForm({
           onChange={(e) => onChange({ ...config, template: e.target.value })}
           placeholder={t("Hi {{nome}}, how are you?")}
         />
-        <PreviaComValores texto={config.template} fonte="automacao" />
+        <PreviewWithValues texto={config.template} fonte="automacao" />
         <p className="text-xs text-muted-foreground">
           {/* NÃO cravar "7h e 22h": a janela passou a vir dos ajustes DO NÚMERO
               (Conexões), no fuso da sua organização, e quem a mudou lá veria a
@@ -459,8 +459,8 @@ function SendWhatsappForm({
         </p>
       </div>
       {/* #3813 — a escolha da agenda DESTE passo. */}
-      <EscolhaQuandoHaCompromisso
-        escolha={lerEscolhaNoEnvio(config)}
+      <ExistingAppointmentChoice
+        escolha={readSendChoice(config)}
         onChange={(escolha) => onChange(configComEscolha(config, escolha))}
       />
     </div>
@@ -483,7 +483,7 @@ function SendEmailForm({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const { data: membros } = useAssignableMembers(true);
   const pipeline = useDefaultPipeline(true);
-  const atalhos: AtalhoDeVariavel[] = [
+  const atalhos: VariableShortcut[] = [
     ...atalhosDaAutomacao(pipeline.data?.pipeline.settings ?? null, t),
     // #2642 — a variável desta ação: o resumo do negócio montado no disparo
     // (só dado de forma fixa + atalho para a ficha; doc 176 A).
@@ -563,7 +563,7 @@ function SendEmailForm({
             <SelectContent>
               {(membros ?? []).map((m) => (
                 <SelectItem key={m.user_id} value={m.user_id}>
-                  {rotuloDoMembro(m, t)}
+                  {memberLabel(m, t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -578,7 +578,7 @@ function SendEmailForm({
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <Label>{t("Email body")}</Label>
-          <SeletorDeVariavel fonte="automacao" onInserir={insertVar} extras={atalhos} />
+          <VariablePicker fonte="automacao" onInserir={insertVar} extras={atalhos} />
         </div>
         <Textarea
           ref={textareaRef}
@@ -587,7 +587,7 @@ function SendEmailForm({
           onChange={(e) => onChange({ ...config, corpo: e.target.value })}
           placeholder={t("Hi {{nome}}, how are you?")}
         />
-        <PreviaComValores texto={config.corpo} fonte="automacao" />
+        <PreviewWithValues texto={config.corpo} fonte="automacao" />
       </div>
       <div className="space-y-1">
         <Label>{t("Body format")}</Label>
@@ -635,7 +635,7 @@ function SendAiMessageForm({
   agent_id: string;
   channel_session_id: string;
   instruction: string;
-  quando_ha_compromisso?: EscolhaNoEnvio;
+  quando_ha_compromisso?: SendChoice;
 }>) {
   const t = useT();
   const { data: agentes } = useAgentsList();
@@ -706,8 +706,8 @@ function SendAiMessageForm({
       </div>
 
       {/* #3813 — a mesma escolha da irmã de WhatsApp, no config DESTE passo. */}
-      <EscolhaQuandoHaCompromisso
-        escolha={lerEscolhaNoEnvio(config)}
+      <ExistingAppointmentChoice
+        escolha={readSendChoice(config)}
         onChange={(escolha) => onChange(configComEscolha(config, escolha))}
       />
     </div>
@@ -719,7 +719,7 @@ function AddTagForm({
   config,
   onChange,
   tirar = false,
-}: FormProps<{ tags: string[]; destino?: "card" | "contato"; google_ads_fields?: CampoDeEtiquetaGoogleAds[] }> & {
+}: FormProps<{ tags: string[]; destino?: "card" | "contato"; google_ads_fields?: GoogleAdsLabelField[] }> & {
   /** `remove_tag`: a mesma tela, com as frases de quem TIRA a etiqueta. */
   tirar?: boolean;
 }) {
@@ -754,7 +754,7 @@ function AddTagForm({
             {t("Choose the source data that become tags. It only applies to deals identified as Google Ads; missing fields are ignored.")}
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {CAMPOS_DE_ETIQUETA_GOOGLE_ADS.map((campo) => {
+            {GOOGLE_ADS_LABEL_FIELDS.map((campo) => {
               const selecionados = config.google_ads_fields ?? [];
               const marcado = selecionados.includes(campo);
               return (
@@ -770,7 +770,7 @@ function AddTagForm({
                         : selecionados.filter((selecionado) => selecionado !== campo),
                     })}
                   />
-                  {t(ROTULOS_DE_ETIQUETA_GOOGLE_ADS[campo])}
+                  {t(GOOGLE_ADS_LABEL_FIELD_NAMES[campo])}
                 </label>
               );
             })}
@@ -817,10 +817,10 @@ function FilaDoRodizio({
   onChange,
   doFallback = false,
 }: {
-  fila: FilaDaAtribuicao;
+  fila: AssignmentQueue;
   members: AssignableMember[] | undefined;
   carregandoMembros: boolean;
-  onChange: (fila: FilaDaAtribuicao) => void;
+  onChange: (fila: AssignmentQueue) => void;
   /** No fallback do destino dinâmico (#3804) o título diz de qual fila se trata. */
   doFallback?: boolean;
 }) {
@@ -830,9 +830,9 @@ function FilaDoRodizio({
   const nomeDe = (userId: string) => {
     if (carregandoMembros) return null;
     const membro = members?.find((m) => m.user_id === userId);
-    return membro ? rotuloDoMembro(membro, t) : rotuloDoMembro({ user_id: userId }, t);
+    return membro ? memberLabel(membro, t) : memberLabel({ user_id: userId }, t);
   };
-  const aoMudarFila = (nova: FilaDaAtribuicao) => onChange(nova);
+  const aoMudarFila = (nova: AssignmentQueue) => onChange(nova);
   const trocar = (de: number, para: number) => {
     const nova = [...fila];
     const [pessoa] = nova.splice(de, 1);
@@ -933,7 +933,7 @@ function FilaDoRodizio({
         <SelectContent>
           {foraDaFila.map((m) => (
             <SelectItem key={m.user_id} value={m.user_id}>
-              {rotuloDoMembro(m, t)}
+              {memberLabel(m, t)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -996,7 +996,7 @@ function OpcoesDePassagem({
 }
 
 /** De qual pessoa a regra parte ao trocar de modo — a que já estava escolhida. */
-function pessoaDaConfig(config: ConfigDoAtribuir): string {
+function pessoaDaConfig(config: AssignmentConfig): string {
   if (config.modo === "rodizio") return config.fila[0]?.user_id ?? "";
   if (config.modo === "destino") {
     return config.fallback.modo === "fixo" ? config.fallback.user_id : (config.fallback.fila[0]?.user_id ?? "");
@@ -1008,7 +1008,7 @@ function pessoaDaConfig(config: ConfigDoAtribuir): string {
  * Troca o modo levando junto quem já estava escolhido: mudar de "pessoa fixa"
  * para "rodízio" (ou para o fallback do destino) não pode obrigar o operador a …
  */
-function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: (c: ConfigDoAtribuir) => void) {
+function trocarModo(modo: AssignmentMode, config: AssignmentConfig, onChange: (c: AssignmentConfig) => void) {
   const pessoa = pessoaDaConfig(config);
   // Nem toda forma do union tem as caixas da #3514 (o rodízio puro não tem).
   const caixas = config as { contato?: boolean; conversas?: boolean };
@@ -1025,7 +1025,7 @@ function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: 
       modo: "destino",
       // A ordem é a da tentativa, não a do clique: o responsável do negócio
       // primeiro, a carteira do contato depois.
-      destinos: [...DESTINOS_DO_ATRIBUIR],
+      destinos: [...ASSIGNMENT_DESTINATIONS],
       fallback: { modo: "fixo", user_id: pessoa },
       ...passagem,
     });
@@ -1038,7 +1038,7 @@ function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: 
  * O destino dinâmico (#3804): "responsável do negócio" e "dono da carteira do
  * contato", na ordem em que são tentados, e um fallback OBRIGATÓRIO.
  */
-function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: (c: ConfigDoAtribuir) => void }) {
+function DestinoForm({ config, onChange }: { config: DestinationConfig; onChange: (c: AssignmentConfig) => void }) {
   const t = useT();
   const { data: members, isLoading: carregandoMembros } = useAssignableMembers(true);
 
@@ -1046,20 +1046,20 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
   // com o literal solto alargava `modo` para `string` e o onChange recusava.
   const trocarFallback = (modoDoFallback: "fixo" | "rodizio") => {
     const pessoa = pessoaDaConfig(config);
-    const fallback: ConfigDoDestino["fallback"] =
+    const fallback: DestinationConfig["fallback"] =
       modoDoFallback === "rodizio"
         ? { modo: "rodizio", fila: pessoa ? [{ user_id: pessoa, pausado: false }] : [] }
         : { modo: "fixo", user_id: pessoa };
     onChange({ ...config, fallback });
   };
 
-  const alternar = (destino: (typeof DESTINOS_DO_ATRIBUIR)[number]) => {
+  const alternar = (destino: (typeof ASSIGNMENT_DESTINATIONS)[number]) => {
     const ligado = config.destinos.includes(destino);
     // Pelo menos um destino: desligar o último deixaria a regra sem o que tentar,
     // e o schema da API recusa `destinos` vazio.
     if (ligado && config.destinos.length === 1) return;
     const proximos = ligado ? config.destinos.filter((d) => d !== destino) : [...config.destinos, destino];
-    onChange({ ...config, destinos: DESTINOS_DO_ATRIBUIR.filter((d) => proximos.includes(d)) });
+    onChange({ ...config, destinos: ASSIGNMENT_DESTINATIONS.filter((d) => proximos.includes(d)) });
   };
 
   return (
@@ -1073,7 +1073,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
           )}
         </p>
         <ul className="space-y-1" data-testid="destinos-do-atribuir">
-          {DESTINOS_DO_ATRIBUIR.map((destino, i) => (
+          {ASSIGNMENT_DESTINATIONS.map((destino, i) => (
             <li
               key={destino}
               className="flex items-center justify-between gap-3 rounded-md border p-3"
@@ -1125,7 +1125,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
           <Select
             value={config.fallback.user_id}
             onValueChange={(v) => {
-              const fallback: ConfigDoDestino["fallback"] = { modo: "fixo", user_id: v };
+              const fallback: DestinationConfig["fallback"] = { modo: "fixo", user_id: v };
               onChange({ ...config, fallback });
             }}
           >
@@ -1135,7 +1135,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             <SelectContent>
               {(members ?? []).map((m) => (
                 <SelectItem key={m.user_id} value={m.user_id}>
-                  {rotuloDoMembro(m, t)}
+                  {memberLabel(m, t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1147,7 +1147,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             carregandoMembros={carregandoMembros}
             doFallback
             onChange={(fila) => {
-              const fallback: ConfigDoDestino["fallback"] = { modo: "rodizio", fila };
+              const fallback: DestinationConfig["fallback"] = { modo: "rodizio", fila };
               onChange({ ...config, fallback });
             }}
           />
@@ -1161,7 +1161,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
   );
 }
 
-function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
+function AssignOwnerForm({ config, onChange }: FormProps<AssignmentConfig>) {
   const t = useT();
   const { data: members, isLoading: carregandoMembros } = useAssignableMembers(true);
 
@@ -1195,7 +1195,7 @@ function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
           <SelectContent>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
-                {rotuloDoMembro(m, t)}
+                {memberLabel(m, t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -1207,12 +1207,12 @@ function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
 }
 
 /** A escolha entre pessoa fixa, rodízio e destino dinâmico. Trocar leva junto quem já estava escolhido. */
-function ModoDoAtribuir({ modo, onChange }: { modo: ModoDaAtribuicao; onChange: (novo: ModoDaAtribuicao) => void }) {
+function ModoDoAtribuir({ modo, onChange }: { modo: AssignmentMode; onChange: (novo: AssignmentMode) => void }) {
   const t = useT();
   return (
     <div className="space-y-1">
       <Label>{t("How to assign")}</Label>
-      <Select value={modo} onValueChange={(v) => v !== modo && onChange(v as ModoDaAtribuicao)}>
+      <Select value={modo} onValueChange={(v) => v !== modo && onChange(v as AssignmentMode)}>
         <SelectTrigger>
           <SelectValue />
         </SelectTrigger>
@@ -1289,7 +1289,7 @@ function CreateTaskForm({
             <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
-                {rotuloDoMembro(m, t)}
+                {memberLabel(m, t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -1494,7 +1494,7 @@ function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>
     queryKey: ["settings", "task-plans"],
     queryFn: async () =>
       (
-        await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>(
+        await apiClient.get<{ data: { planos: TaskPlan[] } }>(
           "/api/v1/settings/task-plans",
         )
       ).data,
@@ -1550,7 +1550,7 @@ function SetLeadDateFieldForm({
   const { data: pipelinesRes, isLoading } = usePipelines();
   const pipelines = pipelinesRes?.data ?? [];
   const funil = pipelines.find((p) => p.id === config.pipeline_id) ?? null;
-  const campos = camposDeDataDoNegocio(funil?.settings ?? null);
+  const campos = dealDateFields(funil?.settings ?? null);
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">

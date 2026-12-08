@@ -1,17 +1,17 @@
-import { invalidarOrg } from "@/lib/auth/cache-curto";
-import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { offeredCountries } from "@/lib/legal/perfil-do-pais";
 import type { TenantInput } from "@/lib/schemas/settings";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDaGravacao = { ok: true } | { ok: false; erro: string };
+export type SaveResult = { ok: true } | { ok: false; erro: string };
 
-export async function gravarDadosCadastrais(
+export async function saveRegistrationData(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   data: TenantInput,
-): Promise<ResultadoDaGravacao> {
+): Promise<SaveResult> {
   const countryLocal = data.country ?? null;
-  if (countryLocal !== null && !paisesOferecidos().some((p) => p.codigo === countryLocal)) {
+  if (countryLocal !== null && !offeredCountries().some((p) => p.codigo === countryLocal)) {
     return { ok: false, erro: `Country without a reviewed profile: ${countryLocal}` };
   }
 
@@ -31,7 +31,7 @@ export async function gravarDadosCadastrais(
       privacy_policy_url: data.privacy_policy_url ?? null,
     })
     .eq("id", orgId);
-  invalidarOrg(orgId);
+  invalidateOrganization(orgId);
   if (error) {
     if (error.code === "23505") return { ok: false, erro: "cnpj_em_uso" };
     return { ok: false, erro: error.message };

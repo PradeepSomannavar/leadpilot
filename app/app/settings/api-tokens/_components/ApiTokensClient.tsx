@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -79,7 +79,7 @@ const SCOPES: { id: string; label: string }[] = [
 ];
 
 export function ApiTokensClient() {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { data, isLoading } = useApiTokens();
   const create = useCreateApiToken();

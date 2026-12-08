@@ -1,24 +1,24 @@
 
-export const PREFIXO_TRANSITORIA = "transitoria:";
+export const TRANSIENT_PREFIX = "transitoria:";
 
-export interface ErroDoBanco {
+export interface DatabaseError {
   code?: string | null;
   message?: string | null;
 }
 
 const PERMANENT = /^(22|23|42)[0-9A-Z]{3}$|^P0001$|^PGRST1\d\d$/;
 
-export function ehFalhaTransitoria(error: ErroDoBanco): boolean {
+export function isTransientFailure(error: DatabaseError): boolean {
   const code = (error.code ?? "").trim();
   if (code === "") return true;
   return !PERMANENT.test(code);
 }
 
-export class FalhaTransitoriaDeIngestao extends Error {
+export class TransientIngestionFailure extends Error {
   readonly etapa: string;
   readonly codigo: string | null;
 
-  constructor(stage: string, errorLocal: ErroDoBanco) {
+  constructor(stage: string, errorLocal: DatabaseError) {
     super(`${stage}: ${errorLocal.code ?? "sem_codigo"} ${errorLocal.message ?? ""}`.trim());
     this.name = "FalhaTransitoriaDeIngestao";
     this.etapa = stage;
@@ -26,11 +26,11 @@ export class FalhaTransitoriaDeIngestao extends Error {
   }
 }
 
-export class FalhaPermanenteDeIngestao extends Error {
+export class PermanentIngestionFailure extends Error {
   readonly etapa: string;
   readonly codigo: string | null;
 
-  constructor(stageLocal: string, errorLocal2: ErroDoBanco) {
+  constructor(stageLocal: string, errorLocal2: DatabaseError) {
     super(`${stageLocal}: ${errorLocal2.code ?? "sem_codigo"} ${errorLocal2.message ?? ""}`.trim());
     this.name = "FalhaPermanenteDeIngestao";
     this.etapa = stageLocal;
@@ -38,7 +38,7 @@ export class FalhaPermanenteDeIngestao extends Error {
   }
 }
 
-export function lancarFalhaDeIngestao(stageLocal2: string, errorLocal3: ErroDoBanco): never {
-  if (ehFalhaTransitoria(errorLocal3)) throw new FalhaTransitoriaDeIngestao(stageLocal2, errorLocal3);
-  throw new FalhaPermanenteDeIngestao(stageLocal2, errorLocal3);
+export function throwIngestionFailure(stageLocal2: string, errorLocal3: DatabaseError): never {
+  if (isTransientFailure(errorLocal3)) throw new TransientIngestionFailure(stageLocal2, errorLocal3);
+  throw new PermanentIngestionFailure(stageLocal2, errorLocal3);
 }

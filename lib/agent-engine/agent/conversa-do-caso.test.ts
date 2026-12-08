@@ -1,14 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import type { PublishedAgentConfig } from "./agent-config";
-import type { PersonaDaConversa } from "./conversa-do-caso/persona";
+import type { ConversationPersona } from "./conversa-do-caso/persona";
 
 const runModelCall = vi.fn();
 vi.mock("../edge/llm/run-model-call", () => ({
   runModelCall: (...args: unknown[]) => runModelCall(...args),
 }));
 
-const { montarMensagens: buildMessages, responderSobreOCaso: replyAboutCase } = await import("./conversa-do-caso");
+const { buildMessages: buildMessages, replyAboutCase: replyAboutCase } = await import("./conversa-do-caso");
 
 const AGENT = {
   agentId: "a-1",
@@ -18,8 +18,8 @@ const AGENT = {
   model: "gpt-5.6-luna",
 } as unknown as PublishedAgentConfig;
 
-const WITH_AGENT: PersonaDaConversa = { fonte: "agente_do_caso", agente: AGENT, nome: "Clara" };
-const WITHOUT_AGENT: PersonaDaConversa = { fonte: "padrao_da_organizacao", motivo: "pausado" };
+const WITH_AGENT: ConversationPersona = { fonte: "agente_do_caso", agente: AGENT, nome: "Clara" };
+const WITHOUT_AGENT: ConversationPersona = { fonte: "padrao_da_organizacao", motivo: "pausado" };
 
 const INPUT = {
   tenantId: "org-1",

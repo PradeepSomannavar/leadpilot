@@ -1,7 +1,7 @@
 // lib/propostas/modelos/catalogo-da-organizacao.test.ts
 import { describe, expect, it } from "vitest";
 
-import { listarModelosAtivos, listarModelosDaOrganizacao } from "./catalogo-da-organizacao";
+import { listActiveTemplates, listOrganizationTemplates } from "./catalogo-da-organizacao";
 
 function db(rows: Array<Record<string, unknown>>, settings: unknown = {}) {
   const chain: Record<string, unknown> = {};
@@ -21,13 +21,13 @@ function db(rows: Array<Record<string, unknown>>, settings: unknown = {}) {
 
 describe("listarModelosDaOrganizacao", () => {
   it("without cópia none: the 8 of the plataforma, with the rótulo of the código", async () => {
-    const list = await listarModelosDaOrganizacao(db([]), "org-1");
+    const list = await listOrganizationTemplates(db([]), "org-1");
     expect(list).toHaveLength(8);
     expect(list[0]).toMatchObject({ slug: "site_institucional", nome: "Site institucional", origem: "plataforma", oculto: false });
   });
 
   it("cópia of model of the plataforma aparece how personalizado, in the lugar dele", async () => {
-    const list = await listarModelosDaOrganizacao(
+    const list = await listOrganizationTemplates(
       db([{ slug: "catalogo_imobiliario", nome: null, version: 3, sections: [{}, {}] }]),
       "org-1",
     );
@@ -42,7 +42,7 @@ describe("listarModelosDaOrganizacao", () => {
   });
 
   it("model of the company enters after of the of the plataforma, with the name dela", async () => {
-    const list = await listarModelosDaOrganizacao(
+    const list = await listOrganizationTemplates(
       db([{ slug: "empresa_locacao", nome: "Locação por temporada", version: 1, sections: [{}] }]),
       "org-1",
     );
@@ -51,7 +51,7 @@ describe("listarModelosDaOrganizacao", () => {
   });
 
   it("slug in modelos_ocultos marca oculto in the model of the plataforma", async () => {
-    const list = await listarModelosDaOrganizacao(
+    const list = await listOrganizationTemplates(
       db([], { proposals: { modelos_ocultos: ["site_institucional"] } }),
       "org-1",
     );
@@ -60,7 +60,7 @@ describe("listarModelosDaOrganizacao", () => {
   });
 
   it("model personalizado também pode ser oculto; the of the company, NEVER", async () => {
-    const list = await listarModelosDaOrganizacao(
+    const list = await listOrganizationTemplates(
       db(
         [
           { slug: "ecommerce", nome: null, version: 2, sections: [] },
@@ -76,7 +76,7 @@ describe("listarModelosDaOrganizacao", () => {
 
   it("settings ausente or malformado nãthe lançthe and nãthe oculta ninguém", async () => {
     for (const settings of [undefined, null, "texto", [], { proposals: null }, { proposals: { modelos_ocultos: "não é lista" } }, { proposals: { modelos_ocultos: [42, null] } }]) {
-      const list = await listarModelosDaOrganizacao(db([], settings), "org-1");
+      const list = await listOrganizationTemplates(db([], settings), "org-1");
       expect(list).toHaveLength(8);
       expect(list.every((m) => m.oculto === false)).toBe(true);
     }
@@ -85,7 +85,7 @@ describe("listarModelosDaOrganizacao", () => {
 
 describe("listarModelosAtivos", () => {
   it("returns the lista without the ocultos", async () => {
-    const list = await listarModelosAtivos(
+    const list = await listActiveTemplates(
       db([], { proposals: { modelos_ocultos: ["site_institucional", "automacao"] } }),
       "org-1",
     );

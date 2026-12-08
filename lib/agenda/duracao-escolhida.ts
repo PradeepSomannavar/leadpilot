@@ -1,13 +1,13 @@
 
-export const DURACAO_MINIMA_MIN = 5;
+export const MIN_DURATION_MIN = 5;
 
-export const DURACAO_MAXIMA_MIN = 1440;
+export const MAX_DURATION_MIN = 1440;
 
-export function duracaoEscolhidaValida(value: unknown): value is number {
+export function isSelectedDurationValid(value: unknown): value is number {
   return (
     typeof value === "number" &&
     Number.isInteger(value) &&
-    value >= DURACAO_MINIMA_MIN &&
-    value <= DURACAO_MAXIMA_MIN
+    value >= MIN_DURATION_MIN &&
+    value <= MAX_DURATION_MIN
   );
 }

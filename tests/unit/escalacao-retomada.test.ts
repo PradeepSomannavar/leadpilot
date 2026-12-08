@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { devolverAtendimentoAoAgente, type OrigemDaRetomada } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent, type OrigemDaRetomada } from "@/lib/escalacao/retomada";
 import type { Actor } from "@/lib/api/handlers/types";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
@@ -180,7 +180,7 @@ async function resume(
   actor: Actor = USER,
   origin?: OrigemDaRetomada,
 ) {
-  return devolverAtendimentoAoAgente(
+  return returnCustomerServiceToAgent(
     {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: doSupabase(scenario, cap) as any,

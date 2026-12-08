@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { montarRoteirosDoContato } from "./roteiros-do-contato";
+import { buildContactScripts } from "./roteiros-do-contato";
 
 const GRAPH = {
   nodes: [
@@ -30,7 +30,7 @@ const GRAPH = {
 
 describe("montarRoteirosDoContato — contact-record display", () => {
   it("labels and values follow question order; missing values are null", () => {
-    const [r] = montarRoteirosDoContato(
+    const [r] = buildContactScripts(
       [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Sign-up", graph: GRAPH }],
       { nome_completo: "Lia Mendes", outro_campo: "x" },
     );
@@ -76,7 +76,7 @@ describe("montarRoteirosDoContato — contact-record display", () => {
         { id: "c3-e", source: "c3", target: "e", priority: 0, condition: { type: "always" } },
       ],
     };
-    const [r] = montarRoteirosDoContato(
+    const [r] = buildContactScripts(
       [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Viagem", graph: withDeal }],
       { nome_completo: "Lia Mendes" },
     );
@@ -89,7 +89,7 @@ describe("montarRoteirosDoContato — contact-record display", () => {
 
   it("corrupt or nonscript graphs are excluded", () => {
     expect(
-      montarRoteirosDoContato(
+      buildContactScripts(
         [{ id: "e1", status: "completed", started_at: "x", completed_at: null, nome: "X", graph: { nodes: [] } }],
         {},
       ),

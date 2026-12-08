@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  MAX_CONTATOS_EXAMINADOS,
-  MAX_CONTATOS_POR_VARREDURA,
-  MENSAGEM_REDIGIDA,
-  NOTA_REDIGIDA,
-  SUFIXO_ANONIMIZADO,
-  type ClienteDaCascata,
-  completarRedacaoDoContato,
-  houveRedacao,
-  varrerRedacoesIncompletas,
+  MAX_CONTACTS_CHECKED,
+  MAX_CONTACTS_PER_SWEEP,
+  REDACTED_MESSAGE,
+  REDACTED_NOTE,
+  ANONYMIZED_SUFFIX,
+  type CascadeClient,
+  completeContactRedaction,
+  wasRedacted,
+  sweepIncompleteRedactions,
 } from "@/lib/lgpd/cascata";
 
 vi.mock("@/lib/env", () => ({
@@ -24,7 +24,7 @@ const auditou = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (...args: unknown[]) => auditou(...args) }));
 
 
-let databaseCron: { cliente: ClienteDaCascata } | null = null;
+let databaseCron: { cliente: CascadeClient } | null = null;
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
     const cascata = databaseCron?.cliente as unknown as { from: (t: string) => unknown };
@@ -177,7 +177,7 @@ function database(rows: Row[]) {
         delete: () => construir("delete", {}),
       };
     },
-  } as unknown as ClienteDaCascata;
+  } as unknown as CascadeClient;
 
   return { cliente: customer, escritas: writes, linhas: rows };
 }
@@ -206,7 +206,7 @@ describe("scan: resumption happens without anyone clicking", () => {
       { id: "crm_lead_activities:1", organization_id: ORG, contact_id: "contacts:a", payload: { texto: "PII" } },
     ]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.examinados).toBe(1);
     expect(r.completados).toHaveLength(1);
@@ -216,7 +216,7 @@ describe("scan: resumption happens without anyone clicking", () => {
     expect(r.completados[0]!.resultado.atividadesRedigidas).toBe(1);
 
     expect(target.linhas.find((l) => l.id === "crm_leads:1")!.title).toBe(
-      `Orçamento de telhado${SUFIXO_ANONIMIZADO}`,
+      `Orçamento de telhado${ANONYMIZED_SUFFIX}`,
     );
     expect(target.linhas.find((l) => l.id === "crm_lead_activities:1")!.payload).toEqual({
       redacted: true,
@@ -230,11 +230,11 @@ describe("scan: resumption happens without anyone clicking", () => {
       { id: "crm_lead_activities:1", organization_id: ORG, contact_id: "contacts:a", payload: { texto: "PII" } },
     ]);
 
-    await varrerRedacoesIncompletas(target.cliente);
+    await sweepIncompleteRedactions(target.cliente);
     const tituloAfterOfFirst = target.linhas.find((l) => l.id === "crm_leads:1")!.title;
     const writesOfFirst = target.escritas.length;
 
-    const second = await varrerRedacoesIncompletas(target.cliente);
+    const second = await sweepIncompleteRedactions(target.cliente);
 
     expect(second.completados, "a segunda passada achou trabalho onde não havia").toEqual([]);
     expect(
@@ -256,7 +256,7 @@ describe("scan: resumption happens without anyone clicking", () => {
       { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:vivo", title: "Orçamento vivo" },
     ]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.examinados).toBe(0);
     expect(target.escritas, "a varredura redigiu um contato que ninguém pediu para anonimizar").toEqual([]);
@@ -272,10 +272,10 @@ describe("scan: resumption happens without anyone clicking", () => {
       { id: "crm_leads:alheia", organization_id: OTHER_ORG, contact_id: "contacts:a", title: "Lead alheia" },
     ]);
 
-    await varrerRedacoesIncompletas(target.cliente);
+    await sweepIncompleteRedactions(target.cliente);
 
     expect(target.linhas.find((l) => l.id === "crm_leads:alheia")!.title).toBe("Lead alheia");
-    expect(target.linhas.find((l) => l.id === "crm_leads:minha")!.title).toContain(SUFIXO_ANONIMIZADO);
+    expect(target.linhas.find((l) => l.id === "crm_leads:minha")!.title).toContain(ANONYMIZED_SUFFIX);
   });
 
   it("⭐ the ceiling limits FIX, not reading — and the rest is achieved in the next round", async () => {
@@ -291,7 +291,7 @@ describe("scan: resumption happens without anyone clicking", () => {
     }
     target = database(rows);
 
-    const first = await varrerRedacoesIncompletas(target.cliente, 2);
+    const first = await sweepIncompleteRedactions(target.cliente, 2);
 
 
     expect(first.examinados).toBe(5);
@@ -304,19 +304,19 @@ describe("scan: resumption happens without anyone clicking", () => {
 
     const seen = new Set(first.completados.map((c) => c.contactId));
     for (let round = 0; round < 3; round += 1) {
-      const r = await varrerRedacoesIncompletas(target.cliente, 2);
+      const r = await sweepIncompleteRedactions(target.cliente, 2);
       for (const c of r.completados) seen.add(c.contactId);
     }
     expect(
       seen.size,
       "o cron nunca alcançou os contatos além do teto — resíduo pendente para sempre",
     ).toBe(5);
-    expect(target.linhas.filter((l) => l.title?.endsWith(SUFIXO_ANONIMIZADO))).toHaveLength(5);
+    expect(target.linhas.filter((l) => l.title?.endsWith(ANONYMIZED_SUFFIX))).toHaveLength(5);
 
-    const last = await varrerRedacoesIncompletas(target.cliente, 2);
+    const last = await sweepIncompleteRedactions(target.cliente, 2);
     expect(last.comResiduo, "sobrou resíduo depois de tudo consertado").toBe(0);
     expect(last.temResto).toBe(false);
-    expect(MAX_CONTATOS_POR_VARREDURA).toBeGreaterThan(0);
+    expect(MAX_CONTACTS_PER_SWEEP).toBeGreaterThan(0);
   });
 
   it("error in SELECT does not become silent empty scan", async () => {
@@ -326,10 +326,10 @@ describe("scan: resumption happens without anyone clicking", () => {
           eq: () => ({ limit: () => Promise.resolve({ data: null, error: { message: "sem permissão" } }) }),
         }),
       }),
-    } as unknown as ClienteDaCascata;
-    expect(MAX_CONTATOS_EXAMINADOS).toBeGreaterThan(MAX_CONTATOS_POR_VARREDURA);
+    } as unknown as CascadeClient;
+    expect(MAX_CONTACTS_CHECKED).toBeGreaterThan(MAX_CONTACTS_PER_SWEEP);
 
-    const r = await varrerRedacoesIncompletas(customer);
+    const r = await sweepIncompleteRedactions(customer);
 
     expect(r.completados).toEqual([]);
     expect(r.falhas.join(" "), "a falha sumiu — 'nada a fazer' e 'não consegui olhar' viraram a mesma coisa").toContain(
@@ -340,7 +340,7 @@ describe("scan: resumption happens without anyone clicking", () => {
 
 describe("the unity that the two mouths share", () => {
   it("There wasRedacao distinguishes work done from nothing to do", () => {
-    const empty: Parameters<typeof houveRedacao>[0] = {
+    const empty: Parameters<typeof wasRedacted>[0] = {
       leadsRedigidas: [],
       atividadesRedigidas: 0,
       memoriasRedigidas: 0,
@@ -351,24 +351,24 @@ describe("the unity that the two mouths share", () => {
       tabelas: [],
       falhas: [],
     };
-    expect(houveRedacao(empty)).toBe(false);
-    expect(houveRedacao({ ...empty, leadsRedigidas: ["x"] })).toBe(true);
-    expect(houveRedacao({ ...empty, atividadesRedigidas: 1 })).toBe(true);
-    expect(houveRedacao({ ...empty, memoriasRedigidas: 1 })).toBe(true);
-    expect(houveRedacao({ ...empty, runsRedigidas: 1 })).toBe(true);
-    expect(houveRedacao({ ...empty, estadosRedigidos: 1 })).toBe(true);
-    expect(houveRedacao({ ...empty, socialIdentidadeRedigida: true })).toBe(true);
-    expect(houveRedacao({ ...empty, transcricoesRedigidas: 1 })).toBe(true);
+    expect(wasRedacted(empty)).toBe(false);
+    expect(wasRedacted({ ...empty, leadsRedigidas: ["x"] })).toBe(true);
+    expect(wasRedacted({ ...empty, atividadesRedigidas: 1 })).toBe(true);
+    expect(wasRedacted({ ...empty, memoriasRedigidas: 1 })).toBe(true);
+    expect(wasRedacted({ ...empty, runsRedigidas: 1 })).toBe(true);
+    expect(wasRedacted({ ...empty, estadosRedigidos: 1 })).toBe(true);
+    expect(wasRedacted({ ...empty, socialIdentidadeRedigida: true })).toBe(true);
+    expect(wasRedacted({ ...empty, transcricoesRedigidas: 1 })).toBe(true);
   });
 
   it("⭐ `tabelas` only lists what was played — not the literal three", async () => {
     target = database([
       contactAnonymized(),
-      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Já feita${SUFIXO_ANONIMIZADO}` },
+      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Já feita${ANONYMIZED_SUFFIX}` },
       { id: "crm_lead_activities:1", organization_id: ORG, contact_id: "contacts:a", payload: { redacted: true } },
     ]);
 
-    const r = await completarRedacaoDoContato(target.cliente, { id: "contacts:a", organizationId: ORG });
+    const r = await completeContactRedaction(target.cliente, { id: "contacts:a", organizationId: ORG });
 
     expect(r.tabelas, "afirmou ter redigido tabelas que não tocou").toEqual([]);
     expect(target.escritas).toEqual([]);
@@ -377,14 +377,14 @@ describe("the unity that the two mouths share", () => {
   it("⭐ AI legacy is written along with leads/activities (#1957)", async () => {
     target = database([
       contactAnonymized(),
-      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Ok${SUFIXO_ANONIMIZADO}` },
+      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Ok${ANONYMIZED_SUFFIX}` },
       { id: "crm_lead_activities:1", organization_id: ORG, contact_id: "contacts:a", payload: { redacted: true } },
       { id: "lead_notes:1", organization_id: ORG, contact_id: "contacts:a", headline: "Lembrete: maria pediu orçamento", body: "Falou com o João sobre o telhado" },
       { id: "ai_agent_runs:1", organization_id: ORG, contact_id: "contacts:a", tool_calls: [{ tool_name: "crm_buscar_contato", args: { termo: "Maria Souza" } }] },
       { id: "lead_state:1", organization_id: ORG, contact_id: "contacts:a", next_action: "Ligar para Maria", qualification: { nome: "Maria" } },
     ]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.completados).toHaveLength(1);
     const result = r.completados[0]!.resultado;
@@ -395,8 +395,8 @@ describe("the unity that the two mouths share", () => {
     expect(result.socialIdentidadeRedigida).toBe(false);
 
 
-    expect(target.linhas.find((l) => l.id === "lead_notes:1")!.headline).toBe(NOTA_REDIGIDA);
-    expect(target.linhas.find((l) => l.id === "lead_notes:1")!.body).toBe(NOTA_REDIGIDA);
+    expect(target.linhas.find((l) => l.id === "lead_notes:1")!.headline).toBe(REDACTED_NOTE);
+    expect(target.linhas.find((l) => l.id === "lead_notes:1")!.body).toBe(REDACTED_NOTE);
     expect(target.linhas.find((l) => l.id === "ai_agent_runs:1")!.tool_calls).toEqual([
       { tool_name: "crm_buscar_contato", redacted: true, tool_calls: [] },
     ]);
@@ -409,12 +409,12 @@ describe("the unity that the two mouths share", () => {
 
     target = database([
       contactAnonymized(),
-      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Ok${SUFIXO_ANONIMIZADO}` },
+      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Ok${ANONYMIZED_SUFFIX}` },
       { id: "crm_lead_activities:1", organization_id: ORG, contact_id: "contacts:a", payload: { redacted: true } },
       { id: "contacts:a", organization_id: ORG, is_anonymized: true, social_identity: { instagram: "@maria" } },
     ]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.completados).toHaveLength(1);
     expect(r.completados[0]!.resultado.socialIdentidadeRedigida).toBe(true);
@@ -432,10 +432,10 @@ describe("the unity that the two mouths share", () => {
       { id: "lead_state:1", organization_id: ORG, contact_id: "contacts:a", next_action: "ação", qualification: { q: 1 } },
     ]);
 
-    await varrerRedacoesIncompletas(target.cliente);
+    await sweepIncompleteRedactions(target.cliente);
     const writesOfFirst = target.escritas.length;
 
-    const second = await varrerRedacoesIncompletas(target.cliente);
+    const second = await sweepIncompleteRedactions(target.cliente);
 
     expect(second.completados, "a segunda passada redigiu de novo o que já estava redigido").toEqual([]);
     expect(target.escritas.length, "rescreveu as fontes novas na segunda passada").toBe(writesOfFirst);
@@ -464,7 +464,7 @@ describe("the unity that the two mouths share", () => {
       },
     ]);
 
-    await varrerRedacoesIncompletas(target.cliente);
+    await sweepIncompleteRedactions(target.cliente);
 
     const run = target.linhas.find((l) => l.id === "ai_agent_runs:1")!;
     expect(run.tool_calls).toEqual([
@@ -481,7 +481,7 @@ describe("the unity that the two mouths share", () => {
       { id: "ai_agent_runs:1", organization_id: ORG, contact_id: "contacts:a", tool_calls: [] },
     ]);
 
-    await varrerRedacoesIncompletas(target.cliente);
+    await sweepIncompleteRedactions(target.cliente);
     const run = target.linhas.find((l) => l.id === "ai_agent_runs:1")!;
     expect(run.tool_calls, "reescreveu uma run que nunca teve argumentos").toEqual([]);
   });
@@ -492,7 +492,7 @@ describe("the media transcript comes out together (0497, screening of #1988)", (
     id: `messages:${suffix}`,
     organization_id: ORG,
     contact_id: "contacts:a",
-    body: MENSAGEM_REDIGIDA,
+    body: REDACTED_MESSAGE,
     media_derived_text: "oi, aqui é a Maria, meu CPF é 123",
     ...over,
   });
@@ -500,7 +500,7 @@ describe("the media transcript comes out together (0497, screening of #1988)", (
   it("⭐ anonymized message that saved the transcript: scan erases", async () => {
     target = database([contactAnonymized(), audio("1")]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.completados).toHaveLength(1);
     expect(r.completados[0]!.resultado.transcricoesRedigidas).toBe(1);
@@ -519,7 +519,7 @@ describe("the media transcript comes out together (0497, screening of #1988)", (
       audio("outra-org", { organization_id: OTHER_ORG }),
     ]);
 
-    const r = await varrerRedacoesIncompletas(target.cliente);
+    const r = await sweepIncompleteRedactions(target.cliente);
 
     expect(r.completados).toEqual([]);
     expect(target.linhas.find((l) => l.id === "messages:nova")!.media_derived_text).toBe("voltei, quero o orçamento");
@@ -530,11 +530,11 @@ describe("the media transcript comes out together (0497, screening of #1988)", (
   it("⭐ idempotent: the second pass does not write anything", async () => {
     target = database([contactAnonymized(), audio("1"), audio("2")]);
 
-    const first = await varrerRedacoesIncompletas(target.cliente);
+    const first = await sweepIncompleteRedactions(target.cliente);
     expect(first.completados[0]!.resultado.transcricoesRedigidas).toBe(2);
     const writes = target.escritas.length;
 
-    const second = await varrerRedacoesIncompletas(target.cliente);
+    const second = await sweepIncompleteRedactions(target.cliente);
 
     expect(second.completados).toEqual([]);
     expect(target.escritas.length).toBe(writes);
@@ -543,10 +543,10 @@ describe("the media transcript comes out together (0497, screening of #1988)", (
   it("the route (completeRedacaoDoContato) is deleted by the same step", async () => {
     target = database([contactAnonymized(), audio("1")]);
 
-    const r = await completarRedacaoDoContato(target.cliente, { id: "contacts:a", organizationId: ORG });
+    const r = await completeContactRedaction(target.cliente, { id: "contacts:a", organizationId: ORG });
 
     expect(r.transcricoesRedigidas).toBe(1);
-    expect(houveRedacao(r)).toBe(true);
+    expect(wasRedacted(r)).toBe(true);
     expect(target.linhas.find((l) => l.id === "messages:1")!.media_derived_text).toBeNull();
   });
 });
@@ -587,7 +587,7 @@ describe("the feedback loop: the sweep leaves a trace upon contact", () => {
   it("⭐ round without residue DOES NOT audit — cron that grumbles is the defect that pruning exists not to be", async () => {
     databaseCron = database([
       contactAnonymized(),
-      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Feita${SUFIXO_ANONIMIZADO}` },
+      { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Feita${ANONYMIZED_SUFFIX}` },
       { id: "crm_lead_activities:1", organization_id: ORG, contact_id: "contacts:a", payload: { redacted: true } },
     ]);
 
@@ -610,7 +610,7 @@ describe("sweeping does not bring pruning down with it", () => {
         from: () => {
           throw new Error("função ausente neste clone");
         },
-      } as unknown as ClienteDaCascata,
+      } as unknown as CascadeClient,
     };
 
     const { GET } = await import("@/app/api/v1/cron/data-retention/route");

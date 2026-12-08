@@ -137,22 +137,22 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () => undefined }));
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefoneComNome: async () => null,
+  findContactByPhoneWithName: async () => null,
 }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrarCaptacao,
+  recordLeadCapture: h.registrarCaptacao,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   createLeadHandler: h.criarLead,
   updateLeadHandler: vi.fn(async () => ({ id: "lead-1" })),
   moveLeadHandler: vi.fn(async () => ({ id: "lead-1" })),
 }));
-vi.mock("@/lib/conversoes/valor-da-conversa", () => ({ lerValorDaConversa: vi.fn() }));
-vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ canalQueReportaConversao: vi.fn(async () => null) }));
+vi.mock("@/lib/conversoes/valor-da-conversa", () => ({ readConversationValue: vi.fn() }));
+vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ channelReportingConversion: vi.fn(async () => null) }));
 
 import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
-import { processarConversao } from "@/lib/conversoes/envio.handler";
+import { processConversion } from "@/lib/conversoes/envio.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 function capture(bodyLocal: Record<string, unknown>): Promise<Response> {
@@ -234,7 +234,7 @@ describe("Form-ad click reaches the sale through route and conversion", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await processarConversao(eventOfSale());
+    const r = await processConversion(eventOfSale());
 
     expect(r.status).toBe("ok");
     const ev = eventSent(spy);
@@ -273,7 +273,7 @@ describe("Form-ad click reaches the sale through route and conversion", () => {
     h.contato = { phone_number: null, source_metadata: { ad_platform: "site", ad_click_source: "site" } };
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await processarConversao(eventOfSale());
+    const r = await processConversion(eventOfSale());
 
     const row = h.upserts.at(-1)?.valores;
     expect(row?.status).toBe("error");
@@ -294,7 +294,7 @@ describe("Form-ad click reaches the sale through route and conversion", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await processarConversao(eventOfSale());
+    const r = await processConversion(eventOfSale());
 
     expect(r.status).toBe("ok");
     const ev = eventSent(spy);

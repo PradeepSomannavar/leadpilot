@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
-import { CANAIS_DE_CONVERSA } from "@/lib/channels/canais-de-conversa";
+import { CONVERSATION_CHANNELS } from "@/lib/channels/canais-de-conversa";
 
 
 function vocabularyInDatabase(): string[] {
@@ -24,7 +24,7 @@ describe("conversations.channel: bank × catalog", () => {
 
   it("accepts exactly the channels that the catalog offers", () => {
     const inDatabase = vocabularyInDatabase();
-    const inCode = [...CANAIS_DE_CONVERSA].sort();
+    const inCode = [...CONVERSATION_CHANNELS].sort();
 
     expect(
       inDatabase,

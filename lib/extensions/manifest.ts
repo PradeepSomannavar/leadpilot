@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   EXTENSION_CAPABILITIES,
   EXTENSION_PERMISSIONS,
-  permissaoDaCapacidade,
+  capabilityPermission,
   type ExtensionCapability,
   type ExtensionPermission,
 } from "./capacidades";
@@ -11,10 +11,10 @@ import {
 import { ExtensionError } from "./errors";
 import { parseStrictJson } from "./strict-json";
 import {
-  esquemaDaContribuicaoDeTema,
-  PALETAS_DE_TEMA,
-  type PaletaDeTema,
-  type TemaDeExtensao,
+  themeContributionSchema,
+  THEME_PALETTES,
+  type ThemePalette,
+  type ExtensionTheme,
 } from "./tema";
 
 export const EXTENSION_LIMITS = {
@@ -39,11 +39,11 @@ export type ExtensionConfiguration = {
   density: "comfortable" | "compact";
   show_description: boolean;
 
-  theme?: PaletaDeTema;
+  theme?: ThemePalette;
 };
 
 
-export type ObjetoDeclarado = {
+export type DeclaredObject = {
   slug: string;
   rotulo: LocalizedText;
   campos: {
@@ -65,7 +65,7 @@ export type ExtensionManifest = {
   permissions: ExtensionPermission[];
   dependencies: [];
 
-  data: { mode: "none" } | { mode: "declarado"; objetos: ObjetoDeclarado[] };
+  data: { mode: "none" } | { mode: "declarado"; objetos: DeclaredObject[] };
   display: {
     title: LocalizedText;
     summary: LocalizedText;
@@ -84,7 +84,7 @@ export type ExtensionManifest = {
       action: { label: LocalizedText; capability: ExtensionCapability };
     }>;
 
-    theme?: TemaDeExtensao;
+    theme?: ExtensionTheme;
   };
 };
 
@@ -185,7 +185,7 @@ export const configurationSchema = z
     density: z.enum(["comfortable", "compact"]),
     show_description: z.boolean(),
 
-    theme: z.enum(PALETAS_DE_TEMA).optional(),
+    theme: z.enum(THEME_PALETTES).optional(),
   })
   .strict();
 
@@ -307,7 +307,7 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
           // Opcional no SCHEMA, exigido por PERFIL no refine abaixo: um módulo de dados não
           // contribui card nenhum, e um declarativo sem card não teria o que mostrar.
           .optional(),
-        theme: esquemaDaContribuicaoDeTema.optional(),
+        theme: themeContributionSchema.optional(),
       })
       .strict(),
   })
@@ -501,7 +501,7 @@ function validateSnapshotStructure(root: unknown) {
 }
 
 
-export function temConfiguracaoDeCard(
+export function hasCardSettings(
   configuration: ExtensionManifest["configuration"],
 ): configuration is ExtensionConfiguration {
   return "density" in configuration && typeof configuration.density === "string";
@@ -553,7 +553,7 @@ export function checkCompatibility(subject: CompatibilitySubject): Compatibility
 
 
   const declared = new Set<ExtensionPermission>(subject.permissions);
-  if (capabilities.some((capabilityLocal2) => !declared.has(permissaoDaCapacidade(capabilityLocal2)))) {
+  if (capabilities.some((capabilityLocal2) => !declared.has(capabilityPermission(capabilityLocal2)))) {
     return incompatible("permission_unsupported");
   }
   // Um tema declarado sem a permissão que o anuncia fica invisível para quem vai aceitar a

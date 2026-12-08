@@ -2,9 +2,9 @@
 import type pg from 'pg';
 
 import { canonicalWahaExternalId, chatIdFromWaMessageId, parseWahaMessageId, wahaEchoExternalIds } from '@/lib/waha/message-id';
-import { chatIndividualDaMensagem, chatSegueNaFicha } from '@/lib/waha/ultima-recebida';
-import { lerNumerosDeTeste, numeroPodeTestar, preGoLiveAtivo } from '@/lib/ai/elegibilidade/pre-go-live';
-import { canalDesativado } from '@/lib/channels/desativado';
+import { messageIndividualChat, doesChatStillBelongToRecord } from '@/lib/waha/ultima-recebida';
+import { readTestNumbers, canNumberTest, isPreGoLiveActive } from '@/lib/ai/elegibilidade/pre-go-live';
+import { channelDisabled } from '@/lib/channels/desativado';
 
 import type { Logger } from '../../obs/logger';
 
@@ -27,7 +27,7 @@ interface WahaSession {
 }
 
 
-export function deveRetomarSessao(status: string): boolean {
+export function shouldResumeSession(status: string): boolean {
   return status.toUpperCase() === 'STOPPED';
 }
 
@@ -93,7 +93,7 @@ export async function reconcileSessions(
     if (ourItems.length === 0) continue;
 
     let nextStatus = wahaStatus;
-    if (deveRetomarSessao(wahaStatus)) {
+    if (shouldResumeSession(wahaStatus)) {
       const started = await startWahaSession(cfg, s.name);
       if (started) {
         nextStatus = 'STARTING';
@@ -183,9 +183,9 @@ async function lastContactInbound(
     );
     const externalId = receivedItems[0]?.external_id;
     if (!externalId) return null;
-    const chat = chatIndividualDaMensagem(chatIdFromWaMessageId(externalId));
+    const chat = messageIndividualChat(chatIdFromWaMessageId(externalId));
     if (!chat) return null;
-    return chatSegueNaFicha(chat, [m.phone_number, ...extras.map((e) => e.phone_number)]) ? chat : null;
+    return doesChatStillBelongToRecord(chat, [m.phone_number, ...extras.map((e) => e.phone_number)]) ? chat : null;
   } catch (err) {
 
     log.warn('watchdog: endereço da última recebida indisponível; segue pela regra de hoje', {
@@ -368,7 +368,7 @@ export async function redriveQueued(
         continue;
       }
 
-      if (canalDesativado(current.metadata)) {
+      if (channelDisabled(current.metadata)) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'channel_disabled',
              error_message = 'Este canal está desativado. Reative-o na Central de Conexões para voltar a enviar.'
@@ -378,7 +378,7 @@ export async function redriveQueued(
         log.info('watchdog: reenvio bloqueado — canal pausado', { message_id: m.id });
         continue;
       }
-      if (preGoLiveAtivo(current.metadata) && !numeroPodeTestar(current.phone_number ?? '', lerNumerosDeTeste(current.metadata))) {
+      if (isPreGoLiveActive(current.metadata) && !canNumberTest(current.phone_number ?? '', readTestNumbers(current.metadata))) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'pre_go_live',
              error_message = 'Envio automático bloqueado pelo modo de teste do canal.'

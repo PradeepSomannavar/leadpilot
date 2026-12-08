@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, info: vi.fn(), error: vi.fn() } }));
 
 import { resolveWahaChatId } from "./send";
-import { chatIdDaUltimaRecebida, chatIndividualDaMensagem } from "./ultima-recebida";
+import { lastReceivedChatId, messageIndividualChat } from "./ultima-recebida";
 
 let responses: Record<string, { data: unknown; error: unknown }>;
 let filters: Record<string, string[]>;
@@ -54,7 +54,7 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [], error: null },
       messages: { data: [{ external_id: "false_5515999998888@c.us_3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBeNull();
+    expect(await lastReceivedChatId(adminOfTest(), ARGS)).toBeNull();
     expect(queriedItems).not.toContain("messages");
   });
 
@@ -63,7 +63,7 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_5515999998888@c.us_3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBe("5515999998888@c.us");
+    expect(await lastReceivedChatId(adminOfTest(), ARGS)).toBe("5515999998888@c.us");
   });
 
   it("Latest inbound @lid is also valid because WhatsApp supplied it", async () => {
@@ -71,7 +71,7 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_100000000000001@lid_3A60443E83484256AF03" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBe("100000000000001@lid");
+    expect(await lastReceivedChatId(adminOfTest(), ARGS)).toBe("100000000000001@lid");
   });
 
   it("Latest inbound GROUP returns null for normal caller fallback", async () => {
@@ -79,7 +79,7 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_1203630@g.us_3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBeNull();
+    expect(await lastReceivedChatId(adminOfTest(), ARGS)).toBeNull();
   });
 
   it("Bare message IDs without chat return null", async () => {
@@ -87,12 +87,12 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBeNull();
+    expect(await lastReceivedChatId(adminOfTest(), ARGS)).toBeNull();
   });
 
   it("Extra-phone query errors return null without throwing and warn only with organization", async () => {
     responses = { contact_phones: { data: null, error: { message: "banco caiu" } } };
-    await expect(chatIdDaUltimaRecebida(adminOfTest(), ARGS)).resolves.toBeNull();
+    await expect(lastReceivedChatId(adminOfTest(), ARGS)).resolves.toBeNull();
     expect(mocks.warn).toHaveBeenCalledTimes(1);
     expect(mocks.warn.mock.calls[0]![1]).toMatchObject({ organization_id: "org-A" });
   });
@@ -102,12 +102,12 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: null, error: { message: "timeout" } },
     };
-    await expect(chatIdDaUltimaRecebida(adminOfTest(), ARGS)).resolves.toBeNull();
+    await expect(lastReceivedChatId(adminOfTest(), ARGS)).resolves.toBeNull();
     expect(mocks.warn).toHaveBeenCalledTimes(1);
   });
 
   it("Null contacts return null without queries", async () => {
-    expect(await chatIdDaUltimaRecebida(adminOfTest(), { ...ARGS, contactId: null })).toBeNull();
+    expect(await lastReceivedChatId(adminOfTest(), { ...ARGS, contactId: null })).toBeNull();
     expect(queriedItems).toEqual([]);
   });
 
@@ -116,7 +116,7 @@ describe("Latest inbound chat ID — the number the person used", () => {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_5515999998888@c.us_3EB0AAA" }], error: null },
     };
-    await chatIdDaUltimaRecebida(adminOfTest(), ARGS);
+    await lastReceivedChatId(adminOfTest(), ARGS);
     expect(filters.contact_phones).toContain("organization_id=org-A");
     expect(filters.contact_phones).toContain("contact_id=ficha-1");
     expect(filters.messages).toContain("organization_id=org-A");
@@ -181,7 +181,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
   }
 
   it("Removed record phones return null and fall back to primary", async () => {
-    const chat = await chatIdDaUltimaRecebida(
+    const chat = await lastReceivedChatId(
       customer({
         contacts: [contact(PRIMARY)],
         contact_phones: [extra(EXTRA)],
@@ -202,7 +202,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
   });
 
   it("Remaining extra phones return the chat without primary-phone reads", async () => {
-    const chat = await chatIdDaUltimaRecebida(
+    const chat = await lastReceivedChatId(
       customer({
         contact_phones: [extra(EXTRA)],
         messages: [receivedBy("5511999990022@c.us")],
@@ -215,7 +215,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
 
   it("Latest inbound primary phone remains valid even with record extras", async () => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer({
           contacts: [contact(PRIMARY)],
           contact_phones: [extra(EXTRA)],
@@ -228,7 +228,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
 
   it("Ninth-digit variants match without changing the address", async () => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer({
           contacts: [contact(PRIMARY)],
           contact_phones: [extra("+5531988887777")],
@@ -245,13 +245,13 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
       contact_phones: [extra(number)],
       messages: [receivedBy("5511999990022@s.whatsapp.net")],
     });
-    expect(await chatIdDaUltimaRecebida(customer(tablesLocal(EXTRA)), ARGS)).toBe("5511999990022@s.whatsapp.net");
-    expect(await chatIdDaUltimaRecebida(customer(tablesLocal("+5511999990099")), ARGS)).toBeNull();
+    expect(await lastReceivedChatId(customer(tablesLocal(EXTRA)), ARGS)).toBe("5511999990022@s.whatsapp.net");
+    expect(await lastReceivedChatId(customer(tablesLocal("+5511999990099")), ARGS)).toBeNull();
   });
 
   it("@lid has no comparable phone and remains valid without primary reads", async () => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer(
           { contact_phones: [extra(EXTRA)], messages: [receivedBy("100000000000001@lid")] },
           { erroEm: "contacts" },
@@ -264,7 +264,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
 
   it("Failed primary reading returns null with warning; unverified addresses are unused", async () => {
     await expect(
-      chatIdDaUltimaRecebida(
+      lastReceivedChatId(
         customer(
           { contact_phones: [extra(EXTRA)], messages: [receivedBy("5511999990021@c.us")] },
           { erroEm: "contacts" },
@@ -277,7 +277,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
 
   it("Database-missing records without errors return null", async () => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer({ contact_phones: [extra(EXTRA)], messages: [receivedBy("5511999990021@c.us")] }),
         ARGS,
       ),
@@ -291,7 +291,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
     ["sessão", ORG_A],
   ])("Another organization cannot verify the phone: client %s", async (_name, rlsOrg) => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer(
           {
             contacts: [contact("+5511999990021", ORG_B), contact(PRIMARY)],
@@ -312,7 +312,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
     ["sessão", ORG_A],
   ])("Phones on the same organization's record are valid: client %s", async (_nameLocal, rlsOrg) => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer(
           {
             contacts: [contact(PRIMARY)],
@@ -328,7 +328,7 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
 
   it("Primary-only contacts without contact_phones rows return null for normal rules", async () => {
     expect(
-      await chatIdDaUltimaRecebida(
+      await lastReceivedChatId(
         customer({ contacts: [contact(PRIMARY)], messages: [receivedBy("5511999990020@c.us")] }),
         ARGS,
       ),
@@ -339,15 +339,15 @@ describe("Latest inbound chat ID — number must remain on the record", () => {
 
 describe("Individual message chat — no groups", () => {
   it("Accepts @c.us, @s.whatsapp.net and @lid preceded by digits", () => {
-    expect(chatIndividualDaMensagem("5515999998888@c.us")).toBe("5515999998888@c.us");
-    expect(chatIndividualDaMensagem("5515999998888@s.whatsapp.net")).toBe("5515999998888@s.whatsapp.net");
-    expect(chatIndividualDaMensagem("100000000000001@lid")).toBe("100000000000001@lid");
+    expect(messageIndividualChat("5515999998888@c.us")).toBe("5515999998888@c.us");
+    expect(messageIndividualChat("5515999998888@s.whatsapp.net")).toBe("5515999998888@s.whatsapp.net");
+    expect(messageIndividualChat("100000000000001@lid")).toBe("100000000000001@lid");
   });
 
   it("Rejects groups, null, empty and digitless suffixes", () => {
-    expect(chatIndividualDaMensagem("1203630@g.us")).toBeNull();
-    expect(chatIndividualDaMensagem(null)).toBeNull();
-    expect(chatIndividualDaMensagem("@c.us")).toBeNull();
-    expect(chatIndividualDaMensagem("abc@lid")).toBeNull();
+    expect(messageIndividualChat("1203630@g.us")).toBeNull();
+    expect(messageIndividualChat(null)).toBeNull();
+    expect(messageIndividualChat("@c.us")).toBeNull();
+    expect(messageIndividualChat("abc@lid")).toBeNull();
   });
 });

@@ -4,23 +4,23 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  conferirVacuidade,
-  lerInventario,
-  reconciliar,
-  rotasNoDisco,
+  checkNonVacuity,
+  readInventory,
+  reconcile,
+  routesOnDisk,
 } from "../../scripts/inventario-de-telas.leitura";
 
 const ROOT = process.cwd();
 const DOC = path.join(ROOT, "docs", "design-system", "screen-flow", "03-screen-inventory.md");
 
-const inventory = lerInventario(readFileSync(DOC, "utf8"));
-const routes = rotasNoDisco(path.join(ROOT, "app"), (dir) =>
+const inventory = readInventory(readFileSync(DOC, "utf8"));
+const routes = routesOnDisk(path.join(ROOT, "app"), (dir) =>
   readdirSync(dir, { withFileTypes: true }).map((e) => ({
     nome: e.name,
     diretorio: e.isDirectory(),
   })),
 ).sort();
-const reconciliation = reconciliar(inventory, routes);
+const reconciliation = reconcile(inventory, routes);
 
 const COMMAND = "pnpm exec tsx scripts/inventario-de-telas.ts";
 
@@ -32,7 +32,7 @@ describe("screen inventory", () => {
   it("case 1 — the instrument measured something", () => {
 
 
-    conferirVacuidade(inventory, routes);
+    checkNonVacuity(inventory, routes);
     expect(inventory.linhas.length).toBeGreaterThanOrEqual(80);
     expect(routes.length).toBeGreaterThanOrEqual(20);
   });

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -9,6 +9,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * empresa.
  */
 export default async function Layout({ children }: { children: ReactNode }) {
-  if (!(await moduloLigado(createAdminClient(), "propostas"))) notFound();
+  if (!(await isModuleEnabled(createAdminClient(), "propostas"))) notFound();
   return <>{children}</>;
 }

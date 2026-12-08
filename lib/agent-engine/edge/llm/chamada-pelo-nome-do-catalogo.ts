@@ -1,11 +1,11 @@
 
 import { NoSuchToolError, type ToolCallRepairFunction, type ToolSet } from 'ai';
 
-import { COBERTA_PELA_NATIVA } from '@/lib/mcp/tools/ferramentas-do-harness';
+import { COVERED_BY_NATIVE_TOOL } from '@/lib/mcp/tools/ferramentas-do-harness';
 
-export const chamadaPeloNomeDoCatalogo: ToolCallRepairFunction<ToolSet> = async ({ toolCall, tools, inputSchema, error }) => {
+export const callByCatalogName: ToolCallRepairFunction<ToolSet> = async ({ toolCall, tools, inputSchema, error }) => {
   if (!NoSuchToolError.isInstance(error)) return null;
-  const native = COBERTA_PELA_NATIVA[toolCall.toolName]?.nativa;
+  const native = COVERED_BY_NATIVE_TOOL[toolCall.toolName]?.nativa;
 
 
   if (native === undefined || !(native in tools)) return null;

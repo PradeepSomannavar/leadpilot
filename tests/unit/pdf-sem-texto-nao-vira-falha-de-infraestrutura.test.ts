@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ErroDeExtracao, extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
+import { ExtractionError, extractFileText } from "@/lib/ai/rag/ingest/documento";
 import { extractPdfText, PdfExtractError } from "@/lib/ai/rag/extractors/pdf";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -68,7 +68,7 @@ describe("PDF without text x infrastructure failure in extraction", () => {
       new PdfExtractError("o PDF não tem texto selecionável (talvez só imagens)", undefined, "sem_texto"),
     );
 
-    await expect(extrairTextoDoArquivo("org/escaneado.pdf", "pdf")).rejects.toBeInstanceOf(ErroDeExtracao);
+    await expect(extractFileText("org/escaneado.pdf", "pdf")).rejects.toBeInstanceOf(ExtractionError);
     expect(loggedInInfrastructure(consoleError)).toBe(false);
   });
 
@@ -82,7 +82,7 @@ describe("PDF without text x infrastructure failure in extraction", () => {
       motivo: "sem_texto",
     });
 
-    await expect(extrairTextoDoArquivo("org/escaneado.pdf", "pdf")).rejects.toBeInstanceOf(ErroDeExtracao);
+    await expect(extractFileText("org/escaneado.pdf", "pdf")).rejects.toBeInstanceOf(ExtractionError);
     expect(loggedInInfrastructure(consoleError)).toBe(false);
   });
 
@@ -95,7 +95,7 @@ describe("PDF without text x infrastructure failure in extraction", () => {
       ),
     );
 
-    await expect(extrairTextoDoArquivo("org/material.pdf", "pdf")).rejects.toBeInstanceOf(ErroDeExtracao);
+    await expect(extractFileText("org/material.pdf", "pdf")).rejects.toBeInstanceOf(ExtractionError);
     expect(consoleError).toHaveBeenCalledWith(
       LOG_OF_INFRASTRUCTURE,
       "pdfjs-dist failed to extract text from the PDF",

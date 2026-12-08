@@ -1,11 +1,11 @@
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { WelcomeForm } from "./_form";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { createClient } from "@/lib/supabase/server";
-import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
-import { JaEstaPronto } from "../_components/JaEstaPronto";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readInstallationSnapshot } from "@/lib/instalacao/retrato";
+import { ReadyToGo } from "../_components/JaEstaPronto";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -17,23 +17,23 @@ export default async function WelcomePage() {
 
   // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do
   // `branding()` — que lê só o `.env`. O banco vence; o `.env` é o piso.
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
 
   const supabase = await createClient();
-  const retrato = await lerRetratoDaInstalacao({ supabase, orgId: activeOrg.orgId });
+  const retrato = await readInstallationSnapshot({ supabase, orgId: activeOrg.orgId });
 
   return (
     <div className="space-y-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Welcome to", idioma)} {marca.nome}
+          {translate("Welcome to", idioma)} {marca.nome}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Let's set up who'll handle your clients — and where they'll work.", idioma)}
+          {translate("Let's set up who'll handle your clients — and where they'll work.", idioma)}
         </p>
       </header>
 
-      <JaEstaPronto retrato={retrato} idioma={idioma} />
+      <ReadyToGo retrato={retrato} idioma={idioma} />
 
       {/*
         O instalador NUNCA pergunta o nome do negócio: toda organização nasce

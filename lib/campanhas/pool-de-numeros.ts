@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export async function lerPoolExtra(
+export async function readExtraPool(
   admin: SupabaseClient,
   organizationId: string,
   campaignId: string,
@@ -16,7 +16,7 @@ export async function lerPoolExtra(
   return (data ?? []).map((l) => (l as { channel_session_id: string }).channel_session_id);
 }
 
-export interface ResultadoDoPool {
+export interface PoolResult {
   ok: boolean;
 
   recusados: string[];
@@ -24,7 +24,7 @@ export interface ResultadoDoPool {
 }
 
 
-export async function gravarPool(
+export async function writePool(
   admin: SupabaseClient,
   entry: {
     organizationId: string;
@@ -32,7 +32,7 @@ export async function gravarPool(
     principal: string;
     extras: readonly string[];
   },
-): Promise<ResultadoDoPool> {
+): Promise<PoolResult> {
   const desired = [...new Set(entry.extras)].filter((id) => id !== entry.principal);
 
 
@@ -49,7 +49,7 @@ export async function gravarPool(
   }
   const refused = desired.filter((id) => !valid.includes(id));
 
-  const current = await lerPoolExtra(admin, entry.organizationId, entry.campanhaId);
+  const current = await readExtraPool(admin, entry.organizationId, entry.campanhaId);
   const remove = current.filter((id) => !valid.includes(id));
   const insert = valid.filter((id) => !current.includes(id));
 

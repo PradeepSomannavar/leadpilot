@@ -3,10 +3,10 @@ import { ApiErrorCodes } from "@/lib/api/errors";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
-export const LIMITE_MAXIMO = 200;
+export const MAX_LIMIT = 200;
 
 
-export const COLUNAS_DO_TRACO =
+export const TRACE_COLUMNS =
   "id, job_id, preview_run_id, conversation_id, contact_id, agent_id, agent_version_id, is_dry_run, status, abort_reason, error_code, provider, model, messages_sent, historico_mensagens, tokens_in, tokens_out, cost_cents, latency_ms, skills, ferramentas, ferramentas_truncadas, kb_sources, created_at";
 
 type LinhaDoTraco = Omit<
@@ -72,7 +72,7 @@ function records(value: Json): Registro[] {
 }
 
 
-export function codigo(valueLocal: unknown): string | null {
+export function readCode(valueLocal: unknown): string | null {
   return valueLocal === null || valueLocal === undefined || valueLocal === ""
     ? null
     : typeof valueLocal === "string" && CODES.has(valueLocal)
@@ -96,7 +96,7 @@ function identifier(valueLocal4: unknown): string | null {
 }
 
 
-export function reciboDoTraco(row: LinhaDoTraco) {
+export function traceReceipt(row: LinhaDoTraco) {
   return {
     id: row.id,
     job_id: row.job_id,
@@ -111,7 +111,7 @@ export function reciboDoTraco(row: LinhaDoTraco) {
       row.abort_reason !== null && REASONS_OF_ABORT.has(row.abort_reason)
         ? row.abort_reason
         : null,
-    error_code: codigo(row.error_code),
+    error_code: readCode(row.error_code),
     provider: identifier(row.provider),
     model: identifier(row.model),
     messages_sent: number(row.messages_sent),
@@ -130,7 +130,7 @@ export function reciboDoTraco(row: LinhaDoTraco) {
         typeof tool.estado === "string" && STATES.has(tool.estado)
           ? tool.estado
           : null,
-      erro: codigo(tool.erro),
+      erro: readCode(tool.erro),
       duracao_ms: number(tool.duracao_ms),
     })),
     ferramentas_truncadas: row.ferramentas_truncadas,

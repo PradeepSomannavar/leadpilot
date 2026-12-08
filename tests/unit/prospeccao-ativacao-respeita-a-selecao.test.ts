@@ -46,7 +46,7 @@ const config = {
 };
 
 const { activateCampaign } = await import("@/lib/prospecting/store");
-const { RAZAO_NAO_SELECIONADA: REASON_NOT_SELECTED } = await import("@/lib/prospecting/schema");
+const { UNSELECTED_REASON: REASON_NOT_SELECTED } = await import("@/lib/prospecting/schema");
 
 type Row = Record<string, unknown>;
 function fakePool(candidates: Row[], configOfCampaign: unknown = null) {

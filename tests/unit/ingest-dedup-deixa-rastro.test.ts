@@ -85,7 +85,7 @@ describe("ingest dedup leaves trace", () => {
     const source = readFileSync(join(process.cwd(), "lib/waha/ingest.ts"), "utf8");
     const inbound = source.split('if (insertErr?.code === "23505")')[1] ?? "";
     expect(inbound.slice(0, 2000), "reentrega WAHA tem que destravar match_reply").toMatch(
-      /acelerarPipelineDeEventos/,
+      /accelerateEventPipeline/,
     );
   });
 });

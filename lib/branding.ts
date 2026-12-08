@@ -21,7 +21,7 @@ export function resolveBranding(
   };
 }
 
-export function marcaEhADoProduto(brand: Pick<Branding, "name" | "logoUrl">): boolean {
+export function isProductBranding(brand: Pick<Branding, "name" | "logoUrl">): boolean {
   return brand.logoUrl === null && brand.name === DEFAULT_APP_NAME;
 }
 

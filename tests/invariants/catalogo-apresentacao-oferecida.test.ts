@@ -4,10 +4,10 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { apresentacaoOferecidaNoTurno } from "@/lib/catalogo/apresentacao-ligada";
+import { presentationOfferedInTurn } from "@/lib/catalogo/apresentacao-ligada";
 
 vi.mock("@/lib/organizacao/capacidades", () => ({
-  capacidadesDaOrganizacao: vi.fn(async () => ["apresentacao_do_catalogo"]),
+  organizationCapabilities: vi.fn(async () => ["apresentacao_do_catalogo"]),
 }));
 
 const pool = new pg.Pool({
@@ -16,7 +16,7 @@ const pool = new pg.Pool({
 });
 const [ACTIVE, ONLY_INACTIVE, WITHOUTROW] = [randomUUID(), randomUUID(), randomUUID()];
 const offered = (org: string) =>
-  apresentacaoOferecidaNoTurno({} as never, pool, org, {
+  presentationOfferedInTurn({} as never, pool, org, {
     warn: (message) => { throw new Error(message); },
   });
 

@@ -1,10 +1,10 @@
 import { toast } from "sonner";
 
-export interface ResultadoDaTransicao {
+export interface TransitionResult {
   data?: { changed?: boolean; motivo?: string };
 }
 
-export function avisarSeNadaMudou(response: ResultadoDaTransicao | undefined, t: (text: string) => string): boolean {
+export function notifyIfUnchanged(response: TransitionResult | undefined, t: (text: string) => string): boolean {
   if (response?.data?.changed !== false) return false;
   toast.info(t("Nothing changed"), { description: readableReason(response.data.motivo, t) });
   return true;

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { createContactHandler } from "@/app/api/v1/contacts/_handler";
-import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { MESSAGE_PROVIDERS, PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 import { logger } from "@/lib/logger";
 
 vi.mock("@/lib/audit", () => ({
@@ -123,7 +123,7 @@ function customer(
 const SESSION_THAT_DISCA: Row = {
   id: "sessao-que-disca",
   organization_id: ORG,
-  provider: PROVIDERS_DE_TELEFONE[0],
+  provider: PHONE_PROVIDERS[0],
   status: "WORKING",
   archived_at: null,
   created_at: "2026-01-01T00:00:00Z",
@@ -131,8 +131,8 @@ const SESSION_THAT_DISCA: Row = {
 const SESSION_SOCIAL: Row = {
   id: "sessao-social",
   organization_id: ORG,
-  provider: PROVIDERS_DE_MENSAGEM.find(
-    (p) => !(PROVIDERS_DE_TELEFONE as readonly string[]).includes(p),
+  provider: MESSAGE_PROVIDERS.find(
+    (p) => !(PHONE_PROVIDERS as readonly string[]).includes(p),
   )!,
   status: "WORKING",
   archived_at: null,

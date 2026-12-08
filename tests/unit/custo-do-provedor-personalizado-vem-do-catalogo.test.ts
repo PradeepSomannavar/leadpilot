@@ -25,7 +25,7 @@ vi.mock("ai", () => ({
   tool: (t: unknown) => t,
 }));
 
-import { _esquecerPrecosDoCatalogoParaTestes } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { _clearCatalogPricesForTests } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
@@ -151,7 +151,7 @@ const costRecorded = (inserts: unknown[][]) => inserts[0]![11] as number | null;
 const consultedOpreco = (queries: string[]) =>
   queries.some((sql) => sql.includes("candidatos_de_preco"));
 
-beforeEach(() => _esquecerPrecosDoCatalogoParaTestes());
+beforeEach(() => _clearCatalogPricesForTests());
 
 describe("🔴 #3013 — personalized provider with price in the installation catalog", () => {
   it("the call recorded `cost_cents` CALCULATED — is no longer null", async () => {

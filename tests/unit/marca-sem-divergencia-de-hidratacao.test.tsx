@@ -4,12 +4,12 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { relativoEmBarraNormal } from "./helpers/caminho";
+import { relativeWithForwardSlashes } from "./helpers/caminho";
 
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
+import { InstallationBrandingProvider } from "@/lib/branding/contexto";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/ai/agents", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
@@ -20,11 +20,11 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
 }));
 
 
-vi.mock("@/components/shell/ContadorDeCasos", () => ({ ContadorDeCasos: () => null }));
-vi.mock("@/components/shell/ContadorDaFila", () => ({ ContadorDaFila: () => null }));
+vi.mock("@/components/shell/ContadorDeCasos", () => ({ CaseCounter: () => null }));
+vi.mock("@/components/shell/ContadorDaFila", () => ({ QueueCounter: () => null }));
 
 
-vi.mock("@/components/shell/ContadorDeTarefas", () => ({ ContadorDeTarefas: () => null }));
+vi.mock("@/components/shell/ContadorDeTarefas", () => ({ TaskCounter: () => null }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 
 const user = {
@@ -62,7 +62,7 @@ type PublicEnv = Record<string, string> | undefined;
 function renderWithEnvironment(inValue: PublicEnv, tree: React.ReactElement): string {
   (window as unknown as { __PUBLIC_ENV__?: unknown }).__PUBLIC_ENV__ = inValue;
   return renderToStaticMarkup(
-    <MarcaDaInstalacaoProvider marca={BRAND_DATABASE}>{tree}</MarcaDaInstalacaoProvider>,
+    <InstallationBrandingProvider marca={BRAND_DATABASE}>{tree}</InstallationBrandingProvider>,
   );
 }
 
@@ -159,7 +159,7 @@ describe("turnstile: `branding()` is server-only", () => {
 
   it("the `branding()` text in the CODE remains visible when scanning", () => {
     const expected = ["lib/branding.ts"];
-    const seen = varridos.filter(callsBranding).map((f) => relativoEmBarraNormal(ROOT, f));
+    const seen = varridos.filter(callsBranding).map((f) => relativeWithForwardSlashes(ROOT, f));
     expect(expected.filter((e) => !seen.includes(e))).toEqual([]);
   });
 
@@ -170,7 +170,7 @@ describe("turnstile: `branding()` is server-only", () => {
     );
 
     expect(
-      infratores.map((f) => relativoEmBarraNormal(ROOT, f)),
+      infratores.map((f) => relativeWithForwardSlashes(ROOT, f)),
       "`branding()` lê `window.__PUBLIC_ENV__` no navegador e `process.env` no\n" +
         "servidor, e as duas fontes divergem desde que o layout raiz passou a\n" +
         "injetar a marca do BANCO. Num client component isso é hydration mismatch\n" +
@@ -180,7 +180,7 @@ describe("turnstile: `branding()` is server-only", () => {
 
   it("the root layout mounts the provider around `children`", () => {
     const layoutRoot = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
-    expect(layoutRoot).toMatch(/<MarcaDaInstalacaoProvider\s/);
+    expect(layoutRoot).toMatch(/<InstallationBrandingProvider\s/);
     expect(layoutRoot).toMatch(/<MarcaDosClientComponents>/);
   });
 });

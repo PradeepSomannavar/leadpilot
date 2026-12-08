@@ -6,16 +6,16 @@ import { useState } from "react";
 import { useAttendantMetrics, type AttendantMetric } from "@/hooks/metrics/useAttendantMetrics";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatarDuracao } from "@/lib/metrics/canais";
+import { formatDuration } from "@/lib/metrics/canais";
 import { WarningOctagon } from "@/lib/ui/icons";
-import { AtritoPanel } from "./AtritoPanel";
-import { CanaisPanel } from "./CanaisPanel";
-import { MetaDoMesPanel, type EstadoDaMeta } from "./MetaDoMesPanel";
-import { PerdasPanel } from "./PerdasPanel";
-import { PrevisaoPanel } from "./PrevisaoPanel";
-import { SeriePanel } from "./SeriePanel";
-import { useMetasDoMes } from "@/hooks/metrics/useMetasDoMes";
-import { janelaDoMes, mesLocal } from "@/lib/metas/periodo";
+import { FrictionPanel } from "./AtritoPanel";
+import { ChannelsPanel } from "./CanaisPanel";
+import { MonthlyGoalPanel, type GoalState } from "./MetaDoMesPanel";
+import { LossesPanel } from "./PerdasPanel";
+import { ForecastPanel } from "./PrevisaoPanel";
+import { TimeSeriesPanel } from "./SeriePanel";
+import { useMonthlyGoals } from "@/hooks/metrics/useMetasDoMes";
+import { monthWindow, localMonth } from "@/lib/metas/periodo";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 const ALL = "__all__";
 
@@ -41,7 +41,7 @@ const ALL = "__all__";
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
 function attendantLabel(a: AttendantMetric, t: (texto: string) => string): string {
-  return rotuloDoMembro({ full_name: a.name, email: a.email, user_id: a.user_id }, t);
+  return memberLabel({ full_name: a.name, email: a.email, user_id: a.user_id }, t);
 }
 
 interface Props {
@@ -59,9 +59,9 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
 
   // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
   // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`).
-  const [janelaDaMeta] = useState(() => janelaDoMes(mesLocal()));
-  const metasDoMes = useMetasDoMes(janelaDaMeta);
-  const estadoDaMeta: EstadoDaMeta = metasDoMes.isLoading
+  const [janelaDaMeta] = useState(() => monthWindow(localMonth()));
+  const metasDoMes = useMonthlyGoals(janelaDaMeta);
+  const estadoDaMeta: GoalState = metasDoMes.isLoading
     ? "carregando"
     : metasDoMes.isError || !metasDoMes.data
       ? "erro"
@@ -123,7 +123,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
                 .filter((m) => m.role !== "viewer")
                 .map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                     {m.user_id === currentUserId ? ` ${t("(you)")}` : ""}
                   </SelectItem>
                 ))}
@@ -136,17 +136,17 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
           inteiro, ao qual as métricas de área se subordinam (doutrina §3.6).
           Não filtra por atendente — atrito é propriedade do sistema, e quebrá-lo
           por pessoa convida a otimização local que degrada o todo. */}
-      <AtritoPanel podeEditarRegua={canCompare} />
+      <FrictionPanel podeEditarRegua={canCompare} />
 
       {/* Relatório "Perdas" (#1537): manager+, porque é o funil inteiro — o
           mesmo critério do /metrics para quem compara. */}
-      {canCompare ? <PerdasPanel /> : null}
+      {canCompare ? <LossesPanel /> : null}
 
       {/* Previsão ponderada do funil (issue #1535): por mês × moeda, com os
           baldes "sem data" e "sem probabilidade" à parte. Depois do atrito de
           propósito — é o número da EQUIPE comercial, que se subordina ao do
           sistema inteiro acima. */}
-      <PrevisaoPanel />
+      <ForecastPanel />
 
       {/* A meta do mês (issue #3025, fatia 1) logo acima do funil: é o ALVO, e
           as barras do funil abaixo são o caminho até ele. O denominador é da
@@ -154,7 +154,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
           `Select` — o alvo é um só, e o realizado é o que a empresa fechou.
           `canCompare` (manager+) abre a porta do cadastro, a mesma régua da
           action. */}
-      <MetaDoMesPanel
+      <MonthlyGoalPanel
         estado={estadoDaMeta}
         periodo={metasDoMes.data?.data.periodo ?? null}
         metas={metasDoMes.data?.data.metas ?? []}
@@ -236,8 +236,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
                       data-rotulo={t("1st reply (average / median)")}
                       className={`${CELULA_DE_NUMERO} max-md:col-span-2`}
                     >
-                      {formatarDuracao(a.avg_first_response_seconds)} ·{" "}
-                      {formatarDuracao(a.median_first_response_seconds)}
+                      {formatDuration(a.avg_first_response_seconds)} ·{" "}
+                      {formatDuration(a.median_first_response_seconds)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -251,8 +251,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
           atendente da página, agora pelo NÚMERO — a unidade de trabalho da
           operação (rodízio #1330). Fora do filtro de atendente a RLS é quem
           escopa: agent vê as próprias conversas, manager+ a organização. */}
-      <CanaisPanel owner={selectedOwner} />
-      <SeriePanel />
+      <ChannelsPanel owner={selectedOwner} />
+      <TimeSeriesPanel />
     </div>
   );
 }

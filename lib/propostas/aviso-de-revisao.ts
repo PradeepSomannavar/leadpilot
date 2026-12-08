@@ -1,17 +1,17 @@
 // lib/propostas/aviso-de-revisao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
-import { montarDocumentoDaProposta, type PropostaParaDocumento } from "./documento/documento-da-proposta";
-import type { ContatoParaDocumento } from "./documento/montar-dados";
+import { buildProposalDocument, type ProposalForDocument } from "./documento/documento-da-proposta";
+import type { ContactForDocument } from "./documento/montar-dados";
 
 
-export const EVENTO_PROPOSTA_PRONTA_PARA_REVISAO = "proposal.ready_for_review";
+export const PROPOSAL_READY_FOR_REVIEW_EVENT = "proposal.ready_for_review";
 
 const TITLE_MAXIMUM = 80;
 
-export function tituloDoAviso(title: string | null, customer: string | null): string {
+export function noticeTitle(title: string | null, customer: string | null): string {
   const name = (title ?? "").trim().slice(0, TITLE_MAXIMUM) || "untitled";
   return customer ? `Proposal «${name}» for ${customer} is ready for review` : `Proposal «${name}» is ready for review`;
 }
@@ -20,7 +20,7 @@ async function contactOfProposal(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string | null,
-): Promise<ContatoParaDocumento | null> {
+): Promise<ContactForDocument | null> {
   if (!contactId) return null;
   const { data } = await supabase
     .from("contacts")
@@ -28,14 +28,14 @@ async function contactOfProposal(
     .eq("organization_id", organizationId)
     .eq("id", contactId)
     .maybeSingle();
-  return (data as ContatoParaDocumento | null) ?? null;
+  return (data as ContactForDocument | null) ?? null;
 }
 
 /**
  * Abre o aviso "proposta pronta para revisão" na Central quando a IA
  * rascunha — e, SÓ quando abre um item novo, emite o evento que o aviso no …
  */
-export async function avisarQuePropostaPrecisaDeRevisao(
+export async function notifyProposalNeedsReview(
   supabase: SupabaseClient,
   organizationId: string,
   proposalId: string,
@@ -58,13 +58,13 @@ export async function avisarQuePropostaPrecisaDeRevisao(
       .eq("id", proposalId)
       .maybeSingle();
     const proposal = row as { titulo: string | null; lead_id: string | null; contact_id: string | null } | null;
-    const customer = nomeDoContato(await contactOfProposal(supabase, organizationId, proposal?.contact_id ?? null));
+    const customer = contactName(await contactOfProposal(supabase, organizationId, proposal?.contact_id ?? null));
 
     const { error } = await supabase.from("agent_inbox_items").insert({
       organization_id: organizationId,
       kind: "proposta_pronta_para_revisao",
       severity: "warn",
-      title: tituloDoAviso(proposal?.titulo ?? null, customer),
+      title: noticeTitle(proposal?.titulo ?? null, customer),
       body: "The AI drafted this proposal. Confirm the template, fill in what's missing in the document and check the prices before sending.",
       ref_kind: "proposal",
       ref_id: proposalId,
@@ -94,7 +94,7 @@ export async function avisarQuePropostaPrecisaDeRevisao(
 }
 
 
-export async function resolverAvisoDeRevisaoSeProntaOuEncerrada(
+export async function resolveReviewNoticeIfReadyOrClosed(
   supabase: SupabaseClient,
   organizationId: string,
   proposalId: string,
@@ -110,11 +110,11 @@ export async function resolverAvisoDeRevisaoSeProntaOuEncerrada(
         .eq("organization_id", organizationId)
         .eq("id", proposalId)
         .maybeSingle();
-      const proposal = data as (PropostaParaDocumento & { pricing_status: string; contact_id: string | null }) | null;
+      const proposal = data as (ProposalForDocument & { pricing_status: string; contact_id: string | null }) | null;
       if (!proposal || proposal.template_slug === null || proposal.pricing_status === "missing") return;
 
       const contact = await contactOfProposal(supabase, organizationId, proposal.contact_id);
-      const document = await montarDocumentoDaProposta(supabase, organizationId, proposal, contact);
+      const document = await buildProposalDocument(supabase, organizationId, proposal, contact);
       if (!document || document.camposFaltando.length > 0) return;
     }
 

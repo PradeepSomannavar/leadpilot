@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { runsListQuerySchema } from "@/lib/ai/agents/validation";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,7 @@ interface LlmCallRow {
 }
 
 /** What the PREVIEW run stores (#4426) and the test row displays. */
-export interface ConteudoDoTeste {
+export interface TestContent {
   input_text: string | null;
   output_text: string | null;
   /**
@@ -73,8 +73,8 @@ async function testContentByRun(
   supabase: SessionClient,
   calls: readonly LlmCallRow[],
   requestId: string,
-): Promise<Map<string, ConteudoDoTeste>> {
-  const contentByRun = new Map<string, ConteudoDoTeste>();
+): Promise<Map<string, TestContent>> {
+  const contentByRun = new Map<string, TestContent>();
   const ids = Array.from(
     new Set(
       calls
@@ -99,7 +99,7 @@ async function testContentByRun(
     return contentByRun;
   }
 
-  for (const row of (data ?? []) as Array<{ id: string } & ConteudoDoTeste>) {
+  for (const row of (data ?? []) as Array<{ id: string } & TestContent>) {
     contentByRun.set(row.id, {
       input_text: row.input_text,
       output_text: row.output_text,
@@ -113,9 +113,9 @@ async function testContentByRun(
  * `llm_calls` → the shape already consumed by the screen. Exported so the test can measure
  * the mapping without a database (`tests/unit/aba-de-execucoes-le-o-motor-vivo`).
  */
-export function paraLinhaDeExecucao(
+export function toExecutionRow(
   c: LlmCallRow,
-  testContent: ConteudoDoTeste | null = null,
+  testContent: TestContent | null = null,
 ): Record<string, unknown> {
   return {
     id: c.id,
@@ -185,7 +185,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const sp = req.nextUrl.searchParams;
@@ -235,7 +235,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   // text (the map contains only this page's previews).
   const testContent = await testContentByRun(supabase, calls, requestId);
   const rows = calls.map((call) =>
-    paraLinhaDeExecucao(call, (call.preview_run_id && testContent.get(call.preview_run_id)) || null),
+    toExecutionRow(call, (call.preview_run_id && testContent.get(call.preview_run_id)) || null),
   );
   const hasMore = rows.length > q.limit;
   const slice = hasMore ? rows.slice(0, q.limit) : rows;

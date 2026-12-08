@@ -6,10 +6,10 @@ import type { Logger } from "../../obs/logger";
 import type { TokenUsage } from "./pricing";
 
 
-export type DbDePreco = Pick<pg.Pool, "query">;
+export type PricingDb = Pick<pg.Pool, "query">;
 
 
-export interface PrecoDaInstalacao {
+export interface InstallationPrice {
   entradaCentsPorMilhao: number;
   saidaCentsPorMilhao: number;
 
@@ -21,7 +21,7 @@ const TTL_MS = 5 * 60_000;
 
 interface Stored {
   lidoEm: number;
-  preco: PrecoDaInstalacao | null;
+  preco: InstallationPrice | null;
 }
 
 
@@ -31,13 +31,13 @@ const memo = new Map<string, Stored>();
 const warned = new Set<string>();
 
 
-export function _esquecerPrecosDoCatalogoParaTestes(): void {
+export function _clearCatalogPricesForTests(): void {
   memo.clear();
   warned.clear();
 }
 
 
-export function candidatosDeId(model: string): string[] {
+export function candidateIds(model: string): string[] {
   const withoutPrefix = model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
   const withoutDate = (id: string) => id.replace(/-\d{8}$/, "").replace(/-\d{4}-\d{2}-\d{2}$/, "");
   const withHyphen = (id: string) => id.replace(/\./g, "-");
@@ -99,11 +99,11 @@ function number(value: string | number | null): number {
 }
 
 
-export function escolherPrecoDaLinha(
+export function chooseRowPrice(
   rows: readonly DatabasePriceRow[],
   candidateItems: readonly string[],
   provider: string,
-): PrecoDaInstalacao | null {
+): InstallationPrice | null {
   for (const id of candidateItems) {
     const fromId = rows.filter((l) => l.id === id);
     if (fromId.length === 0) continue;
@@ -135,21 +135,21 @@ export function escolherPrecoDaLinha(
 const FAILED = Symbol("leitura_do_preco_falhou");
 
 async function readPrice(
-  db: DbDePreco,
+  db: PricingDb,
   model: string,
   provider: string,
   now: number,
   log?: Logger,
-): Promise<PrecoDaInstalacao | null | typeof FAILED> {
+): Promise<InstallationPrice | null | typeof FAILED> {
   const key = `${provider}|${model}`;
   const stored = memo.get(key);
   if (stored !== undefined && now - stored.lidoEm < TTL_MS) return stored.preco;
 
   try {
-    const candidateItems = candidatosDeId(model);
+    const candidateItems = candidateIds(model);
 
     const { rows } = await db.query<DatabasePriceRow>(SQL, [candidateItems]);
-    const price = escolherPrecoDaLinha(rows ?? [], candidateItems, provider);
+    const price = chooseRowPrice(rows ?? [], candidateItems, provider);
     memo.set(key, { lidoEm: now, preco: price });
     return price;
   } catch (error) {
@@ -165,18 +165,18 @@ async function readPrice(
 }
 
 
-export async function precoDaInstalacao(
-  db: DbDePreco,
+export async function installationPrice(
+  db: PricingDb,
   model: string,
   provider: string,
   now = Date.now(),
-): Promise<PrecoDaInstalacao | null> {
+): Promise<InstallationPrice | null> {
   const price = await readPrice(db, model, provider, now);
   return price === FAILED ? null : price;
 }
 
 
-export function custoComPrecoDaInstalacao(price: PrecoDaInstalacao, usage: TokenUsage): number {
+export function costWithInstallationPrice(price: InstallationPrice, usage: TokenUsage): number {
   return (
     (usage.inputTokens * price.entradaCentsPorMilhao +
       usage.outputTokens * price.saidaCentsPorMilhao) /
@@ -185,8 +185,8 @@ export function custoComPrecoDaInstalacao(price: PrecoDaInstalacao, usage: Token
 }
 
 
-export async function custoDoModeloForaDoMotor(
-  db: DbDePreco,
+export async function modelCostOutsideEngine(
+  db: PricingDb,
   input: { model: string; provider: string; usage: TokenUsage; log?: Logger; agora?: number },
 ): Promise<number | null> {
   const price = await readPrice(
@@ -211,5 +211,5 @@ export async function custoDoModeloForaDoMotor(
     }
     return null;
   }
-  return custoComPrecoDaInstalacao(price, input.usage);
+  return costWithInstallationPrice(price, input.usage);
 }

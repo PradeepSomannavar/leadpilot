@@ -61,7 +61,7 @@ describe("every OAuth callback is reachable without session cookie", () => {
 
   it("the link is checked BEFORE the nonce is burned", () => {
     const source = readFileSync("app/api/v1/agenda/google/callback/route.ts", "utf8");
-    const checks = source.indexOf("if (!vinculoConfere(");
+    const checks = source.indexOf("if (!isBindingValid(");
     const burns = source.indexOf("calendar_oauth_nonces");
     expect(checks, "a CHAMADA `if (!vinculoConfere(` sumiu do callback").toBeGreaterThan(-1);
     expect(burns, "a queima do nonce sumiu do callback").toBeGreaterThan(-1);

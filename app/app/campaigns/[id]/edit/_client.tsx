@@ -10,30 +10,30 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  useCampanha,
-  useEditarCampanha,
-  useModelosDaCampanha,
-  usePreviaDaAudiencia,
+  useCampaign,
+  useEditCampaign,
+  useCampaignTemplates,
+  useAudiencePreview,
 } from "@/hooks/campanhas/useCampanhas";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
-import { useAgentesPublicados, useEtapas, useFunis } from "@/hooks/campanhas/useDestinoDaCampanha";
-import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
-import { SeletorDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
+import { usePublishedAgents, useStages, usePipelines } from "@/hooks/campanhas/useDestinoDaCampanha";
+import { PreviewWithValues } from "@/components/variaveis/PreviaComValores";
+import { VariablePicker } from "@/components/variaveis/SeletorDeVariavel";
 
 import {
-  ModeloDaCampanha,
-  variaveisIncompletas,
-  type EscolhaDoModelo,
+  CampaignTemplate,
+  incompleteVariables,
+  type TemplateChoice,
 } from "../../_components/ModeloDaCampanha";
 
-export function EditarCampanha({ id }: { id: string }) {
+export function EditCampaign({ id }: { id: string }) {
   const t = useT();
   const router = useRouter();
-  const campaign = useCampanha(id);
+  const campaign = useCampaign(id);
   const channels = useChannelSessions();
-  const save = useEditarCampanha(id);
-  const preview = usePreviaDaAudiencia();
+  const save = useEditCampaign(id);
+  const preview = useAudiencePreview();
 
   const [campaignName, setName] = useState("");
   const [channel, setChannel] = useState("");
@@ -48,11 +48,11 @@ export function EditarCampanha({ id }: { id: string }) {
   const [stage, setStage] = useState("");
   const [agent, setAgent] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const [template, setTemplate] = useState<EscolhaDoModelo | null>(null);
+  const [template, setTemplate] = useState<TemplateChoice | null>(null);
 
-  const pipelines = useFunis();
-  const stages = useEtapas(pipeline || null);
-  const agents = useAgentesPublicados();
+  const pipelines = usePipelines();
+  const stages = useStages(pipeline || null);
+  const agents = usePublishedAgents();
 
   // Load only once: afterward, the person's input takes precedence. Without
   // this lock, the detail's `refetchInterval` would erase the ongoing edit.
@@ -101,7 +101,7 @@ export function EditarCampanha({ id }: { id: string }) {
 
   // What the selected number accepts: free text (QR) or an approved template (official).
   // Before loading returns: a hook cannot be conditional.
-  const channelData = useModelosDaCampanha(channel);
+  const channelData = useCampaignTemplates(channel);
 
   if (campaign.isLoading || !loaded) {
     return (
@@ -155,7 +155,7 @@ export function EditarCampanha({ id }: { id: string }) {
   const templateReady =
     template !== null &&
     selectedTemplate !== null &&
-    variaveisIncompletas(selectedTemplate, template.variables).length === 0;
+    incompleteVariables(selectedTemplate, template.variables).length === 0;
 
   const canSave =
     campaignName.trim() !== "" &&
@@ -378,7 +378,7 @@ export function EditarCampanha({ id }: { id: string }) {
       <Card className="space-y-4 p-4">
         <h2 className="font-medium">{t("Message")}</h2>
         {isOfficial ? (
-          <ModeloDaCampanha
+          <CampaignTemplate
             channelSessionId={channel}
             provider={channelProvider}
             valor={template}
@@ -392,8 +392,8 @@ export function EditarCampanha({ id }: { id: string }) {
               onChange={(e) => setText(e.target.value)}
               aria-label={t("Message text")}
             />
-            <PreviaComValores texto={text} fonte="campanha" />
-            <SeletorDeVariavel
+            <PreviewWithValues texto={text} fonte="campanha" />
+            <VariablePicker
               fonte="campanha"
               onInserir={(token) => setText((current) => `${current}${token}`)}
             />

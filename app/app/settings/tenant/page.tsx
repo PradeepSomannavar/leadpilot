@@ -1,23 +1,23 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { alineasDoArt15Visiveis, art15DoControlador } from "@/lib/legal/art15";
-import { moedaServidaOu } from "@/lib/money";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { visibleArt15Subparagraphs, controllerArt15 } from "@/lib/legal/art15";
+import { supportedCurrencyOr } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { Art15Form } from "./_art15";
-import { CatalogoDaEmpresaForm } from "./_catalogo";
-import { ZonaDePerigoDaOrganizacao } from "./_danger-zone";
-import { InboxDaEmpresaForm } from "./_inbox";
+import { CompanyCatalogForm } from "./_catalogo";
+import { OrganizationDangerZone } from "./_danger-zone";
+import { CompanyInboxForm } from "./_inbox";
 import { TenantForm } from "./_form";
-import { InterfaceDaEmpresaForm } from "./_interface";
-import { PerfisDoTextoRetidoForm } from "./_permissoes";
-import { perfisDoTextoRetido } from "@/lib/messaging/texto-retido";
-import { camposDoNegocioDosFunis } from "@/lib/leads/compras-do-contato";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { CompanyInterfaceForm } from "./_interface";
+import { RetainedTextProfilesForm } from "./_permissoes";
+import { retainedTextRoles } from "@/lib/messaging/texto-retido";
+import { pipelineDealFields } from "@/lib/leads/compras-do-contato";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 
 export const dynamic = "force-dynamic";
 
@@ -62,20 +62,20 @@ export default async function TenantSettingsPage() {
     .from("crm_pipelines")
     .select("settings")
     .eq("organization_id", activeOrg.orgId);
-  const camposDeCompra = camposDoNegocioDosFunis(funis ?? []);
+  const camposDeCompra = pipelineDealFields(funis ?? []);
 
   const row = (data ?? null) as OrgRow | null;
   const idioma = user.idioma;
   // O bloco lido pela MESMA função que o relatório lê (`art15DoControlador`):
-  const alineas = row ? art15DoControlador(row.settings) : null;
+  const alineas = row ? controllerArt15(row.settings) : null;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Organization", idioma)} idioma={idioma}>
+      <SubpageHeader titulo={translate("Organization", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Company data, media retention, DPO. Admin only.", idioma)}
+          {translate("Company data, media retention, DPO. Admin only.", idioma)}
         </p>
-      </CabecalhoDaSubTela>
+      </SubpageHeader>
       {row && (
         <TenantForm
           initial={{
@@ -88,8 +88,8 @@ export default async function TenantSettingsPage() {
             timezone: row.timezone,
             // `en-US` saiu da lista (nunca teve tradução). Uma linha antiga
             // com ele cai no padrão em vez de quebrar a tela.
-            locale: normalizarIdioma(row.locale),
-            currency: moedaServidaOu(row.currency),
+            locale: normalizeLanguage(row.locale),
+            currency: supportedCurrencyOr(row.currency),
             media_retention_days: row.media_retention_days,
             media_retention_enforced: row.media_retention_enforced,
             dpo_email: row.dpo_email,
@@ -97,7 +97,7 @@ export default async function TenantSettingsPage() {
           }}
         />
       )}
-      {row && alineas && alineasDoArt15Visiveis(row.country) && (
+      {row && alineas && visibleArt15Subparagraphs(row.country) && (
         <Art15Form
           pais={row.country}
           initial={{
@@ -108,25 +108,25 @@ export default async function TenantSettingsPage() {
         />
       )}
       {row && (
-        <InterfaceDaEmpresaForm
+        <CompanyInterfaceForm
           initial={row.interface_settings}
           role={activeOrg.role}
           camposDeCompra={camposDeCompra}
         />
       )}
-      {row && <InboxDaEmpresaForm initial={row.interface_settings} />}
+      {row && <CompanyInboxForm initial={row.interface_settings} />}
       {/* Permissões (#4500): quem pode revelar o texto de uma mensagem que o
           contato apagou. Abre VAZIA — o admin marca e salva. */}
-      {row && <PerfisDoTextoRetidoForm inicial={perfisDoTextoRetido(row.settings)} />}
+      {row && <RetainedTextProfilesForm inicial={retainedTextRoles(row.settings)} />}
       {row && (
-        <CatalogoDaEmpresaForm
+        <CompanyCatalogForm
           inicial={{
-            apresentacao: capacidadesLigadas(row.settings, []).includes("apresentacao_do_catalogo"),
-            capacidade: capacidadesLigadas(row.settings, []).includes("capacidade_do_produto"),
+            apresentacao: enabledCapabilities(row.settings, []).includes("apresentacao_do_catalogo"),
+            capacidade: enabledCapabilities(row.settings, []).includes("capacidade_do_produto"),
           }}
         />
       )}
-      {row && <ZonaDePerigoDaOrganizacao displayName={row.display_name} />}
+      {row && <OrganizationDangerZone displayName={row.display_name} />}
     </div>
   );
 }

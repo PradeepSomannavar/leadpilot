@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { recalculaScoreDoLead } from "../../lib/leads/score-writer";
+import { recalculateLeadScore } from "../../lib/leads/score-writer";
 import { GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
 
@@ -89,7 +89,7 @@ describe("o escritor real do score satisfaz a constraint (CRMV5W)", () => {
   it("CONTROL: with commitment, the writer records and the line comes in", async () => {
 
 
-    const r = await recalculaScoreDoLead(pool, GOV_ORG, LEAD_WITH_LASTRO);
+    const r = await recalculateLeadScore(pool, GOV_ORG, LEAD_WITH_LASTRO);
     expect(r.gravou, `o escritor recusou o caso de controle: ${r.motivo ?? "sem motivo"}`).toBe(
       true,
     );
@@ -100,7 +100,7 @@ describe("o escritor real do score satisfaz a constraint (CRMV5W)", () => {
 
   it("only qualification: the writer cannot exceed 23514 or leave the lead without a score", async () => {
     let error: unknown = null;
-    const r = await recalculaScoreDoLead(pool, GOV_ORG, LEAD_ONLY_BANT).catch((e) => {
+    const r = await recalculateLeadScore(pool, GOV_ORG, LEAD_ONLY_BANT).catch((e) => {
       error = e;
       return null;
     });

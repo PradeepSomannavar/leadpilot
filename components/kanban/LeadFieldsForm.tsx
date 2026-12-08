@@ -13,13 +13,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
-import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
-import { soChavesAlteradas } from "@/lib/leads/custom-fields-so-diff";
+import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
+import { onlyChangedKeys } from "@/lib/leads/custom-fields-so-diff";
 import { CustomFieldsEditor, type CustomFieldDef } from "@/components/contacts/CustomFieldsEditor";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
-import { EcoDoValor } from "./EcoDoValor";
-import type { CampoConfirmadoDoDocumento } from "./RevisaoDoDocumento";
+import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
+import { ValueEcho } from "./EcoDoValor";
+import type { ConfirmedDocumentField } from "./RevisaoDoDocumento";
 
 interface FormShape {
   title: string;
@@ -30,8 +30,8 @@ interface FormShape {
   expected_close_date: string;
 }
 
-export interface ControleDosCamposDoNegocio {
-  confirmarCampo: (confirmed: CampoConfirmadoDoDocumento) => void;
+export interface DealFieldsControl {
+  confirmarCampo: (confirmed: ConfirmedDocumentField) => void;
 }
 
 interface Props {
@@ -40,7 +40,7 @@ interface Props {
   fieldDefs?: CustomFieldDef[];
   onSaved?: () => void;
   onCancel?: () => void;
-  controle?: Ref<ControleDosCamposDoNegocio>;
+  controle?: Ref<DealFieldsControl>;
   descricaoAlta?: boolean;
 }
 
@@ -56,7 +56,7 @@ function monthsAsText(months: number | null | undefined): string {
 export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCancel, controle: controlLocal, descricaoAlta: descriptionHigh = false }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const currencyOfValue = lead.currency ?? org?.currency ?? MOEDA_PADRAO;
+  const currencyOfValue = lead.currency ?? org?.currency ?? DEFAULT_CURRENCY;
   const edit = useEditLead(pipelineId);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>(lead.custom_fields ?? {});
   const [fieldsLoaded, setFieldsLoaded] = useState<Record<string, unknown>>(
@@ -101,7 +101,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
     const reais = values.valueReais.trim();
     let valueCents: number | null = null;
     if (reais.length > 0) {
-      valueCents = parseReaisToCents(reais, currencyOfValue);
+      valueCents = parseCurrencyToCents(reais, currencyOfValue);
       if (valueCents === null) {
         form.setError("valueReais", { message: t("Invalid value") });
         return;
@@ -110,7 +110,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
 
     const deletedAMonthlyFee =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
-    const read = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
       deletedAMonthlyFee ? "" : values.recorrenciaMeses,
       currencyOfValue,
@@ -134,7 +134,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
       ...read.trio,
       expected_close_date: values.expected_close_date || null,
       ...(fieldDefs.length > 0
-        ? { custom_fields: soChavesAlteradas(fieldsLoaded, customFields) }
+        ? { custom_fields: onlyChangedKeys(fieldsLoaded, customFields) }
         : {}),
     };
 
@@ -176,14 +176,14 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(currencyOfValue)})</Label>
+            <Label htmlFor="valueReais">{t("Value")} ({currencySymbol(currencyOfValue)})</Label>
             <Input
               id="valueReais"
               inputMode="decimal"
               placeholder="0,00"
               {...form.register("valueReais")}
             />
-            <EcoDoValor control={form.control} moeda={currencyOfValue} />
+            <ValueEcho control={form.control} moeda={currencyOfValue} />
             {form.formState.errors.valueReais && (
               <p className="text-xs text-error-fg">
                 {t(form.formState.errors.valueReais.message ?? "")}
@@ -203,7 +203,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="valorRecorrenteReais">
-              {t("Recurring value (monthly)")} ({simboloDaMoeda(currencyOfValue)})
+              {t("Recurring value (monthly)")} ({currencySymbol(currencyOfValue)})
             </Label>
             <Input
               id="valorRecorrenteReais"
@@ -211,7 +211,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
               placeholder="0,00"
               {...form.register("valorRecorrenteReais")}
             />
-            <EcoDoValor
+            <ValueEcho
               control={form.control}
               moeda={currencyOfValue}
               campo="valorRecorrenteReais"

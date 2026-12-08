@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
-import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
-import type { SonecaDaFila } from "@/lib/agent-engine/queue/soneca";
+import { runQueueLoop } from "@/lib/agent-engine/queue/loop";
+import type { QueueSleep } from "@/lib/agent-engine/queue/soneca";
 
 const INTERVALOS = { ociosoMs: 2_000, retryMs: 250, ociosoMaxMs: 60_000 };
 
 
-function sonecaInerte(): SonecaDaFila {
+function sonecaInerte(): QueueSleep {
   return { acordar: () => undefined, geracao: () => 0, dormir: async () => undefined };
 }
 
@@ -31,7 +31,7 @@ describe("queue × shutdown", () => {
       return 0;
     });
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: clock,
       claimar,
       aoClaimar: () => undefined,
@@ -56,7 +56,7 @@ describe("queue × shutdown", () => {
       return [{ id: "job-9" }];
     });
 
-    await rodarLoopDaFila({
+    await runQueueLoop({
       relogio: async () => 0,
       claimar,
       aoClaimar: (jobs) => void despachados.push(...jobs),

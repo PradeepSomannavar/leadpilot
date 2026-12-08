@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PROVIDERS_DE_MENSAGEM,
-  PROVIDERS_DE_TELEFONE,
-  transportaMensagem,
+  MESSAGE_PROVIDERS,
+  PHONE_PROVIDERS,
+  carriesMessages,
 } from "@/lib/channels/capabilities";
 
-import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
-import { decidirRemetenteDoLembrete, type CanalDoLembrete } from "./remetente-do-lembrete";
+import { decideReminderSender, type ReminderChannel } from "./remetente-do-lembrete";
 
 const now = new Date("2026-10-29T12:00:00Z");
 const tenMinutesAgo = new Date("2026-10-29T11:50:00Z").toISOString();
 
-const DEVICE_ACCESS_PROVIDERS: readonly string[] = PROVIDERS_DE_TELEFONE;
+const DEVICE_ACCESS_PROVIDERS: readonly string[] = PHONE_PROVIDERS;
 
-const DEVICE_PROVIDER = PROVIDERS_DE_TELEFONE[0] as string;
+const DEVICE_PROVIDER = PHONE_PROVIDERS[0] as string;
 
-const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
+const PROVIDER_SOCIAL = MESSAGE_PROVIDERS.find(
   (p) => !DEVICE_ACCESS_PROVIDERS.includes(p),
 ) as string;
 
-function channel(id: string, provider: string): CanalDoLembrete {
+function channel(id: string, provider: string): ReminderChannel {
   return {
     id,
     provider,
@@ -39,45 +39,45 @@ describe("the reminder chooses the contact's channel (#2594)", () => {
   it("the matrix offers an eligible phone channel and an eligible social channel (scenario guard)", () => {
     expect(DEVICE_ACCESS_PROVIDERS).toContain(fromPhone.provider);
     expect(DEVICE_ACCESS_PROVIDERS).not.toContain(social.provider);
-    expect(transportaMensagem(fromPhone.provider)).toBe(true);
-    expect(transportaMensagem(social.provider)).toBe(true);
+    expect(carriesMessages(fromPhone.provider)).toBe(true);
+    expect(carriesMessages(social.provider)).toBe(true);
   });
 
   it("with a phone, chooses the phone channel (WhatsApp) even with eligible social", () => {
-    const r = decidirRemetenteDoLembrete([social, fromPhone], null, now, "5541999999999");
+    const r = decideReminderSender([social, fromPhone], null, now, "5541999999999");
     expect(r.canal?.id).toBe("c-telefone");
     expect(r.motivo).toBeNull();
   });
 
   it("without a phone, chooses the social channel", () => {
-    const r = decidirRemetenteDoLembrete([fromPhone, social], null, now, null);
+    const r = decideReminderSender([fromPhone, social], null, now, null);
     expect(r.canal?.id).toBe("c-social");
   });
 
   it("without phone information, preserves the previous ambiguous behavior", () => {
-    const r = decidirRemetenteDoLembrete([fromPhone, social], null, now);
+    const r = decideReminderSender([fromPhone, social], null, now);
     expect(r.canal).toBeNull();
     expect(r.motivo).toBe("remetente_ambiguo");
   });
 
   it("the specified link remains authoritative over preference", () => {
-    const r = decidirRemetenteDoLembrete([social, fromPhone], "c-social", now, "5541999999999");
+    const r = decideReminderSender([social, fromPhone], "c-social", now, "5541999999999");
     expect(r.canal?.id).toBe("c-social");
   });
 
   it("preference only breaks ties among ELIGIBLE channels: an out-of-window phone channel does not silence eligible social", () => {
-    const restricted = (PROVIDERS_DE_TELEFONE as readonly string[]).find(
-      (p) => !canalAceitaTextoLivreAgora(p, null, now),
+    const restricted = (PHONE_PROVIDERS as readonly string[]).find(
+      (p) => !channelAcceptsFreeTextNow(p, null, now),
     ) as string;
     expect(restricted).toBeTruthy();
     const closed = { ...channel("c-telefone", restricted), lastInboundAt: null };
-    const r = decidirRemetenteDoLembrete([closed, social], null, now, "5541999999999");
+    const r = decideReminderSender([closed, social], null, now, "5541999999999");
     expect(r.canal?.id).toBe("c-social");
   });
 
   it("a disabled phone channel does not silence eligible social", () => {
     const off = { ...fromPhone, metadata: { disabled: true } };
-    const r = decidirRemetenteDoLembrete([off, social], null, now, "5541999999999");
+    const r = decideReminderSender([off, social], null, now, "5541999999999");
     expect(r.canal?.id).toBe("c-social");
   });
 });

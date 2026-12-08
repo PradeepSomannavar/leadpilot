@@ -1,11 +1,11 @@
 import type pg from 'pg';
 import { costCents } from '@/lib/agent-engine/edge/llm/pricing';
-import type { EscolhaDoJev } from '@/lib/ai/decisao/roteador';
+import type { JevChoice } from '@/lib/ai/decisao/roteador';
 import type { TurnAgentResolution } from './resolve-turn-agent';
 import { logger } from '@/lib/logger';
 
 
-export async function registrarDecisaoDoRoteador(db: pg.Pool, data: {
+export async function recordRouterDecision(db: pg.Pool, data: {
   organizationId: string;
   routerId: string;
   conversationId: string;
@@ -17,7 +17,7 @@ export async function registrarDecisaoDoRoteador(db: pg.Pool, data: {
   motivoReserva: 'falha_jev' | 'baixa_confianca' | 'sem_intencao' | 'intencao_invalida' | null;
   intentJev: string | null;
   intentTradicional: string | null;
-  jev: EscolhaDoJev | null;
+  jev: JevChoice | null;
   jevSolicitado: boolean;
   chamouTradicional: boolean;
   resultado: TurnAgentResolution;

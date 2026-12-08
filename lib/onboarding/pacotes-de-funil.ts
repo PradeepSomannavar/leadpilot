@@ -1,14 +1,14 @@
 
-import type { PropostaDeFunil } from "@/lib/onboarding/proposta-de-funil";
+import type { PipelineProposal } from "@/lib/onboarding/proposta-de-funil";
 
-export interface PacoteDeFunil {
+export interface PipelinePackage {
   id: string;
 
   comoSeApresenta: string;
-  proposta: PropostaDeFunil;
+  proposta: PipelineProposal;
 }
 
-export const PACOTES: readonly PacoteDeFunil[] = [
+export const PACKAGES: readonly PipelinePackage[] = [
   {
     id: "clinica",
     comoSeApresenta: "Clinic, medical office, or salon",
@@ -110,8 +110,8 @@ export const PACOTES: readonly PacoteDeFunil[] = [
 ] as const;
 
 
-export const PACOTE_PADRAO: PacoteDeFunil =
-  PACOTES.find((p) => p.id === "generico") ??
+export const DEFAULT_PACKAGE: PipelinePackage =
+  PACKAGES.find((p) => p.id === "generico") ??
   (() => {
     throw new Error("PACKAGES without the generic package — it's the last resort for the pipeline step");
   })();

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { completarLinksDoContato } from "@/lib/prospecting/links-do-candidato";
+import { completeContactLinks } from "@/lib/prospecting/links-do-candidato";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -80,7 +80,7 @@ describe("completeContactLinks: what the person typed is not lost", () => {
     const typed = "https://pessoa.example.com/perfil";
     const id = await createContact(ORG, { custom_fields: { link_instagram: typed } });
 
-    const stored = await completarLinksDoContato(db, ORG, id, {
+    const stored = await completeContactLinks(db, ORG, id, {
       instagram: INSTAGRAM,
       site: SITE,
     });
@@ -94,7 +94,7 @@ describe("completeContactLinks: what the person typed is not lost", () => {
   it("(b) missing key is added to contact without fields", async () => {
     const id = await createContact(ORG, { custom_fields: {} });
 
-    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completeContactLinks(db, ORG, id, { site: SITE });
 
     expect(stored).toBe(true);
     expect((await readContact(id)).custom_fields).toEqual({ link_site: SITE });
@@ -109,7 +109,7 @@ describe("completeContactLinks: what the person typed is not lost", () => {
       },
     });
 
-    await completarLinksDoContato(db, ORG, id, { instagram: INSTAGRAM });
+    await completeContactLinks(db, ORG, id, { instagram: INSTAGRAM });
 
     const cf = (await readContact(id)).custom_fields;
     expect(cf.campo_x).toBe("valor");
@@ -122,10 +122,10 @@ describe("completeContactLinks: what the person typed is not lost", () => {
 describe("completeLinksDoContato: round without anything new does not write", () => {
   it("(c) second round, with the same links, does not change updated_at", async () => {
     const id = await createContact(ORG, { custom_fields: {} });
-    await completarLinksDoContato(db, ORG, id, { site: SITE });
+    await completeContactLinks(db, ORG, id, { site: SITE });
     const before = await readContact(id);
 
-    const recordedOfNew = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const recordedOfNew = await completeContactLinks(db, ORG, id, { site: SITE });
 
     expect(recordedOfNew).toBe(false);
     expect((await readContact(id)).updated_at).toEqual(before.updated_at);
@@ -135,10 +135,10 @@ describe("completeLinksDoContato: round without anything new does not write", ()
     const id = await createContact(ORG, {
       custom_fields: { link_instagram: "https://pessoa.example.com/perfil" },
     });
-    await completarLinksDoContato(db, ORG, id, { instagram: INSTAGRAM, site: SITE });
+    await completeContactLinks(db, ORG, id, { instagram: INSTAGRAM, site: SITE });
     const before = await readContact(id);
 
-    const recordedOfNew = await completarLinksDoContato(db, ORG, id, {
+    const recordedOfNew = await completeContactLinks(db, ORG, id, {
       instagram: INSTAGRAM,
       site: SITE,
     });
@@ -152,7 +152,7 @@ describe("completeContactLinks: what is not within reach remains untouched", () 
   it("(d) anonymized contact is not touched", async () => {
     const id = await createContact(ORG, { custom_fields: {}, anonimizado: true });
 
-    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completeContactLinks(db, ORG, id, { site: SITE });
 
     expect(stored).toBe(false);
     expect((await readContact(id)).custom_fields).toEqual({});
@@ -161,7 +161,7 @@ describe("completeContactLinks: what is not within reach remains untouched", () 
   it("(e) contact from ANOTHER organization is not touched, even with the right id", async () => {
     const id = await createContact(ORGOTHER, { custom_fields: {} });
 
-    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completeContactLinks(db, ORG, id, { site: SITE });
 
     expect(stored).toBe(false);
     expect((await readContact(id)).custom_fields).toEqual({});
@@ -171,7 +171,7 @@ describe("completeContactLinks: what is not within reach remains untouched", () 
     const destination = await createContact(ORG, { custom_fields: {} });
     const id = await createContact(ORG, { custom_fields: {}, mescladoEm: destination });
 
-    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completeContactLinks(db, ORG, id, { site: SITE });
 
     expect(stored).toBe(false);
     expect((await readContact(id)).custom_fields).toEqual({});

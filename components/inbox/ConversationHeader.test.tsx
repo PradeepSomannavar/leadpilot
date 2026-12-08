@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import type { EnderecoDaResposta } from "@/hooks/inbox/useEnderecoDaResposta";
+import type { ReplyAddress } from "@/hooks/inbox/useEnderecoDaResposta";
 
 const closeMutate = vi.hoisted(() => vi.fn());
 const archiveMutate = vi.hoisted(() => vi.fn());
 const startCall = vi.hoisted(() => vi.fn());
 const claimMutate = vi.hoisted(() => vi.fn());
-const response = vi.hoisted(() => ({ endereco: undefined as EnderecoDaResposta | undefined }));
+const response = vi.hoisted(() => ({ endereco: undefined as ReplyAddress | undefined }));
 const aiWithOwnerMutate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -34,28 +34,28 @@ vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
-  useIaComDono: () => ({ mutate: aiWithOwnerMutate, isPending: false }),
+  useAiWithOwner: () => ({ mutate: aiWithOwnerMutate, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: false }),
+  useAutomationEnabled: () => ({ data: false }),
 }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
-  useEnderecoDaResposta: () => ({
+  useReplyAddress: () => ({
     data: response.endereco ? { data: response.endereco } : undefined,
   }),
 }));
-vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ FaixaDaCarteira: () => null }));
+vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ PortfolioBanner: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
-vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
+vi.mock("@/components/inbox/JanelaSelo", () => ({ WindowBadge: () => null }));
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
-  ParticipantesDaConversa: () => null,
-  DialogoDeConvite: () => null,
+  ConversationParticipants: () => null,
+  InvitationDialog: () => null,
 }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({
@@ -420,7 +420,7 @@ describe("ConversationHeader — which number sends the reply (Spec 31, B2)", ()
     } as unknown as ConversationWithContact["contacts"];
     return currentLocal8;
   }
-  const ofExtra: EnderecoDaResposta = {
+  const ofExtra: ReplyAddress = {
     phone_number: "+5511999990002",
     via: "ultima_recebida",
     has_extras: true,
@@ -446,7 +446,7 @@ describe("ConversationHeader — which number sends the reply (Spec 31, B2)", ()
     expect(title.replace(/\D/g, "")).toContain((ofExtra.phone_number ?? "").replace(/\D/g, ""));
   });
 
-  it.each<[string, Partial<EnderecoDaResposta>]>([
+  it.each<[string, Partial<ReplyAddress>]>([
     ["a ficha não tem extra", { has_extras: false }],
     ["o canal responde pelo principal", { follows_last_inbound: false }],
     ["a rota não devolveu número", { phone_number: null }],

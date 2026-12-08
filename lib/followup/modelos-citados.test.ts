@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
-import { carregaModelosCitados, idsDeModeloCitados } from "./modelos-citados";
-import { MENSAGEM_MODELO_INEXISTENTE, validateFlowForPublish } from "./validate-publish";
+import { loadReferencedTemplates, referencedTemplateIds } from "./modelos-citados";
+import { MISSING_TEMPLATE_MESSAGE, validateFlowForPublish } from "./validate-publish";
 
 const pos = { x: 0, y: 0 };
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -51,8 +51,8 @@ describe("validateFlowForPublish — templates absent from this account", () => 
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.errors).toEqual([
-      { node_id: "ia1", code: "modelo_inexistente", message: MENSAGEM_MODELO_INEXISTENTE },
-      { node_id: "m1", code: "modelo_inexistente", message: MENSAGEM_MODELO_INEXISTENTE },
+      { node_id: "ia1", code: "modelo_inexistente", message: MISSING_TEMPLATE_MESSAGE },
+      { node_id: "m1", code: "modelo_inexistente", message: MISSING_TEMPLATE_MESSAGE },
     ]);
   });
 
@@ -71,7 +71,7 @@ describe("validateFlowForPublish — templates absent from this account", () => 
     });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.errors).toEqual([{ node_id: "ia1", code: "modelo_inexistente", message: MENSAGEM_MODELO_INEXISTENTE }]);
+    expect(r.errors).toEqual([{ node_id: "ia1", code: "modelo_inexistente", message: MISSING_TEMPLATE_MESSAGE }]);
   });
 
   it("absent database set skips verification rather than guesses", () => {
@@ -104,7 +104,7 @@ describe("carregaModelosCitados", () => {
       message_templates: [{ id: FROM_ACCOUNT }],
       meta_templates: [{ id: PLAN_B_OF_OUTSIDE }],
     });
-    const r = await carregaModelosCitados(client, ORG, flow(model("m1", FROM_ACCOUNT), ai("ia1", PLAN_B_OF_OUTSIDE)).nodes);
+    const r = await loadReferencedTemplates(client, ORG, flow(model("m1", FROM_ACCOUNT), ai("ia1", PLAN_B_OF_OUTSIDE)).nodes);
     expect(r).toEqual({ ok: true, modelos: { prontos: new Set([FROM_ACCOUNT]), doCanal: new Set([PLAN_B_OF_OUTSIDE]) } });
     expect(filtersLocal).toEqual([
       "message_templates.select(id)",
@@ -118,7 +118,7 @@ describe("carregaModelosCitados", () => {
 
   it("no referenced templates means no queries", async () => {
     const { client, filtros: filtersLocal2 } = customerThatRecords({});
-    expect(await carregaModelosCitados(client, ORG, flow(ai("ia1")).nodes)).toEqual({
+    expect(await loadReferencedTemplates(client, ORG, flow(ai("ia1")).nodes)).toEqual({
       ok: true,
       modelos: { prontos: new Set(), doCanal: new Set() },
     });
@@ -131,13 +131,13 @@ describe("carregaModelosCitados", () => {
         select: () => ({ eq: () => ({ in: () => Promise.resolve({ data: null, error: { message: "caiu" } }) }) }),
       }),
     } as unknown as SupabaseClient;
-    expect(await carregaModelosCitados(client, ORG, flow(model("m1", FROM_ACCOUNT)).nodes)).toEqual({
+    expect(await loadReferencedTemplates(client, ORG, flow(model("m1", FROM_ACCOUNT)).nodes)).toEqual({
       ok: false,
       mensagem: "caiu",
     });
   });
 
   it("idsDeModeloCitados deduplicates template_id and fallback_template_id", () => {
-    expect(idsDeModeloCitados(flow(model("m1", FROM_ACCOUNT), ai("ia1", FROM_ACCOUNT), ai("ia2")).nodes)).toEqual([FROM_ACCOUNT]);
+    expect(referencedTemplateIds(flow(model("m1", FROM_ACCOUNT), ai("ia1", FROM_ACCOUNT), ai("ia2")).nodes)).toEqual([FROM_ACCOUNT]);
   });
 });

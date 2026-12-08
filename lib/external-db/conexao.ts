@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { logger } from "@/lib/logger";
 
-import type { ConexaoExterna, ModoTls } from "./types";
+import type { ExternalConnection, ModoTls } from "./types";
 
 const MAX_POOLS = 32;
 const MAX_CONNECTIONS_BY_POOL = 2;
@@ -16,7 +16,7 @@ const IDLE_TX_TIMEOUT_MS = 15_000;
 type Input = { chave: string; pool: pg.Pool };
 const pools = new Map<string, Input>();
 
-function keyFromConnection(c: ConexaoExterna): string {
+function keyFromConnection(c: ExternalConnection): string {
   return [c.id, c.versao, c.host, c.port, c.database, c.username, c.sslMode].join("\u0000");
 }
 
@@ -35,7 +35,7 @@ function sslFor(mode: ModoTls): pg.PoolConfig["ssl"] {
   }
 }
 
-function configOf(c: ConexaoExterna): pg.PoolConfig {
+function configOf(c: ExternalConnection): pg.PoolConfig {
   return {
     host: c.host,
     port: c.port,
@@ -68,7 +68,7 @@ function evictIfNecessary(): void {
 }
 
 
-export function obterPool(c: ConexaoExterna): pg.Pool {
+export function getPool(c: ExternalConnection): pg.Pool {
   const key = keyFromConnection(c);
   const existing = pools.get(c.id);
   if (existing && existing.chave === key) {
@@ -89,7 +89,7 @@ export function obterPool(c: ConexaoExterna): pg.Pool {
 }
 
 
-export async function fecharPool(connectionId: string): Promise<void> {
+export async function closePool(connectionId: string): Promise<void> {
   const inputLocal = pools.get(connectionId);
   if (!inputLocal) return;
   pools.delete(connectionId);
@@ -97,7 +97,7 @@ export async function fecharPool(connectionId: string): Promise<void> {
 }
 
 
-export async function fecharTodosOsPools(): Promise<void> {
+export async function closeAllPools(): Promise<void> {
   const inputs = [...pools.values()];
   pools.clear();
   await Promise.all(inputs.map((e) => e.pool.end().catch(() => undefined)));
@@ -107,7 +107,7 @@ export async function fecharTodosOsPools(): Promise<void> {
  * Roda um SELECT dentro de `BEGIN READ ONLY`. A seleção só-leitura é imposta
  * pelo Postgres, não por análise de string:
  */
-export async function consultar<T extends pg.QueryResultRow = pg.QueryResultRow>(
+export async function query<T extends pg.QueryResultRow = pg.QueryResultRow>(
   pool: pg.Pool,
   text: string,
   values: unknown[] = [],
@@ -134,7 +134,7 @@ export async function consultar<T extends pg.QueryResultRow = pg.QueryResultRow>
   }
 }
 
-export type ResultadoDeTeste = { ok: true; aviso?: string } | { ok: false; erro: string };
+export type TestResult = { ok: true; aviso?: string } | { ok: false; erro: string };
 
 function messageHolds(err: unknown): string {
   if (err instanceof Error) {
@@ -146,7 +146,7 @@ function messageHolds(err: unknown): string {
 }
 
 
-export async function testarConexao(c: ConexaoExterna): Promise<ResultadoDeTeste> {
+export async function testConnection(c: ExternalConnection): Promise<TestResult> {
   const client = new pg.Client(configOf(c));
 
 

@@ -1,9 +1,9 @@
 "use client";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
-  interfaceTemDestino,
+  interfaceHasDestination,
 } from "@/lib/navigation/interface";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,8 +21,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
-import { descreverMotivoDaFalha } from "./motivo-da-falha";
+import { roleLabel } from "@/lib/auth/types";
+import { describeFailureReason } from "./motivo-da-falha";
 import { ApiError } from "@/lib/api/types";
 
 interface ResultState {
@@ -33,7 +33,7 @@ interface ResultState {
 export function InviteForm() {
   const t = useT();
   const [emailsRaw, setEmailsRaw] = useState("");
-  const [settings, setSettings] = useState(INTERFACE_COMPLETA);
+  const [settings, setSettings] = useState(FULL_INTERFACE);
   const [role, setRole] = useState<Role>("agent");
   const [result, setResult] = useState<ResultState | null>(null);
   const [limiteDoPlano, setLimiteDoPlano] = useState<string | null>(null);
@@ -95,7 +95,7 @@ export function InviteForm() {
             <SelectContent>
               {ROLES.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {t(rotuloDoPapel(r))}
+                  {t(roleLabel(r))}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -112,7 +112,7 @@ export function InviteForm() {
           disabled={
             invite.isPending ||
             !interfaceSettingsSchema.safeParse(settings).success ||
-            !interfaceTemDestino(settings, role)
+            !interfaceHasDestination(settings, role)
           }
         >
           {invite.isPending ? t("Sending…") : t("Send invites")}
@@ -158,7 +158,7 @@ export function InviteForm() {
                   {result.failed.map((f) => (
                     <li key={f.email}>
                       <span className="font-medium">{f.email}</span>{" "}
-                      <span className="text-muted-foreground">— {t(descreverMotivoDaFalha(f.reason))}</span>
+                      <span className="text-muted-foreground">— {t(describeFailureReason(f.reason))}</span>
                     </li>
                   ))}
                 </ul>

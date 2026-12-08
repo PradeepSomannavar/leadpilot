@@ -6,13 +6,13 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao, comIdempotencia, type DesfechoIdempotente } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency, type IdempotentOutcome } from "@/lib/api/idempotency";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { encaminharMensagem } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage as forwardInboxMessage } from "@/lib/inbox/encaminhar-mensagem";
 import { createClient } from "@/lib/supabase/server";
 import type { Message } from "@/lib/types/messaging";
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // send can forward; forwarding is sending).
   const authz = await requireRole("agent", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
@@ -50,14 +50,14 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // `apiClient` stamps an Idempotency-Key on every POST — but draws a NEW
   // key when none comes (`lib/api/client.ts`:
-  const key = chaveDaRequisicao(req);
+  const key = requestKey(req);
   if (key !== null && !z.string().uuid().safeParse(key).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
   const supabase = await createClient();
   const forwardMessage = () =>
-    encaminharMensagem(
+    forwardInboxMessage(
       supabase,
       {
         organization_id: authz.org.orgId,
@@ -70,10 +70,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       { messageId: id, conversationIdDestino: body.conversation_id, via: "session" },
     );
   try {
-    const outcome: DesfechoIdempotente<Message> =
+    const outcome: IdempotentOutcome<Message> =
       key === null
         ? { tipo: "executou", resposta: await forwardMessage(), status: 201 }
-        : await comIdempotencia({
+        : await withIdempotency({
             db: supabase,
             organizationId: authz.org.orgId,
             endpoint: ENDPOINT,

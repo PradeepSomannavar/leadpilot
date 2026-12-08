@@ -2,17 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 
-import { decideEncaixe } from "@/lib/agenda/lista-de-espera";
-import { inscreverNaEspera, lerJanelas } from "@/lib/agenda/encaixe-supabase";
+import { decideWaitlistOffer } from "@/lib/agenda/lista-de-espera";
+import { joinWaitlist, readWindows } from "@/lib/agenda/encaixe-supabase";
 
 describe("registration windows fail closed", () => {
   it("empty list is any time", () => {
-    expect(lerJanelas([])).toEqual([]);
+    expect(readWindows([])).toEqual([]);
   });
 
   it("valid window passes", () => {
     const window = { dow: 2, start: "09:00", end: "12:00" };
-    expect(lerJanelas([window])).toEqual([window]);
+    expect(readWindows([window])).toEqual([window]);
   });
 
   it.each([
@@ -22,12 +22,12 @@ describe("registration windows fail closed", () => {
     ["início depois do fim", [{ dow: 2, start: "12:00", end: "09:00" }]],
     ["não é lista", { dow: 2 }],
   ])("%s does not change at any time", (caseValue, bruto) => {
-    expect(lerJanelas(bruto)).toBeNull();
+    expect(readWindows(bruto)).toBeNull();
   });
 
   it("positive control: empty list goes home on a Sunday morning, so `null` matters", () => {
     const start = new Date("2026-11-08T05:00:00.000Z");
-    const decision = decideEncaixe(
+    const decision = decideWaitlistOffer(
       {
         appointmentId: "v",
         startsAt: start,
@@ -41,7 +41,7 @@ describe("registration windows fail closed", () => {
         contactId: "c",
         eventTypeId: "t",
         ownerUserId: null,
-        janelas: lerJanelas([]) ?? [],
+        janelas: readWindows([]) ?? [],
         antecedenciaMinimaHoras: 0,
         validoAte: null,
         urgencia: 0,
@@ -90,7 +90,7 @@ describe("ask for fitting", () => {
 
   it("records consent with registration", async () => {
     const db = dubl();
-    const r = await inscreverNaEspera(db as never, order);
+    const r = await joinWaitlist(db as never, order);
     expect(r).toMatchObject({ inscrito: true, jaEstava: false });
     expect(db.linhas[0]).toMatchObject({
       consentimento_em: "2026-11-06T10:00:00.000Z",
@@ -100,8 +100,8 @@ describe("ask for fitting", () => {
 
   it("requesting again returns the SAME registration, without duplicating the person", async () => {
     const db = dubl();
-    await inscreverNaEspera(db as never, order);
-    const second = await inscreverNaEspera(db as never, order);
+    await joinWaitlist(db as never, order);
+    const second = await joinWaitlist(db as never, order);
     expect(second).toEqual({ inscrito: true, esperaId: "espera-1", jaEstava: true });
     expect(db.linhas).toHaveLength(1);
   });

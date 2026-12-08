@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { enderecoAproximadoDoPino } from "@/lib/mapas/credencial";
-import { lerLocalizacao, type Localizacao } from "@/lib/messaging/localizacao";
+import { approximatePinAddress } from "@/lib/mapas/credencial";
+import { readLocation, type Location } from "@/lib/messaging/localizacao";
 
 import type { ZernioCredentials } from "./credentials";
 import type { ZernioInboundMessage } from "./webhook";
@@ -14,7 +14,7 @@ const TIME_LIMIT_MS = 4_000;
 const ATTEMPTS = 2;
 const WAIT_BETWEEN_ATTEMPTS_MS = 800;
 
-export function ehMarcadorDeLocalizacao(textLocal: string | null): boolean {
+export function isLocationMarker(textLocal: string | null): boolean {
   return textLocal !== null && MARKER.test(textLocal.trim());
 }
 
@@ -28,7 +28,7 @@ async function oneAttempt(
   creds: ZernioCredentials,
   conversationId: string,
   externalId: string,
-): Promise<Localizacao | null | "nao_encontrada"> {
+): Promise<Location | null | "nao_encontrada"> {
   const url =
     `${creds.baseUrl}/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages` +
     `?accountId=${encodeURIComponent(creds.accountId)}&limit=${RECENT}&sortOrder=desc`;
@@ -43,15 +43,15 @@ async function oneAttempt(
     .map(obj)
     .find((m) => m !== null && (m.id === externalId || m.platformMessageId === externalId));
   if (!target) return "nao_encontrada";
-  return lerLocalizacao(obj(target.metadata)?.location);
+  return readLocation(obj(target.metadata)?.location);
 }
 
-export async function buscarLocalizacaoZernio(
+export async function fetchZernioLocation(
   creds: ZernioCredentials,
   conversationId: string,
   externalId: string,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
-): Promise<Localizacao | null> {
+): Promise<Location | null> {
   for (let i = 1; i <= ATTEMPTS; i++) {
     const r = await oneAttempt(creds, conversationId, externalId);
     if (r !== "nao_encontrada") return r;
@@ -60,7 +60,7 @@ export async function buscarLocalizacaoZernio(
   return null;
 }
 
-export async function completarLocalizacao(
+export async function completeLocation(
   admin: SupabaseClient,
   organizationId: string,
   msg: ZernioInboundMessage,
@@ -69,7 +69,7 @@ export async function completarLocalizacao(
   const location = msg.location;
   if (!location || location.aproximado) return msg;
   try {
-    const approximate = await enderecoAproximadoDoPino(admin, organizationId, location);
+    const approximate = await approximatePinAddress(admin, organizationId, location);
     return approximate ? { ...msg, location: { ...location, aproximado: approximate } } : msg;
   } catch (err) {
     logger.warn("zernio: endereço aproximado do pino falhou — o pino entra só com as coordenadas", {
@@ -80,20 +80,20 @@ export async function completarLocalizacao(
   }
 }
 
-export function pinoFicouSemCoordenadas(msg: ZernioInboundMessage): boolean {
+export function pinHasNoCoordinates(msg: ZernioInboundMessage): boolean {
   return (
     msg.kind === "message" &&
     msg.direction === "inbound" &&
     msg.attachments.length === 0 &&
     !msg.location &&
     Boolean(msg.accountId) &&
-    ehMarcadorDeLocalizacao(msg.text)
+    isLocationMarker(msg.text)
   );
 }
 
-export const EVENTO_NOVA_BUSCA_DO_PINO = "message.location_retry_requested";
+export const PIN_REFETCH_EVENT = "message.location_retry_requested";
 
-export async function pedirNovaBuscaDoPino(
+export async function requestPinRefetch(
   admin: SupabaseClient,
   organizationId: string,
   messageId: string,
@@ -102,7 +102,7 @@ export async function pedirNovaBuscaDoPino(
   const { error } = await admin.rpc(
     "emit_event" as never,
     {
-      p_event_type: EVENTO_NOVA_BUSCA_DO_PINO,
+      p_event_type: PIN_REFETCH_EVENT,
       p_entity_kind: "message",
       p_entity_id: messageId,
       p_payload: {

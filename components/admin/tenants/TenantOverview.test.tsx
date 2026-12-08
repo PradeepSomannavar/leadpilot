@@ -3,7 +3,7 @@ import { render, within } from "@testing-library/react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { valoresDoCheckNoBaseline } from "@/tests/helpers/baseline-check";
+import { baselineCheckValues } from "@/tests/helpers/baseline-check";
 import type { TenantCounts, TenantOrganization } from "@/hooks/useTenantDetail";
 
 import {
@@ -12,7 +12,7 @@ import {
   TenantOverview,
 } from "./TenantOverview";
 
-const STATUS_NO_BANCO = valoresDoCheckNoBaseline(
+const STATUS_NO_BANCO = baselineCheckValues(
   "tenant_integrations_status_check",
 );
 

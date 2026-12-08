@@ -1,12 +1,12 @@
 /** Cost computation for ai_agent_runs (S-13.08). */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
-import { multiplicadorDoDegrau } from "@/lib/ai/custo-escalonado";
-import { normalizarModeloId } from "@/lib/ai/modelo-id";
+import { tierMultiplier } from "@/lib/ai/custo-escalonado";
+import { normalizeModelId } from "@/lib/ai/modelo-id";
 
 
 
-export { normalizarModeloId };
+export { normalizeModelId };
 
 interface ModelPricingRow {
   provider: string;
@@ -53,7 +53,7 @@ function findRow(
   pricing: Map<string, ModelPricingRow>,
   input: ComputeCostInput,
 ): ModelPricingRow | undefined {
-  const candidateItems = normalizarModeloId(input.model);
+  const candidateItems = normalizeModelId(input.model);
 
 
   if (input.model.split(":").slice(1).includes("free")) {
@@ -109,7 +109,7 @@ export async function computeCostCents(input: ComputeCostInput): Promise<number 
     ((input.outputTokens ?? 0) * outputRate) / 1_000_000;
 
 
-  return cents * multiplicadorDoDegrau(input.model, input.inputTokens);
+  return cents * tierMultiplier(input.model, input.inputTokens);
 }
 
 /** Test-only: drop the in-memory pricing cache. */

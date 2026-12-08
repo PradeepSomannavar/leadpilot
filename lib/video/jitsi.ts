@@ -3,7 +3,7 @@ import { randomId } from "@/lib/random-id";
 
 const IS_HTTP = /^https?:\/\/\S+$/i;
 
-export function resolveServidorDeVideo(
+export function resolveVideoServer(
   value: string | undefined | null,
 ): string | null {
   const url = (value ?? "").trim().replace(/\/+$/, "");
@@ -12,18 +12,18 @@ export function resolveServidorDeVideo(
   return url;
 }
 
-export function servidorDeVideo(): string | null {
+export function videoServer(): string | null {
   if (typeof window !== "undefined") {
-    return resolveServidorDeVideo(window.__PUBLIC_ENV__?.JITSI_SERVER_URL);
+    return resolveVideoServer(window.__PUBLIC_ENV__?.JITSI_SERVER_URL);
   }
-  return resolveServidorDeVideo(process.env.JITSI_SERVER_URL);
+  return resolveVideoServer(process.env.JITSI_SERVER_URL);
 }
 
-export function novaSala(): string {
+export function newRoom(): string {
   return `sala-${randomId()}`;
 }
 
-export function urlDaSala(server: string | null, room: string): string | null {
+export function roomUrl(server: string | null, room: string): string | null {
   if (!server) return null;
   return `${server}/${room}`;
 }

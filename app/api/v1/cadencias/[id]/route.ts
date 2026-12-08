@@ -1,18 +1,18 @@
 /** GET /api/v1/cadencias/:id — the sequence, including steps and configuration. */
-import { problemasParaAtivar } from "@/lib/cadencias/ativacao";
-import type { Cadencia } from "@/lib/cadencias/tipos";
+import { activationIssues } from "@/lib/cadencias/ativacao";
+import type { Cadence } from "@/lib/cadencias/tipos";
 import { randomUUID } from "node:crypto";
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadencias/modulo";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { validarPassos } from "@/lib/cadencias/arvore";
-import { editarCadenciaSchema, mudarStatusDaCadenciaSchema } from "@/lib/cadencias/schemas";
-import type { Passo } from "@/lib/cadencias/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { validateSteps } from "@/lib/cadencias/arvore";
+import { editCadenceSchema, changeCadenceStatusSchema } from "@/lib/cadencias/schemas";
+import type { Step } from "@/lib/cadencias/tipos";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +29,7 @@ async function loadCadence(supabase: ReturnType<typeof createAdminClient>, orgId
     .eq("organization_id", orgId)
     .eq("id", id)
     .maybeSingle();
-  return data as { id: string; status: "rascunho" | "ativa" | "pausada"; versao: number; passos: Passo[]; configuracao: Cadencia["configuracao"] } | null;
+  return data as { id: string; status: "rascunho" | "ativa" | "pausada"; versao: number; passos: Step[]; configuracao: Cadence["configuracao"] } | null;
 }
 
 export async function GET(
@@ -39,8 +39,8 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
@@ -65,8 +65,8 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await ctx.params;
 
@@ -78,7 +78,7 @@ export async function PATCH(
   if (!current) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
 
   if (isStatusUpdate) {
-    const parsed = mudarStatusDaCadenciaSchema.safeParse(requestBody);
+    const parsed = changeCadenceStatusSchema.safeParse(requestBody);
     if (!parsed.success) {
       return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
     }
@@ -105,9 +105,9 @@ export async function PATCH(
       if (steps.length === 0) {
         return fail("cadencia_sem_passos", t("The sequence needs at least one email."), 422, { requestId });
       }
-      const issues = problemasParaAtivar({ passos: steps, configuracao: current.configuracao }, t);
+      const issues = activationIssues({ passos: steps, configuracao: current.configuracao }, t);
       if (issues.length > 0) return fail("validation_failed", issues[0]!, 422, { requestId });
-      if (validarPassos(steps).size > 0) {
+      if (validateSteps(steps).size > 0) {
         return fail("cadencia_sem_passos", t("Some steps have problems — they are marked in red."), 422, {
           requestId,
         });
@@ -151,7 +151,7 @@ export async function PATCH(
     );
   }
 
-  const parsed = editarCadenciaSchema.safeParse(requestBody);
+  const parsed = editCadenceSchema.safeParse(requestBody);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -196,8 +196,8 @@ export async function DELETE(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await ctx.params;
 

@@ -10,15 +10,15 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { resolverItensDaProposta } from "@/lib/propostas/itens";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { resolverPadroesDaProposta } from "@/lib/propostas/padroes-da-organizacao";
-import { propostaCreateSchema } from "@/lib/schemas/propostas";
+import { resolveProposalItems } from "@/lib/propostas/itens";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { resolveProposalDefaults } from "@/lib/propostas/padroes-da-organizacao";
+import { proposalCreateSchema } from "@/lib/schemas/propostas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { fusoDaOrganizacao, somarDiasNoFuso } from "@/lib/propostas/data-no-fuso";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { organizationTimeZone, addDaysInTimeZone } from "@/lib/propostas/data-no-fuso";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
 
   const supabase = await createClient();
@@ -57,11 +57,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
-  const parsed = propostaCreateSchema.safeParse(await req.json().catch(() => null));
+  const parsed = proposalCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: parsed.error.flatten() });
   }
@@ -109,19 +109,19 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // D11 — proposals use the organization's currency. The resolver rejects
   // catalog items in a different currency; it never converts them.
-  const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
-  const resolvido = await resolverItensDaProposta(supabase, authz.org.orgId, input.itens, moeda);
+  const moeda = await organizationCurrency(supabase, authz.org.orgId);
+  const resolvido = await resolveProposalItems(supabase, authz.org.orgId, input.itens, moeda);
   if (!resolvido.ok) {
     return fail("validation_failed", t(resolvido.motivo), 422, { requestId });
   }
 
   const { data: org } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
-  const defaults = resolverPadroesDaProposta((org as { settings?: unknown } | null)?.settings);
+  const defaults = resolveProposalDefaults((org as { settings?: unknown } | null)?.settings);
 
   let validUntil = input.valid_until;
   if (validUntil === undefined) {
-    const timeZone = await fusoDaOrganizacao(supabase, authz.org.orgId);
-    validUntil = somarDiasNoFuso(new Date(), defaults.defaultValidDays, timeZone);
+    const timeZone = await organizationTimeZone(supabase, authz.org.orgId);
+    validUntil = addDaysInTimeZone(new Date(), defaults.defaultValidDays, timeZone);
   }
   const conditions = input.condicoes ?? defaults.defaultConditions;
 

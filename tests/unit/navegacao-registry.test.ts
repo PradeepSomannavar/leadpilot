@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 import {
   NAV_DESTINATIONS,
   NAV_GROUPS,
@@ -162,14 +162,14 @@ describe("hubSections", () => {
 
   it("companies, people and imports only exist with the crm_b2b module turned on (doc 68)", () => {
     const B_2_B = ["/app/companies", "/app/people", "/app/imports"];
-    const hrefs = (modules: readonly ModuloOpcional[]) =>
+    const hrefs = (modules: readonly OptionalModule[]) =>
       hubSections("crm", true, null, undefined, modules).flatMap((s) => s.items.map((i) => i.href));
     expect(hrefs([]).filter((h) => B_2_B.includes(h))).toEqual([]);
     expect(hrefs(["crm_b2b"]).filter((h) => B_2_B.includes(h))).toEqual(B_2_B);
   });
 
   it("the waiting list only has a port with the waiting_list module installed (doc 208)", () => {
-    const hrefs = (modules: readonly ModuloOpcional[]) =>
+    const hrefs = (modules: readonly OptionalModule[]) =>
       hubSections("crm", true, null, undefined, modules).flatMap((s) => s.items.map((i) => i.href));
     expect(dest("/app/agenda/lista-de-espera").modulo).toBe("lista_de_espera");
     expect(hrefs([])).not.toContain("/app/agenda/lista-de-espera");
@@ -237,7 +237,7 @@ describe("searchable", () => {
 
 describe("organization capacity (#1290): Calls only when telephony is in use", () => {
 
-  function menu(capabilities: readonly CapacidadeDaOrganizacao[]) {
+  function menu(capabilities: readonly OrganizationCapability[]) {
     return {
       sidebar: sidebarGroups(true, null, undefined, [], capabilities).flatMap((g) =>
         g.items.map((i) => i.href),

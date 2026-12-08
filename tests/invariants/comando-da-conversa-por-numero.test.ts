@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { comandoDaConversa, type FatosDoComando } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, type ControlFacts } from "@/lib/inbox/comando-da-conversa";
 
 import { lastLine, sql } from "./gov-helpers";
 
@@ -71,14 +71,14 @@ function commandOfTs(conversation: string, fact: string): string {
            from public.conversations where id = '${conversation}';`),
   );
   const [status, owner, silence] = row.split("|");
-  const facts: FatosDoComando = {
+  const facts: ControlFacts = {
     status: status!,
     assigned_to_user_id: owner === "" ? null : owner!,
     bot_silenced_until: silence === "" ? null : silence!,
     is_group: false,
     automaticoDaConversa: fact === "true",
   };
-  return comandoDaConversa(facts, new Date()).comando.quem;
+  return conversationControl(facts, new Date()).comando.quem;
 }
 
 function ownerOfConversation(conversation: string): string {

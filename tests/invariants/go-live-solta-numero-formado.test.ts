@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import {
-  CORPO_DO_GO_LIVE,
-  TITULO_DO_GO_LIVE,
+  GO_LIVE_BODY,
+  GO_LIVE_TITLE,
   channelHealthTick,
 } from "@/lib/agent-engine/health/circuit";
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";
 import { parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
-import { WARMUP_PULADO } from "@/lib/ai/pacing-knobs";
+import { WARMUP_SKIPPED } from "@/lib/ai/pacing-knobs";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -114,7 +114,7 @@ const release = async (): Promise<number> =>
 const RULE: Array<{ nome: string; degraus?: unknown; dias: number }> = [
   { nome: "padrão, 30 dias", dias: 30 },
   { nome: "padrão, 31 dias", dias: 31 },
-  { nome: "pular o aquecimento, dia 0", degraus: WARMUP_PULADO, dias: 0 },
+  { nome: "pular o aquecimento, dia 0", degraus: WARMUP_SKIPPED, dias: 0 },
   { nome: "degraus próprios, antes do 'sem limite'", degraus: [{ minAgeDays: 0, cap: 10 }, { minAgeDays: 10, cap: null }], dias: 9 },
   { nome: "degraus próprios, no 'sem limite'", degraus: [{ minAgeDays: 0, cap: 10 }, { minAgeDays: 10, cap: null }], dias: 10 },
   { nome: "fora de ordem: vale o último alcançado", degraus: [{ minAgeDays: 10, cap: null }, { minAgeDays: 0, cap: 10 }], dias: 20 },
@@ -133,7 +133,7 @@ beforeAll(async () => {
     );
   }
   sessions.idade = await number({ dias: 40 });
-  sessions.pulado = await number({ dias: 0, degraus: WARMUP_PULADO });
+  sessions.pulado = await number({ dias: 0, degraus: WARMUP_SKIPPED });
   sessions.saida = await number({ mensagens: [["outbound", "delivered", 40], ["outbound", "sent", 1]] });
   sessions.novo = await number({ dias: 3, mensagens: [["outbound", "read", 2]] });
   sessions.soEntrada = await number({ mensagens: [["inbound", "received", 40], ["outbound", "failed", 40]] });
@@ -259,7 +259,7 @@ describe("the new number lock item in the Central (circuit.ts)", () => {
         where organization_id = $1 and ref_id = any($2::uuid[]) and status = 'open'`,
       [ORG, [fresco, sessions.novo]],
     );
-    const expected = { severity: "warn", title: TITULO_DO_GO_LIVE, body: CORPO_DO_GO_LIVE };
+    const expected = { severity: "warn", title: GO_LIVE_TITLE, body: GO_LIVE_BODY };
     expect(rows.find((r) => r.ref_id === fresco)).toMatchObject(expected);
     expect(rows.find((r) => r.ref_id === sessions.novo)).toMatchObject(expected);
   });

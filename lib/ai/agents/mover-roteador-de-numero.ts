@@ -4,14 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import { queryTolerantToMissingArchived, type DbErrorLike } from "@/lib/channels/archived";
 
-export type CodigoDaMudancaDeNumero =
+export type NumberChangeCode =
   | "router_not_found"
   | "numero_atual_ainda_ativo"
   | "numero_novo_invalido"
   | "numero_novo_ja_tem_roteador"
   | "update_failed";
 
-export type ResultadoDaMudancaDeNumero =
+export type NumberChangeResult =
   | {
       ok: true;
 
@@ -21,9 +21,9 @@ export type ResultadoDaMudancaDeNumero =
 
       movido: boolean;
     }
-  | { ok: false; code: CodigoDaMudancaDeNumero };
+  | { ok: false; code: NumberChangeCode };
 
-export interface QuemMoveu {
+export interface RouterMoveActor {
   userId?: string | null;
   apiTokenId?: string | null;
   requestId?: string | null;
@@ -46,15 +46,15 @@ function archivedChannel(
   return { arquivado: (read.data.archived_at ?? null) !== null, erro: false };
 }
 
-export async function moverRoteadorParaNumero(
+export async function moveRouterToNumber(
   db: SupabaseClient,
   params: {
     organizationId: string;
     routerId: string;
     novoChannelSessionId: string;
-    quemMoveu?: QuemMoveu;
+    quemMoveu?: RouterMoveActor;
   },
-): Promise<ResultadoDaMudancaDeNumero> {
+): Promise<NumberChangeResult> {
   const { organizationId, routerId, novoChannelSessionId: newChannelSessionId } = params;
 
   const { data: router, error: routerError } = await db

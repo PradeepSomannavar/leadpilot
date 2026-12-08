@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export function vendaPeloCanalLigada(settings: unknown): boolean {
+export function channelSalesEnabled(settings: unknown): boolean {
   if (!settings || typeof settings !== "object") return false;
   const conversions = (settings as Record<string, unknown>).conversions;
   if (!conversions || typeof conversions !== "object") return false;
   return (conversions as Record<string, unknown>).report_via_channel === true;
 }
 
-export async function lerVendaPeloCanal(
+export async function readChannelSale(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<boolean> {
@@ -17,5 +17,5 @@ export async function lerVendaPeloCanal(
     .eq("id", organizationId)
     .maybeSingle();
   if (error) throw new Error(`reading the key failed: ${error.message}`);
-  return vendaPeloCanalLigada((data as { settings?: unknown } | null)?.settings);
+  return channelSalesEnabled((data as { settings?: unknown } | null)?.settings);
 }

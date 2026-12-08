@@ -3,11 +3,11 @@ import { z } from "zod";
 import { tool } from "ai";
 
 import {
-  apresentacaoEncerraTurno,
-  terminalizarApresentacaoNoTurno,
+  presentationEndsTurn,
+  endTurnWithPresentation,
 } from "./terminalidade-de-apresentacao";
 
-function executeLocal(tools: ReturnType<typeof terminalizarApresentacaoNoTurno>, name: string) {
+function executeLocal(tools: ReturnType<typeof endTurnWithPresentation>, name: string) {
   const execute = tools[name]?.execute;
   if (!execute) throw new Error(`missing_execute_${name}`);
   return execute({} as never, { toolCallId: name, messages: [], context: {} });
@@ -18,14 +18,14 @@ describe("presentation termination within a model step", () => {
     const vetoed = { ok: false, code: "catalog_presentation_vetoed", message: "responda normalmente" };
     const sendLocal = vi.fn(async () => "enviado");
     const activated = vi.fn();
-    const tools = terminalizarApresentacaoNoTurno(
+    const tools = endTurnWithPresentation(
       {
         present_catalog_items: tool({ inputSchema: z.object({}), execute: async () => vetoed }),
         send_message: tool({ inputSchema: z.object({}), execute: sendLocal }),
       },
       "present_catalog_items",
       activated,
-      apresentacaoEncerraTurno,
+      presentationEndsTurn,
     );
 
     expect(await executeLocal(tools, "present_catalog_items")).toEqual(vetoed);
@@ -44,7 +44,7 @@ describe("presentation termination within a model step", () => {
     const present = vi.fn(async () => "apresentado");
     const sendLocal = vi.fn(async () => "enviado");
     const activated = vi.fn();
-    const tools = terminalizarApresentacaoNoTurno(
+    const tools = endTurnWithPresentation(
       {
         anterior: tool({ inputSchema: z.object({}), execute: previous }),
         present_catalog_items: tool({ inputSchema: z.object({}), execute: present }),
@@ -75,7 +75,7 @@ describe("presentation termination within a model step", () => {
       throw new Error("falha");
     });
     const sendLocal = vi.fn(async () => "enviado");
-    const tools = terminalizarApresentacaoNoTurno(
+    const tools = endTurnWithPresentation(
       {
         present_catalog_items: tool({ inputSchema: z.object({}), execute: present }),
         send_message: tool({ inputSchema: z.object({}), execute: sendLocal }),

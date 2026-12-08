@@ -8,9 +8,9 @@ import { rescheduleJob, type JobRow } from "@/lib/agent-engine/queue/queue";
 import { CatalogPresentationLeaseLostError, resolveAndSnapshotCatalogPresentation } from "@/lib/catalogo/snapshot-de-apresentacao";
 import { resumePersistedCatalogPresentation } from "@/lib/catalogo/retomada-de-apresentacao";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { COLUNAS_DA_OPERACAO_SEM_PAUSA } from "@/lib/ai/agents/operation";
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
-import { ehVistoAzul } from "../support/waha-visto-azul";
+import { OPERATION_COLUMNS_WITHOUT_PAUSE } from "@/lib/ai/agents/operation";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
+import { isBlueReadReceipt } from "../support/waha-visto-azul";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 
 const pool=new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT??54329}/postgres`,max:4});
@@ -67,7 +67,7 @@ async function replayInNewProcess(f:Fixture,mode="normal"){
   const posts:Array<{path:string;text:unknown}>=[];
   let receiverError:unknown;
   const server=createServer(async(req,res)=>{
-    if(ehVistoAzul(req.url)){res.end("{}");return;}
+    if(isBlueReadReceipt(req.url)){res.end("{}");return;}
     if(req.method==="GET"){res.end(JSON.stringify({numberExists:true,chatId:"5531999998888@c.us"}));return;}
     try{
       const chunks:Buffer[]=[];for await(const part of req)chunks.push(Buffer.from(part));
@@ -172,7 +172,7 @@ describe("pause and unpause in the middle of the sequence",()=>{
     const src=String((await pool.query("select prosrc from pg_proc where proname='fn_reply_agent_revision'")).rows[0]?.prosrc);
     const columns=[...(/row\(([^)]*)\)/i.exec(src)?.[1]??"").matchAll(/new\.(\w+)/g)].map(m=>m[1]);
     expect(columns).toContain("paused_at");
-    expect(columns.filter(c=>c!=="paused_at")).toEqual([...COLUNAS_DA_OPERACAO_SEM_PAUSA]);
+    expect(columns.filter(c=>c!=="paused_at")).toEqual([...OPERATION_COLUMNS_WITHOUT_PAUSE]);
   });
   it("unpause resumes the next item, without duplicating what has already been left",async()=>{
     const f=await fixture();await pausedInMedium(f);await unpause(f);

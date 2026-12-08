@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -415,7 +415,7 @@ describe("GET /api/v1/proposals", () => {
 describe("GET /api/v1/proposals — capability disabled", () => {
   it("an organization with proposals disabled receives 404 and no list", async () => {
     const world = buildProposalWorld();
-    vi.mocked(sePropostasDesligadas).mockResolvedValueOnce(
+    vi.mocked(ifProposalsDisabled).mockResolvedValueOnce(
       new Response(JSON.stringify({ error: { code: "not_found", message: "Not found." } }), {
         status: 404,
       }) as never,

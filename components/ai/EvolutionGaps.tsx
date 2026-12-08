@@ -5,11 +5,11 @@ import { Card } from "@/components/ui/card";
 import { CheckCircle, Warning } from "@/lib/ui/icons";
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import type { EvolutionPayload } from "@/lib/ai/evolution/aggregate";
-import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
+import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 
 
 function namesSteps(steps: string[]): string {
-  return steps.map((s) => ROTULO_DO_PASSO[s as LeadStage] ?? s).join(", ");
+  return steps.map((s) => STEP_LABEL[s as LeadStage] ?? s).join(", ");
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -26,13 +26,13 @@ interface Gap {
 function caveatOfClosing(steps: string[]): string {
   const closing = steps.filter((s) => s === "won" || s === "lost");
   if (closing.length === 0) return "";
-  const names = closing.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" and ");
+  const names = closing.map((s) => `«${STEP_LABEL[s as LeadStage]}»`).join(" and ");
   return (
     ` ${names} ${plural(closing.length, "is an exception", "are exceptions")}: ${plural(closing.length, "it can only point", "they can only point")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
   );
 }
 
-export function montaLacunas(gaps: EvolutionPayload["gaps"]): Gap[] {
+export function buildGaps(gaps: EvolutionPayload["gaps"]): Gap[] {
   const out: Gap[] = [];
 
   for (const p of gaps.unmapped_agent_steps) {
@@ -88,7 +88,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Gap[] {
   return out;
 }
 
-export function boaNoticia(searches: number, decisions: number, pipelines: number): string {
+export function goodNews(searches: number, decisions: number, pipelines: number): string {
   const parts: string[] = [];
   if (searches > 0) parts.push("every question found an answer in your materials");
   if (decisions > 0) parts.push("every conversation found where to go");
@@ -116,14 +116,14 @@ export function EvolutionGaps({
   buscas: number;
   decisoes: number;
 }) {
-  const gapsLocal = montaLacunas(gaps);
+  const gapsLocal = buildGaps(gaps);
 
   if (gapsLocal.length === 0) {
     return (
       <Card className="flex items-start gap-3 p-5" data-testid="gaps-vazio">
         <CheckCircle size={20} className="mt-0.5 shrink-0 text-success-fg" aria-hidden />
         <p className="text-sm leading-relaxed">
-          {boaNoticia(searchesLocal, decisionsLocal, gaps.pipelines_evaluated)}
+          {goodNews(searchesLocal, decisionsLocal, gaps.pipelines_evaluated)}
         </p>
       </Card>
     );

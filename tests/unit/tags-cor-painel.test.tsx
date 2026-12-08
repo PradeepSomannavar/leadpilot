@@ -2,15 +2,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LinhaDeVocabulario } from "@/lib/schemas/tags";
+import type { VocabularyRow } from "@/lib/schemas/tags";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-import { PainelDeTags } from "@/app/app/settings/tags/_painel";
+import { TagsPanel } from "@/app/app/settings/tags/_painel";
 
-const VIP: LinhaDeVocabulario = {
+const VIP: VocabularyRow = {
   tag: "vip",
   uso_em_contatos: 3,
   uso_em_leads: 2,
@@ -20,13 +20,13 @@ const VIP: LinhaDeVocabulario = {
   descricao: null,
   no_vocabulario: true,
 };
-const WORK: LinhaDeVocabulario = { ...VIP, tag: "obra", cor: "#0091ff", em_regras: 0 };
+const WORK: VocabularyRow = { ...VIP, tag: "obra", cor: "#0091ff", em_regras: 0 };
 
 function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[VIP, WORK]} idioma="en" />
+      <TagsPanel tags={[VIP, WORK]} idioma="en" />
     </QueryClientProvider>,
   );
 }

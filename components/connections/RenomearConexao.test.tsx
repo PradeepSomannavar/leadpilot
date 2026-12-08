@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RenomearConexao } from "./RenomearConexao";
+import { RenameConnection } from "./RenomearConexao";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -15,7 +15,7 @@ beforeEach(() => {
 describe("Rename connection", () => {
   it("After typing and canceling, reopening shows the current name, not discarded text", () => {
     render(
-      <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
+      <RenameConnection channelId="c1" currentName="Support" onSaved={() => {}} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -34,7 +34,7 @@ describe("Rename connection", () => {
 
   it("Closing with X and reopening also shows the current name", () => {
     render(
-      <RenomearConexao
+      <RenameConnection
         channelId="c1"
         currentName="WA | Fixo 7906"
         onSaved={() => {}}
@@ -54,7 +54,7 @@ describe("Rename connection", () => {
 
   it("When the list replaces the current name while the dialog is closed, reopening shows the new name", () => {
     const { rerender } = render(
-      <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
+      <RenameConnection channelId="c1" currentName="Support" onSaved={() => {}} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -64,7 +64,7 @@ describe("Rename connection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     rerender(
-      <RenomearConexao channelId="c1" currentName="WA | Fixo 7906" onSaved={() => {}} />,
+      <RenameConnection channelId="c1" currentName="WA | Fixo 7906" onSaved={() => {}} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));
     expect(screen.getByLabelText("Internal name")).toHaveValue("WA | Fixo 7906");
@@ -73,7 +73,7 @@ describe("Rename connection", () => {
   it("Saving sends the typed name and closes the dialog", async () => {
     const onSaved = vi.fn();
     render(
-      <RenomearConexao channelId="c1" currentName="Support" onSaved={onSaved} />,
+      <RenameConnection channelId="c1" currentName="Support" onSaved={onSaved} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   headers: vi.fn(),
   loadAuthUser: vi.fn(),
-  escritaDeAdminOuRecusa: vi.fn(),
+  requireAdminWriteOrReject: vi.fn(),
   gravarPelaTela: vi.fn(),
   voltarAoAmbiente: vi.fn(),
   conferirTemaDaPlataforma: vi.fn(),
@@ -14,17 +14,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: mocks.escritaDeAdminOuRecusa,
+  requireAdminWriteOrReject: mocks.requireAdminWriteOrReject,
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
 vi.mock("@/lib/instalacao/config", () => ({
-  gravarPelaTela: mocks.gravarPelaTela,
-  voltarAoAmbiente: mocks.voltarAoAmbiente,
+  saveFromScreen: mocks.gravarPelaTela,
+  revertToEnvironment: mocks.voltarAoAmbiente,
 }));
 vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
-  CHAVE_TEMA_DA_PLATAFORMA: "APP_TEMA_DA_PLATAFORMA",
-  conferirTemaDaPlataforma: mocks.conferirTemaDaPlataforma,
-  invalidarTemaDaPlataforma: mocks.invalidarTemaDaPlataforma,
+  PLATFORM_THEME_KEY: "APP_TEMA_DA_PLATAFORMA",
+  checkPlatformTheme: mocks.conferirTemaDaPlataforma,
+  invalidatePlatformTheme: mocks.invalidarTemaDaPlataforma,
 }));
 
 import { updatePlatformTheme } from "./updatePlatformTheme";
@@ -41,7 +41,7 @@ describe("updatePlatformTheme", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.headers.mockResolvedValue(new Headers({ "x-request-id": "req-test" }));
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({
+    mocks.requireAdminWriteOrReject.mockResolvedValue({
       ok: true,
       ctx: { user: ADMIN, platformAdmin: { scope: "full" } },
     });
@@ -52,7 +52,7 @@ describe("updatePlatformTheme", () => {
   });
 
   it("users who cannot write get the rejection, not the validator message", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden" });
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "forbidden" });
 
     for (const entrada of [INSTALLATION, null, 42]) {
       expect(await updatePlatformTheme(entrada)).toEqual({
@@ -65,7 +65,7 @@ describe("updatePlatformTheme", () => {
   });
 
   it("rejects a session with outstanding two-step verification", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "mfa_required" });
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "mfa_required" });
 
     expect(await updatePlatformTheme(INSTALLATION)).toEqual({
       ok: false,

@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { diaDeHojeNoFuso } from "@/lib/agenda/semana-semente";
-import { lerPainelDoDia } from "@/lib/agenda/painel-do-dia";
+import { todayInTimeZone } from "@/lib/agenda/semana-semente";
+import { readDailyDashboard } from "@/lib/agenda/painel-do-dia";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = querySchema.safeParse({
     dia: req.nextUrl.searchParams.get("dia") ?? undefined,
@@ -38,12 +38,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // The ORGANIZATION timezone defines the day. `fusoUtilizavel` never throws:
-  const timezone = fusoUtilizavel(authz.org.timezone);
-  const day = parsed.data.dia ?? diaDeHojeNoFuso(new Date(), timezone);
+  const timezone = isUsableTimeZone(authz.org.timezone);
+  const day = parsed.data.dia ?? todayInTimeZone(new Date(), timezone);
 
   const supabase = await createClient();
   try {
-    const dashboard = await lerPainelDoDia(supabase, authz.org.orgId, day, timezone);
+    const dashboard = await readDailyDashboard(supabase, authz.org.orgId, day, timezone);
     return ok(dashboard, { requestId });
   } catch (queryError) {
     return fail("internal_error", t("Couldn't read the day's dashboard right now."), 500, {

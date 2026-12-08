@@ -34,7 +34,7 @@ vi.mock("@/app/app/ai/credentials/_actions", () => ({ refreshCredentialsView: vi
 
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => false),
+  isModuleEnabled: vi.fn(async () => false),
 }));
 vi.mock("@/lib/auth/server", () => ({
   requireAuth: vi.fn(async () => ({ id: "actor", idioma: "pt-BR" })),
@@ -69,7 +69,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 vi.mock("@/lib/ai/gateway-binding", () => ({
-  resolverModeloDoPonto: vi.fn(async () =>
+  resolvePointModel: vi.fn(async () =>
     database.iaPrincipal ? { model: {}, modelId: "anthropic/claude-haiku-4-5", origem: "padrao" } : null,
   ),
 }));

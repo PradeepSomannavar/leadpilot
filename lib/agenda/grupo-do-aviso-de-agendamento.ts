@@ -1,9 +1,9 @@
-import { listarGruposDoNumero, type DepsDeGrupos } from "@/lib/grupos/servico";
+import { listGroupsForNumber, type GroupDeps } from "@/lib/grupos/servico";
 
-export type ConferenciaDoGrupo = "ok" | "fora_da_conexao" | "sem_resposta";
+export type GroupVerification = "ok" | "fora_da_conexao" | "sem_resposta";
 
-export async function confereGrupoDaConexao(
-  deps: DepsDeGrupos,
+export async function verifyConnectionGroup(
+  deps: GroupDeps,
   e: {
     organizationId: string;
     channelSessionId: string | null;
@@ -11,11 +11,11 @@ export async function confereGrupoDaConexao(
     grupoAtual: string | null;
     conexaoAtual: string | null;
   },
-): Promise<ConferenciaDoGrupo> {
+): Promise<GroupVerification> {
   if (!e.channelSessionId) return "fora_da_conexao";
   if (e.grupo === e.grupoAtual && e.channelSessionId === e.conexaoAtual) return "ok";
   try {
-    const groups = await listarGruposDoNumero(deps, {
+    const groups = await listGroupsForNumber(deps, {
       organizationId: e.organizationId,
       channelSessionId: e.channelSessionId,
     });

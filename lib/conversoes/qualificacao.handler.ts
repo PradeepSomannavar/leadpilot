@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { NomeDoEvento } from "@/lib/plataformas-de-anuncio/types";
-import { processarConversao } from "./envio.handler";
-import { lerRegistro } from "./registro-de-envio";
-import { canalAtende, canalDoLead, ehEventoDeEtapa, lerRegraDaEtapa } from "./regras-google";
+import type { EventName } from "@/lib/plataformas-de-anuncio/types";
+import { processConversion } from "./envio.handler";
+import { readRecord } from "./registro-de-envio";
+import { channelMatches, leadChannel, isStageEvent, readStageRule } from "./regras-google";
 
 const KEY = "conversoes.qualificacao";
 const ignore = (detail: string): HandlerResult => ({
@@ -19,10 +19,10 @@ async function send(
   occurredIn: string,
   googleActionId: string,
 ): Promise<HandlerResult> {
-  const result = await processarConversao(row, {
+  const result = await processConversion(row, {
     ocorridoEm: occurredIn,
     googleActionId,
-    evento: event as NomeDoEvento,
+    evento: event as EventName,
   });
   return { ...result, consumer_key: KEY };
 }
@@ -33,12 +33,12 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   try {
     if (row.event_type === "ad_conversion.retry_requested") {
       const eventLocal = row.payload.event_name;
-      if (!ehEventoDeEtapa(eventLocal)) return ignore("outro_evento");
-      const record = await lerRegistro(
+      if (!isStageEvent(eventLocal)) return ignore("outro_evento");
+      const record = await readRecord(
         admin,
         row.organization_id,
         row.entity_id,
-        eventLocal as NomeDoEvento,
+        eventLocal as EventName,
       );
       if (record?.status === "sent") return ignore("ja_enviada");
       if (!record?.event_occurred_at || !record.google_action_id)
@@ -51,14 +51,14 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     if (!stageId.success || !row.created_at || !Number.isFinite(Date.parse(row.created_at)))
       return ignore("sem_etapa_ou_data");
 
-    const rule = await lerRegraDaEtapa(admin, row.organization_id, stageId.data);
+    const rule = await readStageRule(admin, row.organization_id, stageId.data);
     if (!rule || !rule.enabled) return ignore("etapa_sem_qualificacao");
 
-    const recordLocal = await lerRegistro(
+    const recordLocal = await readRecord(
       admin,
       row.organization_id,
       row.entity_id,
-      rule.eventName as NomeDoEvento,
+      rule.eventName as EventName,
     );
     if (recordLocal?.status === "sent") return ignore("ja_enviada");
     if (recordLocal?.event_occurred_at && recordLocal.google_action_id)
@@ -84,8 +84,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     if (!stage) return ignore("etapa_invalida");
 
     if (rule.channel !== "todos") {
-      const channelLocal = await canalDoLead(admin, row.organization_id, row.entity_id);
-      if (!canalAtende(rule.channel, channelLocal)) return ignore("canal_fora_da_regra");
+      const channelLocal = await leadChannel(admin, row.organization_id, row.entity_id);
+      if (!channelMatches(rule.channel, channelLocal)) return ignore("canal_fora_da_regra");
     }
 
     return await send(row, rule.eventName, row.created_at, rule.googleActionId);
@@ -99,7 +99,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
 }
 
-export const conversaoDeQualificacaoHandler: EventHandler = {
+export const qualificationConversionHandler: EventHandler = {
   key: KEY,
   naOrgParada: "pula",
   events: ["lead.stage_changed", "ad_conversion.retry_requested"],

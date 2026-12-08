@@ -7,6 +7,6 @@ const MOTIVOS_DE_FALHA: Record<string, string> = {
 };
 
 /** Código sem tradução conhecida: devolve o próprio código, nunca some da tela. */
-export function descreverMotivoDaFalha(reason: string): string {
+export function describeFailureReason(reason: string): string {
   return MOTIVOS_DE_FALHA[reason] ?? reason;
 }

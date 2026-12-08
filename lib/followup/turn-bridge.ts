@@ -1,17 +1,17 @@
 import type {JobClaim} from "@/lib/agent-engine/queue/claim";
-import { assertAgendaEffectPg } from "@/lib/agenda/efeito";
-import { isFollowupCasRecusado, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { assertCalendarEffectPg } from "@/lib/agenda/efeito";
+import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
 
 import type pg from "pg";
 
 import type { AdminClient, EnrollmentPatch } from "./engine";
-import { etiquetasDoLead } from "./etiquetas-do-lead";
+import { leadLabels } from "./etiquetas-do-lead";
 import { flowGraphSchema } from "./graph-schema";
-import { EVENTO_ACAO_ADIADA, EVENTO_CLASSIFICACAO_ESPERANDO, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
-import { coletarEsperasAdaptativas, montarTimingPlan, type PropostaDeEspera } from "./timing-plan";
-import { persistirRespostaFollowupPg } from "./persistir-resposta";
-import { contextoDoContato } from "@/lib/automation/texto-do-followup";
+import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
+import { collectAdaptiveWaits, buildTimingPlan, type WaitProposal } from "./timing-plan";
+import { persistFollowupResponsePg } from "./persistir-resposta";
+import { contactContext } from "@/lib/automation/texto-do-followup";
 
 
 export interface TurnBridgeAdminClient extends AdminClient {
@@ -37,7 +37,7 @@ export type TurnResult =
    */
   | { kind: "deferred"; until: Date; reason: string }
   /** Plano de tempo do fluxo inteiro, proposto no acionamento — cru, antes do clamp. */
-  | { kind: "planned"; propostas: PropostaDeEspera[]; modelo: string };
+  | { kind: "planned"; propostas: WaitProposal[]; modelo: string };
 
 /**
  * Traduz o resultado de um turno concluído em progressão do enrollment —
@@ -117,7 +117,7 @@ export async function completeTurnForEnrollment(
     };
     const eventLocal = {
       node_id: node.id,
-      event_type: EVENTO_ACAO_ADIADA,
+      event_type: ACTION_DEFERRED_EVENT,
       payload: { until: result.until.toISOString(), next_eval_at: returnIn.toISOString(), reason: result.reason },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:adiado:${jobId ?? "inline"}:${result.reason}:${result.until.toISOString()}`,
     };
@@ -149,7 +149,7 @@ export async function completeTurnForEnrollment(
       organization_id: orgId,
       enrollment_id: enrollmentId,
       node_id: node.id,
-      event_type: EVENTO_CLASSIFICACAO_ESPERANDO,
+      event_type: CLASSIFICATION_WAITING_EVENT,
       payload: { until: enrollment.next_eval_at },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:espera:${jobId ?? now.toISOString()}`,
     });
@@ -194,8 +194,8 @@ export async function completeTurnForEnrollment(
   }
   // Clampa contra o GRAFO PINADO, nunca contra o que o payload do modelo afirma
   // que o intervalo era: quem propõe é a IA, quem decide o intervalo é o nó.
-  const plan = montarTimingPlan({
-    esperas: coletarEsperasAdaptativas(graph.nodes),
+  const plan = buildTimingPlan({
+    esperas: collectAdaptiveWaits(graph.nodes),
     propostas: result.propostas,
     modelo: result.modelo,
     agora: now,
@@ -267,7 +267,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       if(!rows[0]?.current) throw new StaleServiceBoundaryError();
     },
     async assertServiceBoundary(enrollment) { if(!revisions.has(enrollment.id)&&enrollment.revision!==undefined) revisions.set(enrollment.id,enrollment.revision); await requireCurrentServiceBoundary(pool, enrollment.service_boundary ?? null); },
-    async assertAgenda(enrollment){await assertAgendaEffectPg(pool,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id});},
+    async assertAgenda(enrollment){await assertCalendarEffectPg(pool,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id});},
     async claimDueEnrollments(limit, leaseSeconds) {
       const { rows } = await pool.query(`select * from fn_claim_due_followup_enrollments($1, $2)`, [
         limit,
@@ -311,13 +311,13 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
         lead_stage: lead?.stage_id ?? null,
 
 
-        tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
+        tags: leadLabels(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
       };
     },
 
-    loadRenderContext: (orgId, contactId) => contextoDoContato(pool, orgId, contactId),
+    loadRenderContext: (orgId, contactId) => contactContext(pool, orgId, contactId),
     async loadLastInboundBody(orgId, contactId, conversationId, notBeforeOf) {
       const params: unknown[] = [orgId, contactId, conversationId ?? null];
       const since = notBeforeOf ? "and sent_at >= $4" : "";
@@ -354,7 +354,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
     async applyEnrollmentStep(id,orgId,patch,event){
       const revision=revisions.get(id);if(revision===undefined) throw new StaleServiceBoundaryError();
       try{const {rows}=await pool.query("select fn_followup_apply_step($1,$2,$3,$4,$5) revision",[orgId,id,revision,patch,event]);revisions.set(id,Number(rows[0].revision));}
-      catch(error){if((error as {code?:string}).code==="23505") return;if(isFollowupCasRecusado(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
+      catch(error){if((error as {code?:string}).code==="23505") return;if(isFollowupCasRejected(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
     },
     async updateEnrollment(id, orgId, patch) {
       const revision=revisions.get(id);
@@ -362,7 +362,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       try {
         const {rows}=await pool.query<{revision:number}>("select fn_followup_patch($1,$2,$3,$4) as revision",[orgId,id,revision,patch]);
         revisions.set(id,Number(rows[0]!.revision));
-      } catch(error){if(isFollowupCasRecusado(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
+      } catch(error){if(isFollowupCasRejected(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
 
     },
     async loadFlowPointerName(orgId, pointerId) {
@@ -403,7 +403,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       );
     },
     async persistirRespostaFollowup(input) {
-      await persistirRespostaFollowupPg((sql, params) => pool.query(sql, params), input);
+      await persistFollowupResponsePg((sql, params) => pool.query(sql, params), input);
     },
   };
 }

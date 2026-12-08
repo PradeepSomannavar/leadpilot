@@ -6,18 +6,18 @@ import {
   currentExecutionBoundary,
   guardServiceEffect,
 } from "@/lib/atendimento/fronteira-server";
-import { extrairJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
 import type { Queryable } from "../../queue/queue";
 import {
-  DECLARACAO_INSTRUCTION,
-  declaracaoDoTurnoSchema,
-  instrucaoDeDeclaracao,
-  intencaoSchema,
-  promessaSchema,
-  type DeclaracaoDoTurno,
+  DECLARATION_INSTRUCTION,
+  turnDeclarationSchema,
+  declarationInstruction,
+  intentSchema,
+  promiseSchema,
+  type TurnDeclaration,
 } from "../declaracao";
-import { falaDoMotor, type Idioma } from "../idioma-do-turno";
+import { engineLine, type Idioma } from "../idioma-do-turno";
 
 
 export const checkpointContentSchema = z.object({
@@ -26,7 +26,7 @@ export const checkpointContentSchema = z.object({
   next_action: z.string().nullable().default(null),
   rolling_summary: z.string().default(''),
 
-  declaracao: declaracaoDoTurnoSchema.optional(),
+  declaracao: turnDeclarationSchema.optional(),
 });
 export type CheckpointContent = z.infer<typeof checkpointContentSchema>;
 
@@ -38,7 +38,7 @@ export interface LeadCheckpointRow extends Omit<CheckpointContent, 'declaracao'>
   contact_id: string;
   job_id: string | null;
   created_at: Date;
-  declaracao: DeclaracaoDoTurno | null;
+  declaracao: TurnDeclaration | null;
 }
 
 
@@ -47,21 +47,21 @@ const CLOSURE_WITHOUT_TEXT_OUTSIDE = ' No text outside the JSON.';
 const CHECKPOINT_BASE =
   'Close the turn NOW. Reply ONLY with valid JSON in the format {"commitments": string[], "objections": string[], "next_action": string|null, "rolling_summary": string} — commitments made, the lead\'s objections, the next action and the cumulative summary of the conversation so far (keep what\'s still valid from the previous summary; replace facts superseded by the results of the actions completed in this turn). In `next_action`, write the action that comes AFTER the reply you\'re waiting for — never the question you just asked. If the turn ended with a question, the next action is what to do WITH the answer when it arrives. ';
 
-export const CHECKPOINT_INSTRUCTION = CHECKPOINT_BASE + DECLARACAO_INSTRUCTION + CLOSURE_WITHOUT_TEXT_OUTSIDE;
+export const CHECKPOINT_INSTRUCTION = CHECKPOINT_BASE + DECLARATION_INSTRUCTION + CLOSURE_WITHOUT_TEXT_OUTSIDE;
 
 
-export function instrucaoDeFechamento(idioma: Idioma = 'en'): string {
+export function closingInstruction(idioma: Idioma = 'en'): string {
   if (idioma === 'en') return CHECKPOINT_INSTRUCTION;
-  return falaDoMotor(CHECKPOINT_BASE, idioma) + instrucaoDeDeclaracao(idioma) + falaDoMotor(CLOSURE_WITHOUT_TEXT_OUTSIDE, idioma);
+  return engineLine(CHECKPOINT_BASE, idioma) + declarationInstruction(idioma) + engineLine(CLOSURE_WITHOUT_TEXT_OUTSIDE, idioma);
 }
 
 
-export function instrucaoDeFechamentoNoIdioma<T extends object>(
+export function localizedClosingInstruction<T extends object>(
   messages: readonly T[],
   idioma: Idioma,
 ): T[] {
   if (idioma === 'en') return [...messages];
-  const translated = instrucaoDeFechamento(idioma);
+  const translated = closingInstruction(idioma);
   return messages.map((mensagem) =>
     (mensagem as { content?: unknown }).content === CHECKPOINT_INSTRUCTION
       ? ({ ...mensagem, content: translated } as T)
@@ -98,7 +98,7 @@ export async function insertCheckpoint(
 }
 
 
-export class FechamentoRecusado extends Error {
+export class ClosingRejected extends Error {
   constructor(
     message: string,
     readonly problemas: string,
@@ -111,9 +111,9 @@ export class FechamentoRecusado extends Error {
 
 
 export function parseCheckpointText(text: string): CheckpointContent {
-  const raw = extrairJsonDoTexto(text);
+  const raw = extractJsonFromText(text);
   if (raw === null) {
-    throw new FechamentoRecusado(
+    throw new ClosingRejected(
       'turn closing without checkpoint JSON — run retried by the queue',
       'the response didn\'t have a valid JSON object',
     );
@@ -127,7 +127,7 @@ export function parseCheckpointText(text: string): CheckpointContent {
         i.code === 'unrecognized_keys' ? `${where(i)} (fields that don't exist: ${i.keys.join(', ')})` : where(i),
       )
       .join('; ');
-    throw new FechamentoRecusado(
+    throw new ClosingRejected(
       `closing checkpoint with invalid shape (${issues}) — run retried by the queue`,
       issues,
       forModel,
@@ -137,13 +137,13 @@ export function parseCheckpointText(text: string): CheckpointContent {
 }
 
 
-export function correcaoDoFechamento(issuesLocal: string): string {
+export function closingCorrection(issuesLocal: string): string {
   const fieldsLocal = (schema: { shape: object }) => Object.keys(schema.shape);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs.at(-1)}`);
-  const declaracao = fieldsLocal(declaracaoDoTurnoSchema);
+  const declaracao = fieldsLocal(turnDeclarationSchema);
   const items: Record<string, string[]> = {
-    intencoes: fieldsLocal(intencaoSchema),
-    promessas: fieldsLocal(promessaSchema),
+    intencoes: fieldsLocal(intentSchema),
+    promessas: fieldsLocal(promiseSchema),
   };
   const inside = declaracao
     .map((c) => (items[c] ? `${c} (each item with ${list(items[c])})` : c));
@@ -153,7 +153,7 @@ export function correcaoDoFechamento(issuesLocal: string): string {
 }
 
 
-export async function fecharOTurno<R extends { text: string; callId?: string | null; model?: string }>(options: {
+export async function closeTurn<R extends { text: string; callId?: string | null; model?: string }>(options: {
   pedir: (extra: Array<{ role: 'assistant' | 'user'; content: string }>) => Promise<R>;
 
   ajustar?: (text: string) => string;
@@ -166,19 +166,19 @@ export async function fecharOTurno<R extends { text: string; callId?: string | n
   try {
     return { content: parseCheckpointText(ajustar(primeira.text)), resposta: primeira, corrigido: false };
   } catch (err) {
-    if (!(err instanceof FechamentoRecusado)) throw err;
+    if (!(err instanceof ClosingRejected)) throw err;
     options.log?.warn('fechamento do turno recusado — pedindo uma correção antes de re-tentar o turno', {
       problemas: err.problemas,
     });
     const segunda = await options.pedir([
       { role: 'assistant', content: primeira.text },
-      { role: 'user', content: correcaoDoFechamento(err.paraOModelo) },
+      { role: 'user', content: closingCorrection(err.paraOModelo) },
     ]);
     try {
       return { content: parseCheckpointText(ajustar(segunda.text)), resposta: segunda, corrigido: true };
     } catch (err2) {
       const reserva = options.reserva;
-      if (!(err2 instanceof FechamentoRecusado) || reserva === undefined || segunda.model === undefined || segunda.model === reserva.modelo) {
+      if (!(err2 instanceof ClosingRejected) || reserva === undefined || segunda.model === undefined || segunda.model === reserva.modelo) {
         throw err2;
       }
       options.log?.warn('fechamento recusado duas vezes no modelo do ponto — repetindo no modelo do agente', {
@@ -192,6 +192,6 @@ export async function fecharOTurno<R extends { text: string; callId?: string | n
 }
 
 
-export function tirarLinkDaReuniao(text: string): string {
+export function removeMeetingLink(text: string): string {
   return text.replace(/https:\/\/meet\.google\.com\/[a-zA-Z0-9-]+/g, '[link da reunião disponível na Agenda]');
 }

@@ -28,7 +28,7 @@ const stores = vi.hoisted(() => ({
 
 vi.mock("@/lib/agenda/efeito", async () => ({
   ...(await vi.importActual<Record<string, unknown>>("@/lib/agenda/efeito")),
-  assertAgendaEffectPg: vi.fn(async (dbLocal: unknown, ctx: Record<string, unknown>) => {
+  assertCalendarEffectPg: vi.fn(async (dbLocal: unknown, ctx: Record<string, unknown>) => {
     stores.chamadas.push(ctx);
     if (stores.erro) throw stores.erro;
   }),
@@ -102,7 +102,7 @@ describe("choosing the flow when sending the worker (#3813)", () => {
   });
 
   it("the jump created INSIDE the shipping handler goes up as a jump — never as a transport failure", async () => {
-    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    const { CalendarSkipError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
     const errorOfSkip = new CalendarSkippedError({
       adiar: true,
       motivo: "agendado",
@@ -120,7 +120,7 @@ describe("choosing the flow when sending the worker (#3813)", () => {
   });
 
   it("the guard's jump goes up like a jump — never like a transport failure", async () => {
-    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    const { CalendarSkipError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
     stores.chamadas.length = 0;
     stores.erro = new CalendarSkippedError({
       adiar: true,

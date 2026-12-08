@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  campoEhDoContato,
-  camposDeDataDoNegocio,
-  camposDoFunil,
-  camposPorEscopo,
-  escopoDoCampo,
+  isContactField,
+  dealDateFields,
+  pipelineFields,
+  fieldsByScope,
+  fieldScope,
   settingsDoEmbed,
 } from "./campos-do-funil";
 import { customFieldSchema } from "@/lib/schemas/settings";
@@ -13,7 +13,7 @@ import { customFieldSchema } from "@/lib/schemas/settings";
 describe("camposDoFunil", () => {
   it("ignores entries failing schema", () => {
     expect(
-      camposDoFunil({
+      pipelineFields({
         fields: [{ key: "endereco", label: "Address", type: "text" }, { key: "??" }],
       }),
     ).toEqual([{ key: "endereco", label: "Address", type: "text" }]);
@@ -41,13 +41,13 @@ describe("settingsDoEmbed", () => {
 
 describe("escopoDoCampo (issue #2791)", () => {
   it("ABSENCE means negocio: existing definitions keep behavior", () => {
-    expect(escopoDoCampo({})).toBe("negocio");
-    expect(escopoDoCampo({ escopo: undefined })).toBe("negocio");
+    expect(fieldScope({})).toBe("negocio");
+    expect(fieldScope({ escopo: undefined })).toBe("negocio");
   });
 
   it("reads both declared values", () => {
-    expect(escopoDoCampo({ escopo: "negocio" })).toBe("negocio");
-    expect(escopoDoCampo({ escopo: "contato" })).toBe("contato");
+    expect(fieldScope({ escopo: "negocio" })).toBe("negocio");
+    expect(fieldScope({ escopo: "contato" })).toBe("contato");
   });
 });
 
@@ -59,19 +59,19 @@ describe("camposPorEscopo (issue #2791)", () => {
       { key: "endereco", label: "Address", type: "text" },
     ],
   };
-  const fields = camposDoFunil(settings);
+  const fields = pipelineFields(settings);
 
   it("contato scope selects fields shown in contact record", () => {
-    expect(camposPorEscopo(fields, "contato").map((c) => c.key)).toEqual(["cor_favorita"]);
+    expect(fieldsByScope(fields, "contato").map((c) => c.key)).toEqual(["cor_favorita"]);
   });
 
   it("negocio scope includes deal fields and legacy unscoped fields", () => {
-    expect(camposPorEscopo(fields, "negocio").map((c) => c.key)).toEqual(["prazo", "endereco"]);
+    expect(fieldsByScope(fields, "negocio").map((c) => c.key)).toEqual(["prazo", "endereco"]);
   });
 
   it("splits list without losing or duplicating fields", () => {
-    const contact = camposPorEscopo(fields, "contato").length;
-    const deal = camposPorEscopo(fields, "negocio").length;
+    const contact = fieldsByScope(fields, "contato").length;
+    const deal = fieldsByScope(fields, "negocio").length;
     expect(contact + deal).toBe(fields.length);
   });
 });
@@ -105,15 +105,15 @@ describe("camposDeDataDoNegocio: fields usable by date trigger (found proving #2
   };
 
   it("offers only DEAL dates, explicit or unscoped: contact fields excluded", () => {
-    expect(camposDeDataDoNegocio(settings).map((c) => c.key)).toEqual(["entrega", "casamento"]);
+    expect(dealDateFields(settings).map((c) => c.key)).toEqual(["entrega", "casamento"]);
   });
 
   it("campoEhDoContato: server rejection recognizes only explicitly contact-scoped keys", () => {
-    expect(campoEhDoContato(settings, "nascimento")).toBe(true);
-    expect(campoEhDoContato(settings, "entrega")).toBe(false);
-    expect(campoEhDoContato(settings, "casamento")).toBe(false);
+    expect(isContactField(settings, "nascimento")).toBe(true);
+    expect(isContactField(settings, "entrega")).toBe(false);
+    expect(isContactField(settings, "casamento")).toBe(false);
 
-    expect(campoEhDoContato(settings, "nao_declarada")).toBe(false);
-    expect(campoEhDoContato(null, "nascimento")).toBe(false);
+    expect(isContactField(settings, "nao_declarada")).toBe(false);
+    expect(isContactField(null, "nascimento")).toBe(false);
   });
 });

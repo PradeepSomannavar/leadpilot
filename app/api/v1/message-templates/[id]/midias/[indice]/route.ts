@@ -5,16 +5,16 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
-  BUCKET_DAS_MIDIAS,
-  mimeDaMidia,
-  midiaPertenceAoTemplate,
-  type MidiaDeTemplate,
+  MEDIA_BUCKET,
+  mediaMime,
+  doesMediaBelongToTemplate,
+  type TemplateMedia,
 } from "@/lib/templates/midias";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
   const { id, indice: index } = await params;
 
@@ -48,24 +48,24 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   }
   if (!row) return fail("not_found", t("Image not found."), 404, { requestId });
 
-  const mediaList = ((row as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[];
-  const media = mediaList[position] as MidiaDeTemplate | undefined;
-  if (!media || !midiaPertenceAoTemplate(media.storage_path, org.orgId, id)) {
+  const mediaList = ((row as { midias: TemplateMedia[] | null }).midias ?? []) as TemplateMedia[];
+  const media = mediaList[position] as TemplateMedia | undefined;
+  if (!media || !doesMediaBelongToTemplate(media.storage_path, org.orgId, id)) {
     return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const { data: object, error: downloadError } = await createAdminClient()
-    .storage.from(BUCKET_DAS_MIDIAS)
+    .storage.from(MEDIA_BUCKET)
     .download(media.storage_path);
   if (downloadError || !object) {
     return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const body = await object.arrayBuffer();
-  return comIdDaRequisicao(new Response(body, {
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
-      "Content-Type": mimeDaMidia(media.storage_path),
+      "Content-Type": mediaMime(media.storage_path),
       "Content-Length": String(body.byteLength),
       // `no-store`: the URL is the POSITION in the list, and the position changes from image
       // to image when the operator swaps or removes one.

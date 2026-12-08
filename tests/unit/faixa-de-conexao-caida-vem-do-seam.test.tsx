@@ -10,7 +10,7 @@ const connectionsSeam = [
 const listConnectionsFalls = vi.fn(async () => connectionsSeam);
 
 vi.mock("@/lib/channels/health", () => ({
-  listarConexoesCaidas: (...args: unknown[]) => listConnectionsFalls(...(args as [])),
+  listDisconnectedConnections: (...args: unknown[]) => listConnectionsFalls(...(args as [])),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminClient }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSession }));
@@ -24,10 +24,10 @@ vi.mock("@/lib/auth/server", () => ({
   }),
   resolveActiveOrg: async () => ({ orgId: "org-1", role: "admin", interface_settings: null }),
   isMfaEnrolled: async () => true,
-  exigirProvaDeMfa: async () => {},
+  requireMfaProof: async () => {},
   requiresMfa: async () => false,
 }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("next/navigation", () => ({
   redirect: (destination: string) => {
     throw new Error(`redirect inesperado para ${destination}`);
@@ -36,9 +36,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "Deskcomm",
     logoUrl: null,
     cor: "#000000",
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 describe("the dropped connection strip", () => {
   it("receives EXACTLY what seam returned — not a list assembled on the screen", async () => {
-    const { ConexaoCaidaBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
+    const { ConnectionDownBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
     const { default: AppLayout } = await import("@/app/app/layout");
 
     const tree = (await AppLayout({ children: null })) as ReactElement;

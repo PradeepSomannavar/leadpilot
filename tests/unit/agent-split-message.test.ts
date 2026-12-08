@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { readFileSync } from "node:fs";
 
-import { instrucaoDeBolhas, splitIntoBubbles } from "@/lib/agent-engine/agent/split-message";
+import { messageBubbleInstruction, splitIntoBubbles } from "@/lib/agent-engine/agent/split-message";
 
 describe("splitIntoBubbles", () => {
   it("short text becomes a single bubble (trim)", () => {
@@ -95,13 +95,13 @@ describe("splitIntoBubbles — the paragraph is the bubble", () => {
   });
 });
 
-describe("instrucaoDeBolhas", () => {
+describe("messageBubbleInstruction", () => {
   it("Off says nothing to the model", () => {
-    expect(instrucaoDeBolhas(false)).toBe("");
+    expect(messageBubbleInstruction(false)).toBe("");
   });
 
   it("on asks for ONE send in paragraphs — never multiple send_message calls", () => {
-    const t = instrucaoDeBolhas(true);
+    const t = messageBubbleInstruction(true);
     expect(t).toMatch(/Write each reply in a SINGLE send_message call\./);
     expect(t).toMatch(/A short reply goes in a single paragraph; when it has more than one idea \(presenting an option, asking for details, summarizing what was agreed\), use short paragraphs separated by a blank line — the system delivers each paragraph as a message, in order and with a typing pause, like a person on WhatsApp\./);
 
@@ -126,7 +126,7 @@ describe("instrucaoDeBolhas", () => {
 
   it("the shift uses this instruction, not its own text", () => {
     const shift = readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
-    expect(shift).toMatch(/instrucaoDeBolhas\(agentConfig\?\.splitMessages/);
+    expect(shift).toMatch(/messageBubbleInstruction\(agentConfig\?\.splitMessages/);
     expect(shift).not.toMatch(/Prefira várias mensagens curtas/);
   });
 });

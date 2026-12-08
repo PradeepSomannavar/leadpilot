@@ -1,9 +1,9 @@
 
-import type { ModeloDePorta } from "./porta";
+import type { PortPattern } from "./porta";
 
 
 
-export const MODELOS_DA_LEITURA: readonly ModeloDePorta[] = [
+export const READ_PATTERNS: readonly PortPattern[] = [
 
 
   "/api/v1/prospecting/[id]/exportar",

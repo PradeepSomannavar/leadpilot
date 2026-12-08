@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   contactCreateSchema,
-  contactCreateSchemaDoPais,
+  contactCreateSchemaForCountry,
   contactListQuerySchema,
   contactPatchSchema,
-  contactPatchSchemaDoPais,
+  contactPatchSchemaForCountry,
   isValidCpf,
   lgpdAnonymizeSchema,
 } from "./contacts";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
-import { campoVisivel, camposVisiveis, mostrarQuandoSchema } from "./mostrar-quando";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
+import { isFieldVisible, visibleFields, showWhenSchema } from "./mostrar-quando";
 import { customFieldSchema } from "./settings";
 
 describe("isValidCpf", () => {
@@ -97,9 +97,9 @@ describe("contactCreateSchema", () => {
 });
 
 describe("National phones for Brazilian organizations (#3301)", () => {
-  const BR = perfilDoPais("BR");
-  const PT = perfilDoPais("PT");
-  const create = contactCreateSchemaDoPais(BR);
+  const BR = countryProfile("BR");
+  const PT = countryProfile("PT");
+  const create = contactCreateSchemaForCountry(BR);
 
   it("Accepts area code and masked/unmasked numbers, storing E.164 with +55", () => {
     const typed = {
@@ -121,7 +121,7 @@ describe("National phones for Brazilian organizations (#3301)", () => {
   });
 
   it("Country PATCH uses the SAME normalization rules", () => {
-    const r = contactPatchSchemaDoPais(BR).safeParse({ phone_number: "(11) 99999-8888" });
+    const r = contactPatchSchemaForCountry(BR).safeParse({ phone_number: "(11) 99999-8888" });
     expect(r.success).toBe(true);
     expect(r.success && r.data.phone_number).toBe("+5511999998888");
   });
@@ -158,7 +158,7 @@ describe("National phones for Brazilian organizations (#3301)", () => {
   });
 
   it("Other-country organizations still accept ONLY full international format", () => {
-    const createPT = contactCreateSchemaDoPais(PT);
+    const createPT = contactCreateSchemaForCountry(PT);
     for (const entryLocal3 of ["11999998888", "(11) 99999-8888", "912345678"]) {
       expect(createPT.safeParse({ phone_number: entryLocal3 }).success, entryLocal3).toBe(false);
     }
@@ -272,72 +272,72 @@ describe("mostrar_quando — field condition (issue #2728)", () => {
 
   it("mostrarQuandoSchema accepts all three operators in issue and pair formats", () => {
     expect(
-      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", contem: "Other" }).success,
+      showWhenSchema.safeParse({ campo: "tipo_servico", contem: "Other" }).success,
     ).toBe(true);
-    expect(mostrarQuandoSchema.safeParse({ campo: "tipo_servico", igual: "VIP" }).success).toBe(true);
-    expect(mostrarQuandoSchema.safeParse({ campo: "criancas", maior_que: 0 }).success).toBe(true);
+    expect(showWhenSchema.safeParse({ campo: "tipo_servico", igual: "VIP" }).success).toBe(true);
+    expect(showWhenSchema.safeParse({ campo: "criancas", maior_que: 0 }).success).toBe(true);
     expect(
-      mostrarQuandoSchema.safeParse({ campo: "criancas", operador: "maior_que", valor: 1 })
+      showWhenSchema.safeParse({ campo: "criancas", operador: "maior_que", valor: 1 })
         .success,
     ).toBe(true);
   });
 
   it("Rejects missing/unknown operators and blank values", () => {
-    expect(mostrarQuandoSchema.safeParse({ campo: "tipo_servico" }).success).toBe(false);
+    expect(showWhenSchema.safeParse({ campo: "tipo_servico" }).success).toBe(false);
     expect(
-      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", operador: "contem" }).success,
+      showWhenSchema.safeParse({ campo: "tipo_servico", operador: "contem" }).success,
     ).toBe(false);
     expect(
-      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", diferente: "Other" }).success,
+      showWhenSchema.safeParse({ campo: "tipo_servico", diferente: "Other" }).success,
     ).toBe(false);
-    expect(mostrarQuandoSchema.safeParse({ campo: "tipo_servico", contem: "   " }).success).toBe(
+    expect(showWhenSchema.safeParse({ campo: "tipo_servico", contem: "   " }).success).toBe(
       false,
     );
-    expect(mostrarQuandoSchema.safeParse({ operador: "igual", valor: "Other" }).success).toBe(false);
+    expect(showWhenSchema.safeParse({ operador: "igual", valor: "Other" }).success).toBe(false);
   });
 
   it("Without conditions, fields appear and existing pipelines remain byte-identical", () => {
-    expect(campoVisivel(undefined, {})).toBe(true);
-    expect(campoVisivel(null, { segmento: "vip" })).toBe(true);
+    expect(isFieldVisible(undefined, {})).toBe(true);
+    expect(isFieldVisible(null, { segmento: "vip" })).toBe(true);
   });
 
   it("igual matches saved values regardless of case or accents", () => {
     const condition = { campo: "tipo_servico", igual: "Internacional" };
-    expect(campoVisivel(condition, { tipo_servico: "Internacional" })).toBe(true);
-    expect(campoVisivel(condition, { tipo_servico: "  INTERNACIONAL " })).toBe(true);
-    expect(campoVisivel(condition, { tipo_servico: "Local" })).toBe(false);
+    expect(isFieldVisible(condition, { tipo_servico: "Internacional" })).toBe(true);
+    expect(isFieldVisible(condition, { tipo_servico: "  INTERNACIONAL " })).toBe(true);
+    expect(isFieldVisible(condition, { tipo_servico: "Local" })).toBe(false);
   });
 
   it("contem matches inside text and multiselect lists", () => {
     const text = { campo: "tipo_servico", contem: "Outro" };
-    expect(campoVisivel(text, { tipo_servico: "Outro (especifique)" })).toBe(true);
-    expect(campoVisivel(text, { tipo_servico: "Limpeza" })).toBe(false);
+    expect(isFieldVisible(text, { tipo_servico: "Outro (especifique)" })).toBe(true);
+    expect(isFieldVisible(text, { tipo_servico: "Limpeza" })).toBe(false);
 
     const list = { campo: "servicos", contem: "Montagem" };
-    expect(campoVisivel(list, { servicos: ["Desmontagem", "Montagem"] })).toBe(true);
-    expect(campoVisivel(list, { servicos: ["Desmontagem"] })).toBe(false);
+    expect(isFieldVisible(list, { servicos: ["Desmontagem", "Montagem"] })).toBe(true);
+    expect(isFieldVisible(list, { servicos: ["Desmontagem"] })).toBe(false);
   });
 
   it("maior_que compares numbers; 0 is populated, not absent", () => {
     const conditionLocal = { campo: "criancas", maior_que: 0 };
-    expect(campoVisivel(conditionLocal, { criancas: 2 })).toBe(true);
-    expect(campoVisivel(conditionLocal, { criancas: "3" })).toBe(true);
-    expect(campoVisivel(conditionLocal, { criancas: 0 })).toBe(false);
-    expect(campoVisivel(conditionLocal, { criancas: -1 })).toBe(false);
+    expect(isFieldVisible(conditionLocal, { criancas: 2 })).toBe(true);
+    expect(isFieldVisible(conditionLocal, { criancas: "3" })).toBe(true);
+    expect(isFieldVisible(conditionLocal, { criancas: 0 })).toBe(false);
+    expect(isFieldVisible(conditionLocal, { criancas: -1 })).toBe(false);
   });
 
   it("An empty controlling field hides the dependent field", () => {
     const conditionLocal2 = { campo: "tipo_servico", contem: "Other" };
-    expect(campoVisivel(conditionLocal2, {})).toBe(false);
-    expect(campoVisivel(conditionLocal2, { tipo_servico: null })).toBe(false);
-    expect(campoVisivel(conditionLocal2, { tipo_servico: "   " })).toBe(false);
-    expect(campoVisivel(conditionLocal2, { tipo_servico: [] })).toBe(false);
+    expect(isFieldVisible(conditionLocal2, {})).toBe(false);
+    expect(isFieldVisible(conditionLocal2, { tipo_servico: null })).toBe(false);
+    expect(isFieldVisible(conditionLocal2, { tipo_servico: "   " })).toBe(false);
+    expect(isFieldVisible(conditionLocal2, { tipo_servico: [] })).toBe(false);
   });
 
   it("Unreadable conditions show the field rather than hiding data because of malformed jsonb", () => {
-    expect(campoVisivel({ campo: "tipo_servico" }, { tipo_servico: "Other" })).toBe(true);
-    expect(campoVisivel("x", {})).toBe(true);
-    expect(campoVisivel({ campo: "", igual: "Other" }, {})).toBe(true);
+    expect(isFieldVisible({ campo: "tipo_servico" }, { tipo_servico: "Other" })).toBe(true);
+    expect(isFieldVisible("x", {})).toBe(true);
+    expect(isFieldVisible({ campo: "", igual: "Other" }, {})).toBe(true);
   });
 });
 
@@ -368,7 +368,7 @@ describe("Visible fields disappear from the screen without deleting stored data 
     };
     const before = JSON.stringify(record);
 
-    const visibleItems = camposVisiveis(fields, record).map((c) => c.key);
+    const visibleItems = visibleFields(fields, record).map((c) => c.key);
 
     expect(visibleItems).not.toContain("outro_servico");
     expect(visibleItems).not.toContain("idade_1");
@@ -384,7 +384,7 @@ describe("Visible fields disappear from the screen without deleting stored data 
   });
 
   it("A met condition restores both conditional fields", () => {
-    const visibleItemsLocal = camposVisiveis(fields, {
+    const visibleItemsLocal = visibleFields(fields, {
       tipo_servico: "Other",
       criancas: 2,
     }).map((c) => c.key);
@@ -393,7 +393,7 @@ describe("Visible fields disappear from the screen without deleting stored data 
 
   it("Filtering does not rewrite field definitions", () => {
     const beforeLocal = JSON.stringify(fields);
-    camposVisiveis(fields, {});
+    visibleFields(fields, {});
     expect(JSON.stringify(fields)).toBe(beforeLocal);
   });
 
@@ -420,20 +420,20 @@ describe("Visible-field rules consider the LIST: deletion, cycles and hidden con
 
   it("Deleted/renamed controllers make conditions unreadable and show the dependent field", () => {
     const fieldsLocal = [textLocal("outro", { campo: "tipo_apagado", contem: "Other" })];
-    expect(camposVisiveis(fieldsLocal, { outro: "valor antigo" }).map((c) => c.key)).toEqual(["outro"]);
+    expect(visibleFields(fieldsLocal, { outro: "valor antigo" }).map((c) => c.key)).toEqual(["outro"]);
   });
 
   it("Cycles A↔B and A→B→C→A never trap fields hidden", () => {
     const two = [textLocal("a", { campo: "b", igual: "x" }), textLocal("b", { campo: "a", igual: "y" })];
-    expect(camposVisiveis(two, {}).map((c) => c.key)).toEqual(["a", "b"]);
+    expect(visibleFields(two, {}).map((c) => c.key)).toEqual(["a", "b"]);
     const three = [
       textLocal("a", { campo: "c", igual: "1" }),
       textLocal("b", { campo: "a", igual: "1" }),
       textLocal("c", { campo: "b", igual: "1" }),
       textLocal("d", { campo: "a", igual: "1" }),
     ];
-    expect(camposVisiveis(three, {}).map((c) => c.key)).toEqual(["a", "b", "c"]);
-    expect(camposVisiveis(three, { a: "1" }).map((c) => c.key)).toEqual(["a", "b", "c", "d"]);
+    expect(visibleFields(three, {}).map((c) => c.key)).toEqual(["a", "b", "c"]);
+    expect(visibleFields(three, { a: "1" }).map((c) => c.key)).toEqual(["a", "b", "c", "d"]);
   });
 
   it("A hidden controller hides its dependent even with an old matching value", () => {
@@ -443,8 +443,8 @@ describe("Visible-field rules consider the LIST: deletion, cycles and hidden con
       textLocal("sub", { campo: "detalhe", contem: "piscina" }),
     ];
     const recordLocal = { tipo: "Limpeza", detalhe: "piscina grande" };
-    expect(camposVisiveis(fieldsLocal2, recordLocal).map((c) => c.key)).toEqual(["tipo"]);
-    expect(camposVisiveis(fieldsLocal2, { ...recordLocal, tipo: "Other" }).map((c) => c.key)).toEqual([
+    expect(visibleFields(fieldsLocal2, recordLocal).map((c) => c.key)).toEqual(["tipo"]);
+    expect(visibleFields(fieldsLocal2, { ...recordLocal, tipo: "Other" }).map((c) => c.key)).toEqual([
       "tipo",
       "detalhe",
       "sub",

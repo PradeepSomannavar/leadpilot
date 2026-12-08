@@ -3,7 +3,7 @@ import { auditForOrganizations } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
 
-export async function encerrarPushDeTodosOsAparelhos(userId: string, requestId: string | null): Promise<void> {
+export async function endPushOnAllDevices(userId: string, requestId: string | null): Promise<void> {
   const { data, error } = await createAdminClient()
     .from("push_subscriptions")
     .delete()

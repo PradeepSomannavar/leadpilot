@@ -5,12 +5,12 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { retomarLeadHandler } from "@/app/api/v1/leads/_handler";
+import { resumeLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { retomarLeadSchema, validateRequest } from "@/lib/schemas";
+import { resumeLeadSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -39,11 +39,11 @@ export async function POST(
   };
 
   try {
-    const input = await validateRequest(retomarLeadSchema, req);
+    const input = await validateRequest(resumeLeadSchema, req);
 
     // No separate `audit()` here: creation IS ALREADY audited as `lead.created`
     // by `createLeadHandler`, with the actor from ctx.
-    const lead = await retomarLeadHandler(supabase, handlerCtx, leadId, {
+    const lead = await resumeLeadHandler(supabase, handlerCtx, leadId, {
       stage_id: input.stage_id,
     });
 

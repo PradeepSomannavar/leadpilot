@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  contatosDonosDosExtras,
-  encontrarContatoPorTelefone,
-  encontrarContatoPorTelefoneComBloqueio,
-  encontrarContatoPorTelefoneComNome,
-  idsDoContatoEGemeos,
+  contactsOwningExtras,
+  findContactByPhone,
+  findContactByPhoneWithBlock,
+  findContactByPhoneWithName,
+  contactAndTwinIds,
 } from "@/lib/channels/contato-por-telefone";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -111,14 +111,14 @@ describe("no extra: the result is today", () => {
     const database = databaseWithOneExtra(null);
     database.contacts[0]!.phone_number = WITH_NONO;
 
-    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITHOUT_NONO);
+    const find = await findContactByPhone(fakeAdmin(database), ORG, WITHOUT_NONO);
 
     expect(find).toEqual({ id: "dona", phone_number: WITH_NONO });
     expect(find).not.toHaveProperty("achado_pelo_extra");
   });
 
   it("number that doesn't exist anywhere remains null", async () => {
-    const find = await encontrarContatoPorTelefone(fakeAdmin(databaseWithOneExtra(null)), ORG, "+14155550123");
+    const find = await findContactByPhone(fakeAdmin(databaseWithOneExtra(null)), ORG, "+14155550123");
     expect(find).toBeNull();
   });
 });
@@ -127,7 +127,7 @@ describe("without main, the extra finds the DONA chip", () => {
   it("returns the owner and the number that arrived, marked as found by the extra", async () => {
     const database = databaseWithOneExtra({ numero: WITH_NONO });
 
-    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITHOUT_NONO);
+    const find = await findContactByPhone(fakeAdmin(database), ORG, WITHOUT_NONO);
 
     expect(find).toEqual({ id: "dona", phone_number: WITH_NONO, achado_pelo_extra: true });
   });
@@ -143,7 +143,7 @@ describe("without main, the extra finds the DONA chip", () => {
       contact_phones: [{ organization_id: ORG, contact_id: "outra", phone_number: WITH_NONO }],
     };
 
-    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITH_NONO);
+    const find = await findContactByPhone(fakeAdmin(database), ORG, WITH_NONO);
 
     expect(find?.id).toBe("principal");
     expect(find).not.toHaveProperty("achado_pelo_extra");
@@ -153,8 +153,8 @@ describe("without main, the extra finds the DONA chip", () => {
     const database = databaseWithOneExtra({ numero: WITH_NONO });
     database.contacts[0]!.is_blocked = true;
 
-    const withName = await encontrarContatoPorTelefoneComNome(fakeAdmin(database), ORG, WITHOUT_NONO);
-    const withLock = await encontrarContatoPorTelefoneComBloqueio(fakeAdmin(database), ORG, WITHOUT_NONO);
+    const withName = await findContactByPhoneWithName(fakeAdmin(database), ORG, WITHOUT_NONO);
+    const withLock = await findContactByPhoneWithBlock(fakeAdmin(database), ORG, WITHOUT_NONO);
 
     expect(withName).toMatchObject({ id: "dona", name: "Clínica Aurora", achado_pelo_extra: true });
     expect(withLock).toMatchObject({ id: "dona", is_blocked: true, is_personal: false });
@@ -166,7 +166,7 @@ describe("extra fused token does not count", () => {
     const database = databaseWithOneExtra({ numero: WITH_NONO });
     database.contacts[0]!.is_merged_into = "vencedora";
 
-    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITHOUT_NONO);
+    const find = await findContactByPhone(fakeAdmin(database), ORG, WITHOUT_NONO);
 
     expect(find).toBeNull();
   });
@@ -177,7 +177,7 @@ describe("consultation of extras is the responsibility of the organization", () 
     const database = databaseWithOneExtra({ numero: WITH_NONO, org: ORG_B });
     const filters: Filter[] = [];
 
-    const find = await encontrarContatoPorTelefone(fakeAdmin(database, filters), ORG, WITHOUT_NONO);
+    const find = await findContactByPhone(fakeAdmin(database, filters), ORG, WITHOUT_NONO);
 
     expect(find).toBeNull();
     const queryToExtras = filters.filter((f) => f.tabela === "contact_phones");
@@ -191,7 +191,7 @@ describe("consultation of extras is the responsibility of the organization", () 
     const database = databaseWithOneExtra({ numero: WITH_NONO });
     const filters: Filter[] = [];
 
-    await encontrarContatoPorTelefone(fakeAdmin(database, filters), ORG, WITHOUT_NONO);
+    await findContactByPhone(fakeAdmin(database, filters), ORG, WITHOUT_NONO);
 
     const readingOfOwner = filters.filter((f) => f.tabela === "contacts" && f.coluna === "id");
     expect(readingOfOwner.length).toBeGreaterThan(0);
@@ -213,7 +213,7 @@ describe("twins and stacks of numbers", () => {
       contact_phones: [{ organization_id: ORG, contact_id: "dona", phone_number: WITH_NONO }],
     };
 
-    const ids = await idsDoContatoEGemeos(fakeAdmin(database), ORG, "msg");
+    const ids = await contactAndTwinIds(fakeAdmin(database), ORG, "msg");
 
     expect(ids).toEqual(expect.arrayContaining(["msg", "dona"]));
   });
@@ -230,14 +230,14 @@ describe("twins and stacks of numbers", () => {
       ],
     };
 
-    const map = await contatosDonosDosExtras(fakeAdmin(database), ORG, [WITHOUT_NONO, "+5511988887777"]);
+    const map = await contactsOwningExtras(fakeAdmin(database), ORG, [WITHOUT_NONO, "+5511988887777"]);
 
     expect([...map.entries()]).toEqual([[WITH_NONO, "viva"]]);
   });
 
   it("contatosDonosDosExtras with an empty list does not consult anything", async () => {
     const filters: Filter[] = [];
-    const map = await contatosDonosDosExtras(fakeAdmin(databaseWithOneExtra(null), filters), ORG, []);
+    const map = await contactsOwningExtras(fakeAdmin(databaseWithOneExtra(null), filters), ORG, []);
     expect(map.size).toBe(0);
     expect(filters).toHaveLength(0);
   });

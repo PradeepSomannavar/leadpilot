@@ -1,10 +1,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { carregarResumoParaAEquipe, leadDoContexto } from "../resumo-do-evento";
+import { loadTeamSummary, leadFromContext } from "../resumo-do-evento";
 import type { ActionCtx, ActionExecutor, ActionResultDetail } from "../types";
 import { registerAction } from "@/lib/automation/actions";
-import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
+import type { NoticeTemplate } from "@/lib/escalacao/modelo-do-aviso";
 
 const TYPE = "notify_team";
 
@@ -93,7 +93,7 @@ async function channelOfTeam(
 
 async function reasonOfBlockOfChannel(
   channel: TeamChannel,
-  template: ModeloDoAviso | null,
+  template: NoticeTemplate | null,
 ): Promise<string | null> {
   if (channel.archived_at !== null) return "canal_arquivado";
   if (channel.status !== "WORKING") return "canal_pausado";
@@ -114,10 +114,10 @@ async function templateIfChannelRequires(
   organizationId: string,
   channel: TeamChannel,
   number: TeamNumber,
-): Promise<ModeloDoAviso | null> {
+): Promise<NoticeTemplate | null> {
   if (channel.provider === "" || number.modelo_id === null) return null;
   if (await acceptsTextFree(channel)) return null;
-  const { carregarModeloDoAviso: loadTemplateOfNotice } = await import("@/lib/escalacao/modelo-do-aviso");
+  const { loadNoticeTemplate: loadTemplateOfNotice } = await import("@/lib/escalacao/modelo-do-aviso");
   const assessment = await loadTemplateOfNotice(admin, {
     organizationId,
     channelSessionId: channel.id,
@@ -150,7 +150,7 @@ async function sendsByWhatsApp(
     return { type: TYPE, status: "skipped", detail: { reason: bloqueio } };
   }
 
-  const { criarTransporteDoAviso: createNoticeTransport } = await import("@/lib/escalacao/aviso-ao-suporte.handler");
+  const { createNoticeTransport: createNoticeTransport } = await import("@/lib/escalacao/aviso-ao-suporte.handler");
   const transport = await createNoticeTransport(ctx.admin as never);
   if (!(await transport.configurado(ctx.organizationId, channel as never))) {
     return { type: TYPE, status: "skipped", detail: { reason: "canal_sem_chave" } };
@@ -179,7 +179,7 @@ async function sendsByWhatsApp(
 
 
 
-  const { criarPacingDoCanal: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
+  const { createChannelPacing: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
   await (await createPacingOfChannel(ctx.admin)).registraEnvio(ctx.organizationId, channel.id, now);
 
   return {
@@ -197,7 +197,7 @@ async function decideWait(ctx: ActionCtx): Promise<string | null> {
   if (channel === null) return null;
   const template = await templateIfChannelRequires(ctx.admin, ctx.organizationId, channel, number);
   if ((await reasonOfBlockOfChannel(channel, template)) !== null) return null;
-  const { criarPacingDoCanal: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
+  const { createChannelPacing: createPacingOfChannel } = await import("@/lib/agent-engine/pacing/ledger-supabase");
   const pacing = await createPacingOfChannel(ctx.admin);
   const decision = await pacing.decide(ctx.organizationId, channel.id, new Date());
   if (decision.liberado) return null;
@@ -218,10 +218,10 @@ export async function executeNotifyTeam(
     return { type: TYPE, status: "failed", detail: { reason: "canal_nao_suportado" } };
   }
 
-  const lead = leadDoContexto(ctx.context.lead);
+  const lead = leadFromContext(ctx.context.lead);
   if (lead === null) return emptySummary("sem_negocio_no_evento");
 
-  const summary = await carregarResumoParaAEquipe({
+  const summary = await loadTeamSummary({
     admin: ctx.admin,
     organizationId: ctx.organizationId,
     regra: ctx.ruleName,

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export interface CredenciaisSupabase {
+export interface SupabaseCredentials {
   url: string;
   serviceRole: string;
 
@@ -26,7 +26,7 @@ function readFile(file: string): Record<string, string> {
 }
 
 /** Resolve URL + service role. `process.env` primeiro; `.env.local` depois. */
-export function credenciaisSupabaseDeTeste(): CredenciaisSupabase {
+export function testSupabaseCredentials(): SupabaseCredentials {
   const ofEnvironment = {
     url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
     serviceRole: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
@@ -72,7 +72,7 @@ function hostOf(target: string): string {
 }
 
 
-export function destinoEhLocal(targetLocal: string): boolean {
+export function isLocalTarget(targetLocal: string): boolean {
   if (targetLocal === "") return true;
   let hostname: string;
   try {
@@ -94,9 +94,9 @@ function isIpv4OfLoopback(hostname: string): boolean {
 }
 
 
-export function anunciarDestino(script: string, c: CredenciaisSupabase): void {
-  const apiLocal = destinoEhLocal(c.url);
-  const databaseLocal = destinoEhLocal(c.dbUrl);
+export function announceTarget(script: string, c: SupabaseCredentials): void {
+  const apiLocal = isLocalTarget(c.url);
+  const databaseLocal = isLocalTarget(c.dbUrl);
 
 
 
@@ -119,7 +119,7 @@ export function anunciarDestino(script: string, c: CredenciaisSupabase): void {
 
 
 
-export function carregarEnvLocal(): Record<string, string> {
+export function loadEnvLocal(): Record<string, string> {
   const ofFile = readFile(".env.local");
   for (const [k, v] of Object.entries(ofFile)) {
     if (process.env[k] === undefined || process.env[k] === "") process.env[k] = v;

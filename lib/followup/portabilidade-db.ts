@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ContextoDaConta, IdsCitados, NomesDaOrigem } from "./portabilidade";
+import type { AccountContext, ReferencedIds, SourceNames } from "./portabilidade";
 
 type Row = Record<string, unknown>;
 
@@ -40,11 +40,11 @@ async function labelsOfStage(
 }
 
 
-export async function nomesDaOrigem(
+export async function sourceNames(
   supabase: SupabaseClient,
   organizationId: string,
-  cited: IdsCitados,
-): Promise<NomesDaOrigem> {
+  cited: ReferencedIds,
+): Promise<SourceNames> {
   const empty = <T>() => Promise.resolve([] as T[]);
   const [stagesLocal2, messages, approved, flowsLocal, types] = await Promise.all([
     cited.stages.size === 0
@@ -106,11 +106,11 @@ export async function nomesDaOrigem(
 }
 
 
-export async function contextoDaConta(
+export async function accountContext(
   supabase: SupabaseClient,
   admin: SupabaseClient,
   organizationId: string,
-): Promise<ContextoDaConta> {
+): Promise<AccountContext> {
   const [stagesLocal3, messagesLocal, approvedLocal, members, flowsLocal2, typesLocal] = await Promise.all([
 
 

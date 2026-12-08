@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import {
-  moverLeadParaEtapaDeAgendamento,
-  SLUG_ETAPA_POR_TRANSICAO,
+  moveLeadToSchedulingStage,
+  STAGE_SLUG_BY_TRANSITION,
 } from "@/lib/leads/appointment-stage-move";
 
 vi.mock("@/lib/leads/activity-emitter", async (orig) => ({
@@ -111,7 +111,7 @@ function fakeAdmin(c: Scenario, rpcs: CallRpc[] = []) {
 }
 
 const move = (c: Scenario, transition: "pending" | "confirmed" = "confirmed") =>
-  moverLeadParaEtapaDeAgendamento(fakeAdmin(c), {
+  moveLeadToSchedulingStage(fakeAdmin(c), {
     organizationId: ORG,
     leadId: LEAD.id,
     transicao: transition,
@@ -119,7 +119,7 @@ const move = (c: Scenario, transition: "pending" | "confirmed" = "confirmed") =>
 
 async function moveObserving(c: Scenario, transition: "pending" | "confirmed" = "confirmed") {
   const rpcs: CallRpc[] = [];
-  const r = await moverLeadParaEtapaDeAgendamento(fakeAdmin(c, rpcs), {
+  const r = await moveLeadToSchedulingStage(fakeAdmin(c, rpcs), {
     organizationId: ORG,
     leadId: LEAD.id,
     transicao: transition,
@@ -202,7 +202,7 @@ describe("moverLeadParaEtapaDeAgendamento", () => {
   });
 
   it("slug map is the stable contract that the Pipelines screen documents", () => {
-    expect(SLUG_ETAPA_POR_TRANSICAO).toEqual({
+    expect(STAGE_SLUG_BY_TRANSITION).toEqual({
       pending: "agendamento-solicitado",
       confirmed: "agendado",
     });

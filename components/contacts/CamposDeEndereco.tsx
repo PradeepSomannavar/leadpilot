@@ -4,22 +4,22 @@ import { useRef } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { usePreenchimentoPorCep } from "@/hooks/contacts/usePreenchimentoPorCep";
+import { useCepAutofill } from "@/hooks/contacts/usePreenchimentoPorCep";
 import {
-  enderecoDoCep,
-  type CampoDoEndereco,
-  type EnderecoDoContato,
+  addressFromCep,
+  type AddressField,
+  type ContactAddress,
 } from "@/lib/contacts/endereco-por-cep";
 
 interface Props {
   idPrefix: string;
-  valores: EnderecoDoContato;
-  onCampo: (field: CampoDoEndereco, valueLocal: string) => void;
+  valores: ContactAddress;
+  onCampo: (field: AddressField, valueLocal: string) => void;
   consultarCep: boolean;
   disabled?: boolean;
 }
 
-export function CamposDeEndereco({
+export function AddressFields({
   idPrefix,
   valores: values,
   onCampo: onField,
@@ -27,7 +27,7 @@ export function CamposDeEndereco({
   disabled = false,
 }: Props) {
   const t = useT();
-  const { estado: stateLocal, buscar: search, cancelar: cancel } = usePreenchimentoPorCep();
+  const { estado: stateLocal, buscar: search, cancelar: cancel } = useCepAutofill();
   const cepOnEnter = useRef("");
 
   async function onExitOfCep(): Promise<void> {
@@ -35,8 +35,8 @@ export function CamposDeEndereco({
     if (!values.zip_code.trim()) return;
     const response = await search(values.zip_code);
     if (!response) return;
-    for (const [fieldLocal, valueLocal2] of Object.entries(enderecoDoCep(response))) {
-      onField(fieldLocal as CampoDoEndereco, valueLocal2);
+    for (const [fieldLocal, valueLocal2] of Object.entries(addressFromCep(response))) {
+      onField(fieldLocal as AddressField, valueLocal2);
     }
   }
 

@@ -6,7 +6,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import type { Tarefa } from "@/lib/tarefas/tipos";
+import type { Task } from "@/lib/tarefas/tipos";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
@@ -14,7 +14,7 @@ const ANA = "11111111-1111-4111-8111-111111111111";
 
 
 let order: { filtros?: unknown; opcoes?: unknown } = {};
-let tasks: Array<Pick<Tarefa, "id" | "status">> = [];
+let tasks: Array<Pick<Task, "id" | "status">> = [];
 
 vi.mock("@/hooks/tasks/useTasks", () => ({
   useTasks: (filters: unknown, options: unknown) => {
@@ -28,17 +28,17 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { ContadorDeTarefas } from "@/components/shell/ContadorDeTarefas";
+import { TaskCounter } from "@/components/shell/ContadorDeTarefas";
 import { sidebarGroups } from "@/lib/navigation/registry";
 
-function withStatus(...statuses: Array<Tarefa["status"]>): Array<Pick<Tarefa, "id" | "status">> {
+function withStatus(...statuses: Array<Task["status"]>): Array<Pick<Task, "id" | "status">> {
   return statuses.map((status, i) => ({ id: `t${i}`, status }));
 }
 
 describe("task counter in the menu", () => {
   it("open account of the logged in user: pending + in_progress", () => {
     tasks = withStatus("pending", "in_progress", "done", "cancelled");
-    render(<ContadorDeTarefas compacto={false} />);
+    render(<TaskCounter compacto={false} />);
 
     expect(screen.getByTestId("contador-de-tarefas").textContent).toBe("2");
 
@@ -49,7 +49,7 @@ describe("task counter in the menu", () => {
 
   it("asks the route for MY open questions — never those of the team", () => {
     tasks = withStatus("pending");
-    render(<ContadorDeTarefas compacto={false} />);
+    render(<TaskCounter compacto={false} />);
 
 
     expect(order.filtros).toEqual({ aberto: true, assigned_to: "me" });
@@ -57,25 +57,25 @@ describe("task counter in the menu", () => {
 
   it("recharges every 60 sec, like the Case counter", () => {
     tasks = withStatus("pending");
-    render(<ContadorDeTarefas compacto={false} />);
+    render(<TaskCounter compacto={false} />);
     expect(order.opcoes).toEqual({ refetchInterval: 60_000 });
   });
 
   it("without an open task, don't draw anything — number zero trains you to ignore the number", () => {
     tasks = withStatus("done", "cancelled");
-    const { container } = render(<ContadorDeTarefas compacto={false} />);
+    const { container } = render(<TaskCounter compacto={false} />);
     expect(container.innerHTML).toBe("");
   });
 
   it("on the first load (list still empty) it doesn't draw anything either", () => {
     tasks = [];
-    const { container } = render(<ContadorDeTarefas compacto={false} />);
+    const { container } = render(<TaskCounter compacto={false} />);
     expect(container.innerHTML).toBe("");
   });
 
   it("an open task speaks in the singular", () => {
     tasks = withStatus("pending");
-    render(<ContadorDeTarefas compacto={false} />);
+    render(<TaskCounter compacto={false} />);
     expect(screen.getByTestId("contador-de-tarefas").getAttribute("aria-label")).toBe(
       "1 open task",
     );
@@ -83,7 +83,7 @@ describe("task counter in the menu", () => {
 
   it("in the collapsed bar it becomes POINT: without number, but with the count on the label", () => {
     tasks = withStatus("pending", "in_progress", "pending");
-    render(<ContadorDeTarefas compacto />);
+    render(<TaskCounter compacto />);
     const counter = screen.getByTestId("contador-de-tarefas");
     expect(counter.textContent).toBe("");
     expect(counter.getAttribute("aria-label")).toBe("3 open tasks");

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.role }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   sessionAal: vi.fn(),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));

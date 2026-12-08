@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 
-import { type Contexto, semErro } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
 
 const id = (n: number) => `de100000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const LABELS = ["Sistema de agendamentos", "Cadastro de convênios"];
@@ -15,9 +15,9 @@ function encrypt(password: string) {
   return { password_encrypted: bytea(encrypted), password_iv: bytea(iv), password_tag: bytea(c.getAuthTag()) };
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  semErro(
+  assertNoError(
     await db.from("platform_config").upsert(
       { chave: "MODULO_BANCO_EXTERNO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
       { onConflict: "chave" },
@@ -25,10 +25,10 @@ export async function semear(c: Contexto) {
     "ligar o módulo Banco de dados externo",
   );
 
-  semErro(await db.from("external_db_connections").delete().eq("organization_id", org).in("id", [id(1), id(2)]), "limpar conexões");
-  semErro(await db.from("external_db_connections").delete().eq("organization_id", org).in("label", LABELS), "limpar conexões por nome");
+  assertNoError(await db.from("external_db_connections").delete().eq("organization_id", org).in("id", [id(1), id(2)]), "limpar conexões");
+  assertNoError(await db.from("external_db_connections").delete().eq("organization_id", org).in("label", LABELS), "limpar conexões por nome");
 
-  semErro(
+  assertNoError(
     await db.from("external_db_connections").insert([
       {
         id: id(1), organization_id: org, db_type: "postgres", label: "Sistema de agendamentos",

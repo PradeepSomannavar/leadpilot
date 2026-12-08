@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ContactsTable } from "./ContactsTable";
 import type { Contact } from "@/lib/types/contacts";
-import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/contraste-do-utilitario";
 
 
 vi.mock("sonner", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ country: "BR", cliente_pela_agenda: false }),
 }));
 vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
-  useConversaNovaComEscolhaDeCanal: () => ({
+  useNewConversationWithChannelChoice: () => ({
     iniciarConversa: vi.fn(),
     abrindo: false,
     seletor: null,
@@ -23,7 +23,7 @@ vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
 }));
 vi.mock("@/hooks/contacts/useDeleteContact", () => ({
   useDeleteContact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  mensagemDeBloqueioPorVinculo: vi.fn(() => "mensagem de bloqueio"),
+  relationshipBlockMessage: vi.fn(() => "mensagem de bloqueio"),
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
@@ -212,9 +212,9 @@ describe("ContactsTable — multiple selection (#2484, F3)", () => {
       screen.getByTestId(`selecionar-contato-${contact.id}`),
       screen.getByTestId("selecionar-todos-contatos"),
     ]) {
-      const border = tokenDaClasse(box.className, "border");
+      const border = classToken(box.className, "border");
       for (const theme of ["claro", "escuro"] as const) {
-        expect(contrasteNoTema(border, "surface", theme), `${border} no ${theme}`).toBeGreaterThanOrEqual(3);
+        expect(contrastInTheme(border, "surface", theme), `${border} no ${theme}`).toBeGreaterThanOrEqual(3);
       }
     }
   });

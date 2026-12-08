@@ -11,11 +11,11 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  acaoApagarSchema,
-  acaoEditarSchema,
-  executarGestao,
-  linhasDoModeloNaConexao,
-  type EscopoDaGestao,
+  deleteActionSchema,
+  editActionSchema,
+  executeManagement,
+  connectionTemplateRows,
+  type ManagementScope,
 } from "@/lib/channels/gestao-de-modelos";
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { metaSessionForOrg } from "@/lib/channels/meta/session";
@@ -24,11 +24,11 @@ import { normalizeRejectedReason } from "@/lib/channels/meta/webhook";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { syncTemplates } from "@/lib/channels/meta/template-sync";
-import { mesclarValoresSalvos } from "@/lib/channels/meta/valores-salvos";
-import { erroDePermissaoDeGestao } from "@/lib/channels/templates-graph";
-import { problemasDoModelo, textoDoProblema } from "@/lib/channels/limites-do-modelo";
-import { lerConteudo } from "@/lib/channels/template-conteudo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { mergeSavedValues } from "@/lib/channels/meta/valores-salvos";
+import { managementPermissionError } from "@/lib/channels/templates-graph";
+import { templateIssues, issueText } from "@/lib/channels/limites-do-modelo";
+import { readContent } from "@/lib/channels/template-conteudo";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -155,7 +155,7 @@ export async function GET(): Promise<NextResponse> {
       // Filtered by TODAY's contract: a saved link for a header that is no longer media
       // must not prefill anything.
       savedValues: (() => {
-        const r = mesclarValoresSalvos(contrato, (row.saved_values ?? {}) as Record<string, unknown>, {});
+        const r = mergeSavedValues(contrato, (row.saved_values ?? {}) as Record<string, unknown>, {});
         return r.ok ? r.valores : {};
       })(),
       // Same rule as `linhasDoModeloNaConexao`: official row = no connection
@@ -185,8 +185,8 @@ const bodySchema = z.discriminatedUnion("acao", [
     category: z.enum(["AUTHENTICATION", "MARKETING", "UTILITY"]).default("UTILITY"),
     components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
   }),
-  acaoEditarSchema,
-  acaoApagarSchema,
+  editActionSchema,
+  deleteActionSchema,
 ]);
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const r = await orgOrFail(requestId, "admin");
   if (!r.autorizado) return r.resposta;
-  const t = (text: string) => traduzir(text, r.idioma);
+  const t = (text: string) => translate(text, r.idioma);
 
   const session = await metaSessionForOrg(r.orgId);
   if (!session?.wabaId) {
@@ -230,8 +230,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   /** ALL LIMITS AND THE EXAMPLE FOR EACH VARIABLE ARE CHECKED HERE (#3635). */
   if (body.acao === "criar" || body.acao === "editar") {
-    const conteudo = lerConteudo(body.components);
-    const issue = problemasDoModelo({
+    const conteudo = readContent(body.components);
+    const issue = templateIssues({
       corpo: conteudo.body,
       cabecalhoTexto: conteudo.header?.texto ?? null,
       rodape: conteudo.footer,
@@ -239,7 +239,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       exemplos: conteudo.exemplos,
     })[0];
     if (issue) {
-      return fail("validation_failed", textoDoProblema(issue, t), 422, {
+      return fail("validation_failed", issueText(issue, t), 422, {
         requestId,
         details: {
           campo: issue.campo,
@@ -262,17 +262,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     if (body.acao === "editar" || body.acao === "apagar") {
-      const escopo: EscopoDaGestao = {
+      const escopo: ManagementScope = {
         orgId: r.orgId,
         sessionId: session.id,
         sessionRef: session.phoneNumberId ?? "",
         wabaOficial: session.wabaId,
       };
       // The platform finds the template by NAME inside the official WABA.
-      if ((await linhasDoModeloNaConexao(createAdminClient(), escopo, body)).length === 0) {
+      if ((await connectionTemplateRows(createAdminClient(), escopo, body)).length === 0) {
         return fail("not_found", t("This template doesn't belong to this connection's official account."), 404, { requestId });
       }
-      const management = await executarGestao(metaCloudTemplateOps, createAdminClient(), escopo, body);
+      const management = await executeManagement(metaCloudTemplateOps, createAdminClient(), escopo, body);
       if (!management.ok) {
         // Deleting a template in use would make the follow-up step skip and the agent
         // fail to send, silently. The screen shows WHERE and asks for confirmation.
@@ -331,7 +331,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const msg = err instanceof Error ? err.message : "sync_failed";
     // Template management permission (`whatsapp_business_management`) is an ACTIONABLE issue
     // and must not come back as a vague "it didn't work":
-    if (erroDePermissaoDeGestao(err)) {
+    if (managementPermissionError(err)) {
       return fail(
         "forbidden",
         t(
@@ -420,7 +420,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
       parameter_format: row.parameter_format,
       components: row.components as never,
     });
-    const m = mesclarValoresSalvos(
+    const m = mergeSavedValues(
       contrato,
       (row.saved_values ?? {}) as Record<string, unknown>,
       values as Record<string, string>,

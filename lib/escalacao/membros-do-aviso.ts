@@ -3,40 +3,40 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-import { idsDaCadeiaDoAviso, modoDoDestinoDoAviso, resolverDestinoDoAviso } from "./destino-do-aviso";
-import { normalizarTelefoneDeAviso, telefoneDeAvisoValido } from "./estado-do-aviso";
+import { noticeChainIds, noticeDestinationMode, resolveNoticeDestination } from "./destino-do-aviso";
+import { normalizeNoticePhone, validNoticePhone } from "./estado-do-aviso";
 
 
-export type ConversaDoMundoDoAviso = {
+export type NoticeContextConversation = {
   assigned_to_user_id: string | null;
   assignee_kind: string | null;
 };
 
-export type NegocioDoMundoDoAviso = { owner_user_id: string | null; owner_kind: string | null };
+export type NoticeContextDeal = { owner_user_id: string | null; owner_kind: string | null };
 
-export type ContatoDoMundoDoAviso = { carteira_user_id: string | null };
+export type NoticeContextContact = { carteira_user_id: string | null };
 
 
-export interface MundoDoAviso {
-  conversa: ConversaDoMundoDoAviso | null;
-  negocio: NegocioDoMundoDoAviso | null;
-  contato: ContatoDoMundoDoAviso | null;
+export interface NoticeContextData {
+  conversa: NoticeContextConversation | null;
+  negocio: NoticeContextDeal | null;
+  contato: NoticeContextContact | null;
 
   whatsapps: Map<string, string | null>;
 }
 
 
-export function normalizarWhatsappDoMembro(raw: string): string {
-  return normalizarTelefoneDeAviso(raw);
+export function normalizeMemberWhatsApp(raw: string): string {
+  return normalizeNoticePhone(raw);
 }
 
 
-export function whatsappDoMembroValido(rawLocal: string | null | undefined): boolean {
-  return telefoneDeAvisoValido(rawLocal);
+export function validMemberWhatsApp(rawLocal: string | null | undefined): boolean {
+  return validNoticePhone(rawLocal);
 }
 
 
-export async function carregaWhatsappsDosMembros(
+export async function loadMemberWhatsAppNumbers(
   admin: SupabaseClient,
   organizationId: string,
   userIds: readonly string[],
@@ -53,16 +53,16 @@ export async function carregaWhatsappsDosMembros(
     .in("user_id", ids);
   if (error) throw new Error(error.message);
   for (const row of (data ?? []) as Array<{ user_id: string; whatsapp_e164: string | null }>) {
-    map.set(row.user_id, whatsappDoMembroValido(row.whatsapp_e164) ? row.whatsapp_e164 : null);
+    map.set(row.user_id, validMemberWhatsApp(row.whatsapp_e164) ? row.whatsapp_e164 : null);
   }
   return map;
 }
 
 
-export async function carregaMundoDoAviso(
+export async function loadNoticeContext(
   admin: SupabaseClient,
   input: { organizationId: string; conversationId: string | null; contactId: string | null },
-): Promise<MundoDoAviso> {
+): Promise<NoticeContextData> {
   const { organizationId, conversationId, contactId } = input;
 
   const [conversation, contact, deal] = await Promise.all([
@@ -98,9 +98,9 @@ export async function carregaMundoDoAviso(
 
 
   if (conversation.error || contact.error || deal.error) {
-    const rowConversation = conversation.error ? null : (conversation.data as ConversaDoMundoDoAviso | null);
-    const rowContact = contact.error ? null : (contact.data as ContatoDoMundoDoAviso | null);
-    const rowDeal = deal.error ? null : (deal.data as NegocioDoMundoDoAviso | null);
+    const rowConversation = conversation.error ? null : (conversation.data as NoticeContextConversation | null);
+    const rowContact = contact.error ? null : (contact.data as NoticeContextContact | null);
+    const rowDeal = deal.error ? null : (deal.data as NoticeContextDeal | null);
     return {
       conversa: rowConversation,
       negocio: rowDeal,
@@ -109,23 +109,23 @@ export async function carregaMundoDoAviso(
     };
   }
 
-  const world: MundoDoAviso = {
-    conversa: (conversation.data as ConversaDoMundoDoAviso | null) ?? null,
-    negocio: (deal.data as NegocioDoMundoDoAviso | null) ?? null,
-    contato: (contact.data as ContatoDoMundoDoAviso | null) ?? null,
+  const world: NoticeContextData = {
+    conversa: (conversation.data as NoticeContextConversation | null) ?? null,
+    negocio: (deal.data as NoticeContextDeal | null) ?? null,
+    contato: (contact.data as NoticeContextContact | null) ?? null,
     whatsapps: new Map(),
   };
-  const ids = idsDaCadeiaDoAviso(world);
-  world.whatsapps = await carregaWhatsappsDosMembros(admin, organizationId, ids);
+  const ids = noticeChainIds(world);
+  world.whatsapps = await loadMemberWhatsAppNumbers(admin, organizationId, ids);
   return world;
 }
 
 
-export function destinoDoAvisoComMundo(
+export function noticeDestinationWithContext(
   config: Record<string, unknown> | null | undefined,
-  worldLocal: MundoDoAviso,
+  worldLocal: NoticeContextData,
 ) {
-  return resolverDestinoDoAviso({
+  return resolveNoticeDestination({
     config,
     conversa: worldLocal.conversa,
     negocio: worldLocal.negocio,
@@ -135,7 +135,7 @@ export function destinoDoAvisoComMundo(
 }
 
 
-export async function resolveDestinoDoEnvio(inputLocal: {
+export async function resolveSendDestination(inputLocal: {
   config: Record<string, unknown> | null | undefined;
   organizationId: string;
   conversationId: string | null;
@@ -144,15 +144,15 @@ export async function resolveDestinoDoEnvio(inputLocal: {
     organizationId: string;
     conversationId: string | null;
     contactId: string | null;
-  }) => Promise<MundoDoAviso>;
+  }) => Promise<NoticeContextData>;
 
   aviso: "caso" | "proposta";
-}): Promise<ReturnType<typeof resolverDestinoDoAviso>> {
+}): Promise<ReturnType<typeof resolveNoticeDestination>> {
   const { config, organizationId, conversationId, contactId, carregaMundo: loadsWorld, aviso: notice } = inputLocal;
-  if (modoDoDestinoDoAviso(config) === "responsavel" && loadsWorld) {
+  if (noticeDestinationMode(config) === "responsavel" && loadsWorld) {
     try {
       const worldLocal2 = await loadsWorld({ organizationId, conversationId, contactId });
-      return destinoDoAvisoComMundo(config, worldLocal2);
+      return noticeDestinationWithContext(config, worldLocal2);
     } catch (err) {
       logger.warn(`[aviso-de-${notice}] destino do responsável não pôde ser lido; usando o número da empresa`, {
         organizationId,
@@ -160,7 +160,7 @@ export async function resolveDestinoDoEnvio(inputLocal: {
       });
     }
   }
-  return destinoDoAvisoComMundo(config, {
+  return noticeDestinationWithContext(config, {
     conversa: null,
     negocio: null,
     contato: null,

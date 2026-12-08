@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { SecurityClient } from "./_client";
 
@@ -17,17 +17,17 @@ vi.mock("@/app/actions/settings/signOutEverywhere", () => ({
   signOutEverywhere: sair,
 }));
 vi.mock("@/app/actions/settings/esquecerDispositivosConfiaveis", () => ({
-  esquecerDispositivosConfiaveis: vi.fn(),
+  forgetTrustedDevices: vi.fn(),
 }));
 vi.mock("@/app/actions/auth/politicaDeMfa", () => ({
-  definirExigenciaDeMfa: vi.fn(),
-  desativarMfaDaConta: desligarMfa,
+  setMfaRequirement: vi.fn(),
+  disableAccountMfa: desligarMfa,
 }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ irAoDesafioDeMfa: vi.fn() }));
+vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ goToMfaChallenge: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/auth/RecoveryCodesPanel", () => ({ RecoveryCodesPanel: () => null }));
 vi.mock("@/components/auth/MfaEnrollModal", () => ({ MfaEnrollModal: () => null }));
-vi.mock("@/components/voice/PainelDeChamadaDeVoz", () => ({ PainelDeChamadaDeVoz: () => null }));
+vi.mock("@/components/voice/PainelDeChamadaDeVoz", () => ({ VoiceCallPanel: () => null }));
 
 const semReload = vi.fn();
 
@@ -109,7 +109,7 @@ describe("Configurações › Segurança — confirmation through AlertDialog", 
 
 describe("Configurações › Segurança — regenerating without this session's code leads to the challenge", () => {
   it("mfa_required when regenerating leads to the code (a trusted device does not issue new codes)", async () => {
-    vi.mocked(irAoDesafioDeMfa).mockReset();
+    vi.mocked(goToMfaChallenge).mockReset();
     regenerar.mockResolvedValue({ ok: false, error: "mfa_required" });
     const user = userEvent.setup();
     renderTela();
@@ -118,7 +118,7 @@ describe("Configurações › Segurança — regenerating without this session's
     const dialogo = await screen.findByRole("alertdialog");
     await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(goToMfaChallenge).toHaveBeenCalledTimes(1));
   });
 });
 

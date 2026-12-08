@@ -3,8 +3,8 @@ import { NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { mensagemDeBloqueioPorVinculo } from "@/hooks/contacts/useDeleteContact";
+import { translate } from "@/lib/i18n/dicionario";
+import { relationshipBlockMessage } from "@/hooks/contacts/useDeleteContact";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
@@ -60,23 +60,23 @@ describe("DELETE /api/v1/contacts/[id] — 409 per link", () => {
 });
 
 describe("mensagemDeBloqueioPorVinculo", () => {
-  const pt = (s: string) => traduzir(s, "en");
+  const pt = (s: string) => translate(s, "en");
 
   it("single with 1 appointment", () => {
-    expect(mensagemDeBloqueioPorVinculo({ por_tabela: { calendar_appointments: 1 } }, pt)).toBe(
+    expect(relationshipBlockMessage({ por_tabela: { calendar_appointments: 1 } }, pt)).toBe(
       "This contact has 1 appointment in the Calendar. Cancel or delete the appointment before deleting the contact.",
     );
   });
 
   it("plural with the number", () => {
-    expect(mensagemDeBloqueioPorVinculo({ por_tabela: { calendar_appointments: 3 } }, pt)).toBe(
+    expect(relationshipBlockMessage({ por_tabela: { calendar_appointments: 3 } }, pt)).toBe(
       "This contact has 3 appointments in the Calendar. Cancel or delete the appointments before deleting the contact.",
     );
   });
 
   it("without Agenda count returns null (screen drops to generic text)", () => {
-    expect(mensagemDeBloqueioPorVinculo(undefined, pt)).toBeNull();
-    expect(mensagemDeBloqueioPorVinculo({ vinculos: ["1 x"] }, pt)).toBeNull();
-    expect(mensagemDeBloqueioPorVinculo({ por_tabela: { outra_tabela: 2 } }, pt)).toBeNull();
+    expect(relationshipBlockMessage(undefined, pt)).toBeNull();
+    expect(relationshipBlockMessage({ vinculos: ["1 x"] }, pt)).toBeNull();
+    expect(relationshipBlockMessage({ por_tabela: { outra_tabela: 2 } }, pt)).toBeNull();
   });
 });

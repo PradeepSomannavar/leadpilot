@@ -1,8 +1,8 @@
 
-import { timingPlanSchema, type EsperaPlanejada, type TimingPlan } from "./timing-plan";
-import { duracaoLegivel } from "./eventos-legiveis";
+import { timingPlanSchema, type PlannedWait, type TimingPlan } from "./timing-plan";
+import { readableDuration } from "./eventos-legiveis";
 
-export type { EsperaPlanejada, TimingPlan };
+export type { PlannedWait, TimingPlan };
 
 
 export function leituraDoPlano(raw: unknown): TimingPlan | null {
@@ -13,7 +13,7 @@ export function leituraDoPlano(raw: unknown): TimingPlan | null {
   return parsed.data;
 }
 
-export interface EsperaLegivel {
+export interface ReadableWait {
 
   escolhido: string;
 
@@ -25,11 +25,11 @@ export interface EsperaLegivel {
 }
 
 
-export function descreveEspera(wait: EsperaPlanejada): EsperaLegivel {
+export function describeWait(wait: PlannedWait): ReadableWait {
   return {
-    escolhido: duracaoLegivel(wait.escolhido_ms),
-    faixa: `your limit: from ${duracaoLegivel(wait.min_ms)} to ${duracaoLegivel(wait.max_ms)}`,
+    escolhido: readableDuration(wait.escolhido_ms),
+    faixa: `your limit: from ${readableDuration(wait.min_ms)} to ${readableDuration(wait.max_ms)}`,
     motivo: wait.motivo,
-    pedido: wait.clampado ? duracaoLegivel(wait.proposto_ms) : null,
+    pedido: wait.clampado ? readableDuration(wait.proposto_ms) : null,
   };
 }

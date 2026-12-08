@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  deveEmitirSinal,
-  estaPresente,
-  INTERVALO_DO_SINAL_SEGUNDOS,
-  PRESENCA_EXPIRA_SEGUNDOS,
+  shouldEmitSignal,
+  isPresent,
+  SIGNAL_INTERVAL_SECONDS,
+  PRESENCE_EXPIRY_SECONDS,
 } from "@/lib/atendimento/presenca";
-import { estaDePlantao } from "@/lib/routing/eligibility";
-import { podeAssumirAgora } from "@/lib/escalacao/atendentes";
+import { isOnDuty } from "@/lib/routing/eligibility";
+import { canTakeOverNow } from "@/lib/escalacao/atendentes";
 
 const NOW = new Date("2026-09-17T12:00:00.000Z");
 
@@ -18,33 +18,33 @@ function signAgo(seconds: number, nowLocal: Date = NOW): string {
 
 describe("the presence signal (lib/attendimento/presenca)", () => {
   it("deposit within the deadline counts as a gift; after the deadline, no", () => {
-    expect(estaPresente(signAgo(0), NOW)).toBe(true);
-    expect(estaPresente(signAgo(INTERVALO_DO_SINAL_SEGUNDOS), NOW)).toBe(true);
+    expect(isPresent(signAgo(0), NOW)).toBe(true);
+    expect(isPresent(signAgo(SIGNAL_INTERVAL_SECONDS), NOW)).toBe(true);
 
-    expect(estaPresente(signAgo(PRESENCA_EXPIRA_SEGUNDOS), NOW)).toBe(true);
-    expect(estaPresente(signAgo(PRESENCA_EXPIRA_SEGUNDOS + 1), NOW)).toBe(false);
+    expect(isPresent(signAgo(PRESENCE_EXPIRY_SECONDS), NOW)).toBe(true);
+    expect(isPresent(signAgo(PRESENCE_EXPIRY_SECONDS + 1), NOW)).toBe(false);
   });
 
   it("without stamp, or illegible stamp, is never present", () => {
 
 
-    expect(estaPresente(null, NOW)).toBe(false);
-    expect(estaPresente(undefined, NOW)).toBe(false);
-    expect(estaPresente("", NOW)).toBe(false);
-    expect(estaPresente("não é uma data", NOW)).toBe(false);
+    expect(isPresent(null, NOW)).toBe(false);
+    expect(isPresent(undefined, NOW)).toBe(false);
+    expect(isPresent("", NOW)).toBe(false);
+    expect(isPresent("não é uma data", NOW)).toBe(false);
   });
 
   it("the deadline covers a missed beat: two misses in a row still count as a present", () => {
 
 
-    expect(estaPresente(signAgo(INTERVALO_DO_SINAL_SEGUNDOS * 2), NOW)).toBe(true);
-    expect(estaPresente(signAgo(INTERVALO_DO_SINAL_SEGUNDOS * 3 + 1), NOW)).toBe(false);
+    expect(isPresent(signAgo(SIGNAL_INTERVAL_SECONDS * 2), NOW)).toBe(true);
+    expect(isPresent(signAgo(SIGNAL_INTERVAL_SECONDS * 3 + 1), NOW)).toBe(false);
   });
 
   it("the signal does NOT decide duty or eligibility: present or past due, the answer is the same", () => {
     const journey = { timezone: "America/Sao_Paulo", windows: [] };
 
-    expect(estaDePlantao({ isAvailable: true, schedule: journey }, NOW)).toBe(true);
+    expect(isOnDuty({ isAvailable: true, schedule: journey }, NOW)).toBe(true);
 
     const base = {
       userId: "11111111-1111-4111-8111-111111111111",
@@ -58,12 +58,12 @@ describe("the presence signal (lib/attendimento/presenca)", () => {
     const withSignNew = { ...base, ultimoSinalEm: signAgo(5), presente: true };
     const withSignWon = { ...base, ultimoSinalEm: signAgo(60 * 60), presente: false };
 
-    expect(podeAssumirAgora(withSignNew, NOW)).toBe(true);
-    expect(podeAssumirAgora(withSignWon, NOW)).toBe(true);
+    expect(canTakeOverNow(withSignNew, NOW)).toBe(true);
+    expect(canTakeOverNow(withSignWon, NOW)).toBe(true);
   });
 
   it("spacing is the cost ceiling: 60s per tab, never 'every few seconds'", () => {
-    expect(INTERVALO_DO_SINAL_SEGUNDOS).toBeGreaterThanOrEqual(30);
+    expect(SIGNAL_INTERVAL_SECONDS).toBeGreaterThanOrEqual(30);
   });
 
   it("MEASUREMENT: an 8-hour shift with the flap open generates 480 writes — and none with the flap closed", () => {
@@ -76,7 +76,7 @@ describe("the presence signal (lib/attendimento/presenca)", () => {
       for (let s = 0; s < SECONDS_BY_SHIFT; s++) {
         const now = new Date(NOW.getTime() + s * 1000);
         for (let t = 0; t < ticksBySecond; t++) {
-          if (deveEmitirSinal({ ultimoEnvioEm: lastSendIn, now })) {
+          if (shouldEmitSignal({ ultimoEnvioEm: lastSendIn, now })) {
             lastSendIn = now;
             writes += 1;
           }
@@ -86,7 +86,7 @@ describe("the presence signal (lib/attendimento/presenca)", () => {
     }
 
 
-    expect(shift()).toBe(SECONDS_BY_SHIFT / INTERVALO_DO_SINAL_SEGUNDOS);
+    expect(shift()).toBe(SECONDS_BY_SHIFT / SIGNAL_INTERVAL_SECONDS);
     expect(shift()).toBe(480);
 
     expect(shift(60)).toBe(480);
@@ -95,16 +95,16 @@ describe("the presence signal (lib/attendimento/presenca)", () => {
 
 
 
-    expect(deveEmitirSinal({ ultimoEnvioEm: null, now: NOW })).toBe(true);
+    expect(shouldEmitSignal({ ultimoEnvioEm: null, now: NOW })).toBe(true);
     expect(
-      deveEmitirSinal({
-        ultimoEnvioEm: new Date(NOW.getTime() - (INTERVALO_DO_SINAL_SEGUNDOS - 1) * 1000),
+      shouldEmitSignal({
+        ultimoEnvioEm: new Date(NOW.getTime() - (SIGNAL_INTERVAL_SECONDS - 1) * 1000),
         now: NOW,
       }),
     ).toBe(false);
     expect(
-      deveEmitirSinal({
-        ultimoEnvioEm: new Date(NOW.getTime() - INTERVALO_DO_SINAL_SEGUNDOS * 1000),
+      shouldEmitSignal({
+        ultimoEnvioEm: new Date(NOW.getTime() - SIGNAL_INTERVAL_SECONDS * 1000),
         now: NOW,
       }),
     ).toBe(true);

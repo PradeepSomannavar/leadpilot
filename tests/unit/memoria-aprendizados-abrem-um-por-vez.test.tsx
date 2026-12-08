@@ -55,7 +55,7 @@ vi.mock("@/hooks/ai/useOrgMemory", () => ({
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ usePermission: () => true }));
 vi.mock("@/app/actions/settings/definirLimiteDoPesoDaMemoria", () => ({
-  definirLimiteDoPesoDaMemoria: vi.fn(),
+  setMemoryWeightLimit: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: h.toast, error: vi.fn(), info: vi.fn() } }));
 

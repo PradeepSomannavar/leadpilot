@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";
-import { registrarDesfecho } from "@/lib/agent-engine/agent/operator-turn";
+import { recordOutcome } from "@/lib/agent-engine/agent/operator-turn";
 
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({
@@ -168,7 +168,7 @@ describe("round trip: what the ISSUER records is what the READER filters", () =>
     const inserts: unknown[][] = [];
     const pool = { query: vi.fn(async (sql: string, params: unknown[]) => void inserts.push(params)) };
     const log = { info: vi.fn(), warn: vi.fn() };
-    await registrarDesfecho(
+    await recordOutcome(
       pool as never,
       {
         tenantId: ORG,

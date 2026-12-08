@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({ auth: vi.fn(), hook: vi.fn(), escolher: vi.fn() }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: deps.auth }));
-vi.mock("@/hooks/contacts/useRoteirosDoContato", () => ({ useRoteirosDoContato: deps.hook }));
+vi.mock("@/hooks/contacts/useRoteirosDoContato", () => ({ useContactScripts: deps.hook }));
 vi.mock("@/hooks/contacts/useEscolherNegocioDoRoteiro", () => ({
-  useEscolherNegocioDoRoteiro: () => deps.escolher(),
+  useChooseScriptDeal: () => deps.escolher(),
 }));
 
-import { RoteirosDoContato } from "./RoteirosDoContato";
+import { ContactScripts } from "./RoteirosDoContato";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,14 +35,14 @@ beforeEach(() => {
 describe("Contact scripts", () => {
   it("Module disabled: nothing on screen and no request", () => {
     deps.auth.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
-    const { container } = render(<RoteirosDoContato contactId="c1" />);
+    const { container } = render(<ContactScripts contactId="c1" />);
     expect(container.innerHTML).toBe("");
     expect(deps.hook).toHaveBeenCalledWith("c1", false);
   });
 
   it("Enabled: script name, readable status and every question with its answer", () => {
     deps.auth.mockReturnValue({ activeOrg: { modulos_ligados: ["fluxos_atendimento"] } });
-    render(<RoteirosDoContato contactId="c1" />);
+    render(<ContactScripts contactId="c1" />);
     expect(screen.getByText("Sign-up")).toBeTruthy();
     expect(screen.getByText("Collecting script responses")).toBeTruthy();
     expect(screen.getByTestId("roteiro-campo-nome_completo").textContent).toContain("Lia Mendes");
@@ -81,7 +81,7 @@ describe("RoteirosDoContato — deal selection (#3363)", () => {
         escolha_pendente: true,
       }),
     );
-    render(<RoteirosDoContato contactId="c1" />);
+    render(<ContactScripts contactId="c1" />);
 
     const selector = screen.getByTestId("roteiro-escolha-do-negocio") as HTMLSelectElement;
     expect(selector).toBeTruthy();
@@ -103,7 +103,7 @@ describe("RoteirosDoContato — deal selection (#3363)", () => {
         escolha_pendente: true,
       }),
     );
-    render(<RoteirosDoContato contactId="c1" />);
+    render(<ContactScripts contactId="c1" />);
 
     await userEvent.selectOptions(screen.getByTestId("roteiro-escolha-do-negocio"), "l2");
     await userEvent.click(screen.getByTestId("roteiro-confirmar-negocio"));
@@ -119,7 +119,7 @@ describe("RoteirosDoContato — deal selection (#3363)", () => {
         escolha_pendente: false,
       }),
     );
-    render(<RoteirosDoContato contactId="c1" />);
+    render(<ContactScripts contactId="c1" />);
 
     expect(screen.queryByTestId("roteiro-escolha-do-negocio")).toBeNull();
     expect(screen.getByTestId("roteiro-negocio-fixado").textContent).toContain("Viagem Chile");

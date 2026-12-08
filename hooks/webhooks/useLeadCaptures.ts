@@ -3,9 +3,9 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { DESFECHOS_DA_CAPTACAO } from "@/lib/schemas/lead-captures";
+import type { LEAD_CAPTURE_OUTCOMES } from "@/lib/schemas/lead-captures";
 
-export type DesfechoDaCaptacao = (typeof DESFECHOS_DA_CAPTACAO)[number];
+export type LeadCaptureOutcome = (typeof LEAD_CAPTURE_OUTCOMES)[number];
 
 export interface LeadCaptureRow {
   id: string;
@@ -14,7 +14,7 @@ export interface LeadCaptureRow {
   webhook_source_id: string | null;
   lead_id: string | null;
   contact_id: string | null;
-  outcome: DesfechoDaCaptacao;
+  outcome: LeadCaptureOutcome;
   reject_reason: string | null;
   captured_name: string | null;
   captured_phone: string | null;
@@ -28,7 +28,7 @@ export interface LeadCaptureRow {
 
 export interface LeadCaptureFilters {
   source_id?: string;
-  outcome?: DesfechoDaCaptacao;
+  outcome?: LeadCaptureOutcome;
   q?: string;
   from?: string;
   to?: string;

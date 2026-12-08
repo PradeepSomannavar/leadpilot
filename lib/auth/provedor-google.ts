@@ -1,18 +1,18 @@
 
 import { env } from "@/lib/env";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 
 
-export type EstadoDoProvedorGoogle = "ligado" | "desligado" | "desconhecido";
+export type GoogleProviderState = "ligado" | "desligado" | "desconhecido";
 
 
 const DEADLINE_MS = 4_000;
 
-export async function estadoDoProvedorGoogle(): Promise<EstadoDoProvedorGoogle> {
+export async function googleProviderState(): Promise<GoogleProviderState> {
   let response: Response;
   try {
 
-    const base = urlDoSupabaseNoServidor(
+    const base = serverSupabaseUrl(
       env.SUPABASE_SERVER_URL,
       env.NEXT_PUBLIC_SUPABASE_URL,
     ).replace(/\/+$/, "");

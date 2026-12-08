@@ -7,10 +7,10 @@ import * as path from "node:path";
 import { expect, test } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-import { abrirOCartao, credsDoJev, limparOJev } from "./helpers/jev";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { openCard, jevCredentials, resetJev } from "./helpers/jev";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 const BASE_OF_JEV = process.env.JEV_API_BASE_URL ?? "";
 const KEY_OF_DOUBLE = "apikey_e2e_duble_do_jev_0123456789abcdef";
@@ -21,7 +21,7 @@ const RESPONSE_OF_JEV = {
   roteador: { type: "choice", choice: "suporte", confidence: 0.9, probabilities: { suporte: 0.92, vendas: 0.05, none: 0.03 } },
 };
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
 
 interface Call {
@@ -31,7 +31,7 @@ interface Call {
 }
 
 let double: ChildProcess | null = null;
-let creds: CredsE2E;
+let creds: E2eCredentials;
 let orgId = "";
 const semeado = {
   sessao: randomUUID(),
@@ -177,7 +177,7 @@ test.describe("Jev on the router — Test classification, via the screen", () =>
         { timeout: 15_000, message: "o dublê do Jev não subiu (porta ocupada?)" },
       )
       .toBe(FILE_OF_CALLS);
-    creds = lerCreds();
+    creds = readCredentials();
   });
 
   test.afterAll(async () => {
@@ -185,16 +185,16 @@ test.describe("Jev on the router — Test classification, via the screen", () =>
     fs.rmSync(FILE_OF_CALLS, { force: true });
     if (orgId) {
       await clearRouter();
-      await limparOJev(orgId);
+      await resetJev(orgId);
     }
   });
 
   test("[P1] the card lists the three tasks, and Test Rank shows Jev's choice next to his AI", async ({
     page,
   }) => {
-    creds = await loginComoAdmin(page, creds);
-    orgId = credsDoJev().orgId;
-    await limparOJev(orgId);
+    creds = await loginAsAdmin(page, creds);
+    orgId = jevCredentials().orgId;
+    await resetJev(orgId);
     await seedRouter();
 
     await test.step("the company's usual AI: a registered and validated conversation key", async () => {
@@ -239,7 +239,7 @@ test.describe("Jev on the router — Test classification, via the screen", () =>
     });
 
     await test.step("the card: three tasks, and the router's new one, just watching (R7)", async () => {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       await expect(card).toHaveAttribute("data-estado", "observando");
       await expect(card.getByTestId("jev-tarefa-clima")).toBeVisible();
       await expect(card.getByTestId("jev-tarefa-manipulacao")).toBeVisible();
@@ -320,7 +320,7 @@ test.describe("Jev on the router — Test classification, via the screen", () =>
     });
 
     await test.step("the administrator turns on independent decision and achieves results", async () => {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       await card.getByTestId("jev-tarefa-roteador").getByRole("button", { name: "Let Jev decide" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Let Jev decide" }).click();
       await expect(card.getByTestId("jev-tarefa-roteador")).toHaveAttribute("data-estado", "decidindo");
@@ -343,7 +343,7 @@ test.describe("Jev on the router — Test classification, via the screen", () =>
       await expect(page.getByTestId("teste-quem-decide")).toContainText("O Jev decidiu sozinho");
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: test.info().outputPath("jev-roteador-contexto.png"), fullPage: true });
-      await abrirOCartao(page);
+      await openCard(page);
       const decisao = randomUUID();
       await ok(admin.from("jev_router_decisions" as "jev_observacoes").insert({
         id: decisao, organization_id: orgId, router_id: semeado.roteador,

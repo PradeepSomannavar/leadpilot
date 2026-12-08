@@ -1,14 +1,14 @@
 
 
-import { SEM_MOEDA } from "@/lib/metrics/perdas";
+import { NO_CURRENCY } from "@/lib/metrics/perdas";
 
-export interface Janela {
+export interface Window {
   from: string;
   to: string;
 }
 
 
-export interface AtividadeDeEtapa {
+export interface StageActivity {
   lead_id: string;
   de: string | null;
   para: string;
@@ -16,7 +16,7 @@ export interface AtividadeDeEtapa {
 }
 
 
-export interface LeadDaJanela {
+export interface WindowLead {
   id: string;
   pipeline_id: string;
   stage_id: string;
@@ -28,31 +28,31 @@ export interface LeadDaJanela {
   closed_at: string | null;
 }
 
-export interface EtapaReferencia {
+export interface StageReference {
   id: string;
   nome: string;
   pipeline_id: string;
   posicao: number;
 }
 
-export interface FunilReferencia {
+export interface PipelineReference {
   id: string;
   nome: string;
   posicao: number;
 }
 
-export interface RefDeEtapa {
+export interface StageRef {
   id: string;
   nome: string;
   posicao: number;
 }
 
-export interface LinhaDeConversao {
+export interface ConversionRow {
   pipeline_id: string;
   funil: string;
-  etapa: RefDeEtapa;
+  etapa: StageRef;
 
-  proxima: RefDeEtapa | null;
+  proxima: StageRef | null;
 
   entraram: number;
 
@@ -66,7 +66,7 @@ export interface LinhaDeConversao {
   desvios: number;
 }
 
-export interface DiasAteFechar {
+export interface DaysToClose {
   /** Diz QUAL medida é — mediana, nunca média silenciosa. */
   medida: "mediana";
   mediana: number | null;
@@ -86,43 +86,43 @@ export interface DiasAteFechar {
   }>;
 }
 
-export interface BaldePorMoeda {
+export interface CurrencyBucket {
   moeda: string;
   quantidade: number;
   valor_cents: number;
 }
 
-export interface LinhaDeOrigem {
+export interface OriginRow {
   origem: string;
   status: "won" | "lost" | "open";
   quantidade: number;
-  por_moeda: BaldePorMoeda[];
+  por_moeda: CurrencyBucket[];
 }
 
-export interface RelatorioDeFunil {
-  janela: Janela;
+export interface PipelineReport {
+  janela: Window;
 
   base: string;
   conversao: {
-    etapas: LinhaDeConversao[];
+    etapas: ConversionRow[];
 
     amostra: number;
     notas: string[];
   };
-  dias_ate_fechar: DiasAteFechar;
+  dias_ate_fechar: DaysToClose;
   origem: {
-    linhas: LinhaDeOrigem[];
+    linhas: OriginRow[];
 
     valor_por_moeda: true;
   };
   vazio: { motivo: string } | null;
 }
 
-export const SEM_ORIGEM = "no source";
+export const NO_ORIGIN = "no source";
 
-const STATUS_ORDER: ReadonlyArray<LeadDaJanela["status"]> = ["won", "lost", "open"];
+const STATUS_ORDER: ReadonlyArray<WindowLead["status"]> = ["won", "lost", "open"];
 
-function inside(moment: string | null | undefined, window: Janela): boolean {
+function inside(moment: string | null | undefined, window: Window): boolean {
   if (!moment) return false;
   const t = Date.parse(moment);
   if (!Number.isFinite(t)) return false;
@@ -159,13 +159,13 @@ function percentile(sorted: readonly number[], p: number): number | null {
 }
 
 
-export function calcularConversao(
-  activities: readonly AtividadeDeEtapa[],
-  leads: readonly LeadDaJanela[],
-  stages: readonly EtapaReferencia[],
-  window: Janela,
-): { etapas: LinhaDeConversao[]; amostra: number; notas: string[] } {
-  const transitionsByLead = new Map<string, AtividadeDeEtapa[]>();
+export function calculateConversion(
+  activities: readonly StageActivity[],
+  leads: readonly WindowLead[],
+  stages: readonly StageReference[],
+  window: Window,
+): { etapas: ConversionRow[]; amostra: number; notas: string[] } {
+  const transitionsByLead = new Map<string, StageActivity[]>();
   for (const a of activities) {
     if (!a.lead_id || !a.para) continue;
     const list = transitionsByLead.get(a.lead_id);
@@ -180,7 +180,7 @@ export function calcularConversao(
     );
   }
 
-  const leadById = new Map<string, LeadDaJanela>();
+  const leadById = new Map<string, WindowLead>();
   for (const l of leads) leadById.set(l.id, l);
 
 
@@ -217,7 +217,7 @@ export function calcularConversao(
     if (!createdInWindow && firstLocal?.de) account(withoutEntry, firstLocal.de, id);
   }
 
-  const byPipeline = new Map<string, EtapaReferencia[]>();
+  const byPipeline = new Map<string, StageReference[]>();
   for (const e of stages) {
     const list = byPipeline.get(e.pipeline_id);
     if (list) list.push(e);
@@ -240,7 +240,7 @@ export function calcularConversao(
     if (pipeline) pipelinesLive.add(pipeline);
   }
 
-  const rows: LinhaDeConversao[] = [];
+  const rows: ConversionRow[] = [];
   let sample = 0;
   for (const [pipeline, list] of byPipeline) {
     if (!pipelinesLive.has(pipeline)) continue;
@@ -297,11 +297,11 @@ function deviationsOf(
 }
 
 
-export function calcularDiasAteFechar(
-  leads: readonly LeadDaJanela[],
-  window: Janela,
-  pipelines: readonly FunilReferencia[] = [],
-): DiasAteFechar {
+export function calculateDaysToClose(
+  leads: readonly WindowLead[],
+  window: Window,
+  pipelines: readonly PipelineReference[] = [],
+): DaysToClose {
   const names = new Map(pipelines.map((f) => [f.id, f.nome]));
   const exclude = "Only wins closed in the window: open and lost ones are left out.";
 
@@ -358,28 +358,28 @@ export function calcularDiasAteFechar(
 }
 
 
-export function calcularOrigem(
-  leads: readonly LeadDaJanela[],
-  window: Janela,
-): LinhaDeOrigem[] {
+export function calculateOrigin(
+  leads: readonly WindowLead[],
+  window: Window,
+): OriginRow[] {
   const inWindow = leads.filter(
     (l) => inside(l.created_at, window) || inside(l.closed_at, window),
   );
 
-  const quantity = new Map<string, Map<LeadDaJanela["status"], number>>();
-  const currencies = new Map<string, Map<LeadDaJanela["status"], Map<string, BaldePorMoeda>>>();
+  const quantity = new Map<string, Map<WindowLead["status"], number>>();
+  const currencies = new Map<string, Map<WindowLead["status"], Map<string, CurrencyBucket>>>();
 
   for (const lead of inWindow) {
-    const origin = lead.source?.trim() || SEM_ORIGEM;
-    const byStatus = quantity.get(origin) ?? new Map<LeadDaJanela["status"], number>();
+    const origin = lead.source?.trim() || NO_ORIGIN;
+    const byStatus = quantity.get(origin) ?? new Map<WindowLead["status"], number>();
     byStatus.set(lead.status, (byStatus.get(lead.status) ?? 0) + 1);
     quantity.set(origin, byStatus);
 
     const statusMap =
       currencies.get(origin) ??
-      new Map<LeadDaJanela["status"], Map<string, BaldePorMoeda>>();
-    const bucketStatus = statusMap.get(lead.status) ?? new Map<string, BaldePorMoeda>();
-    const currency = lead.currency?.trim() || SEM_MOEDA;
+      new Map<WindowLead["status"], Map<string, CurrencyBucket>>();
+    const bucketStatus = statusMap.get(lead.status) ?? new Map<string, CurrencyBucket>();
+    const currency = lead.currency?.trim() || NO_CURRENCY;
     const bucket = bucketStatus.get(currency) ?? { moeda: currency, quantidade: 0, valor_cents: 0 };
     bucket.quantidade += 1;
     bucket.valor_cents += lead.value_cents ?? 0;
@@ -388,7 +388,7 @@ export function calcularOrigem(
     currencies.set(origin, statusMap);
   }
 
-  const rows: LinhaDeOrigem[] = [];
+  const rows: OriginRow[] = [];
   for (const origin of [...quantity.keys()].sort((a, b) => a.localeCompare(b, "pt-BR"))) {
     const byStatus = quantity.get(origin);
     if (!byStatus) continue;
@@ -397,8 +397,8 @@ export function calcularOrigem(
       const bucketStatus = currencies.get(origin)?.get(status);
       const byCurrency = [...(bucketStatus?.values() ?? [])].sort((a, b) => {
 
-        const withoutA = Number(a.moeda === SEM_MOEDA);
-        const withoutB = Number(b.moeda === SEM_MOEDA);
+        const withoutA = Number(a.moeda === NO_CURRENCY);
+        const withoutB = Number(b.moeda === NO_CURRENCY);
         if (withoutA !== withoutB) return withoutA - withoutB;
         return a.moeda.localeCompare(b.moeda, "pt-BR");
       });
@@ -414,16 +414,16 @@ export function calcularOrigem(
 }
 
 
-export function montarRelatorioDeFunil(entry: {
-  janela: Janela;
-  atividades: readonly AtividadeDeEtapa[];
-  leads: readonly LeadDaJanela[];
-  etapas: readonly EtapaReferencia[];
-  funis?: readonly FunilReferencia[];
-}): RelatorioDeFunil {
+export function buildPipelineReport(entry: {
+  janela: Window;
+  atividades: readonly StageActivity[];
+  leads: readonly WindowLead[];
+  etapas: readonly StageReference[];
+  funis?: readonly PipelineReference[];
+}): PipelineReport {
   const { janela: window, atividades: activities, leads, etapas: stages } = entry;
   const pipelines = entry.funis ?? [];
-  const conversion = calcularConversao(activities, leads, stages, window);
+  const conversion = calculateConversion(activities, leads, stages, window);
   const names = new Map(pipelines.map((f) => [f.id, f.nome]));
   for (const row of conversion.etapas) row.funil = names.get(row.pipeline_id) ?? row.pipeline_id;
 
@@ -433,8 +433,8 @@ export function montarRelatorioDeFunil(entry: {
     janela: window,
     base: "Deals created OR closed in the window; stage moves recorded in the window.",
     conversao: conversion,
-    dias_ate_fechar: calcularDiasAteFechar(leads, window, pipelines),
-    origem: { linhas: calcularOrigem(leads, window), valor_por_moeda: true },
+    dias_ate_fechar: calculateDaysToClose(leads, window, pipelines),
+    origem: { linhas: calculateOrigin(leads, window), valor_por_moeda: true },
     vazio: withoutValue
       ? {
           motivo:
@@ -445,14 +445,14 @@ export function montarRelatorioDeFunil(entry: {
 }
 
 
-export function relatorioVazio(window: Janela): RelatorioDeFunil {
-  return montarRelatorioDeFunil({ janela: window, atividades: [], leads: [], etapas: [], funis: [] });
+export function emptyReport(window: Window): PipelineReport {
+  return buildPipelineReport({ janela: window, atividades: [], leads: [], etapas: [], funis: [] });
 }
 
 /** Guarda de sanidade: nenhum número não-finite vaza para a tela. */
-export function temNaN(value: unknown): boolean {
+export function hasNaN(value: unknown): boolean {
   if (typeof value === "number") return !Number.isFinite(value);
-  if (Array.isArray(value)) return value.some(temNaN);
-  if (value && typeof value === "object") return Object.values(value).some(temNaN);
+  if (Array.isArray(value)) return value.some(hasNaN);
+  if (value && typeof value === "object") return Object.values(value).some(hasNaN);
   return false;
 }

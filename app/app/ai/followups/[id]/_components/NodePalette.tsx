@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { NodeType } from "@/lib/followup/graph-schema";
 import { useT } from "@/hooks/i18n/useT";
-import { NOS_DA_SUPERFICIE } from "@/lib/followup/validate-publish";
+import { SURFACE_NODES } from "@/lib/followup/validate-publish";
 import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import { NODE_VISUALS } from "./nodes/nodeVisuals";
 
@@ -37,7 +37,7 @@ export function NodePalette({ onAdd, variant = "desktop", surface = "followup" }
       <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
         {t("Add node")}
       </h2>
-      {NOS_DA_SUPERFICIE[surface].map((type) => {
+      {SURFACE_NODES[surface].map((type) => {
         const visual = NODE_VISUALS[type];
         const Icon = visual.icon;
         return (

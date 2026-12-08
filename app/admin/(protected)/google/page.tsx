@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 
-import { configuracaoDoAmbiente, enderecoDeRetorno, origemLocalDosCabecalhos } from "@/lib/agenda/google/config";
+import { environmentConfig, returnUrl, localOriginFromHeaders } from "@/lib/agenda/google/config";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { FormularioDoGoogle } from "./_form";
+import { GoogleForm } from "./_form";
 
 export const metadata = { title: "Installation Google Calendar" };
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
   const requestHeaders = await headers();
-  const localOrigin = origemLocalDosCabecalhos(requestHeaders);
+  const localOrigin = localOriginFromHeaders(requestHeaders);
 
   // This table is server-side only (RLS enabled, no policies, grants revoked for
   // anon/authenticated), so the admin client is the only path — as in …
@@ -32,10 +32,10 @@ export default async function Page() {
 
   // What `.env` provides, so the screen can say WHERE the effective value
   // comes from.
-  const fromEnv = configuracaoDoAmbiente();
+  const fromEnv = environmentConfig();
 
   return (
-    <FormularioDoGoogle
+    <GoogleForm
       clientIdSalvo={row?.client_id ?? null}
       temSegredoSalvo={Boolean(row?.client_secret_encrypted)}
       atualizadoEm={
@@ -50,7 +50,7 @@ export default async function Page() {
           : null
       }
       temNoAmbiente={fromEnv !== null}
-      enderecoDeRetorno={enderecoDeRetorno(localOrigin ?? undefined)}
+      enderecoDeRetorno={returnUrl(localOrigin ?? undefined)}
     />
   );
 }

@@ -7,15 +7,15 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodificarCsv } from "@/lib/contacts/csv";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { lerPlanilhaDeLeads, type ErroDaLinha } from "@/lib/leads/planilha";
+import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
+import { translate } from "@/lib/i18n/dicionario";
+import { readLeadSpreadsheet, type RowError } from "@/lib/leads/planilha";
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +26,7 @@ interface ImportSummary {
   total_linhas: number;
   criados: number;
   contatos_criados: number;
-  erros: ErroDaLinha[];
+  erros: RowError[];
   colunas_ignoradas: string[];
 }
 
@@ -39,10 +39,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // 64 KB of slack for the multipart envelope; CSV size is checked below.
-  const body = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
+  const body = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
@@ -89,12 +89,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const decodificado = decodificarCsv(await uploadedFile.arrayBuffer());
+  const decodificado = decodeCsv(await uploadedFile.arrayBuffer());
   if ("erro" in decodificado) {
     return fail("validation_failed", t(decodificado.erro), 422, { requestId });
   }
 
-  const parsed = lerPlanilhaDeLeads(decodificado.texto, t);
+  const parsed = readLeadSpreadsheet(decodificado.texto, t);
   if ("erro" in parsed) {
     return fail("validation_failed", parsed.erro, 422, { requestId });
   }
@@ -167,7 +167,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           // the deal is linked to it, rather than attempting an insert the database would reject.
           const ownerOfExtra = existing
             ? null
-            : ((await contatosDonosDosExtras(supabase, orgId, [row.telefone])).get(
+            : ((await contactsOwningExtras(supabase, orgId, [row.telefone])).get(
                 canonicalPhoneBR(row.telefone),
               ) ?? null);
 
@@ -305,7 +305,7 @@ export async function GET(): Promise<Response> {
     'Plano anual,Bruno Lima,(21) 97777-6666,,"1.200,00",site,,Veio pelo formulario',
   ].join("\n");
 
-  return comIdDaRequisicao(new Response(`﻿${template}\n`, {
+  return withRequestId(new Response(`﻿${template}\n`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": 'attachment; filename="modelo-leads.csv"',

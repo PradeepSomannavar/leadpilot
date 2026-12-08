@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import { mergeThreadItems } from "@/components/inbox/ChatThread";
-import { separarReacoes } from "@/lib/inbox/reacoes-no-fio";
+import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
 import type { Message } from "@/lib/types/messaging";
 
 function msg(over: Partial<Message> = {}): Message {
@@ -57,7 +57,7 @@ function reaction(over: Partial<Message> & { emoji: string; author?: string }): 
 
 describe("separarReacoes", () => {
   it("the reaction leaves the thread and becomes a mark on the target", () => {
-    const { falas: speeches, reacoesPorAlvo: reactionsByTarget } = separarReacoes([msg(), reaction({ emoji: "👍" })]);
+    const { falas: speeches, reacoesPorAlvo: reactionsByTarget } = splitReactions([msg(), reaction({ emoji: "👍" })]);
     expect(speeches.map((m) => m.id)).toEqual(["m1"]);
     expect(reactionsByTarget.get("m1")).toEqual([{ emoji: "👍", direction: "inbound" }]);
 
@@ -68,12 +68,12 @@ describe("separarReacoes", () => {
     const old = reaction({ id: "r1", emoji: "👍", sent_at: "2026-10-17T12:01:00.000Z" });
     const newValue = reaction({ id: "r2", emoji: "❤️", sent_at: "2026-10-17T12:02:00.000Z" });
     for (const list of [[msg(), old, newValue], [newValue, old, msg()]]) {
-      expect(separarReacoes(list).reacoesPorAlvo.get("m1")).toEqual([{ emoji: "❤️", direction: "inbound" }]);
+      expect(splitReactions(list).reacoesPorAlvo.get("m1")).toEqual([{ emoji: "❤️", direction: "inbound" }]);
     }
   });
 
   it("different authors add to the same target", () => {
-    const { reacoesPorAlvo: reactionsByTarget } = separarReacoes([
+    const { reacoesPorAlvo: reactionsByTarget } = splitReactions([
       msg(),
       reaction({ id: "r1", emoji: "👍", author: "a@c.us" }),
       reaction({ id: "r2", emoji: "😂", author: "b@c.us", direction: "outbound" }),
@@ -85,11 +85,11 @@ describe("separarReacoes", () => {
   });
 
   it("removed (the line left the bank) = no mark", () => {
-    expect(separarReacoes([msg()]).reacoesPorAlvo.size).toBe(0);
+    expect(splitReactions([msg()]).reacoesPorAlvo.size).toBe(0);
   });
 
   it("no emoji or no target: don't draw anything, and never become a balloon", () => {
-    const { falas: speeches, reacoesPorAlvo: reactionsByTarget } = separarReacoes([
+    const { falas: speeches, reacoesPorAlvo: reactionsByTarget } = splitReactions([
       msg(),
       reaction({ id: "r1", emoji: "" }),
       reaction({ id: "r2", emoji: "👍", reply_to_message_id: null }),

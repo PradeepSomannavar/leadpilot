@@ -5,27 +5,27 @@
  */
 import { useMemo } from "react";
 
-import { PreviaDoModelo } from "@/components/channels/PreviaDoModelo";
+import { TemplatePreview } from "@/components/channels/PreviaDoModelo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  useModelosDaCampanha,
-  type ModeloParaCampanha,
-  type VariavelDoModelo,
+  useCampaignTemplates,
+  type TemplateForCampaign,
+  type TemplateVariable,
 } from "@/hooks/campanhas/useCampanhas";
 import { useT } from "@/hooks/i18n/useT";
-import type { FonteDaCampanha } from "@/lib/campanhas/modelo";
-import { renderTemplatePreview, type PreviaDaMensagem } from "@/lib/channels/meta/render-template";
-import { fonteDeTemplates, telaDeModelos } from "@/lib/channels/templates-fonte";
+import type { CampaignSource } from "@/lib/campanhas/modelo";
+import { renderTemplatePreview, type MessagePreview } from "@/lib/channels/meta/render-template";
+import { templateSource, templatesView } from "@/lib/channels/templates-fonte";
 
-export interface EscolhaDoModelo {
+export interface TemplateChoice {
   name: string;
   language: string;
-  variables: Record<string, FonteDaCampanha>;
+  variables: Record<string, CampaignSource>;
 }
 
-export const ROTULO_DA_ORIGEM: Record<FonteDaCampanha["kind"], string> = {
+export const SOURCE_LABEL: Record<CampaignSource["kind"], string> = {
   contact_first_name: "Contact's first name",
   contact_name: "Contact's full name",
   lead_custom: "Deal field",
@@ -35,7 +35,7 @@ export const ROTULO_DA_ORIGEM: Record<FonteDaCampanha["kind"], string> = {
   variavel: "System variable",
 };
 
-export const ROTULO_DA_CATEGORIA: Record<string, string> = {
+export const CATEGORY_LABEL: Record<string, string> = {
   MARKETING: "Marketing",
   UTILITY: "Utility",
   AUTHENTICATION: "Authentication",
@@ -47,24 +47,24 @@ function templateKey(m: { name: string; language: string }): string {
 
 /** What replaces a variable in the preview: fixed text or the source name. */
 function sourceSample(
-  source: FonteDaCampanha | undefined,
+  source: CampaignSource | undefined,
   t: (s: string) => string,
 ): string | null {
   if (!source) return null;
   if (source.kind === "fixed") return source.value.trim() || null;
   if (source.kind === "lead_custom") return source.key.trim() ? `[${source.key.trim()}]` : null;
-  return `[${t(ROTULO_DA_ORIGEM[source.kind])}]`;
+  return `[${t(SOURCE_LABEL[source.kind])}]`;
 }
 
 /**
  * The template preview with what is known BEFORE each contact: fixed text as
  * it is, and the source name replacing the rest ("[Primeiro nome do contato]"). …
  */
-export function previaDaEscolha(
-  template: ModeloParaCampanha,
-  variables: Record<string, FonteDaCampanha>,
+export function choicePreview(
+  template: TemplateForCampaign,
+  variables: Record<string, CampaignSource>,
   t: (s: string) => string,
-): PreviaDaMensagem {
+): MessagePreview {
   const samples: Record<string, string> = {};
   for (const v of template.variaveis) {
     const sample = sourceSample(variables[v.chave], t);
@@ -78,10 +78,10 @@ export function previaDaEscolha(
 }
 
 /** Variables without a complete source — the screen shows them and saving stays blocked. */
-export function variaveisIncompletas(
-  template: ModeloParaCampanha,
-  variables: Record<string, FonteDaCampanha>,
-): VariavelDoModelo[] {
+export function incompleteVariables(
+  template: TemplateForCampaign,
+  variables: Record<string, CampaignSource>,
+): TemplateVariable[] {
   return template.variaveis.filter((v) => {
     const f = variables[v.chave];
     if (!f || !v.origens.includes(f.kind)) return true;
@@ -92,8 +92,8 @@ export function variaveisIncompletas(
 }
 
 /** When choosing a template: header media already includes the link saved in the templates tab. */
-function initialVariables(template: ModeloParaCampanha): Record<string, FonteDaCampanha> {
-  const output: Record<string, FonteDaCampanha> = {};
+function initialVariables(template: TemplateForCampaign): Record<string, CampaignSource> {
+  const output: Record<string, CampaignSource> = {};
   for (const v of template.variaveis) {
     const saved = template.saved_values[v.chave];
     if (v.tipo === "midia" && saved) output[v.chave] = { kind: "fixed", value: saved };
@@ -101,7 +101,7 @@ function initialVariables(template: ModeloParaCampanha): Record<string, FonteDaC
   return output;
 }
 
-export function ModeloDaCampanha({
+export function CampaignTemplate({
   channelSessionId,
   provider,
   valor: value,
@@ -110,30 +110,30 @@ export function ModeloDaCampanha({
   channelSessionId: string;
   /** Only points to the correct templates screen; the server decides the mode. */
   provider: string | null | undefined;
-  valor: EscolhaDoModelo | null;
-  onChange: (campaignValue: EscolhaDoModelo | null) => void;
+  valor: TemplateChoice | null;
+  onChange: (campaignValue: TemplateChoice | null) => void;
 }) {
   const t = useT();
-  const query = useModelosDaCampanha(channelSessionId);
+  const query = useCampaignTemplates(channelSessionId);
   const templates = useMemo(() => query.data?.modelos ?? [], [query.data]);
   const selected = value
     ? (templates.find((m) => templateKey(m) === templateKey(value)) ?? null)
     : null;
-  const source = fonteDeTemplates(provider);
+  const source = templateSource(provider);
 
   const preview = useMemo(
-    () => (selected && value ? previaDaEscolha(selected, value.variables, t) : null),
+    () => (selected && value ? choicePreview(selected, value.variables, t) : null),
     [selected, value, t],
   );
 
-  const incomplete = selected && value ? variaveisIncompletas(selected, value.variables) : [];
+  const incomplete = selected && value ? incompleteVariables(selected, value.variables) : [];
 
   function changeTemplate(key: string) {
     const m = templates.find((x) => templateKey(x) === key);
     onChange(m ? { name: m.name, language: m.language, variables: initialVariables(m) } : null);
   }
 
-  function changeSource(v: VariavelDoModelo, kind: FonteDaCampanha["kind"] | "") {
+  function changeSource(v: TemplateVariable, kind: CampaignSource["kind"] | "") {
     if (!value) return;
     const variables = { ...value.variables };
     if (kind === "") delete variables[v.chave];
@@ -153,11 +153,11 @@ export function ModeloDaCampanha({
     onChange({ ...value, variables });
   }
 
-  function changeText(v: VariavelDoModelo, text: string) {
+  function changeText(v: TemplateVariable, text: string) {
     if (!value) return;
     const current = value.variables[v.chave];
     if (!current) return;
-    const next: FonteDaCampanha =
+    const next: CampaignSource =
       current.kind === "fixed"
         ? { kind: "fixed", value: text }
         : current.kind === "lead_custom"
@@ -190,7 +190,7 @@ export function ModeloDaCampanha({
             {templates.map((m) => (
               <option key={templateKey(m)} value={templateKey(m)} disabled={!m.aprovado}>
                 {m.name} ({m.language})
-                {m.category ? ` · ${t(ROTULO_DA_CATEGORIA[m.category] ?? m.category)}` : ""}
+                {m.category ? ` · ${t(CATEGORY_LABEL[m.category] ?? m.category)}` : ""}
                 {m.aprovado ? "" : ` · ${m.status}`}
               </option>
             ))}
@@ -208,7 +208,7 @@ export function ModeloDaCampanha({
         {source && (
           <p className="text-sm text-muted-foreground">
             {t("Didn't find the template?")}{" "}
-            <a href={telaDeModelos(source)} target="_blank" rel="noreferrer" className="underline">
+            <a href={templatesView(source)} target="_blank" rel="noreferrer" className="underline">
               {t("Create or edit templates")}
             </a>
             {" — "}
@@ -260,13 +260,13 @@ export function ModeloDaCampanha({
                         className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
                         value={f?.kind ?? ""}
                         onChange={(e) =>
-                          changeSource(v, e.target.value as FonteDaCampanha["kind"] | "")
+                          changeSource(v, e.target.value as CampaignSource["kind"] | "")
                         }
                       >
                         <option value="">{t("Choose the source")}</option>
                         {v.origens.map((o) => (
                           <option key={o} value={o}>
-                            {t(ROTULO_DA_ORIGEM[o])}
+                            {t(SOURCE_LABEL[o])}
                           </option>
                         ))}
                       </select>
@@ -308,7 +308,7 @@ export function ModeloDaCampanha({
         </p>
       )}
 
-      {preview && <PreviaDoModelo previa={preview} tom="neutro" />}
+      {preview && <TemplatePreview previa={preview} tom="neutro" />}
     </div>
   );
 }

@@ -6,10 +6,10 @@ import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import type { ExtensionOperationView } from "@/lib/extensions/view";
-import { ehTrocaParaVersaoMenor } from "@/lib/extensions/versao";
+import { isDowngrade as operationIsDowngrade } from "@/lib/extensions/versao";
 import { ArrowsClockwise, X } from "@/lib/ui/icons";
 
-import { organizacoesComElaAtiva, organizacoesDesativadas } from "./frases-de-versao";
+import { organizationsWithExtensionEnabled, disabledOrganizations } from "./frases-de-versao";
 
 const OPERATION_STATUS: Record<
   ExtensionOperationView["status"],
@@ -28,7 +28,7 @@ function operationTitle(operation: ExtensionOperationView, t: (text: string) => 
     case "install":
       return t("Installation");
     case "update":
-      return ehTrocaParaVersaoMenor(operation) ? t("Version switch") : t("Update");
+      return operationIsDowngrade(operation) ? t("Version switch") : t("Update");
     case "revert":
       return t("Switch undone");
     case "removal":
@@ -47,11 +47,11 @@ function operationSubject(operation: ExtensionOperationView, t: (textLocal: stri
   const count = operation.organizations_affected;
   if ((operation.kind === "update" || operation.kind === "revert") && operation.from_version && operation.to_version) {
     const base = `${identity} ${operation.from_version} → ${operation.to_version}`;
-    return count !== null ? `${base} · ${organizacoesComElaAtiva(t, count)}` : base;
+    return count !== null ? `${base} · ${organizationsWithExtensionEnabled(t, count)}` : base;
   }
   const base = `${identity}${operation.version ? `@${operation.version}` : ""}`;
   return operation.kind === "removal" && count !== null
-    ? `${base} · ${organizacoesDesativadas(t, count)}`
+    ? `${base} · ${disabledOrganizations(t, count)}`
     : base;
 }
 
@@ -88,7 +88,7 @@ export function ExtensionOperations({
         {operations.map((operation) => {
           const status = OPERATION_STATUS[operation.status];
           const isUpdate = operation.kind === "update";
-          const isDowngrade = isUpdate && ehTrocaParaVersaoMenor(operation);
+          const isDowngrade = isUpdate && operationIsDowngrade(operation);
           return (
             <Card
               key={operation.id}

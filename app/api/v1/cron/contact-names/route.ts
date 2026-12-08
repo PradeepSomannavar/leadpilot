@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,
@@ -16,9 +16,9 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { patchDoNome, REVISITA_NOME_MS } from "@/lib/contacts/nome-da-agenda";
+import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/nome-da-agenda";
 import { logger } from "@/lib/logger";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -54,12 +54,12 @@ function lidDe(c: ContactRow): string | null {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   const admin = createAdminClient();
-  const cutoff = new Date(Date.now() - REVISITA_NOME_MS).toISOString();
+  const cutoff = new Date(Date.now() - NAME_REVISIT_MS).toISOString();
   const deadline = Date.now() + RUN_DEADLINE_MS;
 
   const { data: contacts, error: queryError } = await admin
@@ -68,7 +68,7 @@ async function handle(req: NextRequest): Promise<Response> {
       "id, organization_id, phone_number, wa_lid, wa_identity, name, display_name, address_book_name, organizations:organization_id!inner(status)",
     )
     // Stopped companies are excluded in the database, BEFORE limit — otherwise they would occupy the batch.
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .is("name", null)
     .is("address_book_name", null)
     .eq("kind", "person")
@@ -85,7 +85,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // The database filter decides; `ehOperante` is a belt.
-  const rows = ((contacts ?? []) as ContactRow[]).filter((c) => ehOperante(statusDaOrgEmbutida(c.organizations)));
+  const rows = ((contacts ?? []) as ContactRow[]).filter((c) => isOperating(embeddedOrgStatus(c.organizations)));
   const filledByOrg = new Map<string, number>();
   let varridos = 0;
   let filled = 0;
@@ -157,7 +157,7 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
 
-    const extra = found ? patchDoNome(c, found) : {};
+    const extra = found ? namePatch(c, found) : {};
     const wrote = await carimbar(extra);
     if (Object.keys(extra).length > 0 && wrote) {
       filled++;

@@ -7,12 +7,12 @@ import type * as Channels from "@/lib/channels";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn() }));
-vi.mock("@/lib/auth/require-role", () => ({ orgAtivaDaApi: vi.fn() }));
+vi.mock("@/lib/auth/require-role", () => ({ apiActiveOrganization: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/messaging/media/voice-transcode", () => ({
-  ConversorOcupado: class extends Error {},
-  TETO_REPRODUCAO_BYTES: 1024,
-  paraReproducaoAac: vi.fn(),
+  ConverterBusy: class extends Error {},
+  PLAYBACK_CAP_BYTES: 1024,
+  toAacForPlayback: vi.fn(),
 }));
 vi.mock("@/lib/channels", async () => {
   const actual = await vi.importActual<typeof Channels>("@/lib/channels");
@@ -25,7 +25,7 @@ vi.mock("@/lib/channels", async () => {
 });
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
 import { DEFAULT_CHANNEL_PROVIDER, getAdapter } from "@/lib/channels";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -128,7 +128,7 @@ beforeEach(() => {
     from: () => queryMessages(),
   } as never);
   vi.mocked(loadAuthUser).mockResolvedValue({ id: USER_ID, idioma: "pt-BR" } as never);
-  vi.mocked(orgAtivaDaApi).mockResolvedValue({
+  vi.mocked(apiActiveOrganization).mockResolvedValue({
     ok: true,
     org: { orgId: ORG_ID, name: "Org", role: "agent" },
   } as never);

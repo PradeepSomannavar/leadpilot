@@ -1,22 +1,22 @@
 
-import { rotuloDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { contactLabel, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 
-export interface NegocioBuscavel {
+export interface SearchableDeal {
   title: string | null;
-  contact: ContatoNomeavel | null;
+  contact: NameableContact | null;
 }
 
 
-export function filtrarNegocios<T extends NegocioBuscavel>(deals: T[], search: string): T[] {
-  const term = termoSemAcento(search.trim());
+export function filterDeals<T extends SearchableDeal>(deals: T[], search: string): T[] {
+  const term = termWithoutAccents(search.trim());
   if (!term) return deals;
   return deals.filter(
     (deal) =>
-      termoSemAcento(deal.title ?? "").includes(term) ||
+      termWithoutAccents(deal.title ?? "").includes(term) ||
 
-      termoSemAcento(rotuloDoContato(deal.contact)).includes(term) ||
+      termWithoutAccents(contactLabel(deal.contact)).includes(term) ||
       (deal.contact?.phone_number ?? "").toLowerCase().includes(term),
   );
 }

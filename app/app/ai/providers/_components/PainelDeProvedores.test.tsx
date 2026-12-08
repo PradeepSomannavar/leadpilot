@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PainelDeProvedores } from "./PainelDeProvedores";
+import { ProvidersPanel } from "./PainelDeProvedores";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/app/ai/credentials/_actions", () => ({ refreshCredentialsView: vi.fn() }));
@@ -86,7 +86,7 @@ afterEach(() => vi.unstubAllGlobals());
 function renderCard() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <PainelDeProvedores />
+      <ProvidersPanel />
     </QueryClientProvider>,
   );
 }

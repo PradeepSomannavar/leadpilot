@@ -32,7 +32,7 @@ vi.mock("@/lib/agent-engine/agent/inbound-turn", () => ({
   ritualBlocks: vi.fn(),
 }));
 vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
-  resultadoDoEnvioDoFollowup: vi.fn(async () => ({ kind: "sent" })),
+  followUpSendResult: vi.fn(async () => ({ kind: "sent" })),
   applySendOutcome: vi.fn(async () => undefined),
 }));
 
@@ -274,7 +274,7 @@ function databaseOfTick(errorOfStores: unknown) {
 
 describe("the tick in front of the jump through the agenda (#3813)", () => {
   it("`nao_enviar` (ScheduleSkippedError): follow the step — don’t cancel, don’t reschedule", async () => {
-    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    const { CalendarSkipError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
     const error = new CalendarSkippedError({
       adiar: true,
       motivo: "agendado",
@@ -282,7 +282,7 @@ describe("the tick in front of the jump through the agenda (#3813)", () => {
       reavaliar_em: null,
     });
     const { deps, patches, grafoCarregado: graphLoaded } = databaseOfTick(error);
-    const { avancarEnrollmentAtivo: advanceEnrollmentActive } = await import("@/lib/followup/engine");
+    const { advanceActiveEnrollment: advanceEnrollmentActive } = await import("@/lib/followup/engine");
 
     await advanceEnrollmentActive(deps, registration() as never);
 
@@ -298,7 +298,7 @@ describe("the tick in front of the jump through the agenda (#3813)", () => {
   });
 
   it("`adiar` (AgendaDeferredError): continues rescheduling as always", async () => {
-    const { AgendaDeferredError: CalendarDeferredError } = await import("@/lib/agenda/protecao-followup");
+    const { CalendarDeferredError: CalendarDeferredError } = await import("@/lib/agenda/protecao-followup");
     const error = new CalendarDeferredError({
       adiar: true,
       motivo: "agendado",
@@ -306,7 +306,7 @@ describe("the tick in front of the jump through the agenda (#3813)", () => {
       reavaliar_em: "2026-10-22T13:00:00.000Z",
     });
     const { deps, patches, grafoCarregado: graphLoaded } = databaseOfTick(error);
-    const { avancarEnrollmentAtivo: advanceEnrollmentActive } = await import("@/lib/followup/engine");
+    const { advanceActiveEnrollment: advanceEnrollmentActive } = await import("@/lib/followup/engine");
 
     await advanceEnrollmentActive(deps, registration() as never);
 

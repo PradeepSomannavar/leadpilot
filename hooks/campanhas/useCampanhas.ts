@@ -3,14 +3,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { ContagemDaCampanha, TaxasDaCampanha } from "@/lib/campanhas/metricas";
-import type { FonteDaCampanha } from "@/lib/campanhas/modelo";
-import type { StatusDaCampanha } from "@/lib/campanhas/tipos";
+import type { CampaignCount, CampaignRates } from "@/lib/campanhas/metricas";
+import type { CampaignSource } from "@/lib/campanhas/modelo";
+import type { CampaignStatus } from "@/lib/campanhas/tipos";
 
-export interface CampanhaDaLista {
+export interface CampaignListItem {
   id: string;
   name: string;
-  status: StatusDaCampanha;
+  status: CampaignStatus;
   channel_session_id: string;
   snapshot_total: number;
   snapshot_eligible: number;
@@ -25,7 +25,7 @@ export interface CampanhaDaLista {
   provider_template_name?: string | null;
 }
 
-export interface CampanhaDetalhada extends CampanhaDaLista {
+export interface CampaignDetails extends CampaignListItem {
   channel_session_ids?: string[];
   pipeline_id?: string | null;
   stage_id?: string | null;
@@ -42,7 +42,7 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   failure_code: string | null;
   failure_detail?: string | null;
   provider_template_language?: string | null;
-  provider_template_variables?: Record<string, FonteDaCampanha>;
+  provider_template_variables?: Record<string, CampaignSource>;
   intervalo_segundos: number | null;
   janela_inicio_hora: number | null;
   janela_fim_hora: number | null;
@@ -53,7 +53,7 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   split_messages?: boolean;
 }
 
-export interface Destinatario {
+export interface Recipient {
   id: string;
   contact_id: string;
   channel_session_id: string | null;
@@ -69,14 +69,14 @@ export interface Destinatario {
   contacts: { name: string | null; display_name: string | null } | null;
 }
 
-export interface Metricas {
-  contagem: ContagemDaCampanha;
-  taxas: TaxasDaCampanha;
+export interface Metrics {
+  contagem: CampaignCount;
+  taxas: CampaignRates;
   progresso: number;
   parcial: boolean;
 }
 
-export interface PreviaDaAudiencia {
+export interface AudiencePreview {
   total: number;
   elegiveis: number;
   excluidos: number;
@@ -86,13 +86,13 @@ export interface PreviaDaAudiencia {
   legenda: Record<string, string>;
 }
 
-const IN_MOTION: ReadonlySet<StatusDaCampanha> = new Set([
+const IN_MOTION: ReadonlySet<CampaignStatus> = new Set([
   "preparing",
   "running",
   "scheduled",
 ]);
 
-export function useCampanhas(filters: { status?: string; limit?: number }) {
+export function useCampaigns(filters: { status?: string; limit?: number }) {
   return useInfiniteQuery({
     queryKey: ["campanhas", filters],
     initialPageParam: undefined as string | undefined,
@@ -102,7 +102,7 @@ export function useCampanhas(filters: { status?: string; limit?: number }) {
       qs.set("limit", String(filters.limit ?? 30));
       if (pageParam) qs.set("cursor", pageParam);
       try {
-        return await apiClient.get<{ data: CampanhaDaLista[]; meta?: { cursor?: string; has_more?: boolean } }>(
+        return await apiClient.get<{ data: CampaignListItem[]; meta?: { cursor?: string; has_more?: boolean } }>(
           `/api/v1/campaigns?${qs.toString()}`,
         );
       } catch (err) {
@@ -114,24 +114,24 @@ export function useCampanhas(filters: { status?: string; limit?: number }) {
   });
 }
 
-export function useCampanha(id: string) {
+export function useCampaign(id: string) {
   return useQuery({
     queryKey: ["campanha", id],
-    queryFn: async () => (await apiClient.get<{ data: CampanhaDetalhada }>(`/api/v1/campaigns/${id}`)).data,
+    queryFn: async () => (await apiClient.get<{ data: CampaignDetails }>(`/api/v1/campaigns/${id}`)).data,
     refetchInterval: (q) => (q.state.data && IN_MOTION.has(q.state.data.status) ? 10_000 : false),
   });
 }
 
-export function useMetricasDaCampanha(id: string, status?: StatusDaCampanha) {
+export function useCampaignMetrics(id: string, status?: CampaignStatus) {
   return useQuery({
     queryKey: ["campanha-metricas", id],
     queryFn: async () =>
-      (await apiClient.get<{ data: Metricas }>(`/api/v1/campaigns/${id}/metrics`)).data,
+      (await apiClient.get<{ data: Metrics }>(`/api/v1/campaigns/${id}/metrics`)).data,
     refetchInterval: status && IN_MOTION.has(status) ? 10_000 : false,
   });
 }
 
-export function useDestinatarios(id: string, filters: { status?: string }) {
+export function useRecipients(id: string, filters: { status?: string }) {
   return useInfiniteQuery({
     queryKey: ["campanha-destinatarios", id, filters],
     initialPageParam: undefined as string | undefined,
@@ -141,7 +141,7 @@ export function useDestinatarios(id: string, filters: { status?: string }) {
       qs.set("limit", "50");
       if (pageParam) qs.set("cursor", pageParam);
       return await apiClient.get<{
-        data: Destinatario[];
+        data: Recipient[];
         meta?: { cursor?: string; has_more?: boolean };
       }>(`/api/v1/campaigns/${id}/recipients?${qs.toString()}`);
     },
@@ -149,7 +149,7 @@ export function useDestinatarios(id: string, filters: { status?: string }) {
   });
 }
 
-export type AcaoDeCampanha =
+export type CampaignAction =
   | "preparar"
   | "iniciar"
   | "agendar"
@@ -159,10 +159,10 @@ export type AcaoDeCampanha =
   | "duplicar"
   | "testar";
 
-export function useAcaoDeCampanha(id: string) {
+export function useCampaignAction(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (entry: { acao: AcaoDeCampanha; corpo?: Record<string, unknown> }) =>
+    mutationFn: async (entry: { acao: CampaignAction; corpo?: Record<string, unknown> }) =>
       await apiClient.post<{ data: Record<string, unknown> }>(
         `/api/v1/campaigns/${id}/${entry.acao}`,
         entry.corpo ?? {},
@@ -177,7 +177,7 @@ export function useAcaoDeCampanha(id: string) {
   });
 }
 
-export function usePreviaDaAudiencia() {
+export function useAudiencePreview() {
   return useMutation({
     mutationFn: async (body: {
       audience_filter: Record<string, unknown>;
@@ -187,28 +187,28 @@ export function usePreviaDaAudiencia() {
         channel_session_id: string;
         name: string;
         language: string;
-        variables: Record<string, FonteDaCampanha>;
+        variables: Record<string, CampaignSource>;
       };
-    }) => (await apiClient.post<{ data: PreviaDaAudiencia }>("/api/v1/campaigns/preview", body)).data,
+    }) => (await apiClient.post<{ data: AudiencePreview }>("/api/v1/campaigns/preview", body)).data,
     onError: (err) => showApiError(err),
   });
 }
 
-export function useCriarCampanha() {
+export function useCreateCampaign() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: Record<string, unknown>) =>
-      (await apiClient.post<{ data: CampanhaDaLista }>("/api/v1/campaigns", body)).data,
+      (await apiClient.post<{ data: CampaignListItem }>("/api/v1/campaigns", body)).data,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campanhas"] }),
     onError: (err) => showApiError(err),
   });
 }
 
-export function useEditarCampanha(id: string) {
+export function useEditCampaign(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: Record<string, unknown>) =>
-      (await apiClient.patch<{ data: CampanhaDetalhada }>(`/api/v1/campaigns/${id}`, body)).data,
+      (await apiClient.patch<{ data: CampaignDetails }>(`/api/v1/campaigns/${id}`, body)).data,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["campanha", id] });
       void qc.invalidateQueries({ queryKey: ["campanhas"] });
@@ -217,16 +217,16 @@ export function useEditarCampanha(id: string) {
   });
 }
 
-export interface VariavelDoModelo {
+export interface TemplateVariable {
   chave: string;
   rotulo: string;
   tipo: "texto" | "midia" | "sufixo_de_link" | "cupom" | "nao_suportada";
-  origens: FonteDaCampanha["kind"][];
+  origens: CampaignSource["kind"][];
   contexto_antes: string;
   contexto_depois: string;
 }
 
-export interface ModeloParaCampanha {
+export interface TemplateForCampaign {
   name: string;
   language: string;
   status: string;
@@ -235,17 +235,17 @@ export interface ModeloParaCampanha {
   parameter_format: string | null;
   components: unknown;
   saved_values: Record<string, string>;
-  variaveis: VariavelDoModelo[];
+  variaveis: TemplateVariable[];
 }
 
-export function useModelosDaCampanha(channelSessionId: string) {
+export function useCampaignTemplates(channelSessionId: string) {
   return useQuery({
     queryKey: ["campanhas", "modelos", channelSessionId],
     enabled: channelSessionId !== "",
     queryFn: async () =>
       (
         await apiClient.get<{
-          data: { modo: "text" | "template" | null; transmissao: boolean; modelos: ModeloParaCampanha[] };
+          data: { modo: "text" | "template" | null; transmissao: boolean; modelos: TemplateForCampaign[] };
         }>(
           `/api/v1/campaigns/modelos?channel_session_id=${encodeURIComponent(channelSessionId)}`,
         )

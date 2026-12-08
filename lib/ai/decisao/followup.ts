@@ -5,26 +5,26 @@ import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 
-import type { Pergunta } from "./cliente";
-import type { EstadoQuePergunta } from "./config";
-import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
-import { estadoDaTarefaNoPool, registrarFalhaQuePedeAcao } from "./pool";
-import { decidirNoPonto, type DependenciasDoPonto } from "./ponto";
-import { saidasCabemNaPergunta, TAREFA_DO_FOLLOWUP } from "./tarefas";
+import type { Question } from "./cliente";
+import type { QueryingTaskState } from "./config";
+import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { taskStateFromPool, recordActionableFailure } from "./pool";
+import { decideAtPoint, type PointDependencies } from "./ponto";
+import { canAskAboutOutputs, FOLLOWUP_TASK } from "./tarefas";
 
 const INSTRUCTION =
   "Which of these follow-up flow outcomes does the customer's reply to the follow-up message fit? It decides where the flow goes next.";
 
 
-export function perguntaDoFollowup(classes: readonly string[], hint?: string): Pergunta | null {
-  if (!saidasCabemNaPergunta(classes)) return null;
+export function followupQuestion(classes: readonly string[], hint?: string): Question | null {
+  if (!canAskAboutOutputs(classes)) return null;
   const withHint = hint?.trim() ? `${INSTRUCTION} Dica de quem montou o fluxo: ${hint.trim()}` : INSTRUCTION;
   return { tipo: "choice", instrucao: withHint, criterios: Object.fromEntries(classes.map((c) => [c, null])) };
 }
 
-export interface EscolhaDoJev {
+export interface JevChoice {
 
-  estado: EstadoQuePergunta;
+  estado: QueryingTaskState;
 
   classe: string;
 
@@ -39,7 +39,7 @@ export interface EscolhaDoJev {
   messageId: string;
 }
 
-export interface EntradaDoFollowup {
+export interface FollowupInput {
   organizationId: string;
   contactId: string | null;
   jobId: string | null;
@@ -56,16 +56,16 @@ export interface EntradaDoFollowup {
 
 async function ask(
   pool: pg.Pool,
-  input: EntradaDoFollowup,
-  state: EstadoQuePergunta,
-  question: Pergunta,
+  input: FollowupInput,
+  state: QueryingTaskState,
+  question: Question,
   messageId: string,
-  deps: DependenciasDoPonto,
-): Promise<EscolhaDoJev | null> {
-  const target = { organizationId: input.organizationId, tarefa: TAREFA_DO_FOLLOWUP.id };
-  if (!podeTentar(target)) return null;
+  deps: PointDependencies,
+): Promise<JevChoice | null> {
+  const target = { organizationId: input.organizationId, tarefa: FOLLOWUP_TASK.id };
+  if (!canTry(target)) return null;
 
-  const r = await decidirNoPonto(
+  const r = await decideAtPoint(
     {
       ponto: "followup_classify",
       organizationId: input.organizationId,
@@ -75,27 +75,27 @@ async function ask(
     deps,
   );
   if (!r.ok) {
-    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+    recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre a resposta ao follow-up; vale só a IA de sempre", {
         organization_id: input.organizationId,
         motivo: r.motivo,
       });
     }
-    if (r.exigeAcao) await registrarFalhaQuePedeAcao(pool, { ...input, purpose: "followup_classify" }, r);
+    if (r.exigeAcao) await recordActionableFailure(pool, { ...input, purpose: "followup_classify" }, r);
     return null;
   }
 
   const response = r.respostas["followup"];
   if (response?.tipo !== "choice" || !input.classes.includes(response.escolha)) {
-    registrarFalha(target, "resposta_ilegivel", Date.now());
+    recordFailure(target, "resposta_ilegivel", Date.now());
     logger.warn("Jev respondeu ao follow-up fora das saídas do passo; vale só a IA de sempre", {
       organization_id: input.organizationId,
     });
     return null;
   }
 
-  registrarSucesso(target);
+  recordSuccess(target);
   return {
     estado: state,
     classe: response.escolha,
@@ -110,10 +110,10 @@ async function ask(
 }
 
 
-export async function registrarFollowupDoJev(
+export async function recordJevFollowup(
   pool: pg.Pool,
-  input: Pick<EntradaDoFollowup, "organizationId" | "contactId" | "jobId" | "conversationId">,
-  jev: EscolhaDoJev,
+  input: Pick<FollowupInput, "organizationId" | "contactId" | "jobId" | "conversationId">,
+  jev: JevChoice,
   aiClass: string | null,
 ): Promise<void> {
   try {
@@ -146,7 +146,7 @@ export async function registrarFollowupDoJev(
           cacheWriteTokens: 0,
         }),
         jev.latenciaMs,
-        TAREFA_DO_FOLLOWUP.id,
+        FOLLOWUP_TASK.id,
         jev.estado,
         input.conversationId,
         jev.messageId,
@@ -167,24 +167,24 @@ export async function registrarFollowupDoJev(
 }
 
 
-export interface JevNoFollowup {
+export interface JevInFollowup {
 
-  escolha: Promise<EscolhaDoJev | null>;
+  escolha: Promise<JevChoice | null>;
 
   observar(aiClass: string | null): void;
 }
 
-export function consultarJevNoFollowup(
+export function consultJevInFollowup(
   pool: pg.Pool,
-  input: EntradaDoFollowup,
-  deps: DependenciasDoPonto = {},
-): JevNoFollowup {
+  input: FollowupInput,
+  deps: PointDependencies = {},
+): JevInFollowup {
 
-  const question = input.mensagem.trim() === "" ? null : perguntaDoFollowup(input.classes, input.dica);
-  const choice: Promise<EscolhaDoJev | null> =
+  const question = input.mensagem.trim() === "" ? null : followupQuestion(input.classes, input.dica);
+  const choice: Promise<JevChoice | null> =
     question === null
       ? Promise.resolve(null)
-      : estadoDaTarefaNoPool(pool, input.organizationId, TAREFA_DO_FOLLOWUP)
+      : taskStateFromPool(pool, input.organizationId, FOLLOWUP_TASK)
           .then(async (state) => {
             if (state === "desligada") return null;
             const messageId = await input.idDaMensagem();
@@ -200,7 +200,7 @@ export function consultarJevNoFollowup(
   return {
     escolha: choice,
     observar: (aiClass) => {
-      void choice.then((jev) => (jev === null ? undefined : registrarFollowupDoJev(pool, input, jev, aiClass)));
+      void choice.then((jev) => (jev === null ? undefined : recordJevFollowup(pool, input, jev, aiClass)));
     },
   };
 }

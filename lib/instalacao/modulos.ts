@@ -5,7 +5,7 @@ import type pg from "pg";
 import { logger } from "@/lib/logger";
 
 
-export const MODULOS_OPCIONAIS = [
+export const OPTIONAL_MODULES = [
   "banco_externo",
   "fluxos_atendimento",
   "propostas",
@@ -37,13 +37,13 @@ export const MODULOS_OPCIONAIS = [
   "agencias",
   "catalogo_por_feed",
 ] as const;
-export type ModuloOpcional = (typeof MODULOS_OPCIONAIS)[number];
+export type OptionalModule = (typeof OPTIONAL_MODULES)[number];
 
 
-const MODULES_OF_TABLE = ["honorarios", "financeiro", "lista_de_espera", "cadencias", "ouvidoria"] as const satisfies readonly ModuloOpcional[];
+const MODULES_OF_TABLE = ["honorarios", "financeiro", "lista_de_espera", "cadencias", "ouvidoria"] as const satisfies readonly OptionalModule[];
 
 
-export const MODULOS_OPCIONAIS_POR_FLAG = [
+export const OPTIONAL_MODULES_BY_FLAG = [
   "banco_externo",
   "fluxos_atendimento",
   "propostas",
@@ -64,10 +64,10 @@ export const MODULOS_OPCIONAIS_POR_FLAG = [
   "revisao_por_km",
   "agencias",
   "catalogo_por_feed",
-] as const satisfies readonly ModuloOpcional[];
+] as const satisfies readonly OptionalModule[];
 
 
-export const CHAVE_DO_MODULO: Record<(typeof MODULOS_OPCIONAIS_POR_FLAG)[number], string> = {
+export const MODULE_KEY: Record<(typeof OPTIONAL_MODULES_BY_FLAG)[number], string> = {
   banco_externo: "MODULO_BANCO_EXTERNO",
 
   fluxos_atendimento: "MODULO_FLUXOS_DE_ATENDIMENTO",
@@ -129,7 +129,7 @@ const ENABLED = "ligado";
 const DISABLED = "desligado";
 
 
-export async function modulosLigados(db: SupabaseClient): Promise<ModuloOpcional[]> {
+export async function enabledModules(db: SupabaseClient): Promise<OptionalModule[]> {
   const [byFlag, byTable] = await Promise.all([
     modulesEnabledItemsByFlag(db),
     modulesOfTableActiveItems(db),
@@ -139,12 +139,12 @@ export async function modulosLigados(db: SupabaseClient): Promise<ModuloOpcional
 
 async function modulesEnabledItemsByFlag(
   db: SupabaseClient,
-): Promise<Array<(typeof MODULOS_OPCIONAIS_POR_FLAG)[number]>> {
+): Promise<Array<(typeof OPTIONAL_MODULES_BY_FLAG)[number]>> {
   try {
     const { data, error } = await db
       .from("platform_config")
       .select("chave, valor")
-      .in("chave", Object.values(CHAVE_DO_MODULO));
+      .in("chave", Object.values(MODULE_KEY));
     if (error) {
       logger.warn("módulos da instalação: leitura recusada — tratando todos como desligados", {
         codigo: error.code,
@@ -153,8 +153,8 @@ async function modulesEnabledItemsByFlag(
       return [];
     }
     const rows = (data ?? []) as Array<{ chave: string; valor: string | null }>;
-    return MODULOS_OPCIONAIS_POR_FLAG.filter((m) =>
-      rows.some((l) => l.chave === CHAVE_DO_MODULO[m] && l.valor === ENABLED),
+    return OPTIONAL_MODULES_BY_FLAG.filter((m) =>
+      rows.some((l) => l.chave === MODULE_KEY[m] && l.valor === ENABLED),
     );
   } catch (error) {
     logger.warn("módulos da instalação: leitura falhou — tratando todos como desligados", {
@@ -192,30 +192,30 @@ async function modulesOfTableActiveItems(
   }
 }
 
-export async function moduloLigado(db: SupabaseClient, module: ModuloOpcional): Promise<boolean> {
-  return (await modulosLigados(db)).includes(module);
+export async function isModuleEnabled(db: SupabaseClient, module: OptionalModule): Promise<boolean> {
+  return (await enabledModules(db)).includes(module);
 }
 
 
-export const MEMO_DO_MODULO_MS = 30_000;
+export const MODULE_MEMO_MS = 30_000;
 
-const memoOfModule = new Map<ModuloOpcional, { ligado: boolean; ate: number }>();
+const memoOfModule = new Map<OptionalModule, { ligado: boolean; ate: number }>();
 
 
-export async function moduloLigadoComMemo(
+export async function isModuleEnabledWithMemo(
   db: SupabaseClient,
-  module: ModuloOpcional,
+  module: OptionalModule,
   now: number = Date.now(),
 ): Promise<boolean> {
   const memo = memoOfModule.get(module);
   if (memo !== undefined && memo.ate > now) return memo.ligado;
-  const enabled = await moduloLigado(db, module);
-  memoOfModule.set(module, { ligado: enabled, ate: now + MEMO_DO_MODULO_MS });
+  const enabled = await isModuleEnabled(db, module);
+  memoOfModule.set(module, { ligado: enabled, ate: now + MODULE_MEMO_MS });
   return enabled;
 }
 
 
-export async function cobrancaLigadaComMemo(
+export async function isBillingEnabledWithMemo(
   db: Pick<pg.Pool, "query">,
   now: number = Date.now(),
 ): Promise<boolean> {
@@ -231,31 +231,31 @@ export async function cobrancaLigadaComMemo(
       detalhe: error instanceof Error ? error.message : String(error),
     });
   }
-  memoOfModule.set("cobranca", { ligado: enabled, ate: now + MEMO_DO_MODULO_MS });
+  memoOfModule.set("cobranca", { ligado: enabled, ate: now + MODULE_MEMO_MS });
   return enabled;
 }
 
 
-export function esquecerMemoDosModulos(): void {
+export function clearModulesMemo(): void {
   memoOfModule.clear();
 }
 
 
-export const MODULOS_AINDA_NAO_LIGAVEIS: readonly ModuloOpcional[] = ["campanha_por_email"];
+export const MODULES_NOT_YET_ENABLEABLE: readonly OptionalModule[] = ["campanha_por_email"];
 
 
-export const MODULOS_SO_DA_INSTALACAO: readonly ModuloOpcional[] = ["cobranca", "agencias"];
+export const INSTALLATION_ONLY_MODULES: readonly OptionalModule[] = ["cobranca", "agencias"];
 
 
-export async function gravarModulo(
+export async function saveModule(
   db: SupabaseClient,
-  module: (typeof MODULOS_OPCIONAIS_POR_FLAG)[number],
+  module: (typeof OPTIONAL_MODULES_BY_FLAG)[number],
   enabled: boolean,
   actor: string,
 ): Promise<boolean> {
   const { error } = await db.from("platform_config").upsert(
     {
-      chave: CHAVE_DO_MODULO[module],
+      chave: MODULE_KEY[module],
       valor: enabled ? ENABLED : DISABLED,
       eh_segredo: false,
       semeado_do_env: false,

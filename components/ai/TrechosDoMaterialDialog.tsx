@@ -34,7 +34,7 @@ interface Props {
   onFechar: () => void;
 }
 
-export function TrechosDoMaterialDialog({ sourceId, nome: name, aberto: openLocal, onFechar: onClose }: Props) {
+export function MaterialExcerptsDialog({ sourceId, nome: name, aberto: openLocal, onFechar: onClose }: Props) {
   const t = useT();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["ai", "knowledge", "trechos", sourceId],

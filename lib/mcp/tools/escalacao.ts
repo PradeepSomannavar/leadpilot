@@ -2,18 +2,18 @@
 import { z } from "zod";
 
 import {
-  encerrarChamadoPeloAgente,
-  registrarNotaDoAgente,
-  type DesfechoDoChamado,
+  closeTicketAsAgent,
+  recordAgentNote,
+  type TicketOutcome,
 } from "@/lib/agent-engine/agent/human-cases";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
-import { carregarRosterDeAtendimento, podeAssumirAgora } from "@/lib/escalacao/atendentes";
-import { lerChamado, listarChamados, type ConversasVisiveis } from "@/lib/escalacao/chamados";
-import { lerContinuidadeHumana } from "@/lib/escalacao/continuidade";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { loadCustomerServiceRoster, canTakeOverNow } from "@/lib/escalacao/atendentes";
+import { readTicket, listTickets, type VisibleConversations } from "@/lib/escalacao/chamados";
+import { readHumanContinuity } from "@/lib/escalacao/continuidade";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import type { McpContext, McpToolDefinition } from "../types";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 
 
 function actorAudit(ctx: McpContext): {
@@ -44,10 +44,10 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof attendantsInpu
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     const now = new Date();
-    const roster = await carregarRosterDeAtendimento(ctx.supabase, ctx.organizationId, now);
+    const roster = await loadCustomerServiceRoster(ctx.supabase, ctx.organizationId, now);
 
 
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       roster.map((a) => a.userId),
@@ -59,7 +59,7 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof attendantsInpu
       is_available: a.disponivel,
       capacity: a.capacidade,
       current_load: a.cargaAtual,
-      can_take_now: podeAssumirAgora(a, now),
+      can_take_now: canTakeOverNow(a, now),
 
 
       present: a.presente,
@@ -88,7 +88,7 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof attendantsInpu
 
 
 
-async function casesVisibleInShift(ctx: McpContext): Promise<ConversasVisiveis> {
+async function casesVisibleInShift(ctx: McpContext): Promise<VisibleConversations> {
   if (!ctx.contatoDoTurno) return "todas";
   const { data, error } = await ctx.supabase
     .from("conversations")
@@ -113,7 +113,7 @@ export const crmListHumanCases: McpToolDefinition<typeof listTicketsInputShape> 
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    const { chamados: tickets, abertos: open } = await listarChamados(ctx.supabase, ctx.organizationId, {
+    const { chamados: tickets, abertos: open } = await listTickets(ctx.supabase, ctx.organizationId, {
       estado: input.state,
       limite: input.limit,
 
@@ -141,7 +141,7 @@ export const crmGetHumanCase: McpToolDefinition<typeof ticketInputShape> = {
   handler: async (input, ctx) => {
 
 
-    const ticket = await lerChamado(ctx.supabase, ctx.organizationId, input.case_id, {
+    const ticket = await readTicket(ctx.supabase, ctx.organizationId, input.case_id, {
       visiveisPara: await casesVisibleInShift(ctx),
     });
     if (!ticket && ctx.contatoDoTurno) {
@@ -154,7 +154,7 @@ export const crmGetHumanCase: McpToolDefinition<typeof ticketInputShape> = {
     }
     if (!ticket) throw new Error("case_not_found");
 
-    const continuity = await lerContinuidadeHumana(
+    const continuity = await readHumanContinuity(
       ctx.supabase,
       ctx.organizationId,
       ticket.conversation_id,
@@ -187,7 +187,7 @@ export const crmAddCaseNote: McpToolDefinition<typeof noteInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const registered = await registrarNotaDoAgente(
+    const registered = await recordAgentNote(
       getRequestPool(),
       ctx.organizationId,
       input.case_id,
@@ -233,11 +233,11 @@ export const crmCloseHumanCase: McpToolDefinition<typeof closeInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const closed = await encerrarChamadoPeloAgente(
+    const closed = await closeTicketAsAgent(
       getRequestPool(),
       ctx.organizationId,
       input.case_id,
-      { desfecho: input.outcome as DesfechoDoChamado, nota: input.note },
+      { desfecho: input.outcome as TicketOutcome, nota: input.note },
     );
     if (!closed) throw new Error("case_not_open");
 
@@ -286,7 +286,7 @@ export const crmResumeAiAttendance: McpToolDefinition<typeof resumeInputShape> =
       );
     }
 
-    const result = await devolverAtendimentoAoAgente(
+    const result = await returnCustomerServiceToAgent(
       {
         supabase: ctx.supabase,
         organizationId: ctx.organizationId,

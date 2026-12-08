@@ -1,4 +1,4 @@
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
 import {
@@ -9,24 +9,24 @@ import {
 } from "@/lib/leads/activity-vocabulary";
 
 
-export interface AtorBruto {
+export interface RawActor {
   actor_kind: string | null;
   user_id: string | null;
   agent_id: string | null;
   count: number;
 }
 
-export interface TipoBruto {
+export interface RawType {
   type: string;
   count: number;
 }
 
-export interface DiaBruto {
+export interface RawDay {
   date: string;
   count: number;
 }
 
-export interface ItemBruto {
+export interface RawItem {
   id: string;
   type: string;
   performed_at: string;
@@ -42,23 +42,23 @@ export interface ItemBruto {
   contact_phone: string | null;
 }
 
-export interface RelatorioBruto {
+export interface RawReport {
   total: number;
-  by_actor: AtorBruto[];
-  by_type: TipoBruto[];
-  daily: DiaBruto[];
-  items: ItemBruto[];
+  by_actor: RawActor[];
+  by_type: RawType[];
+  daily: RawDay[];
+  items: RawItem[];
   items_truncated: boolean;
 }
 
 
-export interface ResumoPorOrigem {
+export interface SummaryByOrigin {
   pessoas: number;
   agentes: number;
   automatico: number;
 }
 
-export interface LinhaDeAtor {
+export interface ActorRow {
   chave: string;
   nome: string;
   actorKind: string | null;
@@ -69,20 +69,20 @@ export interface LinhaDeAtor {
   fatia: number;
 }
 
-export interface LinhaDeTipo {
+export interface TypeRow {
   type: string;
   rotulo: string;
   quantidade: number;
   fatia: number;
 }
 
-export interface LinhaDoDia {
+export interface DayRow {
   data: string;
   rotulo: string;
   quantidade: number;
 }
 
-export interface LinhaDeAtividade {
+export interface ActivityRow {
   id: string;
   type: string;
   rotulo: string;
@@ -96,24 +96,24 @@ export interface LinhaDeAtividade {
   contatoNome: string | null;
 }
 
-export interface RelatorioDeAtividades {
+export interface ActivityReport {
   total: number;
-  resumo: ResumoPorOrigem;
-  atores: LinhaDeAtor[];
-  tipos: LinhaDeTipo[];
-  dias: LinhaDoDia[];
-  atividades: LinhaDeAtividade[];
+  resumo: SummaryByOrigin;
+  atores: ActorRow[];
+  tipos: TypeRow[];
+  dias: DayRow[];
+  atividades: ActivityRow[];
   truncado: boolean;
   vocabulario: Required<PipelineVocabulary>;
 }
 
-export interface NomesConhecidos {
+export interface KnownNames {
   usuarios: Record<string, string | null>;
   agentes: Record<string, string | null>;
 }
 
-export interface ContextoDoRelatorio {
-  nomes: NomesConhecidos;
+export interface ReportContext {
+  nomes: KnownNames;
   vocabulary: PipelineVocabulary | null | undefined;
   t?: (text: string) => string;
 }
@@ -123,25 +123,25 @@ function sliceOf(quantity: number, total: number): number {
   return Math.round((quantity / total) * 100);
 }
 
-function sourceOfActor(actorKind: string | null): keyof ResumoPorOrigem {
+function sourceOfActor(actorKind: string | null): keyof SummaryByOrigin {
   if (actorKind === "user") return "pessoas";
   if (actorKind === "ai") return "agentes";
   return "automatico";
 }
 
-export function rotuloDoDia(iso: string): string {
+export function dayLabel(iso: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   return `${parts[2]}/${parts[1]}`;
 }
 
-export function janelaDoPeriodo(days: number, now: Date): { de: Date; ate: Date } {
+export function periodWindow(days: number, now: Date): { de: Date; ate: Date } {
   const until = new Date(now.getTime());
   const of = new Date(until.getTime() - days * 24 * 60 * 60 * 1000);
   return { de: of, ate: until };
 }
 
-export function fusoValido(tz: string): boolean {
+export function validTimeZone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });
     return true;
@@ -150,14 +150,14 @@ export function fusoValido(tz: string): boolean {
   }
 }
 
-export function montarRelatorio(
-  raw: RelatorioBruto,
-  ctx: ContextoDoRelatorio,
-): RelatorioDeAtividades {
+export function buildReport(
+  raw: RawReport,
+  ctx: ReportContext,
+): ActivityReport {
   const t = ctx.t ?? ((textLocal: string) => textLocal);
   const vocabularyLocal = resolveVocabulary(ctx.vocabulary);
 
-  const summary: ResumoPorOrigem = { pessoas: 0, agentes: 0, automatico: 0 };
+  const summary: SummaryByOrigin = { pessoas: 0, agentes: 0, automatico: 0 };
   for (const a of raw.by_actor) {
     summary[sourceOfActor(a.actor_kind)] += a.count;
   }
@@ -176,7 +176,7 @@ export function montarRelatorio(
       t,
     );
 
-  const actors: LinhaDeAtor[] = raw.by_actor.map((a) => ({
+  const actors: ActorRow[] = raw.by_actor.map((a) => ({
     chave: `${a.actor_kind ?? "-"}:${a.user_id ?? "-"}:${a.agent_id ?? "-"}`,
     nome: nameOfActor(a.actor_kind, a.user_id, a.agent_id),
     actorKind: a.actor_kind,
@@ -187,20 +187,20 @@ export function montarRelatorio(
     fatia: sliceOf(a.count, raw.total),
   }));
 
-  const types: LinhaDeTipo[] = raw.by_type.map((tp) => ({
+  const types: TypeRow[] = raw.by_type.map((tp) => ({
     type: tp.type,
     rotulo: t(activityLabel(tp.type)),
     quantidade: tp.count,
     fatia: sliceOf(tp.count, raw.total),
   }));
 
-  const daysLocal: LinhaDoDia[] = raw.daily.map((d) => ({
+  const daysLocal: DayRow[] = raw.daily.map((d) => ({
     data: d.date,
-    rotulo: rotuloDoDia(d.date),
+    rotulo: dayLabel(d.date),
     quantidade: d.count,
   }));
 
-  const activities: LinhaDeAtividade[] = raw.items.map((i) => ({
+  const activities: ActivityRow[] = raw.items.map((i) => ({
     id: i.id,
     type: i.type,
     rotulo: t(activityLabel(i.type)),
@@ -212,7 +212,7 @@ export function montarRelatorio(
     negocioTitulo: i.lead_title,
     contatoId: i.contact_id,
     contatoNome: i.contact_id
-      ? rotuloDoContato({
+      ? contactLabel({
           display_name: i.contact_display_name,
           name: i.contact_name,
           phone_number: i.contact_phone,

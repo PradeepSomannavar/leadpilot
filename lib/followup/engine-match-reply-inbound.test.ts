@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "./engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "./engine";
 import type { EnrollmentEventRef, EnrollmentRow } from "./node-handlers";
 import type { FlowGraph } from "./graph-schema";
 
@@ -97,7 +97,7 @@ describe("match_reply — lead reply after wait_started on same key", () => {
     } as unknown as AdminClient;
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollment());
+    await advanceActiveEnrollment(deps, enrollment());
 
     expect(inboundByFloor[0]).toBe(PARK);
     expect(steps.some((p) => p.current_node_id === "action-7")).toBe(true);
@@ -139,7 +139,7 @@ describe("match_reply — lead reply after wait_started on same key", () => {
     } as unknown as AdminClient;
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: 6, next_eval_at: NOW.toISOString() });
+    await advanceActiveEnrollment(deps, { ...enrollment(), steps_taken: 6, next_eval_at: NOW.toISOString() });
 
     expect(stepsLocal.some((p) => p.current_node_id === "action-6")).toBe(false);
     expect(stepsLocal.some((p) => p.current_node_id === "action-7")).toBe(false);
@@ -175,7 +175,7 @@ describe("match_reply — lead reply after wait_started on same key", () => {
     } as unknown as AdminClient;
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: 8 });
+    await advanceActiveEnrollment(deps, { ...enrollment(), steps_taken: 8 });
 
     expect(stepsLocal2.some((p) => p.current_node_id === "action-6")).toBe(false);
     expect(stepsLocal2.some((p) => p.status === "waiting_reply")).toBe(true);

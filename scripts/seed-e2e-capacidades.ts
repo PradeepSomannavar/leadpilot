@@ -3,12 +3,12 @@ import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/env-de-teste";
 
 
 
-const credentials = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-capacidades", credentials);
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-capacidades", credentials);
 const SUPABASE_URL = credentials.url;
 const SERVICE_ROLE = credentials.serviceRole;
 

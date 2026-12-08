@@ -11,19 +11,19 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  nomeOcupadoPorAtivo,
-  podeExcluirDeVez,
+  nameTakenByActivePipeline,
+  canDeletePermanently,
   posicaoEntre,
-  updatesDeMarcaExclusiva,
-  updatesDePadrao,
-  validarArquivamento,
-  validarNomeDeFunil,
-  type FunilEditavel,
+  exclusiveFlagUpdates,
+  defaultUpdates,
+  validateArchiving,
+  validatePipelineName,
+  type EditablePipeline,
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
 
-import { conflitoDoBanco, corpo, lerDependencias, lerFunis } from "../_funis";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { databaseConflict, body, readDependencies, readPipelines } from "../_funis";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const { id: pipelineId } = await ctx.params;
@@ -94,9 +94,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const supabase = await createClient();
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -130,7 +130,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (requestedChanges.name !== undefined) {
-    const validation = validarNomeDeFunil(requestedChanges.name, pipelines, pipelineId);
+    const validation = validatePipelineName(requestedChanges.name, pipelines, pipelineId);
     if (!validation.ok) return fail("unprocessable_entity", validation.erro, 422, { requestId });
   }
 
@@ -159,7 +159,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
     // #2559 — UNARCHIVING ALSO CHECKS THE NAME. A combined request
     // (unarchive + rename) is intentionally rejected above, so check it here.
-    const existingName = nomeOcupadoPorAtivo(pipelines, pipelineId);
+    const existingName = nameTakenByActivePipeline(pipelines, pipelineId);
     if (existingName) {
       return fail(
         "state_conflict",
@@ -202,9 +202,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // Setting the default may require TWO updates (clear the old one, then claim its place).
   const updates: Array<{ pipelineId: string; patch: PipelinePatch }> =
     requestedChanges.is_default === true
-      ? updatesDePadrao(pipelines, pipelineId)
+      ? defaultUpdates(pipelines, pipelineId)
       : requestedChanges.is_client_pipeline === true
-        ? updatesDeMarcaExclusiva(pipelines, pipelineId, "is_client_pipeline")
+        ? exclusiveFlagUpdates(pipelines, pipelineId, "is_client_pipeline")
         : [];
 
   // Turning it off is a SIMPLE update: no old value to clear and no index entry
@@ -227,7 +227,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!error) continue;
 
     const name = pipelines.find((f) => f.id === u.pipelineId)?.name ?? target.name;
-    const conflict = conflitoDoBanco(error as { code?: string }, name, requestId);
+    const conflict = databaseConflict(error as { code?: string }, name, requestId);
     if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -247,7 +247,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   try {
-    return ok(corpo(await lerFunis(supabase, orgId)), { requestId });
+    return ok(body(await readPipelines(supabase, orgId)), { requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -260,7 +260,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const { id: pipelineId } = await ctx.params;
@@ -268,9 +268,9 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const supabase = await createClient();
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
@@ -279,14 +279,14 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   let deps;
   try {
-    deps = await lerDependencias(supabase, orgId, pipelineId);
+    deps = await readDependencies(supabase, orgId, pipelineId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
   const validation = permanent
-    ? podeExcluirDeVez(pipelines, pipelineId, deps)
-    : validarArquivamento(pipelines, pipelineId, deps);
+    ? canDeletePermanently(pipelines, pipelineId, deps)
+    : validateArchiving(pipelines, pipelineId, deps);
   if (!validation.ok) {
     // The COUNT GOES IN `details`, not just the message: the UI can say "this
     // pipeline has N deals" without extracting the number with a regex.
@@ -309,7 +309,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
         .eq("organization_id", orgId);
 
   if (error) {
-    const conflict = conflitoDoBanco(error as { code?: string }, target.name, requestId);
+    const conflict = databaseConflict(error as { code?: string }, target.name, requestId);
     if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -325,7 +325,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   });
 
   try {
-    return ok(corpo(await lerFunis(supabase, orgId)), { requestId });
+    return ok(body(await readPipelines(supabase, orgId)), { requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }

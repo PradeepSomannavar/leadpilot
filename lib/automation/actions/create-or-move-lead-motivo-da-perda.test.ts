@@ -10,13 +10,13 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
-import { resultadoParaRecibo } from "@/lib/automation/resultado-para-recibo";
+import { resultForReceipt } from "@/lib/automation/resultado-para-recibo";
 import type { ActionCtx } from "@/lib/automation/types";
-import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, stage, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
-const ORIGIN_STAGE = etapa({ id: "novo", name: "New lead", position: 1000 });
-const LOST_STAGE = etapa({ id: "perdido", name: "Lost", position: 3000, is_lost: true });
-const MIDDLE_STAGE = etapa({ id: "triagem", name: "Triagem", position: 2000 });
+const ORIGIN_STAGE = stage({ id: "novo", name: "New lead", position: 1000 });
+const LOST_STAGE = stage({ id: "perdido", name: "Lost", position: 3000, is_lost: true });
+const MIDDLE_STAGE = stage({ id: "triagem", name: "Triagem", position: 2000 });
 
 function ctxWithLead(admin: ActionCtx["admin"]): ActionCtx {
   return {
@@ -45,10 +45,10 @@ function ctxWithContact(admin: ActionCtx["admin"]): ActionCtx {
 function dbWithDealOpen() {
   return makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-    pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Funil comercial" })],
     stages: [ORIGIN_STAGE, MIDDLE_STAGE, LOST_STAGE],
     leads: [
-      negocio("lead-1", "novo", { status: "open", contact_id: "contato-1", updated_at: "2026-11-09T10:00:00.000Z" }),
+      deal("lead-1", "novo", { status: "open", contact_id: "contato-1", updated_at: "2026-11-09T10:00:00.000Z" }),
     ],
   });
 }
@@ -89,14 +89,14 @@ describe("(a) create_or_move_lead moves to a lost stage WITH the chosen reason (
     const db = makeDb({
       contacts: [{ id: "contato-1", organization_id: ORG_ID }],
       pipelines: [
-        funilRow({
+        pipelineRow({
           id: PIPE,
           name: "Funil comercial",
           settings: { lost_reasons: [{ label: "Sem orçamento aprovado" }] },
         }),
       ],
       stages: [ORIGIN_STAGE, LOST_STAGE],
-      leads: [negocio("lead-1", "novo", { status: "open", updated_at: "2026-11-09T10:00:00.000Z" })],
+      leads: [deal("lead-1", "novo", { status: "open", updated_at: "2026-11-09T10:00:00.000Z" })],
     });
     const action = getAction("create_or_move_lead");
 
@@ -126,7 +126,7 @@ describe("(b) an OLD rule without a reason does not move and the receipt shows t
     expect(result.error).toBe("lost_reason_required");
 
 
-    expect(resultadoParaRecibo(result).error).toBe("lost_reason_required");
+    expect(resultForReceipt(result).error).toBe("lost_reason_required");
 
     const row = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
     expect(row?.stage_id).toBe("novo");

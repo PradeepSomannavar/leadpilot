@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  lerEstadoDoComandoViaSupabase,
-  lerOpcaoDaInscricaoViaSupabase,
-  liberaEnvioComODonoViaSupabase,
-  opcaoLiberaEnvio,
-  type EstadoDoComando,
+  readControlStatusViaSupabase,
+  readEnrollmentOptionViaSupabase,
+  allowSendWithOwnerViaSupabase,
+  optionAllowsSend,
+  type ControlStatus,
 } from "./envio-com-o-dono";
 
 const ORG = "org-1";
@@ -65,7 +65,7 @@ const conversationWithOwner = {
   status: "open",
 };
 
-const state = (p: Partial<EstadoDoComando>): EstadoDoComando => ({
+const state = (p: Partial<ControlStatus>): ControlStatus => ({
   contatoVetado: false,
   conversaComDono: true,
   conversaSilenciadaSemDono: false,
@@ -74,40 +74,40 @@ const state = (p: Partial<EstadoDoComando>): EstadoDoComando => ({
 
 describe("opcaoLiberaEnvio — pure rule", () => {
   it("disabled override never releases even owned conversations", () => {
-    expect(opcaoLiberaEnvio(false, state({}))).toBe(false);
+    expect(optionAllowsSend(false, state({}))).toBe(false);
   });
 
   it("enabled override with ownership and no other veto releases", () => {
-    expect(opcaoLiberaEnvio(true, state({}))).toBe(true);
+    expect(optionAllowsSend(true, state({}))).toBe(true);
   });
 
   it("enabled override cannot bypass CONTACT vetoes", () => {
-    expect(opcaoLiberaEnvio(true, state({ contatoVetado: true }))).toBe(false);
+    expect(optionAllowsSend(true, state({ contatoVetado: true }))).toBe(false);
   });
 
   it("enabled override cannot bypass OWNERLESS silence", () => {
-    expect(opcaoLiberaEnvio(true, state({ conversaSilenciadaSemDono: true }))).toBe(false);
+    expect(optionAllowsSend(true, state({ conversaSilenciadaSemDono: true }))).toBe(false);
   });
 
   it("enabled override without owned conversations does not release", () => {
-    expect(opcaoLiberaEnvio(true, state({ conversaComDono: false }))).toBe(false);
+    expect(optionAllowsSend(true, state({ conversaComDono: false }))).toBe(false);
   });
 
   it("unreadable missing-contact state fails closed", () => {
-    expect(opcaoLiberaEnvio(true, null)).toBe(false);
+    expect(optionAllowsSend(true, null)).toBe(false);
   });
 });
 
 describe("lerOpcaoDaInscricaoViaSupabase", () => {
   it("reads enrollment flow column", async () => {
     await expect(
-      lerOpcaoDaInscricaoViaSupabase(admin({ pointer: { send_when_assigned: true } }), {
+      readEnrollmentOptionViaSupabase(admin({ pointer: { send_when_assigned: true } }), {
         organizationId: ORG,
         enrollmentId: ENROLLMENT,
       }),
     ).resolves.toBe(true);
     await expect(
-      lerOpcaoDaInscricaoViaSupabase(admin({ pointer: { send_when_assigned: false } }), {
+      readEnrollmentOptionViaSupabase(admin({ pointer: { send_when_assigned: false } }), {
         organizationId: ORG,
         enrollmentId: ENROLLMENT,
       }),
@@ -116,7 +116,7 @@ describe("lerOpcaoDaInscricaoViaSupabase", () => {
 
   it("legacy null/absent columns default disabled", async () => {
     await expect(
-      lerOpcaoDaInscricaoViaSupabase(admin({ pointer: {} }), {
+      readEnrollmentOptionViaSupabase(admin({ pointer: {} }), {
         organizationId: ORG,
         enrollmentId: ENROLLMENT,
       }),
@@ -125,13 +125,13 @@ describe("lerOpcaoDaInscricaoViaSupabase", () => {
 
   it("no enrollment payload defaults disabled without database queries", async () => {
     await expect(
-      lerOpcaoDaInscricaoViaSupabase(admin({}), { organizationId: ORG, enrollmentId: null }),
+      readEnrollmentOptionViaSupabase(admin({}), { organizationId: ORG, enrollmentId: null }),
     ).resolves.toBe(false);
   });
 
   it("read failures propagate; shortcut treats failure as no release", async () => {
     await expect(
-      lerOpcaoDaInscricaoViaSupabase(admin({ falha: "offline" }), {
+      readEnrollmentOptionViaSupabase(admin({ falha: "offline" }), {
         organizationId: ORG,
         enrollmentId: ENROLLMENT,
       }),
@@ -141,7 +141,7 @@ describe("lerOpcaoDaInscricaoViaSupabase", () => {
 
 describe("lerEstadoDoComandoViaSupabase", () => {
   it("open owned conversations yield conversaComDono", async () => {
-    const e = await lerEstadoDoComandoViaSupabase(
+    const e = await readControlStatusViaSupabase(
       admin({ contato: contactCommon, conversas: [conversationWithOwner] }),
       { organizationId: ORG, contactId: CONTACT },
     );
@@ -153,7 +153,7 @@ describe("lerEstadoDoComandoViaSupabase", () => {
   });
 
   it("CLOSED owned conversations are not live ownership", async () => {
-    const e = await lerEstadoDoComandoViaSupabase(
+    const e = await readControlStatusViaSupabase(
       admin({
         contato: contactCommon,
         conversas: [{ ...conversationWithOwner, status: "closed" }],
@@ -164,7 +164,7 @@ describe("lerEstadoDoComandoViaSupabase", () => {
   });
 
   it("ownerless 5-minute silence means typing, not ownership", async () => {
-    const e = await lerEstadoDoComandoViaSupabase(
+    const e = await readControlStatusViaSupabase(
       admin({
         contato: contactCommon,
         conversas: [
@@ -182,7 +182,7 @@ describe("lerEstadoDoComandoViaSupabase", () => {
   });
 
   it("expired ownerless silence does not count", async () => {
-    const e = await lerEstadoDoComandoViaSupabase(
+    const e = await readControlStatusViaSupabase(
       admin({
         contato: contactCommon,
         conversas: [
@@ -205,7 +205,7 @@ describe("lerEstadoDoComandoViaSupabase", () => {
     ["is_blocked", { ...contactCommon, is_blocked: true }],
     ["etiqueta interna", { ...contactCommon, tags: ["EQUIPE"] }],
   ])("%s vetoes contact regardless of override", async (_name, contact) => {
-    const e = await lerEstadoDoComandoViaSupabase(admin({ contato: contact, conversas: [conversationWithOwner] }), {
+    const e = await readControlStatusViaSupabase(admin({ contato: contact, conversas: [conversationWithOwner] }), {
       organizationId: ORG,
       contactId: CONTACT,
     });
@@ -214,7 +214,7 @@ describe("lerEstadoDoComandoViaSupabase", () => {
 
   it("absent contact returns null, fail-closed", async () => {
     await expect(
-      lerEstadoDoComandoViaSupabase(admin({ contato: null }), {
+      readControlStatusViaSupabase(admin({ contato: null }), {
         organizationId: ORG,
         contactId: CONTACT,
       }),
@@ -227,7 +227,7 @@ describe("liberaEnvioComODonoViaSupabase", () => {
 
   it("enabled override plus ownership releases", async () => {
     await expect(
-      liberaEnvioComODonoViaSupabase(
+      allowSendWithOwnerViaSupabase(
         admin({ pointer: { send_when_assigned: true }, contato: contactCommon, conversas: [conversationWithOwner] }),
         args,
       ),
@@ -236,7 +236,7 @@ describe("liberaEnvioComODonoViaSupabase", () => {
 
   it("disabled override plus ownership does NOT release", async () => {
     await expect(
-      liberaEnvioComODonoViaSupabase(
+      allowSendWithOwnerViaSupabase(
         admin({ pointer: { send_when_assigned: false }, contato: contactCommon, conversas: [conversationWithOwner] }),
         args,
       ),
@@ -245,7 +245,7 @@ describe("liberaEnvioComODonoViaSupabase", () => {
 
   it("enabled override never bypasses force_human", async () => {
     await expect(
-      liberaEnvioComODonoViaSupabase(
+      allowSendWithOwnerViaSupabase(
         admin({
           pointer: { send_when_assigned: true },
           contato: { ...contactCommon, force_human: true },
@@ -258,7 +258,7 @@ describe("liberaEnvioComODonoViaSupabase", () => {
 
   it("enabled override never bypasses blocked contacts", async () => {
     await expect(
-      liberaEnvioComODonoViaSupabase(
+      allowSendWithOwnerViaSupabase(
         admin({
           pointer: { send_when_assigned: true },
           contato: { ...contactCommon, is_blocked: true },
@@ -271,7 +271,7 @@ describe("liberaEnvioComODonoViaSupabase", () => {
 
   it("enabled override never bypasses ownerless silence", async () => {
     await expect(
-      liberaEnvioComODonoViaSupabase(
+      allowSendWithOwnerViaSupabase(
         admin({
           pointer: { send_when_assigned: true },
           contato: contactCommon,

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { grupoLiberaIa } from "./ia-no-grupo";
+import { groupAllowsAi } from "./ia-no-grupo";
 
 describe("grupoLiberaIa", () => {
   it("releases only explicitly enabled keys", () => {
-    expect(grupoLiberaIa(true)).toBe(true);
+    expect(groupAllowsAi(true)).toBe(true);
   });
 
   it("fails closed: everything else means no reply", () => {
@@ -19,7 +19,7 @@ describe("grupoLiberaIa", () => {
       [NaN, "NaN"],
     ];
     for (const [value, label] of cases) {
-      expect(grupoLiberaIa(value), label).toBe(false);
+      expect(groupAllowsAi(value), label).toBe(false);
     }
   });
 });

@@ -8,18 +8,18 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
-import { lerBaseUrlDaCredencial } from "@/lib/ai/credenciais/guardar";
-import { fecharAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { readCredentialBaseUrl } from "@/lib/ai/credenciais/guardar";
+import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
 import {
-  FalhaAoListarModelosDaAssinatura,
-  listarModelosDaAssinatura,
+  SubscriptionModelListError,
+  listSubscriptionModels,
 } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { renovarComTravaDeBanco } from "@/lib/ai/credenciais/login-codex";
-import { renovarPorRefreshToken } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { renewWithDatabaseLock } from "@/lib/ai/credenciais/login-codex";
+import { renewWithRefreshToken } from "@/lib/ai/pontos/pkce-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
@@ -65,30 +65,30 @@ export async function POST(
 
   // THE SUBSCRIPTION LOGIN BRANCH (#1672, item 3): there's no KEY endpoint to
   // ping — the only proof this provider accepts is the refresh …
-  if (row.provider === PROVEDOR_POR_ASSINATURA) {
-    const renewed = await renovarComTravaDeBanco({
+  if (row.provider === SUBSCRIPTION_PROVIDER) {
+    const renewed = await renewWithDatabaseLock({
       admin,
       orgId: activeOrg.orgId,
       credentialId: id,
       userId: authUser.id,
       renovar: (current) => {
         if (!current.client_id) throw new Error("credencial_siwc_sem_client_id");
-        return renovarPorRefreshToken({ refreshToken: current.refresh_token, clientId: current.client_id });
+        return renewWithRefreshToken({ refreshToken: current.refresh_token, clientId: current.client_id });
       },
     });
     if (renewed.ok) {
       // This branch returned the credential without touching `models_available`:
       try {
-        await listarModelosDaAssinatura(activeOrg.orgId);
+        await listSubscriptionModels(activeOrg.orgId);
       } catch (error) {
         logger.warn("[ai.credentials] a conta voltou, mas a listagem de modelos falhou", {
           organizationId: activeOrg.orgId,
           motivo:
-            error instanceof FalhaAoListarModelosDaAssinatura ? error.motivo : "desconhecido",
+            error instanceof SubscriptionModelListError ? error.motivo : "desconhecido",
         });
       }
       // The login came back: the Central's single notice closes itself (#3371, slice 2).
-      await fecharAvisoDaAssinatura(admin, activeOrg.orgId);
+      await closeSubscriptionNotice(admin, activeOrg.orgId);
       const { data: safe } = await admin
         .from("ai_provider_credentials_safe")
         .select(SAFE_COLUMNS)
@@ -143,7 +143,7 @@ export async function POST(
   // The custom provider (#1642) validates by the address STORED in the row —
   // without it, revalidating would mark the working credential as invalid.
   const baseUrl =
-    row.provider === "custom" ? await lerBaseUrlDaCredencial(admin, row.id) : undefined;
+    row.provider === "custom" ? await readCredentialBaseUrl(admin, row.id) : undefined;
   const result = await validateProviderKey(row.provider, apiKey, baseUrl);
   const patch = result.ok
     ? {

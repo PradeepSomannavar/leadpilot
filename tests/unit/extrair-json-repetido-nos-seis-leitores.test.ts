@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { parseLeituraDoValidador } from "../../lib/agent-engine/agent/flow-validate";
-import { parseFollowupClassification, parsePlanoDeEsperas } from "../../lib/agent-engine/agent/followup-flow-classify";
+import { parseValidatorInterpretation } from "../../lib/agent-engine/agent/flow-validate";
+import { parseFollowupClassification, parseWaitPlan } from "../../lib/agent-engine/agent/followup-flow-classify";
 import type { Logger } from "../../lib/agent-engine/obs/logger";
 import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/jailbreak/classifier";
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
-import { extrairJson } from "../../lib/onboarding/sugerir-funil";
+import { extractJson } from "../../lib/onboarding/sugerir-funil";
 
 describe("suggest-funnel — extractJson (#2124, reader 1 of 6)", () => {
   it("reads the FIRST copy when the model repeats the object in the middle of the prose", () => {
@@ -21,15 +21,15 @@ describe("suggest-funnel — extractJson (#2124, reader 1 of 6)", () => {
       "Espero ter ajudado.",
     ].join("\n");
 
-    expect(extrairJson(text)).toEqual({
+    expect(extractJson(text)).toEqual({
       nome: "Quadro A",
       etapas: [{ nome: "Novo", passo: "cliente entrou" }],
     });
   });
 
   it("output without JSON keeps returning null (today's failure outcome)", () => {
-    expect(extrairJson("Desculpe, não posso ajudar com isso.")).toBeNull();
-    expect(extrairJson("")).toBeNull();
+    expect(extractJson("Desculpe, não posso ajudar com isso.")).toBeNull();
+    expect(extractJson("")).toBeNull();
   });
 });
 
@@ -43,13 +43,13 @@ describe("flow-validate — parseValidatorReading (#2124, reader 2 of 6)", () =>
       '{"respostas":[{"campo":"troca_ano","valor":"1999"}]}',
     ].join("\n");
 
-    expect(parseLeituraDoValidador(text)).toEqual({
+    expect(parseValidatorInterpretation(text)).toEqual({
       respostas: [{ campo: "troca_ano", valor: "2020" }],
     });
   });
 
   it("output without JSON keeps returning null (today's failure outcome)", () => {
-    expect(parseLeituraDoValidador("não sei")).toBeNull();
+    expect(parseValidatorInterpretation("não sei")).toBeNull();
   });
 });
 
@@ -71,7 +71,7 @@ describe("followup-flow-classify — parseFollowupClassification (#2124, reader 
   });
 });
 
-describe("followup-flow-classify — parsePlanoDeEsperas (#2124, reader 4 of 6)", () => {
+describe("followup-flow-classify — parseWaitPlan (#2124, reader 4 of 6)", () => {
   it("reads the FIRST copy when the model repeats the object in the middle of the prose", () => {
     const text = [
       "Plano de esperas proposto para o fluxo:",
@@ -81,13 +81,13 @@ describe("followup-flow-classify — parsePlanoDeEsperas (#2124, reader 4 of 6)"
       '{"esperas":[{"node_id":"n1","aguardar_ms":7200000,"motivo":"segunda escolha"}]}',
     ].join("\n");
 
-    expect(parsePlanoDeEsperas(text, ["n1"])).toEqual([
+    expect(parseWaitPlan(text, ["n1"])).toEqual([
       { node_id: "n1", aguardar_ms: 1000, motivo: "primeira escolha" },
     ]);
   });
 
   it("output without JSON keeps returning [] (today's failure outcome)", () => {
-    expect(parsePlanoDeEsperas("talvez semana que vem", ["n1"])).toEqual([]);
+    expect(parseWaitPlan("talvez semana que vem", ["n1"])).toEqual([]);
   });
 });
 

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
-import { EVENTOS_DE_ETAPA_NO_CANAL, rotuloDoEventoDaMeta } from "./regras-meta";
+import type { AdPlatform } from "@/lib/plataformas-de-anuncio/types";
+import { CHANNEL_STAGE_EVENTS, metaEventLabel } from "./regras-meta";
 
-export interface EstadoDaConexao {
+export interface ConnectionState {
   conectada: boolean;
   datasetId: string | null;
   temToken: boolean;
@@ -11,7 +11,7 @@ export interface EstadoDaConexao {
   testEventCode: string | null;
 }
 
-export interface PendenciaDeEnvio {
+export interface PendingSend {
   plataforma: string;
   leadId: string;
   evento: string;
@@ -23,11 +23,11 @@ export interface PendenciaDeEnvio {
   tituloDoLead: string | null;
 }
 
-export async function lerEstadoDaConexao(
+export async function readConnectionState(
   admin: SupabaseClient,
   organizationId: string,
-  platformLocal: PlataformaDeAnuncio = "meta_ads",
-): Promise<EstadoDaConexao> {
+  platformLocal: AdPlatform = "meta_ads",
+): Promise<ConnectionState> {
   const { data } = await admin
     .from("ad_platform_connections")
     .select("dataset_id, test_event_code, enabled, access_token_encrypted")
@@ -51,11 +51,11 @@ export async function lerEstadoDaConexao(
   };
 }
 
-export async function lerPendencias(
+export async function readPendingSends(
   admin: SupabaseClient,
   organizationId: string,
   limitLocal = 20,
-): Promise<PendenciaDeEnvio[]> {
+): Promise<PendingSend[]> {
   const { data } = await admin
     .from("ad_conversion_dispatches")
     .select(
@@ -93,7 +93,7 @@ export async function lerPendencias(
   });
 }
 
-export async function contaEnviadas(
+export async function countSent(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {
@@ -105,13 +105,13 @@ export async function contaEnviadas(
   return count ?? 0;
 }
 
-const FORWARDED_CHANNEL_EVENTS = EVENTOS_DE_ETAPA_NO_CANAL.map(
-  (e) => `"${rotuloDoEventoDaMeta(e)}"`,
+const FORWARDED_CHANNEL_EVENTS = CHANNEL_STAGE_EVENTS.map(
+  (e) => `"${metaEventLabel(e)}"`,
 )
   .join(", ")
   .replace(/, ([^,]*)$/, " ou $1");
 
-export const MOTIVO_LEGIVEL: Record<string, string> = {
+export const READABLE_REASON: Record<string, string> = {
   aguardando_processamento:
     "The platform received the submission. The confirmation will be checked automatically.",
   processamento_demorado:

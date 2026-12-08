@@ -14,29 +14,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
-  useAvisoDeAgendamento,
-  useGruposDaConexao,
-  useSalvarAvisoDeAgendamento,
-  useTestarAvisoDeAgendamento,
+  useAppointmentNotice,
+  useConnectionGroups,
+  useSaveAppointmentNotice,
+  useTestAppointmentNotice,
 } from "@/hooks/agenda/useAvisoDeAgendamento";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import { useT } from "@/hooks/i18n/useT";
 import {
   SEM_GRUPO,
-  conexaoQueEnviaDoRascunho,
-  mudarRascunhoDoAviso,
-  numeroPareceDeForaDoBrasil,
-  oQueFaltaParaLigar,
-  type RascunhoDoAvisoDeAgendamento,
+  draftSenderConnection,
+  changeNoticeDraft,
+  appearsToBeNonBrazilianNumber,
+  missingNoticeActivationRequirements,
+  type AppointmentNoticeDraft,
 } from "@/lib/agenda/rascunho-do-aviso-de-agendamento";
-import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 import {
-  FRASE_DO_STATUS_DE_AGENDAMENTO,
-  type StatusDaEntregaDeAgendamento,
+  APPOINTMENT_STATUS_PHRASE,
+  type AppointmentDeliveryStatus,
 } from "@/lib/agenda/vocabulario-do-aviso-de-agendamento";
 import { ApiError } from "@/lib/api/types";
-import { normalizarTelefoneDeAviso, telefoneDeAvisoValido } from "@/lib/escalacao/estado-do-aviso";
-import { FRASE_DO_ERRO_DO_AVISO } from "@/lib/escalacao/vocabulario-do-aviso";
+import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalacao/estado-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
 import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 
 const SEND_INTERVAL_MESSAGE =
@@ -55,9 +55,9 @@ function deliveryTitle(deliveryType: string, event: string | null): string {
   return EVENT_TITLES[event ?? ""] ?? "Alert";
 }
 
-type Draft = RascunhoDoAvisoDeAgendamento;
+type Draft = AppointmentNoticeDraft;
 
-function draftFromState(state: EstadoDaTelaDoAvisoDeAgendamento): Draft {
+function draftFromState(state: AppointmentNoticeScreenState): Draft {
   if (!state.config) {
     return {
       usaNumeroDoCaso: state.aviso_de_caso !== null,
@@ -78,9 +78,9 @@ function draftFromState(state: EstadoDaTelaDoAvisoDeAgendamento): Draft {
   };
 }
 
-export function AvisoDeAgendamento() {
+export function AppointmentNotice() {
   const t = useT();
-  const { data: state, isLoading, error } = useAvisoDeAgendamento();
+  const { data: state, isLoading, error } = useAppointmentNotice();
 
   if (isLoading) {
     return (
@@ -117,19 +117,19 @@ export function AvisoDeAgendamento() {
   );
 }
 
-function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento }) {
+function AlertForm({ estado: state }: { estado: AppointmentNoticeScreenState }) {
   const t = useT();
-  const saveMutation = useSalvarAvisoDeAgendamento();
-  const testMutation = useTestarAvisoDeAgendamento();
-  const examplePhone = useTelefoneExemplo();
+  const saveMutation = useSaveAppointmentNotice();
+  const testMutation = useTestAppointmentNotice();
+  const examplePhone = useExamplePhone();
   const [draft, setDraft] = useState<Draft>(() => draftFromState(state));
   const [contactConfirmation, setContactConfirmation] = useState<string | null>(null);
 
   const eligibleConnections = state.conexoes.filter((c) => c.aceitaMensagemLivre);
   const hasCaseAlert = state.aviso_de_caso !== null;
   const usesCaseAlert = draft.usaNumeroDoCaso && hasCaseAlert;
-  const phoneValid = telefoneDeAvisoValido(draft.telefone);
-  const missingRequirement = oQueFaltaParaLigar({
+  const phoneValid = validNoticePhone(draft.telefone);
+  const missingRequirement = missingNoticeActivationRequirements({
     usaNumeroDoCaso: usesCaseAlert,
     conexaoOferecida: eligibleConnections.some((c) => c.id === draft.canal),
     telefoneOk: phoneValid,
@@ -138,11 +138,11 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
   const canSave = destinationValid && !saveMutation.isPending;
   const hasSavedConfig = state.config !== null;
   const caseAlertConnection = state.conexoes.find((c) => c.id === state.aviso_de_caso?.channel_session_id);
-  const sendingConnection = conexaoQueEnviaDoRascunho(draft, state.aviso_de_caso);
-  const groups = useGruposDaConexao(sendingConnection);
+  const sendingConnection = draftSenderConnection(draft, state.aviso_de_caso);
+  const groups = useConnectionGroups(sendingConnection);
   // Changing the sending connection clears the group, which belonged to the previous connection (R1, issue #1).
   const updateDraft = (change: Partial<Draft>) =>
-    setDraft((r) => mudarRascunhoDoAviso(r, change, state.aviso_de_caso));
+    setDraft((r) => changeNoticeDraft(r, change, state.aviso_de_caso));
 
   async function saveAlert(confirmContact: boolean) {
     try {
@@ -168,8 +168,8 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
   const reasonMessage = (code: string | undefined) =>
     code === "espacamento"
       ? t(SEND_INTERVAL_MESSAGE)
-      : code && code in FRASE_DO_ERRO_DO_AVISO
-        ? t(FRASE_DO_ERRO_DO_AVISO[code as keyof typeof FRASE_DO_ERRO_DO_AVISO])
+      : code && code in NOTICE_ERROR_PHRASE
+        ? t(NOTICE_ERROR_PHRASE[code as keyof typeof NOTICE_ERROR_PHRASE])
         : t("The test alert didn't go out.");
 
   async function sendTestAlert() {
@@ -252,7 +252,7 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
               className="w-full sm:w-72"
               placeholder={examplePhone}
               value={draft.telefone}
-              onChange={(e) => setDraft((r) => ({ ...r, telefone: normalizarTelefoneDeAviso(e.target.value) }))}
+              onChange={(e) => setDraft((r) => ({ ...r, telefone: normalizeNoticePhone(e.target.value) }))}
               aria-invalid={draft.telefone !== "" && !phoneValid}
             />
             <p className="text-xs text-muted-foreground">
@@ -263,7 +263,7 @@ function AlertForm({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento
                 {t("This number isn't complete yet.")}
               </p>
             ) : null}
-            {numeroPareceDeForaDoBrasil(draft.telefone, examplePhone) ? (
+            {appearsToBeNonBrazilianNumber(draft.telefone, examplePhone) ? (
               <p className="text-xs text-warning-fg" data-testid="telefone-fora-do-brasil">
                 {t("That number doesn't start with +55. Is it from outside Brazil? If so, go ahead; if not, start with +55 and the area code.")}
               </p>
@@ -418,7 +418,7 @@ function formatDateTime(instant: Date, timeZone: string): string {
   }
 }
 
-function AlertDeliveries({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgendamento }) {
+function AlertDeliveries({ estado: state }: { estado: AppointmentNoticeScreenState }) {
   const t = useT();
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="entregas-do-aviso-de-agendamento">
@@ -433,10 +433,10 @@ function AlertDeliveries({ estado: state }: { estado: EstadoDaTelaDoAvisoDeAgend
             const timestamp = new Date(e.enviado_em ?? e.created_at);
             const title =
               t(deliveryTitle(e.tipo, e.evento));
-            const status = t(FRASE_DO_STATUS_DE_AGENDAMENTO[e.status as StatusDaEntregaDeAgendamento] ?? "Alert");
+            const status = t(APPOINTMENT_STATUS_PHRASE[e.status as AppointmentDeliveryStatus] ?? "Alert");
             const error =
-              e.erro_codigo && e.erro_codigo in FRASE_DO_ERRO_DO_AVISO
-                ? t(FRASE_DO_ERRO_DO_AVISO[e.erro_codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO])
+              e.erro_codigo && e.erro_codigo in NOTICE_ERROR_PHRASE
+                ? t(NOTICE_ERROR_PHRASE[e.erro_codigo as keyof typeof NOTICE_ERROR_PHRASE])
                 : null;
             return (
               <li key={e.id} className="flex flex-col gap-0.5 py-2 text-sm">

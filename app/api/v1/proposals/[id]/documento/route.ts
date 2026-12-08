@@ -7,15 +7,15 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { resolverAvisoDeRevisaoSeProntaOuEncerrada } from "@/lib/propostas/aviso-de-revisao";
-import { definirCaminho } from "@/lib/propostas/briefing-caminho";
-import { lerSecoesEditadas, montarDocumentoDaProposta } from "@/lib/propostas/documento/documento-da-proposta";
-import type { ContatoParaDocumento } from "@/lib/propostas/documento/montar-dados";
-import { ondePreencher } from "@/lib/propostas/documento/rotulos-das-variaveis";
-import { extrairVariaveis } from "@/lib/propostas/documento/variaveis";
-import { montarEntradaDeProntidao } from "@/lib/propostas/prontidao-da-proposta";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
+import { setPath } from "@/lib/propostas/briefing-caminho";
+import { readEditedSections, buildProposalDocument } from "@/lib/propostas/documento/documento-da-proposta";
+import type { ContactForDocument } from "@/lib/propostas/documento/montar-dados";
+import { fillLocation } from "@/lib/propostas/documento/rotulos-das-variaveis";
+import { extractVariables } from "@/lib/propostas/documento/variaveis";
+import { buildReadinessInput } from "@/lib/propostas/prontidao-da-proposta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +72,7 @@ async function findProposal(admin: Admin, orgId: string, id: string): Promise<Pr
   return (data as ProposalRow | null) ?? null;
 }
 
-async function findContact(admin: Admin, orgId: string, contactId: string | null): Promise<ContatoParaDocumento | null> {
+async function findContact(admin: Admin, orgId: string, contactId: string | null): Promise<ContactForDocument | null> {
   if (!contactId) return null;
   const { data } = await admin
     .from("contacts")
@@ -80,7 +80,7 @@ async function findContact(admin: Admin, orgId: string, contactId: string | null
     .eq("organization_id", orgId)
     .eq("id", contactId)
     .maybeSingle();
-  return (data as ContatoParaDocumento | null) ?? null;
+  return (data as ContactForDocument | null) ?? null;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -94,9 +94,9 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
@@ -110,14 +110,14 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     secoes: [] as unknown[],
     variaveisFaltando: [] as string[],
     camposFaltando: [] as unknown[],
-    temSecaoEditada: Object.keys(lerSecoesEditadas(proposal.secoes_editadas)).length > 0,
+    temSecaoEditada: Object.keys(readEditedSections(proposal.secoes_editadas)).length > 0,
     prontidao: null as unknown,
     resumoComercial: null,
   };
   if (!proposal.template_slug) return ok(base, { requestId });
 
   const contact = await findContact(admin, authz.org.orgId, proposal.contact_id);
-  const document = await montarDocumentoDaProposta(admin, authz.org.orgId, proposal, contact);
+  const document = await buildProposalDocument(admin, authz.org.orgId, proposal, contact);
   if (!document) return ok(base, { requestId });
 
   const { data: items } = await admin
@@ -127,7 +127,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("proposal_id", id);
   const hasPricedItems = (items ?? []).length > 0 && (items ?? []).every((it) => it.preco_unitario_cents !== null);
 
-  const prontidao = montarEntradaDeProntidao(
+  const prontidao = buildReadinessInput(
     {
       contact_id: proposal.contact_id,
       titulo: proposal.titulo,
@@ -160,9 +160,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabled) return disabled;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
@@ -182,16 +182,16 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if ("campo" in parsed.data) {
     const { campo: field, valor: value } = parsed.data;
     const contact = await findContact(admin, authz.org.orgId, proposal.contact_id);
-    const document = await montarDocumentoDaProposta(admin, authz.org.orgId, proposal, contact);
+    const document = await buildProposalDocument(admin, authz.org.orgId, proposal, contact);
     if (!document) {
       return fail("validation_failed", t("Choose the proposal template before filling in fields."), 422, { requestId });
     }
-    const templateVariables = new Set(document.modelo.sections.flatMap((s) => extrairVariaveis(s.body)));
-    if (!templateVariables.has(field) || ondePreencher(field) !== "briefing") {
+    const templateVariables = new Set(document.modelo.sections.flatMap((s) => extractVariables(s.body)));
+    if (!templateVariables.has(field) || fillLocation(field) !== "briefing") {
       return fail("validation_failed", t("This field isn't filled in from here."), 422, { requestId });
     }
 
-    const briefing = definirCaminho(asObject(proposal.briefing_json), field, value);
+    const briefing = setPath(asObject(proposal.briefing_json), field, value);
     const { error } = await admin
       .from("crm_proposals")
       .update({ briefing_json: briefing })
@@ -199,7 +199,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       .eq("id", id);
     if (error) return fail("internal_error", t("Could not save the field."), 500, { requestId });
 
-    void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
+    void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
     void audit({
       action: "proposal.documento_campo_preenchido",
       actorUserId: authz.user.id,
@@ -213,7 +213,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const { secaoId: sectionId, texto: text } = parsed.data;
-  const edited = lerSecoesEditadas(proposal.secoes_editadas);
+  const edited = readEditedSections(proposal.secoes_editadas);
   if (text === null) delete edited[sectionId];
   else edited[sectionId] = text;
   const editedSections = Object.keys(edited).length > 0 ? edited : null;
@@ -225,7 +225,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id);
   if (error) return fail("internal_error", t("Could not save the section."), 500, { requestId });
 
-  void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
+  void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
   void audit({
     action: "proposal.documento_editado",
     actorUserId: authz.user.id,

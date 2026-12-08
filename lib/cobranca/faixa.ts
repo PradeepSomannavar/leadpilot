@@ -1,7 +1,7 @@
 const DAY_MS = 86_400_000;
 const DAYS_OF_BANNER = 7;
 
-export function diasDeTesteRestantes(
+export function remainingTrialDays(
   subscription: { estado: string; trial_ate: string | null } | null,
   now: Date,
 ): number | null {
@@ -12,11 +12,11 @@ export function diasDeTesteRestantes(
   return days <= DAYS_OF_BANNER ? days : null;
 }
 
-export function fraseDaFaixa(daysLocal: number): string {
+export function bannerPhrase(daysLocal: number): string {
   return daysLocal === 1 ? "Your free trial ends in the next 24 hours." : "Your free trial ends in {n} days.";
 }
 
-export type FaixaDaCobranca =
+export type BillingBand =
   | { tipo: "teste"; dias: number }
   | { tipo: "teste_acabou"; desde: string | null }
   | { tipo: "atraso"; desde: string | null; link: string | null }
@@ -25,7 +25,7 @@ export type FaixaDaCobranca =
   | { tipo: "cancelada" }
   | null;
 
-export function faixaDaCobranca(
+export function billingBand(
   a: {
     estado: string;
     trial_ate: string | null;
@@ -37,7 +37,7 @@ export function faixaDaCobranca(
   } | null,
   nowLocal: Date,
   administers = true,
-): FaixaDaCobranca {
+): BillingBand {
   if (!a) return null;
   if (!administers) return a.estado === "em_atraso" ? { tipo: "avise_o_admin" } : null;
   if (a.estado === "em_atraso") {
@@ -48,6 +48,6 @@ export function faixaDaCobranca(
   const periodInProgress = a.proximo_vencimento !== null && Date.parse(a.proximo_vencimento) > nowLocal.getTime();
   if (a.estado === "cancelada") return periodInProgress && a.proximo_vencimento ? { tipo: "cancelamento", ate: a.proximo_vencimento } : { tipo: "cancelada" };
   if (a.cancela_no_fim && periodInProgress && a.proximo_vencimento) return { tipo: "cancelamento", ate: a.proximo_vencimento };
-  const daysLocal2 = diasDeTesteRestantes(a, nowLocal);
+  const daysLocal2 = remainingTrialDays(a, nowLocal);
   return daysLocal2 === null ? null : { tipo: "teste", dias: daysLocal2 };
 }

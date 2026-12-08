@@ -13,13 +13,13 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { criarDepsDeAgenda, sincronizarAgendaDoCelular } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  classificarFalhaDaAgenda,
-  type MotivoDaFalhaDaAgenda,
+  classifyScheduleFailure,
+  type ScheduleFailureReason,
 } from "@/lib/channels/agenda-do-aparelho-falha";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ const bodySchema = z.object({
 });
 
 /** WHAT TO TELL THE OPERATOR FOR EACH FAILURE REASON (#4102). */
-const RESPONSE_BY_REASON: Record<MotivoDaFalhaDaAgenda, { status: number; code: string; mensagem: string }> = {
+const RESPONSE_BY_REASON: Record<ScheduleFailureReason, { status: number; code: string; mensagem: string }> = {
   acervo_desligado: {
     status: 409,
     code: "channel_acervo_desligado",
@@ -126,8 +126,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const sessionRef = resolveSessionRef(channel);
   try {
-    const summary = await sincronizarAgendaDoCelular(
-      criarDepsDeAgenda(admin, (session, page) =>
+    const summary = await synchronizePhoneAddressBook(
+      createAddressBookDependencies(admin, (session, page) =>
         listPhonebook({
           organizationId: authz.org.orgId,
           sessionRef: session,
@@ -147,7 +147,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok(summary, { requestId });
   } catch (err) {
     // A read can fail for distinct reasons:
-    const failure = classificarFalhaDaAgenda(err);
+    const failure = classifyScheduleFailure(err);
     // Keep the technical cause — the status returned by the transport (`contacts_all_400`)
     // — HERE for diagnosis:
     logger.warn("sync-agenda: a leitura da agenda falhou", {

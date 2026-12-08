@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import * as React from "react";
@@ -41,15 +41,15 @@ import {
   type WebhookSourceRow,
 } from "@/hooks/webhooks/useWebhookSources";
 import { usePermission } from "@/hooks/auth/AuthProvider";
-import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
+import { INBOUND_SIGNATURE_HEADER } from "@/lib/webhooks/assinatura";
 import {
-  gerarHtmlDoFormulario,
+  generateFormHtml,
   webhookFormFieldsSchema,
   type WebhookFormField,
 } from "@/lib/webhooks/formulario";
 import { useT } from "@/hooks/i18n/useT";
 import { WebhookFormFieldsEditor } from "./WebhookFormFieldsEditor";
-import { LeadAdsDaMeta } from "./LeadAdsDaMeta";
+import { MetaLeadAds } from "./LeadAdsDaMeta";
 
 interface Props {
   source: WebhookSourceRow;
@@ -68,7 +68,7 @@ function publicUrl(pathToken: string): string {
 }
 
 function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto: string) => string): string {
-  return gerarHtmlDoFormulario(url, fields, {
+  return generateFormHtml(url, fields, {
     nome: t("Your name"),
     telefone: t("Your WhatsApp"),
     email: t("Your email"),
@@ -83,7 +83,7 @@ function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto
  */
 function curlSnippet(url: string, comAssinatura: boolean, t: (texto: string) => string): string {
   const assinatura = comAssinatura
-    ? `\\\n  -H '${HEADER_ASSINATURA_DE_ENTRADA}: ${t("<HMAC-SHA256 of the body, in hex, with your secret>")}' `
+    ? `\\\n  -H '${INBOUND_SIGNATURE_HEADER}: ${t("<HMAC-SHA256 of the body, in hex, with your secret>")}' `
     : "";
   return `curl -X POST ${url} \\\n  -H 'Content-Type: application/json' ${assinatura}\\\n  -d '{"nome":"...","telefone":"..."}'`;
 }
@@ -105,7 +105,7 @@ function gerarSecretHex(): string {
 }
 
 export function SourceDetail({ source, open, onOpenChange }: Props) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const update = useUpdateWebhookSource();
   const del = useDeleteWebhookSource();
@@ -424,7 +424,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
             </p>}
           </section>
 
-          <LeadAdsDaMeta source={source} />
+          <MetaLeadAds source={source} />
 
           <section className="space-y-2">
             <p className="text-sm font-medium text-text">{t("Customize form questions")}</p>
@@ -543,7 +543,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   contrato de fio (lib/webhooks/assinatura.ts), e a mesma
                   constante é a que a rota de entrada confere. */}
               <code className="rounded-sm bg-muted px-1 py-0.5">
-                {HEADER_ASSINATURA_DE_ENTRADA}
+                {INBOUND_SIGNATURE_HEADER}
               </code>
             </p>
 

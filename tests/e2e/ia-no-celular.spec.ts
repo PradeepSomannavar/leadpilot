@@ -6,10 +6,10 @@ import { createClient } from "@supabase/supabase-js";
 
 import { test, expect, type Locator, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { ajusteDeRolagem, caixaInteiraNoRecorte } from "./helpers/recorte-do-alvo";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { scrollAdjustment, boxFullyInsideCrop } from "./helpers/recorte-do-alvo";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -391,7 +391,7 @@ test("[P1] the manager pauses the agent, opens the notice and follows the AI via
     const RESPIRO_IN_CROP = 8;
     let m = await measureCropOfTarget(link);
     for (let past = 0; past < 3 && m.rolavel; past += 1) {
-      const adjustment = ajusteDeRolagem(m.caixa, m.porto, RESPIRO_IN_CROP);
+      const adjustment = scrollAdjustment(m.caixa, m.porto, RESPIRO_IN_CROP);
       if (adjustment === 0) break;
       m = await measureCropOfTarget(link, adjustment);
     }
@@ -400,7 +400,7 @@ test("[P1] the manager pauses the agent, opens the notice and follows the AI via
       FLOOR_OF_TAP - 0.5,
     );
     expect(
-      caixaInteiraNoRecorte(m.caixa, m.porto),
+      boxFullyInsideCrop(m.caixa, m.porto),
       `o alvo não está inteiro no recorte (topo da caixa ${m.caixa.top.toFixed(2)}px, topo do recorte ${m.porto.top.toFixed(2)}px, rolagem ${m.rolagem.toFixed(0)}px): a régua mediria o recorte, não o alvo`,
     ).toBe(true);
     expect(m.acima, `${m.toque}px acima do centro não cai no link`).toBe(true);

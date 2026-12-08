@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  intervaloDoPollingDoEnv,
-  proximoIntervaloOcioso,
-  tetoDoRecuoDoEnv,
+  pollingIntervalFromEnv,
+  nextIdleInterval,
+  backoffCapFromEnv,
 } from "@/lib/agent-engine/queue/recuo";
 
 const BASE = 2_000;
@@ -12,7 +12,7 @@ const CAP = 60_000;
 describe("proximoIntervaloOcioso — backoff calculation", () => {
   it("(a) 0, 1, 2 and 5 empty passes yield INCREASING intervals without exceeding the cap", () => {
     const intervals = [0, 1, 2, 5].map((passes) =>
-      proximoIntervaloOcioso({ passadasVazias: passes, baseMs: BASE, tetoMs: CAP }),
+      nextIdleInterval({ passadasVazias: passes, baseMs: BASE, tetoMs: CAP }),
     );
 
 
@@ -26,51 +26,51 @@ describe("proximoIntervaloOcioso — backoff calculation", () => {
   });
 
   it("(a) the cap is the CAP: 10 and 1,000 empty passes stop there, never above", () => {
-    expect(proximoIntervaloOcioso({ passadasVazias: 4, baseMs: BASE, tetoMs: CAP })).toBe(32_000);
-    expect(proximoIntervaloOcioso({ passadasVazias: 5, baseMs: BASE, tetoMs: CAP })).toBe(CAP);
-    expect(proximoIntervaloOcioso({ passadasVazias: 6, baseMs: BASE, tetoMs: CAP })).toBe(CAP);
+    expect(nextIdleInterval({ passadasVazias: 4, baseMs: BASE, tetoMs: CAP })).toBe(32_000);
+    expect(nextIdleInterval({ passadasVazias: 5, baseMs: BASE, tetoMs: CAP })).toBe(CAP);
+    expect(nextIdleInterval({ passadasVazias: 6, baseMs: BASE, tetoMs: CAP })).toBe(CAP);
     for (const passes of [10, 100, 1_000, 2 ** 30]) {
-      expect(proximoIntervaloOcioso({ passadasVazias: passes, baseMs: BASE, tetoMs: CAP })).toBe(
+      expect(nextIdleInterval({ passadasVazias: passes, baseMs: BASE, tetoMs: CAP })).toBe(
         CAP,
       );
     }
   });
 
   it("(b) a pass with work resets backoff to the FLOOR immediately", () => {
-    expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: BASE, tetoMs: CAP })).toBe(BASE);
-    expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: 250, tetoMs: CAP })).toBe(250);
+    expect(nextIdleInterval({ passadasVazias: 0, baseMs: BASE, tetoMs: CAP })).toBe(BASE);
+    expect(nextIdleInterval({ passadasVazias: 0, baseMs: 250, tetoMs: CAP })).toBe(250);
   });
 
   it("a cap below the floor does not shrink the floor; absent cap disables backoff", () => {
 
     for (const passes of [0, 3, 20]) {
-      expect(proximoIntervaloOcioso({ passadasVazias: passes, baseMs: BASE })).toBe(BASE);
+      expect(nextIdleInterval({ passadasVazias: passes, baseMs: BASE })).toBe(BASE);
     }
 
-    expect(proximoIntervaloOcioso({ passadasVazias: 9, baseMs: BASE, tetoMs: 500 })).toBe(BASE);
+    expect(nextIdleInterval({ passadasVazias: 9, baseMs: BASE, tetoMs: 500 })).toBe(BASE);
   });
 
   it("an absurd or negative counter does not become Infinity or NaN", () => {
     expect(
       Number.isFinite(
-        proximoIntervaloOcioso({ passadasVazias: 2 ** 30, baseMs: BASE, tetoMs: CAP }),
+        nextIdleInterval({ passadasVazias: 2 ** 30, baseMs: BASE, tetoMs: CAP }),
       ),
     ).toBe(true);
-    expect(proximoIntervaloOcioso({ passadasVazias: -5, baseMs: BASE, tetoMs: CAP })).toBe(BASE);
-    expect(proximoIntervaloOcioso({ passadasVazias: Number.NaN, baseMs: BASE, tetoMs: CAP })).toBe(
+    expect(nextIdleInterval({ passadasVazias: -5, baseMs: BASE, tetoMs: CAP })).toBe(BASE);
+    expect(nextIdleInterval({ passadasVazias: Number.NaN, baseMs: BASE, tetoMs: CAP })).toBe(
       BASE,
     );
   });
 
   it("jitter, if used, cannot exceed the cap or fall below the floor", () => {
 
-    const atCap = proximoIntervaloOcioso({
+    const atCap = nextIdleInterval({
       passadasVazias: 20,
       baseMs: BASE,
       tetoMs: CAP,
       sortear: () => 1,
     });
-    const atFloor = proximoIntervaloOcioso({
+    const atFloor = nextIdleInterval({
       passadasVazias: 20,
       baseMs: BASE,
       tetoMs: CAP,
@@ -81,7 +81,7 @@ describe("proximoIntervaloOcioso — backoff calculation", () => {
     expect(atFloor).toBeGreaterThanOrEqual(Math.floor(CAP * 0.8));
     expect(atFloor).toBeLessThanOrEqual(CAP);
     for (const draw of [0, 0.1, 0.5, 0.9, 0.999, 1]) {
-      const ms = proximoIntervaloOcioso({
+      const ms = nextIdleInterval({
         passadasVazias: 20,
         baseMs: BASE,
         tetoMs: CAP,
@@ -94,7 +94,7 @@ describe("proximoIntervaloOcioso — backoff calculation", () => {
 
   it("an invalid floor is a programming error, not a silent value", () => {
     for (const baseMs of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => proximoIntervaloOcioso({ passadasVazias: 0, baseMs, tetoMs: CAP })).toThrow(
+      expect(() => nextIdleInterval({ passadasVazias: 0, baseMs, tetoMs: CAP })).toThrow(
         RangeError,
       );
     }
@@ -109,10 +109,10 @@ describe("polling env: invalid values fall back with a warning, never crashing t
     for (const raw of ["abc", "-5", "0", "1.5", "6e4", "60000ms"]) {
       warnings.length = 0;
       expect(() =>
-        tetoDoRecuoDoEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
+        backoffCapFromEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
       ).not.toThrow();
       expect(
-        tetoDoRecuoDoEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
+        backoffCapFromEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
       ).toBeUndefined();
       expect(warnings.join(" ")).toContain("QUEUE_IDLE_MAX_INTERVAL_MS");
     }
@@ -122,10 +122,10 @@ describe("polling env: invalid values fall back with a warning, never crashing t
     for (const raw of ["abc", "-5", "0", "2.5"]) {
       warnings.length = 0;
       expect(() =>
-        intervaloDoPollingDoEnv(raw, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
+        pollingIntervalFromEnv(raw, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
       ).not.toThrow();
       expect(
-        intervaloDoPollingDoEnv(raw, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
+        pollingIntervalFromEnv(raw, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
       ).toBe(2_000);
       expect(warnings.join(" ")).toContain("QUEUE_POLL_INTERVAL_MS");
     }
@@ -134,41 +134,41 @@ describe("polling env: invalid values fall back with a warning, never crashing t
   it("(d) a valid value is respected with or without surrounding spaces", () => {
     for (const raw of ["60000", " 60000 ", "60000\n"]) {
       warnings.length = 0;
-      expect(tetoDoRecuoDoEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBe(60_000);
+      expect(backoffCapFromEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBe(60_000);
       expect(warnings).toEqual([]);
     }
     expect(
-      intervaloDoPollingDoEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
+      pollingIntervalFromEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
     ).toBe(1_500);
     expect(
-      intervaloDoPollingDoEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
+      pollingIntervalFromEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
     ).not.toBe(2_000);
   });
 
   it("empty and absent values do NOT warn: documented default, not an error", () => {
     warnings.length = 0;
     expect(
-      tetoDoRecuoDoEnv(undefined, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
+      backoffCapFromEnv(undefined, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
     ).toBeUndefined();
-    expect(tetoDoRecuoDoEnv("", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBeUndefined();
+    expect(backoffCapFromEnv("", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBeUndefined();
 
-    expect(tetoDoRecuoDoEnv("   ", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBeUndefined();
+    expect(backoffCapFromEnv("   ", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBeUndefined();
     expect(
-      intervaloDoPollingDoEnv(undefined, {
+      pollingIntervalFromEnv(undefined, {
         nome: "QUEUE_POLL_INTERVAL_MS",
         padraoMs: 2_000,
         avisar: notify,
       }),
     ).toBe(2_000);
     expect(
-      intervaloDoPollingDoEnv("", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
+      pollingIntervalFromEnv("", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
     ).toBe(2_000);
     expect(warnings).toEqual([]);
   });
 
   it("the warning names the value and effective replacement without credentials", () => {
     warnings.length = 0;
-    tetoDoRecuoDoEnv("sessenta", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify });
+    backoffCapFromEnv("sessenta", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify });
     const text = warnings.join(" ");
     expect(text).toContain("sessenta");
     expect(text).toContain("QUEUE_POLL_INTERVAL_MS");

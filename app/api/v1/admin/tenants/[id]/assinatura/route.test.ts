@@ -1,33 +1,33 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, filtros, operacao, valorDoFiltro, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, filters, operation, filterValue, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
   escrita: vi.fn(),
   audit: vi.fn(),
   ligada: true,
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
   adaptador: { trocarPlano: vi.fn(), lerSituacao: vi.fn() },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
+  isModuleEnabled: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => h.adaptador }));
+vi.mock("@/lib/cobranca/provedores", () => ({ adapter: () => h.adaptador }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 
 import { DELETE, PATCH, POST } from "./route";
 
@@ -47,25 +47,25 @@ interface TestWorld {
   assinatura: Record<string, unknown> | null;
   assentos: number;
   canais: number;
-  escrita: Resposta | null;
-  rpc: Resposta;
+  escrita: Answer | null;
+  rpc: Answer;
 }
 let m: TestWorld;
 
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: m.org };
-  if (c.tabela === "cobranca_planos") return { data: PLANS.find((p) => p.id === valorDoFiltro(c, "eq", "id")) ?? null };
+  if (c.tabela === "cobranca_planos") return { data: PLANS.find((p) => p.id === filterValue(c, "eq", "id")) ?? null };
   if (c.tabela === "user_organizations") return { count: m.assentos };
   if (c.tabela === "channel_sessions") return { count: m.canais };
-  const op = operacao(c);
+  const op = operation(c);
   if (op === "select") return { data: m.assinatura };
   if (m.escrita) return m.escrita;
-  if (op === "insert") return { data: argumentos(c, "insert")?.[0] };
+  if (op === "insert") return { data: args(c, "insert")?.[0] };
   if (op === "update") {
-    return { data: { organization_id: TENANT, plano_id: (argumentos(c, "update")?.[0] as { plano_id: string }).plano_id } };
+    return { data: { organization_id: TENANT, plano_id: (args(c, "update")?.[0] as { plano_id: string }).plano_id } };
   }
   // delete: the stub honors the provider filter passed by the route.
-  const providerFilter = valorDoFiltro(c, "eq", "provedor") ?? null;
+  const providerFilter = filterValue(c, "eq", "provedor") ?? null;
   return { data: m.assinatura && (m.assinatura.provedor ?? null) === providerFilter ? { plano_id: m.assinatura.plano_id } : null };
 }
 
@@ -75,7 +75,7 @@ const requestBody = (metodo: string, body?: unknown) =>
     method: metodo,
     ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
   });
-const writes = () => h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) !== "select");
+const writes = () => h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) !== "select");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -94,7 +94,7 @@ beforeEach(() => {
     escrita: null,
     rpc: { data: { changed: true } },
   };
-  h.banco = bancoFalso(responder, () => m.rpc);
+  h.banco = fakeDb(responder, () => m.rpc);
 });
 
 describe.each([
@@ -108,7 +108,7 @@ describe.each([
     expect(h.banco.cadeias).toEqual([]);
   });
   it("support_readonly → 403 forbidden_scope", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only"));
     const res = await handler(requestBody(metodo, responseBody), ctx());
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");
@@ -124,7 +124,7 @@ describe("POST — assign a plan to an exempt company", () => {
   it("creates a trial for the plan duration; uses organization_id from the PATH; audits plano_trocado 'atribuido'", async () => {
     const res = await POST(requestBody("POST", { plano_id: BASIC.id }), ctx());
     expect(res.status).toBe(201);
-    const row = argumentos(writes()[0]!, "insert")?.[0] as Record<string, unknown>;
+    const row = args(writes()[0]!, "insert")?.[0] as Record<string, unknown>;
     expect(Object.keys(row).sort()).toEqual(["estado", "organization_id", "plano_id", "trial_ate"]);
     expect(row).toMatchObject({ organization_id: TENANT, plano_id: BASIC.id, estado: "trial" });
     expect(Math.abs(Date.parse(String(row.trial_ate)) - (Date.now() + 14 * DAY_MS))).toBeLessThan(5_000);
@@ -158,8 +158,8 @@ describe("PATCH — change plan (§7e; PR 2 without provider)", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ changed: true, plano_id: PRO.id });
     const [update] = writes();
-    expect(Object.keys(argumentos(update!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
-    expect(filtros(update!)).toEqual([["eq", "organization_id", TENANT], ["eq", "plano_id", BASIC.id], ["is", "plano_agendado_id", null], ["is", "provedor", null], ["is", "checkout_expira_em", null]]);
+    expect(Object.keys(args(update!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
+    expect(filters(update!)).toEqual([["eq", "organization_id", TENANT], ["eq", "plano_id", BASIC.id], ["is", "plano_agendado_id", null], ["is", "provedor", null], ["is", "checkout_expira_em", null]]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.plano_trocado", metadata: { de: BASIC.id, para: PRO.id, quando: "imediato" },
     }));
@@ -198,12 +198,12 @@ describe("PATCH — change plan (§7e; PR 2 without provider)", () => {
     const res = await PATCH(requestBody("PATCH", { plano_id: PRO.id }), ctx());
     expect((await res.json()).data).toEqual({ changed: true, plano_id: BASIC.id, plano_agendado_id: PRO.id, vale_a_partir_de: "2026-11-01T00:00:00.000Z" });
     expect(h.adaptador.trocarPlano).toHaveBeenCalledWith(expect.objectContaining({ assinaturaRef: "sub_1" }));
-    expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "updated_at"]);
+    expect(Object.keys(args(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "updated_at"]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: { de: BASIC.id, para: PRO.id, quando: "agendado" } }));
   });
   it("provider unavailable during change: 503 without writing", async () => {
     m.assinatura = { ...m.assinatura, estado: "ativa", trial_ate: null, provedor: "stripe", provedor_assinatura_id: "sub_1" };
-    h.adaptador.trocarPlano.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    h.adaptador.trocarPlano.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     expect((await PATCH(requestBody("PATCH", { plano_id: PRO.id }), ctx())).status).toBe(503);
     expect(writes()).toEqual([]);
   });
@@ -222,7 +222,7 @@ describe("DELETE — make exempt (PR 2: without lerSituacao)", () => {
   it("without a provider: deletes with the provider filter; does not reactivate an active organization", async () => {
     const res = await DELETE(requestBody("DELETE"), ctx());
     expect((await res.json()).data).toEqual({ changed: true, reativada: false });
-    expect(filtros(writes()[0]!)).toEqual([["eq", "organization_id", TENANT], ["is", "provedor", null]]);
+    expect(filters(writes()[0]!)).toEqual([["eq", "organization_id", TENANT], ["is", "provedor", null]]);
     expect(h.banco.rpcs).toEqual([]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.isencao_definida", metadata: { plano_id: BASIC.id, reativada: false },
@@ -251,11 +251,11 @@ describe("DELETE — make exempt (PR 2: without lerSituacao)", () => {
     m.assinatura = { ...m.assinatura, provedor: "stripe", provedor_cliente_id: "cus_1" };
     m.org = { id: TENANT, status: "suspended", suspended_kind: "cobranca" };
     expect((await (await DELETE(requestBody("DELETE"), ctx())).json()).data).toEqual({ changed: true, reativada: true });
-    expect(filtros(writes()[0]!)).toEqual([["eq", "organization_id", TENANT], ["eq", "provedor", "stripe"], ["eq", "provedor_cliente_id", "cus_1"]]);
+    expect(filters(writes()[0]!)).toEqual([["eq", "organization_id", TENANT], ["eq", "provedor", "stripe"], ["eq", "provedor_cliente_id", "cus_1"]]);
   });
   it("failed provider read: 503 without deleting", async () => {
     m.assinatura = { ...m.assinatura, provedor: "stripe", provedor_cliente_id: "cus_1" };
-    h.adaptador.lerSituacao.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    h.adaptador.lerSituacao.mockRejectedValueOnce(new ProviderError(503, "api_error", true));
     expect((await DELETE(requestBody("DELETE"), ctx())).status).toBe(503);
     expect(writes()).toEqual([]);
   });

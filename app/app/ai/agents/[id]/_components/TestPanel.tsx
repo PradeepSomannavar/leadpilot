@@ -14,18 +14,18 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { agentRunsKey } from "@/hooks/ai/useAgentRuns";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
 import type { SelectableChannel as ChannelSessionLite } from "@/lib/channels/selectable";
 import {
-  canalEmModoDeTeste,
-  decidirAvisoDoModoDeTeste,
+  isChannelInTestMode,
+  decideTestModeNotice,
 } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
-import { useAcessoDaAiDoCanal } from "@/hooks/channels/useAcessoDaAiDoCanal";
+import { useChannelAiAccess } from "@/hooks/channels/useAcessoDaAiDoCanal";
 
-import { AvisoDoModoDeTeste } from "./AvisoDoModoDeTeste";
+import { TestModeNotice } from "./AvisoDoModoDeTeste";
 import { RunTrace } from "./RunTrace";
 
 interface Props {
@@ -99,7 +99,7 @@ const MESSAGE_CHARACTER_LIMIT = 4000;
    * The test conversation in the format accepted by the route: each turn becomes the
    * customer's message and the AI's response (when there was one).
  */
-export function historicoDaConversa(
+export function conversationHistory(
   turns: TurnoDoTeste[],
 ): Array<{ direction: "inbound" | "outbound"; body: string }> {
   const allItems: Array<{ direction: "inbound" | "outbound"; body: string }> = [];
@@ -186,7 +186,7 @@ function Checks({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
 
 export function TestPanel({ agent, draft, published, readOnly, channelSessions }: Props) {
   const t = useT();
-  const examplePhone = useTelefoneExemplo();
+  const examplePhone = useExamplePhone();
   const target = draft ?? published;
   const qc = useQueryClient();
 
@@ -208,9 +208,9 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
     channelSessions?.find((c) => c.id === target?.channel_session_id) ?? null;
   const channelAccess = versionChannel?.acessoDaAi ?? null;
   const readNumbers =
-    !readOnly && canalEmModoDeTeste(channelAccess) && (channelAccess?.testNumbersCount ?? 0) > 0;
-  const allowlist = useAcessoDaAiDoCanal(versionChannel?.id, readNumbers);
-  const numberNotice = decidirAvisoDoModoDeTeste({
+    !readOnly && isChannelInTestMode(channelAccess) && (channelAccess?.testNumbersCount ?? 0) > 0;
+  const allowlist = useChannelAiAccess(versionChannel?.id, readNumbers);
+  const numberNotice = decideTestModeNotice({
     acesso: channelAccess,
     numerosDeTeste: allowlist.acesso?.test_phone_numbers ?? null,
     numeroEmTeste: contactPhone,
@@ -241,7 +241,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       const body: Record<string, unknown> = { sample_message: prompt };
 // #4424 — the new turn travels with the previous ones. Without this, the AI evaluated
 // each message on its own:
-      const history = historicoDaConversa(turns);
+      const history = conversationHistory(turns);
       if (history.length > 0) body.history = history;
       if (contactName.trim() || contactPhone.trim()) {
         body.sample_contact = {
@@ -356,7 +356,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
           </p>
         </div>
 
-        <AvisoDoModoDeTeste aviso={numberNotice} podeConfigurar={!readOnly} notaDoSandbox />
+        <TestModeNotice aviso={numberNotice} podeConfigurar={!readOnly} notaDoSandbox />
 
         <div className="flex items-center gap-2">
           <Button onClick={handleRun} disabled={pending || readOnly}>

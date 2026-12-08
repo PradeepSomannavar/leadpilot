@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CATALOGO_DA_INSTALACAO, chavesEditaveis } from "@/lib/instalacao/catalogo";
+import { INSTALLATION_CATALOG, editableKeys } from "@/lib/instalacao/catalogo";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -38,20 +38,20 @@ describe("the probe sees (positive control)", () => {
 });
 
 describe("every key that the panel says edit is read by the resolver", () => {
-  const editable = chavesEditaveis();
+  const editable = editableKeys();
 
   it("the catalog has at least one editable key", () => {
     expect(editable.length).toBeGreaterThan(0);
   });
 
   it.each(editable.map((c) => c.chave))(
-    "%s has reader by valorDaInstalacao()",
+    "%s has reader by installationValue()",
     (key) => {
-      const leitores = grep(`valorDaInstalacao\\(\\s*"${key}"`, SCOPE);
+      const leitores = grep(`installationValue\\(\\s*"${key}"`, SCOPE);
       expect(
         leitores,
         `"${key}" está marcada como editável no catálogo, mas nenhum arquivo de ` +
-          `produção a lê por valorDaInstalacao("${key}"). Ou troque o call site, ` +
+          `produção a lê por installationValue("${key}"). Ou troque o call site, ` +
           `ou marque a chave como "diagnostico" — campo que aceita e ignora é pior ` +
           `que campo ausente.`,
       ).not.toEqual([]);
@@ -76,7 +76,7 @@ describe("every key that the panel says edit is read by the resolver", () => {
 
 describe("the catalog is consistent with itself", () => {
   it("every diagnostic key explains why it can't be edited", () => {
-    const withoutReason = CATALOGO_DA_INSTALACAO.filter(
+    const withoutReason = INSTALLATION_CATALOG.filter(
       (c) => c.controle === "diagnostico" && (!c.motivo || !c.comoTrocar),
     ).map((c) => c.chave);
     expect(
@@ -87,7 +87,7 @@ describe("the catalog is consistent with itself", () => {
   });
 
   it("there is no repeated key", () => {
-    const keys = CATALOGO_DA_INSTALACAO.map((c) => c.chave);
+    const keys = INSTALLATION_CATALOG.map((c) => c.chave);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });

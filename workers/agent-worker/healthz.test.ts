@@ -3,7 +3,7 @@ import type http from "node:http";
 import type pg from "pg";
 
 vi.mock("@/lib/agent-engine/obs/metrics", () => ({
-  profundidadeDaFilaViva: async () => ({ pending: 0, running: 0 }),
+  liveQueueDepth: async () => ({ pending: 0, running: 0 }),
   metricsSnapshot: async () => ({}),
 }));
 vi.mock("@/lib/agent-engine/edge/crm/session-watchdog", () => ({
@@ -14,8 +14,8 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 import { createHealthzServer } from "./healthz";
 import {
-  _reiniciarVigilanciaDoDrain,
-  prontidaoDoDrainDaIa,
+  _resetDrainWatch,
+  aiDrainReadiness,
   runDrainLoop,
   type DrainKnobs,
 } from "@/lib/agent-engine/edge/crm/drain";
@@ -60,7 +60,7 @@ describe("drain loop × /healthz (#2505)", () => {
   });
 
   afterEach(() => {
-    _reiniciarVigilanciaDoDrain();
+    _resetDrainWatch();
   });
 
   it("control: loop that goes around responds 200 with healthy `ia_drain`", async () => {
@@ -102,7 +102,7 @@ describe("drain loop × /healthz (#2505)", () => {
   });
 
   it("loop that has not yet started is not 'stopped' (worker just added)", async () => {
-    _reiniciarVigilanciaDoDrain();
+    _resetDrainWatch();
 
     const response = await fetch(url);
     const body = (await response.json()) as BodyHealthz;
@@ -110,6 +110,6 @@ describe("drain loop × /healthz (#2505)", () => {
     expect(response.status).toBe(200);
     expect(body.ia_drain).toMatchObject({ ultimo_tick_ha_ms: null, parado: false });
 
-    expect(prontidaoDoDrainDaIa().parado).toBe(false);
+    expect(aiDrainReadiness().parado).toBe(false);
   });
 });

@@ -9,10 +9,10 @@ import { ApiError } from "@/lib/api/types";
 import { fail, noContent, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { telefoneExtraPatchSchema, validateRequest } from "@/lib/schemas";
+import { extraPhonePatchSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
-import { editarTelefoneExtra, ehUuid, removerTelefoneExtra } from "../_handler";
+import { editExtraPhone, isUuid, removeExtraPhone } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +30,13 @@ export async function PATCH(req: NextRequest, ctx: Context): Promise<Response> {
   const user = authz.user;
   const activeOrg = authz.org;
 
-  if (!ehUuid(id) || !ehUuid(phoneId)) {
+  if (!isUuid(id) || !isUuid(phoneId)) {
     return fail("not_found", "Phone number not found on this profile.", 404, { requestId });
   }
 
   let input;
   try {
-    input = await validateRequest(telefoneExtraPatchSchema, req);
+    input = await validateRequest(extraPhonePatchSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -49,7 +49,7 @@ export async function PATCH(req: NextRequest, ctx: Context): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const extra = await editarTelefoneExtra(
+    const extra = await editExtraPhone(
       {
         supabase,
         organizationId: activeOrg.orgId,
@@ -82,13 +82,13 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
   const user = authz.user;
   const activeOrg = authz.org;
 
-  if (!ehUuid(id) || !ehUuid(phoneId)) {
+  if (!isUuid(id) || !isUuid(phoneId)) {
     return fail("not_found", "Phone number not found on this profile.", 404, { requestId });
   }
 
   const supabase = await createClient();
   try {
-    await removerTelefoneExtra(
+    await removeExtraPhone(
       {
         supabase,
         organizationId: activeOrg.orgId,

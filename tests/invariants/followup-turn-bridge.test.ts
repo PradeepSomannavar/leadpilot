@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin } from "./followup-service-origin";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -7,8 +7,8 @@ import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/t
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { followupTurnPayloadSchema } from "@/lib/agent-engine/agent/followup-turn";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -68,7 +68,7 @@ async function seedEnrollment(params: {
   status?: string;
   stepsTaken?: number;
 }): Promise<string> {
-  const boundary = await criarOrigemDeFollowup(pool, params.org, params.contactId);
+  const boundary = await createFollowUpOrigin(pool, params.org, params.contactId);
   const { rows } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
        (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at, steps_taken, conversation_id, service_boundary)
@@ -85,7 +85,7 @@ async function getEnrollment(id: string): Promise<Record<string, unknown>> {
 }
 
 function makeTickDeps(jobs: FollowupJobRequest[]): TickDeps {
-  return { db, clock: relogioAncoradoNoBanco(), enqueueJob: async (job) => void jobs.push(job) };
+  return { db, clock: dbAnchoredClock(), enqueueJob: async (job) => void jobs.push(job) };
 }
 
 
@@ -162,7 +162,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
 });
 
 

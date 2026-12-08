@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-import { composeSystemPrompt, entradaVigente, entradasVigentes, loadOrgMemory, renderOrgMemory } from './org-memory';
+import { composeSystemPrompt, activeEntry, activeEntries, loadOrgMemory, renderOrgMemory } from './org-memory';
 
 function poolSeq(responses: Array<{ rows: unknown[] }>): pg.Pool {
   const query = vi.fn();
@@ -93,20 +93,20 @@ describe('learning deadline (unit)', () => {
   const input = (id: string, valid_until: string | null) => ({ id, valid_until });
 
   it('no date means valid forever, matching all previous entries', () => {
-    expect(entradaVigente(input('a', null), '2026-10-26')).toBe(true);
+    expect(activeEntry(input('a', null), '2026-10-26')).toBe(true);
   });
 
   it('valid on the deadline itself', () => {
-    expect(entradaVigente(input('a', '2026-10-26'), '2026-10-26')).toBe(true);
+    expect(activeEntry(input('a', '2026-10-26'), '2026-10-26')).toBe(true);
   });
 
   it('invalid the day after the deadline', () => {
-    expect(entradaVigente(input('a', '2026-10-25'), '2026-10-26')).toBe(false);
+    expect(activeEntry(input('a', '2026-10-25'), '2026-10-26')).toBe(false);
   });
 
   it('filtering preserves order and all other fields', () => {
     const list = [input('a', null), input('b', '2026-10-19'), input('c', '2026-11-01')];
-    expect(entradasVigentes(list, '2026-10-26').map((e) => e.id)).toEqual(['a', 'c']);
+    expect(activeEntries(list, '2026-10-26').map((e) => e.id)).toEqual(['a', 'c']);
   });
 });
 

@@ -1,13 +1,13 @@
 
 
 
-export type Glifo = { readonly transform: string; readonly d: string };
+export type Glyph = { readonly transform: string; readonly d: string };
 
 const D_OPEN =
   "M26 108V43c0-10 8-18 18-18h54c56 0 91 33 91 81s-35 81-91 81H45l34-34h19c35 0 56-17 56-47s-21-47-56-47H60v49Z";
 
 
-export const SIMBOLO = {
+export const SYMBOL = {
   viewBox: "0 0 216 216",
   transform: "translate(0.5 2)",
   d: D_OPEN,
@@ -15,11 +15,11 @@ export const SIMBOLO = {
 } as const;
 
 
-export const LOGOTIPO = {
+export const LOGOTYPE = {
   viewBox: "51 25 732 211",
 
   proporcao: 732 / 211,
-  simbolo: { transform: "translate(44 19) scale(1.05)", d: D_OPEN, modulo: SIMBOLO.modulo },
+  simbolo: { transform: "translate(44 19) scale(1.05)", d: D_OPEN, modulo: SYMBOL.modulo },
   nome: [
     {
       transform: "translate(268 151) scale(0.05 -0.05)",
@@ -53,7 +53,7 @@ export const LOGOTIPO = {
       transform: "translate(684.25 151) scale(0.05 -0.05)",
       d: "M122 0V1026H273Q321 1026 336 981L352 905Q379 935 408.5 960.0Q438 985 471.5 1003.0Q505 1021 543.5 1031.5Q582 1042 628 1042Q725 1042 787.5 989.5Q850 937 881 850Q905 901 941.0 937.5Q977 974 1020.0 997.0Q1063 1020 1111.5 1031.0Q1160 1042 1209 1042Q1294 1042 1360.0 1016.0Q1426 990 1471.0 940.0Q1516 890 1539.5 818.0Q1563 746 1563 653V0H1316V653Q1316 751 1273.0 800.5Q1230 850 1147 850Q1109 850 1076.5 837.0Q1044 824 1019.5 799.5Q995 775 981.0 738.0Q967 701 967 653V0H719V653Q719 756 677.5 803.0Q636 850 556 850Q502 850 455.5 823.5Q409 797 369 751V0Z",
     },
-  ] as readonly Glifo[],
+  ] as readonly Glyph[],
   sufixo: [
     {
       transform: "translate(273 191) scale(0.01171875 -0.01171875)",
@@ -67,11 +67,11 @@ export const LOGOTIPO = {
       transform: "translate(311.8984 191) scale(0.01171875 -0.01171875)",
       d: "M86 1493H356L614 733L874 1493H1145V0H958V1319L692 532H539L272 1319V0H86Z",
     },
-  ] as readonly Glifo[],
+  ] as readonly Glyph[],
 } as const;
 
 
-export const CORES_DA_MARCA = {
+export const BRAND_COLORS = {
   claro: { simbolo: "#506d48", nome: "#1c1a16", sufixo: "#5d594f" },
   escuro: { simbolo: "#82a077", nome: "#f5f4ef", sufixo: "#8e8b7f" },
 } as const;

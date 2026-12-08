@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "../invariants/gov-helpers";
-import { criarOrigemDeFollowup } from "../invariants/followup-service-origin";
+import { createFollowUpOrigin } from "../invariants/followup-service-origin";
 export async function replyFixture(pool: pg.Pool) {
   const org = randomUUID(),
     contact = randomUUID(),
@@ -24,7 +24,7 @@ export async function replyFixture(pool: pg.Pool) {
     contact,
     org,
   ]);
-  const boundary = await criarOrigemDeFollowup(pool, org, contact),
+  const boundary = await createFollowUpOrigin(pool, org, contact),
     conversation = boundary.conversation_id;
   await pool.query(
     "update conversations set assigned_to_user_id=$1 where organization_id=$2 and id=$3",

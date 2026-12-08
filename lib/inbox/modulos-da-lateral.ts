@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 
-export const MODULOS_DA_LATERAL = [
+export const SIDEBAR_MODULES = [
   "contato",
   "tags-do-contato",
   "carteira",
@@ -22,13 +22,13 @@ export const MODULOS_DA_LATERAL = [
   "acervo",
 ] as const;
 
-export type IdModuloDaLateral = (typeof MODULOS_DA_LATERAL)[number];
+export type SidebarModuleId = (typeof SIDEBAR_MODULES)[number];
 
 
-export const CHAVE_DOS_MODULOS = "modulos_da_lateral";
+export const MODULES_KEY = "modulos_da_lateral";
 
 
-export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
+export const MODULE_LABEL: Record<SidebarModuleId, string> = {
   contato: "Contact",
   "tags-do-contato": "Contact tags",
   carteira: "Portfolio",
@@ -47,74 +47,74 @@ export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
   acervo: "Library",
 };
 
-export interface ModuloDaLateral {
-  id: IdModuloDaLateral;
+export interface SidebarModule {
+  id: SidebarModuleId;
   visivel: boolean;
 }
 
 
-export function modulosPadrao(): ModuloDaLateral[] {
-  return MODULOS_DA_LATERAL.map((id) => ({ id, visivel: true }));
+export function defaultModules(): SidebarModule[] {
+  return SIDEBAR_MODULES.map((id) => ({ id, visivel: true }));
 }
 
-export function ehIdDeModulo(value: unknown): value is IdModuloDaLateral {
-  return typeof value === "string" && (MODULOS_DA_LATERAL as readonly string[]).includes(value);
+export function isModuleId(value: unknown): value is SidebarModuleId {
+  return typeof value === "string" && (SIDEBAR_MODULES as readonly string[]).includes(value);
 }
 
 
-export const moduloDaLateralSchema = z.object({
-  id: z.string().refine(ehIdDeModulo, "modulo_desconhecido"),
+export const sidebarModuleSchema = z.object({
+  id: z.string().refine(isModuleId, "modulo_desconhecido"),
   visivel: z.boolean(),
 });
 
-export const modulosDaLateralSchema = z
-  .array(moduloDaLateralSchema)
+export const sidebarModulesSchema = z
+  .array(sidebarModuleSchema)
   .min(1)
-  .max(MODULOS_DA_LATERAL.length * 2);
+  .max(SIDEBAR_MODULES.length * 2);
 
 
-export function normalizarModulos(entry: unknown): ModuloDaLateral[] {
-  if (!Array.isArray(entry)) return modulosPadrao();
+export function normalizeModules(entry: unknown): SidebarModule[] {
+  if (!Array.isArray(entry)) return defaultModules();
 
-  const seenItems = new Set<IdModuloDaLateral>();
-  const sorted: ModuloDaLateral[] = [];
+  const seenItems = new Set<SidebarModuleId>();
+  const sorted: SidebarModule[] = [];
   for (const item of entry) {
     if (typeof item !== "object" || item === null) continue;
     const raw = item as Record<string, unknown>;
-    if (!ehIdDeModulo(raw.id) || seenItems.has(raw.id)) continue;
+    if (!isModuleId(raw.id) || seenItems.has(raw.id)) continue;
     seenItems.add(raw.id);
     sorted.push({ id: raw.id, visivel: raw.visivel !== false });
   }
 
-  if (sorted.length === 0) return modulosPadrao();
+  if (sorted.length === 0) return defaultModules();
 
 
 
-  for (const id of MODULOS_DA_LATERAL) {
+  for (const id of SIDEBAR_MODULES) {
     if (!seenItems.has(id)) sorted.push({ id, visivel: true });
   }
   return sorted;
 }
 
 
-export function lerModulosDaLateral(metadata: unknown): ModuloDaLateral[] {
-  if (typeof metadata !== "object" || metadata === null) return modulosPadrao();
-  return normalizarModulos((metadata as Record<string, unknown>)[CHAVE_DOS_MODULOS]);
+export function readSidebarModules(metadata: unknown): SidebarModule[] {
+  if (typeof metadata !== "object" || metadata === null) return defaultModules();
+  return normalizeModules((metadata as Record<string, unknown>)[MODULES_KEY]);
 }
 
 
-export function moverModulo(
-  modules: readonly ModuloDaLateral[],
+export function moveModule(
+  modules: readonly SidebarModule[],
   of: number,
   to: number,
-): ModuloDaLateral[] {
-  if (of === to) return modules as ModuloDaLateral[];
+): SidebarModule[] {
+  if (of === to) return modules as SidebarModule[];
   if (of < 0 || to < 0 || of >= modules.length || to >= modules.length) {
-    return modules as ModuloDaLateral[];
+    return modules as SidebarModule[];
   }
   const copy = [...modules];
 
-  const [moved] = copy.splice(of, 1) as [ModuloDaLateral];
+  const [moved] = copy.splice(of, 1) as [SidebarModule];
   copy.splice(to, 0, moved);
   return copy;
 }

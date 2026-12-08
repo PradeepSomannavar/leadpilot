@@ -4,14 +4,14 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
-import { AvisoDeAgendamento } from "./_components/AvisoDeAgendamento";
+import { AppointmentNotice } from "./_components/AvisoDeAgendamento";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Appointment alert" };
 
-export default async function AvisoDeAgendamentoPage() {
+export default async function AppointmentNoticePage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
@@ -23,15 +23,15 @@ export default async function AvisoDeAgendamentoPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Appointment alert", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Appointment alert", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Get each booked, rescheduled or canceled appointment on WhatsApp, and at 7 a.m. the day's summary.",
             idioma,
           )}
         </p>
       </header>
-      <AvisoDeAgendamento />
+      <AppointmentNotice />
     </div>
   );
 }

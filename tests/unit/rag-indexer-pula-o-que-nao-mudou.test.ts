@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { processRagIndexer } from "@/workers/rag-indexer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { embedTexts } from "@/lib/ai/embed";
-import { FamiliaDaBaseIlegivelError, resolverChaveDeEmbedding } from "@/lib/ai/embeddings/chave";
+import { UnreadableKnowledgeBaseFamilyError, resolveEmbeddingKey } from "@/lib/ai/embeddings/chave";
 import { acquireDebounce } from "@/lib/ai/rag/debounce";
 import { computeContentHash } from "@/lib/ai/rag/chunker";
 import { createKnowledgeVersion } from "@/lib/ai/rag/version";
@@ -10,19 +10,19 @@ import { createKnowledgeVersion } from "@/lib/ai/rag/version";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
+  MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
-  resolverChaveDeEmbedding: vi.fn(),
-  FamiliaDaBaseIlegivelError: class FamilyOfBaseIlegivelError extends Error {},
+  resolveEmbeddingKey: vi.fn(),
+  UnreadableKnowledgeBaseFamilyError: class FamilyOfBaseIlegivelError extends Error {},
 
-  modeloDeEmbedding: (provider: string) =>
+  embeddingModel: (provider: string) =>
     provider === "google" ? "google/gemini-embedding-001" : "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
 vi.mock("@/lib/ai/rag/ingest/documento", () => ({
-  extrairTextoDoArquivo: vi.fn(),
-  ErroDeExtracao: class ErrorExtraction extends Error {},
+  extractFileText: vi.fn(),
+  ExtractionError: class ErrorExtraction extends Error {},
 }));
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: vi.fn(),
@@ -107,7 +107,7 @@ beforeEach(() => {
   } as never);
 
   vi.mocked(acquireDebounce).mockResolvedValue(true as never);
-  vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org" } as never);
+  vi.mocked(resolveEmbeddingKey).mockResolvedValue({ origem: "org" } as never);
   vi.mocked(embedTexts).mockResolvedValue({ embeddings: [[0.1, 0.2]] } as never);
   vi.mocked(createKnowledgeVersion).mockResolvedValue({ versionId: "v-1", versionNumber: 1 } as never);
 });
@@ -157,7 +157,7 @@ describe("rag-indexer — incremental skip per content hash", () => {
   it("switched to Google, same content, active version of OpenAI: reindexes and writes Google model", async () => {
     const hash = await indexOneTime();
     source = { ...sourceBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
-    vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org", provedor: "google" } as never);
+    vi.mocked(resolveEmbeddingKey).mockResolvedValue({ origem: "org", provedor: "google" } as never);
     vi.mocked(createKnowledgeVersion).mockClear();
 
     const r = await processRagIndexer(EVENT as never);
@@ -172,7 +172,7 @@ describe("rag-indexer — incremental skip per content hash", () => {
     const hash = await indexOneTime();
     source = { ...sourceBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
     templateOfVersionActive = "google/gemini-embedding-001";
-    vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org", provedor: "google" } as never);
+    vi.mocked(resolveEmbeddingKey).mockResolvedValue({ origem: "org", provedor: "google" } as never);
     vi.mocked(createKnowledgeVersion).mockClear();
 
     const r = await processRagIndexer(EVENT as never);
@@ -195,8 +195,8 @@ describe("rag-indexer — incremental skip per content hash", () => {
 
 
   it("the base family could not be read: does not index and returns retry", async () => {
-    vi.mocked(resolverChaveDeEmbedding).mockRejectedValue(
-      new (FamiliaDaBaseIlegivelError as unknown as new (m: string) => Error)("banco fora"),
+    vi.mocked(resolveEmbeddingKey).mockRejectedValue(
+      new (UnreadableKnowledgeBaseFamilyError as unknown as new (m: string) => Error)("banco fora"),
     );
 
     const r = await processRagIndexer(EVENT as never);

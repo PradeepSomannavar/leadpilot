@@ -2,10 +2,10 @@
 import { kindFromMime } from "./upload-validation";
 
 
-export type TipoDeMidiaComLegenda = "image" | "video" | "audio" | "document";
+export type MediaTypeWithCaption = "image" | "video" | "audio" | "document";
 
-export type ClassificacaoDeMidia =
-  | { ok: true; type: TipoDeMidiaComLegenda; mime: string }
+export type MediaClassification =
+  | { ok: true; type: MediaTypeWithCaption; mime: string }
   | { ok: false; motivo: string };
 
 
@@ -60,10 +60,10 @@ function extensionOfUrl(url: string): string | null {
 }
 
 
-export function classificarMidiaComLegenda(
+export function classifyMediaWithCaption(
   url: string,
   mime?: string | null,
-): ClassificacaoDeMidia {
+): MediaClassification {
   const declared = (mime ?? "").split(";")[0]!.trim().toLowerCase();
   const ofUrl = extensionOfUrl(url);
   const effective = declared || (ofUrl ? (MIME_BY_EXTENSION[ofUrl] ?? "") : "");

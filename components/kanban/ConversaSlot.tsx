@@ -2,15 +2,15 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { dataEHoraCompletas, horaCurta } from "@/lib/i18n/hora-curta";
+import { fullDateAndTime, shortTime } from "@/lib/i18n/hora-curta";
 import { ChatCircle } from "@/lib/ui/icons";
 import type { Lead } from "@/lib/types/leads";
 import { cn } from "@/lib/utils";
-import { AbrirConversaDoLead, temAlvoParaAbrir } from "./AbrirConversaDoLead";
+import { OpenLeadConversation, hasTargetToOpen } from "./AbrirConversaDoLead";
 
-export function ConversaSlot({
+export function ConversationSlot({
   conversa: conversation,
   contactId,
   phone,
@@ -20,18 +20,18 @@ export function ConversaSlot({
   phone?: string | null;
 }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
   if (conversation === undefined) return null;
   if (conversation === null) {
-    return temAlvoParaAbrir(contactId, phone) ? (
-      <AbrirConversaDoLead contactId={contactId} phone={phone} />
+    return hasTargetToOpen(contactId, phone) ? (
+      <OpenLeadConversation contactId={contactId} phone={phone} />
     ) : null;
   }
 
   const preview = conversation.preview?.trim();
   const hasNotReadItems = conversation.unread > 0;
-  const timeLocal = horaCurta(conversation.last_message_at, locale);
-  const timeComplete = dataEHoraCompletas(conversation.last_message_at, locale);
+  const timeLocal = shortTime(conversation.last_message_at, locale);
+  const timeComplete = fullDateAndTime(conversation.last_message_at, locale);
 
   return (
     <Link

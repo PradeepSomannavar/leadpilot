@@ -4,23 +4,23 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { camposCpfParaGravar } from "@/lib/contacts/cpf";
-import { abrirConversaDoContatoNovo } from "@/lib/contacts/conversa-ao-criar";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { cpfFieldsToWrite } from "@/lib/contacts/cpf";
+import { openNewContactConversation } from "@/lib/contacts/conversa-ao-criar";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   CSV_MAX_BYTES,
   CSV_MAX_DATA_ROWS,
-  decodificarCsv,
+  decodeCsv,
   mapHeader,
-  mapLinha,
+  mapRow,
   parseCsv,
 } from "@/lib/contacts/csv";
-import { contactCreateSchemaDoPais } from "@/lib/schemas";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
+import { contactCreateSchemaForCountry } from "@/lib/schemas";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
+import { contactsOwningExtras } from "@/lib/channels/contato-por-telefone";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,16 +51,16 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const orgId = authz.org.orgId;
-  const t = (message: string) => traduzir(message, user.idioma);
+  const t = (message: string) => translate(message, user.idioma);
 
   // The data subject's document follows the organization's COUNTRY rules (issue #1033).
   // These determine the allowed header, normalization, and validation.
-  const profile = await perfilDaOrganizacao(supabase, orgId);
+  const profile = await organizationProfile(supabase, orgId);
   const doc = profile.documento;
-  const countrySchema = contactCreateSchemaDoPais(profile);
+  const countrySchema = contactCreateSchemaForCountry(profile);
 
   // Allow 64 KB for the multipart envelope; file.size below checks the CSV itself.
-  const cappedBody = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
+  const cappedBody = await readSizeLimitedBody(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: user.idioma,
     acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // ─── Parse + validate rows (pure; no database writes yet) ───────
   // Read the BYTES, not `file.text()` — see `decodificarCsv` (#483).
-  const decoded = decodificarCsv(await file.arrayBuffer());
+  const decoded = decodeCsv(await file.arrayBuffer());
   if ("erro" in decoded) {
     return fail("validation_failed", t(decoded.erro), 422, { requestId });
   }
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   for (let i = 0; i < dataRows.length; i++) {
     const rowNumber = i + 2; // 1-based, counting the header to match spreadsheet editors.
-    const { contato: contact, motivo: reason } = mapLinha(dataRows[i]!, columnIndexes, t, doc, profile.telefoneExemplo);
+    const { contato: contact, motivo: reason } = mapRow(dataRows[i]!, columnIndexes, t, doc, profile.telefoneExemplo);
     if (reason !== null) {
       errors.push({ linha: rowNumber, motivo: reason });
       continue;
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     // An ADDITIONAL number on an active record already belongs to a contact in the org.
     // Count it as a duplicate here rather than trying the insert and getting 23505.
-    const additionalPhoneOwners = await contatosDonosDosExtras(supabase, orgId, lookup);
+    const additionalPhoneOwners = await contactsOwningExtras(supabase, orgId, lookup);
     for (const phoneNumber of additionalPhoneOwners.keys()) {
       for (const v of phoneLookupVariants(phoneNumber)) existingIdentifiers.add(`tel:${v}`);
     }
@@ -244,7 +244,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (contact.cpf) {
       // LGPD: create the hash (dedupe) and encrypted value TOGETHER. The
       // `contacts_cpf_consistency` CHECK rejects the row if only one exists …
-      Object.assign(insertRow, await camposCpfParaGravar(supabase, contact.cpf as string));
+      Object.assign(insertRow, await cpfFieldsToWrite(supabase, contact.cpf as string));
     }
 
     const { data: created, error: insErr } = await supabase
@@ -269,7 +269,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // Single-contact creation opens a conversation for the new contact. This route
     // does not, by DESIGN rather than omission.
-    await abrirConversaDoContatoNovo(supabase, {
+    await openNewContactConversation(supabase, {
       porta: "importacao_csv",
       organizationId: orgId,
       contactId: (created as { id: string }).id,

@@ -6,26 +6,26 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { responderSobreOCaso } from "@/lib/agent-engine/agent/conversa-do-caso";
+import { replyAboutCase } from "@/lib/agent-engine/agent/conversa-do-caso";
 import {
-  montarBlocoDeDados,
-  montarSystem,
-  personaNeutra,
+  buildDataBlock,
+  buildSystemPrompt,
+  neutralPersona,
 } from "@/lib/agent-engine/agent/conversa-do-caso/contexto";
 import {
-  falasDoSnapshot,
-  lerCaso,
-  lerConversaDoCaso,
-  lerDecisoesDaEquipe,
-  lerEventosDoCaso,
-  lerMemoriaDoAtendimento,
+  snapshotUtterances,
+  readCase,
+  readCaseConversation,
+  readTeamDecisions,
+  readCaseEvents,
+  readCustomerServiceMemory,
 } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 import {
-  leitorNoPool,
-  resolverPersona,
-  type PersonaDaConversa,
+  poolReader,
+  resolvePersona,
+  type ConversationPersona,
 } from "@/lib/agent-engine/agent/conversa-do-caso/persona";
-import { fatosDaOrganizacao } from "@/lib/agent-engine/agent/fatos-da-organizacao";
+import { organizationFacts } from "@/lib/agent-engine/agent/fatos-da-organizacao";
 import { loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import {
@@ -34,23 +34,23 @@ import {
   type LlmEdgeConfig,
 } from "@/lib/agent-engine/edge/llm/credentials";
 import {
-  LIMIAR_PADRAO_BUSCA,
-  buscarConhecimento,
-  resolverAcervoDoAgente,
-  type TrechoEncontrado,
+  DEFAULT_SEARCH_THRESHOLD,
+  searchKnowledge,
+  resolveAgentKnowledgeCollection,
+  type SearchHit,
 } from "@/lib/ai/knowledge/busca";
 import type { Citation } from "@/lib/ai/citations/types";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/atendimento/fronteira";
 import { readCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { motivoDaConversaDoCaso } from "@/lib/ai/conversa-do-caso/motivo";
+import { caseConversationReason } from "@/lib/ai/conversa-do-caso/motivo";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { conversasVisiveisDosCasos } from "@/lib/escalacao/chamados";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { visibleCaseConversations } from "@/lib/escalacao/chamados";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,7 +61,7 @@ export const dynamic = "force-dynamic";
 type Ctx = {
   params: Promise<{ id: string }>;
   /** Test seam (F3): injects knowledge-base resolvers without relying on a module mock. */
-  citacoes?: { resolverAcervo?: typeof resolverAcervoDoAgente; buscar?: typeof buscarConhecimento };
+  citacoes?: { resolverAcervo?: typeof resolveAgentKnowledgeCollection; buscar?: typeof searchKnowledge };
 };
 
 /** Per-PERSON limit. Each question is a paid call — the cost is external. */
@@ -111,7 +111,7 @@ async function isAiConfiguredForOrg(
   pool: ReturnType<typeof getRequestPool>,
   llmCfg: LlmEdgeConfig,
   organizationId: string,
-  persona: PersonaDaConversa,
+  persona: ConversationPersona,
   requestId: string,
 ): Promise<boolean | null> {
   try {
@@ -139,13 +139,13 @@ async function isAiConfiguredForOrg(
 async function buildRouteContext(ctx: Ctx, requestId: string): Promise<{ response: Response } | RouteContext> {
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return { response: authz.response };
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: caseId } = await ctx.params;
 
   const db = await createClient();
   let visibleConversationIds: string[];
   try {
-    visibleConversationIds = await conversasVisiveisDosCasos(db, authz.org.orgId, { caseId });
+    visibleConversationIds = await visibleCaseConversations(db, authz.org.orgId, { caseId });
   } catch (error) {
     // A failure to read the visibility scope fails CLOSED: without knowing what
     // the person can see, the answer is not "show everything."
@@ -173,11 +173,11 @@ async function getCurrentPersona(
   pool: ReturnType<typeof getRequestPool>,
   orgId: string,
   agentId: string | null,
-): Promise<PersonaDaConversa> {
-  return resolverPersona(leitorNoPool(pool, orgId), agentId);
+): Promise<ConversationPersona> {
+  return resolvePersona(poolReader(pool, orgId), agentId);
 }
 
-function personaForUi(p: PersonaDaConversa): { fonte: string; nome: string | null; motivo: string | null } {
+function personaForUi(p: ConversationPersona): { fonte: string; nome: string | null; motivo: string | null } {
   return p.fonte === "agente_do_caso"
     ? { fonte: p.fonte, nome: p.nome, motivo: null }
     : { fonte: p.fonte, nome: null, motivo: p.motivo };
@@ -228,7 +228,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   let persona: { fonte: string; nome: string | null; motivo: string | null } | null = null;
   try {
     const pool = getRequestPool();
-    const caseRecord = await lerCaso(pool, c.orgId, c.caseId);
+    const caseRecord = await readCase(pool, c.orgId, c.caseId);
     if (caseRecord !== null) {
       const currentPersona = await getCurrentPersona(pool, c.orgId, caseRecord.agent_id);
       persona = personaForUi(currentPersona);
@@ -297,11 +297,11 @@ async function fetchCitations(
   orgId: string,
   agentId: string | null,
   question: string,
-  deps: { resolverAcervo?: typeof resolverAcervoDoAgente; buscar?: typeof buscarConhecimento } = {},
+  deps: { resolverAcervo?: typeof resolveAgentKnowledgeCollection; buscar?: typeof searchKnowledge } = {},
 ): Promise<Citation[]> {
   if (agentId === null) return [];
-  const resolver = deps.resolverAcervo ?? resolverAcervoDoAgente;
-  const searchFn = deps.buscar ?? buscarConhecimento;
+  const resolver = deps.resolverAcervo ?? resolveAgentKnowledgeCollection;
+  const searchFn = deps.buscar ?? searchKnowledge;
   const sourceIds = await resolver(supabase, orgId, agentId);
   if (sourceIds.length === 0) return [];
   const result = await searchFn(supabase, {
@@ -309,13 +309,13 @@ async function fetchCitations(
     knowledgeSourceIds: sourceIds,
     pergunta: question,
     topK: CITATION_COUNT,
-    limiar: LIMIAR_PADRAO_BUSCA,
+    limiar: DEFAULT_SEARCH_THRESHOLD,
   });
   return result.trechos.map(toCitation);
 }
 
 /** Knowledge-base excerpt → `Citation` that `CitationsPanel` already knows how to render. */
-function toCitation(t: TrechoEncontrado): Citation {
+function toCitation(t: SearchHit): Citation {
   return {
     chunk_id: t.chunk_id,
     knowledge_source_id: t.knowledge_source_id,
@@ -378,7 +378,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // IDs resolved from the DATABASE, never from the body (anti-pattern 10).
-  const caseRecord = await lerCaso(pool, c.orgId, c.caseId);
+  const caseRecord = await readCase(pool, c.orgId, c.caseId);
   if (caseRecord === null || caseRecord.contact_id === null) {
     return fail("not_found", c.t("Case not found."), 404, { requestId });
   }
@@ -444,7 +444,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const deps = requestTurnDeps();
-  const { fuso: timezone, idioma } = await fatosDaOrganizacao(pool, c.orgId, deps.log);
+  const { fuso: timezone, idioma } = await organizationFacts(pool, c.orgId, deps.log);
   const persona = await getCurrentPersona(pool, c.orgId, caseRecord.agent_id);
   const fronteira = parseServiceBoundary(caseRecord.context_snapshot?.service_boundary);
   const obsoleto = await isCaseStale(pool, c.orgId, caseRecord.context_snapshot);
@@ -452,16 +452,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     persona.fonte === "agente_do_caso" ? persona.agente.historyMessageWindow : 20;
 
   const [events, conversation, memory, decisions, orgMemory, rawHistory] = await Promise.all([
-    lerEventosDoCaso(pool, c.orgId, c.caseId),
-    lerConversaDoCaso(pool, c.orgId, {
+    readCaseEvents(pool, c.orgId, c.caseId),
+    readCaseConversation(pool, c.orgId, {
       conversationId: caseRecord.conversation_id,
       serviceRevision: fronteira?.service_revision ?? null,
       abertoEm: caseRecord.opened_at,
       limite: messageWindow,
       verImagens: persona.fonte === "agente_do_caso" ? (persona.agente.imageVisionEnabled ?? true) : true,
     }),
-    lerMemoriaDoAtendimento(pool, c.orgId, contactId, caseRecord.conversation_id),
-    lerDecisoesDaEquipe(createAdminClient(), c.orgId, caseRecord.conversation_id),
+    readCustomerServiceMemory(pool, c.orgId, contactId, caseRecord.conversation_id),
+    readTeamDecisions(createAdminClient(), c.orgId, caseRecord.conversation_id),
     loadOrgMemory(pool, c.orgId),
     pool.query<{ author_kind: "human" | "ai"; body: string | null }>(
       `select author_kind, body from agent_case_chat_messages
@@ -477,9 +477,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   );
   // FIRST name only — the data block contains neither phone nor email.
   const firstName =
-    (nomeDoContato(contactRowsByName[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
+    (contactName(contactRowsByName[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
 
-  const dataBlock = montarBlocoDeDados({
+  const dataBlock = buildDataBlock({
     fuso: timezone,
     caso: {
       titulo: caseRecord.title,
@@ -495,20 +495,20 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     eventos: events,
     decisoesDaEquipe: decisions,
     memoria: memory,
-    origemDoCaso: falasDoSnapshot(caseRecord.context_snapshot, caseRecord.opened_at),
+    origemDoCaso: snapshotUtterances(caseRecord.context_snapshot, caseRecord.opened_at),
     depoisDaAbertura: conversation.depois,
   });
-  const system = montarSystem({
-    persona: persona.fonte === "agente_do_caso" ? persona.agente.systemPrompt : personaNeutra(idioma),
+  const system = buildSystemPrompt({
+    persona: persona.fonte === "agente_do_caso" ? persona.agente.systemPrompt : neutralPersona(idioma),
     memoriaDaOrganizacao: renderOrgMemory(orgMemory) || null,
     idioma,
   });
 
   let errorCode: string | null = null;
-  let response: Awaited<ReturnType<typeof responderSobreOCaso>> | null = null;
-  let motivo: ReturnType<typeof motivoDaConversaDoCaso> | null = null;
+  let response: Awaited<ReturnType<typeof replyAboutCase>> | null = null;
+  let motivo: ReturnType<typeof caseConversationReason> | null = null;
   try {
-    response = await responderSobreOCaso(
+    response = await replyAboutCase(
       pool,
       deps.llmCfg,
       {
@@ -526,7 +526,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       { registry: deps.registry, log: deps.log },
     );
   } catch (error) {
-    motivo = motivoDaConversaDoCaso(error);
+    motivo = caseConversationReason(error);
     errorCode = motivo.codigo;
     // This `catch` is NOT anonymous: the three configuration errors happen
     // BEFORE `runModelCall`'s `try` and do not create a row in `llm_calls` — without …

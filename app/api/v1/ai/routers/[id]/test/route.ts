@@ -7,18 +7,18 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { env } from "@/lib/env";
-import { llmEdgeConfigFromEnv, temIaDeSempre } from "@/lib/agent-engine/edge/llm/credentials";
+import { llmEdgeConfigFromEnv, hasUsualAi } from "@/lib/agent-engine/edge/llm/credentials";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent, type IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
-import { destinoDoVeredito, vereditoConfiavelDoRoteador } from "@/lib/agent-engine/agent/resolve-turn-agent";
-import { consultarJevNoRoteador, registrarRoteadorDoJev } from "@/lib/ai/decisao/roteador";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { verdictDestination, trustedRouterVerdict } from "@/lib/agent-engine/agent/resolve-turn-agent";
+import { consultJevInRouter, recordJevRouter } from "@/lib/ai/decisao/roteador";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -49,10 +49,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers_test", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers_test", requestId);
   if (cap) return cap;
 
   let rawBody: unknown;
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const llmCfg = llmEdgeConfigFromEnv(env);
   const log = createLogger();
 
-  const jev = consultarJevNoRoteador(pool, {
+  const jev = consultJevInRouter(pool, {
     organizationId,
     mensagem: parsed.data.message,
     membros: loaded.members,
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // The same turn rule (decision B, doc 89): without the always-on AI, the Jev doesn't
   // decide on its own even in the preview — the comparison applies, and R2.
   const independent = mode === "sob_demanda" && jevState === "decidindo" &&
-    await temIaDeSempre(pool, llmCfg, organizationId, loaded.classifierProvider);
+    await hasUsualAi(pool, llmCfg, organizationId, loaded.classifierProvider);
   const classify = () => classifyIntent(
     pool, llmCfg,
     { tenantId: organizationId, leadId: null, jobId: null, router: loaded, signal: parsed.data.message },
@@ -125,11 +125,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // the same rule as the real turn determines whether the reserve must be called.
   const comparison = independent ? null : classify();
   const jevChoice = await jev.escolha;
-  const jevTrusted = vereditoConfiavelDoRoteador(loaded, jevChoice?.veredito ?? null);
+  const jevTrusted = trustedRouterVerdict(loaded, jevChoice?.veredito ?? null);
   const aiConsulted = !independent || !jevTrusted;
   const verdict = comparison !== null ? await comparison : aiConsulted ? await classify() : null;
   if (jevChoice !== null) {
-    await registrarRoteadorDoJev(pool, {
+    await recordJevRouter(pool, {
       organizationId,
       contactId: null,
       jobId: null,
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // Without a verdict, or below the minimum, production falls back to fallback/generic — and the
   // test panel can't pretend it matched (whole-branch review item 3).
   const agentFor = (v: IntentVerdict | null): string | null =>
-    destinoDoVeredito(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
+    verdictDestination(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
   const lookupAgentName = async (agentId: string | null): Promise<string | null> => {
     if (!agentId) return null;
     const { data: agentRow } = await admin

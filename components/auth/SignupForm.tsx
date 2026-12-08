@@ -8,12 +8,12 @@ import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { fusoDoNavegador } from "@/lib/tempo/fuso-do-navegador";
+import { browserTimeZone } from "@/lib/tempo/fuso-do-navegador";
 import {
   signupSchema,
-  signupComConviteSchema,
+  signupWithInvitationSchema,
   type SignupInput,
-  type SignupComConviteInput,
+  type SignupWithInvitationInput,
 } from "@/lib/auth/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +21,11 @@ import { Label } from "@/components/ui/label";
 import { signUp } from "@/app/actions/auth/signUp";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
-import type { PlanoDoCadastro } from "@/lib/cobranca/cadastro";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
+import type { SignupPlan } from "@/lib/cobranca/cadastro";
 import { formatCents } from "@/lib/money";
 
-export interface ConviteDoSignup {
+export interface SignupInvitation {
   token: string;
   email: string;
 }
@@ -35,14 +35,14 @@ export function SignupForm({
   planos: plans = [],
   planoInicial: planInitial,
 }: {
-  convite?: ConviteDoSignup;
-  planos?: readonly PlanoDoCadastro[];
+  convite?: SignupInvitation;
+  planos?: readonly SignupPlan[];
   planoInicial?: string;
 }) {
   const t = useT();
   const language = useIdioma();
   const router = useRouter();
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [serverError, setServerError] = useState<string | null>(null);
   const [accountExisting, setAccountExisting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function SignupForm({
     formState: { errors },
   } = useForm<SignupInput & { full_name: string }>({
     resolver: (invitation
-      ? zodResolver(signupComConviteSchema)
+      ? zodResolver(signupWithInvitationSchema)
       : zodResolver(signupSchema)) as unknown as Resolver<SignupInput & { full_name: string }>,
     defaultValues: {
       full_name: "",
@@ -73,7 +73,7 @@ export function SignupForm({
 
   const onSubmit = (values: SignupInput & { full_name: string }) => {
     setServerError(null);
-    const entry: SignupInput | SignupComConviteInput = invitation
+    const entry: SignupInput | SignupWithInvitationInput = invitation
       ? {
           full_name: values.full_name,
           email: invitation.email,
@@ -81,7 +81,7 @@ export function SignupForm({
           password_confirm: values.password_confirm,
         }
       : { ...values, continuar_pagamento: planSelected?.trial_dias === 0 };
-    void send(() => signUp(entry, invitation?.token, { idioma: language, fuso: fusoDoNavegador() }), (res) => {
+    void send(() => signUp(entry, invitation?.token, { idioma: language, fuso: browserTimeZone() }), (res) => {
       if (res.ok) {
         if (res.sessao_ativa) {
           router.replace(invitation ? `/team/accept-invite/${invitation.token}` : "/get-started");
@@ -295,7 +295,7 @@ export function SignupForm({
           {serverError}
         </div>
       )}
-      {withoutResponse && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Creating account...") : t(!invitation && planSelected?.trial_dias === 0 ? "Create account and continue to payment" : "Create account")}
       </Button>

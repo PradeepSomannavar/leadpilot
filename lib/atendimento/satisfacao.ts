@@ -1,30 +1,30 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaDoTexto } from "@/lib/i18n/idiomas";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { translate } from "@/lib/i18n/dicionario";
+import { textLanguage } from "@/lib/i18n/idiomas";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 
 
 
-export const JANELA_DA_NOTA_HORAS = 24;
+export const RATING_WINDOW_HOURS = 24;
 
 
-export const JANELA_MAXIMA_HORAS = 168;
+export const MAX_WINDOW_HOURS = 168;
 
 
-export const TEXTO_DA_PERGUNTA_PADRAO =
+export const DEFAULT_QUESTION_TEXT =
   "From 1 to 5, how would you rate this support? Reply with just the number.";
 
-export interface OpcaoDaSatisfacao {
+export interface SatisfactionOption {
   ligado: boolean;
   janela_horas: number;
   pergunta: string;
 }
 
 
-export function lerOpcaoDaSatisfacao(settings: unknown): OpcaoDaSatisfacao {
+export function readSatisfactionOption(settings: unknown): SatisfactionOption {
   const root = (settings ?? {}) as Record<string, unknown>;
   const block = (root.satisfacao ?? null) as Record<string, unknown> | null;
   const window = Number(block?.janela_horas);
@@ -32,15 +32,15 @@ export function lerOpcaoDaSatisfacao(settings: unknown): OpcaoDaSatisfacao {
   return {
     ligado: block?.ligado === true,
     janela_horas:
-      Number.isFinite(window) && window >= 1 && window <= JANELA_MAXIMA_HORAS
+      Number.isFinite(window) && window >= 1 && window <= MAX_WINDOW_HOURS
         ? Math.round(window)
-        : JANELA_DA_NOTA_HORAS,
-    pergunta: question || TEXTO_DA_PERGUNTA_PADRAO,
+        : RATING_WINDOW_HOURS,
+    pergunta: question || DEFAULT_QUESTION_TEXT,
   };
 }
 
 
-export function lerNotaDaResposta(text: string | null | undefined): number | null {
+export function readRatingFromReply(text: string | null | undefined): number | null {
   if (typeof text !== "string") return null;
   const cleaned = text
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2705}\u{274C}]/gu, " ")
@@ -58,7 +58,7 @@ function expired(expiresAt: string | null | undefined, when: Date): boolean {
   return Number.isFinite(limit) && when.getTime() > limit;
 }
 
-export type DesfechoDoPedido =
+export type RequestOutcome =
   | { pedida: true; pedidoId: string }
   | {
       pedida: false;
@@ -80,7 +80,7 @@ interface OrganizationRow {
 }
 
 
-export async function pedirSatisfacaoAoEncerrar(
+export async function requestSatisfactionOnClose(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -91,7 +91,7 @@ export async function pedirSatisfacaoAoEncerrar(
     settings?: unknown;
     agora?: Date;
   },
-): Promise<DesfechoDoPedido> {
+): Promise<RequestOutcome> {
   let requestId: string | undefined;
   try {
     let settings = input.settings;
@@ -105,7 +105,7 @@ export async function pedirSatisfacaoAoEncerrar(
       settings = (data as OrganizationRow | null)?.settings;
       locale = (data as OrganizationRow | null)?.locale ?? null;
     }
-    const option = lerOpcaoDaSatisfacao(settings);
+    const option = readSatisfactionOption(settings);
     if (!option.ligado) return { pedida: false, motivo: "desligada" };
     if (!input.contactId) return { pedida: false, motivo: "sem_contato" };
 
@@ -125,7 +125,7 @@ export async function pedirSatisfacaoAoEncerrar(
     const now = input.agora ?? new Date();
     if (
       input.channelSessionId &&
-      (await adiarAteAJanelaAbrir(admin, input.organizationId, input.channelSessionId, now)) !== null
+      (await deferUntilWindowOpens(admin, input.organizationId, input.channelSessionId, now)) !== null
     ) {
       return { pedida: false, motivo: "fora_da_janela" };
     }
@@ -156,8 +156,8 @@ export async function pedirSatisfacaoAoEncerrar(
 
 
     const question =
-      option.pergunta === TEXTO_DA_PERGUNTA_PADRAO
-        ? traduzir(TEXTO_DA_PERGUNTA_PADRAO, idiomaDoTexto(locale))
+      option.pergunta === DEFAULT_QUESTION_TEXT
+        ? translate(DEFAULT_QUESTION_TEXT, textLanguage(locale))
         : option.pergunta;
 
     const { sendMessageHandler } = await import("@/app/api/v1/messages/_handler");
@@ -194,7 +194,7 @@ export async function pedirSatisfacaoAoEncerrar(
         // perguntei", e a varredura de vencidos fecha o pedido no fim da janela.
       }
     }
-    if (error instanceof OrgNaoOperanteError) return { pedida: false, motivo: "org_parada" };
+    if (error instanceof InactiveOrgError) return { pedida: false, motivo: "org_parada" };
     return { pedida: false, motivo: "erro" };
   }
 }
@@ -209,7 +209,7 @@ async function closeWithoutScore(admin: SupabaseClient, organizationId: string, 
 }
 
 
-export async function capturarRespostaDeSatisfacao(
+export async function captureSatisfactionReply(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -224,7 +224,7 @@ export async function capturarRespostaDeSatisfacao(
   pedidoId?: string;
   motivo?: "sem_pedido" | "nao_e_nota" | "vencida" | "conversa_seguiu";
 }> {
-  const score = lerNotaDaResposta(input.texto);
+  const score = readRatingFromReply(input.texto);
   if (score === null) return { capturada: false, motivo: "nao_e_nota" };
 
   try {
@@ -291,7 +291,7 @@ export async function capturarRespostaDeSatisfacao(
 }
 
 
-export async function fecharPedidosVencidos(
+export async function closeExpiredRequests(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {
@@ -303,7 +303,7 @@ export async function fecharPedidosVencidos(
   return Number.isFinite(total) ? total : 0;
 }
 
-export interface ResumoDaSatisfacao {
+export interface SatisfactionSummary {
   media: number | null;
   respostas: number;
   pedidos: number;
@@ -316,10 +316,10 @@ export interface ResumoDaSatisfacao {
  * Média e contagem do período — SÓ para quem gerencia. O piso é conferido na
  * rota (`requireRole("manager")`) e de novo na policy de leitura da tabela:
  */
-export async function resumoDaSatisfacao(
+export async function satisfactionSummary(
   admin: SupabaseClient,
   input: { organizationId: string; de?: string | null; ate?: string | null },
-): Promise<ResumoDaSatisfacao> {
+): Promise<SatisfactionSummary> {
   const { data, error } = await admin.rpc("fn_satisfacao_resumo", {
     p_org: input.organizationId,
     p_de: input.de ?? null,

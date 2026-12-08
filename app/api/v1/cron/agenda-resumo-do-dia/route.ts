@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { aplicaResumoDoDia } from "@/lib/agenda/aviso-de-agendamento";
-import { criarDepsDoAvisoDeAgendamento } from "@/lib/agenda/aviso-de-agendamento.handler";
-import { aplicaLembretesAoDono, createSupabaseLembreteAoDonoDb } from "@/lib/agenda/lembrete-ao-dono";
+import { applyDailySummary } from "@/lib/agenda/aviso-de-agendamento";
+import { createAppointmentNoticeDeps } from "@/lib/agenda/aviso-de-agendamento.handler";
+import { applyOwnerReminders, createSupabaseOwnerReminderDb } from "@/lib/agenda/lembrete-ao-dono";
 import { ok, fail } from "@/lib/api/wrappers";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ const MAX_ORGANIZATIONS = 200;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -37,11 +37,11 @@ async function handle(req: NextRequest): Promise<Response> {
   if (enabled.length === 0) return ok({ organizacoes: 0, enviados: 0, desfechos: {} }, { requestId });
 
   // A stopped organization (suspended, redacted, archived) neither spends nor speaks.
-  const stopped = new Set(await idsDeOrgsParadas(admin));
-  const deps = await criarDepsDoAvisoDeAgendamento();
+  const stopped = new Set(await inactiveOrgIds(admin));
+  const deps = await createAppointmentNoticeDeps();
   // THE REMINDER TO THE OWNER (migration 9326) runs in the SAME run and through the SAME
   // send path: whoever didn't turn on `lembrar_antes` leaves on the first step.
-  const reminderDb = createSupabaseLembreteAoDonoDb(admin);
+  const reminderDb = createSupabaseOwnerReminderDb(admin);
 
   let sent = 0;
   let reminders = 0;
@@ -56,7 +56,7 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     }
     try {
-      const reminder = await aplicaLembretesAoDono(deps, reminderDb, orgId);
+      const reminder = await applyOwnerReminders(deps, reminderDb, orgId);
       reminders += reminder.enviados;
       for (const [key, n] of Object.entries(reminder.desfechos)) {
         outcomes[`lembrete:${key}`] = (outcomes[`lembrete:${key}`] ?? 0) + n;
@@ -70,7 +70,7 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
     try {
-      const outcome = await aplicaResumoDoDia(deps, orgId);
+      const outcome = await applyDailySummary(deps, orgId);
       if (outcome.status === "ok") sent += 1;
       // Only the detail prefix: `ja_resolvido:enviado` and `ja_resolvido:falhou`
       // are the same number in the run's count.

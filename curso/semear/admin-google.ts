@@ -1,11 +1,11 @@
-import { type Contexto, semErro } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const r = await c.db.from("platform_google_oauth").select("client_id, client_secret_encrypted").eq("id", 1).maybeSingle();
-  semErro(r, "ler platform_google_oauth");
+  assertNoError(r, "ler platform_google_oauth");
   const row = r.data as { client_id: string | null; client_secret_encrypted: string | null } | null;
   if (row && (row.client_id || row.client_secret_encrypted)) {
-    semErro(
+    assertNoError(
       await c.db.from("platform_google_oauth").update({ client_id: null, client_secret_encrypted: null }).eq("id", 1),
       "esvaziar platform_google_oauth",
     );

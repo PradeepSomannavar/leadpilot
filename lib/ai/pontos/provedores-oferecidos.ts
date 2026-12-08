@@ -1,31 +1,31 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
-import { ehProvedorSuportado, IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "./provedores";
+import { isSupportedProvider, PROVIDER_IDS, SUBSCRIPTION_PROVIDER } from "./provedores";
 
 
-export const MENSAGEM_PROVEDOR_DESLIGADO =
+export const PROVIDER_DISABLED_MESSAGE =
   "the ChatGPT subscription is turned off on this installation — whoever administers the server turns it on in Optional features";
 
-export async function provedorOferecido(db: SupabaseClient): Promise<(id: string) => boolean> {
-  const subscriptionEnabled = await moduloLigado(db, "login_codex");
+export async function isProviderOffered(db: SupabaseClient): Promise<(id: string) => boolean> {
+  const subscriptionEnabled = await isModuleEnabled(db, "login_codex");
   return (id) =>
-    ehProvedorSuportado(id) && (id !== PROVEDOR_POR_ASSINATURA || subscriptionEnabled);
+    isSupportedProvider(id) && (id !== SUBSCRIPTION_PROVIDER || subscriptionEnabled);
 }
 
 
-export async function idsDosProvedoresOferecidos(db: SupabaseClient): Promise<string[]> {
-  const offers = await provedorOferecido(db);
-  return IDS_DE_PROVEDOR.filter(offers);
+export async function offeredProviderIds(db: SupabaseClient): Promise<string[]> {
+  const offers = await isProviderOffered(db);
+  return PROVIDER_IDS.filter(offers);
 }
 
 
-export async function provedorDesligadoNaInstalacao(
+export async function isProviderDisabledForInstallation(
   db: SupabaseClient,
   id: string | undefined,
 ): Promise<boolean> {
-  if (id !== PROVEDOR_POR_ASSINATURA) return false;
-  return !(await moduloLigado(db, "login_codex"));
+  if (id !== SUBSCRIPTION_PROVIDER) return false;
+  return !(await isModuleEnabled(db, "login_codex"));
 }

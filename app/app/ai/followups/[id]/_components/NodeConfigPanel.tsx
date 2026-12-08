@@ -11,7 +11,7 @@ import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import type { RFNode, RFNodeData } from "@/lib/followup/graph-mappers";
 import { Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { etapasPorFunil, nomeDaEtapa, useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
 
 import { ActionForm } from "./forms/ActionForm";
 import { ClassifyForm } from "./forms/ClassifyForm";
@@ -250,8 +250,8 @@ function ServiceFlowSettings({
   const save = (patch: Partial<NonNullable<FlowGraph["settings"]>>) => onSettingsChange?.({ ...current, ...patch });
 // #2630 — PIPELINE STAGES. The selector shows "Stage · Pipeline" (the pipeline
 // is included in the item text, as in the stage trigger:
-  const { etapas: stages, carregando: stagesLoading, falhou: stagesFailed } = useEtapasDeGatilho();
-  const pipelines = etapasPorFunil(stages);
+  const { etapas: stages, carregando: stagesLoading, falhou: stagesFailed } = useTriggerStages();
+  const pipelines = stagesByPipeline(stages);
   const pipelineStages = settings?.etapas_do_funil ?? [];
   const toggleStage = (stageId: string) => {
     const list = pipelineStages.includes(stageId)
@@ -320,7 +320,7 @@ function ServiceFlowSettings({
                     checked={pipelineStages.includes(stage.stageId)}
                     onChange={() => toggleStage(stage.stageId)}
                   />
-                  {nomeDaEtapa(stage)}
+                  {stageName(stage)}
                 </label>
               ))}
             </div>

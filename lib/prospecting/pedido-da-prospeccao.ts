@@ -1,5 +1,5 @@
-export const PREFIXO_DO_PEDIDO_DA_PROSPECCAO = "prospecting:";
+export const PROSPECTING_REQUEST_PREFIX = "prospecting:";
 
-export function pedidoDaProspeccao(id: string): string {
-  return `${PREFIXO_DO_PEDIDO_DA_PROSPECCAO}${id}`;
+export function prospectingRequest(id: string): string {
+  return `${PROSPECTING_REQUEST_PREFIX}${id}`;
 }

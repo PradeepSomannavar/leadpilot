@@ -2,12 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR, phoneLookupVariants } from "./phone-variants";
 
-export interface ContatoCandidato {
+export interface CandidateContact {
   id: string;
   phone_number: string | null;
 }
 
-export function escolherContatoCanonico<T extends ContatoCandidato>(
+export function chooseCanonicalContact<T extends CandidateContact>(
   candidates: readonly T[],
   rawPhone: string,
 ): T | null {
@@ -44,7 +44,7 @@ async function contactOwnerOfExtra(
   return { contactId, numero: number };
 }
 
-export async function contatosDonosDosExtras(
+export async function contactsOwningExtras(
   admin: SupabaseClient,
   orgId: string,
   numbers: readonly string[],
@@ -113,13 +113,13 @@ async function searchByVariants(
     .in("phone_number", variants)
     .is("is_merged_into", null)
     .limit(4);
-  const rowsLocal = (data ?? []) as unknown as ContatoCandidato[];
-  const primary = (escolherContatoCanonico(rowsLocal, rawPhone) as Record<string, unknown> | null) ?? null;
+  const rowsLocal = (data ?? []) as unknown as CandidateContact[];
+  const primary = (chooseCanonicalContact(rowsLocal, rawPhone) as Record<string, unknown> | null) ?? null;
   if (primary) return primary;
   return searchByExtra(admin, orgId, rawPhone, columnsLocal);
 }
 
-export async function encontrarContatoPorTelefone(
+export async function findContactByPhone(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
@@ -128,7 +128,7 @@ export async function encontrarContatoPorTelefone(
   return (rowLocal as { id: string; phone_number: string; achado_pelo_extra?: boolean } | null) ?? null;
 }
 
-export async function encontrarContatoPorTelefoneComBloqueio(
+export async function findContactByPhoneWithBlock(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
@@ -150,7 +150,7 @@ export async function encontrarContatoPorTelefoneComBloqueio(
   );
 }
 
-export async function encontrarContatoPorTelefoneComAnonimizacao(
+export async function findContactByPhoneWithAnonymization(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
@@ -176,7 +176,7 @@ export async function encontrarContatoPorTelefoneComAnonimizacao(
   );
 }
 
-export async function encontrarContatoPorTelefoneComNome(
+export async function findContactByPhoneWithName(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
@@ -185,7 +185,7 @@ export async function encontrarContatoPorTelefoneComNome(
   return (rowLocal4 as { id: string; phone_number: string | null; name: string | null; achado_pelo_extra?: boolean } | null) ?? null;
 }
 
-export async function idsDoContatoEGemeos(
+export async function contactAndTwinIds(
   admin: SupabaseClient,
   orgId: string,
   contactId: string,

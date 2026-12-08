@@ -7,22 +7,22 @@ vi.hoisted(() => {
 });
 
 import {
-  guardarCredencial,
-  guardarCredencialDoLogin,
-  rotacionarCredencial,
+  saveCredential,
+  saveLoginCredential,
+  rotateCredential,
 } from "@/lib/ai/credenciais/guardar";
 import {
-  guardarLoginCodex,
-  lerLoginCodex,
-  renovarComTravaDeBanco,
+  saveCodexLogin,
+  readCodexLogin,
+  renewWithDatabaseLock,
 } from "@/lib/ai/credenciais/login-codex";
 import { audit } from "@/lib/audit";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
-import type { TokensDoCodex } from "@/lib/ai/pontos/pkce-da-assinatura";
+import type { CodexTokens } from "@/lib/ai/pontos/pkce-da-assinatura";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
@@ -41,13 +41,13 @@ vi.mock("@/lib/ai/provider-validators", () => ({
 }));
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => state.modulo),
+  isModuleEnabled: vi.fn(async () => state.modulo),
 }));
 
 function admin() {
   return new FakeSupabase();
 }
-const tokens: TokensDoCodex = {
+const tokens: CodexTokens = {
   access_token: "at-1234567890",
   refresh_token: "rt-9876543210",
   client_id: "siwc-client-test",
@@ -63,7 +63,7 @@ beforeEach(() => {
 describe("record the company account (items 3 and 4)", () => {
   it("the recording is born with validated_at and the last4 is the access_token", async () => {
     const fake = admin();
-    const r = await guardarCredencialDoLogin({
+    const r = await saveLoginCredential({
       admin: fake as never,
       orgId: org,
       userId: user,
@@ -71,7 +71,7 @@ describe("record the company account (items 3 and 4)", () => {
       apiKey: JSON.stringify(tokens),
     });
     expect(r.ok).toBe(true);
-    expect(fake.linha!.provider).toBe(PROVEDOR_POR_ASSINATURA);
+    expect(fake.linha!.provider).toBe(SUBSCRIPTION_PROVIDER);
     const row = fake.linha!;
     expect(typeof row.validated_at).toBe("string");
     expect(row.validated_at).not.toBeNull();
@@ -85,11 +85,11 @@ describe("record the company account (items 3 and 4)", () => {
 
   it("the generic registration refuses the signature and does not record anything", async () => {
     const fake = admin();
-    const r = await guardarCredencial({
+    const r = await saveCredential({
       admin: fake as never,
       orgId: org,
       userId: user,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       label: "colada",
       apiKey: "sk-texto-colado-qualquer",
     });
@@ -99,7 +99,7 @@ describe("record the company account (items 3 and 4)", () => {
 
   it("the generic registration continues to record other providers, without a validated mark", async () => {
     const fake = admin();
-    const r = await guardarCredencial({
+    const r = await saveCredential({
       admin: fake as never,
       orgId: org,
       userId: user,
@@ -117,17 +117,17 @@ describe("record the company account (items 3 and 4)", () => {
     fake.linha = {
       id: credId,
       organization_id: org,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       label: "Assinatura do Codex (ChatGPT)",
       is_active: true,
       updated_at: new Date(Date.now() - 60_000).toISOString(),
     };
-    const r = await rotacionarCredencial({
+    const r = await rotateCredential({
       admin: fake as never,
       orgId: org,
       userId: user,
       credentialId: credId,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       apiKey: JSON.stringify({ ...tokens, access_token: "at-novo" }),
     });
     expect(r.ok).toBe(true);
@@ -140,18 +140,18 @@ describe("record the company account (items 3 and 4)", () => {
     fake.linha = {
       id: credId,
       organization_id: org,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       label: "Assinatura do Codex (ChatGPT)",
       is_active: true,
       models_available: ["gpt-da-conta-antiga"],
       updated_at: new Date(Date.now() - 60_000).toISOString(),
     };
-    const r = await rotacionarCredencial({
+    const r = await rotateCredential({
       admin: fake as never,
       orgId: org,
       userId: user,
       credentialId: credId,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       apiKey: JSON.stringify({ ...tokens, access_token: "at-outra-conta" }),
     });
     expect(r.ok).toBe(true);
@@ -161,7 +161,7 @@ describe("record the company account (items 3 and 4)", () => {
   it("with the installation module turned off, nothing is recorded", async () => {
     state.modulo = false;
     const fake = admin();
-    const r = await guardarLoginCodex({ admin: fake as never, orgId: org, userId: user, tokens });
+    const r = await saveCodexLogin({ admin: fake as never, orgId: org, userId: user, tokens });
     expect(r).toEqual({ ok: false, motivo: "modulo_desligado" });
     expect(fake.linha).toBeNull();
   });
@@ -173,7 +173,7 @@ describe("no generic reader uses the tokens' JSON as a key (item 9)", () => {
     fake.linha = {
       id: credId,
       organization_id: org,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       label: "Assinatura do Codex (ChatGPT)",
       is_active: true,
       validated_at: new Date().toISOString(),
@@ -220,7 +220,7 @@ describe("no generic reader uses the tokens' JSON as a key (item 9)", () => {
     const ofCredentials = sqls.filter((s) => s.includes("ai_provider_credentials"));
     expect(ofCredentials.length).toBe(2);
     for (const sql of ofCredentials) {
-      expect(sql).toContain(`provider <> '${PROVEDOR_POR_ASSINATURA}'`);
+      expect(sql).toContain(`provider <> '${SUBSCRIPTION_PROVIDER}'`);
     }
 
     expect(sqls.filter((s) => s.includes("ai_budgets"))).toHaveLength(2);
@@ -233,7 +233,7 @@ describe("the renewal lock is ON THE BANK (item 8)", () => {
     return {
       id: credId,
       organization_id: org,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       label: "Assinatura do Codex (ChatGPT)",
       is_active: true,
       validated_at: new Date().toISOString(),
@@ -248,15 +248,15 @@ describe("the renewal lock is ON THE BANK (item 8)", () => {
     const fake = admin();
     fake.linha = rowEncrypted();
     let calls = 0;
-    const renew = async (current: TokensDoCodex): Promise<TokensDoCodex> => {
+    const renew = async (current: CodexTokens): Promise<CodexTokens> => {
       calls += 1;
       await new Promise((r) => setTimeout(r, 5));
       return { ...current, access_token: "at-rotacionado", refresh_token: "rt-rotacionado" };
     };
 
     const [a, b] = await Promise.all([
-      renovarComTravaDeBanco({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar: renew }),
-      renovarComTravaDeBanco({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar: renew }),
+      renewWithDatabaseLock({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar: renew }),
+      renewWithDatabaseLock({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar: renew }),
     ]);
 
     expect(calls).toBe(1);
@@ -272,7 +272,7 @@ describe("the renewal lock is ON THE BANK (item 8)", () => {
     const fake = admin();
     fake.linha = rowEncrypted();
     let calls = 0;
-    const r = await renovarComTravaDeBanco({
+    const r = await renewWithDatabaseLock({
       admin: fake as never,
       orgId: org,
       credentialId: credId,
@@ -294,7 +294,7 @@ describe("the renewal lock is ON THE BANK (item 8)", () => {
       vi.mocked(audit).mockClear();
       const fake = admin();
       fake.linha = rowEncrypted();
-      const r = await renovarComTravaDeBanco({
+      const r = await renewWithDatabaseLock({
         admin: fake as never,
         orgId: org,
         credentialId: credId,
@@ -309,7 +309,7 @@ describe("the renewal lock is ON THE BANK (item 8)", () => {
   it("auto-renew keeps the account's model list (otherwise every Post gives model_not_found)", async () => {
     const fake = admin();
     fake.linha = { ...rowEncrypted(), models_available: ["gpt-6-luna", "gpt-6"] };
-    const r = await renovarComTravaDeBanco({
+    const r = await renewWithDatabaseLock({
       admin: fake as never,
       orgId: org,
       credentialId: credId,
@@ -328,7 +328,7 @@ describe("readLoginCodex: the disconnected module stops reading", () => {
     return {
       id: credId,
       organization_id: org,
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       is_active: true,
       validated_at: new Date().toISOString(),
       api_key_encrypted: bufToBytea(c.ciphertext),
@@ -340,13 +340,13 @@ describe("readLoginCodex: the disconnected module stops reading", () => {
   it("on, returns the recorded pair (control: the line is readable)", async () => {
     const fake = admin();
     fake.linha = rowValidates();
-    expect(await lerLoginCodex({ admin: fake as never, orgId: org })).toEqual(tokens);
+    expect(await readCodexLogin({ admin: fake as never, orgId: org })).toEqual(tokens);
   });
 
   it("off, returns null with the SAME line in the bank", async () => {
     state.modulo = false;
     const fake = admin();
     fake.linha = rowValidates();
-    expect(await lerLoginCodex({ admin: fake as never, orgId: org })).toBeNull();
+    expect(await readCodexLogin({ admin: fake as never, orgId: org })).toBeNull();
   });
 });

@@ -6,10 +6,10 @@ import * as path from "node:path";
 import { vi } from "vitest";
 
 import {
-  anunciarDestino,
-  credenciaisSupabaseDeTeste,
-  destinoEhLocal,
-  type CredenciaisSupabase,
+  announceTarget,
+  testSupabaseCredentials,
+  isLocalTarget,
+  type SupabaseCredentials,
 } from "../../scripts/lib/env-de-teste";
 
 const VARS = [
@@ -55,7 +55,7 @@ function writeEnvLocal(rows: Record<string, string>): void {
 }
 
 
-function travessiaComplete(c: CredenciaisSupabase): string[] {
+function travessiaComplete(c: SupabaseCredentials): string[] {
   return (["url", "serviceRole", "dbUrl"] as const).filter((k) => c[k] === "");
 }
 
@@ -66,7 +66,7 @@ describe("credentialsSupabaseDeTeste — the crossing arrives in one piece", () 
       SUPABASE_SERVICE_ROLE_KEY: "srk-arquivo",
       SUPABASE_DB_URL: DB_URL,
     });
-    const c = credenciaisSupabaseDeTeste();
+    const c = testSupabaseCredentials();
     expect(c.origem).toBe("arquivo");
     expect(c.dbUrl).toBe(DB_URL);
     expect(travessiaComplete(c)).toEqual([]);
@@ -76,7 +76,7 @@ describe("credentialsSupabaseDeTeste — the crossing arrives in one piece", () 
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "srk-ambiente";
     process.env.SUPABASE_DB_URL = DB_URL;
-    const c = credenciaisSupabaseDeTeste();
+    const c = testSupabaseCredentials();
     expect(c.origem).toBe("ambiente");
     expect(
       c.dbUrl,
@@ -91,7 +91,7 @@ describe("credentialsSupabaseDeTeste — the crossing arrives in one piece", () 
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "srk-ambiente";
     writeEnvLocal({ SUPABASE_DB_URL: DB_URL });
-    const c = credenciaisSupabaseDeTeste();
+    const c = testSupabaseCredentials();
     expect(c.origem).toBe("ambiente");
     expect(c.dbUrl).toBe(DB_URL);
   });
@@ -101,26 +101,26 @@ describe("credentialsSupabaseDeTeste — the crossing arrives in one piece", () 
     process.env.SUPABASE_SERVICE_ROLE_KEY = "srk-ambiente";
     process.env.SUPABASE_DB_URL = DB_URL;
     writeEnvLocal({ SUPABASE_DB_URL: "postgresql://nao-use@producao:5432/postgres" });
-    expect(credenciaisSupabaseDeTeste().dbUrl).toBe(DB_URL);
+    expect(testSupabaseCredentials().dbUrl).toBe(DB_URL);
   });
 
   it("without any credentials, launches instead of returning empty", () => {
 
 
-    expect(() => credenciaisSupabaseDeTeste()).toThrow(/credenciais do Supabase/i);
+    expect(() => testSupabaseCredentials()).toThrow(/credenciais do Supabase/i);
   });
 });
 
 describe("advertiseDestino — the label tells the truth about BOTH channels", () => {
   const REMOTO_DB = "postgresql://postgres:senha-secreta@db.abcdefgh.supabase.co:5432/postgres";
 
-  function capturar(c: Partial<CredenciaisSupabase>): { info: string[]; warn: string[] } {
+  function capturar(c: Partial<SupabaseCredentials>): { info: string[]; warn: string[] } {
     const info: string[] = [];
     const warn: string[] = [];
     const spyI = vi.spyOn(console, "info").mockImplementation((...a) => void info.push(a.join(" ")));
     const spyW = vi.spyOn(console, "warn").mockImplementation((...a) => void warn.push(a.join(" ")));
     try {
-      anunciarDestino("teste", {
+      announceTarget("teste", {
         url: "http://127.0.0.1:54321",
         serviceRole: "srk",
         anonKey: "anon",
@@ -138,13 +138,13 @@ describe("advertiseDestino — the label tells the truth about BOTH channels", (
 
   it("recognizes loopback in both target formats", () => {
 
-    expect(destinoEhLocal("http://127.0.0.1:54321")).toBe(true);
-    expect(destinoEhLocal("http://localhost:54321")).toBe(true);
-    expect(destinoEhLocal(DB_URL)).toBe(true);
-    expect(destinoEhLocal(REMOTO_DB)).toBe(false);
-    expect(destinoEhLocal("https://porysaiysiztn.supabase.co")).toBe(false);
+    expect(isLocalTarget("http://127.0.0.1:54321")).toBe(true);
+    expect(isLocalTarget("http://localhost:54321")).toBe(true);
+    expect(isLocalTarget(DB_URL)).toBe(true);
+    expect(isLocalTarget(REMOTO_DB)).toBe(false);
+    expect(isLocalTarget("https://porysaiysiztn.supabase.co")).toBe(false);
 
-    expect(destinoEhLocal("")).toBe(true);
+    expect(isLocalTarget("")).toBe(true);
   });
 
   it("compares entire HOSTNAME — DNS name starting with 127. is remote", () => {
@@ -156,7 +156,7 @@ describe("advertiseDestino — the label tells the truth about BOTH channels", (
       "http://localhostx:54321",
       "não é url",
     ]) {
-      expect(destinoEhLocal(remoto), remoto).toBe(false);
+      expect(isLocalTarget(remoto), remoto).toBe(false);
     }
     for (const local of [
       "http://127.0.0.1:54321",
@@ -166,7 +166,7 @@ describe("advertiseDestino — the label tells the truth about BOTH channels", (
 
       "postgresql://postgres:postgres@[::1]:54322/postgres",
     ]) {
-      expect(destinoEhLocal(local), local).toBe(true);
+      expect(isLocalTarget(local), local).toBe(true);
     }
   });
 

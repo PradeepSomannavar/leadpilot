@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { VinculoDaMarcacao } from "./VinculoDaMarcacao";
+import { BookingLink } from "./VinculoDaMarcacao";
 
 const get = vi.fn();
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: (...a: unknown[]) => get(...a) } }));
@@ -49,7 +49,7 @@ describe("VinculoDaMarcacao", () => {
   it("offers creation when search finds nobody", async () => {
     responderCom([]);
     const user = userEvent.setup();
-    envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
+    envolver(<BookingLink contactId="" conversationId="" onChange={vi.fn()} />);
 
     await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
 
@@ -60,7 +60,7 @@ describe("VinculoDaMarcacao", () => {
   it("does NOT offer creation when search finds someone", async () => {
     responderCom([{ id: "c-1", name: "Joana Prado" }]);
     const user = userEvent.setup();
-    envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
+    envolver(<BookingLink contactId="" conversationId="" onChange={vi.fn()} />);
 
     await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
 
@@ -72,7 +72,7 @@ describe("VinculoDaMarcacao", () => {
     responderCom([]);
     const onChange = vi.fn();
     const user = userEvent.setup();
-    envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={onChange} />);
+    envolver(<BookingLink contactId="" conversationId="" onChange={onChange} />);
 
     await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
     await waitFor(() => expect(screen.getByRole("button", { name: /Create/i })).toBeInTheDocument());
@@ -89,7 +89,7 @@ describe("VinculoDaMarcacao", () => {
 
   it("does not offer creation before typing", async () => {
     responderCom([]);
-    envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
+    envolver(<BookingLink contactId="" conversationId="" onChange={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: /Create/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Search client/i)).not.toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("VinculoDaMarcacao", () => {
 
   it("the label points to the input holding the contact id", () => {
     responderCom([]);
-    envolver(<VinculoDaMarcacao contactId="c-1" conversationId="" onChange={vi.fn()} />);
+    envolver(<BookingLink contactId="c-1" conversationId="" onChange={vi.fn()} />);
     expect(screen.getByLabelText(/Who will be attended to/i)).toHaveAttribute("data-contact-id", "c-1");
   });
 
@@ -105,7 +105,7 @@ describe("VinculoDaMarcacao", () => {
     responderCom([{ id: "c-1", name: "Joana Prado" }]);
     const onChange = vi.fn();
     const user = userEvent.setup();
-    envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={onChange} />);
+    envolver(<BookingLink contactId="" conversationId="" onChange={onChange} />);
 
     await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
     await waitFor(() => expect(screen.getByRole("option", { name: "Joana Prado" })).toBeInTheDocument());

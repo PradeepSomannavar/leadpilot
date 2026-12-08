@@ -5,7 +5,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { comIdempotencia } from "@/lib/api/idempotency";
+import { withIdempotency } from "@/lib/api/idempotency";
 import type * as Idempotencia from "@/lib/api/idempotency";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/api/idempotency", async (importOriginal) => {
   const real = await importOriginal<typeof Idempotencia>();
-  return { ...real, comIdempotencia: vi.fn(real.comIdempotencia) };
+  return { ...real, withIdempotency: vi.fn(real.withIdempotency) };
 });
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -194,7 +194,7 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     const supabase = fakeSupabase({ data: null });
     vi.mocked(createClient).mockResolvedValue(supabase as never);
     const receipt = { id: INSTALLMENT_ID, status: "pago", financial_entry_id: "fe-1" };
-    vi.mocked(comIdempotencia).mockResolvedValueOnce({
+    vi.mocked(withIdempotency).mockResolvedValueOnce({
       tipo: "replay",
       resposta: receipt,
       status: 200,
@@ -207,7 +207,7 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect((await res.json()).data).toEqual(receipt);
     expect(supabase.rpc).not.toHaveBeenCalled();
     // The hash includes the installment: reusing the key for a different installment conflicts instead of replaying.
-    expect(comIdempotencia).toHaveBeenCalledWith(
+    expect(withIdempotency).toHaveBeenCalledWith(
       expect.objectContaining({
         chave: IDEMPOTENCY_KEY,
         organizationId: ORG_ID,
@@ -219,7 +219,7 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
   it("the same key with a different body → 409 idempotency_conflict", async () => {
     authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ data: null }) as never);
-    vi.mocked(comIdempotencia).mockResolvedValueOnce({ tipo: "conflito" } as never);
+    vi.mocked(withIdempotency).mockResolvedValueOnce({ tipo: "conflito" } as never);
 
     const { POST } = await import("./route");
     const res = await POST(postReq({ account_id: ACCOUNT_ID }, IDEMPOTENCY_KEY), params);
@@ -233,7 +233,7 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "parcela_ja_paga", code: "22023" } }) as never,
     );
-    vi.mocked(comIdempotencia).mockImplementationOnce(async (entry) => ({
+    vi.mocked(withIdempotency).mockImplementationOnce(async (entry) => ({
       tipo: "executou",
       ...(await entry.executar()),
     }) as never);

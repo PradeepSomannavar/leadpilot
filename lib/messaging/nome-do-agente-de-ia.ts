@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger";
 const FORMAT_OF_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 
-export async function nomeDoAgenteDeIA(
+export async function aiAgentName(
   supabase: SupabaseClient,
   organizationId: string,
   agentId: string | null | undefined,

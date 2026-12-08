@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Robot, Plus, Trash, PencilSimple, FlowArrow } from "@/lib/ui/icons";
-import { SeloDeAutoria } from "@/components/operacao/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operacao/SeloDeAutoria";
 import {
   useAutomationRules,
   useUpdateAutomationRule,
@@ -140,7 +140,7 @@ export function RulesTab() {
               </p>
               {/* Uma regra ligada roda sozinha para sempre: quem a ligou é parte
                   do estado dela, não um detalhe de auditoria. */}
-              <SeloDeAutoria kind={r.last_change_actor_kind} em={r.last_change_at} />
+              <AuthorshipBadge kind={r.last_change_actor_kind} em={r.last_change_at} />
             </CardHeader>
             <CardContent className="flex items-center justify-between gap-2">
               <Switch

@@ -4,23 +4,23 @@
  */
 import type pg from 'pg';
 
-import { lerLoginCodexRenovandoSeProxima } from '@/lib/ai/credenciais/login-codex';
-import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
-import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from '@/lib/ai/pontos/reserva-da-assinatura';
-import type { TokensDoCodex } from '@/lib/ai/pontos/pkce-da-assinatura';
+import { readCodexLoginRenewingIfDue } from '@/lib/ai/credenciais/login-codex';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from '@/lib/ai/pontos/reserva-da-assinatura';
+import type { CodexTokens } from '@/lib/ai/pontos/pkce-da-assinatura';
 import { z } from 'zod';
 
 import { byteaToBuffer, decryptKey } from '@/lib/crypto/aes_gcm';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
-  LIMIAR_PADRAO_PCT,
-  normalizarChaveDeOrcamento,
-  normalizarModoDeOrcamento,
-  type ChaveDeOrcamento,
-  type ModoDeOrcamento,
+  DEFAULT_THRESHOLD_PCT,
+  normalizeBudgetKey,
+  normalizeBudgetMode,
+  type BudgetKey,
+  type BudgetMode,
 } from './orcamento';
-import type { RaciocinioDeepseek } from './providers';
-import { ESQUEMA_SEM_PADRAO_PADRAO, type CacheTtl } from './stable-prefix';
+import type { DeepSeekReasoning } from './providers';
+import { DEFAULT_SCHEMA_WITHOUT_DEFAULTS, type CacheTtl } from './stable-prefix';
 
 
 export interface LlmEdgeConfig {
@@ -33,11 +33,11 @@ export interface LlmEdgeConfig {
 
   cacheTtl?: CacheTtl;
 
-  deepseekThinking?: RaciocinioDeepseek;
+  deepseekThinking?: DeepSeekReasoning;
 
   esquemaSemPadrao?: boolean;
 
-  budgetEnforcement?: ChaveDeOrcamento;
+  budgetEnforcement?: BudgetKey;
 }
 
 
@@ -68,10 +68,10 @@ export function llmEdgeConfigFromEnv(env: {
     ...(env.OPENROUTER_API_KEY ? { openrouterApiKey: env.OPENROUTER_API_KEY } : {}),
     cacheTtl: ttl,
     deepseekThinking: reasoning,
-    esquemaSemPadrao: withoutPattern === undefined ? ESQUEMA_SEM_PADRAO_PADRAO : withoutPattern === 'on',
+    esquemaSemPadrao: withoutPattern === undefined ? DEFAULT_SCHEMA_WITHOUT_DEFAULTS : withoutPattern === 'on',
 
 
-    budgetEnforcement: normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
+    budgetEnforcement: normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT),
   };
 }
 
@@ -86,8 +86,8 @@ export class LlmNotConfiguredError extends Error {
 }
 
 
-export interface OrcamentoDaOrg {
-  modo: ModoDeOrcamento;
+export interface OrganizationBudget {
+  modo: BudgetMode;
 
   tetoCents: number;
   efetivoEm: Date | null;
@@ -95,18 +95,18 @@ export interface OrcamentoDaOrg {
 }
 
 
-export type OrigemDaChaveLlm = 'credencial_da_organizacao' | 'chave_da_instalacao';
+export type LlmKeySource = 'credencial_da_organizacao' | 'chave_da_instalacao';
 
 export interface OrgLlmConfig {
   provider: string;
 
   apiKey: string;
 
-  origemDaChave: OrigemDaChaveLlm;
+  origemDaChave: LlmKeySource;
   defaultModel: string | null;
   params: Record<string, unknown>;
   enabledModels: string[];
-  orcamento: OrcamentoDaOrg;
+  orcamento: OrganizationBudget;
 
   orcamentoIndisponivelPorque: string | null;
 
@@ -152,11 +152,11 @@ interface ConfigRow {
   limiar_pct?: number | string | null;
 }
 
-const BUDGET_DISABLED: OrcamentoDaOrg = {
+const BUDGET_DISABLED: OrganizationBudget = {
   modo: 'off',
   tetoCents: 0,
   efetivoEm: null,
-  limiarPct: LIMIAR_PADRAO_PCT,
+  limiarPct: DEFAULT_THRESHOLD_PCT,
 };
 
 
@@ -202,21 +202,21 @@ export async function resolveOrgLlmConfig(
 
 
 
-  const budget: OrcamentoDaOrg =
+  const budget: OrganizationBudget =
     budgetUnavailableBecause !== null
       ? BUDGET_DISABLED
       : {
-          modo: normalizarModoDeOrcamento(row?.modo),
+          modo: normalizeBudgetMode(row?.modo),
           tetoCents: Number(row?.teto ?? 0),
           efetivoEm: row?.efetivo_em ?? null,
-          limiarPct: Number(row?.limiar_pct ?? LIMIAR_PADRAO_PCT),
+          limiarPct: Number(row?.limiar_pct ?? DEFAULT_THRESHOLD_PCT),
         };
 
 
-  if (provider === PROVEDOR_POR_ASSINATURA) {
-    let tokens: TokensDoCodex | null = null;
+  if (provider === SUBSCRIPTION_PROVIDER) {
+    let tokens: CodexTokens | null = null;
     try {
-      tokens = await lerLoginCodexRenovandoSeProxima({ admin: createAdminClient(), orgId: organizationId });
+      tokens = await readCodexLoginRenewingIfDue({ admin: createAdminClient(), orgId: organizationId });
     } catch {
 
 
@@ -237,7 +237,7 @@ export async function resolveOrgLlmConfig(
     }
     return resolveOrgLlmConfig(db, cfg, organizationId, {
       ...override,
-      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      provider: SUBSCRIPTION_FALLBACK_PROVIDER,
 
 
       credentialId: null,
@@ -258,7 +258,7 @@ export async function resolveOrgLlmConfig(
         `select id, api_key_encrypted, api_key_iv, api_key_tag
          from ai_provider_credentials
          where organization_id = $1 and id = $2
-           and provider <> '${PROVEDOR_POR_ASSINATURA}'
+           and provider <> '${SUBSCRIPTION_PROVIDER}'
            and is_active and validated_at is not null
          limit 1`,
         [organizationId, override.credentialId],
@@ -273,7 +273,7 @@ export async function resolveOrgLlmConfig(
         `select id, api_key_encrypted, api_key_iv, api_key_tag
          from ai_provider_credentials
          where organization_id = $1 and provider = $2
-           and provider <> '${PROVEDOR_POR_ASSINATURA}'
+           and provider <> '${SUBSCRIPTION_PROVIDER}'
            and is_active and validated_at is not null
          order by created_at desc
          limit 1`,
@@ -283,7 +283,7 @@ export async function resolveOrgLlmConfig(
   let apiKey: string;
 
 
-  let keyOrigin: OrigemDaChaveLlm;
+  let keyOrigin: LlmKeySource;
   const cred = credRows[0];
   if (cred !== undefined) {
     apiKey = decryptKey({
@@ -334,14 +334,14 @@ export async function resolveOrgLlmConfig(
 }
 
 
-export async function temChaveDeReserva(
+export async function hasFallbackKey(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
   organizationId: string,
 ): Promise<boolean> {
   try {
     const fallback = await resolveOrgLlmConfig(db, cfg, organizationId, {
-      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      provider: SUBSCRIPTION_FALLBACK_PROVIDER,
       credentialId: null,
     });
     return fallback.apiKey.length > 0;
@@ -351,7 +351,7 @@ export async function temChaveDeReserva(
 }
 
 
-export async function temIaDeSempre(
+export async function hasUsualAi(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
   organizationId: string,

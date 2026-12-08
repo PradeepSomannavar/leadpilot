@@ -1,4 +1,4 @@
-import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const ORG = {
   sorriso: "ab100000-0000-4000-8000-000000000001",
@@ -41,13 +41,13 @@ const CONVERSATIONS: Array<{
   },
 ];
 
-export async function semear(c: Contexto) {
-  semErro(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
-  semErro(
+export async function seed(c: Context) {
+  assertNoError(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
+  assertNoError(
     await c.db.from("organizations").insert([
       { id: ORG.sorriso, slug: "rede-sorriso-pleno", legal_name: "Rede Sorriso Pleno Odontologia Ltda", display_name: "Rede Sorriso Pleno" },
       { id: ORG.nutri, slug: "nutrivida-consultorio", legal_name: "NutriVida Consultório de Nutrição Ltda", display_name: "NutriVida Consultório" },
-    ].map((o) => ({ ...o, status: "active", onboarded_at: ha(60 * 24 * 40) }))),
+    ].map((o) => ({ ...o, status: "active", onboarded_at: timeAgo(60 * 24 * 40) }))),
     "empresas de exemplo",
   );
 
@@ -56,7 +56,7 @@ export async function semear(c: Contexto) {
     ["sorriso", "Central Sorriso Pleno", "sorrisopleno-central", "+551130457700"],
     ["nutri", "NutriVida Atendimento", "nutrivida-atendimento", "+551130458800"],
   ] as const) {
-    session[key] = (exigir(
+    session[key] = (requireValue(
       await c.db.from("channel_sessions").insert({
         organization_id: ORG[key], provider: "waha", waha_session_name: sessionName, webhook_secret_encrypted: "\\x00",
         status: "WORKING", phone_number: phone, display_name: name,
@@ -67,20 +67,20 @@ export async function semear(c: Contexto) {
 
   for (const cv of CONVERSATIONS) {
     const org = ORG[cv.org], ses = session[cv.org], ct = contact(cv.n), id = adminConversation(cv.n);
-    semErro(await c.db.from("contacts").insert({ id: ct, organization_id: org, name: cv.nome, phone_number: cv.telefone, email: cv.email ?? null }), `contato ${cv.nome}`);
-    semErro(await c.db.from("conversations").insert({ id, organization_id: org, contact_id: ct, channel_session_id: ses, status: "open" }), `conversa ${cv.nome}`);
+    assertNoError(await c.db.from("contacts").insert({ id: ct, organization_id: org, name: cv.nome, phone_number: cv.telefone, email: cv.email ?? null }), `contato ${cv.nome}`);
+    assertNoError(await c.db.from("conversations").insert({ id, organization_id: org, contact_id: ct, channel_session_id: ses, status: "open" }), `conversa ${cv.nome}`);
     for (const m of cv.msgs) {
-      const at = ha(m.min), received = m.de === "cliente";
-      semErro(await c.db.from("messages").insert({
+      const at = timeAgo(m.min), received = m.de === "cliente";
+      assertNoError(await c.db.from("messages").insert({
         organization_id: org, conversation_id: id, channel_session_id: ses, contact_id: ct,
         type: "text", body: m.texto, direction: received ? "inbound" : "outbound",
         status: received ? "received" : "read", sent_via: received ? "external_device" : "ai",
         sent_at: at, created_at: at, ...(received ? {} : { metadata: { ai_generated: true } }),
       }), `mensagem de ${cv.nome}`);
-      semErro(await c.db.rpc("fn_mark_conversation_message", {
+      assertNoError(await c.db.rpc("fn_mark_conversation_message", {
         p_conv: id, p_direction: received ? "inbound" : "outbound", p_preview: m.texto, p_at: at,
       }), `carimbo de ${cv.nome}`);
     }
-    semErro(await c.db.from("conversations").update({ status: cv.status, unread_count_for_assignee: cv.naoLidas }).eq("id", id), `estado de ${cv.nome}`);
+    assertNoError(await c.db.from("conversations").update({ status: cv.status, unread_count_for_assignee: cv.naoLidas }).eq("id", id), `estado de ${cv.nome}`);
   }
 }

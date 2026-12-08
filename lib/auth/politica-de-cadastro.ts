@@ -5,9 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
 
-export type ModoDeCadastro = "aberto" | "com_aprovacao" | "so_convite";
+export type SignupMode = "aberto" | "com_aprovacao" | "so_convite";
 
-export const MODOS_DE_CADASTRO: readonly ModoDeCadastro[] = [
+export const SIGNUP_MODES: readonly SignupMode[] = [
   "aberto",
   "com_aprovacao",
   "so_convite",
@@ -17,39 +17,39 @@ export const MODOS_DE_CADASTRO: readonly ModoDeCadastro[] = [
  * O PISO da instalação: o que vale quando o banco nunca respondeu nesta vida do
  * processo. Sai do `.env`, e o padrão dele é `aberto`.
  */
-export function padraoDaInstalacao(): ModoDeCadastro {
+export function installationDefault(): SignupMode {
   const declared = (env.SIGNUP_MODE ?? "").trim();
   if (declared === "") return "aberto";
-  if (ehModoDeCadastro(declared)) return declared;
+  if (isSignupMode(declared)) return declared;
   warnOnce(`env|${declared}`, { SIGNUP_MODE: declared }, "erro");
   return "aberto";
 }
 
-export function ehModoDeCadastro(value: unknown): value is ModoDeCadastro {
-  return typeof value === "string" && MODOS_DE_CADASTRO.includes(value as ModoDeCadastro);
+export function isSignupMode(value: unknown): value is SignupMode {
+  return typeof value === "string" && SIGNUP_MODES.includes(value as SignupMode);
 }
 
 
 const TTL_MS = 30_000;
 
-type Memory = { readonly modo: ModoDeCadastro; readonly expiraEm: number };
+type Memory = { readonly modo: SignupMode; readonly expiraEm: number };
 
 declare global {
   var __memoDoModoDeCadastro: Memory | undefined;
 
-  var __ultimoModoDeCadastroConhecido: ModoDeCadastro | undefined;
+  var __ultimoModoDeCadastroConhecido: SignupMode | undefined;
 
   var __geracaoDoModoDeCadastro: number | undefined;
 }
 
 
-export function invalidarModoDeCadastro(): void {
+export function invalidateSignupMode(): void {
   globalThis.__geracaoDoModoDeCadastro = (globalThis.__geracaoDoModoDeCadastro ?? 0) + 1;
   globalThis.__memoDoModoDeCadastro = undefined;
 }
 
 
-export function esquecerModoDeCadastro(): void {
+export function forgetSignupMode(): void {
   globalThis.__memoDoModoDeCadastro = undefined;
   globalThis.__ultimoModoDeCadastroConhecido = undefined;
   globalThis.__geracaoDoModoDeCadastro = undefined;
@@ -78,7 +78,7 @@ function warnOnce(
 }
 
 
-export async function modoDeCadastro(): Promise<ModoDeCadastro> {
+export async function signupMode(): Promise<SignupMode> {
   const memory = globalThis.__memoDoModoDeCadastro;
   if (memory && memory.expiraEm > Date.now()) return memory.modo;
 
@@ -90,7 +90,7 @@ export async function modoDeCadastro(): Promise<ModoDeCadastro> {
   if (readValue !== null) {
     globalThis.__ultimoModoDeCadastroConhecido = readValue;
   }
-  const value = readValue ?? globalThis.__ultimoModoDeCadastroConhecido ?? padraoDaInstalacao();
+  const value = readValue ?? globalThis.__ultimoModoDeCadastroConhecido ?? installationDefault();
 
   if ((globalThis.__geracaoDoModoDeCadastro ?? 0) === generation) {
     globalThis.__memoDoModoDeCadastro = { modo: value, expiraEm: Date.now() + TTL_MS };
@@ -99,7 +99,7 @@ export async function modoDeCadastro(): Promise<ModoDeCadastro> {
 }
 
 
-async function readMode(): Promise<ModoDeCadastro | null> {
+async function readMode(): Promise<SignupMode | null> {
   try {
     const { data, error } = await createAdminClient()
       .from("platform_settings")
@@ -121,12 +121,12 @@ async function readMode(): Promise<ModoDeCadastro | null> {
     }
 
 
-    if (!data) return padraoDaInstalacao();
+    if (!data) return installationDefault();
 
     const raw = (data as { signup_mode?: unknown }).signup_mode;
 
 
-    return ehModoDeCadastro(raw) ? raw : null;
+    return isSignupMode(raw) ? raw : null;
   } catch (error) {
     warnOnce("leitura|excecao", {
       detalhe: error instanceof Error ? error.message : String(error),
@@ -136,12 +136,12 @@ async function readMode(): Promise<ModoDeCadastro | null> {
 }
 
 
-export async function semearLinhaDaInstalacao(): Promise<boolean> {
+export async function seedInstallationRow(): Promise<boolean> {
   try {
     const { error } = await createAdminClient()
       .from("platform_settings")
       .upsert(
-        { id: 1, signup_mode: await modoDeCadastro() },
+        { id: 1, signup_mode: await signupMode() },
         { onConflict: "id", ignoreDuplicates: true },
       );
     if (error) {
@@ -161,8 +161,8 @@ export async function semearLinhaDaInstalacao(): Promise<boolean> {
 }
 
 
-export async function gravarModoDeCadastro(
-  mode: ModoDeCadastro,
+export async function saveSignupMode(
+  mode: SignupMode,
   actorUserId: string,
 ): Promise<boolean> {
   try {
@@ -178,7 +178,7 @@ export async function gravarModoDeCadastro(
       });
       return false;
     }
-    invalidarModoDeCadastro();
+    invalidateSignupMode();
     return true;
   } catch (error) {
     logger.error("política de cadastro: gravação falhou", {

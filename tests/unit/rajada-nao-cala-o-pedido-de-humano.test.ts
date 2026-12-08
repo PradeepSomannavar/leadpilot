@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { buildOpeningMessage, inboundsNaoRespondidos } from "@/lib/agent-engine/agent/inbound-turn";
+import { buildOpeningMessage, unansweredInboundMessages } from "@/lib/agent-engine/agent/inbound-turn";
 import { detectAmbiguousOptOut, detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
@@ -36,7 +36,7 @@ describe("coalesced burst: turn responds to 1st and LISTEN to 2nd", () => {
   });
 
   it("the human request from the 2nd message is heard — it's the line that the pin almost missed", () => {
-    const pending = inboundsNaoRespondidos(context.messages);
+    const pending = unansweredInboundMessages(context.messages);
     expect(pending).toEqual([FIRST, SECOND]);
 
 
@@ -59,7 +59,7 @@ describe("coalesced burst: turn responds to 1st and LISTEN to 2nd", () => {
     ] as unknown as LeadContext["messages"];
 
 
-    expect(inboundsNaoRespondidos(alreadyAnswered)).toEqual(["obrigado"]);
+    expect(unansweredInboundMessages(alreadyAnswered)).toEqual(["obrigado"]);
   });
 
   it("concurrent record without body does not become pending message", () => {
@@ -68,7 +68,7 @@ describe("coalesced burst: turn responds to 1st and LISTEN to 2nd", () => {
       { direction: "inbound", body: SECOND, sent_at: "2026-09-06T09:03:00-04:00" },
       { direction: "inbound", body: "   ", sent_at: "2026-09-06T09:03:02-04:00" },
     ] as unknown as LeadContext["messages"];
-    expect(inboundsNaoRespondidos(withEmpty)).toEqual([SECOND]);
+    expect(unansweredInboundMessages(withEmpty)).toEqual([SECOND]);
   });
 });
 
@@ -81,7 +81,7 @@ describe("wiring — the two questions read from different sources", () => {
   it("handoff, opt-out and urgency read pending inbounds, BY MESSAGE", () => {
 
 
-    expect(SOURCE).toMatch(/const inboundsPendentes = inboundsNaoRespondidos\(/);
+    expect(SOURCE).toMatch(/const inboundsPendentes = unansweredInboundMessages\(/);
     expect(SOURCE).toMatch(/inboundsPendentes\.some\([\s\S]{0,200}?detectHumanHandoffRequest\(/);
     expect(SOURCE).toMatch(/inboundsPendentes\.some\(\(texto\) => detectAmbiguousOptOut\(texto\)\)/);
     expect(SOURCE).toMatch(/inboundsPendentes\.some\(\(texto\) => detectUrgencySignal\(texto\)\)/);

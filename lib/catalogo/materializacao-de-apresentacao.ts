@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
 
 import {
-  audioPertenceAoProduto,
-  BUCKET_DA_APRESENTACAO,
+  audioBelongsToProduct,
+  PRESENTATION_BUCKET,
   isOggOpus,
-  MIME_DO_AUDIO_DA_APRESENTACAO,
+  PRESENTATION_AUDIO_MIME,
 } from "@/lib/catalogo/apresentacao";
 import {
-  BUCKET_DAS_FOTOS,
-  farejarTipo,
-  fotoPertenceAoProduto,
-  mimeDaFoto,
+  PHOTO_BUCKET,
+  sniffType,
+  photoBelongsToProduct,
+  photoMime,
 } from "@/lib/catalogo/fotos";
 import {
   prepareCatalogPresentationPayloads,
@@ -24,7 +24,7 @@ import {
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const BUCKET_DA_MIDIA_DA_CONVERSA = "whatsapp-media";
+export const CONVERSATION_MEDIA_BUCKET = "whatsapp-media";
 
 type MediaPayload = Extract<PreparedCatalogPresentationPayload, { kind: "audio" | "image" }>;
 
@@ -42,7 +42,7 @@ export interface CatalogPresentationStorage {
   copy(input: {
     source_bucket: string;
     source_path: string;
-    destination_bucket: typeof BUCKET_DA_MIDIA_DA_CONVERSA;
+    destination_bucket: typeof CONVERSATION_MEDIA_BUCKET;
     destination_path: string;
   }): Promise<{ error: StorageError | null }>;
 }
@@ -184,7 +184,7 @@ function validateMediaContract(
   organizationId: string,
 ): CatalogPresentationMaterializationFailure | null {
   const location = mediaLocation(payload);
-  const expectedBucket = payload.kind === "audio" ? BUCKET_DA_APRESENTACAO : BUCKET_DAS_FOTOS;
+  const expectedBucket = payload.kind === "audio" ? PRESENTATION_BUCKET : PHOTO_BUCKET;
   if (payload.media.bucket !== expectedBucket) {
     return {
       code: "unsafe_media_reference",
@@ -196,8 +196,8 @@ function validateMediaContract(
 
   const owned =
     payload.kind === "audio"
-      ? audioPertenceAoProduto(payload.media.storage_path, organizationId, payload.product_id)
-      : fotoPertenceAoProduto(payload.media.storage_path, organizationId, payload.product_id);
+      ? audioBelongsToProduct(payload.media.storage_path, organizationId, payload.product_id)
+      : photoBelongsToProduct(payload.media.storage_path, organizationId, payload.product_id);
   if (!owned) {
     return {
       code: "unsafe_media_reference",
@@ -209,8 +209,8 @@ function validateMediaContract(
 
   const expectedMime =
     payload.kind === "audio"
-      ? MIME_DO_AUDIO_DA_APRESENTACAO
-      : mimeDaFoto(payload.media.storage_path);
+      ? PRESENTATION_AUDIO_MIME
+      : photoMime(payload.media.storage_path);
   if (payload.media.mime !== expectedMime) {
     return {
       code: "unsafe_media_reference",
@@ -247,7 +247,7 @@ async function validateSource(
 
   let fromExistingCopy = false;
   if (source.error || !data) {
-    const copy = await storage.download(BUCKET_DA_MIDIA_DA_CONVERSA, destinationPath);
+    const copy = await storage.download(CONVERSATION_MEDIA_BUCKET, destinationPath);
     if (copy.error || !copy.data) {
       return {
         ok: false,
@@ -279,7 +279,7 @@ async function validateSource(
 
   const bytes = await blobBytes(data);
   const signatureMatches =
-    payload.kind === "audio" ? isOggOpus(bytes) : farejarTipo(bytes) === payload.media.mime;
+    payload.kind === "audio" ? isOggOpus(bytes) : sniffType(bytes) === payload.media.mime;
   if (!signatureMatches) {
     return {
       ok: false,
@@ -307,7 +307,7 @@ async function copyValidated(
   const copied = await storage.copy({
     source_bucket: media.payload.media.bucket,
     source_path: media.payload.media.storage_path,
-    destination_bucket: BUCKET_DA_MIDIA_DA_CONVERSA,
+    destination_bucket: CONVERSATION_MEDIA_BUCKET,
     destination_path: media.destinationPath,
   });
   if (!copied.error) return null;
@@ -320,7 +320,7 @@ async function copyValidated(
     };
   }
 
-  const existing = await storage.download(BUCKET_DA_MIDIA_DA_CONVERSA, media.destinationPath);
+  const existing = await storage.download(CONVERSATION_MEDIA_BUCKET, media.destinationPath);
   if (existing.error || !existing.data) {
     return {
       code: "copy_conflict_not_idempotent",

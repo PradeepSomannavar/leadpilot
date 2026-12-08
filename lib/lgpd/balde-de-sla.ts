@@ -1,7 +1,7 @@
 
 
 /** Derives SLA/risk buckets from the stored due_at calendar deadline. */
-import { diasAtePrazo, diasDeAtraso, fimDoPrazo, horasAteOFimDoPrazo } from "./sla";
+import { daysUntilDeadline, daysOverdue, deadlineEnd, hoursUntilDeadline } from "./sla";
 
 export type SlaBucket = "overdue" | "critical" | "warning" | "ok";
 export type RiskLevel = "expired" | "at_risk" | "warning" | "ok";
@@ -18,8 +18,8 @@ export function computeSlaBucket(
   now: Date = new Date(),
 ): SlaBucket {
   if (!dueAt) return "ok";
-  if (diasDeAtraso(dueAt, now) > 0) return "overdue";
-  if (diasAtePrazo(dueAt, now) < WINDOW_CRITICAL_IN_DAYS) return "critical";
+  if (daysOverdue(dueAt, now) > 0) return "overdue";
+  if (daysUntilDeadline(dueAt, now) < WINDOW_CRITICAL_IN_DAYS) return "critical";
 
   const totalWindow = new Date(dueAt).getTime() - new Date(receivedAt).getTime();
   const untilEndOfWindow = new Date(dueAt).getTime() - now.getTime();
@@ -33,10 +33,10 @@ export function computeRiskLevel(
   receivedAt: string,
   now: Date = new Date(),
 ): RiskLevel {
-  const hours = horasAteOFimDoPrazo(dueAt, now);
-  const end = fimDoPrazo(dueAt);
+  const hours = hoursUntilDeadline(dueAt, now);
+  const end = deadlineEnd(dueAt);
   if (!dueAt || hours === null || end === null) return "ok";
-  if (diasDeAtraso(dueAt, now) > 0) return "expired";
+  if (daysOverdue(dueAt, now) > 0) return "expired";
   if (hours < WINDOW_OF_RISK_IN_HOURS) return "at_risk";
 
   const totalWindow = new Date(dueAt).getTime() - new Date(receivedAt).getTime();

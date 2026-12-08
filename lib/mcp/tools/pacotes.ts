@@ -12,7 +12,7 @@ export type ToolBundle =
   | "organizar"
   | "evoluir";
 
-export interface PacoteMeta {
+export interface PackageMetadata {
   id: ToolBundle;
   rotulo: string;
 
@@ -21,7 +21,7 @@ export interface PacoteMeta {
   ordem: number;
 }
 
-export const PACOTES: ReadonlyArray<PacoteMeta> = [
+export const PACKAGES: ReadonlyArray<PackageMetadata> = [
   {
     id: "atender",
     rotulo: "Handle and reply",
@@ -66,13 +66,13 @@ export const PACOTES: ReadonlyArray<PacoteMeta> = [
   },
 ] as const;
 
-export interface RiscoMeta {
+export interface RiskMetadata {
   id: ToolRisk;
   rotulo: string;
   explicacao: string;
 }
 
-export const RISCOS: ReadonlyArray<RiscoMeta> = [
+export const RISKS: ReadonlyArray<RiskMetadata> = [
   {
     id: "seguro",
     rotulo: "View only",
@@ -96,18 +96,18 @@ export const RISCOS: ReadonlyArray<RiscoMeta> = [
  * Capacidade `critico` nunca entra ligada por pacote: exige marcacao explicita
  * do humano.
  */
-export function entraPorPacote(risk: ToolRisk): boolean {
+export function isIncludedByPackage(risk: ToolRisk): boolean {
   return risk !== "critico";
 }
 
-export function pacoteMeta(id: ToolBundle): PacoteMeta {
-  const found = PACOTES.find((p) => p.id === id);
+export function packageMetadata(id: ToolBundle): PackageMetadata {
+  const found = PACKAGES.find((p) => p.id === id);
   if (!found) throw new Error(`unknown package: ${id}`);
   return found;
 }
 
-export function riscoMeta(id: ToolRisk): RiscoMeta {
-  const found = RISCOS.find((r) => r.id === id);
+export function riskMetadata(id: ToolRisk): RiskMetadata {
+  const found = RISKS.find((r) => r.id === id);
   if (!found) throw new Error(`unknown risk: ${id}`);
   return found;
 }

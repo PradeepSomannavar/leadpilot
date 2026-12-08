@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const HANDLES = "trata";
 
@@ -39,8 +39,8 @@ const CALLERS: Record<string, string> = {
 };
 
 const PORT = "app/api/v1/messages/_handler.ts";
-const SOURCES = arquivosDeCodigo(["app", "lib", "workers"]).map((abs) => ({
-  arquivo: caminhoRelativo(abs),
+const SOURCES = sourceFiles(["app", "lib", "workers"]).map((abs) => ({
+  arquivo: relativePath(abs),
   fonte: readFileSync(abs, "utf8"),
 }));
 const WHO_CALLS = SOURCES.filter(({ arquivo: file, fonte: source }) => file !== PORT && /\bsendMessageHandler\(/.test(source))
@@ -61,7 +61,7 @@ describe("callers of sendMessageHandler × organization stopped", () => {
     for (const [file, decision] of Object.entries(CALLERS)) {
       if (decision === HANDLES) {
         const source = SOURCES.find((f) => f.arquivo === file)?.fonte ?? "";
-        expect(source, `${file} diz que trata e não cita OrgNaoOperanteError`).toContain("OrgNaoOperanteError");
+      expect(source, `${file} diz que trata e não cita OrgNaoOperanteError`).toContain("InactiveOrgError");
       } else {
         expect(decision.length, file).toBeGreaterThanOrEqual(20);
       }

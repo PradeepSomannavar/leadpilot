@@ -2,44 +2,44 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { comSaida, palavraDeSaida, rodapeDeSaida } from "@/lib/prospecting/rodape-de-saida";
-import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
+import { withOptOut, optOutWord, optOutFooter } from "@/lib/prospecting/rodape-de-saida";
+import { isOptOutRequest } from "@/lib/opt-out/deteccao";
 
 const ROOT = path.resolve(__dirname, "../..");
 
 describe("the cold approach offers a way out", () => {
   it("the footer appears in every approach message, glued to the template text", () => {
-    const body = comSaida("Oi! Vi a padaria de vocês no mapa.", "pt-BR");
+    const body = withOptOut("Oi! Vi a padaria de vocês no mapa.", "pt-BR");
     expect(body).toContain("Oi! Vi a padaria de vocês no mapa.");
     expect(body).toContain("PARAR");
   });
 
   it("does not duplicate when the text already ends with the footer", () => {
-    const one = comSaida("Bom dia.", "pt-BR");
-    expect(comSaida(one, "pt-BR")).toBe(one);
+    const one = withOptOut("Bom dia.", "pt-BR");
+    expect(withOptOut(one, "pt-BR")).toBe(one);
   });
 
   it("follows the installation language — and doesn’t invent a language that doesn’t exist", () => {
-    expect(rodapeDeSaida("es-AR")).toContain("BAJA");
-    expect(rodapeDeSaida("en-US")).toContain("STOP");
+    expect(optOutFooter("es-AR")).toContain("BAJA");
+    expect(optOutFooter("en-US")).toContain("STOP");
 
 
-    expect(rodapeDeSaida("de-DE")).toContain("PARAR");
-    expect(rodapeDeSaida(null)).toContain("PARAR");
+    expect(optOutFooter("de-DE")).toContain("PARAR");
+    expect(optOutFooter(null)).toContain("PARAR");
   });
 });
 
 describe("and the offered exit actually works (the return)", () => {
   it("responding to the word in the footer is recognized as an exit request", () => {
     for (const locale of ["pt-BR", "es-AR", "en-US"]) {
-      const word = palavraDeSaida(locale);
+      const word = optOutWord(locale);
       expect(
-        ehPedidoDeOptOut(word),
+        isOptOutRequest(word),
         `o rodapé de ${locale} promete responder "${word}", e o detector tem de reconhecer isso`,
       ).toBe(true);
 
-      expect(ehPedidoDeOptOut(word.toLowerCase())).toBe(true);
-      expect(ehPedidoDeOptOut(` ${word.toLowerCase()}.`)).toBe(true);
+      expect(isOptOutRequest(word.toLowerCase())).toBe(true);
+      expect(isOptOutRequest(` ${word.toLowerCase()}.`)).toBe(true);
     }
   });
 
@@ -50,7 +50,7 @@ describe("and the offered exit actually works (the return)", () => {
       path.join(ROOT, "lib/prospecting/rodape-de-saida.ts"),
       "utf8",
     );
-    expect(source).toContain("PALAVRAS_DE_OPT_OUT");
+    expect(source).toContain("OPT_OUT_WORDS");
     expect(source).toMatch(/throw new Error/);
   });
 });
@@ -62,7 +62,7 @@ describe("the submission path uses the footer — not the raw template text", ()
     expect(
       worker,
       "o envio precisa mandar comSaida(...) na primeira bolha, e só quando exit_offer === \"first_message\"",
-    ).toMatch(/cfg\.exit_offer\s*===\s*"first_message"\)\s*baloes\[0\]\s*=\s*comSaida\(/);
+    ).toMatch(/cfg\.exit_offer\s*===\s*"first_message"\)\s*baloes\[0\]\s*=\s*withOptOut\(/);
     expect(worker).toMatch(/body:\s*baloes\[i\]/);
     expect(
       worker.includes("body: generated.texto"),
@@ -73,7 +73,7 @@ describe("the submission path uses the footer — not the raw template text", ()
       "o envio voltou a mandar o corpo inteiro, ignorando o fatiamento",
     ).toBe(false);
     expect(
-      worker.includes("body: comSaida"),
+      worker.includes("body: withOptOut"),
       "o envio voltou a montar o rodapé no corpo inteiro (a saída como última bolha)",
     ).toBe(false);
   });

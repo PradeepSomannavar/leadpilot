@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import type { Situacao } from "@/lib/cobranca/provedores/contrato";
+import type { Status } from "@/lib/cobranca/provedores/contrato";
 
 const h = vi.hoisted(() => ({
   ler: vi.fn(),
@@ -16,39 +16,39 @@ vi.mock("@/lib/audit", () => ({
   }),
 }));
 vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
-  inventarioDaLapide: vi.fn((rows: Array<{ id: string }>) => ({
+  tombstoneInventory: vi.fn((rows: Array<{ id: string }>) => ({
     canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: null,
   })),
-  inventariarCanaisDaOrganizacao: vi.fn(async () => {
+  inventoryOrganizationChannels: vi.fn(async () => {
     h.ordem.push("canais.inventario");
     return { canais: [{ id: "canal-1", provider: "qr", wahaSessionName: "s1", meta: null }], sessaoDeVoz: null };
   }),
-  desligarCanaisInventariados: vi.fn(async () => {
+  disconnectInventoriedChannels: vi.fn(async () => {
     h.ordem.push("canais.desligar");
     return [{ id: "canal-1", provedor: "qr", desfecho: "ok" }];
   }),
 }));
 vi.mock("@/lib/wacalls/client", () => ({ getWacallsClient: () => null }));
-vi.mock("@/lib/voice/desparear", () => ({ desligarSessaoDeVozNoTransporte: vi.fn(async () => undefined) }));
+vi.mock("@/lib/voice/desparear", () => ({ disconnectVoiceSessionOnTransport: vi.fn(async () => undefined) }));
 vi.mock("@/lib/nuvemshop/api-client", () => ({ NuvemshopApiClient: class {} }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("@/lib/cobranca/provedores", () => ({
-  adaptador: () => ({
+  adapter: () => ({
     lerSituacao: (p: { clienteRef: string }) => {
       h.ordem.push("releitura");
       return h.ler(p);
     },
   }),
 }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ toleranciaDias: async () => 7 }));
-vi.mock("@/lib/cobranca/emails", () => ({ enviarAvisoAosAdmins: vi.fn() }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ gracePeriodDays: async () => 7 }));
+vi.mock("@/lib/cobranca/emails", () => ({ sendNoticeToAdmins: vi.fn() }));
 
-import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
+import { ProviderError } from "@/lib/cobranca/provedores/contrato";
 import { logger } from "@/lib/logger";
 
-import { excluirOrganizacao } from "./exclusao";
+import { deleteOrganization } from "./exclusao";
 
 const ORG = "7e0a0000-0000-4000-8000-0000000000ee";
 const ACTOR = "7e0a1111-0000-4000-8000-0000000000ff";
@@ -89,7 +89,7 @@ const COMPANY = {
   timezone: "America/Sao_Paulo",
 };
 
-function statusLocal(p: Partial<Situacao> = {}): Situacao {
+function statusLocal(p: Partial<Status> = {}): Status {
   return {
     assinaturaRef: "sub_1",
     existe: true,
@@ -114,22 +114,22 @@ interface World {
   linha: Record<string, unknown> | null;
 }
 let m: World;
-let database: BancoFalso;
+let database: FakeDb;
 
-function reply(c: Cadeia): Resposta {
+function reply(c: Chain): Answer {
   if (c.tabela === "organizations") return { data: m.empresa };
   if (c.tabela === "api_audit_log") return { data: [] };
   if (c.tabela === "tenant_integrations") return { data: null };
   if (c.tabela === "agent_inbox_items") return { data: null };
   if (c.tabela !== "cobranca_assinaturas") throw new Error(`tabela inesperada: ${c.tabela}`);
-  if (operacao(c) === "select") return { data: m.linha };
-  const fields = argumentos(c, "update")?.[0] as Record<string, unknown>;
+  if (operation(c) === "select") return { data: m.linha };
+  const fields = args(c, "update")?.[0] as Record<string, unknown>;
   if (m.linha) m.linha = { ...m.linha, ...fields };
   h.ordem.push("gravacao");
   return { data: { organization_id: ORG } };
 }
 
-function rpc(name: string): Resposta {
+function rpc(name: string): Answer {
   if (name === "fn_arquivos_da_organizacao" || name === "fn_logins_sem_vinculo") return { data: [] };
   if (name !== "fn_excluir_organizacao") throw new Error(`rpc inesperada: ${name}`);
   h.ordem.push("trava");
@@ -180,7 +180,7 @@ beforeEach(() => {
   h.viuNaTrava = null;
   h.ler.mockReset();
   m = { empresa: { ...COMPANY }, linha: { ...STORED } };
-  database = bancoFalso(reply, rpc);
+  database = fakeDb(reply, rpc);
 });
 
 describe("Dashboard tenant deletion rereads provider before live-subscription lock", () => {
@@ -188,7 +188,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     expect(m.linha!.assinaturas_vivas).toBe(0);
     h.ler.mockResolvedValue(statusLocal({ assinaturasVivas: 1 }));
 
-    await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
+    await expect(deleteOrganization(admin() as never, entry)).rejects.toMatchObject({
       codigo: "exclusao_com_assinatura_viva",
     });
 
@@ -206,7 +206,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     m.linha = { ...STORED, assinaturas_vivas: 1, cancela_no_fim: false };
     h.ler.mockResolvedValue(statusLocal({ assinaturasVivas: 0, existe: false, cancelada: true, statusBruto: "canceled" }));
 
-    const r = await excluirOrganizacao(admin() as never, entry);
+    const r = await deleteOrganization(admin() as never, entry);
 
     expect(r.slug).toBe("acme");
     expect(h.viuNaTrava).toMatchObject({ assinaturas_vivas: 0 });
@@ -221,9 +221,9 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
     ["sem assinatura viva", 0],
   ])("Provider outage with last saved %s REJECTS deletion with 503 before the lock", async (_n, liveItems) => {
     m.linha = { ...STORED, assinaturas_vivas: liveItems, cancela_no_fim: false };
-    h.ler.mockRejectedValue(new ErroDoProvedor(503, "stripe_5xx", true));
+    h.ler.mockRejectedValue(new ProviderError(503, "stripe_5xx", true));
 
-    await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
+    await expect(deleteOrganization(admin() as never, entry)).rejects.toMatchObject({
       codigo: "provedor_indisponivel",
     });
 
@@ -238,7 +238,7 @@ describe("Dashboard tenant deletion rereads provider before live-subscription lo
   it("Without billing rows, skips provider calls and preserves deletion order", async () => {
     m.linha = null;
 
-    const r = await excluirOrganizacao(admin() as never, entry);
+    const r = await deleteOrganization(admin() as never, entry);
 
     expect(r.slug).toBe("acme");
     expect(h.ler).not.toHaveBeenCalled();

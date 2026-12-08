@@ -7,10 +7,10 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import type { CandidatoAoNegocio } from "@/lib/followup/negocio-do-roteiro";
-import { montarRoteirosDoContato, type LinhaDoRoteiro } from "@/lib/followup/roteiros-do-contato";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import type { DealCandidate } from "@/lib/followup/negocio-do-roteiro";
+import { buildContactScripts, type ScriptLine } from "@/lib/followup/roteiros-do-contato";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,8 +38,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 
   const authz = await requireRole("viewer", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) {
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await isModuleEnabled(createAdminClient(), "fluxos_atendimento"))) {
     return fail("not_found", t("Resource not found."), 404, { requestId });
   }
 
@@ -68,7 +68,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     .limit(20);
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const scriptRows: LinhaDoRoteiro[] = ((data ?? []) as unknown as EnrollmentRow[]).flatMap((r) => {
+  const scriptRows: ScriptLine[] = ((data ?? []) as unknown as EnrollmentRow[]).flatMap((r) => {
     const pointer = firstOrSingle(r.followup_flow_pointers);
     const version = firstOrSingle(r.followup_flow_versions);
     if (!pointer || pointer.surface !== "atendimento" || !version) return [];
@@ -88,7 +88,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   // its steps) and the contact's OPEN cards.
   const ids = scriptRows.map((l) => l.id);
   const links = new Map<string, string>();
-  let cards: CandidatoAoNegocio[] = [];
+  let cards: DealCandidate[] = [];
   let fieldsByLead = new Map<string, unknown>();
   if (ids.length > 0) {
     const { data: events } = await supabase
@@ -122,7 +122,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     fieldsByLead = new Map(leadRows.map((l) => [l.id, l.custom_fields ?? {}]));
   }
 
-  const scriptsWithDeals: LinhaDoRoteiro[] = scriptRows.map((l) => {
+  const scriptsWithDeals: ScriptLine[] = scriptRows.map((l) => {
     const linkId = links.get(l.id) ?? null;
     return {
       ...l,
@@ -132,5 +132,5 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       ...(linkId !== null ? { camposDoNegocio: fieldsByLead.get(linkId) ?? {} } : {}),
     };
   });
-  return ok(montarRoteirosDoContato(scriptsWithDeals, contact.custom_fields), { requestId });
+  return ok(buildContactScripts(scriptsWithDeals, contact.custom_fields), { requestId });
 }

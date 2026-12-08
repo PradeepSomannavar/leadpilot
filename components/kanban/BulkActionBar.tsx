@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
+import { TagDot } from "@/components/tags/PontoDaEtiqueta";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,10 +27,10 @@ import { apiClient } from "@/lib/api/client";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { useBulkAction } from "@/hooks/kanban/useBulkAction";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
-import { filtrarEtiquetas } from "@/lib/kanban/filtrar-etiquetas";
+import { filterLabels } from "@/lib/kanban/filtrar-etiquetas";
 import type { PipelineVocabulary, Stage } from "@/lib/kanban/types";
 import { LoseLeadDialog } from "./LoseLeadDialog";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface BulkActionBarProps {
   selectedIds: string[];
@@ -216,7 +216,7 @@ export function BulkActionBar({
                 .filter((m) => m.user_id !== user.id)
                 .map((m) => (
                   <DropdownMenuItem key={m.user_id} onClick={() => runAssign(m.user_id)}>
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                   </DropdownMenuItem>
                 ))}
               <DropdownMenuSeparator />
@@ -254,11 +254,11 @@ export function BulkActionBar({
                 {t("Add")}
               </Button>
             </div>
-            {filtrarEtiquetas(tagsExisting, tagInput)
+            {filterLabels(tagsExisting, tagInput)
               .slice(0, 10)
               .map((tag) => (
                 <DropdownMenuItem key={tag} onClick={() => runTagAdd(tag)}>
-                  <PontoDaEtiqueta tag={tag} className="mr-2" />
+                  <TagDot tag={tag} className="mr-2" />
                   {tag}
                 </DropdownMenuItem>
               ))}

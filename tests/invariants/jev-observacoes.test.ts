@@ -2,10 +2,10 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { ESTADOS_QUE_PERGUNTAM } from "@/lib/ai/decisao/config";
+import { QUERYING_TASK_STATES } from "@/lib/ai/decisao/config";
 import {
-  RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
-  RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
+  DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
+  MIN_JEV_OBSERVATION_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -135,7 +135,7 @@ describe("jev_observacoes — what the column accepts", () => {
     );
     const inDatabase = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]).sort();
     expect(inDatabase.length, "o CHECK sumiu ou mudou de forma — ENSINE ESTE TESTE").toBeGreaterThan(0);
-    expect(inDatabase).toEqual([...ESTADOS_QUE_PERGUNTAM].sort());
+    expect(inDatabase).toEqual([...QUERYING_TASK_STATES].sort());
   });
 
   it("`concordou` is generated, and null without a pair — without a pair is not a disagreement", () => {
@@ -166,13 +166,13 @@ describe("fn_expurgar_observacoes_do_jev — the deadline, with the floor on the
   const restam = () =>
     Number(lastRow(sql(`select count(*) from public.jev_observacoes where modelo = '${TEMPLATE_OF_PODA}';`)));
 
-  it(`without a number, the standard applies (${RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO} days): only the 120-day period comes out, from any organization`, () => {
+  it(`without a number, the standard applies (${DEFAULT_JEV_OBSERVATION_RETENTION_DAYS} days): only the 120-day period comes out, from any organization`, () => {
     seed();
     sql("select public.fn_expurgar_observacoes_do_jev(null, 1000);");
     expect(restam()).toBe(2);
   });
 
-  it(`below the floor (${RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO} days) worth the floor: asking for 1 day does not erase 10`, () => {
+  it(`below the floor (${MIN_JEV_OBSERVATION_RETENTION_DAYS} days) worth the floor: asking for 1 day does not erase 10`, () => {
     seed();
     sql("select public.fn_expurgar_observacoes_do_jev(1, 1000);");
     expect(restam()).toBe(1);

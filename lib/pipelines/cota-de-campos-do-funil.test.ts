@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
 
 import {
-  MAX_CAMPOS_DO_NEGOCIO,
-  MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO,
+  MAX_DEAL_FIELDS,
+  DEAL_FIELD_CAP_MESSAGE,
   pipelineConfigPatchSchema,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
 import {
-  MAX_CAMPOS_DO_FUNIL,
-  comNovoCampo,
+  MAX_PIPELINE_FIELDS,
+  withNewField,
 } from "@/lib/webhooks/campo-da-captacao";
 
 
@@ -41,14 +41,14 @@ function messages(result: ReturnType<typeof validate>): string {
 describe("cota of fields of the funil (#3111)", () => {
   it("aceita the teto of 50 fields of the NEGÓCIO with fields of the contact junto", () => {
 
-    const r = validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO), ...ofContact(20)]);
+    const r = validate([...ofDeal(MAX_DEAL_FIELDS), ...ofContact(20)]);
     expect(r.success).toBe(true);
   });
 
   it("rejection 51 fields of the NEGÓCIO with message legível", () => {
-    const r = validate(ofDeal(MAX_CAMPOS_DO_NEGOCIO + 1));
+    const r = validate(ofDeal(MAX_DEAL_FIELDS + 1));
     expect(r.success).toBe(false);
-    expect(messages(r)).toContain(MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO);
+    expect(messages(r)).toContain(DEAL_FIELD_CAP_MESSAGE);
 
     expect(messages(r)).toContain("50");
     expect(messages(r)).toMatch(/deal/i);
@@ -62,18 +62,18 @@ describe("cota of fields of the funil (#3111)", () => {
 
     expect(validate([...ofDeal(40), ...ofContact(30)]).success).toBe(true);
 
-    expect(validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO), ...ofContact(100)]).success).toBe(true);
+    expect(validate([...ofDeal(MAX_DEAL_FIELDS), ...ofContact(100)]).success).toBe(true);
 
-    expect(validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO + 1), ...ofContact(5)]).success).toBe(false);
+    expect(validate([...ofDeal(MAX_DEAL_FIELDS + 1), ...ofContact(5)]).success).toBe(false);
   });
 
   it("CONTROLE: the régua antiga of the negócio continues inteira (teto and ausência of escopo)", () => {
 
-    expect(validate(ofDeal(MAX_CAMPOS_DO_NEGOCIO)).success).toBe(true);
-    expect(validate(ofDeal(MAX_CAMPOS_DO_NEGOCIO + 1)).success).toBe(false);
+    expect(validate(ofDeal(MAX_DEAL_FIELDS)).success).toBe(true);
+    expect(validate(ofDeal(MAX_DEAL_FIELDS + 1)).success).toBe(false);
 
 
-    expect(validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO), ...ofContact(1)]).success).toBe(true);
+    expect(validate([...ofDeal(MAX_DEAL_FIELDS), ...ofContact(1)]).success).toBe(true);
 
     expect(validate(ofContact(200)).success).toBe(true);
   });
@@ -84,13 +84,13 @@ describe("captaçãthe of field of the funil (#3111)", () => {
 
     // do NEGÓCIO e isto passa (antes do conserto era recusado como "limite").
     const mixed = [...ofDeal(20), ...ofContact(30)];
-    const r = comNovoCampo(mixed, "novo", "New", "text");
+    const r = withNewField(mixed, "novo", "New", "text");
     expect(r.ok).toBe(true);
   });
 
   it("the captaçãthe continues recusando when the 50 fields of the NEGÓCIO estãthe cheios", () => {
-    const full = [...ofDeal(MAX_CAMPOS_DO_FUNIL), ...ofContact(10)];
-    expect(comNovoCampo(full, "novo", "New", "text")).toEqual({
+    const full = [...ofDeal(MAX_PIPELINE_FIELDS), ...ofContact(10)];
+    expect(withNewField(full, "novo", "New", "text")).toEqual({
       ok: false,
       motivo: "limite",
     });

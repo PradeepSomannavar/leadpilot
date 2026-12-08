@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 import { scheduleWindowSchema, type ScheduleWindow } from "@/lib/schemas/routing";
-import { rotuloLocal } from "@/lib/tempo/agora";
+import { localLabel } from "@/lib/tempo/agora";
 
-import { diaDaSemanaLocal, partesNoFuso } from "./fuso";
+import { localDayOfWeek, partsInTimeZone } from "./fuso";
 
-export type SituacaoDaEspera = "waiting" | "offered" | "booked" | "expired" | "cancelled";
+export type WaitlistStatus = "waiting" | "offered" | "booked" | "expired" | "cancelled";
 
-export interface InscricaoNaEspera {
+export interface WaitlistEntry {
   id: string;
   contactId: string;
   eventTypeId: string;
@@ -20,7 +20,7 @@ export interface InscricaoNaEspera {
   vagaRecusadaInicio?: Date | null;
 }
 
-export interface VagaAberta {
+export interface OpenSlot {
   appointmentId: string;
   startsAt: Date;
   endsAt: Date;
@@ -28,14 +28,14 @@ export interface VagaAberta {
   timeZone: string;
 }
 
-export interface ServicoDaEspera {
+export interface WaitlistService {
   eventTypeId: string;
   nome: string;
   duracaoMinutos: number;
   avisoMinimoMinutos: number;
 }
 
-export type MotivoDeRecusa =
+export type RejectionReason =
   | "vaga_no_passado"
   | "servico_nao_cabe"
   | "profissional_diferente"
@@ -44,13 +44,13 @@ export type MotivoDeRecusa =
   | "inscricao_vencida"
   | "vaga_ja_recusada";
 
-export type DecisaoDeEncaixe =
+export type WaitlistOfferDecision =
   | { cabe: true }
-  | { cabe: false; motivo: MotivoDeRecusa };
+  | { cabe: false; motivo: RejectionReason };
 
 const OFFER_MINUTES = z.number().int().min(1).max(1440);
 
-export const configDaListaDeEsperaSchema = z
+export const waitlistConfigSchema = z
   .strictObject({
     ativa: z.boolean(),
     prazo_maximo_minutos: OFFER_MINUTES,
@@ -60,24 +60,24 @@ export const configDaListaDeEsperaSchema = z
   .refine((c) => c.prazo_minimo_minutos <= c.prazo_maximo_minutos, {
     message: "The minimum notice can't be longer than the maximum.",
   });
-export type ConfigDaListaDeEspera = z.infer<typeof configDaListaDeEsperaSchema>;
+export type WaitlistConfig = z.infer<typeof waitlistConfigSchema>;
 
-export const janelasDaEsperaSchema = z.array(scheduleWindowSchema).max(50);
+export const waitlistWindowsSchema = z.array(scheduleWindowSchema).max(50);
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export function minutosDaParede(time: string): number | null {
+export function wallTimeMinutes(time: string): number | null {
   const m = HHMM.exec(time.trim());
   if (!m) return null;
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
 function localWallTime(instant: Date, timezone: string): { dow: number; minutos: number } {
-  const p = partesNoFuso(instant, timezone);
-  return { dow: diaDaSemanaLocal(instant, timezone), minutos: p.hora * 60 + p.minuto };
+  const p = partsInTimeZone(instant, timezone);
+  return { dow: localDayOfWeek(instant, timezone), minutos: p.hora * 60 + p.minuto };
 }
 
-export function cabeNaJanela(
+export function fitsWindow(
   windows: readonly ScheduleWindow[],
   start: Date,
   durationMinutes: number,
@@ -89,19 +89,19 @@ export function cabeNaJanela(
   if (end > 24 * 60) return false;
   return windows.some((window) => {
     if (window.dow !== dow) return false;
-    const from = minutosDaParede(window.start);
-    const until = minutosDaParede(window.end);
+    const from = wallTimeMinutes(window.start);
+    const until = wallTimeMinutes(window.end);
     if (from === null || until === null) return false;
     return minutes >= from && end <= until;
   });
 }
 
-export function decideEncaixe(
-  slot: VagaAberta,
-  service: ServicoDaEspera,
-  enrollment: InscricaoNaEspera,
+export function decideWaitlistOffer(
+  slot: OpenSlot,
+  service: WaitlistService,
+  enrollment: WaitlistEntry,
   now: Date,
-): DecisaoDeEncaixe {
+): WaitlistOfferDecision {
   const start = slot.startsAt.getTime();
   const endOfSlot = slot.endsAt.getTime();
   if (start <= now.getTime()) return { cabe: false, motivo: "vaga_no_passado" };
@@ -113,7 +113,7 @@ export function decideEncaixe(
   if (enrollment.ownerUserId !== null && enrollment.ownerUserId !== slot.ownerUserId) {
     return { cabe: false, motivo: "profissional_diferente" };
   }
-  if (!cabeNaJanela(enrollment.janelas, slot.startsAt, service.duracaoMinutos, slot.timeZone)) {
+  if (!fitsWindow(enrollment.janelas, slot.startsAt, service.duracaoMinutos, slot.timeZone)) {
     return { cabe: false, motivo: "fora_da_janela" };
   }
   if (enrollment.validoAte !== null && enrollment.validoAte.getTime() < now.getTime()) {
@@ -127,7 +127,7 @@ export function decideEncaixe(
   return { cabe: true };
 }
 
-export function ordenarFila(enrollments: readonly InscricaoNaEspera[]): InscricaoNaEspera[] {
+export function sortQueue(enrollments: readonly WaitlistEntry[]): WaitlistEntry[] {
   return [...enrollments].sort(
     (a, b) =>
       b.urgencia - a.urgencia ||
@@ -136,40 +136,40 @@ export function ordenarFila(enrollments: readonly InscricaoNaEspera[]): Inscrica
   );
 }
 
-export interface CandidatoAoEncaixe {
-  inscricao: InscricaoNaEspera;
-  servico: ServicoDaEspera;
+export interface WaitlistCandidate {
+  inscricao: WaitlistEntry;
+  servico: WaitlistService;
 }
 
-export function candidatosAoEncaixe(
-  slot: VagaAberta,
-  queue: readonly InscricaoNaEspera[],
-  serviceOf: (eventTypeId: string) => ServicoDaEspera | null,
+export function waitlistCandidates(
+  slot: OpenSlot,
+  queue: readonly WaitlistEntry[],
+  serviceOf: (eventTypeId: string) => WaitlistService | null,
   now: Date,
-): CandidatoAoEncaixe[] {
-  const candidates: CandidatoAoEncaixe[] = [];
-  for (const enrollment of ordenarFila(queue)) {
+): WaitlistCandidate[] {
+  const candidates: WaitlistCandidate[] = [];
+  for (const enrollment of sortQueue(queue)) {
     const service = serviceOf(enrollment.eventTypeId);
-    if (service && decideEncaixe(slot, service, enrollment, now).cabe) {
+    if (service && decideWaitlistOffer(slot, service, enrollment, now).cabe) {
       candidates.push({ inscricao: enrollment, servico: service });
     }
   }
   return candidates;
 }
 
-export function escolherCandidato(
-  slot: VagaAberta,
-  queue: readonly InscricaoNaEspera[],
-  serviceOf: (eventTypeId: string) => ServicoDaEspera | null,
+export function chooseCandidate(
+  slot: OpenSlot,
+  queue: readonly WaitlistEntry[],
+  serviceOf: (eventTypeId: string) => WaitlistService | null,
   now: Date,
-): CandidatoAoEncaixe | null {
-  return candidatosAoEncaixe(slot, queue, serviceOf, now)[0] ?? null;
+): WaitlistCandidate | null {
+  return waitlistCandidates(slot, queue, serviceOf, now)[0] ?? null;
 }
 
-export function prazoDaOferta(
-  slot: VagaAberta,
+export function offerDeadline(
+  slot: OpenSlot,
   now: Date,
-  config: ConfigDaListaDeEspera,
+  config: WaitlistConfig,
 ): Date | null {
   const limit = Math.min(
     slot.startsAt.getTime() - config.margem_antes_minutos * 60_000,
@@ -179,13 +179,13 @@ export function prazoDaOferta(
   return new Date(limit);
 }
 
-export function textoDaOferta(
-  slot: VagaAberta,
-  service: ServicoDaEspera,
+export function offerText(
+  slot: OpenSlot,
+  service: WaitlistService,
   expiresAt: Date,
 ): string {
-  const when = rotuloLocal(slot.startsAt, slot.timeZone);
-  const limit = rotuloLocal(expiresAt, slot.timeZone);
+  const when = localLabel(slot.startsAt, slot.timeZone);
+  const limit = localLabel(expiresAt, slot.timeZone);
   const until = limit.slice(-5);
   return (
     `${when} opened up for ${service.nome} (${service.duracaoMinutos} min). Do you want this time? Reply YES by ${until} — if I don't get a reply by then, it goes to the next person on the list.`

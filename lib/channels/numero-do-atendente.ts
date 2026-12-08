@@ -1,35 +1,35 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const CODIGO_NUMERO_DE_OUTRO = "conversa_em_numero_de_outro_atendente" as const;
+export const ANOTHER_NUMBER_CODE = "conversa_em_numero_de_outro_atendente" as const;
 
-export type CodigoDoNumero = typeof CODIGO_NUMERO_DE_OUTRO;
+export type NumberCode = typeof ANOTHER_NUMBER_CODE;
 
-export interface QuadroDoNumero {
+export interface NumberOverview {
   roteamentoPorVendedor: boolean;
   atendenteRespondePelaSessao: boolean;
   atendenteTemNumero: boolean;
 }
 
-export type VereditoDoNumero = { ok: true } | { ok: false; codigo: CodigoDoNumero };
+export type NumberVerdict = { ok: true } | { ok: false; codigo: NumberCode };
 
-const WITHOUT_RULE_OF_NUMBER: QuadroDoNumero = {
+const WITHOUT_RULE_OF_NUMBER: NumberOverview = {
   roteamentoPorVendedor: false,
   atendenteRespondePelaSessao: true,
   atendenteTemNumero: false,
 };
 
-export function vereditoDoNumero(board: QuadroDoNumero): VereditoDoNumero {
+export function numberVerdict(board: NumberOverview): NumberVerdict {
   if (!board.roteamentoPorVendedor) return { ok: true };
   if (board.atendenteRespondePelaSessao) return { ok: true };
   if (!board.atendenteTemNumero) return { ok: true };
-  return { ok: false, codigo: CODIGO_NUMERO_DE_OUTRO };
+  return { ok: false, codigo: ANOTHER_NUMBER_CODE };
 }
 
-export type LeituraDoNumero =
-  | { leitura: "ok"; quadro: QuadroDoNumero }
+export type NumberRead =
+  | { leitura: "ok"; quadro: NumberOverview }
   | { leitura: "indisponivel" };
 
-export interface QuadroDoNumeroParams {
+export interface NumberOverviewParams {
   organizationId: string;
   channelSessionId: string | null;
   provider: string | null;
@@ -53,10 +53,10 @@ function connected(s: RowOfSession, provider: string | null): boolean {
   );
 }
 
-export async function quadroDoNumero(
+export async function numberOverview(
   db: SupabaseClient,
-  p: QuadroDoNumeroParams,
-): Promise<LeituraDoNumero> {
+  p: NumberOverviewParams,
+): Promise<NumberRead> {
   if (!p.channelSessionId) return { leitura: "ok", quadro: WITHOUT_RULE_OF_NUMBER };
 
   const { data: policy, error: errorOfPolicy } = await db
@@ -85,7 +85,7 @@ export async function quadroDoNumero(
     };
   }
 
-  const outside = (attendantHasNumber: boolean): LeituraDoNumero => ({
+  const outside = (attendantHasNumber: boolean): NumberRead => ({
     leitura: "ok",
     quadro: { roteamentoPorVendedor: true, atendenteRespondePelaSessao: false, atendenteTemNumero: attendantHasNumber },
   });
@@ -120,18 +120,18 @@ export async function quadroDoNumero(
   return outside(((sessions ?? []) as RowOfSession[]).some((s) => connected(s, p.provider)));
 }
 
-export const MENSAGEM_DO_NUMERO: Record<CodigoDoNumero, string> = {
-  [CODIGO_NUMERO_DE_OUTRO]:
+export const NUMBER_MESSAGE: Record<NumberCode, string> = {
+  [ANOTHER_NUMBER_CODE]:
     "This conversation is on another agent's number, and you have your own number. Reply to the customer from the conversation on your number, or ask for this one to be transferred to you.",
 };
 
-export interface ConversaQueContinua {
+export interface ContinuingConversation {
   id: string;
   nome: string | null;
   propria: boolean;
 }
 
-export interface ConversaQueContinuaParams {
+export interface ContinuingConversationParams {
   organizationId: string;
   conversationId: string;
   userId: string;
@@ -143,10 +143,10 @@ type RowOfContinues = {
   assigned_to_user_name: string | null;
 };
 
-export async function conversaQueContinua(
+export async function continuingConversation(
   db: SupabaseClient,
-  p: ConversaQueContinuaParams,
-): Promise<ConversaQueContinua | null> {
+  p: ContinuingConversationParams,
+): Promise<ContinuingConversation | null> {
   const { data: target, error: errorOfTarget } = await db.rpc("fn_conversa_que_continua", {
     p_organization_id: p.organizationId,
     p_conversation_id: p.conversationId,
@@ -170,7 +170,7 @@ export async function conversaQueContinua(
   };
 }
 
-export function modeloDaContinua(c: Pick<ConversaQueContinua, "nome" | "propria">): string {
+export function continuationTemplate(c: Pick<ContinuingConversation, "nome" | "propria">): string {
   if (c.propria) {
     return "This conversation continues on your number, in another conversation with the same contact. Open that conversation to reply.";
   }
@@ -180,21 +180,21 @@ export function modeloDaContinua(c: Pick<ConversaQueContinua, "nome" | "propria"
   return "This conversation continues in another conversation with the same contact, on another agent's number. Open that conversation to reply.";
 }
 
-export function mensagemDaContinua(c: ConversaQueContinua, translate: (t: string) => string): string {
-  return translate(modeloDaContinua(c)).replace("{nome}", c.nome ?? "");
+export function continuationMessage(c: ContinuingConversation, translate: (t: string) => string): string {
+  return translate(continuationTemplate(c)).replace("{nome}", c.nome ?? "");
 }
 
-export interface AvisoDaContinua {
+export interface ContinuationNotice {
   conversaId: string;
   modelo: string;
   nome: string | null;
 }
 
-export function avisoDaContinua(
+export function continuationNotice(
   code: string | undefined,
   details: Record<string, unknown> | undefined,
-): AvisoDaContinua | null {
-  if (code !== CODIGO_NUMERO_DE_OUTRO) return null;
+): ContinuationNotice | null {
+  if (code !== ANOTHER_NUMBER_CODE) return null;
   const raw = details?.conversa_que_continua;
   if (!raw || typeof raw !== "object") return null;
   const c = raw as { id?: unknown; nome?: unknown; propria?: unknown };
@@ -202,7 +202,7 @@ export function avisoDaContinua(
   const name = typeof c.nome === "string" ? c.nome : null;
   return {
     conversaId: c.id,
-    modelo: modeloDaContinua({ nome: name, propria: c.propria === true }),
+    modelo: continuationTemplate({ nome: name, propria: c.propria === true }),
     nome: name,
   };
 }

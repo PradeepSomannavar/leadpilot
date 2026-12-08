@@ -2,44 +2,44 @@ import { InterfaceRefresh } from "@/hooks/auth/InterfaceRefresh";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import {
-  exigirProvaDeMfa,
+  requireMfaProof,
   isMfaEnrolled,
   loadAuthUser,
   requiresMfa,
   resolveActiveOrg,
 } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
-import { clientePelaAgendaLigado, clientePelaVendaLigado } from "@/lib/schemas/settings";
+import { isCustomerByCalendarEnabled, isCustomerBySaleEnabled } from "@/lib/schemas/settings";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 import { AppShell } from "./_components/AppShell";
-import { EstiloDaMarcaDaOrganizacao } from "./_components/EstiloDaMarcaDaOrganizacao";
-import { EstiloDoTemaDaExtensao } from "./_components/EstiloDoTemaDaExtensao";
+import { OrganizationBrandingStyle } from "./_components/EstiloDaMarcaDaOrganizacao";
+import { ExtensionThemeStyle } from "./_components/EstiloDoTemaDaExtensao";
 import { MfaEnrollGate } from "@/components/auth/MfaEnrollGate";
-import { cssDaMarca, ESCOPO_DA_ORGANIZACAO } from "@/lib/branding/css";
-import { cssDaExtensaoDeTema, linhaBrutaDeTema, temaAplicavel } from "@/lib/extensions/tema";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { resolverMarcaDaOrganizacao } from "@/lib/branding/organizacao";
+import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
+import { extensionThemeCss, rawThemeRow, applicableTheme } from "@/lib/extensions/tema";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { resolveOrganizationBranding } from "@/lib/branding/organizacao";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { modulosLigados } from "@/lib/instalacao/modulos";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
-import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { enabledModules } from "@/lib/instalacao/modulos";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
+import { isTelephonyInUse } from "@/lib/telefonia/em-uso";
+import { isOperating } from "@/lib/organizacao/operante";
 import {
   ImpersonateBanner,
 } from "@/components/app/ImpersonateBanner";
-import { ConexaoCaidaBanner } from "@/components/app/ConexaoCaidaBanner";
-import { FaixaDaCobranca } from "@/components/cobranca/FaixaDaCobranca";
-import { FaixasDeCima } from "@/components/shell/FaixasDeCima";
-import { faixaDaCobranca, type FaixaDaCobranca as Faixa } from "@/lib/cobranca/faixa";
+import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
+import { BillingBand } from "@/components/cobranca/FaixaDaCobranca";
+import { TopBanners } from "@/components/shell/FaixasDeCima";
+import { billingBand, type BillingBand as Faixa } from "@/lib/cobranca/faixa";
 import { logger } from "@/lib/logger";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { listarConexoesCaidas, type ConexaoCaida } from "@/lib/channels/health";
+import { listDisconnectedConnections, type DisconnectedConnection } from "@/lib/channels/health";
 import { VoiceCallProvider } from "@/components/voice/VoiceCallContext";
-import { ProvedorDaOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
+import { FooterOccupancyProvider } from "@/lib/ui/rodape-ocupado";
+import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await loadAuthUser();
@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let activeOrg = await resolveActiveOrg(user);
 
   // Sem organização ativa existem DOIS estados, e eles pedem telas opostas:
-  if (!activeOrg && !user.support && (await acessoFoiRevogado(user.id))) {
+  if (!activeOrg && !user.support && (await wasAccessRevoked(user.id))) {
     redirect("/acesso-revogado");
   }
 
@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // EPIC-02: gate /app/* on completed onboarding.
   // EPIC-11: gate /app/* on org not being suspended (S-11.08).
-  let conexoesCaidas: ConexaoCaida[] = [];
+  let conexoesCaidas: DisconnectedConnection[] = [];
   let faixa: Faixa = null;
   let orgFuso: string | null = null;
   let enrolled = false;
@@ -85,7 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         .select("onboarded_at, status, settings, timezone")
         .eq("id", activeOrg.orgId)
         .maybeSingle(),
-      listarConexoesCaidas(daSessao, activeOrg.orgId),
+      listDisconnectedConnections(daSessao, activeOrg.orgId),
       isMfaEnrolled(),
       requiresMfa(
         activeOrg.role,
@@ -94,10 +94,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         activeOrg.orgId,
       ),
       // Da INSTALAÇÃO: decide se a porta de um módulo opcional entra no menu.
-      modulosLigados(admin),
+      enabledModules(admin),
       // Da ORGANIZAÇÃO (#1290): a telefonia não tem chave de instalação que o app
       // leia — o que se mede é o tronco SIP que esta empresa salvou.
-      telefoniaEmUso(admin, activeOrg.orgId),
+      isTelephonyInUse(admin, activeOrg.orgId),
     ]);
 
     const orgRow = orgRes.data;
@@ -112,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
     // Suspensão ANTES de onboarding: a org suspensa que nunca terminou o
     // onboarding ia para `/onboarding` e escapava da tela da suspensão.
-    if (!ehOperante(orgRow?.status)) redirect("/account-suspended");
+    if (!isOperating(orgRow?.status)) redirect("/account-suspended");
     if (orgRow && !orgRow.onboarded_at && !user.support) redirect("/onboarding");
     // G4-02: expõe visibility_mode ao client (inbox decide visões visíveis).
     // Fonte confiável (admin client, org do cookie validado) — nunca do body.
@@ -122,13 +122,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ...activeOrg,
       visibility_mode: mode ?? DEFAULT_VISIBILITY_MODE,
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
-      cliente_pela_agenda: clientePelaAgendaLigado(orgRow?.settings),
+      cliente_pela_agenda: isCustomerByCalendarEnabled(orgRow?.settings),
       // #3644 — a regra da venda também decide se o funil de clientes está em
       // uso:
-      cliente_pela_venda: clientePelaVendaLigado(orgRow?.settings),
+      cliente_pela_venda: isCustomerBySaleEnabled(orgRow?.settings),
       modulos_ligados: modulos,
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
-      capacidades_ligadas: capacidadesLigadas(orgRow?.settings, modulos, telefonia),
+      capacidades_ligadas: enabledCapabilities(orgRow?.settings, modulos, telefonia),
     };
 
     // A faixa do teste grátis (spec da cobrança §9): uma consulta a mais SÓ com
@@ -146,15 +146,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         });
       } else {
         orgFuso = orgRow?.timezone ?? null;
-        faixa = faixaDaCobranca(data, new Date(), roleAtLeast(activeOrg.role, "admin"));
+        faixa = billingBand(data, new Date(), roleAtLeast(activeOrg.role, "admin"));
       }
     }
 
     // `marcaDaInstalacao()` é memoizada por TTL no PROCESSO (`lib/branding/
     // instalacao.ts`), e a derivação da cor é cacheada por régua+semente em …
-    const marca = resolverMarcaDaOrganizacao(
+    const marca = resolveOrganizationBranding(
       orgRow?.settings ?? null,
-      await marcaDaInstalacao(),
+      await installationBranding(),
       env,
     );
 
@@ -162,7 +162,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // resolução devolve a cor da instalação — e reemiti-la aqui, escopada no …
     if (marca.origens.cor === "organizacao") {
       // Os `motivos` de uma cor recusada NÃO são registrados aqui de propósito:
-      cssDaOrganizacao = cssDaMarca(marca.cor, ESCOPO_DA_ORGANIZACAO).css;
+      cssDaOrganizacao = brandingCss(marca.cor, ORGANIZATION_SCOPE).css;
     }
 
     cssDoTemaDaExtensao = await temaDaExtensao;
@@ -189,7 +189,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Cadastrar e provar são perguntas diferentes: o `MfaEnrollGate` abaixo cuida
   // de quem a política obriga a cadastrar;
-  await exigirProvaDeMfa();
+  await requireMfaProof();
 
   // Read sidebar collapsed state SSR to avoid flash.
   const store = await cookies();
@@ -203,7 +203,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // O CONTRATO DE OCUPAÇÃO DO RODAPÉ (issue #1305) envolve a casca E as peças de
   // voz.
   const shell = (
-    <ProvedorDaOcupacaoDoRodape>
+    <FooterOccupancyProvider>
       <VoiceCallProvider>
         <AppShell
           sidebarCollapsed={collapsed}
@@ -212,7 +212,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {children}
         </AppShell>
       </VoiceCallProvider>
-    </ProvedorDaOcupacaoDoRodape>
+    </FooterOccupancyProvider>
   );
 
   return (
@@ -232,7 +232,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         do `AppShell` porque o gate de MFA substitui a casca: o mapa precisa
         sobreviver ao portão, e não ser relido quando ele sai.
       */}
-      <ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>
       <InterfaceRefresh userId={user.id} org={activeOrg} support={!!user.support} />
       {/*
         O MARCADOR da marca da organização — o elemento cuja existência define o
@@ -250,14 +250,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         instalação, e depois o resto do produto com a dele.
       */}
       <div data-marca-org="" className="contents">
-        <EstiloDaMarcaDaOrganizacao css={cssDaOrganizacao} />
-        <EstiloDoTemaDaExtensao css={cssDoTemaDaExtensao} />
+        <OrganizationBrandingStyle css={cssDaOrganizacao} />
+        <ExtensionThemeStyle css={cssDoTemaDaExtensao} />
         {/* As faixas medidas: a casca e o Inbox descontam a altura delas. */}
-        <FaixasDeCima>
+        <TopBanners>
           <ImpersonateBanner impersonating={impersonating} />
-          <ConexaoCaidaBanner caidas={conexoesCaidas} />
-          {faixa !== null && <FaixaDaCobranca faixa={faixa} fuso={orgFuso} />}
-        </FaixasDeCima>
+          <ConnectionDownBanner caidas={conexoesCaidas} />
+          {faixa !== null && <BillingBand faixa={faixa} fuso={orgFuso} />}
+        </TopBanners>
         {needsMfaGate ? (
           // Gate always mounted for MFA-required roles; it latches the blocking
           // decision client-side so the enroll Server Action's revalidation …
@@ -266,7 +266,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           shell
         )}
       </div>
-      </ProvedorDeCoresDasEtiquetas>
+      </TagColorsProvider>
     </AuthProvider>
     </IdiomaProvider>
   );
@@ -290,10 +290,10 @@ async function lerCssDoTemaDaExtensao(
       .limit(50);
     if (temaTrace.error) return null;
     const linhas = (temaTrace.data ?? [])
-      .map(linhaBrutaDeTema)
+      .map(rawThemeRow)
       .filter((linha): linha is NonNullable<typeof linha> => linha !== null);
-    const temaEscolhido = temaAplicavel(linhas);
-    return temaEscolhido === null ? null : cssDaExtensaoDeTema(temaEscolhido).css;
+    const temaEscolhido = applicableTheme(linhas);
+    return temaEscolhido === null ? null : extensionThemeCss(temaEscolhido).css;
   } catch {
     return null;
   }

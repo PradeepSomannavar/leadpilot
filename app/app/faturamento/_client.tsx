@@ -4,15 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { RankingsDeNegociosGanhos } from "@/components/relatorios/rankings-de-negocios-ganhos";
+import { WonDealRankings } from "@/components/relatorios/rankings-de-negocios-ganhos";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
-import { ListaDeLancamentos, type Conta, type Lancamento } from "./_lancamentos";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { LedgerEntryList, type Account, type LedgerEntry } from "./_lancamentos";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 type PaymentMethodSummary = { nome: string; quantidade: number; total_cents: number };
 type AttendantSummary = { attendant_user_id: string | null; itens: number; comissao_cents: number };
@@ -47,8 +47,8 @@ type TeamMember = { user_id: string; full_name: string | null };
  * The report's default period in the screen user's calendar (#2935).
  * `toISOString()` returned the UTC day:
  */
-export const hoje = () => diaDeHojeLocal();
-export const primeiroDoMes = () => `${hoje().slice(0, 7)}-01`;
+export const today = () => localDateToday();
+export const firstOfMonth = () => `${today().slice(0, 7)}-01`;
 
 /** One block per currency, in `formatSomaPorMoeda` order (lib/money.ts): */
 function blocksByCurrency(r: BillingReport, orgCurrency: string): Array<[string, Totals]> {
@@ -59,7 +59,7 @@ function blocksByCurrency(r: BillingReport, orgCurrency: string): Array<[string,
   );
 }
 
-export function Faturamento({
+export function Invoicing({
   podeLancar: canPost,
   moedaDaOrg: orgCurrency,
 }: {
@@ -68,8 +68,8 @@ export function Faturamento({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const [from, setFrom] = useState(primeiroDoMes);
-  const [to, setTo] = useState(hoje);
+  const [from, setFrom] = useState(firstOfMonth);
+  const [to, setTo] = useState(today);
 
   const report = useQuery({
     queryKey: ["relatorio", "financeiro", from, to],
@@ -91,7 +91,7 @@ export function Faturamento({
   const attendantName = (id: string | null) => {
     if (!id) return t("No owner");
     const p = (team.data ?? []).find((x) => x.user_id === id);
-    return p ? rotuloDoMembro(p, t) : t("No owner");
+    return p ? memberLabel(p, t) : t("No owner");
   };
 
   // Customer names, for the same reason as team names: the report returns
@@ -107,7 +107,7 @@ export function Faturamento({
   });
 
   const contactName = (id: string) =>
-    rotuloDoContato(
+    contactLabel(
       (contacts.data ?? []).find((x) => x.id === id),
       t,
     );
@@ -116,7 +116,7 @@ export function Faturamento({
     queryKey: ["lancamentos", from, to],
     queryFn: async () =>
       (
-        await apiClient.get<{ data: Lancamento[] }>(
+        await apiClient.get<{ data: LedgerEntry[] }>(
           `/api/v1/financeiro/lancamentos?de=${from}&ate=${to}`,
         )
       ).data,
@@ -125,7 +125,7 @@ export function Faturamento({
   const accounts = useQuery({
     queryKey: ["financeiro", "catalogo", "contas"],
     queryFn: async () =>
-      (await apiClient.get<{ data: Conta[] }>("/api/v1/financeiro/catalogo/contas")).data,
+      (await apiClient.get<{ data: Account[] }>("/api/v1/financeiro/catalogo/contas")).data,
   });
 
   // THE REPORT JOINS THE INVALIDATION along with the list, not just the list alone:
@@ -223,9 +223,9 @@ export function Faturamento({
         the currency blocks because it sums won deals in the organization's
         currency, not tabs; it states what it excluded.
       */}
-      <RankingsDeNegociosGanhos de={from} ate={to} />
+      <WonDealRankings de={from} ate={to} />
 
-      <ListaDeLancamentos
+      <LedgerEntryList
         lancamentos={entries.data ?? []}
         contas={accounts.data ?? []}
           // The organization's currency governs the entered amount (#3367) — the same

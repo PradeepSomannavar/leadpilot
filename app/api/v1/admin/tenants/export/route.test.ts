@@ -317,7 +317,7 @@ describe("⭐ redacted tenants do not expose data removed by anonymization", () 
   });
 
   it("replaces removed data with the redaction marker from lib/lgpd/cascata.ts", async () => {
-    const { NOTA_REDIGIDA: REDACTED_NOTE } = await import("@/lib/lgpd/cascata");
+    const { REDACTED_NOTE: REDACTED_NOTE } = await import("@/lib/lgpd/cascata");
     setup([tenant(1, { status: "redacted", ...ORIGINAL })]);
 
     const csv = await (await callExport()).text();
@@ -330,7 +330,7 @@ describe("⭐ redacted tenants do not expose data removed by anonymization", () 
   });
 
   it("preserves data ALREADY redacted by anonymization — the rule is idempotent", async () => {
-    const { SUFIXO_ANONIMIZADO: ANONYMIZED_SUFFIX } = await import("@/lib/lgpd/cascata");
+    const { ANONYMIZED_SUFFIX: ANONYMIZED_SUFFIX } = await import("@/lib/lgpd/cascata");
     const alreadyRedacted = `Comercio 000001${ANONYMIZED_SUFFIX}`;
     setup([tenant(1, { status: "redacted", legal_name: alreadyRedacted })]);
 

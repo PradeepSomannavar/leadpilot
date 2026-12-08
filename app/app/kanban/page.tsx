@@ -5,8 +5,8 @@ import { Kanban } from "@/lib/ui/icons";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { FunisClient, type FunilDaLista } from "./_client";
+import { translate } from "@/lib/i18n/dicionario";
+import { PipelinesClient, type PipelineListItem } from "./_client";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pipelines" };
@@ -33,7 +33,7 @@ export default async function KanbanPickerPage() {
     .eq("organization_id", activeOrg.orgId)
     .order("position");
 
-  const todos = (data ?? []) as Array<FunilDaLista & { is_archived: boolean }>;
+  const todos = (data ?? []) as Array<PipelineListItem & { is_archived: boolean }>;
   const funis = todos.filter((f) => !f.is_archived);
   const podeGerenciar = ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   // O arquivo só vai para quem pode mexer nele: tirar do arquivo e excluir são
@@ -43,7 +43,7 @@ export default async function KanbanPickerPage() {
   // sobe a lista que recebeu. Espelha o `requireRole("agent")` da rota.
   const podeImportar = ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
   const idioma = user.idioma;
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <div className="flex h-full flex-col gap-4 p-6">
@@ -59,7 +59,7 @@ export default async function KanbanPickerPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("Pipelines")}</h1>
       </header>
 
-      <FunisClient
+      <PipelinesClient
         funis={funis}
         arquivados={arquivados}
         podeGerenciar={podeGerenciar}

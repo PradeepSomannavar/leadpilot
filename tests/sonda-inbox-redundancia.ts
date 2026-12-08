@@ -2,10 +2,10 @@
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { BASE, login, mensagemDeSonda } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, login, probeMessage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
@@ -50,7 +50,7 @@ async function main(): Promise<void> {
 
 
   const before = (await page.locator("body").textContent())?.length ?? 0;
-  const plantada = await mensagemDeSonda(admin, {
+  const plantada = await probeMessage(admin, {
     organizationId: ORG,
     conversationId: c.id,
     direction: "inbound",

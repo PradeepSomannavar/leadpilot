@@ -1,20 +1,20 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
-import { rotuloDoMembro, type Tradutor } from "@/lib/users/rotulo-do-atendente";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { memberLabel, type Translator } from "@/lib/users/rotulo-do-atendente";
 import { cn } from "@/lib/utils";
 
-export interface MembroDeMencao {
+export interface MentionMember {
   user_id: string;
   full_name: string | null;
 }
 
-export interface OpcaoDeMencao {
-  membro: MembroDeMencao;
+export interface MentionOption {
+  membro: MentionMember;
   rotulo: string;
 }
 
-export function resolverMencao(text: string, caret: number): { start: number; query: string } | null {
+export function resolveMention(text: string, caret: number): { start: number; query: string } | null {
   const pos = Math.max(0, Math.min(caret, text.length));
   const before = text.slice(0, pos);
   const trigger = /(?:^|[\s([{])@([\p{L}\p{N}._-]*)$/u.exec(before);
@@ -22,25 +22,25 @@ export function resolverMencao(text: string, caret: number): { start: number; qu
   return { start: before.length - (trigger[1] ?? "").length - 1, query: trigger[1] ?? "" };
 }
 
-export function opcoesDeMencao(
-  members: readonly MembroDeMencao[],
+export function mentionOptions(
+  members: readonly MentionMember[],
   query: string,
-  t: Tradutor,
-): OpcaoDeMencao[] {
-  const q = termoSemAcento(query.trim());
+  t: Translator,
+): MentionOption[] {
+  const q = termWithoutAccents(query.trim());
   return members
     .map((member) => ({
       membro: member,
-      rotulo: rotuloDoMembro(member, t),
+      rotulo: memberLabel(member, t),
     }))
-    .filter((option) => termoSemAcento(option.rotulo).includes(q));
+    .filter((option) => termWithoutAccents(option.rotulo).includes(q));
 }
 
 interface Props {
   open: boolean;
-  opcoes: OpcaoDeMencao[];
+  opcoes: MentionOption[];
   indice: number;
-  onPick: (optionLocal: OpcaoDeMencao) => void;
+  onPick: (optionLocal: MentionOption) => void;
 }
 
 export function MentionMenu({ open, opcoes: options, indice: index, onPick }: Props) {

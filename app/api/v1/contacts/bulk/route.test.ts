@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
-import { POST, TETO_DO_LOTE } from "./route";
+import { POST, BATCH_CAP } from "./route";
 
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -171,7 +171,7 @@ vi.mock("@/lib/auth/require-role", () => ({
         },
   ),
   // The individual GET route resolves the SESSION org here, never from the body.
-  orgAtivaDaApi: vi.fn(async () => ({ ok: true, org: { orgId: ORG_A } })),
+  apiActiveOrganization: vi.fn(async () => ({ ok: true, org: { orgId: ORG_A } })),
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -182,14 +182,14 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/legal/perfil-do-pais", () => ({
-  perfilDaOrganizacao: vi.fn(async () => ({
+  organizationProfile: vi.fn(async () => ({
     documento: { valida: () => true, mensagemInvalido: "CPF inválido" },
     telefoneExemplo: "+5511999999999",
   })),
   isValidCpf: () => true,
   // `telefoneDoPais` compares the profile country with the default (#3301).
   // Without the constant in the fake, the batch's PATCH fails before writing.
-  PAIS_PADRAO: "BR",
+  DEFAULT_COUNTRY: "BR",
 }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
 
@@ -266,7 +266,7 @@ describe("POST /api/v1/contacts/bulk", () => {
     const body = await responseBody(res);
     expect(body.data.acao).toBe("tag");
     // Return the cap in the report so the UI knows the limit without another call.
-    expect(body.data.teto).toBe(TETO_DO_LOTE);
+    expect(body.data.teto).toBe(BATCH_CAP);
     expect(body.data.total).toBe(3);
     expect(body.data.feitos).toBe(1);
     expect(body.data.recusados).toBe(2);
@@ -378,9 +378,9 @@ describe("POST /api/v1/contacts/bulk", () => {
     });
   });
 
-  it(`cap: above ${TETO_DO_LOTE} IDs the CALL is rejected with 422 and nothing is touched`, async () => {
+  it(`cap: above ${BATCH_CAP} IDs the CALL is rejected with 422 and nothing is touched`, async () => {
     const ids = Array.from(
-      { length: TETO_DO_LOTE + 1 },
+      { length: BATCH_CAP + 1 },
       (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
     );
 
@@ -389,7 +389,7 @@ describe("POST /api/v1/contacts/bulk", () => {
     expect(res.status).toBe(422);
     const body = await responseBody(res);
     expect(body.error?.code).toBe("bulk_too_large");
-    expect(body.error?.message).toContain(String(TETO_DO_LOTE));
+    expect(body.error?.message).toContain(String(BATCH_CAP));
     // No subcalls were made: the cap applies to the whole CALL before the loop.
     expect(audit).not.toHaveBeenCalled();
     expect(state.rpcs).toEqual([]);

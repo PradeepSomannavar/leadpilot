@@ -1,20 +1,20 @@
-import { CardDeAgencia } from "@/components/admin/tenants/CardDeAgencia";
+import { AgencyCard } from "@/components/admin/tenants/CardDeAgencia";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { z } from "zod";
 
-import { CartaoDaIaDoMolde, type IaDoMolde } from "@/components/admin/tenants/CartaoDaIaDoMolde";
+import { AiTemplateCard, type TemplateAi } from "@/components/admin/tenants/CartaoDaIaDoMolde";
 import {
-  CardDeCobranca,
-  type AssinaturaDoCard,
-  type PlanoDoCard,
+  BillingCard,
+  type CardSubscription,
+  type CardPlan,
 } from "@/components/admin/tenants/CardDeCobranca";
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { exigeDocumento, sugestaoDoCadastro } from "@/lib/cobranca/documento";
-import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { installationProvider } from "@/lib/cobranca/configuracao";
+import { requiresDocument, signupSuggestion } from "@/lib/cobranca/documento";
+import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { loadAuthUser } from "@/lib/auth/server";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TenantOverviewClient } from "./_client";
@@ -35,15 +35,15 @@ export default async function TenantDetailPage({ params }: TenantDetailPageProps
     <div className="space-y-6">
       <TenantOverviewClient id={id} cobrancaLigada={billingInfo !== null} />
       {agencyData && (
-        <CardDeAgencia
+        <AgencyCard
           organizationId={id}
           inicial={agencyData.config ?? { habilitada: false, limite_clientes: 0 }}
           utilizadas={agencyData.utilizadas}
           podeEditar={ctx.platformAdmin.scope === "full"}
         />
       )}
-      {templateAi && <CartaoDaIaDoMolde ia={templateAi} />}
-      {billingInfo && <CardDeCobranca orgId={id} {...billingInfo} />}
+      {templateAi && <AiTemplateCard ia={templateAi} />}
+      {billingInfo && <BillingCard orgId={id} {...billingInfo} />}
     </div>
   );
 }
@@ -51,7 +51,7 @@ export default async function TenantDetailPage({ params }: TenantDetailPageProps
 /** `null` when the `agencias` module is disabled (doc 321): the card is not read. */
 async function readTenantAgency(orgId: string) {
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "agencias"))) return null;
+  if (!(await isModuleEnabled(admin, "agencias"))) return null;
   const [config, customers] = await Promise.all([
     admin
       .from("agencia_configuracoes")
@@ -72,7 +72,7 @@ async function readTenantAgency(orgId: string) {
  * Was the company created with the installation's template AI (migration 9096)?
  * The source is the `ai.molde_de_ia_aplicado` row the trigger wrote to ITS audit log. …
  */
-async function readTemplateAi(orgId: string): Promise<IaDoMolde | null> {
+async function readTemplateAi(orgId: string): Promise<TemplateAi | null> {
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -107,7 +107,7 @@ async function readTemplateAi(orgId: string): Promise<IaDoMolde | null> {
     // Formatted HERE with a fixed timezone: formatting on the client would make
     // the served HTML and hydration differ. Same reason and choice as `/admin/sistema`.
     quando: new Date(data.created_at as string).toLocaleString(
-      tagDeIdioma(user?.idioma ?? normalizarIdioma(null)),
+      tagDeIdioma(user?.idioma ?? normalizeLanguage(null)),
       {
         timeZone: "America/Sao_Paulo",
         dateStyle: "short",
@@ -126,8 +126,8 @@ async function readTenantBilling(orgId: string) {
   // without the card, TenantOverviewClient already shows "could not load".
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return null;
-  const [plans, subscription, org, installationProvider] = await Promise.all([
+  if (!(await isModuleEnabled(admin, "cobranca"))) return null;
+  const [plans, subscription, org, configuredProvider] = await Promise.all([
     admin.from("cobranca_planos").select("id, nome, arquivado_em").order("nome"),
     admin
       .from("cobranca_assinaturas")
@@ -141,7 +141,7 @@ async function readTenantBilling(orgId: string) {
       .select("status, suspended_kind, settings, cnpj")
       .eq("id", orgId)
       .maybeSingle(),
-    provedorDaInstalacao(),
+    installationProvider(),
   ]);
   if (plans.error || subscription.error || org.error) {
     throw new Error(
@@ -155,13 +155,13 @@ async function readTenantBilling(orgId: string) {
     provedor_cliente_id: null,
   };
   return {
-    planos: (plans.data ?? []) as PlanoDoCard[],
-    assinatura: (subscription.data ? missingProviderId : null) as AssinaturaDoCard | null,
-    pedeDocumento: exigeDocumento(
-      (subscription.data?.provedor ?? installationProvider) as ProvedorDeCobranca | null,
+    planos: (plans.data ?? []) as CardPlan[],
+    assinatura: (subscription.data ? missingProviderId : null) as CardSubscription | null,
+    pedeDocumento: requiresDocument(
+      (subscription.data?.provedor ?? configuredProvider) as BillingProvider | null,
       providerCustomer !== null,
     ),
-    documentoDoCadastro: sugestaoDoCadastro(org.data?.cnpj ?? null),
+    documentoDoCadastro: signupSuggestion(org.data?.cnpj ?? null),
     suspensaPorCobranca:
       org.data?.status === "suspended" && org.data?.suspended_kind === "cobranca",
     rotuloAntigo: typeof label === "string" && label !== "" ? label : null,

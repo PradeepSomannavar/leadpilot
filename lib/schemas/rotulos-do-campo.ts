@@ -1,6 +1,6 @@
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
-export const ROTULOS_DO_TIPO: Record<CustomFieldDef["type"], string> = {
+export const TYPE_LABELS: Record<CustomFieldDef["type"], string> = {
   text: "Short text",
   textarea: "Long text",
   number: "Number",
@@ -16,7 +16,7 @@ export const ROTULOS_DO_TIPO: Record<CustomFieldDef["type"], string> = {
   file: "File",
 };
 
-export function rotuloDoTipo(type: CustomFieldDef["type"], t: (textLocal: string) => string, currencyLocal?: string): string {
+export function typeLabel(type: CustomFieldDef["type"], t: (textLocal: string) => string, currencyLocal?: string): string {
   if (type === "currency" && currencyLocal) return `${t("Currency")} (${currencyLocal})`;
-  return t(ROTULOS_DO_TIPO[type]);
+  return t(TYPE_LABELS[type]);
 }

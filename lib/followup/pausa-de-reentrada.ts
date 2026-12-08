@@ -1,13 +1,13 @@
 
 
 
-export const MAX_PAUSA_DE_REENTRADA_MINUTES = 90 * 24 * 60;
+export const MAX_REENTRY_PAUSE_MINUTES = 90 * 24 * 60;
 
 
-export const BASES_DA_PAUSA = ["ultima_mensagem", "ultimo_envio"] as const;
-export type BaseDaPausa = (typeof BASES_DA_PAUSA)[number];
+export const PAUSE_BASES = ["ultima_mensagem", "ultimo_envio"] as const;
+export type PauseBasis = (typeof PAUSE_BASES)[number];
 
-export interface FatosDaReentrada {
+export interface ReentryFacts {
 
   encerradaEm: number;
 
@@ -15,10 +15,10 @@ export interface FatosDaReentrada {
 }
 
 
-export function pausaDeReentradaAte(
-  facts: FatosDaReentrada | undefined,
+export function reentryPauseUntil(
+  facts: ReentryFacts | undefined,
   pauseMinutes: number,
-  base: BaseDaPausa = "ultima_mensagem",
+  base: PauseBasis = "ultima_mensagem",
 ): number | null {
   if (!facts || !(pauseMinutes > 0)) return null;
   const reference =
@@ -29,12 +29,12 @@ export function pausaDeReentradaAte(
 }
 
 
-export function emPausaDeReentrada(
-  factsLocal: FatosDaReentrada | undefined,
+export function inReentryPause(
+  factsLocal: ReentryFacts | undefined,
   pauseMinutesLocal: number,
   now: Date,
-  base: BaseDaPausa = "ultima_mensagem",
+  base: PauseBasis = "ultima_mensagem",
 ): boolean {
-  const until = pausaDeReentradaAte(factsLocal, pauseMinutesLocal, base);
+  const until = reentryPauseUntil(factsLocal, pauseMinutesLocal, base);
   return until !== null && now.getTime() < until;
 }

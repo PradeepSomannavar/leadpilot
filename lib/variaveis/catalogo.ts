@@ -1,60 +1,60 @@
 
-export const RESOLVEDORES = ["inbox", "campanha", "automacao", "fluxo"] as const;
+export const RESOLVERS = ["inbox", "campanha", "automacao", "fluxo"] as const;
 
-export type Resolvedor = (typeof RESOLVEDORES)[number];
+export type Resolver = (typeof RESOLVERS)[number];
 
-export const VARIAVEIS_DE_NOME_DO_CONTATO: readonly string[] = ["nome", "primeiro_nome"];
+export const CONTACT_NAME_VARIABLES: readonly string[] = ["nome", "primeiro_nome"];
 
-export const ARQUIVOS_DOS_RESOLVEDORES: Readonly<Record<Resolvedor, string>> = {
+export const RESOLVER_FILES: Readonly<Record<Resolver, string>> = {
   inbox: "lib/inbox/template-vars.ts",
   campanha: "lib/campanhas/renderizador.ts",
   automacao: "lib/automation/template.ts",
   fluxo: "lib/channels/meta/variaveis-do-fluxo.ts",
 };
 
-export interface OrigemDoDado {
+export interface DataSource {
   fonte: string;
   regra: string;
 }
 
-export const GRUPOS_DE_VARIAVEL = [
+export const VARIABLE_GROUPS = [
   "contato",
   "campo-do-negocio",
   "campo-do-contato",
   "acao",
 ] as const;
 
-export type GrupoDeVariavel = (typeof GRUPOS_DE_VARIAVEL)[number];
+export type VariableGroup = (typeof VARIABLE_GROUPS)[number];
 
-export const ROTULO_DO_GRUPO: Readonly<Record<GrupoDeVariavel, string>> = {
+export const GROUP_LABEL: Readonly<Record<VariableGroup, string>> = {
   contato: "Contact",
   "campo-do-negocio": "Deal field",
   "campo-do-contato": "Contact field",
   acao: "From the action",
 };
 
-export interface VariavelDoCatalogo {
+export interface CatalogVariable {
   nome: string;
-  grupo: GrupoDeVariavel;
+  grupo: VariableGroup;
   descricao: string;
   exemplo: string;
-  origem: OrigemDoDado;
-  disponivelEm: readonly Resolvedor[];
+  origem: DataSource;
+  disponivelEm: readonly Resolver[];
 }
 
-export const SUFIXO_DE_CURINGA = ".*";
+export const WILDCARD_SUFFIX = ".*";
 
-export const RAIZES_DE_CAMPO = ["lead", "contato", "contact"] as const;
+export const VARIABLE_FIELD_ROOTS = ["lead", "contato", "contact"] as const;
 
-export type RaizDeCampo = (typeof RAIZES_DE_CAMPO)[number];
+export type FieldRoot = (typeof VARIABLE_FIELD_ROOTS)[number];
 
-export const DICA_DO_CURINGA: Readonly<Record<RaizDeCampo, string>> = {
+export const WILDCARD_HINT: Readonly<Record<FieldRoot, string>> = {
   lead: "For other deal data, write {{lead.nome_do_campo}}",
   contato: "For a contact field, write {{contato.nome_do_campo}}",
   contact: "For a contact column, write {{contact.nome_da_coluna}}",
 };
 
-export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
+export const CATALOG_VARIABLES: readonly CatalogVariable[] = [
   {
     nome: "nome",
     grupo: "contato",
@@ -155,32 +155,32 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   },
 ];
 
-export function eCuringa(name: string): boolean {
-  return name.endsWith(SUFIXO_DE_CURINGA);
+export function isWildcard(name: string): boolean {
+  return name.endsWith(WILDCARD_SUFFIX);
 }
 
-export function raizDoCuringa(nameLocal: string): RaizDeCampo | null {
-  if (!eCuringa(nameLocal)) return null;
-  const root = nameLocal.slice(0, -SUFIXO_DE_CURINGA.length).toLowerCase();
-  return (RAIZES_DE_CAMPO as readonly string[]).includes(root) ? (root as RaizDeCampo) : null;
+export function wildcardRoot(nameLocal: string): FieldRoot | null {
+  if (!isWildcard(nameLocal)) return null;
+  const root = nameLocal.slice(0, -WILDCARD_SUFFIX.length).toLowerCase();
+  return (VARIABLE_FIELD_ROOTS as readonly string[]).includes(root) ? (root as FieldRoot) : null;
 }
 
-export function nomesDoCatalogo(): string[] {
-  return VARIAVEIS_DO_CATALOGO.map((v) => v.nome);
+export function catalogNames(): string[] {
+  return CATALOG_VARIABLES.map((v) => v.nome);
 }
 
-export function variavelDoCatalogo(token: string): VariavelDoCatalogo | null {
-  const path = normalizarToken(token);
+export function catalogVariable(token: string): CatalogVariable | null {
+  const path = normalizeToken(token);
   if (path === "") return null;
-  const exact = VARIAVEIS_DO_CATALOGO.find((v) => v.nome.toLowerCase() === path);
+  const exact = CATALOG_VARIABLES.find((v) => v.nome.toLowerCase() === path);
   if (exact) return exact;
-  const rootLocal = raizDoCuringa(path);
+  const rootLocal = wildcardRoot(path);
   if (!rootLocal) return null;
-  return VARIAVEIS_DO_CATALOGO.find((v) => v.nome === `${rootLocal}${SUFIXO_DE_CURINGA}`) ?? null;
+  return CATALOG_VARIABLES.find((v) => v.nome === `${rootLocal}${WILDCARD_SUFFIX}`) ?? null;
 }
 
 /** `{{ Primeiro_Nome }}` → `primeiro_nome`; `contact.custom_fields.x` → `contact.*`. */
-export function normalizarToken(token: string): string {
+export function normalizeToken(token: string): string {
   const withoutKeys = token.trim().replace(/^\{\{/, "").replace(/\}\}$/, "").trim().toLowerCase();
   const withoutReservation = withoutKeys.split("|")[0] ?? "";
   const pathLocal = withoutReservation
@@ -191,34 +191,34 @@ export function normalizarToken(token: string): string {
   const point = pathLocal.indexOf(".");
   if (point > 0) {
     const rootLocal2 = pathLocal.slice(0, point);
-    if ((RAIZES_DE_CAMPO as readonly string[]).includes(rootLocal2)) {
-      return `${rootLocal2}${SUFIXO_DE_CURINGA}`;
+    if ((VARIABLE_FIELD_ROOTS as readonly string[]).includes(rootLocal2)) {
+      return `${rootLocal2}${WILDCARD_SUFFIX}`;
     }
   }
   return pathLocal;
 }
 
-export function variaveisDe(resolver: Resolvedor): string[] {
-  return entradasDe(resolver).map((v) => v.nome);
+export function variablesFor(resolver: Resolver): string[] {
+  return entriesFor(resolver).map((v) => v.nome);
 }
 
-export function entradasDe(resolver: Resolvedor): VariavelDoCatalogo[] {
-  return VARIAVEIS_DO_CATALOGO.filter((v) => v.disponivelEm.includes(resolver));
+export function entriesFor(resolver: Resolver): CatalogVariable[] {
+  return CATALOG_VARIABLES.filter((v) => v.disponivelEm.includes(resolver));
 }
 
-export function exclusivasDe(resolver: Resolvedor): string[] {
-  return VARIAVEIS_DO_CATALOGO.filter(
-    (v) => v.disponivelEm.includes(resolver) && v.disponivelEm.length < RESOLVEDORES.length,
+export function exclusiveEntriesFor(resolver: Resolver): string[] {
+  return CATALOG_VARIABLES.filter(
+    (v) => v.disponivelEm.includes(resolver) && v.disponivelEm.length < RESOLVERS.length,
   ).map((v) => v.nome);
 }
 
-export interface Lacuna {
+export interface Gap {
   variavel: string;
-  fonte: Resolvedor;
+  fonte: Resolver;
   efeito: string;
 }
 
-export const LACUNAS_CONHECIDAS: readonly Lacuna[] = [
+export const KNOWN_GAPS: readonly Gap[] = [
   {
     variavel: "saudacao",
     fonte: "fluxo",
@@ -300,12 +300,12 @@ export const LACUNAS_CONHECIDAS: readonly Lacuna[] = [
   },
 ];
 
-export interface SentidoDivergente {
+export interface DivergentMeaning {
   variavel: string;
-  sentidoPorFonte: Partial<Record<Resolvedor, string>>;
+  sentidoPorFonte: Partial<Record<Resolver, string>>;
 }
 
-export const SENTIDOS_DIVERGENTES: readonly SentidoDivergente[] = [
+export const DIVERGENT_MEANINGS: readonly DivergentMeaning[] = [
   {
     variavel: "lead.*",
     sentidoPorFonte: {
@@ -317,13 +317,13 @@ export const SENTIDOS_DIVERGENTES: readonly SentidoDivergente[] = [
   },
 ];
 
-export interface VocabularioAberto {
+export interface OpenVocabulary {
   arquivo: string;
   dialeto: string;
   motivo: string;
 }
 
-export const VOCABULARIOS_ABERTOS: readonly VocabularioAberto[] = [
+export const OPEN_VOCABULARIES: readonly OpenVocabulary[] = [
   {
     arquivo: "lib/propostas/documento/variaveis.ts",
     dialeto: "Any `{{a.b}}` path over the proposal document's data.",

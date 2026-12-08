@@ -2,8 +2,8 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 import {
-  assinar, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, criarUsuarios, erroDe, eventos, numero, resultado,
-  uuid, valor, vincular,
+  subscribe, asAnon, asServer, asUser, createOrganization, createPlan, createUsers, errorFrom, events, number, result,
+  uuid, value, link,
 } from "./cobranca-helpers";
 
 const P = "c0b00007-0000-4000-8000";
@@ -21,22 +21,22 @@ const CONTACT_2 = uuid(P, 202);
 const REASON = "motivo de teste do invariante 0510";
 
 const suspend = (org: string, type: string) =>
-  resultado(`public.fn_suspender_organizacao('${org}', '${type}', '${REASON}', '${OWNER}')`);
+  result(`public.fn_suspender_organizacao('${org}', '${type}', '${REASON}', '${OWNER}')`);
 const reactivate = (org: string, type: string) =>
-  resultado(`public.fn_reativar_organizacao('${org}', '${type}', '${OWNER}')`);
+  result(`public.fn_reativar_organizacao('${org}', '${type}', '${OWNER}')`);
 const state = (org: string) =>
-  valor(`select status || '/' || coalesce(suspended_kind, '-') from public.organizations where id = '${org}';`);
+  value(`select status || '/' || coalesce(suspended_kind, '-') from public.organizations where id = '${org}';`);
 const notice = (org: string) =>
-  valor(`select coalesce(ultimo_aviso, '-') || '|' || (ultimo_aviso_em is null)::text
+  value(`select coalesce(ultimo_aviso, '-') || '|' || (ultimo_aviso_em is null)::text
            from public.cobranca_assinaturas where organization_id = '${org}';`);
-const release = () => numero(comoServidor(`select public.fn_cobranca_liberar_suspensoes('${OWNER}')`));
+const release = () => number(asServer(`select public.fn_cobranca_liberar_suspensoes('${OWNER}')`));
 const list = ALL.map((o) => `'${o}'`).join(", ");
 const bodyOfNotice = (org: string) =>
-  valor(`select coalesce((select body from public.agent_inbox_items
+  value(`select coalesce((select body from public.agent_inbox_items
                           where organization_id = '${org}' and kind = 'org_reativada'
                           order by created_at desc limit 1), '-');`);
 const countsOfReturns = (org: string) =>
-  valor(`select coalesce(payload->>'agendamentos_desligados', '?') || '|' || coalesce(payload->>'passos_descartados', '?')
+  value(`select coalesce(payload->>'agendamentos_desligados', '?') || '|' || coalesce(payload->>'passos_descartados', '?')
            from public.event_log where organization_id = '${org}' and event_type = 'tenant.reactivated'
           order by created_at desc limit 1;`);
 
@@ -49,11 +49,11 @@ const stepDiscarded = (org: string, contact: string, purpose: string) =>
      values ('${org}', '${contact}', 'followup_turn', '{"purpose":"${purpose}"}', 'failed', 'org_nao_operante');`;
 
 beforeAll(() => {
-  criarUsuarios([[OWNER, "dono-suspensao-0510@invariant.test"], [ADMIN, "admin-suspensao-0510@invariant.test"]]);
-  for (const [i, o] of ALL.entries()) criarOrg(o, `cob-suspensao-${i + 1}`);
-  vincular(ADMIN, EXEMPT, "admin");
-  criarPlano({ id: PLAN, nome: "Suspensão" });
-  for (const o of [PAYING, PAYING_2, ADMINISTRATIVE, WITH_NOTICE]) assinar(o, PLAN);
+  createUsers([[OWNER, "dono-suspensao-0510@invariant.test"], [ADMIN, "admin-suspensao-0510@invariant.test"]]);
+  for (const [i, o] of ALL.entries()) createOrganization(o, `cob-suspensao-${i + 1}`);
+  link(ADMIN, EXEMPT, "admin");
+  createPlan({ id: PLAN, nome: "Suspensão" });
+  for (const o of [PAYING, PAYING_2, ADMINISTRATIVE, WITH_NOTICE]) subscribe(o, PLAN);
   sql(`insert into public.contacts (id, organization_id, display_name) values
          ('${CONTACT}', '${PAYING}', 'Contato 0510'), ('${CONTACT_2}', '${PAYING_2}', 'Contato 0510 2')
          on conflict (id) do nothing;`);
@@ -68,10 +68,10 @@ beforeEach(() => {
 
 describe("suspension due to charge and release", () => {
   it("⭐ org without subscription is exempt: request for suspension due to charges does not suspend", () => {
-    const before = eventos(EXEMPT, "tenant.suspended");
+    const before = events(EXEMPT, "tenant.suspended");
     expect(suspend(EXEMPT, "cobranca")).toEqual({ changed: false, motivo: "org_isenta" });
     expect(state(EXEMPT)).toBe("active/-");
-    expect(eventos(EXEMPT, "tenant.suspended")).toBe(before);
+    expect(events(EXEMPT, "tenant.suspended")).toBe(before);
   });
 
   it("org with subscription is suspended due to charge; administrative does not depend on signature", () => {
@@ -146,18 +146,18 @@ describe("suspension due to charge and release", () => {
     suspend(PAYING, "cobranca");
     suspend(PAYING_2, "cobranca");
     suspend(ADMINISTRATIVE, "administrativa");
-    const before = [PAYING, PAYING_2].map((o) => eventos(o, "tenant.reactivated"));
+    const before = [PAYING, PAYING_2].map((o) => events(o, "tenant.reactivated"));
     expect(release()).toBe(2);
     expect(state(PAYING)).toBe("active/-");
     expect(state(PAYING_2)).toBe("active/-");
     expect(state(ADMINISTRATIVE)).toBe("suspended/administrativa");
-    expect([PAYING, PAYING_2].map((o) => eventos(o, "tenant.reactivated"))).toEqual(before.map((n) => n + 1));
+    expect([PAYING, PAYING_2].map((o) => events(o, "tenant.reactivated"))).toEqual(before.map((n) => n + 1));
     expect(release()).toBe(0);
   });
 
   it("no session executes fn_cobranca_liberar_suspensoes", () => {
     const call = `select public.fn_cobranca_liberar_suspensoes('${OWNER}')`;
-    expect(erroDe(comoUsuario(ADMIN, call))).toContain("permission denied for function");
-    expect(erroDe(comoAnon(call))).toContain("permission denied for function");
+    expect(errorFrom(asUser(ADMIN, call))).toContain("permission denied for function");
+    expect(errorFrom(asAnon(call))).toContain("permission denied for function");
   });
 });

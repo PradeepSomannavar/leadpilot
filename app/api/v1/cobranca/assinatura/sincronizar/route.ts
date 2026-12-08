@@ -7,10 +7,10 @@ import { randomUUID } from "node:crypto";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { sincronizar } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/cobranca/sincronizar";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isOperating } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -22,14 +22,14 @@ export async function POST() {
   const authz = await requireRole("admin", { requestId, resource: "cobranca_assinaturas", permiteOrgSuspensa: true });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const orgId = authz.org.orgId;
 
   const rate = await checkRateLimit(`cobranca-sincronizar:${orgId}`, 1, 30);
   if (!rate.allowed) {
     return fail("rate_limited", "Wait a few seconds to check again.", 429, { requestId, headers: { "Retry-After": "30" } });
   }
-  const r = await sincronizar(admin, orgId);
+  const r = await synchronize(admin, orgId);
   if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
     // An invalid key or invalid read belongs to the system owner: waiting does not solve it.
@@ -48,7 +48,7 @@ export async function POST() {
     {
       estado: subscription?.estado ?? null,
       assinaturas_vivas: subscription?.assinaturas_vivas ?? 0,
-      org_operante: ehOperante((org.data as { status?: string } | null)?.status),
+      org_operante: isOperating((org.data as { status?: string } | null)?.status),
     },
     { requestId },
   );

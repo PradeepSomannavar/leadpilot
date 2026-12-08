@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 
 const LIMIT_OF_STDERR = 2000;
 
-export function diagnosticoDoFilho(
+export function childDiagnostics(
   error: { code?: unknown; signal?: unknown; killed?: unknown },
   stderr: string,
 ): string {
@@ -16,7 +16,7 @@ export function diagnosticoDoFilho(
   return `${saida} stderr=${cauda || "(vazio)"}`;
 }
 
-export function iniciarFilhoDoTurno(
+export function startTurnChild(
   args: string[],
   deadlineMs: number,
   environment: { E2E_TURNO_DB_URL?: string } = {},
@@ -43,7 +43,7 @@ export function iniciarFilhoDoTurno(
       maxBuffer: 1024 * 1024,
     },
     (error, stdout, stderr) => {
-      if (error) rejectLocal(new Error(`O filho do turno falhou ou excedeu o prazo. ${diagnosticoDoFilho(error, String(stderr))}`));
+      if (error) rejectLocal(new Error(`O filho do turno falhou ou excedeu o prazo. ${childDiagnostics(error, String(stderr))}`));
       else resolvesLocal();
     },
   );

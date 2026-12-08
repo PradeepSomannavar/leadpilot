@@ -4,24 +4,24 @@ import { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import type { AuthUser } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWahaClient } from "@/lib/waha/client";
-import { apagarAssinaturaSocial } from "@/lib/channels/social/store";
+import { deleteSocialSubscription } from "@/lib/channels/social/store";
 import { logger } from "@/lib/logger";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-// `orgAtivaDaApi` is REAL (over the mocked `orgAtivaSemPortao`): it decides the 403 for a suspended organization.
+// `orgAtivaDaApi` is REAL (over the mocked `activeOrganizationWithoutGate`): it decides the 403 for a suspended organization.
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
-  mfaEmDivida: vi.fn(async () => false),
+  activeOrganizationWithoutGate: vi.fn(),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -30,7 +30,7 @@ vi.mock("@/lib/waha/client", () => ({
   getWahaClient: vi.fn(),
   wahaFriendlyError: (m: string) => m,
 }));
-vi.mock("@/lib/channels/social/store", () => ({ apagarAssinaturaSocial: vi.fn() }));
+vi.mock("@/lib/channels/social/store", () => ({ deleteSocialSubscription: vi.fn() }));
 // The row's credential arrives ENCRYPTED: this only checks that the route asks to
 // decrypt the untouched column — actual decryption belongs to the module, not this route.
 vi.mock("@/lib/webhooks/secrets", async (importOriginal) => {
@@ -217,7 +217,7 @@ function authOk(): void {
     org: { orgId: ORG, name: "Org", role: "admin" },
   });
   vi.mocked(loadAuthUser).mockResolvedValue(user);
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, name: "Org", role: "admin", org_status: "active" });
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG, name: "Org", role: "admin", org_status: "active" });
 }
 
 /** Transport for the QR-paired channel, recording order alongside the database. */
@@ -478,7 +478,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     it("deletes the subscription before writing and records it in the audit", async () => {
       authOk();
       const db = makeDb({ sessions: [social({ webhook_path_token: "tokenantigo" })] });
-      vi.mocked(apagarAssinaturaSocial).mockImplementation(async () => {
+      vi.mocked(deleteSocialSubscription).mockImplementation(async () => {
         db.eventos.push("social:apagar-assinatura");
         return "apagada";
       });
@@ -487,7 +487,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
       const res = await DELETE(reqDelete(), ctx());
 
       expect(res.status).toBe(200);
-      expect(apagarAssinaturaSocial).toHaveBeenCalledWith(expect.anything(), ORG, CHANNEL);
+      expect(deleteSocialSubscription).toHaveBeenCalledWith(expect.anything(), ORG, CHANNEL);
       // Revoke BEFORE touching the database — if the order were reversed, reconciliation
       // by token URL would no longer find the subscription.
       expect(db.eventos[0]).toBe("social:apagar-assinatura");
@@ -503,7 +503,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     it("when the provider is offline, best-effort returns 200 and records the failure in the audit", async () => {
       authOk();
       const db = makeDb({ sessions: [social()] });
-      vi.mocked(apagarAssinaturaSocial).mockRejectedValue(new Error("zernio_500"));
+      vi.mocked(deleteSocialSubscription).mockRejectedValue(new Error("zernio_500"));
       wahaOk(db);
       const { DELETE } = await import("./route");
       const res = await DELETE(reqDelete(), ctx());
@@ -523,7 +523,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
         sessions: [social({ webhook_path_token: "tokenantigo" })],
         rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }] },
       });
-      vi.mocked(apagarAssinaturaSocial).mockResolvedValue("apagada");
+      vi.mocked(deleteSocialSubscription).mockResolvedValue("apagada");
       wahaOk(db);
       const { DELETE } = await import("./route");
       const res = await DELETE(reqDelete(), ctx());

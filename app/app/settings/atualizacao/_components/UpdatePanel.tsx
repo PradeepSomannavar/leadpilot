@@ -6,12 +6,12 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useSystemVersion } from "@/hooks/system/useSystemVersion";
-import { markdownParaTextoSimples } from "@/lib/system/changelog";
-import { ehVersaoPublicada, textoDaRodadaDoBanco } from "@/lib/system/update-run";
+import { markdownToPlainText } from "@/lib/system/changelog";
+import { isPublishedVersion, databaseRoundText } from "@/lib/system/update-run";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 // Sem `cd <pasta>`: o instalador não fixa o nome da pasta do clone
 // (REPO_DIR é configurável, default "deskcommcrm" minúsculo) — quem tem …
@@ -70,7 +70,7 @@ function BotaoVoltar({
  */
 function comandoDeVolta(fromVersion: string | undefined): string {
   const anterior = semV(fromVersion);
-  return ehVersaoPublicada(anterior)
+  return isPublishedVersion(anterior)
     ? `bash hostgator-setup-kit/update.sh --to v${anterior} --force`
     : "bash hostgator-setup-kit/update.sh --force";
 }
@@ -97,7 +97,7 @@ export function UpdatePanel() {
     onError: (err) => {
       // O código desta sessão venceu (ou nunca foi provado): "tente de novo"
       // não resolve, e entrar de novo não o pede a quem confiou no dispositivo.
-      if (err instanceof ApiError && err.code === "mfa_required") return irAoDesafioDeMfa();
+      if (err instanceof ApiError && err.code === "mfa_required") return goToMfaChallenge();
       // 409 é estado de negócio ("já tem um run rodando" / "já está em dia"),
       // não falha técnica — mostra a mensagem que a API já escreveu em …
       const mensagem =
@@ -117,7 +117,7 @@ export function UpdatePanel() {
       queryClient.invalidateQueries({ queryKey: ["system-version"] });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.code === "mfa_required") return irAoDesafioDeMfa();
+      if (err instanceof ApiError && err.code === "mfa_required") return goToMfaChallenge();
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)
@@ -135,7 +135,7 @@ export function UpdatePanel() {
       queryClient.invalidateQueries({ queryKey: ["system-version"] });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.code === "mfa_required") return irAoDesafioDeMfa();
+      if (err instanceof ApiError && err.code === "mfa_required") return goToMfaChallenge();
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)
@@ -207,7 +207,7 @@ export function UpdatePanel() {
 
   /** O OUTRO LADO DO MESMO SILÊNCIO — e este era pior que parecer travado. */
   // O que a rodada do banco contou de si mesma, em português de gente.
-  const contaDoBanco = textoDaRodadaDoBanco(data.run?.rodada_do_banco);
+  const contaDoBanco = databaseRoundText(data.run?.rodada_do_banco);
   // O ponteiro para o `.update.log` vem junto do resumo, mas só quando a
   // rodada REGISTROU disputa — é aí que existe passada por passada para ler. …
   const detalheNoLog = data.run?.rodada_do_banco?.disputa === true;
@@ -263,7 +263,7 @@ export function UpdatePanel() {
   const podeVoltar =
     data.identity?.status === "confirmed" &&
     !data.manual_reconciliation_required &&
-    ehVersaoPublicada(data.run?.from_version) &&
+    isPublishedVersion(data.run?.from_version) &&
     !(data.run?.status === "failed_rolled_back" && data.run.volta_automatica);
 
   if (
@@ -368,7 +368,7 @@ export function UpdatePanel() {
           // O MESMO alvo do comando logo abaixo, entregue como run (#2757) —
           // e só quando ele existe de verdade:
           voltar={
-            !data.run.volta_automatica && ehVersaoPublicada(data.run.from_version)
+            !data.run.volta_automatica && isPublishedVersion(data.run.from_version)
               ? {
                   destino: anterior,
                   mutate: () => voltar.mutate(),
@@ -413,7 +413,7 @@ export function UpdatePanel() {
           // Mesmo botão do estado anterior (#2757): o agente já devolveu os
           // SERVIÇOS em qualquer saída, mas esta versão não subiu — o clique …
           voltar={
-            ehVersaoPublicada(data.run.from_version)
+            isPublishedVersion(data.run.from_version)
               ? {
                   destino: anterior,
                   mutate: () => voltar.mutate(),
@@ -621,7 +621,7 @@ export function UpdatePanel() {
               <p className="font-medium">
                 {t("From version")} {aviso.version}:
               </p>
-              <p className="whitespace-pre-line">{markdownParaTextoSimples(aviso.texto)}</p>
+              <p className="whitespace-pre-line">{markdownToPlainText(aviso.texto)}</p>
             </div>
           ))}
         </div>
@@ -664,7 +664,7 @@ export function UpdatePanel() {
                   Só o CORPO é recolhido — o aviso delas já está lá em cima. */}
               {i === 0 ? (
                 <pre className="font-sans text-sm whitespace-pre-wrap text-muted-foreground">
-                  {markdownParaTextoSimples(secao.body)}
+                  {markdownToPlainText(secao.body)}
                 </pre>
               ) : (
                 <details>
@@ -672,7 +672,7 @@ export function UpdatePanel() {
                     {t("Version")} {secao.version}
                   </summary>
                   <pre className="mt-2 font-sans text-sm whitespace-pre-wrap text-muted-foreground">
-                    {markdownParaTextoSimples(secao.body)}
+                    {markdownToPlainText(secao.body)}
                   </pre>
                 </details>
               )}

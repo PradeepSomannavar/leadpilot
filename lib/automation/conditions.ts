@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { FatosDoContato } from "@/lib/automation/fatos-do-contato";
+import type { ContactFacts } from "@/lib/automation/fatos-do-contato";
 import type { UpdateLeadInput } from "@/lib/schemas/leads";
 
 
@@ -18,7 +18,7 @@ export type ConditionOp =
   | "campo_alterado";
 
 
-export const OPERADORES_SEM_VALOR: ReadonlySet<ConditionOp> = new Set<ConditionOp>([
+export const VALUELESS_OPERATORS: ReadonlySet<ConditionOp> = new Set<ConditionOp>([
   "is_empty",
   "is_not_empty",
 ]);
@@ -27,7 +27,7 @@ export const OPERADORES_SEM_VALOR: ReadonlySet<ConditionOp> = new Set<ConditionO
 export const CAMPO_DOS_CAMPOS_ALTERADOS = "event.fields";
 
 
-export const CAMPOS_ALTERAVEIS_DO_NEGOCIO: Record<keyof UpdateLeadInput, string> = {
+export const CHANGEABLE_DEAL_FIELDS: Record<keyof UpdateLeadInput, string> = {
   title: "Title",
   description: "Description",
   contact_id: "Contact",
@@ -44,21 +44,21 @@ export const CAMPOS_ALTERAVEIS_DO_NEGOCIO: Record<keyof UpdateLeadInput, string>
 };
 
 function isEditableDealField(name: string): boolean {
-  return Object.hasOwn(CAMPOS_ALTERAVEIS_DO_NEGOCIO, name);
+  return Object.hasOwn(CHANGEABLE_DEAL_FIELDS, name);
 }
 
 
-export function rotuloDoCampoAlterado(name: string): string {
-  return isEditableDealField(name) ? CAMPOS_ALTERAVEIS_DO_NEGOCIO[name as keyof UpdateLeadInput] : name;
+export function changedFieldLabel(name: string): string {
+  return isEditableDealField(name) ? CHANGEABLE_DEAL_FIELDS[name as keyof UpdateLeadInput] : name;
 }
 
 
-export function operadorCabeNoCampo(op: ConditionOp, fieldLocal: string): boolean {
+export function isOperatorValidForField(op: ConditionOp, fieldLocal: string): boolean {
   return (op === "campo_alterado") === (fieldLocal === CAMPO_DOS_CAMPOS_ALTERADOS);
 }
 
 
-export const RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO = {
+export const CHANGED_FIELD_CONDITION_REJECTIONS = {
   campo:
     `The “was changed” condition reads the event's list of fields (\`${CAMPO_DOS_CAMPOS_ALTERADOS}\`): use that field.`,
   semCampo: "Choose which deal field must have changed.",
@@ -66,22 +66,22 @@ export const RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO = {
 } as const;
 
 
-export function validarCondicaoDoCampoAlterado(cond: {
+export function validateChangedFieldCondition(cond: {
   field: string;
   op: string;
   value: string;
 }): string | null {
   if (cond.op !== "campo_alterado") return null;
   if (cond.field !== CAMPO_DOS_CAMPOS_ALTERADOS) {
-    return RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campo;
+    return CHANGED_FIELD_CONDITION_REJECTIONS.campo;
   }
-  if (cond.value.trim() === "") return RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.semCampo;
-  if (!isEditableDealField(cond.value.trim())) return RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO.campoDesconhecido;
+  if (cond.value.trim() === "") return CHANGED_FIELD_CONDITION_REJECTIONS.semCampo;
+  if (!isEditableDealField(cond.value.trim())) return CHANGED_FIELD_CONDITION_REJECTIONS.campoDesconhecido;
   return null;
 }
 
 
-export function condicoesDeCampo(conditions: Conditions): RuleCondition[] {
+export function fieldConditions(conditions: Conditions): RuleCondition[] {
   const found: RuleCondition[] = [];
   const visit = (nodes: readonly ConditionNode[]): void => {
     for (const inValue of nodes) {
@@ -95,10 +95,10 @@ export function condicoesDeCampo(conditions: Conditions): RuleCondition[] {
 }
 
 
-export const MAXIMO_DE_CONDICOES = 10;
+export const MAX_CONDITIONS = 10;
 
 
-export const OPS_DE_CONDICAO = [
+export const CONDITION_OPERATORS = [
   "eq",
   "neq",
   "contains",
@@ -135,12 +135,12 @@ function isGroup(inValue: ConditionNode): inValue is ConditionGroup {
 }
 
 
-export function ehCondicaoDeCampo(inValue: ConditionNode): inValue is RuleCondition {
+export function isFieldCondition(inValue: ConditionNode): inValue is RuleCondition {
   return typeof inValue === "object" && inValue !== null && "field" in inValue;
 }
 
 
-export function contarCondicoes(conditions: Conditions): number {
+export function countConditions(conditions: Conditions): number {
   const sum = (nodes: readonly ConditionNode[]): number =>
     nodes.reduce((total, inValue) => total + (isGroup(inValue) ? sum(inValue.all ?? inValue.any ?? []) : 1), 0);
   if (Array.isArray(conditions)) return sum(conditions);
@@ -159,7 +159,7 @@ function isEmpty(value: unknown): boolean {
 }
 
 
-export function normalizarParaContains(value: unknown): string {
+export function normalizeToContains(value: unknown): string {
   return String(value)
     .toLowerCase()
     .normalize("NFD")
@@ -171,13 +171,13 @@ export function normalizarParaContains(value: unknown): string {
 
 
 function shapeOfRule(ruleValue: string): (value: unknown) => string {
-  return normalizarParaContains(ruleValue) === ""
+  return normalizeToContains(ruleValue) === ""
     ? (value) => String(value).toLowerCase()
-    : normalizarParaContains;
+    : normalizeToContains;
 }
 
 
-export const COLUNAS_DE_CPF_DO_CONTATO: ReadonlySet<string> = new Set([
+export const CONTACT_CPF_COLUMNS: ReadonlySet<string> = new Set([
   "contact.cpf_hash",
   "contact.cpf_encrypted",
 ]);
@@ -231,55 +231,55 @@ function compare(raw: unknown, target: string, op: "gt" | "gte" | "lt" | "lte"):
 
 
 
-export const CAMPOS_DO_CONTATO = {
+export const CONTACT_FIELDS = {
 
   followUpVivo: "contato.followup_vivo",
 
   horarioMarcado: "contato.horario_marcado",
 } as const;
 
-export type CampoDoContato = (typeof CAMPOS_DO_CONTATO)[keyof typeof CAMPOS_DO_CONTATO];
+export type ContactField = (typeof CONTACT_FIELDS)[keyof typeof CONTACT_FIELDS];
 
-const VALID_CONTACT_FIELDS: ReadonlySet<string> = new Set(Object.values(CAMPOS_DO_CONTATO));
-
-
-export const RESPOSTAS_DE_SIM_NAO = ["sim", "nao"] as const;
-
-export type RespostaDeSimNao = (typeof RESPOSTAS_DE_SIM_NAO)[number];
+const VALID_CONTACT_FIELDS: ReadonlySet<string> = new Set(Object.values(CONTACT_FIELDS));
 
 
-export const DIAS_MAXIMOS_DA_AGENDA = 365;
+export const YES_NO_ANSWERS = ["sim", "nao"] as const;
+
+export type YesNoAnswer = (typeof YES_NO_ANSWERS)[number];
 
 
-export type RegraDeHorario = {
-  resposta: RespostaDeSimNao;
+export const MAX_CALENDAR_DAYS = 365;
+
+
+export type TimeRule = {
+  resposta: YesNoAnswer;
   dias: number | null;
   tipo: string | null;
 };
 
 
-export function ehCampoDoContato(field: string): field is CampoDoContato {
+export function isContactField(field: string): field is ContactField {
   return VALID_CONTACT_FIELDS.has(field);
 }
 
 
-export function lerValorDeHorario(value: string): RegraDeHorario | null {
+export function readTimeValue(value: string): TimeRule | null {
   if (typeof value !== "string") return null;
   const [first = "", second, ...ofType] = value.split("|");
   const response = first.trim();
   const days = second?.trim();
   const type = ofType.length > 0 ? ofType.join("|").trim() : undefined;
-  if (!RESPOSTAS_DE_SIM_NAO.includes(response as RespostaDeSimNao)) return null;
+  if (!YES_NO_ANSWERS.includes(response as YesNoAnswer)) return null;
   const window = days === undefined || days === "" ? null : Number(days);
-  if (window !== null && (!Number.isInteger(window) || window < 1 || window > DIAS_MAXIMOS_DA_AGENDA)) {
+  if (window !== null && (!Number.isInteger(window) || window < 1 || window > MAX_CALENDAR_DAYS)) {
     return null;
   }
   const nameOfType = type === undefined || type === "" ? null : type.slice(0, 120);
-  return { resposta: response as RespostaDeSimNao, dias: window, tipo: nameOfType };
+  return { resposta: response as YesNoAnswer, dias: window, tipo: nameOfType };
 }
 
 
-export function montarValorDeHorario(rule: RegraDeHorario): string {
+export function buildTimeValue(rule: TimeRule): string {
   const parts: string[] = [rule.resposta];
   if (rule.dias !== null) parts.push(String(rule.dias));
   if (rule.tipo !== null && rule.tipo.trim() !== "") {
@@ -291,62 +291,62 @@ export function montarValorDeHorario(rule: RegraDeHorario): string {
 }
 
 
-export const RECUSAS_DA_CONDICAO_DO_CONTATO = {
+export const CONTACT_CONDITION_REJECTIONS = {
   semResposta: "Choose “yes” or “no” in this condition.",
-  diasForaDaFaixa: `The calendar deadline goes from 1 to ${DIAS_MAXIMOS_DA_AGENDA} days.`,
+  diasForaDaFaixa: `The calendar deadline goes from 1 to ${MAX_CALENDAR_DAYS} days.`,
   operador: "This condition only accepts “equals” — yes or no.",
 } as const;
 
 
-export function validarCondicaoDoContato(cond: {
+export function validateContactCondition(cond: {
   field: string;
   op: string;
   value: string;
 }): string | null {
-  if (!ehCampoDoContato(cond.field)) return null;
-  if (cond.op !== "eq") return RECUSAS_DA_CONDICAO_DO_CONTATO.operador;
-  if (cond.field === CAMPOS_DO_CONTATO.followUpVivo) {
+  if (!isContactField(cond.field)) return null;
+  if (cond.op !== "eq") return CONTACT_CONDITION_REJECTIONS.operador;
+  if (cond.field === CONTACT_FIELDS.followUpVivo) {
     const value = cond.value.trim();
-    return RESPOSTAS_DE_SIM_NAO.includes(value as RespostaDeSimNao)
+    return YES_NO_ANSWERS.includes(value as YesNoAnswer)
       ? null
-      : RECUSAS_DA_CONDICAO_DO_CONTATO.semResposta;
+      : CONTACT_CONDITION_REJECTIONS.semResposta;
   }
-  const rule = lerValorDeHorario(cond.value);
+  const rule = readTimeValue(cond.value);
   if (rule) return null;
 
 
   const [, days] = cond.value.split("|").map((partLocal) => partLocal.trim());
   const window = days === undefined || days === "" ? null : Number(days);
   return window !== null && Number.isFinite(window)
-    ? RECUSAS_DA_CONDICAO_DO_CONTATO.diasForaDaFaixa
-    : RECUSAS_DA_CONDICAO_DO_CONTATO.semResposta;
+    ? CONTACT_CONDITION_REJECTIONS.diasForaDaFaixa
+    : CONTACT_CONDITION_REJECTIONS.semResposta;
 }
 
 
-export function valorPadraoDoCampo(fieldLocal: string, currentValue: string): string | null {
+export function fieldDefaultValue(fieldLocal: string, currentValue: string): string | null {
 
 
   if (fieldLocal === CAMPO_DOS_CAMPOS_ALTERADOS) return isEditableDealField(currentValue) ? currentValue : "";
-  if (!ehCampoDoContato(fieldLocal)) return null;
-  return validarCondicaoDoContato({ field: fieldLocal, op: "eq", value: currentValue }) === null
+  if (!isContactField(fieldLocal)) return null;
+  return validateContactCondition({ field: fieldLocal, op: "eq", value: currentValue }) === null
     ? currentValue
     : "sim";
 }
 
 
-export function usaFatosDoContato(conditions: Conditions): boolean {
+export function usesContactFacts(conditions: Conditions): boolean {
   const look = (nodes: readonly ConditionNode[]): boolean =>
-    nodes.some((inValue) => (isGroup(inValue) ? look(inValue.all ?? inValue.any ?? []) : ehCampoDoContato(inValue.field)));
+    nodes.some((inValue) => (isGroup(inValue) ? look(inValue.all ?? inValue.any ?? []) : isContactField(inValue.field)));
   if (Array.isArray(conditions)) return look(conditions);
   const group = conditions as ConditionGroup | null | undefined;
   return look(group?.all ?? group?.any ?? []);
 }
 
 
-export const CONDICOES_DO_CONTATO = [
-  { value: CAMPOS_DO_CONTATO.followUpVivo, label: "Contact has a live follow-up", op: "eq", kind: "sim_nao" },
+export const CONTACT_CONDITIONS = [
+  { value: CONTACT_FIELDS.followUpVivo, label: "Contact has a live follow-up", op: "eq", kind: "sim_nao" },
   {
-    value: CAMPOS_DO_CONTATO.horarioMarcado,
+    value: CONTACT_FIELDS.horarioMarcado,
     label: "Contact has an appointment booked",
     op: "eq",
     kind: "sim_nao",
@@ -366,28 +366,28 @@ function instant(iso: string): number {
 
 function evaluateConditionOfContact(
   cond: RuleCondition,
-  facts: FatosDoContato | null | undefined,
+  facts: ContactFacts | null | undefined,
 ): boolean {
   if (!facts || cond.op !== "eq") return false;
 
-  if (cond.field === CAMPOS_DO_CONTATO.followUpVivo) {
+  if (cond.field === CONTACT_FIELDS.followUpVivo) {
     const wantsLive = cond.value.trim() === "sim";
     return facts.inscricao_viva === null ? false : facts.inscricao_viva === wantsLive;
   }
 
-  const rule = lerValorDeHorario(cond.value);
+  const rule = readTimeValue(cond.value);
   if (!rule || facts.horarios === null) return false;
 
   const start = instant(facts.agora);
   const limit = rule.dias === null ? null : start + rule.dias * 24 * 60 * 60 * 1000;
-  const requestedType = rule.tipo === null ? null : normalizarParaContains(rule.tipo);
+  const requestedType = rule.tipo === null ? null : normalizeToContains(rule.tipo);
 
   const matchesLocal = facts.horarios.some((time) => {
     const when = instant(time.starts_at);
     if (!Number.isFinite(when)) return false;
     if (limit !== null && when > limit) return false;
     if (requestedType !== null && requestedType !== "") {
-      const ofTime = time.tipo === null ? "" : normalizarParaContains(time.tipo);
+      const ofTime = time.tipo === null ? "" : normalizeToContains(time.tipo);
       if (!ofTime.includes(requestedType)) return false;
     }
     return true;
@@ -399,11 +399,11 @@ function evaluateConditionOfContact(
 function matches(
   cond: RuleCondition,
   context: Record<string, unknown>,
-  facts?: FatosDoContato | null,
+  facts?: ContactFacts | null,
 ): boolean {
 
 
-  if (ehCampoDoContato(cond.field)) return evaluateConditionOfContact(cond, facts);
+  if (isContactField(cond.field)) return evaluateConditionOfContact(cond, facts);
 
 
 
@@ -423,7 +423,7 @@ function matches(
 
   if (absent) return false;
 
-  if (COLUNAS_DE_CPF_DO_CONTATO.has(cond.field)) return false;
+  if (CONTACT_CPF_COLUMNS.has(cond.field)) return false;
 
   switch (cond.op) {
     case "eq":
@@ -445,7 +445,7 @@ function matches(
 function evaluateIn(
   inValue: ConditionNode,
   context: Record<string, unknown>,
-  facts?: FatosDoContato | null,
+  facts?: ContactFacts | null,
 ): boolean {
   if (isGroup(inValue)) {
     if (Array.isArray(inValue.all)) return inValue.all.every((child) => evaluateIn(child, context, facts));
@@ -460,7 +460,7 @@ function evaluateIn(
 export function evaluateConditions(
   conditions: Conditions,
   context: Record<string, unknown>,
-  facts?: FatosDoContato | null,
+  facts?: ContactFacts | null,
 ): boolean {
   if (Array.isArray(conditions)) return conditions.every((inValue) => evaluateIn(inValue, context, facts));
   return evaluateIn(conditions, context, facts);
@@ -471,33 +471,33 @@ export function evaluateConditions(
 export const conditionSchema = z
   .object({
     field: z.string().min(1).max(200),
-    op: z.enum(OPS_DE_CONDICAO),
+    op: z.enum(CONDITION_OPERATORS),
     value: z.string().max(500),
   })
 
   .superRefine((cond, ctx) => {
-    const refusal = validarCondicaoDoContato(cond);
+    const refusal = validateContactCondition(cond);
     if (refusal) ctx.addIssue({ code: z.ZodIssueCode.custom, message: refusal, path: [] });
 
 
-    const refusalOfField = validarCondicaoDoCampoAlterado(cond);
+    const refusalOfField = validateChangedFieldCondition(cond);
     if (refusalOfField) ctx.addIssue({ code: z.ZodIssueCode.custom, message: refusalOfField, path: [] });
   });
 
 
 const conditionGroupSchema: z.ZodType<ConditionGroup> = z.union([
   z.object({
-    all: z.array(conditionSchema).max(MAXIMO_DE_CONDICOES),
+    all: z.array(conditionSchema).max(MAX_CONDITIONS),
     any: z.undefined().optional(),
   }),
   z.object({
-    any: z.array(conditionSchema).max(MAXIMO_DE_CONDICOES),
+    any: z.array(conditionSchema).max(MAX_CONDITIONS),
     all: z.undefined().optional(),
   }),
 ]);
 
 
 export const conditionsSchema: z.ZodType<Conditions> = z.union([
-  z.array(conditionSchema).max(MAXIMO_DE_CONDICOES),
+  z.array(conditionSchema).max(MAX_CONDITIONS),
   conditionGroupSchema,
 ]);

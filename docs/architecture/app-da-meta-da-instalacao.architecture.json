@@ -16,7 +16,7 @@
   "mainPath": ["telaAdmin", "action", "tabela", "resolvedor", "webhook", "meta"],
   "nodes": [
     { "id": "telaAdmin", "lane": "operador", "col": 1, "type": "frontend", "label": "/admin/meta — chave só de escrita, token mostrado uma vez" },
-    { "id": "action", "lane": "servidor", "col": 2, "type": "service", "label": "updateMetaApp / rotacionarVerifyTokenDaMeta (platform admin)" },
+    { "id": "action", "lane": "servidor", "col": 2, "type": "service", "label": "updateMetaApp / rotateMetaVerifyToken (platform admin)" },
     { "id": "tabela", "lane": "banco", "col": 3, "type": "database", "label": "platform_meta_app (cifrada, RLS sem policy)" },
     { "id": "ambiente", "lane": "servidor", "col": 3, "type": "config", "label": "META_APP_SECRET / META_WEBHOOK_VERIFY_TOKEN (reserva)" },
     { "id": "resolvedor", "lane": "servidor", "col": 4, "type": "lib", "label": "appDaMeta() — banco primeiro, par inteiro de uma fonte" },

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CHAVE_DOS_MODULOS, MODULOS_DA_LATERAL, modulosPadrao } from "@/lib/inbox/modulos-da-lateral";
+import { MODULES_KEY, SIDEBAR_MODULES, defaultModules } from "@/lib/inbox/modulos-da-lateral";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -45,7 +45,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { carregarModulosDaLateral, salvarModulosDaLateral } from "./modulosDaLateral";
+import { loadSidebarModules, saveSidebarModules } from "./modulosDaLateral";
 
 const metadataFor = (id: string) => h.metadata.get(id);
 
@@ -63,15 +63,15 @@ describe("#3008 — saving the sidebar writes to the signed-in user's metadata",
   it("saves the NORMALIZED (complete) list and returns the saved value", async () => {
     // The screen can send a subset, but metadata stores the full list because
     // it is the only source of ordering — a subset would erase the others' positions.
-    const response = await salvarModulosDaLateral([{ id: "acervo", visivel: false }]);
+    const response = await saveSidebarModules([{ id: "acervo", visivel: false }]);
 
     expect(response.ok).toBe(true);
     if (!response.ok) return;
-    expect(response.modulos).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(response.modulos).toHaveLength(SIDEBAR_MODULES.length);
     expect(response.modulos[0]).toEqual({ id: "acervo", visivel: false });
 
-    const saved = metadataFor(A)?.[CHAVE_DOS_MODULOS] as Array<{ id: string; visivel: boolean }>;
-    expect(saved).toHaveLength(MODULOS_DA_LATERAL.length);
+    const saved = metadataFor(A)?.[MODULES_KEY] as Array<{ id: string; visivel: boolean }>;
+    expect(saved).toHaveLength(SIDEBAR_MODULES.length);
     expect(saved[0]).toEqual({ id: "acervo", visivel: false });
     expect(h.revalidatePath).toHaveBeenCalledWith("/app/inbox");
   });
@@ -83,17 +83,17 @@ describe("#3008 — saving the sidebar writes to the signed-in user's metadata",
       lembretes_de_tarefa: { task_due: true, task_overdue: false },
     });
 
-    await salvarModulosDaLateral(modulosPadrao());
+    await saveSidebarModules(defaultModules());
 
     const metadata = metadataFor(A)!;
     expect(metadata.full_name).toBe("Maria");
     expect(metadata.locale).toBe("es");
     expect(metadata.lembretes_de_tarefa).toEqual({ task_due: true, task_overdue: false });
-    expect(metadata[CHAVE_DOS_MODULOS]).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(metadata[MODULES_KEY]).toHaveLength(SIDEBAR_MODULES.length);
   });
 
   it("audits order and visibility, and nothing else", async () => {
-    await salvarModulosDaLateral([
+    await saveSidebarModules([
       { id: "acervo", visivel: true },
       { id: "atividade", visivel: false },
     ]);
@@ -115,38 +115,38 @@ describe("#3008 — saving the sidebar writes to the signed-in user's metadata",
 describe("#3008 — user A's preference does not affect user B's", () => {
   it("saving as A does not change B's metadata, and B still sees the current sidebar", async () => {
     h.sessao = A;
-    await salvarModulosDaLateral([{ id: "acervo", visivel: false }]);
+    await saveSidebarModules([{ id: "acervo", visivel: false }]);
 
     // Nothing was saved for B, so their read returns the DEFAULT.
     h.sessao = B;
-    const forB = await carregarModulosDaLateral();
+    const forB = await loadSidebarModules();
     expect(forB.ok).toBe(true);
-    expect(forB.modulos).toEqual(modulosPadrao());
+    expect(forB.modulos).toEqual(defaultModules());
     expect(metadataFor(B)).toBeUndefined();
 
     // A still sees the sidebar they chose.
     h.sessao = A;
-    const forA = await carregarModulosDaLateral();
+    const forA = await loadSidebarModules();
     expect(forA.modulos[0]).toEqual({ id: "acervo", visivel: false });
   });
 
   it("each user saves their own sidebar: both coexist in the same database", async () => {
     h.sessao = A;
-    await salvarModulosDaLateral([
+    await saveSidebarModules([
       { id: "acervo", visivel: true },
       { id: "atividade", visivel: false },
     ]);
 
     h.sessao = B;
-    await salvarModulosDaLateral([
+    await saveSidebarModules([
       { id: "acervo", visivel: false },
       { id: "atividade", visivel: true },
     ]);
 
     h.sessao = A;
-    const forA = await carregarModulosDaLateral();
+    const forA = await loadSidebarModules();
     h.sessao = B;
-    const forB = await carregarModulosDaLateral();
+    const forB = await loadSidebarModules();
 
     const isVisible = (modules: typeof forA.modulos, id: string) =>
       modules.find((m) => m.id === id)?.visivel;
@@ -167,7 +167,7 @@ describe("#3008 — writes do not happen when they are not allowed", () => {
     ["sem a flag de visibilidade", [{ id: "acervo" }]],
     ["não é lista", "acervo"],
   ])("%s → validation rejection without touching the database", async (_case, input) => {
-    const response = await salvarModulosDaLateral(input as never);
+    const response = await saveSidebarModules(input as never);
 
     expect(response).toEqual({ ok: false, erro: "validacao" });
     expect(h.updateUser).not.toHaveBeenCalled();
@@ -177,14 +177,14 @@ describe("#3008 — writes do not happen when they are not allowed", () => {
   it("has nowhere to save without a session", async () => {
     h.loadAuthUser.mockResolvedValue(null);
 
-    expect(await salvarModulosDaLateral(modulosPadrao())).toEqual({ ok: false, erro: "sessao" });
+    expect(await saveSidebarModules(defaultModules())).toEqual({ ok: false, erro: "sessao" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
   it("read-only support mode rejects before writing", async () => {
     h.supportWriteError.mockReturnValue("support_readonly" as never);
 
-    expect(await salvarModulosDaLateral(modulosPadrao())).toEqual({
+    expect(await saveSidebarModules(defaultModules())).toEqual({
       ok: false,
       erro: "somente_leitura",
     });
@@ -195,7 +195,7 @@ describe("#3008 — writes do not happen when they are not allowed", () => {
   it("a GoTrue failure does not report success or write an audit entry", async () => {
     h.erroDeUpdate = { message: "session_not_found" };
 
-    expect(await salvarModulosDaLateral(modulosPadrao())).toEqual({ ok: false, erro: "falha" });
+    expect(await saveSidebarModules(defaultModules())).toEqual({ ok: false, erro: "falha" });
     expect(h.audit).not.toHaveBeenCalled();
   });
 });
@@ -204,7 +204,7 @@ describe("#3008 — reading the sidebar never returns an empty list", () => {
   it("returns the default and `ok: false` without a session so the screen knows the read failed", async () => {
     h.loadAuthUser.mockResolvedValue(null);
 
-    expect(await carregarModulosDaLateral()).toEqual({ ok: false, modulos: modulosPadrao() });
+    expect(await loadSidebarModules()).toEqual({ ok: false, modulos: defaultModules() });
   });
 
   it("a GoTrue read failure returns the default, never a sidebar with no modules", async () => {
@@ -212,15 +212,15 @@ describe("#3008 — reading the sidebar never returns an empty list", () => {
     // and the default is the current sidebar — not a stack of empty `<aside>` elements.
     h.erroDeGet = { message: "network" };
 
-    const response = await carregarModulosDaLateral();
+    const response = await loadSidebarModules();
 
     expect(response.ok).toBe(false);
-    expect(response.modulos).toEqual(modulosPadrao());
+    expect(response.modulos).toEqual(defaultModules());
   });
 
   it("invalid metadata for the key returns the full default", async () => {
-    h.metadata.set(A, { [CHAVE_DOS_MODULOS]: "acervo primeiro" });
+    h.metadata.set(A, { [MODULES_KEY]: "acervo primeiro" });
 
-    expect(await carregarModulosDaLateral()).toEqual({ ok: true, modulos: modulosPadrao() });
+    expect(await loadSidebarModules()).toEqual({ ok: true, modulos: defaultModules() });
   });
 });

@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { filtrarDestinos } from "@/lib/inbox/filtrar-destinos";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { filterDestinations } from "@/lib/inbox/filtrar-destinos";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,7 +25,7 @@ interface Props {
   onEscolher: (conversationId: string) => void;
 }
 
-export function EncaminharDialog({
+export function ForwardDialog({
   open,
   onOpenChange,
   conversas: conversations,
@@ -41,9 +41,9 @@ export function EncaminharDialog({
       .filter((c) => c.id !== conversationIdCurrent)
       .map((c) => ({
         id: c.id,
-        rotulo: rotuloDoContato(c.contacts, t),
+        rotulo: contactLabel(c.contacts, t),
       }));
-    return filtrarDestinos(all, search);
+    return filterDestinations(all, search);
   }, [conversations, conversationIdCurrent, search, t]);
 
   return (

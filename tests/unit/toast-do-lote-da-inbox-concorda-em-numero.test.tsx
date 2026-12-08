@@ -5,13 +5,13 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import {
   useBulkConversations,
-  type AcaoEmLote,
-  type RelatorioDoLote,
+  type BulkAction,
+  type BulkReport,
 } from "@/hooks/inbox/useBulkConversations";
 
 
@@ -19,12 +19,12 @@ let idiomaOfScreen: Idioma = "en";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => (s: string) => traduzir(s, idiomaOfScreen),
+  useT: () => (s: string) => translate(s, idiomaOfScreen),
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn() } }));
 
-function report(feitos: number, refused: number, action: AcaoEmLote): { data: RelatorioDoLote } {
+function report(feitos: number, refused: number, action: BulkAction): { data: BulkReport } {
   const results = [
     ...Array.from({ length: feitos }, (_, i) => ({ id: `f-${i}`, feito: true })),
     ...Array.from({ length: refused }, (_, i) => ({
@@ -42,7 +42,7 @@ function report(feitos: number, refused: number, action: AcaoEmLote): { data: Re
 async function run(
   feitos: number,
   refused: number,
-  action: AcaoEmLote = "close",
+  action: BulkAction = "close",
 ): Promise<string | undefined> {
   vi.mocked(apiClient.post).mockResolvedValueOnce(report(feitos, refused, action));
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

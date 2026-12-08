@@ -1,10 +1,10 @@
 import { graphBaseUrl } from "./graph-base";
 
-export type EtapaDoWebhook = "inscricao_na_waba" | "configuracao_do_numero";
+export type WebhookStage = "inscricao_na_waba" | "configuracao_do_numero";
 
-export type DesfechoDoWebhook =
+export type WebhookOutcome =
   | { ok: true; url: string | null }
-  | { ok: false; etapa: EtapaDoWebhook; motivo: string };
+  | { ok: false; etapa: WebhookStage; motivo: string };
 
 interface ResponseOfGraph {
   ok: boolean;
@@ -42,17 +42,17 @@ async function postInGraph(url: string, token: string, bodyLocal: unknown): Prom
   }
 }
 
-export function urlDeCallbackDaSessao(base: string, webhookPathToken: string): string {
+export function sessionCallbackUrl(base: string, webhookPathToken: string): string {
   return `${base.replace(/\/+$/, "")}/api/v1/webhooks/meta/${webhookPathToken}`;
 }
 
-export async function registrarWebhookDoNumero(input: {
+export async function registerNumberWebhook(input: {
   phoneNumberId: string;
   wabaId: string;
   token: string;
   callbackUrl: string;
   verifyToken: string;
-}): Promise<DesfechoDoWebhook> {
+}): Promise<WebhookOutcome> {
   const enrollment = await postInGraph(
     `${graphBaseUrl()}/${input.wabaId}/subscribed_apps`,
     input.token,
@@ -79,10 +79,10 @@ export async function registrarWebhookDoNumero(input: {
   return { ok: true, url: input.callbackUrl };
 }
 
-export async function desfazerWebhookDoNumero(input: {
+export async function undoNumberWebhook(input: {
   phoneNumberId: string;
   token: string;
-}): Promise<DesfechoDoWebhook> {
+}): Promise<WebhookOutcome> {
   const response = await postInGraph(
     `${graphBaseUrl()}/${input.phoneNumberId}`,
     input.token,

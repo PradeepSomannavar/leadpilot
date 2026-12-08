@@ -1,6 +1,6 @@
 
 
-export interface NumeroDisponivel {
+export interface AvailableNumber {
   sessionId: string;
 
   folgaDoDia: number | null;
@@ -10,16 +10,16 @@ export interface NumeroDisponivel {
   ultimoEnvio: Date | null;
 }
 
-export interface EscolhaDoNumero {
+export interface NumberChoice {
   sessionId: string;
   motivo: "historico" | "folga";
 }
 
 
-export function escolherNumero(
-  pool: readonly NumeroDisponivel[],
+export function chooseNumber(
+  pool: readonly AvailableNumber[],
   numberOfHistory: string | null,
-): EscolhaDoNumero | null {
+): NumberChoice | null {
   const available = pool.filter((n) => n.podeAgora);
   if (available.length === 0) return null;
 
@@ -47,7 +47,7 @@ export function escolherNumero(
 }
 
 
-export function poolDaCampanha(
+export function campaignPool(
   primary: string,
   linked: readonly string[],
 ): string[] {

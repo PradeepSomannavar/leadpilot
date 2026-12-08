@@ -5,13 +5,13 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { translate } from "@/lib/i18n/dicionario";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
   if (targetUserId === authUser.id) {
     return fail("state_conflict", t("You can't revoke your own access."), 409, { requestId });
@@ -76,7 +76,7 @@ export async function POST(
 
   // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
   // that updates "live" (event → `router.refresh`) asks for the old value in …
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   const nowIso = new Date().toISOString();
   const { error: updErr } = await supabase
@@ -86,7 +86,7 @@ export async function POST(
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
   // #3696: REVOKED access must not survive the short cache.
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   // The subscription belongs to the member, and `push_subscriptions` RLS only lets each one
   // touch their own:
@@ -111,7 +111,7 @@ export async function POST(
         metadata: { reason: "member_revoked", target_user_id: targetUserId },
       });
 
-      await registrarTrocaDeComando({
+      await recordControlChange({
         supabase,
         organizationId: activeOrg.orgId,
         conversationId: conv.id,

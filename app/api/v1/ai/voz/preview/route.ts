@@ -15,15 +15,15 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { loadEnv } from "@/lib/agent-engine/env";
 import { LlmNotConfiguredError, resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import {
-  aplicarOrcamento,
+  applyBudget,
   LlmBudgetExceededError,
   llmEdgeConfigFromEnv,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { registrarCustoDeVoz } from "@/lib/agent-engine/edge/crm/send-voice";
-import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
-import { sintetizarVoz } from "@/lib/ai/voz/sintetizar";
-import { ErroDoProvedorDeVoz } from "@/lib/ai/voz/erro-do-provedor";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { recordVoiceCost } from "@/lib/agent-engine/edge/crm/send-voice";
+import { installationBudgetKey } from "@/lib/instalacao/comportamento";
+import { synthesizeVoice } from "@/lib/ai/voz/sintetizar";
+import { VoiceProviderError } from "@/lib/ai/voz/erro-do-provedor";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -75,12 +75,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     const cfg = llmEdgeConfigFromEnv(loadEnv());
     const pool = getRequestPool();
     const elevenlabs = await resolveOrgLlmConfig(pool, cfg, org.orgId, { provider: "elevenlabs" });
-    await aplicarOrcamento({
+    await applyBudget({
       db: pool,
       organizationId: org.orgId,
       orcamentoDaConfig: elevenlabs.orcamento,
       orcamentoIndisponivelPorque: elevenlabs.orcamentoIndisponivelPorque,
-      chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? "on"),
+      chave: installationBudgetKey(cfg.budgetEnforcement ?? "on"),
       origemDaChave: elevenlabs.origemDaChave,
       purpose: "sintese_de_voz",
       provider: "elevenlabs",
@@ -110,13 +110,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const { audio, mimeType, caracteres: characters } = await sintetizarVoz({
+    const { audio, mimeType, caracteres: characters } = await synthesizeVoice({
       apiKey,
       voiceId: parsed.data.voice_id,
       modelId,
       texto: parsed.data.texto ?? DEFAULT_PHRASE,
     });
-    registrarCustoDeVoz({
+    recordVoiceCost({
       supabase: createAdminClient(),
       organizationId: org.orgId,
       jobId: null,
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const msg = err instanceof Error ? err.message : String(err);
     // The provider's refusal about the VOICE (an id that doesn't exist in the account, a voice
     // removed, a key without access to it) reaches the screen with its reason:
-    if (err instanceof ErroDoProvedorDeVoz && err.mensagemDoProvedor) {
+    if (err instanceof VoiceProviderError && err.mensagemDoProvedor) {
       return fail(
         "synthesis_failed",
         `${t("The provider rejected this voice:")} ${err.mensagemDoProvedor}`,

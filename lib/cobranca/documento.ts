@@ -1,4 +1,4 @@
-import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { isValidCpf } from "@/lib/legal/perfil-do-pais";
 
 const WEIGHTS_OF_CNPJ = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
@@ -17,16 +17,16 @@ export function isValidCnpj(raw: string): boolean {
   return digitOfCnpj(s.slice(0, 12)) === Number(s[12]) && digitOfCnpj(s.slice(0, 13)) === Number(s[13]);
 }
 
-export function documentoDoPagador(rawLocal: string): string | null {
+export function payerDocument(rawLocal: string): string | null {
   const s = rawLocal.replace(SEPARATORS, "").toUpperCase();
   if (/^\d{11}$/.test(s)) return isValidCpf(s) ? s : null;
   return isValidCnpj(s) ? s : null;
 }
 
-export function exigeDocumento(provider: ProvedorDeCobranca | null, customerAlreadyExists: boolean): boolean {
+export function requiresDocument(provider: BillingProvider | null, customerAlreadyExists: boolean): boolean {
   return provider === "asaas" && !customerAlreadyExists;
 }
 
-export function sugestaoDoCadastro(cnpj: string | null): string | null {
-  return cnpj === null ? null : documentoDoPagador(cnpj);
+export function signupSuggestion(cnpj: string | null): string | null {
+  return cnpj === null ? null : payerDocument(cnpj);
 }

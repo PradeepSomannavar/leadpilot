@@ -112,7 +112,7 @@
       "col": 2,
       "type": "service",
       "label": "lib/escalacao/retomada.ts",
-      "sublabel": "devolverAtendimentoAoAgente — solta as TRÊS travas"
+      "sublabel": "returnCustomerServiceToAgent — solta as TRÊS travas"
     },
     {
       "id": "continuidade",
@@ -128,7 +128,7 @@
       "col": 1,
       "type": "service",
       "label": "lib/escalacao/chamados.ts",
-      "sublabel": "listarChamados · lerChamado"
+      "sublabel": "listTickets · readTicket"
     },
     {
       "id": "atendentes",
@@ -136,7 +136,7 @@
       "col": 4,
       "type": "service",
       "label": "lib/escalacao/atendentes.ts",
-      "sublabel": "roster + podeAssumirAgora"
+      "sublabel": "roster + canTakeOverNow"
     },
     {
       "id": "maquina",
@@ -384,7 +384,7 @@
       "col": 4,
       "type": "service",
       "label": "lib/escalacao/atendimento-manual.ts",
-      "sublabel": "pausarIaPorAtendimentoManual — pessoa respondeu por fora do CRM (pausa COM PRAZO)"
+      "sublabel": "pauseAiForManualCustomerService — pessoa respondeu por fora do CRM (pausa COM PRAZO)"
     },
     {
       "id": "avisoSuporteMotor",
@@ -519,7 +519,7 @@
       "lane": "humano",
       "col": 4,
       "type": "frontend",
-      "label": "useSinalDePresenca (AppShell)",
+      "label": "usePresenceSignal (AppShell)",
       "sublabel": "a aba aberta bate a cada 60 s — sem clique"
     },
     {
@@ -543,7 +543,7 @@
       "lane": "humano",
       "col": 1,
       "type": "frontend",
-      "label": "CartaoDoJev (/app/ai/providers)",
+      "label": "JevCard (/app/ai/providers)",
       "sublabel": "sem chave → teste da chave → aceite de envio aos EUA → observando → decidindo; mostra concordância, custo e a última falha"
     },
     {
@@ -584,7 +584,7 @@
       "col": 1,
       "type": "external",
       "label": "Jev (System One) — lib/ai/decisao",
-      "sublabel": "medirClima: cada mensagem recebida, sozinha e sem o histórico, passada por scrubMessage; teto de 1,5 s; disjuntor por organização (e por tarefa na pergunta recusada); nunca lança"
+      "sublabel": "measureMood: cada mensagem recebida, sozinha e sem o histórico, passada por scrubMessage; teto de 1,5 s; disjuntor por organização (e por tarefa na pergunta recusada); nunca lança"
     },
     {
       "id": "jevLlmCalls",
@@ -624,7 +624,7 @@
       "col": 7,
       "type": "service",
       "label": "worker de clima: os pedidos do cliente (lib/ai/decisao/pedidos.ts + workers/ai-sentiment-worker.pedidos.ts)",
-      "sublabel": "chamada própria, em paralelo à do clima — só onde a regra de hoje (pedido explícito de pessoa, palavras de passagem de quem pode atender, descadastro pedido ou provável) disse não e o turno do agente rodaria (o portão do dreno, haQuemAtendaASessao); corte 0,9; em 'Avisar a equipe' abre UM aviso por conversa e pedido (índice único), depois de saber o que o clima fez; nunca passa a conversa, bloqueia ou cala"
+      "sublabel": "chamada própria, em paralelo à do clima — só onde a regra de hoje (pedido explícito de pessoa, palavras de passagem de quem pode atender, descadastro pedido ou provável) disse não e o turno do agente rodaria (o portão do dreno, hasSessionCoverage); corte 0,9; em 'Avisar a equipe' abre UM aviso por conversa e pedido (índice único), depois de saber o que o clima fez; nunca passa a conversa, bloqueia ou cala"
     },
     {
       "id": "jevFollowup",
@@ -678,7 +678,7 @@
       "id": "e2",
       "from": "cases",
       "to": "chamadosLib",
-      "label": "listarChamados · lerChamado"
+      "label": "listTickets · readTicket"
     },
     {
       "id": "e3",
@@ -1056,7 +1056,7 @@
       "id": "e65",
       "from": "atendimentoManual",
       "to": "conversas",
-      "label": "bot_silenced_until = agora + prazo da empresa (manual_reply_silence_minutes; padrão PRAZO_DO_SILENCIO_MS, 60 min; falha ao ler = 60), renovado a cada fala humana e NUNCA encurtando um silêncio maior, + last_handoff_reason — NÃO toca ai_authorized_at (a origem do lead é outro estado)"
+      "label": "bot_silenced_until = agora + prazo da empresa (manual_reply_silence_minutes; padrão SILENCE_DURATION_MS, 60 min; falha ao ler = 60), renovado a cada fala humana e NUNCA encurtando um silêncio maior, + last_handoff_reason — NÃO toca ai_authorized_at (a origem do lead é outro estado)"
     },
     {
       "id": "e66",
@@ -1212,7 +1212,7 @@
       "id": "e91",
       "from": "passagemRota",
       "to": "passagemCartao",
-      "label": "o hook usePassagensDaConversa; sem realtime proprio — a tabela nao esta na publicacao, e canal fora dela assina e nao recebe"
+      "label": "o hook useConversationHandoffs; sem realtime proprio — a tabela nao esta na publicacao, e canal fora dela assina e nao recebe"
     },
     {
       "id": "e92",
@@ -1298,7 +1298,7 @@
       "id": "e100",
       "from": "jevRota",
       "to": "jevConfig",
-      "label": "gravarConfigDoJev (mescla, não sobrescreve settings) + api_audit_log ai.jev.*"
+      "label": "saveJevConfig (mescla, não sobrescreve settings) + api_audit_log ai.jev.*"
     },
     {
       "id": "e101",
@@ -1316,13 +1316,13 @@
       "id": "e103",
       "from": "sentimento",
       "to": "jev",
-      "label": "medirClima(a mensagem, sem o histórico) — desligado, nada sai para a rede"
+      "label": "measureMood(a mensagem, sem o histórico) — desligado, nada sai para a rede"
     },
     {
       "id": "e104",
       "from": "jevChave",
       "to": "jev",
-      "label": "chaveDaOrganizacao: a chave só é lida com o interruptor ligado (D6)"
+      "label": "organizationKey: a chave só é lida com o interruptor ligado (D6)"
     },
     {
       "id": "e105",
@@ -1394,7 +1394,7 @@
       "id": "e116",
       "from": "jevManipulacao",
       "to": "jev",
-      "label": "perguntarManipulacaoAoJev: a última mensagem, sem o histórico, passada por scrubMessage"
+      "label": "askJevAboutManipulation: a última mensagem, sem o histórico, passada por scrubMessage"
     },
     {
       "id": "e117",
@@ -1406,7 +1406,7 @@
       "id": "e118",
       "from": "jevManipulacao",
       "to": "jevObservacoes",
-      "label": "registrarManipulacaoDoJev: o par Jev × IA de sempre, amarrado a job_id e message_id"
+      "label": "recordJevManipulation: o par Jev × IA de sempre, amarrado a job_id e message_id"
     },
     {
       "id": "e119",
@@ -1418,7 +1418,7 @@
       "id": "e120",
       "from": "jevObservacoes",
       "to": "jevRota",
-      "label": "concordância por tarefa, 30 dias, contada no banco — o laço de retorno da manipulação; nas tarefas em cascata, as mensagens em que o Jev percebeu o pedido, as conversas delas, e o 'Não roda' onde nenhum número tem atendente automático no ar (haQuemAtendaAOrganizacao) ou o atendimento é de um sistema de fora"
+      "label": "concordância por tarefa, 30 dias, contada no banco — o laço de retorno da manipulação; nas tarefas em cascata, as mensagens em que o Jev percebeu o pedido, as conversas delas, e o 'Não roda' onde nenhum número tem atendente automático no ar (hasOrganizationCoverage) ou o atendimento é de um sistema de fora"
     },
     {
       "id": "e121",
@@ -1448,7 +1448,7 @@
       "id": "e125",
       "from": "jevPedidos",
       "to": "jev",
-      "label": "observarPedidos: só as perguntas que a regra não pegou, numa chamada só, a mensagem sem o histórico, por scrubMessage"
+      "label": "observeRequests: só as perguntas que a regra não pegou, numa chamada só, a mensagem sem o histórico, por scrubMessage"
     },
     {
       "id": "e126",
@@ -1484,13 +1484,13 @@
       "id": "e131",
       "from": "jevFollowup",
       "to": "jev",
-      "label": "consultarJevNoFollowup: a resposta do cliente ao envio do fluxo, sozinha, e as saídas + a dica do passo (texto da empresa)"
+      "label": "consultJevInFollowup: a resposta do cliente ao envio do fluxo, sozinha, e as saídas + a dica do passo (texto da empresa)"
     },
     {
       "id": "e132",
       "from": "jevFollowup",
       "to": "jevObservacoes",
-      "label": "registrarFollowupDoJev: a saída dele × a da IA de sempre, amarrada a job_id e ao message_id da resposta — a da IA só entra DEPOIS de concluir o passo (o retry não conta em dobro; sem ela, fica sem par e só a repetição do MESMO job a completa: outro passo ou fluxo sobre a mesma mensagem perguntou entre outras saídas)"
+      "label": "recordJevFollowup: a saída dele × a da IA de sempre, amarrada a job_id e ao message_id da resposta — a da IA só entra DEPOIS de concluir o passo (o retry não conta em dobro; sem ela, fica sem par e só a repetição do MESMO job a completa: outro passo ou fluxo sobre a mesma mensagem perguntou entre outras saídas)"
     },
     {
       "id": "e133",
@@ -1502,7 +1502,7 @@
       "id": "e134",
       "from": "prazoConfig",
       "to": "atendimentoManual",
-      "label": "manual_reply_silence_minutes (5 min a 24 h; null = 60): quanto a IA fica calada depois de uma resposta pelo celular — lido a cada pausa por lerPrazoDoSilencioManualMinutos (diagnóstico de @gaberaldo-svg, #2005)"
+      "label": "manual_reply_silence_minutes (5 min a 24 h; null = 60): quanto a IA fica calada depois de uma resposta pelo celular — lido a cada pausa por readManualSilenceMinutes (diagnóstico de @gaberaldo-svg, #2005)"
     },
     {
       "from": "lembreteConfig",

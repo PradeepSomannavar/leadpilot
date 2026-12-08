@@ -9,7 +9,7 @@ import {
   respondiLeadTitle,
   type RespondiPayload,
 } from "@/lib/webhooks/respondi";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 const FIXTURE = JSON.parse(
   readFileSync("tests/fixtures/webhooks/respondi-imobiliario.json", "utf8"),
@@ -251,13 +251,13 @@ describe("Respondi ad keys", () => {
     expect(m.source_metadata.fbclid).toBe("IwAR1abc");
     expect(m.custom_fields.respondi_q_fbclid).toBeUndefined();
 
-    const assignment = extrairAtribuicaoDoInbound(m.source_metadata);
+    const assignment = extractInboundAttribution(m.source_metadata);
     expect(assignment?.plataforma).toBe("meta_ads");
     expect(assignment?.sourceId).toBe("IwAR1abc");
   });
 
   it("CONTROL: forms without ad questions invent no attribution", () => {
     const m = mapRespondiPayload(FIXTURE);
-    expect(extrairAtribuicaoDoInbound(m.source_metadata)).toBeNull();
+    expect(extractInboundAttribution(m.source_metadata)).toBeNull();
   });
 });

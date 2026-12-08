@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   user: { id: "11111111-1111-4111-8111-111111111111", is_platform_admin: false },
@@ -16,12 +16,12 @@ const mocks = vi.hoisted(() => ({
 const org = "22222222-2222-4222-8222-222222222222";
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => mocks.user,
-  orgAtivaSemPortao: async () => ({
+  activeOrganizationWithoutGate: async () => ({
     orgId: "22222222-2222-4222-8222-222222222222",
     role: mocks.role,
     org_status: "active",
   }),
-  mfaEmDivida: async () => false,
+  isMfaOutstanding: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
@@ -31,7 +31,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
     ...real,
 
 
-    requirePlatformAdminEscrita: async () => {
+    requirePlatformAdminWrite: async () => {
       const u = await userDoCase();
       if (!u?.is_platform_admin) throw new Error("NEXT_REDIRECT;/admin/forbidden");
       return { user: { id: u.id }, platformAdmin: { user_id: u.id, scope: "full", mfa_required: false } };
@@ -43,7 +43,7 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async () => ({ allowed: true }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/branding/instalacao", () => ({ invalidarMarcaDaInstalacao: vi.fn() }));
+vi.mock("@/lib/branding/instalacao", () => ({ invalidateInstallationBranding: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: mocks.rpc,
@@ -88,7 +88,7 @@ async function post(theme?: string, scope = "organizacao") {
     ),
   );
   return POST(
-    await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
+    await requestWithSize("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
   );
 }
 describe("upload by theme", () => {

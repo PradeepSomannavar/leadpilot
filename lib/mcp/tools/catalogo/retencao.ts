@@ -1,7 +1,7 @@
 /** Capacidades de RETENÇÃO — o pacote "Não perder o cliente". */
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_RETENCAO = declararTools([
+export const TOOLS_RETENTION = declareTools([
   {
     name: "crm_schedule_followup",
     category: "write",

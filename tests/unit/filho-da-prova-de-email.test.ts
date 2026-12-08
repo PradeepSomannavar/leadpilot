@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 
 import {
-  encerrarFilhosDaProvaDeEmail,
-  executarFilhoDaProvaDeEmail,
+  stopEmailProofChildren,
+  runEmailProofChild,
 } from "../e2e/helpers/filho-da-prova-de-email";
 
 it("devolve somente o recibo depois de fechar o filho próprio", async () => {
-  const receipt = await executarFilhoDaProvaDeEmail(
+  const receipt = await runEmailProofChild(
     ["--eval", 'process.stdout.write(JSON.stringify({ok:true})+"\\n")'],
     {},
   );
@@ -18,7 +18,7 @@ it("devolve somente o recibo depois de fechar o filho próprio", async () => {
 it("prazo mata e aguarda o filho sem vazar stderr/erro bruto antes do cleanup", async () => {
   let failure: Error & { pid?: number; closed_before_cleanup?: boolean } = new Error("sem falha");
   try {
-    await executarFilhoDaProvaDeEmail(
+    await runEmailProofChild(
       ["--eval", 'process.stderr.write("re_fixture_segredo_no_stderr");setInterval(()=>{},1000)'],
       {},
       100,
@@ -34,10 +34,10 @@ it("prazo mata e aguarda o filho sem vazar stderr/erro bruto antes do cleanup", 
 });
 
 it("teardown do caso encerra o filho em voo e aguarda seu fechamento", async () => {
-  const result = executarFilhoDaProvaDeEmail(["--eval", "setInterval(()=>{},1000)"], {}).catch(
+  const result = runEmailProofChild(["--eval", "setInterval(()=>{},1000)"], {}).catch(
     (error) => error as Error & { pid: number },
   );
-  await encerrarFilhosDaProvaDeEmail();
+  await stopEmailProofChildren();
   const failure = await result;
   expect(failure).toBeInstanceOf(Error);
   expect(() => process.kill((failure as Error & { pid: number }).pid, 0)).toThrow();

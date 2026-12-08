@@ -48,7 +48,7 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
-import { chaveDaOrganizacao, decidirNoPonto } from "@/lib/ai/decisao/ponto";
+import { organizationKey, decideAtPoint } from "@/lib/ai/decisao/ponto";
 
 
 const ENABLED = {
@@ -87,7 +87,7 @@ function ok(body: unknown): Response {
 describe("decidirNoPonto", () => {
   it("without credentials, no bytes leave and no timeout is awaited", async () => {
     const fetchImpl = vi.fn();
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "oi", perguntas: QUESTIONS },
       { buscarChave: async () => null, fetchImpl },
     );
@@ -100,7 +100,7 @@ describe("decidirNoPonto", () => {
 
   it("with credentials, decides and returns telemetry usage", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(ok(VALID_BODY));
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "adorei!", perguntas: QUESTIONS },
       { buscarChave: async () => "tsk_x", fetchImpl },
     );
@@ -115,7 +115,7 @@ describe("decidirNoPonto", () => {
 
   it("credentials are fetched PER ORGANIZATION, never from a global key", async () => {
     const fetchKey = vi.fn().mockResolvedValue("tsk_x");
-    await decidirNoPonto(
+    await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-42", estado: "x", perguntas: QUESTIONS },
       { buscarChave: fetchKey, fetchImpl: vi.fn().mockResolvedValue(ok(VALID_BODY)) },
     );
@@ -124,7 +124,7 @@ describe("decidirNoPonto", () => {
 
   it("a destination outside the allowlist fails closed without throwing", async () => {
     const fetchImpl = vi.fn();
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: QUESTIONS },
       { buscarChave: async () => "tsk_x", fetchImpl, hostsPermitidos: ["exemplo.invalido"] },
     );
@@ -136,7 +136,7 @@ describe("decidirNoPonto", () => {
   });
 
   it("vendor failure does not throw: the call site follows the current path", async () => {
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: QUESTIONS },
       {
         buscarChave: async () => "tsk_x",
@@ -154,7 +154,7 @@ describe("decidirNoPonto — the deadline covers key lookup", () => {
   it("a key not returned within the deadline means Jev timed out without waiting for the read", async () => {
     const fetchImpl = vi.fn();
     const start = Date.now();
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: QUESTIONS, tetoMs: 50 },
       { buscarChave: () => new Promise((resolveValue) => setTimeout(() => resolveValue("tsk_x"), 2_500)), fetchImpl },
     );
@@ -168,7 +168,7 @@ describe("decidirNoPonto — the deadline covers key lookup", () => {
 
   it("the call receives only the remaining deadline", async () => {
     const start = Date.now();
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: QUESTIONS, tetoMs: 300 },
       {
         buscarChave: () => new Promise((resolveValue) => setTimeout(() => resolveValue("tsk_x"), 200)),
@@ -184,7 +184,7 @@ describe("decidirNoPonto — the deadline covers key lookup", () => {
   });
 
   it("control: fast key and vendor reply normally", async () => {
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: QUESTIONS, tetoMs: 300 },
       { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(ok(VALID_BODY)) },
     );
@@ -203,7 +203,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
       database.settings = { jev: { ...ENABLED.jev, tarefas: { clima: { estado: "desligada" } } } };
       database.linha = CREDENTIAL;
       const fetchImpl = vi.fn();
-      const r = await decidirNoPonto(
+      const r = await decideAtPoint(
         { ponto: SENTIMENT_POINT, organizationId: ORG, estado: "x", perguntas: QUESTIONS },
         { fetchImpl },
       );
@@ -220,7 +220,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
       database.settings = { jev: { ...ENABLED.jev, tarefas: { humano: { estado: "desligada" } } } };
       database.linha = CREDENTIAL;
       const fetchImpl = vi.fn();
-      const r = await decidirNoPonto(
+      const r = await decideAtPoint(
         { ponto: SENTIMENT_POINT, organizationId: ORG, estado: "x", perguntas: withRequest },
         { fetchImpl },
       );
@@ -230,7 +230,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
 
       database.settings = ENABLED;
       fetchImpl.mockResolvedValue(ok({ ...VALID_BODY, answers: { ...VALID_BODY.answers, humano: { type: "noul", noul: 0.2 } } }));
-      const running = await decidirNoPonto(
+      const running = await decideAtPoint(
         { ponto: SENTIMENT_POINT, organizationId: ORG, estado: "x", perguntas: withRequest },
         { fetchImpl },
       );
@@ -239,7 +239,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
 
     it("a point without a Jev task sends nothing and does not query the database", async () => {
       database.linha = CREDENTIAL;
-      expect(await chaveDaOrganizacao(ORG, "stage_classifier")).toBeNull();
+      expect(await organizationKey(ORG, "stage_classifier")).toBeNull();
       expect(database.chamadas).toEqual([]);
     });
 
@@ -253,7 +253,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
         database.settings = { jev: { ...ENABLED.jev, tarefas: { opt_out: { estado: "desligada" } } } };
         database.linha = CREDENTIAL;
         const fetchImpl = vi.fn();
-        const r = await decidirNoPonto({ organizationId: ORG, estado: "x", perguntas: REQUESTS }, { fetchImpl });
+        const r = await decideAtPoint({ organizationId: ORG, estado: "x", perguntas: REQUESTS }, { fetchImpl });
         expect(r.ok === false && r.motivo).toBe("sem_credencial");
         expect(fetchImpl).not.toHaveBeenCalled();
         expect(database.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
@@ -264,7 +264,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
         const fetchImpl = vi.fn().mockResolvedValue(
           ok({ model: "jev-1.13.0", answers: { humano: { type: "noul", noul: 0.9 }, opt_out: { type: "noul", noul: 0.1 } } }),
         );
-        const r = await decidirNoPonto({ organizationId: ORG, estado: "x", perguntas: REQUESTS }, { fetchImpl });
+        const r = await decideAtPoint({ organizationId: ORG, estado: "x", perguntas: REQUESTS }, { fetchImpl });
         expect(r.ok).toBe(true);
         expect((fetchImpl.mock.calls[0]![1] as RequestInit & { headers: Record<string, string> }).headers.Authorization).toBe(
           "Bearer decifrada:cifra",
@@ -275,9 +275,9 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
         database.linha = CREDENTIAL;
         const fetchImpl = vi.fn();
 
-        const withDot = await decidirNoPonto({ organizationId: ORG, estado: "x", perguntas: { clima: QUESTIONS.clima } }, { fetchImpl });
+        const withDot = await decideAtPoint({ organizationId: ORG, estado: "x", perguntas: { clima: QUESTIONS.clima } }, { fetchImpl });
         expect(withDot.ok === false && withDot.motivo).toBe("sem_credencial");
-        const withoutQuestion = await decidirNoPonto({ organizationId: ORG, estado: "x", perguntas: {} }, { fetchImpl });
+        const withoutQuestion = await decideAtPoint({ organizationId: ORG, estado: "x", perguntas: {} }, { fetchImpl });
         expect(withoutQuestion.ok === false && withoutQuestion.motivo).toBe("sem_credencial");
         expect(fetchImpl).not.toHaveBeenCalled();
         expect(database.chamadas).toEqual([]);
@@ -288,14 +288,14 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
       for (const state of ["observando", "decidindo"]) {
         database.settings = { jev: { ...ENABLED.jev, tarefas: { clima: { estado: state } } } };
         database.linha = CREDENTIAL;
-        expect(await chaveDaOrganizacao(ORG, SENTIMENT_POINT)).toBe("decifrada:cifra");
+        expect(await organizationKey(ORG, SENTIMENT_POINT)).toBe("decifrada:cifra");
       }
     });
   });
 
   it("reads the newest ACTIVE VALIDATED typesafe credential filtered by organization", async () => {
     database.linha = { api_key_encrypted: "cifra", api_key_iv: "iv", api_key_tag: "tag" };
-    const key = await chaveDaOrganizacao(ORG, SENTIMENT_POINT);
+    const key = await organizationKey(ORG, SENTIMENT_POINT);
 
     expect(key).toBe("decifrada:cifra");
     expect(database.chamadas).toContainEqual(["from", "ai_provider_credentials"]);
@@ -309,20 +309,20 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
   });
 
   it("without credentials, returns null quietly", async () => {
-    expect(await chaveDaOrganizacao(ORG, SENTIMENT_POINT)).toBeNull();
+    expect(await organizationKey(ORG, SENTIMENT_POINT)).toBeNull();
     expect(warnings).toEqual([]);
   });
 
   it("failed reads return null and leave a trace", async () => {
     database.erro = { name: "PostgrestError", message: "relation does not exist" };
-    expect(await chaveDaOrganizacao(ORG, SENTIMENT_POINT)).toBeNull();
+    expect(await organizationKey(ORG, SENTIMENT_POINT)).toBeNull();
     expect(warnings).toHaveLength(1);
   });
 
   it("broken decryption returns null; logs only the error CLASS", async () => {
     database.linha = { api_key_encrypted: "cifra", api_key_iv: "iv", api_key_tag: "tag" };
     decryption.falha = true;
-    expect(await chaveDaOrganizacao(ORG, SENTIMENT_POINT)).toBeNull();
+    expect(await organizationKey(ORG, SENTIMENT_POINT)).toBeNull();
     expect(warnings).toHaveLength(1);
     expect(JSON.stringify(warnings[0])).not.toContain("apikey_segredo");
     expect(warnings[0]![1].erro).toBe("DecryptError");
@@ -331,7 +331,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
   it("the point default path delivers the decrypted key to the vendor", async () => {
     database.linha = { api_key_encrypted: "cifra", api_key_iv: "iv", api_key_tag: "tag" };
     const fetchImpl = vi.fn().mockResolvedValue(ok(VALID_BODY));
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: ORG, estado: "x", perguntas: QUESTIONS },
       { fetchImpl },
     );
@@ -353,7 +353,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
     ])("%s: the validated key is not sent", async (_label, settings) => {
       database.settings = settings;
       database.linha = CREDENTIAL;
-      expect(await chaveDaOrganizacao(ORG, SENTIMENT_POINT)).toBeNull();
+      expect(await organizationKey(ORG, SENTIMENT_POINT)).toBeNull();
 
       expect(warnings).toEqual([]);
       expect(database.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
@@ -361,7 +361,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
 
     it("reads THIS organization switch", async () => {
       database.linha = CREDENTIAL;
-      await chaveDaOrganizacao(ORG, SENTIMENT_POINT);
+      await organizationKey(ORG, SENTIMENT_POINT);
       expect(database.chamadas).toContainEqual(["from", "organizations"]);
       expect(database.chamadas).toContainEqual(["eq", "id", ORG]);
     });
@@ -369,7 +369,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
     it("a missing organization counts as disabled", async () => {
       database.settings = null;
       database.linha = CREDENTIAL;
-      expect(await chaveDaOrganizacao(ORG, SENTIMENT_POINT)).toBeNull();
+      expect(await organizationKey(ORG, SENTIMENT_POINT)).toBeNull();
     });
 
     it("with a validated key and disabled Jev, the default path stays on the machine", async () => {
@@ -378,7 +378,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
       database.settings = {};
       database.linha = CREDENTIAL;
       const fetchImpl = vi.fn();
-      const r = await decidirNoPonto(
+      const r = await decideAtPoint(
         { ponto: "sentiment_classify", organizationId: ORG, estado: "x", perguntas: QUESTIONS },
         { fetchImpl },
       );
@@ -389,7 +389,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
 
   it("without a database credential, the default path stays on the machine", async () => {
     const fetchImpl = vi.fn();
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: ORG, estado: "x", perguntas: QUESTIONS },
       { fetchImpl },
     );
@@ -401,7 +401,7 @@ describe("chaveDaOrganizacao — only that company Jev key", () => {
 describe("the egress allowlist derives from the same client base", () => {
   it("the configured base (e2e stub) passes the allowlist and receives the call", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(ok(VALID_BODY));
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: QUESTIONS },
       { buscarChave: async () => "tsk_x", fetchImpl, baseUrl: "http://127.0.0.1:4010" },
     );

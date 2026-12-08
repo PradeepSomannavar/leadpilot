@@ -1,5 +1,5 @@
-import { type Contexto, semErro } from "../semear-demonstracao";
-import { limparTiposDasLicoes } from "./tipos-de-agendamento";
+import { type Context, assertNoError } from "../semear-demonstracao";
+import { clearLessonTypes } from "./tipos-de-agendamento";
 
 const typeId = (n: number) => `be310000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const appointmentId = (n: number) => `be300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -41,16 +41,16 @@ const WEEK: Array<[number, number, number, number, Who, number | null, string, I
   [12, 9, 0, 50, "ana", 1, "Sessão de fisioterapia — Lucas Martins", "normal"],
 ];
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  await limparTiposDasLicoes(c);
+  await clearLessonTypes(c);
 
   const TYPES = [
     { n: 1, name: "Sessão de fisioterapia", slug: "sessao-de-fisioterapia", category: "procedimento", duration_minutes: 50, dono: person.ana, location_details: `${ADDRESS}, sala 2` },
     { n: 2, name: "Avaliação postural", slug: "avaliacao-postural", category: "consulta", duration_minutes: 30, dono: person.ana, location_details: `${ADDRESS}, sala 2` },
     { n: 3, name: "Consulta odontológica", slug: "consulta-odontologica", category: "consulta", duration_minutes: 60, dono: person.carlos, location_details: `${ADDRESS}, consultório 4` },
   ];
-  semErro(await db.from("calendar_event_types").upsert(TYPES.map((t) => ({
+  assertNoError(await db.from("calendar_event_types").upsert(TYPES.map((t) => ({
     id: typeId(t.n), organization_id: org, name: t.name, slug: t.slug, category: t.category,
     duration_minutes: t.duration_minutes, default_owner_user_id: t.dono, location_kind: "in_person",
     location_details: t.location_details, is_active: true, position: 100 + t.n,
@@ -63,15 +63,15 @@ export async function semear(c: Contexto) {
     { user_id: person.carlos, windows: morningAndAfternoon([1, 2, 3, 4, 5], "17:00") },
   ];
   for (const j of JOURNEY) {
-    semErro(await db.from("attendant_availability").upsert({
+    assertNoError(await db.from("attendant_availability").upsert({
       organization_id: org, user_id: j.user_id, schedule: { timezone: "America/Sao_Paulo", windows: j.windows },
     }, { onConflict: "organization_id,user_id" }), "jornada");
   }
 
   const ids = WEEK.map((_, i) => appointmentId(i + 1));
-  semErro(await db.from("calendar_appointments").delete().eq("organization_id", org).in("id", ids), "limpar compromissos");
+  assertNoError(await db.from("calendar_appointments").delete().eq("organization_id", org).in("id", ids), "limpar compromissos");
   const now = Date.now();
-  semErro(await db.from("calendar_appointments").insert(WEEK.map(([day, h, m, dur, who, type, title, intent], i) => {
+  assertNoError(await db.from("calendar_appointments").insert(WEEK.map(([day, h, m, dur, who, type, title, intent], i) => {
     const starts = inWeek(day, h, m);
     const passed = starts.getTime() < now;
     const status =

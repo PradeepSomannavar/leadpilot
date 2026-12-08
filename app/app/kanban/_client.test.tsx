@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FunisClient, vizinhoAoMover, type FunilDaLista } from "./_client";
+import { PipelinesClient, neighborWhenMoving, type PipelineListItem } from "./_client";
 
 // #979 — os mocks precisam existir ANTES do import de `_client` (o `vi.hoisted`
 // garante isso mesmo com o hoisting do vitest).
@@ -16,12 +16,12 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 }));
 vi.mock("@/hooks/pipelines/usePipelines", () => ({
-  useCriarFunil: () => ({ mutate: vi.fn(), isPending: false }),
-  useEditarFunil: () => ({ mutate: editar, isPending: false }),
-  useArquivarFunil: () => ({ mutate: arquivar, isPending: false }),
+  useCreatePipeline: () => ({ mutate: vi.fn(), isPending: false }),
+  useEditPipeline: () => ({ mutate: editar, isPending: false }),
+  useArchivePipeline: () => ({ mutate: arquivar, isPending: false }),
 }));
 
-const funil = (id: string): FunilDaLista => ({
+const funil = (id: string): PipelineListItem => ({
   id,
   name: id,
   slug: id,
@@ -34,29 +34,29 @@ describe("vizinhoAoMover", () => {
   const lista = [funil("a"), funil("b"), funil("c"), funil("d")];
 
   it("moving up swaps with the item above — the new upper neighbor was TWO positions above", () => {
-    expect(vizinhoAoMover(lista, 2, "subir")).toBe("a");
+    expect(neighborWhenMoving(lista, 2, "subir")).toBe("a");
   });
 
   it("moving up from second position reaches the top without an upper neighbor", () => {
-    expect(vizinhoAoMover(lista, 1, "subir")).toBeNull();
+    expect(neighborWhenMoving(lista, 1, "subir")).toBeNull();
   });
 
   it("moving down places the pipeline immediately below its lower neighbor", () => {
-    expect(vizinhoAoMover(lista, 0, "descer")).toBe("b");
+    expect(neighborWhenMoving(lista, 0, "descer")).toBe("b");
   });
 
   it("moving down from the penultimate position points to the last item", () => {
-    expect(vizinhoAoMover(lista, 2, "descer")).toBe("d");
+    expect(neighborWhenMoving(lista, 2, "descer")).toBe("d");
   });
 
   it("does not invent a neighbor outside the list", () => {
-    expect(vizinhoAoMover(lista, 0, "subir")).toBeNull();
-    expect(vizinhoAoMover(lista, 3, "descer")).toBeNull();
+    expect(neighborWhenMoving(lista, 0, "subir")).toBeNull();
+    expect(neighborWhenMoving(lista, 3, "descer")).toBeNull();
   });
 });
 
 describe("archive drawer (#979)", () => {
-  const vivo: FunilDaLista = {
+  const vivo: PipelineListItem = {
     id: "f-vivo",
     name: "Orders",
     slug: "pedidos",
@@ -65,7 +65,7 @@ describe("archive drawer (#979)", () => {
     is_default: true,
     is_client_pipeline: false,
   };
-  const arquivado: FunilDaLista = {
+  const arquivado: PipelineListItem = {
     id: "f-arq",
     name: "Sales",
     slug: "vendas",
@@ -80,9 +80,9 @@ describe("archive drawer (#979)", () => {
     arquivar.mockReset();
   });
 
-  function tela(opts: { arquivados?: FunilDaLista[]; podeGerenciar?: boolean } = {}) {
+  function tela(opts: { arquivados?: PipelineListItem[]; podeGerenciar?: boolean } = {}) {
     return render(
-      <FunisClient
+      <PipelinesClient
         funis={[vivo]}
         arquivados={opts.arquivados ?? [arquivado]}
         podeGerenciar={opts.podeGerenciar ?? true}

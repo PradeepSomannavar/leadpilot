@@ -23,9 +23,9 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => null })),
 }));
 vi.mock("next/navigation", () => ({ redirect: h.redirect }));
-vi.mock("@/lib/http/ip-do-cliente", () => ({ ipDoCliente: () => null }));
+vi.mock("@/lib/http/ip-do-cliente", () => ({ clientIpFromHeaders: () => null }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: h.loadAuthUser }));
-vi.mock("@/lib/auth/cache-curto", () => ({ invalidarUsuario: h.invalidar }));
+vi.mock("@/lib/auth/cache-curto", () => ({ invalidateUser: h.invalidar }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: h.log, warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -50,7 +50,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { trocarSenhaProvisoria } from "./trocarSenhaProvisoria";
+import { changeTemporaryPassword } from "./trocarSenhaProvisoria";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -88,7 +88,7 @@ beforeEach(() => {
 
 describe("trocarSenhaProvisoria — first-access guard", () => {
   it("changes the password, removes the flag, invalidates the snapshot, and redirects to /app", async () => {
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
 
     expect(res).toBeUndefined(); // redirect ends the flow
     expect(h.updateUser).toHaveBeenCalledWith({ password: NEW_PASSWORD });
@@ -107,7 +107,7 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
 
   it("an invited user without the flag is unaffected: no change and no audit", async () => {
     h.loadAuthUser.mockResolvedValue(userWith(undefined));
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
     expect(res).toMatchObject({ ok: false, error: "not_required" });
     expect(h.updateUser).not.toHaveBeenCalled();
     expect(h.invalidar).not.toHaveBeenCalled();
@@ -116,19 +116,19 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
 
   it("returns session_expired without a session", async () => {
     h.loadAuthUser.mockResolvedValue(null);
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
     expect(res).toMatchObject({ ok: false, error: "session_expired" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
   it("rejects a weak password under the recovery rules before calling GoTrue", async () => {
-    const res = await trocarSenhaProvisoria({ password: "senhafraca", password_confirm: "senhafraca" });
+    const res = await changeTemporaryPassword({ password: "senhafraca", password_confirm: "senhafraca" });
     expect(res).toMatchObject({ ok: false, error: "validation_error" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
   it("rejects passwords that do not match", async () => {
-    const res = await trocarSenhaProvisoria({ password: NEW_PASSWORD, password_confirm: `${NEW_PASSWORD}1` });
+    const res = await changeTemporaryPassword({ password: NEW_PASSWORD, password_confirm: `${NEW_PASSWORD}1` });
     expect(res).toMatchObject({ ok: false, error: "validation_error" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
@@ -138,7 +138,7 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
       data: { user: null },
       error: { message: "New password should be different from the old password." },
     });
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
     expect(res).toMatchObject({ ok: false, error: "same_password" });
     expect(h.adminUpdate).not.toHaveBeenCalled();
     expect(h.invalidar).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
       data: { user: null },
       error: { message: `weird failure for ${NEW_PASSWORD}`, code: "unexpected_failure" },
     });
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
     expect(res).toMatchObject({ ok: false, error: "update_failed" });
     const event = h.audit.mock.calls[0]![0];
     expect(event.action).toBe("auth.password_change_failed");
@@ -158,7 +158,7 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
 
   it("reports a failure to clear the flag rather than pretending success", async () => {
     h.limpaErro = { message: "boom", code: "XX000" };
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
     expect(res).toMatchObject({ ok: false, error: "update_failed" });
     expect(h.redirect).not.toHaveBeenCalled();
     expect(h.invalidar).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
     h.loadAuthUser.mockResolvedValue(
       userWith(true, { support: { status: "active", organization_id: ORG, name: "Business", access_mode: "full" } }),
     );
-    const res = await trocarSenhaProvisoria(entrada);
+    const res = await changeTemporaryPassword(entrada);
     expect(res).toMatchObject({ ok: false, error: "not_required" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });

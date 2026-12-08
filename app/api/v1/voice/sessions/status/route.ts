@@ -4,9 +4,9 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { comIdDaRequisicao, ok } from "@/lib/api/wrappers";
+import { withRequestId, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +15,11 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
 
   const user = await loadAuthUser();
-  if (!user) return comIdDaRequisicao(new Response(null, { status: 401 }), requestId);
-  const active = await orgAtivaDaApi(user, requestId);
+  if (!user) return withRequestId(new Response(null, { status: 401 }), requestId);
+  const active = await apiActiveOrganization(user, requestId);
   if (!active.ok) return active.response;
   const activeOrg = active.org;
-  if (!activeOrg) return comIdDaRequisicao(new Response(null, { status: 403 }), requestId);
+  if (!activeOrg) return withRequestId(new Response(null, { status: 403 }), requestId);
 
   const supabase = await createClient();
   const { data } = await supabase

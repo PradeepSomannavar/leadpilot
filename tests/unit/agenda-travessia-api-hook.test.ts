@@ -3,8 +3,8 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Agendamento } from "@/components/agenda/tipos";
-import type { AgendamentoListado } from "@/lib/agenda/consulta";
+import type { Appointment } from "@/components/agenda/tipos";
+import type { ListedAppointment } from "@/lib/agenda/consulta";
 import { ok } from "@/lib/api/wrappers";
 
 const getSpy = vi.fn(async (urlLocal: string): Promise<unknown> => ({ data: [] }));
@@ -12,11 +12,11 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => getSpy(u
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { useAgendamentos } from "@/hooks/agenda/useAgendamentos";
+import { useAppointments } from "@/hooks/agenda/useAgendamentos";
 
 const CROP = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
 
-const MARIA: AgendamentoListado = {
+const MARIA: ListedAppointment = {
   id: "ag-1",
   titulo: "Consultation",
   iniciaEm: "2026-09-02T13:00:00.000Z",
@@ -31,7 +31,7 @@ const MARIA: AgendamentoListado = {
 };
 
 
-async function bodyOfRoute(appointments: AgendamentoListado[]): Promise<unknown> {
+async function bodyOfRoute(appointments: ListedAppointment[]): Promise<unknown> {
   return (await ok(appointments).json()) as unknown;
 }
 
@@ -42,19 +42,19 @@ function newWrapper() {
   };
 }
 
-function unique(list: Agendamento[]): Agendamento {
+function unique(list: Appointment[]): Appointment {
   expect(
     list.length,
     "a rota devolveu um compromisso e a grade recebeu outra coisa — sem este " +
       "corte, toda asserção abaixo mediria `undefined` e diria a consequência errada",
   ).toBe(1);
-  return list[0] as Agendamento;
+  return list[0] as Appointment;
 }
 
 
-async function thatGridReceives(body: unknown): Promise<Agendamento[]> {
+async function thatGridReceives(body: unknown): Promise<Appointment[]> {
   getSpy.mockResolvedValueOnce(body);
-  const { result } = renderHook(() => useAgendamentos(CROP), { wrapper: newWrapper() });
+  const { result } = renderHook(() => useAppointments(CROP), { wrapper: newWrapper() });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   return result.current.data ?? [];
 }
@@ -129,7 +129,7 @@ describe("void control — the probe sees the divergence", () => {
   it("divergent field name: SOME value and no one is warned", async () => {
     const { contatoNome: contactName, ...withoutName } = MARIA;
     const bodyRenamed = await bodyOfRoute([
-      { ...withoutName, contato_nome: contactName } as unknown as AgendamentoListado,
+      { ...withoutName, contato_nome: contactName } as unknown as ListedAppointment,
     ]);
 
     const block = unique(await thatGridReceives(bodyRenamed));
@@ -161,7 +161,7 @@ describe("void control — the probe sees the divergence", () => {
 describe("Broken envelope fails LOUD, never turns into 'nothing marked'", () => {
   it("response without `data` drops the query instead of returning an empty list", async () => {
     getSpy.mockResolvedValueOnce({ resultado: [MARIA] });
-    const { result } = renderHook(() => useAgendamentos(CROP), { wrapper: newWrapper() });
+    const { result } = renderHook(() => useAppointments(CROP), { wrapper: newWrapper() });
 
     await waitFor(() =>
       expect(

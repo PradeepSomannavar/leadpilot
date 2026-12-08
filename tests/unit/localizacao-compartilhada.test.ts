@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  corpoDaLocalizacao,
-  lerLocalizacao,
-  linkDoMapa,
-  localizacaoDaMensagem,
+  locationBody,
+  readLocation,
+  mapLink,
+  messageLocation,
 } from "@/lib/messaging/localizacao";
-import { buscarLocalizacaoZernio, ehMarcadorDeLocalizacao } from "@/lib/channels/zernio/localizacao";
+import { fetchZernioLocation, isLocationMarker } from "@/lib/channels/zernio/localizacao";
 
 const CREDS = { accountId: "acc_1", apiKey: "k", baseUrl: "https://z.test/api", source: "session" as const };
 const listing = (messages: unknown[]) =>
@@ -14,13 +14,13 @@ const listing = (messages: unknown[]) =>
 
 describe("reading of coordinates", () => {
   it("accepts latitude/longitude and short forms", () => {
-    expect(lerLocalizacao({ latitude: -25.3, longitude: -57.5 })).toEqual({ latitude: -25.3, longitude: -57.5 });
-    expect(lerLocalizacao({ lat: "-25.3", lng: "-57.5" })).toEqual({ latitude: -25.3, longitude: -57.5 });
+    expect(readLocation({ latitude: -25.3, longitude: -57.5 })).toEqual({ latitude: -25.3, longitude: -57.5 });
+    expect(readLocation({ lat: "-25.3", lng: "-57.5" })).toEqual({ latitude: -25.3, longitude: -57.5 });
   });
 
   it("takes name and address when the customer chose a place with a name", () => {
-    const loc = lerLocalizacao({ latitude: -25.3, longitude: -57.5, name: "Shopping del Sol", address: "Av. Aviadores del Chaco" });
-    expect(corpoDaLocalizacao(loc!)).toBe(
+    const loc = readLocation({ latitude: -25.3, longitude: -57.5, name: "Shopping del Sol", address: "Av. Aviadores del Chaco" });
+    expect(locationBody(loc!)).toBe(
       "📍 Shopping del Sol — Av. Aviadores del Chaco — https://maps.google.com/?q=-25.3,-57.5",
     );
   });
@@ -35,31 +35,31 @@ describe("reading of coordinates", () => {
       null,
       "📍 Location",
     ]) {
-      expect(lerLocalizacao(bruto)).toBeNull();
+      expect(readLocation(bruto)).toBeNull();
     }
   });
 
   it("the recorded message is only pin when the TYPE says", () => {
     const metadata = { location: { latitude: -25.3, longitude: -57.5 } };
-    expect(localizacaoDaMensagem({ type: "location", metadata })).not.toBeNull();
-    expect(localizacaoDaMensagem({ type: "text", metadata })).toBeNull();
-    expect(linkDoMapa({ latitude: -25.3, longitude: -57.5 })).toBe("https://maps.google.com/?q=-25.3,-57.5");
+    expect(messageLocation({ type: "location", metadata })).not.toBeNull();
+    expect(messageLocation({ type: "text", metadata })).toBeNull();
+    expect(mapLink({ latitude: -25.3, longitude: -57.5 })).toBe("https://maps.google.com/?q=-25.3,-57.5");
   });
 });
 
 describe("the marker that the channel puts in place of the pin", () => {
   it("recognizes the marker and only it", () => {
-    expect(ehMarcadorDeLocalizacao("📍 Location")).toBe(true);
-    expect(ehMarcadorDeLocalizacao(" 📍 location ")).toBe(true);
-    expect(ehMarcadorDeLocalizacao("te mando la location mañana")).toBe(false);
-    expect(ehMarcadorDeLocalizacao("minha localização 📍")).toBe(false);
-    expect(ehMarcadorDeLocalizacao(null)).toBe(false);
+    expect(isLocationMarker("📍 Location")).toBe(true);
+    expect(isLocationMarker(" 📍 location ")).toBe(true);
+    expect(isLocationMarker("te mando la location mañana")).toBe(false);
+    expect(isLocationMarker("minha localização 📍")).toBe(false);
+    expect(isLocationMarker(null)).toBe(false);
   });
 
   it("recognizes the place with a name — the provider puts the name in place of 'Location'", () => {
 
-    expect(ehMarcadorDeLocalizacao("📍 Praça da Matriz")).toBe(true);
-    expect(ehMarcadorDeLocalizacao("📍 Supermercado Central — Centro")).toBe(true);
+    expect(isLocationMarker("📍 Praça da Matriz")).toBe(true);
+    expect(isLocationMarker("📍 Supermercado Central — Centro")).toBe(true);
   });
 });
 
@@ -68,7 +68,7 @@ describe("search for coordinates in the channel API", () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       listing([{ id: "wamid.X", metadata: { location: { latitude: -25.33, longitude: -57.54 } } }]),
     );
-    expect(await buscarLocalizacaoZernio(CREDS, "conv", "wamid.X")).toEqual({ latitude: -25.33, longitude: -57.54 });
+    expect(await fetchZernioLocation(CREDS, "conv", "wamid.X")).toEqual({ latitude: -25.33, longitude: -57.54 });
     const [url, init] = f.mock.calls[0]!;
     expect(String(url)).not.toContain("k&");
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer k");
@@ -78,7 +78,7 @@ describe("search for coordinates in the channel API", () => {
   it("message not yet listed: try again once and give up without launching", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockImplementation(async () => listing([]));
     const esperas: number[] = [];
-    const r = await buscarLocalizacaoZernio(CREDS, "conv", "wamid.X", async (ms) => {
+    const r = await fetchZernioLocation(CREDS, "conv", "wamid.X", async (ms) => {
       esperas.push(ms);
     });
     expect(r).toBeNull();
@@ -92,13 +92,13 @@ describe("search for coordinates in the channel API", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(listing([]))
       .mockResolvedValueOnce(listing([{ id: "wamid.X", metadata: { location: { latitude: 1, longitude: 2 } } }]));
-    expect(await buscarLocalizacaoZernio(CREDS, "conv", "wamid.X", async () => {})).toEqual({ latitude: 1, longitude: 2 });
+    expect(await fetchZernioLocation(CREDS, "conv", "wamid.X", async () => {})).toEqual({ latitude: 1, longitude: 2 });
     f.mockRestore();
   });
 
   it("Error HTTP throws — caller decides (and ingestion continues with the marker)", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 401 }));
-    await expect(buscarLocalizacaoZernio(CREDS, "conv", "wamid.X")).rejects.toThrow("zernio_401");
+    await expect(fetchZernioLocation(CREDS, "conv", "wamid.X")).rejects.toThrow("zernio_401");
     f.mockRestore();
   });
 });

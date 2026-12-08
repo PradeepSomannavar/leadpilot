@@ -10,20 +10,20 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  MENSAGEM_CAMPO_DE_DATA_DO_CONTATO,
-  campoDoGatilhoDeDataEhDoContato,
+  CONTACT_DATE_FIELD_MESSAGE,
+  isDateTriggerFieldOnContact,
 } from "@/lib/automation/campo-do-gatilho-de-data";
 import {
-  CAMPO_DO_MOTIVO_DA_PERDA,
-  acoesDePerdaSemMotivo,
-  lerEtapasDasAcoes,
-  mensagemDaEtapaDePerdaSemMotivo,
+  LOSS_REASON_FIELD,
+  lossActionsWithoutReason,
+  readActionStages,
+  lostStageWithoutReasonMessage,
 } from "@/lib/automation/motivo-da-perda-na-acao";
 import { createAutomationRuleSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptRuleActionSecrets } from "@/lib/webhooks/secrets";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown = {};
@@ -82,15 +82,15 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // The action had no way to provide the reason, so a rule pointing to a loss
   // stage was SAVED and failed on every execution (#917 rejects moving …
-  const stagesByRuleAction = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
+  const stagesByRuleAction = await readActionStages(supabase, activeOrg.orgId, parsed.data.actions);
   if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });
-  const missingLossReason = acoesDePerdaSemMotivo(parsed.data.actions, stagesByRuleAction.etapas);
+  const missingLossReason = lossActionsWithoutReason(parsed.data.actions, stagesByRuleAction.etapas);
   if (missingLossReason.length > 0) {
     return fail(
       "invalid_request",
-      t(mensagemDaEtapaDePerdaSemMotivo(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
+      t(lostStageWithoutReasonMessage(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
       422,
-      { requestId, details: { campo: CAMPO_DO_MOTIVO_DA_PERDA } },
+      { requestId, details: { campo: LOSS_REASON_FIELD } },
     );
   }
 
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("invalid_request", t("The selected source does not belong to this company."), 422, { requestId });
     }
   }
-  const dateField = await campoDoGatilhoDeDataEhDoContato(
+  const dateField = await isDateTriggerFieldOnContact(
     supabase,
     activeOrg.orgId,
     parsed.data.trigger_event,
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   );
   if ("erro" in dateField) return fail("internal_error", dateField.erro, 500, { requestId });
   if (dateField.doContato) {
-    return fail("invalid_request", t(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO), 422, { requestId });
+    return fail("invalid_request", t(CONTACT_DATE_FIELD_MESSAGE), 422, { requestId });
   }
   const { data: created, error: insErr } = await supabase
     .from("automation_rules")

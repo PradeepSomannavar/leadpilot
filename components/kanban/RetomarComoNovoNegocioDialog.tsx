@@ -23,7 +23,7 @@ interface ResumeAsNewDealDialogProps {
   pipelineId: string;
 }
 
-export function RetomarComoNovoNegocioDialog({
+export function ResumeAsNewDealDialog({
   open,
   onOpenChange,
   leadId,

@@ -9,11 +9,11 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { seSetoresDesligado } from "@/lib/atendimento/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { sectorAssignmentSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +25,11 @@ export async function PUT(
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabledResponse = await seSetoresDesligado(requestId);
+  const disabledResponse = await ifDepartmentsDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const authz = await requireRole("manager", { requestId, resource: "attendant_sector_members" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const { user_id: targetUserId } = await ctx.params;
 

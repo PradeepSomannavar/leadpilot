@@ -4,7 +4,7 @@ import type { Queryable } from '../queue/queue';
 
 export const REF_KIND_JANELA = 'janela_de_envio_fechada';
 
-export interface AvisoDeJanelaInput {
+export interface WindowNoticeInput {
   tenantId: string;
   channelSessionId: string;
 
@@ -18,9 +18,9 @@ export interface AvisoDeJanelaInput {
 }
 
 
-export async function avisarJanelaFechada(
+export async function notifyWindowClosed(
   db: Queryable,
-  input: AvisoDeJanelaInput,
+  input: WindowNoticeInput,
 ): Promise<number> {
 
 
@@ -61,7 +61,7 @@ export async function avisarJanelaFechada(
 }
 
 
-export async function resolverAvisoDeJanela(
+export async function resolveWindowNotice(
   db: Queryable,
   input: { tenantId: string; channelSessionId: string },
 ): Promise<number> {

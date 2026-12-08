@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
@@ -18,12 +18,12 @@ import {
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SourceStatusBadge, deriveBadgeStatus } from "@/components/ai/SourceStatusBadge";
-import { TrechosDoMaterialDialog } from "@/components/ai/TrechosDoMaterialDialog";
-import { EditarFaqDialog } from "@/components/ai/EditarFaqDialog";
+import { MaterialExcerptsDialog } from "@/components/ai/TrechosDoMaterialDialog";
+import { EditFaqDialog } from "@/components/ai/EditarFaqDialog";
 import {
-  TIPO_DE_FONTE_POR_ID,
-  canonizarTipoDeFonte,
-  ePerguntaEResposta,
+  SOURCE_TYPE_BY_ID,
+  canonicalizeSourceType,
+  isQuestionAndAnswer,
 } from "@/lib/ai/rag/tipos-de-fonte";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
@@ -72,12 +72,12 @@ export function KnowledgeSourceCard({
   isReindexing,
 }: Props) {
   const t = useT();
-  const tagOfLanguageLocal = useTagDeIdioma();
+  const tagOfLanguageLocal = useLanguageTag();
   const [viewingExcerpts, setViewingExcerpts] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  const typeLocal = canonizarTipoDeFonte(source.source_type) ?? "faq";
-  const meta = TIPO_DE_FONTE_POR_ID.get(typeLocal);
+  const typeLocal = canonicalizeSourceType(source.source_type) ?? "faq";
+  const meta = SOURCE_TYPE_BY_ID.get(typeLocal);
   const Icon = ICON_BY_TYPE[typeLocal] ?? BookOpen;
 
   const derived = deriveBadgeStatus(source);
@@ -179,7 +179,7 @@ export function KnowledgeSourceCard({
               {t("See what it learned")}
             </Button>
             {viewingExcerpts ? (
-              <TrechosDoMaterialDialog
+              <MaterialExcerptsDialog
                 sourceId={source.id}
                 nome={source.name}
                 aberto
@@ -189,7 +189,7 @@ export function KnowledgeSourceCard({
           </>
         ) : null}
 
-        {ePerguntaEResposta(typeLocal) && !archived ? (
+        {isQuestionAndAnswer(typeLocal) && !archived ? (
           <>
             <Button
               variant="ghost"
@@ -200,7 +200,7 @@ export function KnowledgeSourceCard({
               {t("Edit content")}
             </Button>
             {editing ? (
-              <EditarFaqDialog
+              <EditFaqDialog
                 sourceId={source.id}
                 nome={source.name}
                 aberto

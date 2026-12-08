@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   createAdminClient: vi.fn(),
 }));
 
@@ -13,12 +13,12 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mocks.loadAuthUser,
   resolveActiveOrg: mocks.resolveActiveOrg,
-  mfaEmDivida: mocks.mfaEmDivida,
+  isMfaOutstanding: mocks.isMfaOutstanding,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { definirAiDecideDaEmpresa } from "./definirAiDecideDaEmpresa";
+import { setCompanyAiDecide } from "./definirAiDecideDaEmpresa";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const SESSION_ORG = "11111111-1111-4111-8111-111111111111";
@@ -64,25 +64,25 @@ beforeEach(() => {
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role: "manager" });
-  mocks.mfaEmDivida.mockResolvedValue(false);
+  mocks.isMfaOutstanding.mockResolvedValue(false);
 });
 
 describe("definirAiDecideDaEmpresa", () => {
   it.each(["viewer", "agent"])("rejects %s and writes nothing", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role });
 
-    expect(await definirAiDecideDaEmpresa(false)).toEqual({ ok: false, error: "forbidden_role" });
+    expect(await setCompanyAiDecide(false)).toEqual({ ok: false, error: "forbidden_role" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
   it("rejects non-boolean input before reading anything", async () => {
-    expect(await definirAiDecideDaEmpresa("false" as never)).toEqual({ ok: false, error: "validation_failed" });
+    expect(await setCompanyAiDecide("false" as never)).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 
   it("a manager writes to the SESSION'S organization and preserves other keys at both levels", async () => {
-    expect(await definirAiDecideDaEmpresa(false)).toEqual({ ok: true });
+    expect(await setCompanyAiDecide(false)).toEqual({ ok: true });
 
     expect(fake.gravado.leituras).toEqual([SESSION_ORG]);
     expect(fake.gravado.updates).toEqual([
@@ -99,7 +99,7 @@ describe("definirAiDecideDaEmpresa", () => {
   });
 
   it("the audit log records the change with the saved value", async () => {
-    await definirAiDecideDaEmpresa(true);
+    await setCompanyAiDecide(true);
 
     expect(mocks.audit).toHaveBeenCalledTimes(1);
     expect(mocks.audit).toHaveBeenCalledWith(

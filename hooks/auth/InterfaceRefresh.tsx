@@ -4,8 +4,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { lerInterface } from "@/lib/navigation/interface";
-import { mostrarAvisoOrgDivergente } from "@/lib/auth/aviso-org-divergente";
+import { readInterface } from "@/lib/navigation/interface";
+import { showOrganizationMismatchNotice } from "@/lib/auth/aviso-org-divergente";
 import type { ActiveOrg } from "@/lib/auth/types";
 const isDocumentHidden = () => document.visibilityState === "hidden";
 export function InterfaceRefresh({
@@ -19,7 +19,7 @@ export function InterfaceRefresh({
 }) {
   const t = useT();
   const router = useRouter();
-  const expected = JSON.stringify(lerInterface(org?.interface_settings).settings);
+  const expected = JSON.stringify(readInterface(org?.interface_settings).settings);
   const epoch = useRef(0);
   const inFlight = useRef(false);
   const pending = useRef(false);
@@ -48,7 +48,7 @@ export function InterfaceRefresh({
             const result = await response.json();
             if (generation !== epoch.current) return;
             if (result.data?.organization_id !== org.orgId) {
-              mostrarAvisoOrgDivergente({
+              showOrganizationMismatchNotice({
                 daAba: org.name,
                 daSessao: result.data?.organization_name ?? result.data?.organization_id ?? null,
                 traduzir: t,

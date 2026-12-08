@@ -7,13 +7,13 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "./helpers/test";
 import pg from "pg";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { garantirPerguntaDoRoteiro, prepararRoteiroDoTurno } from "../../lib/agent-engine/agent/roteiro-no-turno";
-import { moduloLigado } from "../../lib/instalacao/modulos";
-import { lerCreds, loginComoDono } from "./helpers/login-admin";
-import { zoomAte } from "./utils/canvas-do-fluxo";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { ensureScriptQuestion, prepareTurnScript } from "../../lib/agent-engine/agent/roteiro-no-turno";
+import { isModuleEnabled } from "../../lib/instalacao/modulos";
+import { readCredentials, loginAsOwner } from "./helpers/login-admin";
+import { zoomTo } from "./utils/canvas-do-fluxo";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -24,7 +24,7 @@ interface CredsOfBirth {
 }
 
 function credsWithWebhook(): CredsOfBirth {
-  lerCreds();
+  readCredentials();
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsOfBirth;
   if (!c.nascimento?.webhook_token) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-nascimento-do-lead.ts"], { stdio: "inherit" });
@@ -123,10 +123,10 @@ async function shiftOfAgent(pool: pg.Pool, externalId: string): Promise<string> 
   if (error || !msg) throw new Error(`mensagem não gravada pelo webhook: ${error?.message ?? "ausente"}`);
   const text = msg.body as string;
   const log = { info: () => {}, debug: () => {}, warn: console.warn, error: console.error };
-  const script = await prepararRoteiroDoTurno(
+  const script = await prepareTurnScript(
     {
       pool,
-      moduloLigado: () => moduloLigado(db, "fluxos_atendimento"),
+      moduloLigado: () => isModuleEnabled(db, "fluxos_atendimento"),
       validar: async () => ({ resultado: "indefinido" as const }),
       log: log as never,
     },
@@ -141,7 +141,7 @@ async function shiftOfAgent(pool: pg.Pool, externalId: string): Promise<string> 
     },
   );
   if (script !== null) {
-    await garantirPerguntaDoRoteiro(
+    await ensureScriptQuestion(
       { pool, log: log as never },
       { organizationId: msg.organization_id as string, roteiro: script, corposEnviados: [], enviar: async () => true },
     );
@@ -157,14 +157,14 @@ test("turns on the module, creates a script on the screen, the customer responds
 
   try {
     await test.step("the server owner connects the module to /admin/sistema", async () => {
-      await loginComoDono(page, lerCreds());
+      await loginAsOwner(page, readCredentials());
       await page.goto("/admin/sistema");
       const key = page.getByRole("switch", { name: "Support flows" });
       await expect(key).toBeVisible();
       if ((await key.getAttribute("aria-checked")) !== "true") await key.click();
       await expect(key).toHaveAttribute("aria-checked", "true");
       await expect
-        .poll(async () => moduloLigado(db, "fluxos_atendimento"), { timeout: 15_000 })
+        .poll(async () => isModuleEnabled(db, "fluxos_atendimento"), { timeout: 15_000 })
         .toBe(true);
       await page.screenshot({ path: evidence("01-modulo-ligado.png"), fullPage: true });
     });
@@ -193,7 +193,7 @@ test("turns on the module, creates a script on the screen, the customer responds
       await page.getByTestId("palette-add-collect").click();
       await page.getByTestId("palette-add-collect").click();
       await page.getByTestId("palette-add-end").click();
-      await zoomAte(page, 0.85);
+      await zoomTo(page, 0.85);
 
       const start = await idOfIn(page, "trigger");
       const cpf = await idOfIn(page, "collect", 0);

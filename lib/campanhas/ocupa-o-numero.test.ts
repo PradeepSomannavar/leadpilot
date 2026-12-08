@@ -10,8 +10,8 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: async () => undefined,
 }));
 
-import { rodarEmRajada, type DesfechoDeUm } from "@/lib/campanhas/rajada";
-import { ocupaONumero, rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
+import { runInBurst, type SingleOutcome } from "@/lib/campanhas/rajada";
+import { occupiesNumber, runCampaignRound } from "@/lib/campanhas/rodada";
 
 const r = (detail: string, completed = 0) => ({ concluidas: completed, detalhe: detail });
 
@@ -19,17 +19,17 @@ describe("ocupaONumero", () => {
   it.each(["ritmo:teto_diario", "ritmo:teto_horario", "ritmo:intervalo", "ritmo:fora_da_janela"])(
     "campaign-specific pacing veto (%s) frees the number for the next campaign",
     (detail) => {
-      expect(ocupaONumero(r(detail))).toBe(false);
+      expect(occupiesNumber(r(detail))).toBe(false);
     },
   );
 
   it("campaigns waiting only for next_attempt_at leave the number free", () => {
-    expect(ocupaONumero(r("aguardando"))).toBe(false);
+    expect(occupiesNumber(r("aguardando"))).toBe(false);
   });
 
   it("completed campaigns leave the number free", () => {
-    expect(ocupaONumero(r("concluida", 1))).toBe(false);
-    expect(ocupaONumero(r("ja_concluida"))).toBe(false);
+    expect(occupiesNumber(r("concluida", 1))).toBe(false);
+    expect(occupiesNumber(r("ja_concluida"))).toBe(false);
   });
 
   it.each([
@@ -40,7 +40,7 @@ describe("ocupaONumero", () => {
     "ja_reservado",
     "erro_na_reserva:timeout",
   ])("campaigns that used the number or hit a channel veto occupy it (%s)", (detail) => {
-    expect(ocupaONumero(r(detail))).toBe(true);
+    expect(occupiesNumber(r(detail))).toBe(true);
   });
 });
 
@@ -138,23 +138,23 @@ describe("round with two campaigns sharing a number", () => {
   }
 
   it("⭐ oldest campaign at its own daily limit lets the next campaign be evaluated", async () => {
-    const r = await rodarUmaRodadaDeCampanha(scenario({ contact_id: "contato-1", contacts: contact() }), NOW);
+    const r = await runCampaignRound(scenario({ contact_id: "contato-1", contacts: contact() }), NOW);
     expect(r.detalhe).toContain("antiga:ritmo:teto_diario");
     expect(r.detalhe).toContain("seguinte:concluida");
   });
 
   it("⭐ using the number holds the next campaign until another round", async () => {
-    const r = await rodarUmaRodadaDeCampanha(scenario({ contact_id: "contato-1", contacts: contact(true) }), NOW);
+    const r = await runCampaignRound(scenario({ contact_id: "contato-1", contacts: contact(true) }), NOW);
     expect(r.detalhe).toMatch(/antiga:pulado:/);
     expect(r.detalhe).not.toContain("seguinte:");
   });
 });
 
 describe("FAST campaigns follow the same rule", () => {
-  const burst = (pending: number, outcome: DesfechoDeUm, onComplete: DesfechoDeUm) => {
+  const burst = (pending: number, outcome: SingleOutcome, onComplete: SingleOutcome) => {
     let clock = 0;
     const queue = Array.from({ length: pending }, (_, i) => i);
-    return rodarEmRajada<number>(
+    return runInBurst<number>(
       {
         buscarLote: async (n) => queue.splice(0, n),
         enviarUm: async () => outcome,
@@ -173,13 +173,13 @@ describe("FAST campaigns follow the same rule", () => {
   it("⭐ at its own daily limit without sends: leaves the number free for the next campaign", async () => {
     const r = await burst(5, { ...nothing, detalhe: "ritmo:teto_diario" }, { ...nothing, detalhe: "aguardando" });
     expect(r.detalhe).toBe("ritmo:teto_diario");
-    expect(ocupaONumero(r)).toBe(false);
+    expect(occupiesNumber(r)).toBe(false);
   });
 
   it("nobody ready yet (future next_attempt_at): leaves the number free", async () => {
     const r = await burst(0, { ...nothing, detalhe: "enviado:sent:principal" }, { ...nothing, detalhe: "aguardando" });
     expect(r.detalhe).toBe("aguardando");
-    expect(ocupaONumero(r)).toBe(false);
+    expect(occupiesNumber(r)).toBe(false);
   });
 
   it("control: a burst that USED the number holds the next campaign", async () => {
@@ -189,6 +189,6 @@ describe("FAST campaigns follow the same rule", () => {
       { ...nothing, detalhe: "aguardando" },
     );
     expect(r.enviadas).toBe(3);
-    expect(ocupaONumero(r)).toBe(true);
+    expect(occupiesNumber(r)).toBe(true);
   });
 });

@@ -28,7 +28,7 @@ interface ListingOfModules {
   instalados: readonly ModuleInstalled[];
 }
 
-export function ModulosManager({ inicial: initial }: { inicial: ListingOfModules }) {
+export function ModulesManager({ inicial: initial }: { inicial: ListingOfModules }) {
   const t = useT();
   const [state, setState] = useState(initial);
   const [installing, setInstalling] = useState<string | null>(null);

@@ -1,47 +1,47 @@
-import { SITUACOES_DA_TAREFA, type SituacaoDaTarefa, type Tarefa } from "./tipos";
+import { TASK_STATUSES, type TaskStatus, type Task } from "./tipos";
 
-export const COLUNA_SEM_SITUACAO = "sem_situacao" as const;
-export type ColunaDoQuadro = SituacaoDaTarefa | typeof COLUNA_SEM_SITUACAO;
+export const NO_STATUS_COLUMN = "sem_situacao" as const;
+export type BoardColumn = TaskStatus | typeof NO_STATUS_COLUMN;
 
-export const LIMITE_DO_QUADRO = 200;
+export const BOARD_LIMIT = 200;
 
-const KNOWN = new Set<string>(SITUACOES_DA_TAREFA);
+const KNOWN = new Set<string>(TASK_STATUSES);
 
-export function colunaDaTarefa(task: Pick<Tarefa, "status">): ColunaDoQuadro {
+export function taskColumn(task: Pick<Task, "status">): BoardColumn {
   const status = task.status as string | null | undefined;
-  return status && KNOWN.has(status) ? (status as SituacaoDaTarefa) : COLUNA_SEM_SITUACAO;
+  return status && KNOWN.has(status) ? (status as TaskStatus) : NO_STATUS_COLUMN;
 }
 
-export interface ColunaDeTarefas<T> {
-  coluna: ColunaDoQuadro;
+export interface TaskColumn<T> {
+  coluna: BoardColumn;
   tarefas: T[];
 }
 
-export function colunasDoQuadro<T extends Pick<Tarefa, "status">>(
+export function boardColumns<T extends Pick<Task, "status">>(
   tasks: readonly T[],
-): Array<ColunaDeTarefas<T>> {
-  const byColumn = new Map<ColunaDoQuadro, T[]>();
-  for (const column of SITUACOES_DA_TAREFA) byColumn.set(column, []);
-  byColumn.set(COLUNA_SEM_SITUACAO, []);
+): Array<TaskColumn<T>> {
+  const byColumn = new Map<BoardColumn, T[]>();
+  for (const column of TASK_STATUSES) byColumn.set(column, []);
+  byColumn.set(NO_STATUS_COLUMN, []);
 
   for (const taskLocal of tasks) {
-    byColumn.get(colunaDaTarefa(taskLocal))!.push(taskLocal);
+    byColumn.get(taskColumn(taskLocal))!.push(taskLocal);
   }
 
-  const columns: Array<ColunaDeTarefas<T>> = SITUACOES_DA_TAREFA.map((columnLocal) => ({
+  const columns: Array<TaskColumn<T>> = TASK_STATUSES.map((columnLocal) => ({
     coluna: columnLocal,
     tarefas: byColumn.get(columnLocal) ?? [],
   }));
 
-  const withoutStatus = byColumn.get(COLUNA_SEM_SITUACAO) ?? [];
-  if (withoutStatus.length > 0) columns.push({ coluna: COLUNA_SEM_SITUACAO, tarefas: withoutStatus });
+  const withoutStatus = byColumn.get(NO_STATUS_COLUMN) ?? [];
+  if (withoutStatus.length > 0) columns.push({ coluna: NO_STATUS_COLUMN, tarefas: withoutStatus });
 
   return columns;
 }
 
-export function cargaAtingiuOLimite<T>(
+export function hasWorkloadReachedLimit<T>(
   tasksLocal: readonly T[],
-  limit: number = LIMITE_DO_QUADRO,
+  limit: number = BOARD_LIMIT,
 ): boolean {
   return tasksLocal.length >= limit;
 }

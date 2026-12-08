@@ -3,10 +3,10 @@ import type pg from "pg";
 import { z } from "zod";
 import { loadConversationAgentConfig, type PublishedAgentConfig } from "./agent-config";
 import { getLeadContext } from "../edge/crm/get-lead-context";
-import { fusoDaOrganizacao } from "./fuso-da-org";
+import { organizationTimeZone } from "./fuso-da-org";
 import { latestCheckpoint, runAgentPreview, type InboundTurnDeps } from "./inbound-turn";
 import { newPreviewResult } from "./preview";
-import { temOfertaAoAtendente } from "./sugestao-de-resposta";
+import { hasSuggestionForAttendant } from "./sugestao-de-resposta";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/atendimento/fronteira";
 import {
@@ -74,7 +74,7 @@ export async function generateReplyDraft(
           tenantId: input.organizationId,
           leadId: input.contactId,
           conversationId: input.conversationId,
-          fuso: await fusoDaOrganizacao(pool, input.organizationId),
+          fuso: await organizationTimeZone(pool, input.organizationId),
         },
         {
           historyLimit: agent.historyMessageWindow,
@@ -112,7 +112,7 @@ export async function generateReplyDraft(
       const body = result.candidates.map((c) => c.body).join("\n\n");
 
 
-      const hasOffer = temOfertaAoAtendente(body, result.proposals, result.impediments[0]?.code);
+      const hasOffer = hasSuggestionForAttendant(body, result.proposals, result.impediments[0]?.code);
       const { rows: finished } = await pool.query(
         `update ai_reply_drafts set status=case when not fn_reply_context_current($1,id) then 'stale' when $4::boolean then 'pending' else 'failed' end,
  original_body=$5,edited_body=$5,proposals=$6,trace=$7,error_code=$8,updated_at=now()

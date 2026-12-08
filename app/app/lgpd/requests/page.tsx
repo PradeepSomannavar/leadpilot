@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { RequestsTable } from "./RequestsTable";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function LgpdRequestsPage() {
   if (!isAllowed) redirect("/app");
 
   const idioma = user.idioma;
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">

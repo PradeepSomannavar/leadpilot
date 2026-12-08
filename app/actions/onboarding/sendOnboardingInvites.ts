@@ -9,7 +9,7 @@ import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { inviteOnboardingSchema } from "@/lib/schemas/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emitirConvite } from "@/lib/team/convites";
+import { issueInvitation } from "@/lib/team/convites";
 import { requireOnboardingCtx, patchOnboardingState, OnboardingError } from "./_shared";
 
 type HumanRole = "viewer" | "agent" | "manager" | "admin";
@@ -76,7 +76,7 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
     // `emitirConvite` audits `member.invited` (with `request_id`) and saves the
     // row; there is deliberately no second audit per invitation here.
     const issued = admin
-      ? await emitirConvite(admin, {
+      ? await issueInvitation(admin, {
           organizationId: ctx.orgId,
           orgName: ctx.orgName,
           email,

@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ActivityTab } from "@/app/app/webhooks/_components/ActivityTab";
 import type { AutomationRuleRunRow } from "@/hooks/webhooks/useAutomationRules";
 import {
-  falhaDeExecucaoParaRecibo,
-  resultadoParaRecibo,
+  executionFailureForReceipt,
+  resultForReceipt,
 } from "@/lib/automation/resultado-para-recibo";
-import { execucoesDasRegras } from "@/lib/operacao/regras-automaticas";
+import { ruleExecutions } from "@/lib/operacao/regras-automaticas";
 
 const state = vi.hoisted(() => ({ runs: [] as AutomationRuleRunRow[] }));
 vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
@@ -17,8 +17,8 @@ vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
-  useLocaleDeData: () => undefined,
-  useTagDeIdioma: () => "pt-BR",
+  useDateLocale: () => undefined,
+  useLanguageTag: () => "pt-BR",
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -44,7 +44,7 @@ async function readInTwoSides(action: AutomationRuleRunRow["actions_result"][num
     limit: vi.fn().mockResolvedValue({ data: [run], error: null }),
   };
   const supabase = { from: vi.fn().mockReturnValue(query) } as unknown as SupabaseClient;
-  const operation = await execucoesDasRegras(
+  const operation = await ruleExecutions(
     {
       supabase,
       organizationId: run.organization_id,
@@ -63,7 +63,7 @@ describe("protected receipt preserves a useful cause for MCP screen and operatio
   it("the exception maintains class and technical code in both readers, without the personal phrase", async () => {
     const error = Object.assign(new TypeError(PERSONAL), { code: "ECONNRESET" });
     const { texto: text, operacao: operation } = await readInTwoSides(
-      falhaDeExecucaoParaRecibo("call_webhook", error),
+      executionFailureForReceipt("call_webhook", error),
     );
     expect(text).toContain("We couldn't complete the action.");
     expect(text).toContain("Technical detail: TypeError · ECONNRESET");
@@ -74,7 +74,7 @@ describe("protected receipt preserves a useful cause for MCP screen and operatio
 
   it("failure with known reason maintains the explanation of the action, without the transport text", async () => {
     const { texto: text, operacao: operation } = await readInTwoSides(
-      resultadoParaRecibo({
+      resultForReceipt({
         type: "notify_team",
         status: "failed",
         detail: { reason: "whatsapp_falhou", error: PERSONAL },

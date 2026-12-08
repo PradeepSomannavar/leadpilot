@@ -10,7 +10,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
 }));
 
 import { ApiError } from "@/lib/api/types";
-import { encaminharMensagem, motivoParaNaoEncaminhar } from "@/lib/inbox/encaminhar-mensagem";
+import { forwardMessage, reasonNotToForward } from "@/lib/inbox/encaminhar-mensagem";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";
 const ORIGIN_CONV = "33333333-3333-4333-8333-333333333333";
@@ -103,7 +103,7 @@ describe("forward message — same sending path as Inbox", () => {
     );
     const { supabase } = fakeSupabase({});
 
-    const result = await encaminharMensagem(supabase, ctx, {
+    const result = await forwardMessage(supabase, ctx, {
       messageId: ORIGIN_ID,
       conversationIdDestino: DESTINATION_CONV,
       via: "session",
@@ -134,7 +134,7 @@ describe("forward message — same sending path as Inbox", () => {
     const origin = originValidates();
     const { supabase, escritas: writes } = fakeSupabase({ origem: origin });
 
-    await encaminharMensagem(supabase, ctx, {
+    await forwardMessage(supabase, ctx, {
       messageId: ORIGIN_ID,
       conversationIdDestino: DESTINATION_CONV,
       via: "session",
@@ -150,7 +150,7 @@ describe("forward message — same sending path as Inbox", () => {
     const { supabase } = fakeSupabase({ destino: null });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
+      forwardMessage(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "destino_invalido" });
     expect(sent).not.toHaveBeenCalled();
   });
@@ -159,7 +159,7 @@ describe("forward message — same sending path as Inbox", () => {
     const { supabase } = fakeSupabase({ destino: { id: DESTINATION_CONV, channel_session_id: null } });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
+      forwardMessage(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "destino_sem_canal" });
     expect(sent).not.toHaveBeenCalled();
   });
@@ -168,7 +168,7 @@ describe("forward message — same sending path as Inbox", () => {
     const { supabase } = fakeSupabase({ sessao: { id: SESSION, metadata: { disabled: true } } });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
+      forwardMessage(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "canal_desativado" });
     expect(sent).not.toHaveBeenCalled();
   });
@@ -177,7 +177,7 @@ describe("forward message — same sending path as Inbox", () => {
     const { supabase } = fakeSupabase({ origem: originValidates({ revoked_at: new Date().toISOString() }) });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
+      forwardMessage(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "nao_encaminhavel" });
     expect(sent).not.toHaveBeenCalled();
   });
@@ -186,7 +186,7 @@ describe("forward message — same sending path as Inbox", () => {
     const { supabase } = fakeSupabase({ destino: null });
     let capturado: unknown;
     try {
-      await encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" });
+      await forwardMessage(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" });
     } catch (err) {
       capturado = err;
     }
@@ -197,7 +197,7 @@ describe("forward message — same sending path as Inbox", () => {
 
 describe("reasonToNotForward — the origin ruler", () => {
   it("media only in Storage, without URL and without text, there is NO impediment", () => {
-    const reason = motivoParaNaoEncaminhar({
+    const reason = reasonNotToForward({
       ...originValidates({ body: null, media_url: null }),
       media_storage_path: `${ORG}/${ORIGIN_CONV}/foto.jpg`,
     });
@@ -205,11 +205,11 @@ describe("reasonToNotForward — the origin ruler", () => {
   });
 
   it("plain text has no impediment", () => {
-    expect(motivoParaNaoEncaminhar(originValidates())).toBeNull();
+    expect(reasonNotToForward(originValidates())).toBeNull();
   });
 
   it("without text and without any media: sem_conteudo", () => {
-    const reason = motivoParaNaoEncaminhar(
+    const reason = reasonNotToForward(
       originValidates({ body: null, media_url: null, media_storage_path: null }),
     );
     expect(reason).toBe("sem_conteudo");

@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { GradeDaAgenda } from "./GradeDaAgenda";
-import type { Agendamento, Pessoa } from "./tipos";
+import { CalendarGrid } from "./GradeDaAgenda";
+import type { Appointment, Person } from "./tipos";
 
 const QUARTA = new Date("2026-09-16T12:00:00-03:00");
 const CAIO = "11111111-1111-4111-8111-111111111111";
@@ -10,13 +10,13 @@ const ANA = "22222222-2222-4222-8222-222222222222";
 const BRUNO = "33333333-3333-4333-8333-333333333333";
 const DE_FORA = "44444444-4444-4444-8444-444444444444";
 
-const pessoas: Pessoa[] = [
+const pessoas: Person[] = [
   { id: CAIO, nome: "Caio", trilha: 1 },
   { id: ANA, nome: "Ana", trilha: 2 },
   { id: BRUNO, nome: "Bruno", trilha: 3 },
 ];
 
-function agendamento(over: Partial<Agendamento> = {}): Agendamento {
+function agendamento(over: Partial<Appointment> = {}): Appointment {
   return {
     id: "a1",
     titulo: "Reunião estratégica",
@@ -29,9 +29,9 @@ function agendamento(over: Partial<Agendamento> = {}): Agendamento {
   };
 }
 
-function grade(lista: Agendamento[]) {
+function grade(lista: Appointment[]) {
   return render(
-    <GradeDaAgenda
+    <CalendarGrid
       visao="semana"
       ancora={QUARTA}
       agora={QUARTA}

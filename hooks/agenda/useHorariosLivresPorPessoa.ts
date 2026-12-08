@@ -4,19 +4,19 @@ import { useQueries } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 
-import type { HorariosLivresFiltro, HorariosLivresResposta } from "./useHorariosLivres";
+import type { AvailableSlotsFilter, AvailableSlotsResponse } from "./useHorariosLivres";
 
-export function useHorariosLivresPorPessoa(
+export function useAvailableSlotsByPerson(
   typeId: string | null,
   personIds: string[],
   slice: { de: string; ate: string },
 ): Record<
   string,
-  { slots: HorariosLivresResposta["slots"] | null; falhou: boolean; publicou: boolean }
+  { slots: AvailableSlotsResponse["slots"] | null; falhou: boolean; publicou: boolean }
 > {
   const results = useQueries({
     queries: personIds.map((personId) => {
-      const filter: HorariosLivresFiltro | null = typeId
+      const filter: AvailableSlotsFilter | null = typeId
         ? { event_type_id: typeId, owner_user_id: personId, de: slice.de, ate: slice.ate }
         : null;
       return {
@@ -30,12 +30,12 @@ export function useHorariosLivresPorPessoa(
             de: filter!.de,
             ate: filter!.ate,
           });
-          const r = await apiClient.get<{ data: HorariosLivresResposta }>(
+          const r = await apiClient.get<{ data: AvailableSlotsResponse }>(
             `/api/v1/agenda/horarios-livres?${qs.toString()}`,
           );
           return (
-            (r as unknown as { data: HorariosLivresResposta }).data ??
-            (r as unknown as HorariosLivresResposta)
+            (r as unknown as { data: AvailableSlotsResponse }).data ??
+            (r as unknown as AvailableSlotsResponse)
           );
         },
       };
@@ -44,7 +44,7 @@ export function useHorariosLivresPorPessoa(
 
   const byPerson: Record<
     string,
-    { slots: HorariosLivresResposta["slots"] | null; falhou: boolean; publicou: boolean }
+    { slots: AvailableSlotsResponse["slots"] | null; falhou: boolean; publicou: boolean }
   > = {};
   personIds.forEach((id, i) => {
     const r = results[i];

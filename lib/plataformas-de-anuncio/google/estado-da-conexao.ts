@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export interface EstadoDaConexaoGoogle {
+export interface GoogleConnectionState {
   qualificationStageId?: string | null;
   qualificationActionId?: string | null;
   api?: "google_ads" | "data_manager";
@@ -16,10 +16,10 @@ export interface EstadoDaConexaoGoogle {
   enviarTelefone?: boolean;
 }
 
-export async function lerEstadoDaConexaoGoogle(
+export async function readGoogleConnectionState(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<EstadoDaConexaoGoogle> {
+): Promise<GoogleConnectionState> {
   const { data } = await admin
     .from("ad_platform_connections")
     .select(

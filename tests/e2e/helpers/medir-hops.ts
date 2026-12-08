@@ -13,7 +13,7 @@ interface Row {
   cancelado: boolean;
 }
 
-export interface MedidaDeEndpoint {
+export interface EndpointMeasurement {
   metodo: string;
   caminho: string;
   get: number;
@@ -25,7 +25,7 @@ export interface MedidaDeEndpoint {
   totalMedianaMs: number;
 }
 
-export class MedidorDeHops {
+export class HopMeter {
   private linhas: Row[] = [];
   private marcos = new Map<string, number>();
   private ativo = false;
@@ -59,7 +59,7 @@ export class MedidorDeHops {
     if (this.ativo) this.marcos.set(name, Date.now());
   }
 
-  tabela(window?: { desde?: number; ate?: number }): MedidaDeEndpoint[] {
+  tabela(window?: { desde?: number; ate?: number }): EndpointMeasurement[] {
     const byEndpoint = new Map<string, Row[]>();
     for (const l of this.linhas) {
       if (!l.caminho.startsWith("/api/")) continue;

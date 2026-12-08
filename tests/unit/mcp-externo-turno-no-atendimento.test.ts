@@ -10,19 +10,19 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   revokeEphemeralToken: async () => undefined,
 }));
 vi.mock("@/lib/automation/outbound-url", () => ({ assertSafeOutboundUrl: () => {} }));
-vi.mock("@/lib/automation/outbound-ip", () => ({ assertDestinoResolvidoSeguro: async () => {} }));
+vi.mock("@/lib/automation/outbound-ip", () => ({ assertSafeResolvedDestination: async () => {} }));
 
 vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
 
 import { buildMcpTurnTools } from "@/lib/agent-engine/edge/crm/mcp-tools";
-import { CABECALHOS_DO_CONTATO } from "@/lib/mcp/servidor-externo/chamada";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
-import { cifrarChaveMcpExterno } from "@/lib/mcp/servidor-externo/segredo";
+import { CONTACT_HEADERS } from "@/lib/mcp/servidor-externo/chamada";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
+import { encryptExternalMcpKey } from "@/lib/mcp/servidor-externo/segredo";
 import {
-  TIMEOUT_DA_CHAMADA_NO_TURNO_MS,
-  TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS,
+  TURN_CALL_TIMEOUT_MS,
+  TURN_DISCOVERY_TIMEOUT_MS,
 } from "@/lib/mcp/servidor-externo/tempos-do-turno";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
@@ -175,7 +175,7 @@ function database(op: {
             return {
               data: {
                 settings: { mcp_externo: { endpoint: op.endpoint ?? base } },
-                ...cifrarChaveMcpExterno(KEY),
+                ...encryptExternalMcpKey(KEY),
               },
               error: null,
             };
@@ -248,7 +248,7 @@ const posts = () => requests.filter((r) => r.metodo === "POST");
 describe("engine turn turns on and calls external MCP server (#3586)", () => {
   it("reading marked + option on: the tool enters the shift and the `tools/call` leaves with the contact's identity", async () => {
     const mcp = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
     });
 
 
@@ -267,13 +267,13 @@ describe("engine turn turns on and calls external MCP server (#3586)", () => {
 
     const ofCall = posts().at(-1)!;
     expect(ofCall.corpo).toContain('"buscar_carros"');
-    expect(ofCall.cabecalhos[CABECALHOS_DO_CONTATO.id.toLowerCase()]).toBe(CONTACT);
+    expect(ofCall.cabecalhos[CONTACT_HEADERS.id.toLowerCase()]).toBe(CONTACT);
     expect(ofCall.cabecalhos.authorization).toBe(`Bearer ${KEY}`);
   });
 
   it("the WRITE mark does not become read: the shift lists, but does not call the ERP (shift scope rule)", async () => {
     const mcp = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("resumo_estoque", "escrita")],
+      toolIds: [...CATALOG, remoteToolId("resumo_estoque", "escrita")],
     });
     const tool = (mcp as any).tools.resumo_estoque as {
       execute: (a: unknown) => Promise<unknown>;
@@ -289,7 +289,7 @@ describe("engine turn turns on and calls external MCP server (#3586)", () => {
 describe("opposite side: the third one out of the air does not take down or stop the turn", () => {
   it("endpoint that refuses connection: shift with today's catalog, nothing remote, zero requests", async () => {
     const mcp = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
 
       endpoint: "http://127.0.0.1:1/mcp",
     });
@@ -301,7 +301,7 @@ describe("opposite side: the third one out of the air does not take down or stop
   it("server that responds 500: shift remains the same, without gross error and without ghost tool", async () => {
     modo = "500";
     const mcp = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
     });
 
     expect(names(mcp)).toEqual([...CATALOG].sort());
@@ -315,14 +315,14 @@ describe("opposite side: the third one out of the air does not take down or stop
       modo = "travaNoHandshake";
       const start = Date.now();
       const mcp = await shift({
-        toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+        toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
       });
       const gasto = Date.now() - start;
 
 
 
       expect(mcp === null || names(mcp).every((n) => CATALOG.includes(n))).toBe(true);
-      expect(gasto).toBeLessThan(TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS + 4_000);
+      expect(gasto).toBeLessThan(TURN_DISCOVERY_TIMEOUT_MS + 4_000);
     },
   );
 
@@ -332,7 +332,7 @@ describe("opposite side: the third one out of the air does not take down or stop
     async () => {
       modo = "travaNaChamada";
       const mcp = await shift({
-        toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+        toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
       });
       expect(names(mcp)).toContain("buscar_carros");
 
@@ -349,7 +349,7 @@ describe("opposite side: the third one out of the air does not take down or stop
       expect(answer).toBeTruthy();
 
 
-      expect(gasto).toBeLessThan(TIMEOUT_DA_CHAMADA_NO_TURNO_MS + 4_000);
+      expect(gasto).toBeLessThan(TURN_CALL_TIMEOUT_MS + 4_000);
     },
   );
 });
@@ -357,7 +357,7 @@ describe("opposite side: the third one out of the air does not take down or stop
 describe("Opposite side: serverless organization and another organization's server", () => {
   it("organization without registered server: shift identical to today and zero requests", async () => {
     const withoutServer = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
       registrado: false,
     });
     const onlyCatalog = await shift({ toolIds: [...CATALOG], registrado: false });
@@ -368,7 +368,7 @@ describe("Opposite side: serverless organization and another organization's serv
 
   it("server registered in ANOTHER organization: is not listed or called on this shift", async () => {
     const mcp = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
 
       registradoEm: OTHER_ORG,
     });
@@ -379,7 +379,7 @@ describe("Opposite side: serverless organization and another organization's serv
 
   it("contact from ANOTHER organization: server does not load and nothing is called (closed failure)", async () => {
     const mcp = await shift({
-      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      toolIds: [...CATALOG, remoteToolId("buscar_carros", "leitura")],
       contatoNaOrg: OTHER_ORG,
     });
 

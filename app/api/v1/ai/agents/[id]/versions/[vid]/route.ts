@@ -6,13 +6,13 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -72,10 +72,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
   if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
@@ -114,7 +114,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  const escopo = await validarEscopoDaVersao(admin, organizationId, {
+  const escopo = await validateVersionScope(admin, organizationId, {
     provider: patch.provider,
     credential_id: patch.credential_id,
     channel_session_id: patch.channel_session_id,
@@ -123,7 +123,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     skill_names: patch.skill_names,
   });
   if (!escopo.ok) {
-    return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+    return fail(scopeCode(escopo), scopeMessage(escopo), 422, { requestId });
   }
 
   const update: Record<string, unknown> = {};

@@ -36,7 +36,7 @@ const functionAsync = (expr: ts.Expression | undefined): boolean =>
   !!expr && (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) && isAsync(expr);
 
 
-export function exportacoesProibidas(source: string, name: string): string[] {
+export function prohibitedExports(source: string, name: string): string[] {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
   if (!hasDiretivaUseServer(file)) return [];
 
@@ -89,7 +89,7 @@ describe('"use server" file only exports async function', () => {
 import { z } from "zod";
 export const schema = z.object({});
 export async function gravar() {}`;
-    expect(exportacoesProibidas(defect, "a.ts")).toEqual(["schema"]);
+    expect(prohibitedExports(defect, "a.ts")).toEqual(["schema"]);
 
     const right = `"use server";
 export type Resposta = { ok: boolean };
@@ -98,11 +98,11 @@ export async function gravar() {}
 export const carregar = async () => 1;
 const interna = async () => 2;
 export { interna };`;
-    expect(exportacoesProibidas(right, "b.ts")).toEqual([]);
+    expect(prohibitedExports(right, "b.ts")).toEqual([]);
 
-    expect(exportacoesProibidas(`"use server";\nexport function sincrona() {}`, "c.ts")).toEqual(["sincrona"]);
+    expect(prohibitedExports(`"use server";\nexport function sincrona() {}`, "c.ts")).toEqual(["sincrona"]);
 
-    expect(exportacoesProibidas(`export const x = 1;`, "d.ts")).toEqual([]);
+    expect(prohibitedExports(`export const x = 1;`, "d.ts")).toEqual([]);
   });
 
   it("no repository files with the directive export anything else", () => {
@@ -116,7 +116,7 @@ export { interna };`;
         const file = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true);
         if (!hasDiretivaUseServer(file)) continue;
         withDiretiva.push(rel);
-        for (const name of exportacoesProibidas(source, rel)) violations.push(`${rel}: ${name}`);
+        for (const name of prohibitedExports(source, rel)) violations.push(`${rel}: ${name}`);
       }
     }
 

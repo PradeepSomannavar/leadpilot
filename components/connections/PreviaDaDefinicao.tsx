@@ -1,11 +1,11 @@
 "use client";
 import Image from "next/image";
 
-import { contarVariaveis, type BotaoDaDefinicao } from "@/lib/channels/template-conteudo";
+import { countVariables, type DefinitionButton } from "@/lib/channels/template-conteudo";
 import { ArrowBendUpLeft, ArrowSquareOut, Checks, Phone } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-export function PreviaDaDefinicao({
+export function DefinitionPreview({
   cabecalho: header,
   midiaUrl: mediaUrl,
   corpo,
@@ -16,11 +16,11 @@ export function PreviaDaDefinicao({
   midiaUrl: string;
   corpo: string;
   rodape: string;
-  botoes: BotaoDaDefinicao[];
+  botoes: DefinitionButton[];
 }) {
   const t = useT();
   const empty = !header && !mediaUrl && !corpo && !footer && buttons.length === 0;
-  const gaps = corpo ? contarVariaveis(corpo) : 0;
+  const gaps = corpo ? countVariables(corpo) : 0;
   const faltando = Array.from({ length: gaps }, (_, i) => i + 1).filter(
     (n) => !new RegExp(`\\{\\{\\s*${n}\\s*\\}\\}`).test(corpo),
   );

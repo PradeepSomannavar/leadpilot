@@ -3,21 +3,21 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  CURVA_C,
-  ESCADA_L,
-  GRAUS,
+  CHROMA_CURVE,
+  LIGHTNESS_LADDER,
+  GRADES,
   K,
   deltaEOklab,
-  ehHexValido,
-  hexParaOklab,
-  hexParaOklch,
-  hexParaRgb,
-  linearParaHex,
-  normalizarHex,
-  oklabParaLinear,
-  oklchParaHex,
-  rampaDeSemente,
-  rgbParaHex,
+  isValidHex,
+  hexToOklab,
+  hexToOklch,
+  hexToRgb,
+  linearToHex,
+  normalizeHex,
+  oklabToLinear,
+  oklchToHex,
+  seedRamp,
+  rgbToHex,
 } from "@/lib/branding/rampa";
 
 const ROOT = process.cwd();
@@ -33,7 +33,7 @@ function blockRoot(css: string): string {
 
 function stopsSageOfCss(): string[] {
   const root = blockRoot(CSS);
-  return GRAUS.map((g) => {
+  return GRADES.map((g) => {
     const m = new RegExp(`--color-accent-${g}:\\s*(#[0-9a-f]{6})`, "i").exec(root);
     if (!m?.[1]) throw new Error(`não achei --color-accent-${g} no :root do globals.css`);
     return m[1].toLowerCase();
@@ -41,42 +41,42 @@ function stopsSageOfCss(): string[] {
 }
 
 const distanciaByChannel = (a: string, b: string): number => {
-  const x = hexParaRgb(a);
-  const y = hexParaRgb(b);
+  const x = hexToRgb(a);
+  const y = hexToRgb(b);
   return Math.max(Math.abs(x.r - y.r), Math.abs(x.g - y.g), Math.abs(x.b - y.b));
 };
 
 describe("color conversions", () => {
   it("round trip hex → OKLab → hex without losing more than 1/255", () => {
     for (const hex of ["#506d48", "#f5c518", "#0f172a", "#ffffff", "#000000", "#7c3aed"]) {
-      const returns = linearParaHex(oklabParaLinear(hexParaOklab(hex)));
+      const returns = linearToHex(oklabToLinear(hexToOklab(hex)));
       expect(distanciaByChannel(hex, returns), `${hex} → ${returns}`).toBeLessThanOrEqual(1);
     }
   });
 
   it("accepts the four hex shapes and rejects the rest", () => {
-    expect(normalizarHex("#ABC")).toBe("#aabbcc");
-    expect(normalizarHex("506d48")).toBe("#506d48");
-    expect(ehHexValido("#12345")).toBe(false);
+    expect(normalizeHex("#ABC")).toBe("#aabbcc");
+    expect(normalizeHex("506d48")).toBe("#506d48");
+    expect(isValidHex("#12345")).toBe(false);
 
 
-    expect(() => hexParaRgb("azul")).toThrow(TypeError);
+    expect(() => hexToRgb("azul")).toThrow(TypeError);
   });
 
   it("clamps to sRGB reducing chroma, not clipping channel", () => {
 
 
     const order = { L: 0.55, C: 0.42, h: 300 };
-    const byChroma = oklchParaHex(order);
-    const byClipe = linearParaHex(
-      oklabParaLinear({
+    const byChroma = oklchToHex(order);
+    const byClipe = linearToHex(
+      oklabToLinear({
         L: order.L,
         a: order.C * Math.cos((order.h * Math.PI) / 180),
         b: order.C * Math.sin((order.h * Math.PI) / 180),
       }),
     );
 
-    const desvio = (hex: string) => Math.abs(hexParaOklch(hex).h - order.h);
+    const desvio = (hex: string) => Math.abs(hexToOklch(hex).h - order.h);
     expect(desvio(byChroma)).toBeLessThan(1);
 
 
@@ -97,7 +97,7 @@ describe("rampDeSemente — calibration ratchet against design system", () => {
   });
 
   it("reproduces the 11 Sage stops from #506d48 with Δ ≤ 2/255 per channel", () => {
-    const derivada = rampaDeSemente("#506d48");
+    const derivada = seedRamp("#506d48");
     const distancias = expected.map((expectedLocal, i) => distanciaByChannel(expectedLocal, derivada[i]!));
     expect(
       Math.max(...distancias),
@@ -109,7 +109,7 @@ describe("rampDeSemente — calibration ratchet against design system", () => {
 
 
     for (const semente of ["#506d48", "#f5c518", "#0f172a", "#e11d48"]) {
-      expect(rampaDeSemente(semente)[K]).toBe(semente);
+      expect(seedRamp(semente)[K]).toBe(semente);
     }
   });
 });
@@ -117,46 +117,46 @@ describe("rampDeSemente — calibration ratchet against design system", () => {
 describe("anchoring by PAPER, not by lightness", () => {
   it("keeps navy #0f172a at stop 600, where lightness would throw it at 950", () => {
     const semente = "#0f172a";
-    const { L } = hexParaOklch(semente);
+    const { L } = hexToOklch(semente);
 
 
-    const byLightness = ESCADA_L.reduce(
-      (melhor, l, i) => (Math.abs(l - L) < Math.abs(ESCADA_L[melhor]! - L) ? i : melhor),
+    const byLightness = LIGHTNESS_LADDER.reduce(
+      (melhor, l, i) => (Math.abs(l - L) < Math.abs(LIGHTNESS_LADDER[melhor]! - L) ? i : melhor),
       0,
     );
     expect(byLightness, "a semente precisa estar longe de K para o teste valer").not.toBe(K);
     expect(byLightness).toBe(10);
 
 
-    const ramp = rampaDeSemente(semente);
+    const ramp = seedRamp(semente);
     expect(ramp[K]).toBe(semente);
-    expect(hexParaOklch(ramp[K]!).L).toBeCloseTo(L, 6);
+    expect(hexToOklch(ramp[K]!).L).toBeCloseTo(L, 6);
 
-    const accentIfAncorasseInLightness = oklchParaHex({
-      L: ESCADA_L[K]!,
-      C: (hexParaOklch(semente).C / CURVA_C[byLightness]!) * CURVA_C[K]!,
-      h: hexParaOklch(semente).h,
+    const accentIfAncorasseInLightness = oklchToHex({
+      L: LIGHTNESS_LADDER[K]!,
+      C: (hexToOklch(semente).C / CHROMA_CURVE[byLightness]!) * CHROMA_CURVE[K]!,
+      h: hexToOklch(semente).h,
     });
     expect(deltaEOklab(accentIfAncorasseInLightness, semente)).toBeGreaterThan(0.25);
   });
 
   it("traverses seed lightness at index K for any seed", () => {
     for (const semente of ["#f5c518", "#0f172a", "#2563eb", "#22c55e", "#4b0082"]) {
-      const { L } = hexParaOklch(semente);
-      expect(hexParaOklch(rampaDeSemente(semente)[K]!).L).toBeCloseTo(L, 6);
+      const { L } = hexToOklch(semente);
+      expect(hexToOklch(seedRamp(semente)[K]!).L).toBeCloseTo(L, 6);
     }
   });
 
   it("preserves the brand's hue in all stops that fit in sRGB", () => {
 
     for (const semente of ["#2563eb", "#e11d48", "#14b8a6"]) {
-      const h = hexParaOklch(semente).h;
-      const ramp = rampaDeSemente(semente);
+      const h = hexToOklch(semente).h;
+      const ramp = seedRamp(semente);
 
 
       for (let i = 2; i <= 8; i += 1) {
-        const desvio = Math.abs(((hexParaOklch(ramp[i]!).h - h + 540) % 360) - 180);
-        expect(desvio, `${semente} stop ${GRAUS[i]}`).toBeLessThan(2);
+        const desvio = Math.abs(((hexToOklch(ramp[i]!).h - h + 540) % 360) - 180);
+        expect(desvio, `${semente} stop ${GRADES[i]}`).toBeLessThan(2);
       }
     }
   });
@@ -166,22 +166,22 @@ describe("stair shape", () => {
   it("maintains the constants in the form that the derivation takes", () => {
 
 
-    expect(ESCADA_L).toHaveLength(11);
-    expect(CURVA_C).toHaveLength(11);
-    expect(CURVA_C[K]).toBe(1);
+    expect(LIGHTNESS_LADDER).toHaveLength(11);
+    expect(CHROMA_CURVE).toHaveLength(11);
+    expect(CHROMA_CURVE[K]).toBe(1);
     expect(K).toBe(6);
-    expect(GRAUS[K]).toBe(600);
+    expect(GRADES[K]).toBe(600);
 
 
-    for (let i = 1; i < ESCADA_L.length; i += 1) {
-      expect(ESCADA_L[i]!, `stop ${GRAUS[i]}`).toBeLessThan(ESCADA_L[i - 1]!);
+    for (let i = 1; i < LIGHTNESS_LADDER.length; i += 1) {
+      expect(LIGHTNESS_LADDER[i]!, `stop ${GRADES[i]}`).toBeLessThan(LIGHTNESS_LADDER[i - 1]!);
     }
   });
 
   it("outputs normalized hex at all stops", () => {
-    for (const stop of rampaDeSemente("#7c3aed")) {
+    for (const stop of seedRamp("#7c3aed")) {
       expect(stop).toMatch(/^#[0-9a-f]{6}$/);
-      expect(rgbParaHex(hexParaRgb(stop))).toBe(stop);
+      expect(rgbToHex(hexToRgb(stop))).toBe(stop);
     }
   });
 });

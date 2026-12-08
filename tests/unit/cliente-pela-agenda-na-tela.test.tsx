@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContactDetailClient } from "@/app/app/contacts/[id]/_client";
 import { ContactsListClient } from "@/app/app/contacts/_client";
 import { ContactsTable } from "@/components/contacts/ContactsTable";
-import { FunisClient } from "@/app/app/kanban/_client";
+import { PipelinesClient } from "@/app/app/kanban/_client";
 import type { Contact } from "@/lib/types/contacts";
 
 let enabled = false;
@@ -27,8 +27,8 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({ useDefaultPipeline: () 
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-vi.mock("@/components/contacts/PropostasDeDado", () => ({ PropostasDeDado: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
+vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({
@@ -43,11 +43,11 @@ vi.mock("@/components/contacts/NewContactDialog", () => ({ NewContactDialog: () 
 vi.mock("@/components/contacts/ImportContactsDialog", () => ({ ImportContactsDialog: () => null }));
 vi.mock("@/components/contacts/MergeDialog", () => ({ MergeDialog: () => null }));
 vi.mock("@/hooks/pipelines/usePipelines", () => ({
-  useCriarFunil: () => ({ isPending: false, mutate: vi.fn() }),
-  useEditarFunil: () => ({ isPending: false, mutate: vi.fn() }),
-  useArquivarFunil: () => ({ isPending: false, mutate: vi.fn() }),
+  useCreatePipeline: () => ({ isPending: false, mutate: vi.fn() }),
+  useEditPipeline: () => ({ isPending: false, mutate: vi.fn() }),
+  useArchivePipeline: () => ({ isPending: false, mutate: vi.fn() }),
 }));
-vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
+vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportLeads: () => null }));
 
 const CONTACT = {
   id: "c-1",
@@ -148,7 +148,7 @@ describe("customer funnel on the Funnels screen", () => {
   ];
 
   it("off: no button, no 'Customers' seal, and the footer points where to connect", () => {
-    render(withQuery(<FunisClient funis={PIPELINES} arquivados={[]} podeGerenciar podeImportar />));
+    render(withQuery(<PipelinesClient funis={PIPELINES} arquivados={[]} podeGerenciar podeImportar />));
     expect(screen.queryByTestId("clientes-f1")).toBeNull();
     expect(screen.queryByTestId("clientes-f2")).toBeNull();
 
@@ -161,7 +161,7 @@ describe("customer funnel on the Funnels screen", () => {
 
   it("on: button on each funnel, seal on marked, and routing footer", () => {
     enabled = true;
-    render(withQuery(<FunisClient funis={PIPELINES} arquivados={[]} podeGerenciar podeImportar />));
+    render(withQuery(<PipelinesClient funis={PIPELINES} arquivados={[]} podeGerenciar podeImportar />));
     expect(screen.getByTestId("clientes-f1")).toHaveTextContent("Client pipeline");
     expect(screen.getByTestId("clientes-f2")).toHaveTextContent("Stop being the client pipeline");
     expect(screen.getAllByText("Clients")).toHaveLength(2);

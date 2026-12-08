@@ -1,7 +1,7 @@
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
-import { VARIAVEIS_DE_NOME_DO_CONTATO } from "@/lib/variaveis/catalogo";
-import { resolverVariaveis, type InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import type { TemplateMedia } from "@/lib/templates/midias";
+import { CONTACT_NAME_VARIABLES } from "@/lib/variaveis/catalogo";
+import { resolveVariables, type SendInstant } from "@/lib/variaveis/resolvedor";
 
 
 export interface TemplateContact {
@@ -11,17 +11,17 @@ export interface TemplateContact {
 }
 
 
-const VARIABLES_OF_NAME = VARIAVEIS_DE_NOME_DO_CONTATO;
+const VARIABLES_OF_NAME = CONTACT_NAME_VARIABLES;
 
 
 function nameResolved(contact: TemplateContact): string {
-  return nomeDoContato({ name: contact.name, display_name: contact.displayName }) ?? "";
+  return contactName({ name: contact.name, display_name: contact.displayName }) ?? "";
 }
 
 
-export function faltouNomeDeContato(body: string, contact: TemplateContact): boolean {
+export function isContactNameMissing(body: string, contact: TemplateContact): boolean {
   if (nameResolved(contact) !== "") return false;
-  const { vazias: empty } = resolverVariaveis(
+  const { vazias: empty } = resolveVariables(
     body,
     {
       nome: null,
@@ -33,32 +33,32 @@ export function faltouNomeDeContato(body: string, contact: TemplateContact): boo
 }
 
 
-export const MOTIVO_CURINGA_LITERAL =
+export const LITERAL_PLACEHOLDER_REASON =
   "Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending.";
 
 
-export function motivoDoCuringaLiteral(
+export function literalPlaceholderReason(
   body: string,
   contact: TemplateContact,
 ): string | null {
-  return faltouNomeDeContato(body, contact) ? MOTIVO_CURINGA_LITERAL : null;
+  return isContactNameMissing(body, contact) ? LITERAL_PLACEHOLDER_REASON : null;
 }
 
 
-export interface RespostaRapida {
+export interface QuickReply {
 
   id?: string;
   body: string;
 
-  midias?: readonly MidiaDeTemplate[] | null;
+  midias?: readonly TemplateMedia[] | null;
 }
 
 
-export function payloadDeUso(
-  template: RespostaRapida,
+export function usagePayload(
+  template: QuickReply,
   contact: TemplateContact,
-  now?: InstanteDoEnvio,
-): { texto: string; midias: MidiaDeTemplate[] } {
+  now?: SendInstant,
+): { texto: string; midias: TemplateMedia[] } {
   return {
     texto: interpolateTemplate(template.body, contact, now),
     midias: [...(template.midias ?? [])],
@@ -69,9 +69,9 @@ export function payloadDeUso(
 export function interpolateTemplate(
   body: string,
   contact: TemplateContact,
-  now?: InstanteDoEnvio,
+  now?: SendInstant,
 ): string {
-  return resolverVariaveis(
+  return resolveVariables(
     body,
     {
       nome: nameResolved(contact) || null,

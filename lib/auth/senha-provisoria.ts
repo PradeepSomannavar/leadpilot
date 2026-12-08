@@ -6,18 +6,18 @@ import type { AuthUser } from "@/lib/auth/types";
 export const CODIGO_SENHA_PROVISORIA = "password_change_required";
 
 
-export const MENSAGEM_SENHA_PROVISORIA =
+export const TEMPORARY_PASSWORD_MESSAGE =
   "Your password was set by whoever manages the company. Change it to continue.";
 
 
-export function senhaProvisoriaPendente(
+export function hasPendingTemporaryPassword(
   user: Pick<AuthUser, "support" | "organizations">,
 ): boolean {
-  return organizacoesComSenhaProvisoria(user).length > 0;
+  return organizationsWithTemporaryPassword(user).length > 0;
 }
 
 
-export function organizacoesComSenhaProvisoria(
+export function organizationsWithTemporaryPassword(
   user: Pick<AuthUser, "support" | "organizations">,
 ): string[] {
   if (user.support) return [];

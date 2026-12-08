@@ -8,9 +8,9 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { type NegocioComValor, separarValoresDoPeriodo } from "@/lib/metrics/valores-do-periodo";
-import { lerPaginado } from "@/lib/supabase/pagina";
+import { translate } from "@/lib/i18n/dicionario";
+import { type DealWithValue, splitPeriodValues } from "@/lib/metrics/valores-do-periodo";
+import { readPaginated } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // shows. Writing is what requires manager (table policy + Server Action).
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // After the loop on purpose: the FIRST read of `crm_leads` in this route
   // is still the `head` count:
-  const valuesRead = await lerPaginado<NegocioComValor>((start, end, count) =>
+  const valuesRead = await readPaginated<DealWithValue>((start, end, count) =>
     supabase
       .from("crm_leads")
       .select(
@@ -169,7 +169,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       requestId,
     });
   }
-  const periodValues = separarValoresDoPeriodo({
+  const periodValues = splitPeriodValues({
     negocios: valuesRead.linhas,
     janela: { from: de, to: until },
     moedaDaOrganizacao: activeOrg.currency ?? null,

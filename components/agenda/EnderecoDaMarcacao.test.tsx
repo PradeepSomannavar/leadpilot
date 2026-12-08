@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EnderecoDaMarcacao } from "./EnderecoDaMarcacao";
+import { BookingLocation } from "./EnderecoDaMarcacao";
 
 const get = vi.fn();
 const post = vi.fn();
@@ -21,7 +21,7 @@ function envolver(ui: ReactNode) {
 function Campo({ onChange = vi.fn() }: { onChange?: (s: string) => void }) {
   const [value, setValue] = useState("");
   return (
-    <EnderecoDaMarcacao
+    <BookingLocation
       value={value}
       onChange={(s) => {
         setValue(s);

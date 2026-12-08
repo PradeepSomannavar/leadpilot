@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
 import {
   Dialog,
   DialogContent,
@@ -28,16 +28,16 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { lerRespostaRapida } from "@/lib/inbox/resposta-rapida";
+import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
+import { readQuickReply } from "@/lib/inbox/resposta-rapida";
 import { useUploadTemplateMedia } from "@/hooks/templates/useUploadTemplateMedia";
 import {
-  MAXIMO_DE_MIDIAS,
-  TAMANHO_MAXIMO_DA_MIDIA,
-  TAMANHO_MAXIMO_DO_AUDIO,
-  ehMidiaDeAudio,
-  midiaDeAudioDe,
-  type MidiaDeTemplate,
+  MAX_MEDIA,
+  MAX_MEDIA_SIZE,
+  MAX_AUDIO_SIZE,
+  isAudioMedia,
+  audioMediaFrom,
+  type TemplateMedia,
 } from "@/lib/templates/midias";
 
 const TEMPLATES_KEY = ["message-templates"];
@@ -51,7 +51,7 @@ interface Props {
    * Os grupos da organização (#3245). Vazio = o recurso não existe para esta
    * empresa, e o campo de grupo NEM APARECE — o "opcional" chega até o …
    */
-  grupos?: GrupoDeRespostas[];
+  grupos?: ReplyGroup[];
 }
 
 /** O valor do seletor para "sem grupo" — o Radix não aceita item de valor vazio. */
@@ -73,8 +73,8 @@ interface UpdateInput {
   title: string;
   body: string;
   shortcut: string | null;
-  midias?: MidiaDeTemplate[];
-  midias_esperadas: MidiaDeTemplate[];
+  midias?: TemplateMedia[];
+  midias_esperadas: TemplateMedia[];
   /** "Mostrar na barra do Inbox" (#3282). */
   mostrar_na_barra?: boolean;
   /** O grupo (#3245): `null` desvincula. */
@@ -107,7 +107,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
    * A LISTA persistida da resposta rápida e as mudanças ainda pendentes:
    * motivo:
    */
-  const [midiasGravadas, setMidiasGravadas] = React.useState<MidiaDeTemplate[]>([]);
+  const [midiasGravadas, setMidiasGravadas] = React.useState<TemplateMedia[]>([]);
   const [removidas, setRemovidas] = React.useState<string[]>([]);
   const [novas, setNovas] = React.useState<File[]>([]);
 
@@ -120,7 +120,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   });
   const update = useMutation({
     mutationFn: async ({ id, ...input }: UpdateInput) =>
-      apiClient.patch<{ data: MessageTemplate & { midias: MidiaDeTemplate[] } }>(`/api/v1/message-templates/${id}`, input),
+      apiClient.patch<{ data: MessageTemplate & { midias: TemplateMedia[] } }>(`/api/v1/message-templates/${id}`, input),
     onError: showApiError,
     onSuccess: () => qc.invalidateQueries({ queryKey: TEMPLATES_KEY }),
   });
@@ -129,9 +129,9 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
 
   /** A LISTA da linha, na ordem gravada — a posição é a URL da prévia. */
   const listaDa = midiasGravadas;
-  const gravadas = midiasGravadas.filter((m) => !ehMidiaDeAudio(m));
+  const gravadas = midiasGravadas.filter((m) => !isAudioMedia(m));
   /** A entrada de áudio do recurso editado, se houver (#2833). */
-  const audioAtual = midiaDeAudioDe(listaDa);
+  const audioAtual = audioMediaFrom(listaDa);
 
   const urlsNovas = React.useMemo(() => novas.map((file) => URL.createObjectURL(file)), [novas]);
   React.useEffect(
@@ -152,23 +152,23 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     setGrupoId(template?.grupo_id ?? SEM_GRUPO);
     setArquivo(null);
     setRemoverAudio(false);
-    setMidiasGravadas((template?.midias ?? []) as MidiaDeTemplate[]);
+    setMidiasGravadas((template?.midias ?? []) as TemplateMedia[]);
     setRemovidas([]);
     setNovas([]);
   }, [open, template]);
 
   const mantidas = gravadas.filter((m) => !removidas.includes(m.storage_path));
-  const outrosAudios = midiasGravadas.filter((m) => ehMidiaDeAudio(m) && m.storage_path !== audioAtual?.storage_path);
+  const outrosAudios = midiasGravadas.filter((m) => isAudioMedia(m) && m.storage_path !== audioAtual?.storage_path);
   const audiosFinais = outrosAudios.length + (arquivo || (audioAtual && !removerAudio) ? 1 : 0);
   /**
    * O TETO DE 5 MÍDIAS (#2526) conta TUDO o que a resposta leva. Desde a #3009 o
    * áudio é uma mídia como as imagens, não um modo à parte:
    */
   const total = mantidas.length + novas.length + audiosFinais;
-  const estourou = total > MAXIMO_DE_MIDIAS;
+  const estourou = total > MAX_MEDIA;
 
   /** O preview da mídia JÁ gravada sai da própria rota de leitura. */
-  function urlDaGravada(midia: MidiaDeTemplate): string {
+  function urlDaGravada(midia: TemplateMedia): string {
     const indice = listaDa.findIndex((m) => m.storage_path === midia.storage_path);
     return `/api/v1/message-templates/${template?.id}/midias/${indice}`;
   }
@@ -183,7 +183,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
         toast.error(t("The image must be JPG or PNG."));
         continue;
       }
-      if (file.size > TAMANHO_MAXIMO_DA_MIDIA) {
+      if (file.size > MAX_MEDIA_SIZE) {
         toast.error(t("The image must be under 5 MB."));
         continue;
       }
@@ -210,7 +210,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
       toast.error(t("The audio must be OGG, MP3, AAC, AMR or WAV."));
       return;
     }
-    if (file.size > TAMANHO_MAXIMO_DO_AUDIO) {
+    if (file.size > MAX_AUDIO_SIZE) {
       toast.error(t("The audio must be up to 16 MB."));
       return;
     }
@@ -223,7 +223,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
      * A RÉGUA, ANTES DE QUALQUER ESCRITA (#3009). As três seções são opcionais,
      * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso …
      */
-    const leitura = lerRespostaRapida({
+    const leitura = readQuickReply({
       texto: body,
       imagens: mantidas.length + novas.length,
       audios: audiosFinais,
@@ -236,7 +236,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     try {
       if (isEdit) {
         let persistidas = midiasGravadas;
-        const receberLista = (lista: MidiaDeTemplate[]) => {
+        const receberLista = (lista: TemplateMedia[]) => {
           persistidas = lista;
           setMidiasGravadas(lista);
         };
@@ -357,7 +357,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
             catálogo; antes esta tela não oferecia nada e o operador tinha de
             adivinhar o token.
           */}
-          <CampoComVariaveis
+          <FieldWithVariables
             id="tpl-body"
             rotulo={t("Message")}
             fonte="inbox"

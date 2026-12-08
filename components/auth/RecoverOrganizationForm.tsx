@@ -4,11 +4,11 @@ import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { recoverOrganization } from "@/app/actions/auth/recoverOrganization";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { PlanoDoCadastro } from "@/lib/cobranca/cadastro";
+import type { SignupPlan } from "@/lib/cobranca/cadastro";
 import { formatCents } from "@/lib/money";
 
 const MESSAGES: Record<string, string> = {
@@ -35,14 +35,14 @@ export function RecoverOrganizationForm({
 }: {
   nomeSugerido?: string;
   comAprovacao?: boolean;
-  planos?: readonly PlanoDoCadastro[];
+  planos?: readonly SignupPlan[];
   planoInicial?: string;
 }) {
   const t = useT();
   const [name, setName] = useState(nameSuggested ?? "");
   const [plan, setPlan] = useState(planInitial ?? "");
   const [error, setError] = useState<string | null>(null);
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,7 +93,7 @@ export function RecoverOrganizationForm({
           {error}
         </p>
       )}
-      {withoutResponse && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button className="w-full" type="submit" disabled={isPending || name.trim().length < 2}>
         {isPending
           ? t("Setting up your environment…")

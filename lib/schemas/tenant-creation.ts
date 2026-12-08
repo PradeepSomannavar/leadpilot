@@ -1,9 +1,9 @@
-import { configuracaoAgenciaSchema } from "@/lib/agencias/configuracao";
+import { agencySettingsSchema } from "@/lib/agencias/configuracao";
 import { z } from "zod";
-import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
+import { interfaceSettingsSchema, interfaceHasDestination } from "@/lib/navigation/interface";
 
 export const tenantCreationFields = {
-  agencia: configuracaoAgenciaSchema.optional(),
+  agencia: agencySettingsSchema.optional(),
   display_name: z.string().trim().min(2).max(120),
   slug: z
     .string()
@@ -20,6 +20,6 @@ export const tenantCreationFields = {
 export const createTenantSchema = z
   .object({ ...tenantCreationFields, plan: tenantCreationFields.plan.default("standard") })
   .refine(
-    (v) => !v.owner_interface_settings || interfaceTemDestino(v.owner_interface_settings, "admin"),
+    (v) => !v.owner_interface_settings || interfaceHasDestination(v.owner_interface_settings, "admin"),
     { message: "Select at least one work area.", path: ["owner_interface_settings"] },
   );

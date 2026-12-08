@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
 import { reconcileSessions } from "@/lib/agent-engine/edge/crm/session-reconciler";
-import { sincronizarAvisoDoAgendador } from "@/lib/channels/aviso-do-agendador";
+import { synchronizeSchedulerNotice } from "@/lib/channels/aviso-do-agendador";
 
 const logFake = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -155,7 +155,7 @@ describe("agent_inbox_items: healthy beat with empty Center does not write", () 
   it("EMPTY box: no writing (before: 1 PATCH per minute, 0 lines)", async () => {
     const db = centralFalse(0);
 
-    await sincronizarAvisoDoAgendador(db as never, { estado: "saudavel" }, logFake as never);
+    await synchronizeSchedulerNotice(db as never, { estado: "saudavel" }, logFake as never);
 
     expect(db.escritas).toEqual([]);
 
@@ -165,7 +165,7 @@ describe("agent_inbox_items: healthy beat with empty Center does not write", () 
   it("with OPEN warning: exactly one update, resolving (the feedback loop continues)", async () => {
     const db = centralFalse(1);
 
-    await sincronizarAvisoDoAgendador(db as never, { estado: "saudavel" }, logFake as never);
+    await synchronizeSchedulerNotice(db as never, { estado: "saudavel" }, logFake as never);
 
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]).toMatchObject({ tipo: "update", valor: { status: "resolved" } });
@@ -185,7 +185,7 @@ describe("agent_inbox_items: healthy beat with empty Center does not write", () 
     };
 
     await expect(
-      sincronizarAvisoDoAgendador(db as never, { estado: "saudavel" }, logFake as never),
+      synchronizeSchedulerNotice(db as never, { estado: "saudavel" }, logFake as never),
     ).resolves.toBeUndefined();
     expect(logFake.warn).toHaveBeenCalled();
   });

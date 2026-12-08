@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { CanalDoAviso, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
+import type { NoticeChannel, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";
 
-import type { AvisoDeAgendamentoDb, AvisoDeAgendamentoDeps, ConfigDoAvisoDeAgendamento, EntregaDeAgendamento } from "./aviso-de-agendamento";
-import { aplicaLembretesAoDono, type CompromissoDoLembrete, type LembreteAoDonoDb } from "./lembrete-ao-dono";
+import type { AppointmentNoticeDb, AppointmentNoticeDeps, AppointmentNoticeConfig, AppointmentDelivery } from "./aviso-de-agendamento";
+import { applyOwnerReminders, type ReminderAppointment, type OwnerReminderDb } from "./lembrete-ao-dono";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
@@ -12,16 +12,16 @@ const H = 60 * 60_000;
 const START = new Date("2026-11-10T17:00:00.000Z");
 const MEET = "https://meet.google.com/abc-defg-hij";
 
-type Delivery = EntregaDeAgendamento & { degrau: number; inicio: string; enviado_em: string | null };
+type Delivery = AppointmentDelivery & { degrau: number; inicio: string; enviado_em: string | null };
 
 interface World {
-  config: ConfigDoAvisoDeAgendamento | null;
-  compromisso: CompromissoDoLembrete & { status: string };
+  config: AppointmentNoticeConfig | null;
+  compromisso: ReminderAppointment & { status: string };
   entregas: Delivery[];
   enviadas: string[];
   para: string[];
   anonimizado: boolean;
-  canal: CanalDoAviso;
+  canal: NoticeChannel;
   pacing: DecisaoDePacing;
 }
 
@@ -61,7 +61,7 @@ function newWorld(): World {
   };
 }
 
-function noticeDb(now: Date): AvisoDeAgendamentoDb {
+function noticeDb(now: Date): AppointmentNoticeDb {
   const nothing = async () => {
     throw new Error("não usado pelo lembrete");
   };
@@ -90,7 +90,7 @@ function noticeDb(now: Date): AvisoDeAgendamentoDb {
   };
 }
 
-function reminderDb(now: Date): LembreteAoDonoDb {
+function reminderDb(now: Date): OwnerReminderDb {
   return {
     compromissosALembrar: async (_o, since, until) => {
       const c = world.compromisso;
@@ -141,7 +141,7 @@ function reminderDb(now: Date): LembreteAoDonoDb {
 }
 
 function run(now: Date) {
-  const deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno"> = {
+  const deps: Omit<AppointmentNoticeDeps, "origemDoDreno"> = {
     db: noticeDb(now),
     transporte: {
       configurado: async () => true,
@@ -156,7 +156,7 @@ function run(now: Date) {
     clock: () => now,
     audita: () => undefined,
   };
-  return aplicaLembretesAoDono(deps, reminderDb(now), ORG);
+  return applyOwnerReminders(deps, reminderDb(now), ORG);
 }
 
 beforeEach(() => {

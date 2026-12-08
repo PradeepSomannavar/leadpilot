@@ -1,8 +1,8 @@
 /** Localização compartilhada pelo cliente — a parte AGNÓSTICA. */
 
-import { textoDoEnderecoAproximado, type EnderecoAproximado } from "@/lib/mapas/geocodificacao";
+import { approximateAddressText, type ApproximateAddress } from "@/lib/mapas/geocodificacao";
 
-export interface Localizacao {
+export interface Location {
   latitude: number;
   longitude: number;
   /** Nome do lugar, quando o cliente escolheu um ponto com nome. */
@@ -13,15 +13,15 @@ export interface Localizacao {
    * Rua, cidade e região que o Google deu para as coordenadas, quando a
    * organização cadastrou a chave de Mapas (`lib/mapas/credencial.ts`). …
    */
-  aproximado?: EnderecoAproximado | null;
+  aproximado?: ApproximateAddress | null;
 }
 
 const FIELDS_OF_APPROXIMATE = ["rua", "cidade", "regiao"] as const;
 
-function readApproximate(raw: unknown): EnderecoAproximado | null {
+function readApproximate(raw: unknown): ApproximateAddress | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  const read: EnderecoAproximado = {};
+  const read: ApproximateAddress = {};
   for (const field of FIELDS_OF_APPROXIMATE) {
     const v = text(o[field]);
     if (v) read[field] = v;
@@ -42,7 +42,7 @@ function text(v: unknown): string | null {
  * Lê coordenadas de um objeto cru (payload do canal ou `metadata.location`).
  * Fora da faixa da Terra é `null`:
  */
-export function lerLocalizacao(raw: unknown): Localizacao | null {
+export function readLocation(raw: unknown): Location | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
   const latitude = number(o.latitude ?? o.lat);
@@ -64,7 +64,7 @@ export function lerLocalizacao(raw: unknown): Localizacao | null {
 }
 
 /** Link que abre o ponto no mapa — no celular, abre o app de mapas. */
-export function linkDoMapa(loc: Localizacao): string {
+export function mapLink(loc: Location): string {
   return `https://maps.google.com/?q=${loc.latitude},${loc.longitude}`;
 }
 
@@ -72,19 +72,19 @@ export function linkDoMapa(loc: Localizacao): string {
  * O `body` da mensagem de localização. É o que o agente lê e o que aparece na
  * prévia da lista de conversas — então leva o link, que é a parte útil, e o …
  */
-export function corpoDaLocalizacao(loc: Localizacao): string {
-  const approximate = loc.aproximado ? textoDoEnderecoAproximado(loc.aproximado) : "";
+export function locationBody(loc: Location): string {
+  const approximate = loc.aproximado ? approximateAddressText(loc.aproximado) : "";
   const parts = [loc.nome, loc.endereco, approximate ? `${approximate} (aprox.)` : null].filter(
     (p): p is string => Boolean(p),
   );
-  return `📍 ${[...parts, linkDoMapa(loc)].join(" — ")}`;
+  return `📍 ${[...parts, mapLink(loc)].join(" — ")}`;
 }
 
 /** A localização de uma mensagem já gravada, quando ela tem uma. */
-export function localizacaoDaMensagem(m: {
+export function messageLocation(m: {
   type?: string | null;
   metadata?: Record<string, unknown> | null;
-}): Localizacao | null {
+}): Location | null {
   if (m.type !== "location") return null;
-  return lerLocalizacao(m.metadata?.location);
+  return readLocation(m.metadata?.location);
 }

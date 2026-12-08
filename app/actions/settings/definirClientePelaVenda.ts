@@ -9,8 +9,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { crmSettingsSchema } from "@/lib/schemas/settings";
@@ -22,9 +22,9 @@ const entradaSchema = z.object({
   posVendaDias: z.number().int().min(0).max(365),
 });
 
-export type EntradaClientePelaVenda = z.infer<typeof entradaSchema>;
+export type CustomerFromSaleInput = z.infer<typeof entradaSchema>;
 
-export type ResultadoClientePelaVenda =
+export type CustomerFromSaleResult =
   | { ok: true; ligado: boolean; posVendaDias: number }
   | {
       ok: false;
@@ -37,9 +37,9 @@ export type ResultadoClientePelaVenda =
         | "erro_ao_gravar";
     };
 
-export async function definirClientePelaVenda(
-  input: EntradaClientePelaVenda,
-): Promise<ResultadoClientePelaVenda> {
+export async function setCustomerFromSale(
+  input: CustomerFromSaleInput,
+): Promise<CustomerFromSaleResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
@@ -49,8 +49,8 @@ export async function definirClientePelaVenda(
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(user, org)) return { ok: false, error: "forbidden_role" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (!canManageCompany(user, org)) return { ok: false, error: "forbidden_role" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin

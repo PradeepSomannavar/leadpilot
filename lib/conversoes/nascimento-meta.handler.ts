@@ -1,8 +1,8 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { ativacaoLeadMeta, leadNasceuAposAtivacao } from "@/lib/conversoes/ativacao-lead-meta";
-import { lerProvaMetaLeadSubmitted } from "@/lib/leads/prova-meta-lead-submitted";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
+import { metaLeadActivation, leadCreatedAfterActivation } from "@/lib/conversoes/ativacao-lead-meta";
+import { readMetaLeadSubmittedProof } from "@/lib/leads/prova-meta-lead-submitted";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+import { transportFor } from "@/lib/plataformas-de-anuncio/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const KEY = "conversoes.nascimento_meta";
@@ -20,8 +20,8 @@ async function checkActivation(
     .maybeSingle();
   if (error) return "indisponivel";
   const rowLocal = data as unknown as { meta_lead_birth_enabled_at?: unknown } | null;
-  if (!rowLocal || ativacaoLeadMeta(rowLocal.meta_lead_birth_enabled_at) === null) return "desativado";
-  return leadNasceuAposAtivacao(rowLocal.meta_lead_birth_enabled_at, createdIn)
+  if (!rowLocal || metaLeadActivation(rowLocal.meta_lead_birth_enabled_at) === null) return "desativado";
+  return leadCreatedAfterActivation(rowLocal.meta_lead_birth_enabled_at, createdIn)
     ? "liberado"
     : "anterior";
 }
@@ -59,7 +59,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       .maybeSingle();
     if (leadError) return retry("leitura_do_lead");
     if (!lead) return result("skipped", "lead_inexistente");
-    const proof = lerProvaMetaLeadSubmitted(lead.source_metadata);
+    const proof = readMetaLeadSubmittedProof(lead.source_metadata);
     if (!proof) return result("skipped", "sem_prova_causal");
     if (!lead.contact_id) return result("skipped", "sem_contato");
 
@@ -139,7 +139,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       );
     };
 
-    const credential = await lerCredencial(admin, row.organization_id, "meta_ads", {
+    const credential = await readCredential(admin, row.organization_id, "meta_ads", {
       exigirAcaoDeVenda: false,
     });
     if (!credential.ok) {
@@ -149,7 +149,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       }
       return await complete("skipped", credential.motivo, null);
     }
-    const transport = transporteDe("meta_ads");
+    const transport = transportFor("meta_ads");
     if (!transport) return await complete("skipped", "plataforma_sem_transporte", null);
 
     const stillActive = await checkActivation(admin, row.organization_id, lead.created_at);
@@ -194,7 +194,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
 }
 
-export const conversaoDeNascimentoMetaHandler: EventHandler = {
+export const metaLeadCreationConversionHandler: EventHandler = {
   key: KEY,
   naOrgParada: "pula",
   events: ["lead.created", "ad_conversion.retry_requested"],

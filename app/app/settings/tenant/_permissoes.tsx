@@ -6,15 +6,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { definirPerfisDoTextoRetido } from "@/app/actions/settings/definirPerfisDoTextoRetido";
-import { PERFIS_AUTORIZAVEIS } from "@/lib/messaging/texto-retido";
-import { ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
+import { setRetainedTextProfiles } from "@/app/actions/settings/definirPerfisDoTextoRetido";
+import { ELIGIBLE_ROLES } from "@/lib/messaging/texto-retido";
+import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
 /**
  * Configurações › Organização › Permissões — quem pode ver o texto que o
  * contato apagou (#4500).
  */
-export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
+export function RetainedTextProfilesForm({ inicial }: { inicial: Role[] }) {
   const t = useT();
   const [perfis, setPerfis] = useState<Role[]>(inicial);
   const [isPending, startTransition] = useTransition();
@@ -25,7 +25,7 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await definirPerfisDoTextoRetido(perfis);
+      const resultado = await setRetainedTextProfiles(perfis);
       if (resultado.ok) {
         toast.success(t("Permissions saved."));
         return;
@@ -46,7 +46,7 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        {PERFIS_AUTORIZAVEIS.map((papel) => (
+        {ELIGIBLE_ROLES.map((papel) => (
           <label key={papel} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -54,7 +54,7 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
               onChange={(e) => alternar(papel, e.target.checked)}
               data-testid={`texto-retido-perfil-${papel}`}
             />
-            <span>{t(ROTULO_DO_PAPEL[papel])}</span>
+            <span>{t(ROLE_LABEL[papel])}</span>
           </label>
         ))}
       </div>

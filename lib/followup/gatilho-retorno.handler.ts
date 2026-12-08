@@ -1,46 +1,46 @@
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canalDoEventoDesativado } from "@/lib/channels/desativado";
+import { eventChannelDisabled } from "@/lib/channels/desativado";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { avancarFollowupsAtivosDoContato } from "@/lib/followup/aplicar-inbound";
+import { advanceActiveContactFollowups } from "@/lib/followup/aplicar-inbound";
 import {
-  EVENTO_DE_RETORNO,
-  aplicaGatilhoDeRetorno,
-  createSupabaseGatilhoRetornoDb,
+  RETURN_EVENT,
+  applyReturnTrigger,
+  createSupabaseReturnTriggerDb,
 } from "@/lib/followup/gatilho-retorno";
 
-export const FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY = "followup-gatilho-retorno.v1";
+export const FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY = "followup-gatilho-retorno.v1";
 
-export const followupGatilhoRetornoHandler: EventHandler = {
-  key: FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
+export const followupReturnTriggerHandler: EventHandler = {
+  key: FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [EVENTO_DE_RETORNO],
+  events: [RETURN_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
 
 
-      if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
+      if (await eventChannelDisabled(admin, row.organization_id, row.payload)) {
         return {
-          consumer_key: FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
+          consumer_key: FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY,
           status: "skipped",
           detail: "canal_desativado",
         };
       }
-      const summary = await aplicaGatilhoDeRetorno(
+      const summary = await applyReturnTrigger(
         {
-          db: createSupabaseGatilhoRetornoDb(admin),
+          db: createSupabaseReturnTriggerDb(admin),
           gateDb: createSupabaseFollowupGateDb(admin),
           clock: () => new Date(),
         },
         row,
       );
       if (summary.enrolled > 0 && summary.contact_id) {
-        await avancarFollowupsAtivosDoContato(admin, row.organization_id, summary.contact_id);
+        await advanceActiveContactFollowups(admin, row.organization_id, summary.contact_id);
       }
       return {
-        consumer_key: FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
+        consumer_key: FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY,
         status: summary.matched && summary.enrolled > 0 ? "ok" : "skipped",
         detail:
           `armados=${summary.pointers_armados} enrolled=${summary.enrolled} ` +
@@ -50,7 +50,7 @@ export const followupGatilhoRetornoHandler: EventHandler = {
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: FOLLOWUP_RETURN_TRIGGER_HANDLER_KEY, status: "error", detail };
     }
   },
 };

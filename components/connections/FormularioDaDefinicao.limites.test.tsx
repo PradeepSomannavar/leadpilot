@@ -3,16 +3,16 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/auth/AuthProvider", () => ({ useLocaleDaOrgAtiva: () => "pt-BR" }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrgLocale: () => "pt-BR" }));
 vi.mock("@/hooks/contacts/useTelefoneExemplo", () => ({
-  useTelefoneExemplo: () => "+595 981 000 000",
+  useExamplePhone: () => "+595 981 000 000",
 }));
 
-import { FormularioDaDefinicao, type CorpoDoModelo } from "./FormularioDaDefinicao";
+import { DefinitionForm, type TemplateBody } from "./FormularioDaDefinicao";
 
 function mount() {
-  const sentItems: CorpoDoModelo[] = [];
-  const { container } = render(<FormularioDaDefinicao onEnviar={(c) => sentItems.push(c)} />);
+  const sentItems: TemplateBody[] = [];
+  const { container } = render(<DefinitionForm onEnviar={(c) => sentItems.push(c)} />);
   fireEvent.change(screen.getByLabelText("Template name"), { target: { value: "boas_vindas" } });
   return { container, enviados: sentItems, corpo: screen.getByLabelText("Content") };
 }

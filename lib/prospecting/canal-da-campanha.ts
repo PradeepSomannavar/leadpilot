@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { ProspectingError } from "./provider";
 
-export function canalDaCampanha(c: {
+export function campaignChannel(c: {
   channel_session_id?: string | null;
   config?: unknown;
 }): string | null {
@@ -10,7 +10,7 @@ export function canalDaCampanha(c: {
   return typeof raw === "string" && raw ? raw : null;
 }
 
-export async function assertCanalLivre(
+export async function assertChannelAvailable(
   db: pg.PoolClient,
   org: string,
   campaignId: string,

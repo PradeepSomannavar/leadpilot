@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { hoje as hojeDoLancamento } from "@/app/app/faturamento/_lancamentos";
+import { today as hojeDoLancamento } from "@/app/app/faturamento/_lancamentos";
 import {
-  hoje as hojeDoPeriodo,
-  primeiroDoMes,
+  today as hojeDoPeriodo,
+  firstOfMonth,
 } from "@/app/app/faturamento/_client";
-import { validadePadrao } from "@/app/app/proposals/novo/_client";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { defaultValidity } from "@/app/app/proposals/novo/_client";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { applyFilters } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 
@@ -61,7 +61,7 @@ describe("at 11:30 pm in Brasília, the 'today' of the 4 screens is the day of t
     clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
 
 
-    expect(diaDeHojeLocal()).toBe(DAY_OF_WHO_USES);
+    expect(localDateToday()).toBe(DAY_OF_WHO_USES);
     expect(new Date().toISOString().slice(0, 10)).toBe(DAY_UTC);
     expect(DAY_OF_WHO_USES).not.toBe(DAY_UTC);
   });
@@ -78,9 +78,9 @@ describe("at 11:30 pm in Brasília, the 'today' of the 4 screens is the day of t
     clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
 
     expect(hojeDoPeriodo()).toBe(DAY_OF_WHO_USES);
-    expect(primeiroDoMes()).toBe("2026-09-01");
+    expect(firstOfMonth()).toBe("2026-09-01");
 
-    expect(primeiroDoMes()).not.toBe(`${DAY_UTC.slice(0, 7)}-01`);
+    expect(firstOfMonth()).not.toBe(`${DAY_UTC.slice(0, 7)}-01`);
   });
 
   it("point 3 — 'Just late' DOES NOT mark those who close TODAY", () => {
@@ -101,19 +101,19 @@ describe("at 11:30 pm in Brasília, the 'today' of the 4 screens is the day of t
     clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
 
 
-    expect(validadePadrao()).toBe("2026-10-15");
-    expect(validadePadrao()).not.toBe("2026-10-16");
+    expect(defaultValidity()).toBe("2026-10-15");
+    expect(defaultValidity()).not.toBe("2026-10-16");
   });
 });
 
 describe("with the browser in UTC, nothing changes — the local day IS the UTC day", () => {
   it("the 4 screens return what they returned before (UTC day = local day)", () => {
     clock("UTC", INSTANT_23_H_30_BRT);
-    expect(diaDeHojeLocal()).toBe(DAY_UTC);
+    expect(localDateToday()).toBe(DAY_UTC);
     expect(hojeDoLancamento()).toBe(DAY_UTC);
     expect(hojeDoPeriodo()).toBe(DAY_UTC);
-    expect(primeiroDoMes()).toBe("2026-10-01");
-    expect(validadePadrao()).toBe("2026-10-16");
+    expect(firstOfMonth()).toBe("2026-10-01");
+    expect(defaultValidity()).toBe("2026-10-16");
   });
 
   it("funnel in UTC treats today as today (no invented delay)", () => {

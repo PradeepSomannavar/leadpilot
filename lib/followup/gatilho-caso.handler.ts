@@ -3,31 +3,31 @@ import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
-  EVENTO_CASO_ABERTO,
-  EVENTO_CASO_FECHADO,
-  aplicaGatilhoDeCaso,
-  createSupabaseGatilhoCasoDb,
+  CASE_OPENED_EVENT,
+  CASE_CLOSED_EVENT,
+  applyCaseTrigger,
+  createSupabaseCaseTriggerDb,
 } from "@/lib/followup/gatilho-caso";
 
-export const FOLLOWUP_GATILHO_CASO_HANDLER_KEY = "followup-gatilho-caso.v1";
+export const FOLLOWUP_CASE_TRIGGER_HANDLER_KEY = "followup-gatilho-caso.v1";
 
-export const followupGatilhoCasoHandler: EventHandler = {
-  key: FOLLOWUP_GATILHO_CASO_HANDLER_KEY,
+export const followupCaseTriggerHandler: EventHandler = {
+  key: FOLLOWUP_CASE_TRIGGER_HANDLER_KEY,
   naOrgParada: "pula",
-  events: [EVENTO_CASO_ABERTO, EVENTO_CASO_FECHADO],
+  events: [CASE_OPENED_EVENT, CASE_CLOSED_EVENT],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const summary = await aplicaGatilhoDeCaso(
+      const summary = await applyCaseTrigger(
         {
-          db: createSupabaseGatilhoCasoDb(admin),
+          db: createSupabaseCaseTriggerDb(admin),
           gateDb: createSupabaseFollowupGateDb(admin),
           clock: () => new Date(),
         },
         row,
       );
       return {
-        consumer_key: FOLLOWUP_GATILHO_CASO_HANDLER_KEY,
+        consumer_key: FOLLOWUP_CASE_TRIGGER_HANDLER_KEY,
 
 
         status: summary.matched && summary.enrolled > 0 ? "ok" : "skipped",
@@ -41,7 +41,7 @@ export const followupGatilhoCasoHandler: EventHandler = {
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      return { consumer_key: FOLLOWUP_GATILHO_CASO_HANDLER_KEY, status: "error", detail };
+      return { consumer_key: FOLLOWUP_CASE_TRIGGER_HANDLER_KEY, status: "error", detail };
     }
   },
 };

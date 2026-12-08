@@ -5,12 +5,12 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import {
-  ehClienteDeServico,
-  nomesDoClienteAdmin,
-  passosDaCadeia,
-  raizDaCadeia,
+  isServiceClient,
+  adminClientNames,
+  chainSteps,
+  chainRoot,
 } from "./helpers/cliente-admin";
-import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { REPO_ROOT, sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const RAIZES = ["app", "lib", "workers"] as const;
 
@@ -116,7 +116,7 @@ interface Chain {
 }
 
 function filesOfSchema(): string[] {
-  const dir = path.join(RAIZ_DO_REPO, "supabase", "migrations");
+  const dir = path.join(REPO_ROOT, "supabase", "migrations");
   let migrations: string[] = [];
   try {
     migrations = readdirSync(dir).filter((n) => n.endsWith(".sql"));
@@ -131,7 +131,7 @@ function tablesTenantAware(): Set<string> {
   for (const rel of filesOfSchema()) {
     let sql = "";
     try {
-      sql = readFileSync(path.join(RAIZ_DO_REPO, rel), "utf8");
+      sql = readFileSync(path.join(REPO_ROOT, rel), "utf8");
     } catch {
       continue;
     }
@@ -197,7 +197,7 @@ function analyze(pathLocal: string, ofTenant: ReadonlySet<string>): Chain[] {
   if (!text.includes("createAdminClient")) return [];
 
   const source = ts.createSourceFile(pathLocal, text, ts.ScriptTarget.Latest, true);
-  const admins = nomesDoClienteAdmin(source);
+  const admins = adminClientNames(source);
   const cadeias: Chain[] = [];
 
   const visitar = (inValue: ts.Node): void => {
@@ -212,9 +212,9 @@ function analyze(pathLocal: string, ofTenant: ReadonlySet<string>): Chain[] {
         argument !== undefined &&
         ts.isStringLiteral(argument) &&
         ofTenant.has(argument.text) &&
-        ehClienteDeServico(receptor, admins)
+        isServiceClient(receptor, admins)
       ) {
-        const steps = passosDaCadeia(inValue);
+        const steps = chainSteps(inValue);
         const withArgument = steps.filter((p) => p.chamada.arguments.length > 0);
         const filters = withArgument.some((p) => FILTERS.has(p.metodo));
         const createsRow = steps.some((p) => CREATE_ROW.has(p.metodo));
@@ -239,10 +239,10 @@ function analyze(pathLocal: string, ofTenant: ReadonlySet<string>): Chain[] {
         }
 
         cadeias.push({
-          arquivo: caminhoRelativo(pathLocal),
+          arquivo: relativePath(pathLocal),
           linha: source.getLineAndCharacterOfPosition(inValue.getStart()).line + 1,
           tabela: argument.text,
-          cliente: raizDaCadeia(receptor) ?? "(inline)",
+          cliente: chainRoot(receptor) ?? "(inline)",
           criaLinha: createsRow,
           filtra: filters,
           carregaOTenant: loadsTenant,
@@ -256,7 +256,7 @@ function analyze(pathLocal: string, ofTenant: ReadonlySet<string>): Chain[] {
 }
 
 const OF_TENANT = tablesTenantAware();
-const FILES = arquivosDeCodigo(RAIZES);
+const FILES = sourceFiles(RAIZES);
 const CADEIAS = FILES.flatMap((a) => analyze(a, OF_TENANT));
 
 const inPlatform = (c: Chain): boolean => PLATFORM.some((p) => c.arquivo.startsWith(p.caminho));
@@ -290,7 +290,7 @@ describe("the service client also responds to the tenant", () => {
 
   it("the scan sees who gets the service customer (positive control)", () => {
     const withAdmin = FILES.filter(
-      (a) => nomesDoClienteAdmin(ts.createSourceFile(a, readFileSync(a, "utf8"), ts.ScriptTarget.Latest, true)).size > 0,
+      (a) => adminClientNames(ts.createSourceFile(a, readFileSync(a, "utf8"), ts.ScriptTarget.Latest, true)).size > 0,
     );
     expect(withAdmin.length).toBeGreaterThan(100);
     expect(CADEIAS.length, "nenhuma cadeia de service role medida — a régua cegou").toBeGreaterThan(80);

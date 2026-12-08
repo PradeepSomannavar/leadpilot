@@ -21,18 +21,18 @@ const BOUNDARY = {
 
 
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
+  generateFormOutreach: vi.fn(async () => ({ ok: true, texto: "Oi Thiago, vi seu formulário." })),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
-  dadosDoFormularioDoContexto: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
+  formDataFromContext: vi.fn(async () => ({ dados: {}, origem: null, origemDaAbordagem: "automacao" })),
 }));
 
 
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: vi.fn(async () => ({ permite: true })),
+  decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: vi.fn(async () => {}) }));
+vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   serviceForAutomation: vi.fn(async () => BOUNDARY),
 }));
@@ -42,21 +42,21 @@ vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
 }));
 vi.mock("@/lib/agenda/efeito", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/agenda/efeito")>()),
-  assertAgendaEffectSupabase: vi.fn(async () => {}),
+  assertCalendarEffectSupabase: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: vi.fn(async () => {}),
+  spaceOutSend: vi.fn(async () => {}),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
-  reportarEnvio: vi.fn(async (ctx: unknown, type: string) => ({ type, status: "success", detail: {} })),
+  reportSend: vi.fn(async (ctx: unknown, type: string) => ({ type, status: "success", detail: {} })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-import { criarDubleDoHandler } from "../helpers/duble-do-handler";
+import { createHandlerDouble } from "../helpers/duble-do-handler";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/send-ai-message";
 import "@/lib/automation/actions/send-whatsapp";
@@ -65,7 +65,7 @@ type Row = Record<string, unknown>;
 
 
 function double() {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation: {
       id: CONV,
       organization_id: ORG,

@@ -2,11 +2,11 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
-import { montarPdfDaProposta, type PropostaParaPdf } from "@/lib/propostas/pdf-da-proposta";
+import { translate } from "@/lib/i18n/dicionario";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { buildProposalPdf, type ProposalForPdf } from "@/lib/propostas/pdf-da-proposta";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,9 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   // Use the same permission as viewing the proposal (`GET /api/v1/proposals/[id]`).
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
@@ -36,10 +36,10 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // `numero`/`ano` are NOT generated here: the caller decides what goes in the
   // header. Sending passes the number it just allocated.
-  const proposal = data as PropostaParaPdf & { numero: number | null; ano: number | null };
+  const proposal = data as ProposalForPdf & { numero: number | null; ano: number | null };
   const numero = proposal.numero ?? null;
   const year = proposal.ano ?? null;
-  const result = await montarPdfDaProposta(admin, authz.org.orgId, proposal, {
+  const result = await buildProposalPdf(admin, authz.org.orgId, proposal, {
     numero,
     ano: year,
     t,
@@ -53,7 +53,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   // The preview must not fall back to the legacy PDF, the defect C1 addresses.
   if (!result.ok) return fail("validation_failed", result.motivo, 422, { requestId });
 
-  return comIdDaRequisicao(new Response(new Uint8Array(result.buffer), {
+  return withRequestId(new Response(new Uint8Array(result.buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

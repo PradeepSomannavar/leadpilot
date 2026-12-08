@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { encryptWebhookSecret, decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
-import { lerLimiteEstourado } from "@/lib/cobranca/limites";
-import { fecharAvisoDePausaDoCanalArquivado } from "@/lib/channels/central-de-pausa";
-import { resolverSaudeDaConexaoRemovida } from "@/lib/channels/health";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
+import { readExceededLimit } from "@/lib/cobranca/limites";
+import { closeArchivedChannelPauseNotice } from "@/lib/channels/central-de-pausa";
+import { resolveRemovedConnectionHealth } from "@/lib/channels/health";
 import { logger } from "@/lib/logger";
 import { inboxSupported, SOCIAL_PROVIDER } from "./catalog";
 import { listSocialAccounts, socialRequest, SocialError } from "./client";
@@ -68,7 +68,7 @@ export async function configureSocialIntegration(
       500,
     );
 }
-export async function desvincularPerfilSocial(db: SupabaseClient, org: string) {
+export async function unlinkSocialProfile(db: SupabaseClient, org: string) {
   const activeItems = await socialChannels(db, org);
   if (activeItems.length > 0)
     throw new SocialError(
@@ -93,7 +93,7 @@ export async function desvincularPerfilSocial(db: SupabaseClient, org: string) {
     if (sessionsError) throw sessionsError;
     let closed = false;
     for (const session of (sessions ?? []) as { id: string }[]) {
-      const state = await resolverSaudeDaConexaoRemovida(db, {
+      const state = await resolveRemovedConnectionHealth(db, {
         id: session.id,
         organization_id: org,
         status: "STOPPED",
@@ -184,7 +184,7 @@ export async function connectSocialInbox(
   const secretEnc = await encryptWebhookSecret(db, secret);
   if (!keyEnc || !secretEnc) throw new SocialError("Encryption unavailable.", 422);
   const metadata = {
-    ...(existing?.metadata ?? metadataInicialDoCanal()),
+    ...(existing?.metadata ?? initialChannelMetadata()),
     social_platform: account.platform,
   };
   let channelId = existing?.id;
@@ -204,7 +204,7 @@ export async function connectSocialInbox(
       })
       .select("id")
       .single();
-    if (lerLimiteEstourado(error)) throw error;
+    if (readExceededLimit(error)) throw error;
     if (error || !data)
       throw new SocialError(
         "Couldn't create the channel. Refresh the list before trying again.",
@@ -260,7 +260,7 @@ export async function connectSocialInbox(
     throw error;
   }
 }
-export async function ressincronizarAssinaturaSocial(
+export async function resynchronizeSocialSubscription(
   db: SupabaseClient,
   org: string,
   accountId: string,
@@ -353,7 +353,7 @@ async function deleteSubscriptionOfChannel(
     await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
   else await deleteSubscriptionWithoutId(db, org, channelId, key);
 }
-export async function apagarAssinaturaSocial(
+export async function deleteSocialSubscription(
   db: SupabaseClient,
   org: string,
   channelId: string,
@@ -428,7 +428,7 @@ export async function disconnectSocialAccount(
   // But the failure is not swallowed:
   let noticesClosedLocal: "resolvido" | "sem_mudanca" | "falhou";
   try {
-    noticesClosedLocal = await resolverSaudeDaConexaoRemovida(db, {
+    noticesClosedLocal = await resolveRemovedConnectionHealth(db, {
       id: channel.id,
       organization_id: org,
       status: "STOPPED",
@@ -441,7 +441,7 @@ export async function disconnectSocialAccount(
       erro: err instanceof Error ? err.message : String(err),
     });
   }
-  await fecharAvisoDePausaDoCanalArquivado(db, { id: channel.id, organization_id: org });
+  await closeArchivedChannelPauseNotice(db, { id: channel.id, organization_id: org });
   return {
     channel_id: channel.id,
     account_removed: removeAccount && listed,

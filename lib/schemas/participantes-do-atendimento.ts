@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-export const convidarParticipanteSchema = z.object({
+export const inviteParticipantSchema = z.object({
   user_id: z.string().uuid(),
 });
 
-export type ConvidarParticipanteInput = z.infer<typeof convidarParticipanteSchema>;
+export type InviteParticipantInput = z.infer<typeof inviteParticipantSchema>;
 
-export const removerParticipanteSchema = z.object({
+export const removeParticipantSchema = z.object({
   user_id: z.string().uuid(),
 });
 
-export type RemoverParticipanteInput = z.infer<typeof removerParticipanteSchema>;
+export type RemoveParticipantInput = z.infer<typeof removeParticipantSchema>;

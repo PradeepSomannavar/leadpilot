@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { isMfaEnrolled, loadAuthUser, mfaEmDivida, orgAtivaSemPortao, resolveActiveOrg } from "@/lib/auth/server";
+import { isMfaEnrolled, loadAuthUser, isMfaOutstanding, activeOrganizationWithoutGate, resolveActiveOrg } from "@/lib/auth/server";
 import type { AuthUser } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/server", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/auth/server")>();
-  return { ...real, loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn(), orgAtivaSemPortao: vi.fn() };
+  return { ...real, loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn(), activeOrganizationWithoutGate: vi.fn() };
 });
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ agindoPeloPoderDePlataforma: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: vi.fn(async () => false) }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   isServiceRoleConfigured: () => false,
@@ -30,7 +30,7 @@ function prepare(getUser: () => Promise<unknown>): void {
     organizations: [],
   } as unknown as AuthUser);
   vi.mocked(resolveActiveOrg).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "admin" });
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "admin", org_status: "active" });
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG_ID, name: "Org", role: "admin", org_status: "active" });
   vi.mocked(createClient).mockResolvedValue({
     rpc: vi.fn(async () => ({ data: "admin", error: null })),
     auth: {
@@ -55,9 +55,9 @@ describe("reading of MFA factors — failure returned does not become 'no factor
     await expect(isMfaEnrolled()).rejects.toBe(FAILURE_DO_GETUSER);
   });
 
-  it("…and mfaEmDivida does not respond 'no debt' — the routes that call it directly do not release it", async () => {
+  it("…and isMfaOutstanding does not respond 'no debt' — the routes that call it directly do not release it", async () => {
     prepare(async () => ({ data: { user: null }, error: FAILURE_DO_GETUSER }));
-    await expect(mfaEmDivida()).rejects.toBe(FAILURE_DO_GETUSER);
+    await expect(isMfaOutstanding()).rejects.toBe(FAILURE_DO_GETUSER);
   });
 
   it("…and requireRole does NOT return ok:true for session aal1", async () => {

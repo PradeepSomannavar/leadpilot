@@ -1,6 +1,6 @@
 import { test, expect } from "./helpers/test";
 
-import { escolherDiaDesenhado } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay } from "./helpers/agenda-semana-integra";
 
 test.use({ timezoneId: "UTC" });
 
@@ -69,5 +69,5 @@ test("after 'next month', the day chosen is from the drawn week, not from the tr
 
   await expect(pageLocal1.getByTestId("dia-2026-09-28")).toHaveAttribute("data-disponivel", "true");
 
-  expect(await escolherDiaDesenhado(pageLocal1, SEMANADESENHADA)).toBe("2026-10-05");
+  expect(await chooseRenderedDay(pageLocal1, SEMANADESENHADA)).toBe("2026-10-05");
 });

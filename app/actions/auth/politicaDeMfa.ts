@@ -5,27 +5,27 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, resolveActiveOrg, sessionAal, isMfaEnrolled, mfaEmDivida } from "@/lib/auth/server";
-import { esquecerDispositivosConfiaveis } from "@/lib/auth/dispositivo-confiavel";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { loadAuthUser, resolveActiveOrg, sessionAal, isMfaEnrolled, isMfaOutstanding } from "@/lib/auth/server";
+import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import {
-  empresaExigeMfa,
-  exigeCadastroDeMfa,
-  papelMinimoValido,
-  politicaDaEmpresa,
-  type PapelMinimoDeMfa,
+  companyRequiresMfa,
+  requiresMfaEnrollment,
+  isMinimumRoleValid,
+  companyPolicy,
+  type MinimumMfaRole,
 } from "@/lib/auth/politica-mfa";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDaPolitica =
+export type PolicyResult =
   | { ok: true }
   /** `provarCodigo`: the session needs the code NOW (e.g., after login on a trusted device). */
   | { ok: false; erro: string; provarCodigo?: true };
 
 /** What Security sends: the minimum role and grace period together. */
-export interface AlvoDaPoliticaDeMfa {
-  minRole: PapelMinimoDeMfa;
+export interface MfaPolicyTarget {
+  minRole: MinimumMfaRole;
   /** 0..30 days. `0` means immediate blocking, the current behavior. */
   graceDays: number;
 }
@@ -34,9 +34,9 @@ export interface AlvoDaPoliticaDeMfa {
  * The company starts (or stops) requiring verification — for WHOM, and with
  * HOW MANY DAYS of grace (#1533).
  */
-export async function definirExigenciaDeMfa(
-  target: AlvoDaPoliticaDeMfa | boolean,
-): Promise<ResultadoDaPolitica> {
+export async function setMfaRequirement(
+  target: MfaPolicyTarget | boolean,
+): Promise<PolicyResult> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
   if (supportWriteError(user.support)) return { ok: false, erro: "Read-only or closed follow-up." };
@@ -47,7 +47,7 @@ export async function definirExigenciaDeMfa(
     return { ok: false, erro: "Only an administrator can change this rule." };
   }
   // After the role check: only users who pass it are asked for the second factor.
-  if (await mfaEmDivida()) {
+  if (await isMfaOutstanding()) {
     return { ok: false, erro: "Confirm two-step verification in this session." };
   }
 
@@ -55,7 +55,7 @@ export async function definirExigenciaDeMfa(
   // the legacy read (`mfa_required` without `min_role`) means precisely that …
   const body = typeof target === "object" && target !== null ? target : null;
   if (body === null && typeof target !== "boolean") return { ok: false, erro: "Invalid minimum role." };
-  const minRole = body ? papelMinimoValido(body.minRole) : target === true ? "admin" : "none";
+  const minRole = body ? isMinimumRoleValid(body.minRole) : target === true ? "admin" : "none";
   if (minRole === null) return { ok: false, erro: "Invalid minimum role." };
   const graceDays = body ? body.graceDays : 0;
   if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 30) {
@@ -77,8 +77,8 @@ export async function definirExigenciaDeMfa(
 
   // Resolve the current value just as the RULE does: use the new key, or
   // fall back to the legacy boolean (absent = `none`).
-  const cfg = politicaDaEmpresa(settings);
-  const currentRole = cfg.papelMinimo ?? (empresaExigeMfa(settings) ? "admin" : "none");
+  const cfg = companyPolicy(settings);
+  const currentRole = cfg.papelMinimo ?? (companyRequiresMfa(settings) ? "admin" : "none");
   if (currentRole === minRole && cfg.diasDeCarencia === graceDays) {
     // Nothing changed: no write and no audit. An audit entry saying the policy
     // "changed" to the same value is noise that teaches readers not to trust …
@@ -122,7 +122,7 @@ export async function definirExigenciaDeMfa(
 }
 
 /** Turns off verification for the user's OWN account by removing the factors. */
-export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
+export async function disableAccountMfa(): Promise<PolicyResult> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
   if (supportWriteError(user.support)) return { ok: false, erro: "Read-only or closed follow-up." };
@@ -143,26 +143,26 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
     platformRequiresMfa = (data?.mfa_required as boolean | undefined) ?? null;
   }
 
-  let companyRequiresMfa = false;
-  let minimumRole: PapelMinimoDeMfa | null = null;
+  let companyMfaRequired = false;
+  let minimumRole: MinimumMfaRole | null = null;
   if (org) {
     const { data } = await admin
       .from("organizations")
       .select("settings")
       .eq("id", org.orgId)
       .maybeSingle();
-    companyRequiresMfa = empresaExigeMfa(data?.settings);
+    companyMfaRequired = companyRequiresMfa(data?.settings);
     // Same new rule as the guard: with `mfa_required_min_role`, an agent can
     // already be required to use MFA and cannot disable their own factor — otherwise the grace period …
-    minimumRole = politicaDaEmpresa(data?.settings).papelMinimo;
+    minimumRole = companyPolicy(data?.settings).papelMinimo;
   }
 
   if (
-    exigeCadastroDeMfa({
+    requiresMfaEnrollment({
       role: org?.role,
       isPlatformAdmin: user.is_platform_admin,
       plataformaExige: platformRequiresMfa,
-      empresaExige: companyRequiresMfa,
+      empresaExige: companyMfaRequired,
       papelMinimo: minimumRole,
     })
   ) {
@@ -187,10 +187,10 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
     const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
     if (error) return { ok: false, erro: "I couldn't remove verification right now." };
   }
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
   // Trust is useless without a factor. If the user ever re-enables verification,
   // no old browser should silently become exempt again.
-  await esquecerDispositivosConfiaveis(user.id);
+  await forgetTrustedDevices(user.id);
 
   await audit({
     action: "security.mfa_desativada",

@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, mfaEmDividaEstrita: async () => false }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, isMfaOutstandingStrict: async () => false }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
@@ -31,10 +31,10 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/tenants/exclusao", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  excluirOrganizacao: h.excluir,
+  deleteOrganization: h.excluir,
 }));
 
-import { ExclusaoInterrompida, ExclusaoRecusada } from "@/lib/tenants/exclusao";
+import { InterruptedDeletion, RejectedDeletion } from "@/lib/tenants/exclusao";
 
 import { POST } from "./route";
 
@@ -61,7 +61,7 @@ beforeEach(() => {
 describe("POST /admin/tenants/[id]/delete", () => {
   it("billing suspension: 409 exclusao_com_cobranca_pendente", async () => {
     h.excluir.mockRejectedValue(
-      new ExclusaoRecusada("exclusao_com_cobranca_pendente", "Esta empresa está suspensa por falta de pagamento."),
+      new RejectedDeletion("exclusao_com_cobranca_pendente", "Esta empresa está suspensa por falta de pagamento."),
     );
     const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(409);
@@ -69,7 +69,7 @@ describe("POST /admin/tenants/[id]/delete", () => {
   });
 
   it("interruption after commit: 500 asks for a retry without claiming nothing was deleted", async () => {
-    h.excluir.mockRejectedValue(new ExclusaoInterrompida("exclusao_banco_sem_resposta: fetch failed"));
+    h.excluir.mockRejectedValue(new InterruptedDeletion("exclusao_banco_sem_resposta: fetch failed"));
     const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(500);
     const msg = (await res.json()).error.message as string;

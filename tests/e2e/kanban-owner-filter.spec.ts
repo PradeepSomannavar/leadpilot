@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -64,7 +64,7 @@ test("filter by person responsible reflects the URL and hides leads with owner",
 test.describe("dragging the same card twice in a row (#916)", () => {
   test.describe.configure({ timeout: 240_000 });
 
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -188,7 +188,7 @@ test.describe("dragging the same card twice in a row (#916)", () => {
 });
 
 test.describe("Attendant creates business in 'Only yours' mode (#2547)", () => {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

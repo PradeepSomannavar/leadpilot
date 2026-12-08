@@ -11,17 +11,17 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   mintEphemeralToken: vi.fn(async () => ({ id: "tok-1" })),
   revokeEphemeralToken: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: vi.fn(async () => []) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: vi.fn(async () => []) }));
 vi.mock("@/lib/atendimento/fronteira-server", () => ({
   currentExecutionJob: () => undefined,
   currentExecutionBoundary: () => undefined,
 }));
 
 const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
-const { COBERTA_PELA_NATIVA: COBERTA_BY_NATIVE } = await import("@/lib/mcp/tools/ferramentas-do-harness");
-const { EQUIVALENTE_NO_OPERADOR: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
-const { turnoProjeta: shiftProjeta } = await import("@/lib/agent-engine/agent/projecao");
-const { idsDoCatalogoQueContamParaAProjecao: idsCatalogThatCountToProjection } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
+const { COVERED_BY_NATIVE_TOOL: COBERTA_BY_NATIVE } = await import("@/lib/mcp/tools/ferramentas-do-harness");
+const { OPERATOR_EQUIVALENT: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
+const { shouldProjectTurn: shiftProjeta } = await import("@/lib/agent-engine/agent/projecao");
+const { catalogIdsForProjection: idsCatalogThatCountToProjection } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
 
 const TOOLS = ["crm_search_knowledge", "crm_schedule_followup", "crm_list_tags"];
 
@@ -116,7 +116,7 @@ describe("the binding in runAgentTurn (source guard)", () => {
   });
 
   it("⭐ what counts for the projection adds up to the coverage (by the same helper tested above)", () => {
-    expect(SOURCE).toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.idsDoCatalogoQueContamParaAProjecao\(mcp\)\);/);
+    expect(SOURCE).toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.catalogIdsForProjection\(mcp\)\);/);
     expect(SOURCE).not.toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.mcp\.toolIds\)/);
   });
 });

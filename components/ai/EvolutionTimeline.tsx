@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { Brain, Lightbulb, PuzzlePiece } from "@/lib/ui/icons";
 import type { TimelineItem } from "@/lib/ai/evolution/aggregate";
 import { useT } from "@/hooks/i18n/useT";
@@ -26,7 +26,7 @@ function dayLocal(s: string, language: string): string {
 }
 
 export function EvolutionTimeline({ items }: { items: TimelineItem[] }) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   return (
     <ol className="max-h-80 divide-y divide-border overflow-y-auto">

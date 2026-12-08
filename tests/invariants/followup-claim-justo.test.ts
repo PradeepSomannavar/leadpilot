@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { createPgAdminClient } from "@/lib/followup/turn-bridge";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
+import { isolateFollowUpFixture } from "./followup-isolamento";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -17,7 +17,7 @@ const pool = new pg.Pool({
 });
 
 afterAll(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
   await pool.end();
 });
 
@@ -75,7 +75,7 @@ async function seedExpired(
 }
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
 });
 
 describe("fn_claim_due_followup_enrollments — rotation between organizations", () => {

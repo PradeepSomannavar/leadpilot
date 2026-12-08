@@ -1,21 +1,21 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { BaldeDeGanhos, Granularidade } from "@/lib/metrics/serie-temporal";
+import type { WinBucket, Granularity } from "@/lib/metrics/serie-temporal";
 
-export interface SerieTemporal {
+export interface TimeSeries {
   window: { from: string; to: string };
-  granularidade: Granularidade;
-  baldes: BaldeDeGanhos[];
+  granularidade: Granularity;
+  baldes: WinBucket[];
   total: number;
   truncado: boolean;
 }
 
-export function useSerieTemporal(granularity: Granularidade) {
+export function useTimeSeries(granularity: Granularity) {
   return useQuery({
     queryKey: ["metrics", "serie", granularity],
     queryFn: async () =>
-      apiClient.get<{ data: SerieTemporal }>(
+      apiClient.get<{ data: TimeSeries }>(
         `/api/v1/metrics/serie?granularidade=${encodeURIComponent(granularity)}`,
       ),
     staleTime: 30_000,

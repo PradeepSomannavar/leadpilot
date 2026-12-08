@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { MENSAGEM_DE_CNPJ_INVALIDO } from "@/lib/crm-b2b/normalize";
+import { INVALID_CNPJ_MESSAGE } from "@/lib/crm-b2b/normalize";
 import { parseImportFile } from "@/lib/planilha/ler-arquivo";
 
 import { processCompaniesPeopleImport } from "./import-process";
@@ -95,7 +95,7 @@ describe("Import distinguishes invalid CNPJ from missing CNPJ (#3497)", () => {
     for (const { dados: dataLocal7 } of rowsLocal) {
       expect(dataLocal7).toMatchObject({
         status: "failed",
-        error: MENSAGEM_DE_CNPJ_INVALIDO,
+        error: INVALID_CNPJ_MESSAGE,
         company_id: null,
         person_id: null,
         contact_id: null,

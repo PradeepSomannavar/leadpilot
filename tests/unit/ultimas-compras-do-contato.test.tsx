@@ -3,17 +3,17 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
-import { UltimasCompras } from "@/components/contacts/UltimasCompras";
+import { RecentPurchases } from "@/components/contacts/UltimasCompras";
 import {
-  camposDoNegocioDosFunis,
-  montarCompras,
-  somenteCompras,
-  valorLegivel,
-  type LeadGanhoRow,
+  pipelineDealFields,
+  buildPurchases,
+  onlyPurchases,
+  readableValue,
+  type WonLeadRow,
 } from "@/lib/leads/compras-do-contato";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 
 /* ------- the pure rule ------- */
 
@@ -30,7 +30,7 @@ const PIPELINE_TRAVEL = {
 };
 const PIPELINE_PACKAGES = { settings: { fields: [{ key: "destino", label: "Destino", type: "text" }] } };
 
-const gainsMaceio: LeadGanhoRow = {
+const gainsMaceio: WonLeadRow = {
   id: "l-maceio",
   pipeline_id: "p-viagens",
   title: "Pacote Maceió",
@@ -43,7 +43,7 @@ const gainsMaceio: LeadGanhoRow = {
 };
 
 
-const gainsNatal: LeadGanhoRow = {
+const gainsNatal: WonLeadRow = {
   id: "l-natal",
   pipeline_id: "p-pacotes",
   title: "Pacote Natal",
@@ -55,7 +55,7 @@ const gainsNatal: LeadGanhoRow = {
   crm_pipelines: PIPELINE_PACKAGES,
 };
 
-const inProgress: LeadGanhoRow = {
+const inProgress: WonLeadRow = {
   id: "l-aberto",
   pipeline_id: "p-viagens",
   title: "Orçamento Chapada",
@@ -67,7 +67,7 @@ const inProgress: LeadGanhoRow = {
   crm_pipelines: PIPELINE_TRAVEL,
 };
 
-const lost: LeadGanhoRow = {
+const lost: WonLeadRow = {
   id: "l-perdida",
   pipeline_id: "p-viagens",
   title: "Orçamento Recife",
@@ -81,27 +81,27 @@ const lost: LeadGanhoRow = {
 
 describe("the rule: the only WIN business is purchase", () => {
   it("Lists earnings from TWO funnels, from most recent to oldest", () => {
-    const ids = somenteCompras([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
+    const ids = onlyPurchases([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
     expect(ids).toEqual(["l-natal", "l-maceio"]);
   });
 
   it("CONTROL: in progress and lost do not enter", () => {
-    const ids = somenteCompras([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
+    const ids = onlyPurchases([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
     expect(ids).not.toContain("l-aberto");
     expect(ids).not.toContain("l-perdida");
   });
 
   it("no choice saved, default: no extra fields on line", () => {
-    const purchases = montarCompras([gainsMaceio, gainsNatal]);
+    const purchases = buildPurchases([gainsMaceio, gainsNatal]);
     expect(purchases).toHaveLength(2);
     expect(purchases.every((c) => c.campos.length === 0)).toBe(true);
   });
 
   it("with a saved choice, the fields appear with the funnel label and business value", () => {
 
-    const [first] = montarCompras([gainsNatal], ["destino", "hospedagem"]);
+    const [first] = buildPurchases([gainsNatal], ["destino", "hospedagem"]);
     expect(first!.campos).toEqual([{ chave: "destino", rotulo: "Destino", valor: "Natal" }]);
-    const [withTwo] = montarCompras([gainsMaceio], ["destino", "hospedagem"]);
+    const [withTwo] = buildPurchases([gainsMaceio], ["destino", "hospedagem"]);
     expect(withTwo!.campos.map((c) => c.rotulo)).toEqual(["Destino", "Hospedagem"]);
   });
 
@@ -134,7 +134,7 @@ describe("the rule: the only WIN business is purchase", () => {
         ],
       },
     };
-    const [purchase] = montarCompras(
+    const [purchase] = buildPurchases(
       [{ ...gainsNatal, custom_fields: { pacote: "ouro", cidade: "maceio-al", extras: ["seguro", "removida"] }, crm_pipelines: pipeline }],
       ["pacote", "cidade", "extras"],
     );
@@ -147,24 +147,24 @@ describe("the rule: the only WIN business is purchase", () => {
   });
 
   it("legiblevalue treats list, boolean and empty", () => {
-    expect(valorLegivel(["A", "B"])).toBe("A, B");
-    expect(valorLegivel(true)).toBe("Yes");
-    expect(valorLegivel("   ")).toBeNull();
-    expect(valorLegivel(null)).toBeNull();
+    expect(readableValue(["A", "B"])).toBe("A, B");
+    expect(readableValue(true)).toBe("Yes");
+    expect(readableValue("   ")).toBeNull();
+    expect(readableValue(null)).toBeNull();
   });
 
   it("the list offers only the BUSINESS fields, without repeating keys between funnels", () => {
-    const keys = camposDoNegocioDosFunis([PIPELINE_TRAVEL, PIPELINE_PACKAGES]).map((c) => c.key);
+    const keys = pipelineDealFields([PIPELINE_TRAVEL, PIPELINE_PACKAGES]).map((c) => c.key);
     expect(keys).toEqual(["destino", "hospedagem"]);
     expect(keys).not.toContain("cpf");
   });
 });
 
 describe("the drawn section", () => {
-  const purchases = montarCompras([gainsMaceio, inProgress, gainsNatal, lost], ["destino", "hospedagem"]);
+  const purchases = buildPurchases([gainsMaceio, inProgress, gainsNatal, lost], ["destino", "hospedagem"]);
 
   it("shows both purchases with date of purchase, title and value", () => {
-    render(<UltimasCompras compras={purchases} />);
+    render(<RecentPurchases compras={purchases} />);
     expect(screen.getByTestId("compra-l-natal")).toHaveTextContent("Pacote Natal");
     expect(screen.getByTestId("compra-l-maceio")).toHaveTextContent("Pacote Maceió");
 
@@ -176,7 +176,7 @@ describe("the drawn section", () => {
   });
 
   it("the fields chosen by the organization appear on the line", () => {
-    render(<UltimasCompras compras={purchases} />);
+    render(<RecentPurchases compras={purchases} />);
     const row = screen.getByTestId("compra-l-maceio");
     expect(row.textContent).toContain("Destino:");
     expect(row.textContent).toContain("Maceió");
@@ -185,18 +185,18 @@ describe("the drawn section", () => {
   });
 
   it("the shortcut points to the STABLE ROUTE of the business", () => {
-    render(<UltimasCompras compras={purchases} />);
+    render(<RecentPurchases compras={purchases} />);
     expect(screen.getByTestId("compra-abrir-l-natal")).toHaveAttribute("href", "/app/leads/l-natal");
     expect(screen.getByTestId("compra-abrir-l-maceio")).toHaveAttribute("href", "/app/leads/l-maceio");
   });
 
   it("CONTROL: contact without purchase wins does not draw the section", () => {
-    render(<UltimasCompras compras={montarCompras([inProgress, lost])} />);
+    render(<RecentPurchases compras={buildPurchases([inProgress, lost])} />);
     expect(screen.queryByTestId("ultimas-compras")).toBeNull();
   });
 
   it("reading that FAILS does not become 'no purchases'", () => {
-    render(<UltimasCompras compras={[]} erro onTentarDeNovo={() => {}} />);
+    render(<RecentPurchases compras={[]} erro onTentarDeNovo={() => {}} />);
     expect(screen.getByTestId("ultimas-compras").textContent).toMatch(/I couldn't read the purchases/);
   });
 });
@@ -254,14 +254,14 @@ vi.mock("@/hooks/contacts/useContact", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { is_platform_admin: false, support: null },
     activeOrg: { orgId: "org-1", role: "agent", cliente_pela_agenda: false },
   }),
 }));
-vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useHierarquiaDoAnuncio: () => ({ data: null }) }));
+vi.mock("@/hooks/contacts/useHierarquiaDoAnuncio", () => ({ useAdHierarchy: () => ({ data: null }) }));
 vi.mock("@/hooks/contacts/useUnblockContact", () => ({ useUnblockContact: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -271,14 +271,14 @@ vi.mock("@/hooks/contacts/useAlwaysHumanContact", () => ({
   useMarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkAlwaysHumanContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
-vi.mock("@/components/contacts/PropostasDeDado", () => ({ PropostasDeDado: () => null }));
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
+vi.mock("@/components/contacts/PropostasDeDado", () => ({ DataProposals: () => null }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
+vi.mock("@/components/kanban/ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () => null }));
-vi.mock("@/components/modulos/FichasDoModulo", () => ({ FichasDoModulo: () => null }));
+vi.mock("@/components/modulos/FichasDoModulo", () => ({ ModuleRecords: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
 const conversation = {
@@ -298,7 +298,7 @@ beforeEach(() => {
   get.mockReset();
   get.mockImplementation((url: string) => {
     if (String(url).includes("/compras")) {
-      return Promise.resolve({ data: { compras: montarCompras([gainsMaceio, gainsNatal], ["destino"]) } });
+      return Promise.resolve({ data: { compras: buildPurchases([gainsMaceio, gainsNatal], ["destino"]) } });
     }
     return Promise.resolve({ data: SUMMARY });
   });

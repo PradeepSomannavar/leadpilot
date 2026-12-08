@@ -5,16 +5,16 @@ import { createOpenAI } from '@ai-sdk/openai';
 import type { LanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 
-import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
-import { fetchParaDestinoDaOrganizacao } from '@/lib/automation/destinos-internos-autorizados';
+import { SUBSCRIPTION_PROVIDER } from '@/lib/ai/pontos/provedores';
+import { fetchOrganizationDestination } from '@/lib/automation/destinos-internos-autorizados';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
-import { comCacheDaAnthropicNoOpenRouter, type CacheDaChamada } from './cache-da-openrouter';
+import { withAnthropicCachingOnOpenRouter, type CallCache } from './cache-da-openrouter';
 
 
 export type ProviderRegistry = Record<
   string,
-  (apiKey: string, modelId: string, baseUrl?: string, cache?: CacheDaChamada) => LanguageModel
+  (apiKey: string, modelId: string, baseUrl?: string, cache?: CallCache) => LanguageModel
 >;
 
 
@@ -25,7 +25,7 @@ const GOOGLE_ENDPOINT = 'https://generativelanguage.googleapis.com';
 export const OPENROUTER_ENDPOINT = process.env.OPENROUTER_BASE_URL?.trim() || 'https://openrouter.ai/api/v1';
 
 
-export function ehOpenRouterOficial(baseUrl?: string): boolean {
+export function isOfficialOpenRouter(baseUrl?: string): boolean {
   try {
     return new URL(baseUrl ?? OPENROUTER_ENDPOINT).hostname === 'openrouter.ai';
   } catch {
@@ -47,7 +47,7 @@ export const OPENAI_CODEX_ENDPOINT = 'https://api.openai.com/v1';
 export const OPENAI_MODELS_ENDPOINT = 'https://api.openai.com/v1/models';
 
 
-export function cabecalhosDeAtribuicaoOpenRouter(): Record<string, string> | undefined {
+export function openRouterAttributionHeaders(): Record<string, string> | undefined {
   const url = process.env.OPENROUTER_APP_URL?.trim();
   const title = process.env.OPENROUTER_APP_TITLE?.trim();
   const headers: Record<string, string> = {};
@@ -57,7 +57,7 @@ export function cabecalhosDeAtribuicaoOpenRouter(): Record<string, string> | und
 }
 
 
-export type RaciocinioDeepseek = 'provider' | 'disabled';
+export type DeepSeekReasoning = 'provider' | 'disabled';
 
 
 function withReasoningOff(inner: typeof fetch): typeof fetch {
@@ -89,22 +89,22 @@ function withReasoningOff(inner: typeof fetch): typeof fetch {
 }
 
 
-export type EsforcoDeRaciocinioOpenAI = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
-const OPENAI_EFFORTS: readonly EsforcoDeRaciocinioOpenAI[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
+export type OpenAIReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+const OPENAI_EFFORTS: readonly OpenAIReasoningEffort[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
 
-export function esforcoDeRaciocinioOpenAI(
+export function openAIReasoningEffort(
   value: string | undefined = process.env.OPENAI_REASONING_EFFORT,
-): EsforcoDeRaciocinioOpenAI | null {
+): OpenAIReasoningEffort | null {
   const v = value?.trim().toLowerCase();
   if (!v) return null;
   if (!(OPENAI_EFFORTS as readonly string[]).includes(v)) {
     throw new Error(`invalid OPENAI_REASONING_EFFORT — use ${OPENAI_EFFORTS.join(', ')} (or leave it empty)`);
   }
-  return v as EsforcoDeRaciocinioOpenAI;
+  return v as OpenAIReasoningEffort;
 }
 
 
-export function modeloOpenAIRaciocina(modelId: string): boolean {
+export function isOpenAIReasoningModel(modelId: string): boolean {
   const id = modelId.toLowerCase();
   return /^(o\d|gpt-5|gpt-6)/.test(id) && !id.includes('chat');
 }
@@ -112,8 +112,8 @@ export function modeloOpenAIRaciocina(modelId: string): boolean {
 
 function modelAcceptedEffort(
   modelId: string,
-  effort: EsforcoDeRaciocinioOpenAI,
-): EsforcoDeRaciocinioOpenAI {
+  effort: OpenAIReasoningEffort,
+): OpenAIReasoningEffort {
   if (effort !== 'none' && effort !== 'minimal') return effort;
   const id = modelId.toLowerCase();
   const major = /^gpt-(\d+)/.exec(id)?.[1];
@@ -123,7 +123,7 @@ function modelAcceptedEffort(
 }
 
 
-function withReasoningEffort(inner: typeof fetch, effort: EsforcoDeRaciocinioOpenAI): typeof fetch {
+function withReasoningEffort(inner: typeof fetch, effort: OpenAIReasoningEffort): typeof fetch {
   return (input, init) => {
     const body = init?.body;
     if (typeof body === 'string') {
@@ -142,7 +142,7 @@ function withReasoningEffort(inner: typeof fetch, effort: EsforcoDeRaciocinioOpe
 }
 
 
-export function fetchDoProvedor(endpoint: string, allowedHosts: readonly string[] = []): typeof fetch {
+export function providerFetch(endpoint: string, allowedHosts: readonly string[] = []): typeof fetch {
   const allow = buildAllowlist([endpoint, ...allowedHosts]);
   return (input, init) => {
     const url = typeof input === 'string' || input instanceof URL ? input : input.url;
@@ -154,31 +154,31 @@ export function fetchDoProvedor(endpoint: string, allowedHosts: readonly string[
 export function createDefaultRegistry(opts?: {
   allowedHosts?: string[];
 
-  deepseekThinking?: RaciocinioDeepseek;
+  deepseekThinking?: DeepSeekReasoning;
 
-  openaiReasoningEffort?: EsforcoDeRaciocinioOpenAI | null;
+  openaiReasoningEffort?: OpenAIReasoningEffort | null;
 
   openrouterPromptCache?: boolean;
 }): ProviderRegistry {
   const extra = opts?.allowedHosts ?? [];
   const openAIEffort =
-    opts?.openaiReasoningEffort !== undefined ? opts.openaiReasoningEffort : esforcoDeRaciocinioOpenAI();
+    opts?.openaiReasoningEffort !== undefined ? opts.openaiReasoningEffort : openAIReasoningEffort();
   const openRouterCache =
     opts?.openrouterPromptCache ?? process.env.OPENROUTER_PROMPT_CACHE?.trim().toLowerCase() !== 'off';
-  const contain = (endpoint: string): typeof fetch => fetchDoProvedor(endpoint, extra);
+  const contain = (endpoint: string): typeof fetch => providerFetch(endpoint, extra);
   return {
     anthropic: (apiKey, modelId) =>
       createAnthropic({ apiKey, fetch: contain(ANTHROPIC_ENDPOINT) })(modelId),
     openai: (apiKey, modelId) => {
       const contained = contain(OPENAI_ENDPOINT);
       const fetchFinal =
-        openAIEffort && modeloOpenAIRaciocina(modelId)
+        openAIEffort && isOpenAIReasoningModel(modelId)
           ? withReasoningEffort(contained, modelAcceptedEffort(modelId, openAIEffort))
           : contained;
       return createOpenAI({ apiKey, fetch: fetchFinal })(modelId);
     },
 
-    [PROVEDOR_POR_ASSINATURA]: (apiKey, modelId) =>
+    [SUBSCRIPTION_PROVIDER]: (apiKey, modelId) =>
       createOpenAI({
         apiKey,
         baseURL: OPENAI_CODEX_ENDPOINT,
@@ -198,10 +198,10 @@ export function createDefaultRegistry(opts?: {
       const provider = createOpenAI({
         apiKey,
         baseURL: endpoint,
-        headers: cabecalhosDeAtribuicaoOpenRouter(),
+        headers: openRouterAttributionHeaders(),
         fetch:
-          cache && openRouterCache && ehOpenRouterOficial(baseUrl)
-            ? comCacheDaAnthropicNoOpenRouter(contained, cache)
+          cache && openRouterCache && isOfficialOpenRouter(baseUrl)
+            ? withAnthropicCachingOnOpenRouter(contained, cache)
             : contained,
       });
 
@@ -237,7 +237,7 @@ export function createDefaultRegistry(opts?: {
       return createOpenAI({
         apiKey,
         baseURL: baseUrl,
-        fetch: fetchParaDestinoDaOrganizacao(contain(baseUrl)),
+        fetch: fetchOrganizationDestination(contain(baseUrl)),
 
 
         headers: { Accept: 'application/json' },

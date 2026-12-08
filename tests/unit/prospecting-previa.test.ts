@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  chaveDaAuditoria,
-  gravarPrevia,
-  previaValida,
-  type PreviaSalva,
+  auditKey,
+  savePreview,
+  validPreview,
+  type SavedPreview,
 } from "@/lib/prospecting/previa";
 import type { SiteEnrichment } from "@/lib/prospecting/site-classify";
 
@@ -26,44 +26,44 @@ const DEFINITIVE_SITE: SiteEnrichment = {
   tentativas: 0,
 };
 
-function preview(baseada_in: string, text = "Olá, tudo bem?"): PreviaSalva {
+function preview(baseada_in: string, text = "Olá, tudo bem?"): SavedPreview {
   return { texto: text, baseada_em: baseada_in, gerada_em: "2026-10-11T09:00:00.000Z", agente_id: "11111111-1111-4111-8111-111111111111" };
 }
 
 describe("preview saved: audit key is stable", () => {
   it("A) the RECORDED verdict anchors the key in the measurement, never at the moment of reading", () => {
-    const key = chaveDaAuditoria({ website: "https://vitta.test", site: DEFINITIVE_SITE });
+    const key = auditKey({ website: "https://vitta.test", site: DEFINITIVE_SITE });
     expect(key).toContain(DEFINITIVE_SITE.verificado_em);
     expect(key).toContain("fora-do-ar");
   });
 
   it("A) the DERIVATIVE verdict is anchored in the CLASS — never at the moment of reading", () => {
-    const key = chaveDaAuditoria({ website: null, site: null });
+    const key = auditKey({ website: null, site: null });
     expect(key).toContain("sem-site");
 
     expect(key, "a chave derivada não pode carregar um timestamp volátil").not.toMatch(
       /\d{4}-\d{2}-\d{2}T/,
     );
-    expect(chaveDaAuditoria({ website: null, site: null })).toBe(key);
+    expect(auditKey({ website: null, site: null })).toBe(key);
   });
 
   it("A) without your own website and without a website, there is no key (still awaiting audit)", () => {
-    expect(chaveDaAuditoria({ website: "https://vitta.test", site: null })).toBeNull();
+    expect(auditKey({ website: "https://vitta.test", site: null })).toBeNull();
   });
 
   it("A) preview of an OLD measurement is invalid (site has been re-audited)", () => {
     const data = { website: "https://vitta.test", site: DEFINITIVE_SITE };
-    const current = chaveDaAuditoria(data)!;
-    expect(previaValida({ ...data, previa: preview(current) })).not.toBeNull();
+    const current = auditKey(data)!;
+    expect(validPreview({ ...data, previa: preview(current) })).not.toBeNull();
     expect(
-      previaValida({ ...data, previa: preview("fora-do-ar@2020-01-01T00:00:00.000Z") }),
+      validPreview({ ...data, previa: preview("fora-do-ar@2020-01-01T00:00:00.000Z") }),
     ).toBeNull();
   });
 
   it("A) without prior notice, or with a malformed prior notice, nothing is returned", () => {
-    expect(previaValida({ website: "https://x.test", site: DEFINITIVE_SITE })).toBeNull();
+    expect(validPreview({ website: "https://x.test", site: DEFINITIVE_SITE })).toBeNull();
     expect(
-      previaValida({
+      validPreview({
         website: "https://x.test",
         site: DEFINITIVE_SITE,
         previa: { texto: "" } as never,
@@ -81,7 +81,7 @@ describe("recordPrevia: ONE-key merge, with sort filter", () => {
         return { rows: [] };
       },
     };
-    await gravarPrevia(db as never, {
+    await savePreview(db as never, {
       organizationId: ORG,
       campaignId: CAMPAIGN,
       candidateId: CANDIDATE,

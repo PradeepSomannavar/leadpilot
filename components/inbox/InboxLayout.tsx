@@ -5,64 +5,64 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useSectors } from "@/hooks/team/useSectors";
 import { roleAtLeast } from "@/lib/auth/types";
-import { useBulkConversations, type AcaoEmLote } from "@/hooks/inbox/useBulkConversations";
-import { useSelecaoEmLote } from "@/hooks/inbox/useSelecaoEmLote";
-import { estadoDaJanela } from "@/lib/channels/janela";
-import { recusaNotaDeVoz } from "@/lib/channels/capabilities";
-import { motivoDaJanelaFechada, motivoDoContato } from "@/lib/inbox/motivo-do-envio-bloqueado";
-import { composerBloqueadoAteAssumir } from "@/lib/inbox/bloqueio-ate-assumir";
-import { JanelaFechadaAviso } from "@/components/inbox/JanelaFechadaAviso";
-import { NumeroForaDoAr } from "@/components/inbox/NumeroForaDoAr";
+import { useBulkConversations, type BulkAction } from "@/hooks/inbox/useBulkConversations";
+import { useBulkSelection } from "@/hooks/inbox/useSelecaoEmLote";
+import { windowState } from "@/lib/channels/janela";
+import { rejectsVoiceNote } from "@/lib/channels/capabilities";
+import { closedWindowReason, contactReason } from "@/lib/inbox/motivo-do-envio-bloqueado";
+import { composerLockedUntilTakeover } from "@/lib/inbox/bloqueio-ate-assumir";
+import { ClosedWindowNotice } from "@/components/inbox/JanelaFechadaAviso";
+import { OfflineNumber } from "@/components/inbox/NumeroForaDoAr";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useCloseConversation } from "@/hooks/inbox/useCloseConversation";
 import { useMarkAsRead } from "@/hooks/inbox/useMarkAsRead";
-import { gravarFiltrosLembrados, lerFiltrosLembrados } from "@/lib/inbox/filtros-lembrados";
+import { saveRememberedFilters, readRememberedFilters } from "@/lib/inbox/filtros-lembrados";
 import {
   useConversationsRealtime,
   type ConversationsFilters,
   type ConversationWithContact,
 } from "@/hooks/inbox/useConversationsRealtime";
 import { useConversation, isNotFound } from "@/hooks/inbox/useConversation";
-import { useParticipantesDaConversa } from "@/hooks/inbox/useParticipantesDaConversa";
-import { useParticipacoesRealtime } from "@/hooks/inbox/useParticipacoesRealtime";
+import { useConversationParticipants } from "@/hooks/inbox/useParticipantesDaConversa";
+import { useConversationParticipantsRealtime } from "@/hooks/inbox/useParticipacoesRealtime";
 import { ConversationList } from "./ConversationList";
-import { BarraDeAcoesEmLote } from "./BarraDeAcoesEmLote";
+import { BulkActionsBar } from "./BarraDeAcoesEmLote";
 import { InboxFilters, type InboxFiltersValue, type InboxTab } from "./InboxFilters";
 import { ChatThread } from "./ChatThread";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ConversationHeader } from "./ConversationHeader";
-import { BotaoIniciarConversa } from "./PainelIniciarConversa";
+import { StartConversationButton } from "./PainelIniciarConversa";
 import { RetentionNotice } from "./RetentionNotice";
 import { CRMSidePanel } from "./CRMSidePanel";
-import type { ModuloDaLateral } from "@/lib/inbox/modulos-da-lateral";
+import type { SidebarModule } from "@/lib/inbox/modulos-da-lateral";
 import type { Message as ConversationMensagem } from "@/lib/types/messaging";
 import { InboxKeyboardShortcuts } from "./InboxKeyboardShortcuts";
 
 import { ShortcutsHelpDialog } from "./ShortcutsHelpDialog";
-import { EncaminharDialog } from "./EncaminharDialog";
-import { useEncaminharMensagem } from "@/hooks/inbox/useEncaminharMensagem";
+import { ForwardDialog } from "./EncaminharDialog";
+import { useForwardMessage } from "@/hooks/inbox/useEncaminharMensagem";
 import { OpenConversationProvider } from "@/hooks/notifications/OpenConversationContext";
 import { CaretLeft, ChatCircle, IdentificationCard, MagnifyingGlass, X } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { comandosDaFila } from "@/lib/inbox/comando-da-conversa";
-import { togglePainelDoContato } from "@/app/actions/inbox/togglePainelDoContato";
-import type { AvisoDeRascunho } from "@/lib/inbox/rascunho-sugerido";
-import { buscaValeConsulta } from "@/lib/inbox/termo-de-busca";
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
-import { useAlturaVisivel } from "@/lib/ui/altura-visivel";
+import { queueControls } from "@/lib/inbox/comando-da-conversa";
+import { toggleContactPanel } from "@/app/actions/inbox/togglePainelDoContato";
+import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
+import { isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useVisibleHeight } from "@/lib/ui/altura-visivel";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import {
-  LIMITES_FICHA,
-  LIMITES_LISTA,
-  faixaDaLargura,
-  gravarLarguras,
+  RECORD_LIMITS,
+  LIST_LIMITS,
+  widthRange,
+  saveWidths,
   largurasPadrao,
-  lerLarguras,
-  moverPorSeta,
+  readWidths,
+  moveByArrowKey,
   resolverLarguras,
-  type Faixa,
+  type Range,
   type LargurasDoInbox,
 } from "@/lib/inbox/larguras-do-inbox";
 
@@ -73,7 +73,7 @@ const LAYER_OF_CONVERSATION = [
   "max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] max-md:data-[teclado-aberto]:pb-0",
 ].join(" ");
 
-export function colunasDoCelular(hasSelection: boolean): { lista: string; conversa: string } {
+export function mobileColumns(hasSelection: boolean): { lista: string; conversa: string } {
   return {
     lista: hasSelection ? "max-md:invisible flex" : "flex",
     conversa: hasSelection ? `flex ${LAYER_OF_CONVERSATION}` : "hidden md:flex",
@@ -82,7 +82,7 @@ export function colunasDoCelular(hasSelection: boolean): { lista: string; conver
 
 const BRAND_OF_INBOX = "inboxProfundidade";
 
-export function navegarNoInbox(
+export function navigateInInbox(
   url: string,
   of: string | null,
   to: string | null,
@@ -104,7 +104,7 @@ export function navegarNoInbox(
   return "trocou";
 }
 
-export function soltarFocoEscondido(list: HTMLElement | null): void {
+export function releaseHiddenFocus(list: HTMLElement | null): void {
   const active = document.activeElement;
   if (!list || !(active instanceof HTMLElement) || !list.contains(active)) return;
   if (getComputedStyle(list).visibility === "hidden") active.blur();
@@ -116,7 +116,7 @@ export function tabToFilter(
 ): Partial<ConversationsFilters> {
   switch (tab) {
     case "unassigned":
-      return { comando: comandosDaFila(automaticOfOrg) };
+      return { comando: queueControls(automaticOfOrg) };
     case "mine":
       return { assigned_to: "me", exclude_finished: true };
     case "closed":
@@ -157,9 +157,9 @@ const WIDTH_OF_RAIL_OF_PANEL = "2.75rem";
 
 interface InboxLayoutProps {
   initialSelectedId?: string | null;
-  rascunho?: AvisoDeRascunho | null;
+  rascunho?: DraftNotice | null;
   painelRecolhidoInicial?: boolean;
-  modulosDaLateral?: ModuloDaLateral[];
+  modulosDaLateral?: SidebarModule[];
 }
 
 export function InboxLayout({
@@ -172,7 +172,7 @@ export function InboxLayout({
   const { activeOrg, user } = useAuth();
   const sectorsEnabledItems = (activeOrg?.modulos_ligados ?? []).includes("setores");
   const { data: queuesOfOrganization } = useSectors(sectorsEnabledItems);
-  useParticipacoesRealtime(user.id, activeOrg?.orgId ?? null);
+  useConversationParticipantsRealtime(user.id, activeOrg?.orgId ?? null);
   const supportReadonly = user.support?.access_mode === "support_readonly";
   const orgId = activeOrg?.orgId ?? null;
 
@@ -192,7 +192,7 @@ export function InboxLayout({
   const [orgOfFilters, setOrgOfFilters] = useState<string | null>(null);
   useEffect(() => {
     if (!orgId) return;
-    const remembered = lerFiltrosLembrados(storageOfBrowser(), orgId);
+    const remembered = readRememberedFilters(storageOfBrowser(), orgId);
     setAux((currentLocal) => ({
       ...currentLocal,
       channel_session_id: remembered.channel_session_id,
@@ -202,7 +202,7 @@ export function InboxLayout({
   }, [orgId]);
   useEffect(() => {
     if (!orgId || orgOfFilters !== orgId) return;
-    gravarFiltrosLembrados(storageOfBrowser(), orgId, {
+    saveRememberedFilters(storageOfBrowser(), orgId, {
       channel_session_id: aux.channel_session_id,
       onlyUnread: aux.onlyUnread,
     });
@@ -239,7 +239,7 @@ export function InboxLayout({
     const nextLocal2 = !panelCollapsed;
     setPanelCollapsed(nextLocal2);
     startTransition(() => {
-      void togglePainelDoContato(panelCollapsed);
+      void toggleContactPanel(panelCollapsed);
     });
   }, [panelCollapsed]);
   const [searchLocal, setSearch] = useState<{ conversaId: string; termo: string } | null>(null);
@@ -262,14 +262,14 @@ export function InboxLayout({
     setForwarding(null);
   }, [idInUrl]);
 
-  const { data: automaticOfOrgLocal, isLoading: automaticLoading } = useAutomaticoAtivo();
+  const { data: automaticOfOrgLocal, isLoading: automaticLoading } = useAutomationEnabled();
   const composerRef = useRef<ComposerHandle | null>(null);
 
   const filters: ConversationsFilters = useMemo(
     () => ({
       ...tabToFilter(filterValue.tab, automaticOfOrgLocal),
       assigned_to: tabToFilter(filterValue.tab, automaticOfOrgLocal).assigned_to ?? filterValue.assigned_to,
-      search: buscaValeConsulta(filterValue.search)
+      search: isSearchWorthQuerying(filterValue.search)
         ? filterValue.search
         : undefined,
       channel_session_id: filterValue.channel_session_id,
@@ -309,22 +309,22 @@ export function InboxLayout({
   const needsFetch = !!selectedId && !inList;
   const single = useConversation(selectedId, needsFetch);
   const selectedConversation: ConversationWithContact | null = inList ?? single.data ?? null;
-  const participants = useParticipantesDaConversa(selectedConversation?.id ?? "");
+  const participants = useConversationParticipants(selectedConversation?.id ?? "");
   const participatesOfService = participants.data?.some((p) => p.user_id === user.id) === true;
   const selectionNotFound =
     needsFetch && !single.isPending && !single.data && isNotFound(single.error);
 
-  const columns = colunasDoCelular(Boolean(selectedId));
+  const columns = mobileColumns(Boolean(selectedId));
   const conversationRef = useRef<HTMLDivElement | null>(null);
-  const keyboardOpen = useAlturaVisivel(conversationRef, Boolean(selectedId));
+  const keyboardOpen = useVisibleHeight(conversationRef, Boolean(selectedId));
   const listRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (selectedId) soltarFocoEscondido(listRef.current);
+    if (selectedId) releaseHiddenFocus(listRef.current);
   }, [selectedId]);
 
   const claim = useClaimConversation();
   const close = useCloseConversation();
-  const forward = useEncaminharMensagem();
+  const forward = useForwardMessage();
   const conversationsOfList = useMemo(
     () => listQ.data?.pages.flatMap((p) => p.data) ?? [],
     [listQ.data],
@@ -333,11 +333,11 @@ export function InboxLayout({
   const canActInBatch = usePermission("inbox.reply");
   const canMarkExample =
     (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  const selection = useSelecaoEmLote();
+  const selection = useBulkSelection();
   const batch = useBulkConversations();
 
   const runBatch = useCallback(
-    (action: AcaoEmLote, toUserId?: string, reason?: string) => {
+    (action: BulkAction, toUserId?: string, reason?: string) => {
       const ids = Array.from(selection.selecionados);
       if (ids.length === 0) return;
       batch.mutate(
@@ -364,7 +364,7 @@ export function InboxLayout({
     else params.delete("id");
     params.delete("rascunho");
     const query = params.toString();
-    if (navegarNoInbox(query ? `${pathname}?${query}` : pathname, selectedId, id) === "trocou") {
+    if (navigateInInbox(query ? `${pathname}?${query}` : pathname, selectedId, id) === "trocou") {
       setSelectedId(id);
     }
   }, [selectedId, searchParams, pathname]);
@@ -388,21 +388,21 @@ export function InboxLayout({
     return () => clearInterval(t);
   }, []);
 
-  const windowLocal = estadoDaJanela(
+  const windowLocal = windowState(
     selectedConversation?.channel_sessions?.provider ?? null,
     selectedConversation?.last_inbound_at ?? null,
     nowWindow,
   );
-  const motivoDaJanela = motivoDaJanelaFechada(
+  const motivoDaJanela = closedWindowReason(
     windowLocal,
     selectedConversation?.channel_sessions?.provider,
     t,
   );
 
-  const blockedReason = motivoDoContato(selectedConversation?.contacts, t);
+  const blockedReason = contactReason(selectedConversation?.contacts, t);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const [banner, setBanner] = useState<Faixa | null>(null);
+  const [banner, setBanner] = useState<Range | null>(null);
   const [widths, setWidths] = useState<LargurasDoInbox | null>(null);
   const widthsRef = useRef<LargurasDoInbox | null>(null);
 
@@ -414,7 +414,7 @@ export function InboxLayout({
   const recordOccupiesSpace = banner?.temFicha === true && !panelCollapsed;
 
   useEffect(() => {
-    const measure = () => setBanner(faixaDaLargura(window.innerWidth));
+    const measure = () => setBanner(widthRange(window.innerWidth));
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -427,7 +427,7 @@ export function InboxLayout({
     }
     const grid = gridRef.current;
     const widthLocal = grid ? grid.getBoundingClientRect().width : 0;
-    const savedItems = lerLarguras(storageOfBrowser(), banner.id);
+    const savedItems = readWidths(storageOfBrowser(), banner.id);
     applyWidths(
       savedItems
         ? resolverLarguras({ ...savedItems, larguraContainer: widthLocal, temFicha: recordOccupiesSpace })
@@ -478,7 +478,7 @@ export function InboxLayout({
     const onDrop = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onDrop);
-      gravarLarguras(storageOfBrowser(), bannerCurrent.id, widthsRef.current);
+      saveWidths(storageOfBrowser(), bannerCurrent.id, widthsRef.current);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onDrop);
@@ -489,19 +489,19 @@ export function InboxLayout({
     eventLocal: ReactKeyboardEvent<HTMLSpanElement>,
   ) => {
     if (!banner || !effective) return;
-    const nextLocal3 = moverPorSeta(columnLocal, (widthsRef.current ?? effective)[columnLocal], eventLocal.key);
+    const nextLocal3 = moveByArrowKey(columnLocal, (widthsRef.current ?? effective)[columnLocal], eventLocal.key);
     if (nextLocal3 === null) return;
     eventLocal.preventDefault();
     const base = { ...(widthsRef.current ?? effective), [columnLocal]: nextLocal3 };
     applyWidths(
       resolverLarguras({ ...base, larguraContainer: widthOfGrid(), temFicha: recordOccupiesSpace }),
     );
-    gravarLarguras(storageOfBrowser(), banner.id, widthsRef.current);
+    saveWidths(storageOfBrowser(), banner.id, widthsRef.current);
   };
 
   const restoreDefault = useCallback(() => {
     if (!banner) return;
-    gravarLarguras(storageOfBrowser(), banner.id, null);
+    saveWidths(storageOfBrowser(), banner.id, null);
     applyWidths(null);
   }, [banner, applyWidths]);
 
@@ -527,14 +527,14 @@ export function InboxLayout({
           columns.lista,
         )}
       >
-        <BotaoIniciarConversa />
+        <StartConversationButton />
         <InboxFilters
           value={filterValue}
           onChange={setFilterValue}
           filas={queuesOfOrganization?.data ?? []}
         />
         {canActInBatch && (
-          <BarraDeAcoesEmLote
+          <BulkActionsBar
             quantidade={selection.quantidade}
             pendente={batch.isPending}
             onFechar={() => runBatch("close")}
@@ -665,7 +665,7 @@ export function InboxLayout({
             </div>
             <RetentionNotice conversationId={selectedConversation.id} />
             {selectedConversation.contacts?.id && (
-              <NumeroForaDoAr
+              <OfflineNumber
                 key={`numero:${selectedConversation.id}`}
                 conversationId={selectedConversation.id}
                 channelSessionId={selectedConversation.channel_session_id}
@@ -675,7 +675,7 @@ export function InboxLayout({
               />
             )}
             {motivoDaJanela && (
-              <JanelaFechadaAviso
+              <ClosedWindowNotice
                 conversationId={selectedConversation.id}
                 provider={selectedConversation.channel_sessions?.provider ?? null}
                 motivo={motivoDaJanela}
@@ -691,7 +691,7 @@ export function InboxLayout({
               blockedReason={supportReadonly ? "Read-only follow-up" : blockedReason}
               janelaFechada={motivoDaJanela}
               disabled={selectedConversation.status === "closed"}
-              aguardandoAssumir={composerBloqueadoAteAssumir({
+              aguardandoAssumir={composerLockedUntilTakeover({
                 ligada: activeOrg?.interface_settings?.bloquearAteAssumir === true,
                 donoDaConversa: selectedConversation.assigned_to_user_id,
                 atendenteId: user.id,
@@ -704,7 +704,7 @@ export function InboxLayout({
               currentContactId={selectedConversation.contact_id}
               usuarioId={user.id}
               onAbrirConversa={handleSelect}
-              recusaNotaDeVoz={recusaNotaDeVoz(selectedConversation.channel_sessions?.provider)}
+              recusaNotaDeVoz={rejectsVoiceNote(selectedConversation.channel_sessions?.provider)}
               rascunho={draftLive}
               initialDraft={
                 draftLive?.leitura.estado === "sugerido" ? draftLive.leitura.texto : ""
@@ -741,8 +741,8 @@ export function InboxLayout({
             aria-label={t("Adjust conversation list width")}
             title={t("Drag to adjust the width")}
             aria-valuenow={effective.lista}
-            aria-valuemin={LIMITES_LISTA.min}
-            aria-valuemax={LIMITES_LISTA.max}
+            aria-valuemin={LIST_LIMITS.min}
+            aria-valuemax={LIST_LIMITS.max}
             data-divisoria="lista"
             tabIndex={0}
             onPointerDown={(eventLocal2) => drag("lista", eventLocal2)}
@@ -763,8 +763,8 @@ export function InboxLayout({
               aria-label={t("Adjust contact panel width")}
               title={t("Drag to adjust the width")}
               aria-valuenow={effective.ficha}
-              aria-valuemin={LIMITES_FICHA.min}
-              aria-valuemax={LIMITES_FICHA.max}
+              aria-valuemin={RECORD_LIMITS.min}
+              aria-valuemax={RECORD_LIMITS.max}
               data-divisoria="ficha"
               tabIndex={0}
               onPointerDown={(eventLocal4) => drag("ficha", eventLocal4)}
@@ -792,7 +792,7 @@ export function InboxLayout({
         onToggleHelp={() => setHelpOpen((v) => !v)}
       />
       <ShortcutsHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
-      <EncaminharDialog
+      <ForwardDialog
         open={forwarding !== null}
         onOpenChange={(openLocal) => {
           if (!openLocal) {

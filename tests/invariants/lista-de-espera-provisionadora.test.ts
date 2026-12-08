@@ -1,6 +1,6 @@
-import { moldeDeProvisionadora } from "./molde-de-provisionadora";
+import { provisionerTemplate } from "./molde-de-provisionadora";
 
-moldeDeProvisionadora({
+provisionerTemplate({
   modulo: "lista_de_espera",
   tabelas: ["calendar_waitlist"],
   protecaoPropria: ["calendar_waitlist"],

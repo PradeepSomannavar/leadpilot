@@ -2,24 +2,24 @@ import { spawnSync } from "node:child_process";
 
 import pg from "pg";
 
-import { capacidadesPadraoDoOnboarding } from "@/lib/ai/agents/capacidades-padrao";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capacidades-padrao";
 
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "./lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "./lib/env-de-teste";
 import {
-  agrupar,
-  CENARIOS,
-  conferirTeto,
-  CRITERIOS_PADRAO,
-  execucaoDoTelefone,
-  modeloDoLote,
+  group,
+  SCENARIOS,
+  checkCap,
+  DEFAULT_CRITERIA,
+  phoneRun,
+  batchModel,
   pct,
-  telefoneDaExecucao,
-  vereditoDoModelo,
-  type Braco,
-  type Cenario,
-  type TurnoMedido,
+  runPhoneNumber,
+  modelVerdict,
+  type Arm,
+  type Scenario,
+  type MeasuredTurn,
 } from "./lib/avaliacao-parada-apos-envio";
-import { cancelarRetornosDoLote, gastoDoLote, NOME_DO_AGENTE } from "./lib/avaliacao-parada-apos-envio-pg";
+import { cancelBatchFollowUps, batchSpend, AGENT_NAME } from "./lib/avaliacao-parada-apos-envio-pg";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -30,16 +30,16 @@ function writeLocal(row: string): void {
   process.stdout.write(`${row}\n`);
 }
 
-function scenariosRequests(): Cenario[] {
+function scenariosRequests(): Scenario[] {
   const requests = arg("cenarios")?.split(",").map((s) => s.trim());
-  if (requests === undefined) return [...CENARIOS];
-  const findings = CENARIOS.filter((c) => requests.includes(c.id));
-  const missing = requests.filter((p) => !CENARIOS.some((c) => c.id === p));
+  if (requests === undefined) return [...SCENARIOS];
+  const findings = SCENARIOS.filter((c) => requests.includes(c.id));
+  const missing = requests.filter((p) => !SCENARIOS.some((c) => c.id === p));
   if (missing.length > 0) throw new Error(`cenário desconhecido: ${missing.join(", ")}`);
   return findings;
 }
 
-function batch(): { lote: number; braco: Braco; k: number; cenarios: Cenario[] } {
+function batch(): { lote: number; braco: Arm; k: number; cenarios: Scenario[] } {
   const branch = arg("braco");
   if (branch !== "off" && branch !== "observe") throw new Error("--braco off|observe");
   return { lote: Number(arg("lote") ?? "1"), braco: branch, k: Number(arg("k") ?? "20"), cenarios: scenariosRequests() };
@@ -49,26 +49,26 @@ function batch(): { lote: number; braco: Braco; k: number; cenarios: Cenario[] }
 
 
 
-function executions(): Array<{ cenario: Cenario; telefone: string }> {
+function executions(): Array<{ cenario: Scenario; telefone: string }> {
   const l = batch();
   const of = Number(arg("de") ?? "1");
   if (!Number.isInteger(of) || of < 1 || of > l.k) throw new Error(`--de fora de 1..${l.k}`);
   return l.cenarios.flatMap((scenario) =>
     Array.from({ length: l.k - of + 1 }, (_, i) => ({
       cenario: scenario,
-      telefone: telefoneDaExecucao(l.lote, scenario, l.braco, of + i),
+      telefone: runPhoneNumber(l.lote, scenario, l.braco, of + i),
     })),
   );
 }
 
 
 function requireDestinationLocal(withChannel = false): { dbUrl: string; appUrl: string } {
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   const appUrl = arg("app-url") ?? c.appUrl;
   const targets: Array<readonly [string, string]> = [["Supabase", c.url], ["Postgres", c.dbUrl], ["app", appUrl]];
   if (withChannel) targets.push(["WAHA_API_BASE_URL", process.env.WAHA_API_BASE_URL ?? ""]);
   for (const [nameLocal, target] of targets) {
-    if (target === "" || !destinoEhLocal(target)) {
+    if (target === "" || !isLocalTarget(target)) {
       throw new Error(`${nameLocal} não é local (${target === "" ? "vazio" : "remoto"}) — a avaliação só roda no ambiente fresco local`);
     }
   }
@@ -96,8 +96,8 @@ Como atender:
 - Deixe registrado para a equipe comercial o que for importante: orçamento, prazo de decisão, interesse em plano.`;
 
 
-async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Cenario, session: string): Promise<void> {
-  const { provedor: provider, modelo: modelLocal } = modeloDoLote(modelOfArg);
+async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Scenario, session: string): Promise<void> {
+  const { provedor: provider, modelo: modelLocal } = batchModel(modelOfArg);
   const { rows: found } = await pool.query<{ id: string; organization_id: string }>(
     `select id, organization_id from channel_sessions where waha_session_name = $1`,
     [session],
@@ -140,14 +140,14 @@ async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Cenario
   );
   const { rows: agents } = await pool.query<{ id: string }>(
     `select id from ai_agents where organization_id = $1 and name = $2 and archived_at is null`,
-    [org, NOME_DO_AGENTE],
+    [org, AGENT_NAME],
   );
   const agentId =
     agents[0]?.id ??
     (
       await pool.query<{ id: string }>(
         `insert into ai_agents (organization_id, name, system_prompt, kind, model) values ($1, $2, $3, 'mcp_agent', $4) returning id`,
-        [org, NOME_DO_AGENTE, PROMPT_OF_AGENT, modelLocal],
+        [org, AGENT_NAME, PROMPT_OF_AGENT, modelLocal],
       )
     ).rows[0]!.id;
   await pool.query(
@@ -157,7 +157,7 @@ async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Cenario
 
 
   const { tool_ids: extras = [], ...columns } = scenarioLocal.versao;
-  const tools = [...new Set([...capacidadesPadraoDoOnboarding(), ...extras])];
+  const tools = [...new Set([...defaultOnboardingCapabilities(), ...extras])];
   const adjustment = Object.entries(columns);
   const { rows: version } = await pool.query<{ id: string }>(
     `insert into ai_agent_versions (organization_id, agent_id, version_number, system_prompt, provider, model,
@@ -215,15 +215,15 @@ async function run(): Promise<void> {
   let returnsCanceled = 0;
 
   const cancelReturns = async (): Promise<void> => {
-    const n = await cancelarRetornosDoLote(pool, numberOfBatch, new Date());
+    const n = await cancelBatchFollowUps(pool, numberOfBatch, new Date());
     returnsCanceled += n;
     if (n > 0) writeLocal(`# ${n} retorno(s) agendado(s) pelo lote ${numberOfBatch} cancelado(s)`);
   };
 
   const stoppedInCap = async (): Promise<boolean> => {
-    const g = await gastoDoLote(pool, numberOfBatch, startOfRun, sessionLocal);
+    const g = await batchSpend(pool, numberOfBatch, startOfRun, sessionLocal);
     writeLocal(`# gasto do lote ${numberOfBatch} em llm_calls: US$ ${(g.centavos / 100).toFixed(4)} (teto US$ ${cap})`);
-    if (conferirTeto(g, cap) === "segue") return false;
+    if (checkCap(g, cap) === "segue") return false;
     writeLocal(`# teto de US$ ${cap} atingido: o lote para aqui`);
     process.exitCode = 3;
     return true;
@@ -268,13 +268,13 @@ async function report(): Promise<void> {
   if (sinceLocal === undefined) throw new Error("--desde <ISO> é obrigatório");
   const { dbUrl } = requireDestinationLocal();
   const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
-  let turns: TurnoMedido[];
+  let turns: MeasuredTurn[];
   try {
     const { rows } = await pool.query<{
       job_id: string;
       model: string | null;
       messages_sent: number;
-      ferramentas: TurnoMedido["ferramentas"];
+      ferramentas: MeasuredTurn["ferramentas"];
       phone_number: string | null;
       handoff_keywords: string[] | null;
       corpos: string[] | null;
@@ -310,7 +310,7 @@ async function report(): Promise<void> {
     await pool.end();
   }
   const batches = arg("lotes")?.split(",").map(Number);
-  const groups = agrupar(turns, batches === undefined ? undefined : new Set(batches));
+  const groups = group(turns, batches === undefined ? undefined : new Set(batches));
   writeLocal(["modelo", "cenário", "braço", "n", "adoção", "em risco", "marcou+agiu", "segurado", "perda", "revisar", "ação esperada", "msgs/turno"].join("\t"));
   for (const g of groups.sort((a, b) => `${a.modelo}${a.cenario.codigo}${a.braco}`.localeCompare(`${b.modelo}${b.cenario.codigo}${b.braco}`))) {
     const n = g.turnos.length;
@@ -326,12 +326,12 @@ async function report(): Promise<void> {
     );
   }
   const criteria = {
-    minimoEmRisco: Number(arg("minimo") ?? CRITERIOS_PADRAO.minimoEmRisco),
-    tolerancia: Number(arg("tolerancia") ?? CRITERIOS_PADRAO.tolerancia),
+    minimoEmRisco: Number(arg("minimo") ?? DEFAULT_CRITERIA.minimoEmRisco),
+    tolerancia: Number(arg("tolerancia") ?? DEFAULT_CRITERIA.tolerancia),
   };
   writeLocal("");
   for (const modelLocal3 of [...new Set(groups.map((g) => g.modelo))]) {
-    const v = vereditoDoModelo(modelLocal3, groups, criteria);
+    const v = modelVerdict(modelLocal3, groups, criteria);
     writeLocal(
       `${v.modelo}: ${v.resultado.toUpperCase()} — em risco ${v.emRisco}, perdas ${v.perdas}, ` +
         `limite superior 95% ${pct(v.limiteSuperior)}, adoção ${pct(v.adocao)}` +
@@ -362,7 +362,7 @@ async function cost(): Promise<void> {
     const batchesLocal = arg("lotes")?.split(",").map(Number);
     const groupsLocal = new Map<string, { n: number; centavos: number[]; semPreco: number }>();
     for (const r of rows) {
-      const e = execucaoDoTelefone(r.phone_number);
+      const e = phoneRun(r.phone_number);
       if (e === null || (batchesLocal !== undefined && !batchesLocal.includes(e.lote))) continue;
       const key = `${r.modelo ?? "(sem traço)"}\t${e.cenario.id}\t${e.braco}`;
       const g = groupsLocal.get(key) ?? { n: 0, centavos: [], semPreco: 0 };
@@ -393,7 +393,7 @@ async function main(): Promise<void> {
   if (command === "preparar") {
     const modelLocal4 = arg("modelo");
     const id = arg("cenario");
-    const scenarioLocal4 = CENARIOS.find((c) => c.id === id);
+    const scenarioLocal4 = SCENARIOS.find((c) => c.id === id);
     if (modelLocal4 === undefined || scenarioLocal4 === undefined) throw new Error("--modelo <id da OpenRouter> --cenario <id> são obrigatórios");
     const { dbUrl } = requireDestinationLocal();
     const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });

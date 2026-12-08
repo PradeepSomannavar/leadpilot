@@ -4,19 +4,19 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import type { FerramentaRemota } from "@/lib/mcp/servidor-externo/chamada";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+import type { RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 
 
-const TOOLS: FerramentaRemota[] = [
+const TOOLS: RemoteTool[] = [
   { name: "buscar_pedido", somenteLeitura: true },
   { name: "atualizar_pedido" },
 ];
-const TOOL_IDS = TOOLS.map((f) => toolIdRemoto(f.name, "leitura"));
+const TOOL_IDS = TOOLS.map((f) => remoteToolId(f.name, "leitura"));
 
 const auth = {
   organizationId: ORG,

@@ -1,5 +1,5 @@
 import { areAlertsEnabled, getPermission } from "./permission";
-import { algumPushLigado, lerPrefs, tiposCalados } from "./prefs";
+import { isAnyPushEnabled, readPrefs, mutedTypes } from "./prefs";
 import { ensureNotifyServiceWorker } from "./service_worker";
 
 function urlBase64ToUint8Array(base64: string): Uint8Array {
@@ -18,10 +18,10 @@ function sameBytes(a: ArrayBuffer, b: Uint8Array): boolean {
 }
 
 
-export type SituacaoDaInscricao = "ativo" | "recusado" | "sem_rede" | "ignorado";
+export type SubscriptionStatus = "ativo" | "recusado" | "sem_rede" | "ignorado";
 
 
-export const MOTIVOS_DO_APARELHO = [
+export const DEVICE_REASONS = [
   "sem_service_worker",
   "sem_vapid",
   "inscricao_incompleta",
@@ -29,11 +29,11 @@ export const MOTIVOS_DO_APARELHO = [
 ] as const;
 
 
-export const MOTIVOS_QUE_DESLIGAM = ["inscricao_incompleta", "navegador_recusou"] as const;
+export const DISABLING_REASONS = ["inscricao_incompleta", "navegador_recusou"] as const;
 
-export type MotivoDoAparelho = (typeof MOTIVOS_DO_APARELHO)[number];
+export type DeviceReason = (typeof DEVICE_REASONS)[number];
 
-export type MotivoDoIgnorado =
+export type SkipReason =
 
   | "fora_do_navegador"
   /**
@@ -42,30 +42,30 @@ export type MotivoDoIgnorado =
    * desligá-lo sozinho seria tirar a escolha da pessoa — a tela NÃO desliga.
    */
   | "preferencia_do_usuario"
-  | MotivoDoAparelho;
+  | DeviceReason;
 
 
-export function ehMotivoDoAparelho(reason: MotivoDoIgnorado): reason is MotivoDoAparelho {
-  return (MOTIVOS_DO_APARELHO as readonly string[]).includes(reason);
+export function isDeviceReason(reason: SkipReason): reason is DeviceReason {
+  return (DEVICE_REASONS as readonly string[]).includes(reason);
 }
 
-export type ResultadoDaInscricao =
+export type PushSubscriptionResult =
   | { situacao: "ativo"; motivo: "" }
   | { situacao: "sem_rede"; motivo: "" }
 
   | { situacao: "recusado"; motivo: string }
-  | { situacao: "ignorado"; motivo: MotivoDoIgnorado };
+  | { situacao: "ignorado"; motivo: SkipReason };
 
-function ignored(reason: MotivoDoIgnorado): ResultadoDaInscricao {
+function ignored(reason: SkipReason): PushSubscriptionResult {
   return { situacao: "ignorado", motivo: reason };
 }
 
 
-export function pushNaoEntrega(result: ResultadoDaInscricao | undefined | null): boolean {
+export function pushDoesNotDeliver(result: PushSubscriptionResult | undefined | null): boolean {
   if (!result) return false;
   if (result.situacao === "ativo") return false;
   if (result.situacao === "ignorado")
-    return (MOTIVOS_QUE_DESLIGAM as readonly string[]).includes(result.motivo);
+    return (DISABLING_REASONS as readonly string[]).includes(result.motivo);
   return true;
 }
 
@@ -81,10 +81,10 @@ async function reasonOfRefusal(res: Response): Promise<string> {
 }
 
 /** Liga a inscrição Web Push depois da permissão. Sem VAPID no servidor, no-op. */
-export async function syncPushSubscription(): Promise<ResultadoDaInscricao> {
+export async function syncPushSubscription(): Promise<PushSubscriptionResult> {
   if (typeof window === "undefined") return ignored("fora_do_navegador");
 
-  if (getPermission() !== "granted" || !areAlertsEnabled() || !algumPushLigado(lerPrefs()))
+  if (getPermission() !== "granted" || !areAlertsEnabled() || !isAnyPushEnabled(readPrefs()))
     return ignored("preferencia_do_usuario");
   const reg = await ensureNotifyServiceWorker();
   if (!reg?.pushManager) return ignored("sem_service_worker");
@@ -137,7 +137,7 @@ export async function syncPushSubscription(): Promise<ResultadoDaInscricao> {
         endpoint: json.endpoint,
         keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
 
-        tipos_calados: tiposCalados(lerPrefs()),
+        tipos_calados: mutedTypes(readPrefs()),
       }),
     });
   } catch {
@@ -150,7 +150,7 @@ export async function syncPushSubscription(): Promise<ResultadoDaInscricao> {
 }
 
 
-export async function encerrarPushDesteAparelho(): Promise<void> {
+export async function endPushOnThisDevice(): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.serviceWorker) return;
   let sub: PushSubscription | null = null;
   try {

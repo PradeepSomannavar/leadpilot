@@ -1,7 +1,7 @@
 import type { Prospect } from "@/lib/prospecting/schema";
 
 
-export const MOTIVOS_DE_EXCLUSAO = [
+export const EXCLUSION_REASONS = [
   "sem_nome",
   "sem_telefone",
   "telefone_invalido",
@@ -10,9 +10,9 @@ export const MOTIVOS_DE_EXCLUSAO = [
   "suprimido_lgpd",
 ] as const;
 
-export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
+export type ExclusionReason = (typeof EXCLUSION_REASONS)[number];
 
-export const TEXTO_DO_MOTIVO: Record<MotivoDeExclusao, string> = {
+export const REASON_TEXT: Record<ExclusionReason, string> = {
   sem_nome: "No company name.",
   sem_telefone: "No phone.",
   telefone_invalido: "Invalid phone number.",
@@ -21,55 +21,55 @@ export const TEXTO_DO_MOTIVO: Record<MotivoDeExclusao, string> = {
   suprimido_lgpd: "Deleted at the data subject's request (LGPD).",
 };
 
-export interface LinhaExcluida {
+export interface ExcludedRow {
   linha: number;
   telefone: string | null;
-  codigo: MotivoDeExclusao;
+  codigo: ExclusionReason;
   motivo: string;
   detalhe?: string;
 }
 
-export interface CandidatoNaPlanilha {
+export interface SpreadsheetCandidate {
   linha: number;
   prospect: Prospect & { phone: string };
 }
 
-export interface LeituraComMotivos {
-  candidatos: CandidatoNaPlanilha[];
-  erros: LinhaExcluida[];
+export interface ReadWithReasons {
+  candidatos: SpreadsheetCandidate[];
+  erros: ExcludedRow[];
 }
 
-export interface FontesDaPrevia {
+export interface PreviewSources {
   contatos: ReadonlySet<string>;
   suprimidos: ReadonlySet<string>;
 }
 
-export interface PreviaDaImportacao {
-  entram: CandidatoNaPlanilha[];
-  fora: LinhaExcluida[];
-  resumo: Record<MotivoDeExclusao, number>;
+export interface ImportPreview {
+  entram: SpreadsheetCandidate[];
+  fora: ExcludedRow[];
+  resumo: Record<ExclusionReason, number>;
   total_linhas: number;
 }
 
-export function resumoVazio(): Record<MotivoDeExclusao, number> {
-  return MOTIVOS_DE_EXCLUSAO.reduce(
+export function emptySummary(): Record<ExclusionReason, number> {
+  return EXCLUSION_REASONS.reduce(
     (acc, m) => ({ ...acc, [m]: 0 }),
-    {} as Record<MotivoDeExclusao, number>,
+    {} as Record<ExclusionReason, number>,
   );
 }
 
-export function motivosDe(rows: LinhaExcluida[]): Record<MotivoDeExclusao, number> {
-  const summary = resumoVazio();
+export function countReasons(rows: ExcludedRow[]): Record<ExclusionReason, number> {
+  const summary = emptySummary();
   for (const l of rows) summary[l.codigo] += 1;
   return summary;
 }
 
-export function montarPrevia(
-  spreadsheet: LeituraComMotivos,
-  sources: FontesDaPrevia,
-): PreviaDaImportacao {
-  const enter: CandidatoNaPlanilha[] = [];
-  const outside: LinhaExcluida[] = [...spreadsheet.erros];
+export function buildPreview(
+  spreadsheet: ReadWithReasons,
+  sources: PreviewSources,
+): ImportPreview {
+  const enter: SpreadsheetCandidate[] = [];
+  const outside: ExcludedRow[] = [...spreadsheet.erros];
 
   for (const candidate of spreadsheet.candidatos) {
     const phoneLocal = candidate.prospect.phone;
@@ -78,7 +78,7 @@ export function montarPrevia(
         linha: candidate.linha,
         telefone: phoneLocal,
         codigo: "suprimido_lgpd",
-        motivo: TEXTO_DO_MOTIVO.suprimido_lgpd,
+        motivo: REASON_TEXT.suprimido_lgpd,
       });
       continue;
     }
@@ -87,7 +87,7 @@ export function montarPrevia(
         linha: candidate.linha,
         telefone: phoneLocal,
         codigo: "contato_do_crm",
-        motivo: TEXTO_DO_MOTIVO.contato_do_crm,
+        motivo: REASON_TEXT.contato_do_crm,
       });
       continue;
     }
@@ -99,7 +99,7 @@ export function montarPrevia(
   return {
     entram: enter,
     fora: outside,
-    resumo: motivosDe(outside),
+    resumo: countReasons(outside),
     total_linhas: enter.length + outside.length,
   };
 }

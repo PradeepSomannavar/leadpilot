@@ -14,7 +14,7 @@ vi.mock("@/lib/automation/throttle", async () => {
   return {
     ...real,
     checkDailyLimit: async () => ({ allowed: true }),
-    espacarEnvio: async () => undefined,
+    spaceOutSend: async () => undefined,
   };
 });
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
@@ -33,7 +33,7 @@ import { runAutomationForEvent } from "@/lib/automation/engine";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
-  ENTIDADE_ESPERADA_POR_GATILHO,
+  EXPECTED_ENTITY_BY_TRIGGER,
   TRIGGER_EVENTS,
   createAutomationRuleSchema,
 } from "@/lib/schemas/webhooks";
@@ -217,7 +217,7 @@ afterEach(() => {
 describe("catalog: 'Missed call' is a first-class trigger", () => {
   it("declared in the single source of truth with the CONTACT entity", () => {
     expect(TRIGGER_EVENTS).toContain("voice_call.missed");
-    expect(ENTIDADE_ESPERADA_POR_GATILHO["voice_call.missed"]).toBe("contact");
+    expect(EXPECTED_ENTITY_BY_TRIGGER["voice_call.missed"]).toBe("contact");
   });
 
   it("engine handler subscribes to the event so saved rules can run", () => {

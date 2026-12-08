@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import {
   EgressBlockedError,
   allowlistedFetch,
@@ -16,13 +16,13 @@ import {
  * O que a chamada precisa saber do servidor: o endereço e, quando há, a
  * credencial Bearer.
  */
-export interface ServidorChamavel {
+export interface CallableServer {
   endpoint: string;
   chave?: string | null;
 }
 
 /** Uma ferramenta como o servidor a anuncia (`tools/list`). */
-export interface FerramentaRemota {
+export interface RemoteTool {
   name: string;
   description?: string;
   /**
@@ -39,12 +39,12 @@ export interface FerramentaRemota {
 }
 
 /** O que o handler devolve ao modelo: o texto (a frase pronta) e o dado estruturado, quando existe. */
-export interface ResultadoRemoto {
+export interface RemoteResult {
   texto: string;
   dados?: unknown;
 }
 
-export interface OpcoesDeChamada {
+export interface CallOptions {
   /** Teto de uma chamada. Default 15s: o turno tem orçamento, e um ERP mudo não pode gastá-lo todo. */
   timeoutMs?: number;
   /** O `fetch` de SAÍDA, no lugar do guard anti-SSRF (#2147, item 4). */
@@ -65,7 +65,7 @@ export interface OpcoesDeChamada {
  * A identidade do contato do turno de atendimento, como o servidor externo a
  * recebe (#2147). Nomes reservados ao executor:
  */
-export const CABECALHOS_DO_CONTATO = {
+export const CONTACT_HEADERS = {
   id: "X-Deskcomm-Contato-Id",
   telefone: "X-Deskcomm-Contato-Telefone",
   canal: "X-Deskcomm-Canal",
@@ -74,13 +74,13 @@ export const CABECALHOS_DO_CONTATO = {
 const TIMEOUT_DEFAULT_MS = 15_000;
 
 /** O `clientInfo.name` que o cliente MCP declara no `initialize` (identificador técnico). */
-export const NOME_DO_CLIENTE_MCP = "deskcomm-crm";
+export const MCP_CLIENT_NAME = "deskcomm-crm";
 
 /**
  * O que a saída do processo confere antes de sair byte — injetável para o
  * teste provar o FILO sem depender de DNS nem de rede.
  */
-export interface GuardaDeSaida {
+export interface OutputGuard {
   /** Pedaço textual (`assertSafeOutboundUrl`). */
   conferirUrl?: (url: string) => void;
   /** Pedaço de DNS (`assertDestinoResolvidoSeguro`) — reduz a janela do rebinding. */
@@ -93,12 +93,12 @@ export interface GuardaDeSaida {
  * O `fetch` do transporte MCP com as TRÊS peças de anti-SSRF dos webhooks de
  * saída (#2147, item 4):
  */
-export function fetchDeSaida(endpoint: string | readonly string[], guard?: GuardaDeSaida): FetchLike {
+export function outboundFetch(endpoint: string | readonly string[], guard?: OutputGuard): FetchLike {
   // Uma lista quando o OAuth entra: o host do endpoint MCP E os hosts do
   // authorization server descobertos — nunca um host que a descoberta não viu.
   const allowlist = buildAllowlist(typeof endpoint === "string" ? [endpoint] : [...endpoint]);
   const checkUrl = guard?.conferirUrl ?? assertSafeOutboundUrl;
-  const checkIp = guard?.conferirIp ?? assertDestinoResolvidoSeguro;
+  const checkIp = guard?.conferirIp ?? assertSafeResolvedDestination;
 
   return async (input, init) => {
     const url =
@@ -138,7 +138,7 @@ function observingRefusals(
 }
 
 async function withOCustomer<T>(
-  server: ServidorChamavel,
+  server: CallableServer,
   timeoutMs: number,
   whatToDo: (customer: Client) => Promise<T>,
   fetch?: FetchLike,
@@ -159,9 +159,9 @@ async function withOCustomer<T>(
     requestInit: { headers: { ...headers, ...authentication } },
     // O guard anti-SSRF entra POR AQUI (item 4): o SDK aceita `fetch` próprio e
     // é por ele que toda requisição deste transporte passa.
-    fetch: observingRefusals(fetch ?? fetchDeSaida(server.endpoint), onRefuse),
+    fetch: observingRefusals(fetch ?? outboundFetch(server.endpoint), onRefuse),
   });
-  const customer = new Client({ name: NOME_DO_CLIENTE_MCP, version: "0.1.0" });
+  const customer = new Client({ name: MCP_CLIENT_NAME, version: "0.1.0" });
   try {
     await customer.connect(transport, { timeout: timeoutMs });
     return await whatToDo(customer);
@@ -172,7 +172,7 @@ async function withOCustomer<T>(
 }
 
 /** A ÚNICA leitura de `annotations.readOnlyHint` do repositório (#3575). */
-export function declarouSomenteLeitura(
+export function declaredReadOnly(
   annotations: { readOnlyHint?: unknown } | null | undefined,
 ): boolean {
   return annotations?.readOnlyHint === true;
@@ -182,10 +182,10 @@ export function declarouSomenteLeitura(
  * As ferramentas que o servidor anuncia. Nome fora do formato do protocolo é
  * descartado ali, antes de virar tool no modelo — um nome com espaço ou emoji …
  */
-export async function listarFerramentasDoServidor(
-  server: ServidorChamavel,
-  options?: OpcoesDeChamada,
-): Promise<FerramentaRemota[]> {
+export async function listServerTools(
+  server: CallableServer,
+  options?: CallOptions,
+): Promise<RemoteTool[]> {
   const timeoutMs = options?.timeoutMs ?? TIMEOUT_DEFAULT_MS;
   const response = await withOCustomer(
     server,
@@ -204,18 +204,18 @@ export async function listarFerramentasDoServidor(
         ? { description: tool.description }
         : {}),
       // `readOnlyHint === true` EXATAMENTE (ver `declarouSomenteLeitura`):
-      ...(declarouSomenteLeitura(tool.annotations) ? { somenteLeitura: true } : {}),
+      ...(declaredReadOnly(tool.annotations) ? { somenteLeitura: true } : {}),
       ...(tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
-    })) as FerramentaRemota[];
+    })) as RemoteTool[];
 }
 
 /** Chama `tools/call` no servidor e devolve `{ texto, dados }`. */
-export async function chamarFerramentaRemota(
-  server: ServidorChamavel,
+export async function callRemoteTool(
+  server: CallableServer,
   name: string,
   args: Record<string, unknown>,
-  options?: OpcoesDeChamada,
-): Promise<ResultadoRemoto> {
+  options?: CallOptions,
+): Promise<RemoteResult> {
   const timeoutMs = options?.timeoutMs ?? TIMEOUT_DEFAULT_MS;
   const response = (await withOCustomer(
     server,

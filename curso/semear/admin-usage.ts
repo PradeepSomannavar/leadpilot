@@ -1,4 +1,4 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
 const ORG = {
   nutri: "a8000000-0000-4000-8000-000000000001",
@@ -62,12 +62,12 @@ function messagesInDay(p: Profile, d: number) {
   return base + ((d * 7 + p.porDia) % 3);
 }
 
-export async function semear(c: Contexto) {
-  const primary = exigir(await c.db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
+export async function seed(c: Context) {
+  const primary = requireValue(await c.db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
   const after = (min: number) => new Date(Math.min(new Date(primary.created_at).getTime() + min * MIN, now - (10 - min) * 1000)).toISOString();
 
-  semErro(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
-  semErro(
+  assertNoError(await c.db.from("organizations").delete().in("id", Object.values(ORG)), "apagar empresas de exemplo");
+  assertNoError(
     await c.db.from("organizations").insert([
       { id: ORG.nutri, slug: "nutrivida-consultorio", display_name: "NutriVida Consultório", legal_name: "NutriVida Consultório de Nutrição Ltda", created_at: after(1) },
       { id: ORG.fisio, slug: "fisiomove-reabilitacao", display_name: "FisioMove Reabilitação", legal_name: "FisioMove Fisioterapia e Reabilitação Ltda", created_at: after(2) },
@@ -76,7 +76,7 @@ export async function semear(c: Contexto) {
     "empresas de exemplo",
   );
 
-  const numbers = exigir(
+  const numbers = requireValue(
     await c.db.from("channel_sessions").insert([
       { organization_id: ORG.nutri, waha_session_name: "nutrivida-recepcao", phone_number: "+551130461100", display_name: "Recepção NutriVida" },
       { organization_id: ORG.fisio, waha_session_name: "fisiomove-agenda", phone_number: "+551130462200", display_name: "Agenda FisioMove" },
@@ -91,18 +91,18 @@ export async function semear(c: Contexto) {
     [ORG.nutri, "Luna — Nutrição virtual", "Você é a Luna, atendente virtual do NutriVida Consultório."],
     [ORG.fisio, "Téo — Agenda da Fisio", "Você é o Téo, que cuida da agenda da FisioMove Reabilitação."],
   ] as const) {
-    const agent = exigir(
+    const agent = requireValue(
       await c.db.from("ai_agents").insert({ organization_id: org, name: name, system_prompt: prompt, is_default: true, is_active: true }).select("id").single(),
       `agente ${name}`,
     ) as { id: string };
-    const version = exigir(
+    const version = requireValue(
       await c.db.from("ai_agent_versions").insert({
         organization_id: org, agent_id: agent.id, version_number: 1, system_prompt: prompt, provider: "anthropic", model: "claude-sonnet-4-6",
         credential_id: null, channel_session_id: numberOf(org), status: "published", published_at: after(4),
       }).select("id").single(),
       `versão de ${name}`,
     ) as { id: string };
-    semErro(await c.db.from("ai_agents").update({ published_version_id: version.id }).eq("id", agent.id), `publicar ${name}`);
+    assertNoError(await c.db.from("ai_agents").update({ published_version_id: version.id }).eq("id", agent.id), `publicar ${name}`);
     agentOf[org] = agent.id;
   }
 
@@ -115,8 +115,8 @@ export async function semear(c: Contexto) {
       name: k < p.pacientes.length ? p.pacientes[k]! : `${p.pacientes[k % p.pacientes.length]!.split(" ")[0]} ${["Ramos", "Freitas", "Siqueira", "Monteiro", "Brandão"][k % 5]}`,
       phone_number: `+55119766${i + 1}${String(k + 1).padStart(4, "0")}`,
     }));
-    semErro(await c.db.from("contacts").insert(contacts), `pacientes da empresa ${i + 1}`);
-    const conversations = exigir(
+    assertNoError(await c.db.from("contacts").insert(contacts), `pacientes da empresa ${i + 1}`);
+    const conversations = requireValue(
       await c.db.from("conversations").insert(starts.map((d, k) => ({
         organization_id: p.org, contact_id: contacts[k]!.id, channel_session_id: numberOf(p.org), status: "closed",
         created_at: new Date(now - d * DAY - 9 * 60 * MIN).toISOString(),
@@ -154,7 +154,7 @@ export async function semear(c: Contexto) {
         }
       }
     }
-    semErro(await c.db.from("messages").insert(messages), `mensagens da empresa ${i + 1}`);
-    if (calls.length) semErro(await c.db.from("llm_calls").insert(calls), `chamadas de IA da empresa ${i + 1}`);
+    assertNoError(await c.db.from("messages").insert(messages), `mensagens da empresa ${i + 1}`);
+    if (calls.length) assertNoError(await c.db.from("llm_calls").insert(calls), `chamadas de IA da empresa ${i + 1}`);
   }
 }

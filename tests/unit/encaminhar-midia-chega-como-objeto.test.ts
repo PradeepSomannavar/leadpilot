@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { encaminharMensagem } from "@/lib/inbox/encaminhar-mensagem";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { forwardMessage } from "@/lib/inbox/encaminhar-mensagem";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";
@@ -83,7 +83,7 @@ function originReceived(extra: Record<string, unknown> = {}) {
 }
 
 function doubleWith(origin: Record<string, unknown>) {
-  return criarDubleDoHandler({ conversation: conversationRow(), mensagensIniciais: [origin] });
+  return createHandlerDouble({ conversation: conversationRow(), mensagensIniciais: [origin] });
 }
 
 afterEach(() => {
@@ -103,7 +103,7 @@ describe("forward received media — copied object, never the raw media_url", ()
     vi.stubGlobal("fetch", fetchMock);
     const { supabase, capturas } = doubleWith(originReceived());
 
-    const message = await encaminharMensagem(supabase, ctx, {
+    const message = await forwardMessage(supabase, ctx, {
       messageId: ORIGIN_ID,
       conversationIdDestino: DESTINATION_CONV,
       via: "session",
@@ -135,7 +135,7 @@ describe("forward received media — copied object, never the raw media_url", ()
     );
 
     await expect(
-      encaminharMensagem(supabase, ctx, {
+      forwardMessage(supabase, ctx, {
         messageId: ORIGIN_ID,
         conversationIdDestino: DESTINATION_CONV,
         via: "session",
@@ -163,7 +163,7 @@ describe("forward received media — copied object, never the raw media_url", ()
     );
 
     await expect(
-      encaminharMensagem(supabase, ctx, {
+      forwardMessage(supabase, ctx, {
         messageId: ORIGIN_ID,
         conversationIdDestino: DESTINATION_CONV,
         via: "session",
@@ -181,7 +181,7 @@ describe("forward received media — copied object, never the raw media_url", ()
     );
 
     await expect(
-      encaminharMensagem(supabase, ctx, {
+      forwardMessage(supabase, ctx, {
         messageId: ORIGIN_ID,
         conversationIdDestino: DESTINATION_CONV,
         via: "session",
@@ -204,7 +204,7 @@ describe("forward received media — copied object, never the raw media_url", ()
     );
 
     await expect(
-      encaminharMensagem(supabase, ctx, {
+      forwardMessage(supabase, ctx, {
         messageId: ORIGIN_ID,
         conversationIdDestino: DESTINATION_CONV,
         via: "session",

@@ -31,12 +31,12 @@ beforeEach(async () => {
   database.nome = "Marca antes";
   database.leituras = 0;
   vi.resetModules();
-  (await import("@/lib/branding/instalacao")).invalidarMarcaDaInstalacao();
+  (await import("@/lib/branding/instalacao")).invalidateInstallationBranding();
 });
 
 describe("the shipping mark is read immediately", () => {
   it("sending sees writing from another process and does not read or replace the facade memo", async () => {
-    const { marcaDaSaida: brandOfOutput } = await import("@/lib/branding/saida");
+    const { outputBranding: brandOfOutput } = await import("@/lib/branding/saida");
     expect((await brandOfOutput(null)).nome).toBe("Marca antes");
     database.nome = "Marca depois";
     expect((await brandOfOutput(null, { semMemo: true })).nome).toBe("Marca depois");

@@ -1,17 +1,17 @@
 
 import { registerAction } from "@/lib/automation/actions";
-import { escritaComMarca, marcaHerdadaDoEvento } from "@/lib/automation/parada-no-assistido";
+import { writeWithMarker, markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { Actor } from "@/lib/api/handlers/types";
 import {
-  resolverDestinoDoAtribuir,
-  type ContatoDoDestino,
-  type Descarte,
-  type DestinoResolvido,
-  type NegocioDoDestino,
+  resolveAssignmentDestination,
+  type DestinationContact,
+  type Discard,
+  type ResolvedDestination,
+  type DestinationDeal,
 } from "@/lib/automation/destino-do-atribuir";
 import { resolveOwnerPatch } from "@/lib/leads/owner-patch";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 
 type RotationOutcome =
@@ -24,7 +24,7 @@ type ContextDeal = { id: string; contact_id?: string | null };
 
 async function nameOfPerson(ctx: ActionCtx, userId: string): Promise<string> {
   const { data } = await ctx.admin.auth.admin.getUserById(userId);
-  return rotuloDoMembro({
+  return memberLabel({
     full_name: data?.user?.user_metadata?.full_name as string | undefined,
     user_id: userId,
   });
@@ -32,14 +32,14 @@ async function nameOfPerson(ctx: ActionCtx, userId: string): Promise<string> {
 
 
 function actorOfRule(ctx: ActionCtx): Actor {
-  return { type: "webhook_source", id: ctx.ruleId, ...marcaHerdadaDoEvento(ctx.event) };
+  return { type: "webhook_source", id: ctx.ruleId, ...markerInheritedFromEvent(ctx.event) };
 }
 
 
 async function executeRotation(ctx: ActionCtx, leadId: string): Promise<ActionResultDetail> {
 
 
-  const { data, error } = await escritaComMarca(
+  const { data, error } = await writeWithMarker(
     ctx.admin.rpc("fn_automation_rodizio_atribuir", {
       p_org: ctx.organizationId,
       p_rule: ctx.ruleId,
@@ -223,7 +223,7 @@ async function assignAPerson(
     return { type: "assign_owner", status: "failed", error: "invalid_owner" };
   }
 
-  const { error } = await escritaComMarca(
+  const { error } = await writeWithMarker(
     ctx.admin
       .from("crm_leads")
       .update({
@@ -241,8 +241,8 @@ async function assignAPerson(
 }
 
 
-function withDestination(result: ActionResultDetail, destination: DestinoResolvido): ActionResultDetail {
-  const discarded: Descarte[] = destination.descartes;
+function withDestination(result: ActionResultDetail, destination: ResolvedDestination): ActionResultDetail {
+  const discarded: Discard[] = destination.descartes;
   return {
     ...result,
     detail: {
@@ -254,7 +254,7 @@ function withDestination(result: ActionResultDetail, destination: DestinoResolvi
 }
 
 
-function explanationOfDestination(reason: DestinoResolvido["motivo"], name: string): string {
+function explanationOfDestination(reason: ResolvedDestination["motivo"], name: string): string {
   switch (reason) {
     case "responsavel_do_negocio":
       return `Went to ${name}, the deal's owner.`;
@@ -282,9 +282,9 @@ async function executeDestinationDynamic(
     attempt += 1;
 
 
-    const destination = resolverDestinoDoAtribuir(
-      ctx.context.lead as NegocioDoDestino,
-      ctx.context.contact as ContatoDoDestino,
+    const destination = resolveAssignmentDestination(
+      ctx.context.lead as DestinationDeal,
+      ctx.context.contact as DestinationContact,
       config,
       refused,
     );
@@ -346,7 +346,7 @@ async function viaQueueOfRotation(
   ctx: ActionCtx,
   lead: ContextDeal,
   config: Record<string, unknown>,
-  destination: DestinoResolvido,
+  destination: ResolvedDestination,
 ): Promise<ActionResultDetail> {
   const outcome = await executeRotation(ctx, lead.id);
   if (outcome.status !== "success") return outcome;

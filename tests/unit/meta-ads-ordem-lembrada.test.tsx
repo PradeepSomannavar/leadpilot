@@ -2,16 +2,16 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import { lerOrdemLembrada } from "@/lib/plataformas-de-anuncio/meta/ordem-lembrada";
-import { ORDEM_PADRAO } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import { readRememberedSort } from "@/lib/plataformas-de-anuncio/meta/ordem-lembrada";
+import { DEFAULT_ORDER } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 const KEY = "meta-ads:ordem-das-campanhas:v1";
 
-function row(campaignId: string, createdIn: string, placement = "ACTIVE"): LinhaDeCampanha {
+function row(campaignId: string, createdIn: string, placement = "ACTIVE"): CampaignRow {
   return {
     campanhaId: campaignId,
     nome: campaignId,
@@ -55,17 +55,17 @@ afterEach(() => {
 
 describe("the chosen ordering is remembered", () => {
   it("choose `Ativas primeiro`, disassembling and reassembling keeps the choice", () => {
-    const first = render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    const first = render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     fireEvent.change(selector(), { target: { value: "status" } });
     expect(selector().value).toBe("status");
     first.unmount();
 
-    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     expect(selector().value).toBe("status");
   });
 
   it("without anything saved, opens in the default order", () => {
-    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     expect(selector().value).toBe("mais_recentes");
 
     expect(window.localStorage.getItem(KEY)).toBeNull();
@@ -74,7 +74,7 @@ describe("the chosen ordering is remembered", () => {
   it("unknown or corrupt value in storage falls into default order", () => {
     for (const lixo of ["mais_urgentes", "", "{", "null"]) {
       window.localStorage.setItem(KEY, lixo);
-      const view = render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+      const view = render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
       expect(selector().value, `valor salvo: ${JSON.stringify(lixo)}`).toBe("mais_recentes");
       view.unmount();
     }
@@ -88,7 +88,7 @@ describe("the chosen ordering is remembered", () => {
       throw new Error("QuotaExceededError");
     });
 
-    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS} moeda="BRL" />);
     expect(selector().value).toBe("mais_recentes");
 
     fireEvent.change(selector(), { target: { value: "mais_antigas" } });
@@ -100,7 +100,7 @@ describe("the chosen ordering is remembered", () => {
     window.localStorage.setItem(KEY, "status");
     const getValue = vi.spyOn(Storage.prototype, "getItem");
 
-    const html = renderToStaticMarkup(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    const html = renderToStaticMarkup(<CampaignsTable linhas={ROWS} moeda="BRL" />);
 
     expect(html).toContain('<option value="mais_recentes" selected=""');
     expect(html).not.toContain('<option value="status" selected=""');
@@ -113,14 +113,14 @@ describe("the chosen ordering is remembered", () => {
     const storage = window.localStorage;
     for (const lixo of ["mais_urgentes", "MAIS_RECENTES", "status ", "", "{", "null"]) {
       storage.setItem(KEY, lixo);
-      expect(lerOrdemLembrada(storage), `valor salvo: ${JSON.stringify(lixo)}`).toBe(
-        ORDEM_PADRAO,
+      expect(readRememberedSort(storage), `valor salvo: ${JSON.stringify(lixo)}`).toBe(
+        DEFAULT_ORDER,
       );
     }
 
 
     storage.setItem(KEY, "status");
-    expect(lerOrdemLembrada(storage)).toBe("status");
+    expect(readRememberedSort(storage)).toBe("status");
 
 
     const blocked: Pick<Storage, "getItem" | "setItem"> = {
@@ -129,7 +129,7 @@ describe("the chosen ordering is remembered", () => {
       },
       setItem() {},
     };
-    expect(lerOrdemLembrada(blocked)).toBe(ORDEM_PADRAO);
-    expect(lerOrdemLembrada(null)).toBe(ORDEM_PADRAO);
+    expect(readRememberedSort(blocked)).toBe(DEFAULT_ORDER);
+    expect(readRememberedSort(null)).toBe(DEFAULT_ORDER);
   });
 });

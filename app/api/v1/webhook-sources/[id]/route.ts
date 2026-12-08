@@ -9,14 +9,14 @@ import type { NextRequest } from "next/server";
 import { ok, fail, noContent } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operacao/autoria";
 import { updateWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { opcaoSemAssinatura } from "@/lib/webhooks/assinatura-autorizacao";
+import { optionWithoutSignature } from "@/lib/webhooks/assinatura-autorizacao";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { paginaDoToken } from "@/lib/leads/lead-ads/respostas-na-meta";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { pageForToken } from "@/lib/leads/lead-ads/respostas-na-meta";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown = {};
@@ -83,7 +83,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   // Options requiring proof of origin (#2316, #3101) are rejected in the same
   // place, each with its own message:
-  const optionRequiringSignature = opcaoSemAssinatura(existing, parsed.data);
+  const optionRequiringSignature = optionWithoutSignature(existing, parsed.data);
   if (optionRequiringSignature) {
     return fail(
       "signature_required",
@@ -136,7 +136,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
           { requestId },
         );
       }
-      const readRecord = await paginaDoToken(plaintextToken);
+      const readRecord = await pageForToken(plaintextToken);
       if (!readRecord.ok) {
         return fail(
           "page_token_unverified",
@@ -167,7 +167,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const patch: Record<string, unknown> = {
     ...restPatch,
     updated_at: new Date().toISOString(),
-    ...autoriaDaMudanca({ type: "user", id: user.id, role: activeOrg.role }),
+    ...changeAuthorship({ type: "user", id: user.id, role: activeOrg.role }),
   };
   if (patchedSecret !== undefined) {
     if (patchedSecret === null) {
@@ -272,7 +272,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();

@@ -3,7 +3,7 @@
 import { Redis } from "@upstash/redis";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { validarConfigRedisRest } from "@/lib/redis-config";
+import { validateRedisRestConfig } from "@/lib/redis-config";
 
 let _redis: Redis | null = null;
 let _fallbackWarned = false;
@@ -14,7 +14,7 @@ function getRedis(): Redis | null {
   const token = env.UPSTASH_REDIS_REST_TOKEN;
 
 
-  const config = validarConfigRedisRest(url, token);
+  const config = validateRedisRestConfig(url, token);
   if (!config.ok) {
     if (!_fallbackWarned) {
       logger.warn(
@@ -62,7 +62,7 @@ function memIncrement(key: string, windowSec: number): number {
 }
 
 
-export function __chavesEmMemoriaParaTeste(): number {
+export function __inMemoryKeysForTests(): number {
   return _memBuckets.size;
 }
 

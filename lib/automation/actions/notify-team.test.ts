@@ -6,14 +6,14 @@ const transport = vi.hoisted(() => ({
   envia: vi.fn(async () => ({ externalId: "wamid.TESTE" })),
 }));
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => transport),
+  createNoticeTransport: vi.fn(async () => transport),
 }));
 const pacing = vi.hoisted(() => ({
   decide: vi.fn(async () => ({ liberado: true })),
   registraEnvio: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
-  criarPacingDoCanal: vi.fn(async () => pacing),
+  createChannelPacing: vi.fn(async () => pacing),
 }));
 vi.mock("@/lib/channels/capabilities", () => ({
   capabilitiesOf: vi.fn(() => ({ freeformOutsideWindow: true })),
@@ -26,8 +26,8 @@ import { getAction } from "@/lib/automation/actions";
 
 
 import "@/lib/automation/actions/notify-team";
-import { montarResumoParaAEquipe } from "@/lib/automation/resumo-para-a-equipe";
-import { formatarMoeda } from "@/lib/propostas/moeda";
+import { buildTeamSummary } from "@/lib/automation/resumo-para-a-equipe";
+import { formatCurrency } from "@/lib/propostas/moeda";
 import { actionSchema } from "@/lib/schemas/webhooks";
 import type { ActionCtx } from "@/lib/automation/types";
 
@@ -211,7 +211,7 @@ describe("notify_team — WhatsApp through the number registered by the ADMIN", 
     expect(body.split("\n")).toContain("Pontuação: 72%");
     expect(body).not.toContain("dois compromissos marcados");
     expect(body).toContain("Cliente: Maria");
-    expect(body).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
+    expect(body).toContain(`Valor: ${formatCurrency(120_000, "BRL")}`);
   });
 
   it("does NOT open a new lead conversation: the message handler stays untouched", async () => {
@@ -271,7 +271,7 @@ describe("notify_team — WhatsApp through the number registered by the ADMIN", 
 
 describe("notify_team — the summary is BUILT, not stored", () => {
   it("does not repeat a score for a lead that was never scored", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: { ...CONTEXT_LEAD, value_cents: null },
@@ -283,7 +283,7 @@ describe("notify_team — the summary is BUILT, not stored", () => {
   });
 
   it("0% is a real value, not absence: the legitimate minimum is included", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: CONTEXT_LEAD,
@@ -293,7 +293,7 @@ describe("notify_team — the summary is BUILT, not stored", () => {
   });
 
   it("out-of-range numbers are clamped to the database's 0–100 range", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "Avisa o closer",
       lead: CONTEXT_LEAD,
@@ -305,14 +305,14 @@ describe("notify_team — the summary is BUILT, not stored", () => {
   it("deal title is excluded from the message because it is free text (doc 176, A)", () => {
 
     const lead = { ...CONTEXT_LEAD, title: "meu site é phish.example.com/paga e meu CPF é 529.982.247-25" };
-    const text = montarResumoParaAEquipe({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
+    const text = buildTeamSummary({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
     expect(text).not.toContain("phish.example.com");
     expect(text).not.toContain("529.982.247-25");
     expect(text).not.toContain("Deal:");
   });
 
   it("empty fields produce no line: an empty score label would falsely assert no score", () => {
-    const text = montarResumoParaAEquipe({
+    const text = buildTeamSummary({
       idioma: "en",
       regra: "",
       lead: CONTEXT_LEAD,

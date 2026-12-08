@@ -2,17 +2,17 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 
 import { Button } from "@/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { PreviaDoModelo } from "@/components/channels/PreviaDoModelo";
+import { TemplatePreview } from "@/components/channels/PreviaDoModelo";
 import { renderTemplatePreview } from "@/lib/channels/meta/render-template";
-import { fonteDeTemplates, rotaDeTemplates } from "@/lib/channels/templates-fonte";
-import { lerConteudo } from "@/lib/channels/template-conteudo";
+import { templateSource, templateRoute } from "@/lib/channels/templates-fonte";
+import { readContent } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
 
 interface Slot {
@@ -53,10 +53,10 @@ interface TemplateApproved {
 }
 
 function textOfTemplate(template: TemplateApproved): string {
-  return lerConteudo(template.components ?? []).body?.trim() || template.name;
+  return readContent(template.components ?? []).body?.trim() || template.name;
 }
 
-export function JanelaFechadaAviso({
+export function ClosedWindowNotice({
   conversationId,
   provider,
   motivo: reason,
@@ -72,12 +72,12 @@ export function JanelaFechadaAviso({
   const [save, setSave] = useState<Record<string, boolean>>({});
   const qc = useQueryClient();
 
-  const fonte = fonteDeTemplates(provider);
+  const fonte = templateSource(provider);
   const { data } = useQuery({
     queryKey: ["templates-da-conversa", fonte],
     enabled: fonte !== null,
     queryFn: async () =>
-      apiClient.get<{ data: { templates: TemplateApproved[] } }>(rotaDeTemplates(fonte!)),
+      apiClient.get<{ data: { templates: TemplateApproved[] } }>(templateRoute(fonte!)),
     staleTime: 30_000,
   });
 
@@ -112,7 +112,7 @@ export function JanelaFechadaAviso({
     );
     if (Object.keys(aSave).length === 0) return;
     apiClient
-      .patch(rotaDeTemplates(fonte!), {
+      .patch(templateRoute(fonte!), {
         name: templateLocal2.name,
         language: templateLocal2.language,
         values: aSave,
@@ -138,7 +138,7 @@ export function JanelaFechadaAviso({
         onSuccess: (res) => {
           const sent = res.data;
           if (sent?.status === "failed") {
-            toast.error(t("Couldn't send the template."), { description: motivoDaFalhaDaMensagem(sent, t) });
+            toast.error(t("Couldn't send the template."), { description: messageFailureReason(sent, t) });
             return;
           }
           saveInTemplate(templateLocal3, sentItemsLocal);
@@ -195,7 +195,7 @@ export function JanelaFechadaAviso({
         </div>
       )}
 
-      {preview && <PreviaDoModelo previa={preview} />}
+      {preview && <TemplatePreview previa={preview} />}
 
       {slots.length > 0 && (
         <div className="mt-2 flex flex-col gap-2">

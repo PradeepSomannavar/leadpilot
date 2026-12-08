@@ -1,19 +1,19 @@
 /** GET /api/v1/contacts/[id]/crm-summary — the CRM summary for the inbox panel. */
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerAnuncioDaMensagem, lerAnuncioDoContato, mesmoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
+import { readMessageAd, readContactAd, sameAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
-import { lerPersonalizacao } from "@/lib/prospecting/personalizar";
+import { readPersonalization } from "@/lib/prospecting/personalizar";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { ALVO_DE_CONTATO, VINCULO_DE_CONTATO } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
-import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
-import { camposDoFunil, camposPorEscopo, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
-import { motivosDoFunil } from "@/lib/leads/motivos-de-perda-do-funil";
+import { CONTACT_TARGET, CONTACT_RELATIONSHIP } from "@/app/api/v1/leads/[id]/contatos-relacionados/route";
+import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
+import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
+import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
-import { situacaoDaRecusaDeOfertas } from "@/lib/lgpd/sem-interesse";
+import { agentNames } from "@/lib/users/nome-do-atendente";
+import { offerRejectionStatus } from "@/lib/lgpd/sem-interesse";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +76,7 @@ export async function GET(
           .eq("id", contactScope.organization_id)
           .maybeSingle();
         if (!organization.error) {
-          personalization = lerPersonalizacao(
+          personalization = readPersonalization(
             (organization.data as { settings?: unknown } | null)?.settings,
           );
         }
@@ -97,8 +97,8 @@ export async function GET(
     .from("crm_lead_links")
     .select("lead_id")
     .eq("organization_id", contactScope.organization_id)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
     .eq("target_id", contactId);
   const relatedIds = (relatedLinks ?? [])
     .map((v: { lead_id?: string }) => v.lead_id)
@@ -188,7 +188,7 @@ export async function GET(
     performed_by_user_id?: string | null;
     [k: string]: unknown;
   }>;
-  const names = await nomesDosAtendentes(
+  const names = await agentNames(
     contactScope.organization_id,
     activityRows.map((a) => a.performed_by_user_id ?? null),
   );
@@ -207,7 +207,7 @@ export async function GET(
       demandas: requests.data ?? [],
       fatos: facts.data ?? [], historico: history.data ?? [],
       ...ads,
-      recusa_de_ofertas: situacaoDaRecusaDeOfertas(contactScope.consent),
+      recusa_de_ofertas: offerRejectionStatus(contactScope.consent),
     },
     { requestId },
   );
@@ -220,7 +220,7 @@ async function contactAds(
   contact: { organization_id: string; is_anonymized: boolean | null; source_metadata: unknown },
 ) {
   if (contact.is_anonymized) return { anuncio_de_origem: null, anuncio_mais_recente: null };
-  const sourceAd = lerAnuncioDoContato(contact.source_metadata);
+  const sourceAd = readContactAd(contact.source_metadata);
   const { data, error } = await supabase
     .from("messages")
     .select("anuncio:metadata->anuncio, created_at")
@@ -232,8 +232,8 @@ async function contactAds(
     .limit(1)
     .maybeSingle();
   const row = error ? null : (data as { anuncio: unknown; created_at: string } | null);
-  const recentAd = row ? lerAnuncioDaMensagem(row.anuncio) : null;
-  const differentAd = recentAd && !(sourceAd && mesmoAnuncio(sourceAd, recentAd));
+  const recentAd = row ? readMessageAd(row.anuncio) : null;
+  const differentAd = recentAd && !(sourceAd && sameAd(sourceAd, recentAd));
   return {
     anuncio_de_origem: sourceAd,
     anuncio_mais_recente: differentAd ? { ...recentAd, recebido_em: row!.created_at } : null,
@@ -244,15 +244,15 @@ function withPipelineFields(row: Record<string, unknown>) {
   const { crm_pipelines, crm_stages, ...lead } = row;
   return {
     ...lead,
-    field_defs: camposPorEscopo(camposDoFunil(settingsDoEmbed(crm_pipelines)), "negocio"),
+    field_defs: fieldsByScope(pipelineFields(settingsDoEmbed(crm_pipelines)), "negocio"),
     funil_nome: embedName(crm_pipelines),
     etapa_nome: embedName(crm_stages),
     etapas_do_funil: embeddedStages(crm_pipelines),
     // The conversation panel doesn't cache the board; without this, the loss dialog would use the product default.
-    motivos_de_perda: motivosDoFunil(settingsDoEmbed(crm_pipelines)),
+    motivos_de_perda: pipelineReasons(settingsDoEmbed(crm_pipelines)),
     // CARD SHORTCUTS (#3487). Return the link TEMPLATE as stored in `settings`,
     // not the assembled link:
-    atalhos: atalhosDoFunil(settingsDoEmbed(crm_pipelines)),
+    atalhos: pipelineShortcuts(settingsDoEmbed(crm_pipelines)),
   };
 }
 

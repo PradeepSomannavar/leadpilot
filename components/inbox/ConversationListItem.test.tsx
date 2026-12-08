@@ -2,14 +2,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConversationListItem } from "./ConversationListItem";
-import { conversaDeExemplo } from "./__fixtures__/conversa";
+import { exampleConversation } from "./__fixtures__/conversa";
 
 describe("ConversationListItem — group tag", () => {
   it("A group conversation has the group tag", () => {
     render(
       <ConversationListItem
-        conversation={{ ...conversaDeExemplo.conversation, is_group: true }}
-        {...conversaDeExemplo.props}
+        conversation={{ ...exampleConversation.conversation, is_group: true }}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.getByText("Group")).toBeInTheDocument();
@@ -18,8 +18,8 @@ describe("ConversationListItem — group tag", () => {
   it("An individual conversation does not", () => {
     render(
       <ConversationListItem
-        conversation={{ ...conversaDeExemplo.conversation, is_group: false }}
-        {...conversaDeExemplo.props}
+        conversation={{ ...exampleConversation.conversation, is_group: false }}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.queryByText("Group")).toBeNull();
@@ -31,12 +31,12 @@ describe("ConversationListItem — attendant dot", () => {
     render(
       <ConversationListItem
         conversation={{
-          ...conversaDeExemplo.conversation,
+          ...exampleConversation.conversation,
           assigned_to_user_id: "user-1",
           assigned_to_user_name: "Ana",
           assignee_kind: "user",
         }}
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
       />,
     );
     const dot = screen.getByRole("img", { name: "In progress" });
@@ -46,8 +46,8 @@ describe("ConversationListItem — attendant dot", () => {
   it("Closed conversation: the dot says closed", () => {
     render(
       <ConversationListItem
-        conversation={{ ...conversaDeExemplo.conversation, status: "closed" }}
-        {...conversaDeExemplo.props}
+        conversation={{ ...exampleConversation.conversation, status: "closed" }}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
@@ -57,13 +57,13 @@ describe("ConversationListItem — attendant dot", () => {
     render(
       <ConversationListItem
         conversation={{
-          ...conversaDeExemplo.conversation,
+          ...exampleConversation.conversation,
           status: "closed",
           assigned_to_user_id: "user-1",
           assigned_to_user_name: "Ana",
           assignee_kind: "user",
         }}
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
@@ -75,8 +75,8 @@ describe("ConversationListItem — batch selection", () => {
   it("Without selection enabled, no checkbox exists", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
@@ -87,8 +87,8 @@ describe("ConversationListItem — batch selection", () => {
     const toggle = vi.fn();
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         onSelect={onSelect}
         onAlternarSelecao={toggle}
       />,
@@ -96,15 +96,15 @@ describe("ConversationListItem — batch selection", () => {
     const box = screen.getByRole("checkbox");
     expect(box).toHaveAttribute("aria-checked", "false");
     fireEvent.click(box);
-    expect(toggle).toHaveBeenCalledWith(conversaDeExemplo.conversation.id);
+    expect(toggle).toHaveBeenCalledWith(exampleConversation.conversation.id);
     expect(onSelect).not.toHaveBeenCalled();
   });
 
   it("Selected row: the checkbox appears checked", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         selecionado
         onAlternarSelecao={() => {}}
       />,
@@ -115,8 +115,8 @@ describe("ConversationListItem — batch selection", () => {
   it("A selected row uses the theme-aware background, not a fixed brand shade", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         selecionado
         onAlternarSelecao={() => {}}
       />,
@@ -129,11 +129,11 @@ describe("ConversationListItem — batch selection", () => {
 
 describe("ConversationListItem — overflowing tags (#3649)", () => {
   it("The +N title states which tags did not fit", () => {
-    const base = conversaDeExemplo.conversation;
+    const base = exampleConversation.conversation;
     render(
       <ConversationListItem
         conversation={{ ...base, contacts: { ...base.contacts!, tags: ["vip", "quente", "retorno", "boleto"] } }}
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.getByText("+2")).toHaveAttribute("title", "retorno, boleto");

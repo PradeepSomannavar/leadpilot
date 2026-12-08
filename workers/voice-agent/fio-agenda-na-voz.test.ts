@@ -46,12 +46,12 @@ vi.mock("@/lib/ai/agents", () => ({
   }),
 }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({
-  buscarConhecimento: async () => ({ trechos: [] }),
-  resolverAcervoDoAgente: async () => [],
+  searchKnowledge: async () => ({ trechos: [] }),
+  resolveAgentKnowledgeCollection: async () => [],
 }));
-vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
+vi.mock("@/lib/organizacao/operante", () => ({ isOperating: () => true }));
 vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
-  registrarChamadaDeIa: async () => undefined,
+  recordAiCall: async () => undefined,
 }));
 
 
@@ -70,7 +70,7 @@ vi.mock("ws", async () => {
   return { default: FakeWs };
 });
 
-import type { AgendaDaVoz, PreparoDaVoz } from "./agenda-da-voz";
+import type { VoiceCalendar, VoicePreparation } from "./agenda-da-voz";
 import { AudioSocketCallBridge } from "./audioSocketBridge";
 import { handleAudioSocketConnection } from "./index";
 
@@ -95,7 +95,7 @@ function calendarFalse() {
     ),
     listarCompromissos: vi.fn(async () => "You have Consulta inicial on segunda-feira, 10 novembro, at 14 horas."),
     preparar: vi.fn(
-      async (argsLocal?: unknown): Promise<PreparoDaVoz> => ({
+      async (argsLocal?: unknown): Promise<VoicePreparation> => ({
         operacao: "marcar",
         args: { event_type_slug: "consulta-inicial", starts_at: "2026-11-10T17:00:00.000Z" },
         resumo: "Consulta inicial, segunda-feira, 10 novembro, at 14 horas.",
@@ -180,7 +180,7 @@ async function openSession() {
 
 let bridge: AudioSocketCallBridge | null = null;
 
-function openBridge(calendar?: AgendaDaVoz) {
+function openBridge(calendar?: VoiceCalendar) {
   bridge = new AudioSocketCallBridge(socketOfBrinquedo() as never, {
     callId: "call1",
     organizationId: "org-da-ligacao",

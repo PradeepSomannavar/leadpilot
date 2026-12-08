@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buscarComRelaxamento, ordenarPorRelevancia, pontuar, tokenizar } from "@/lib/catalogo/busca";
+import { searchWithRelaxation, sortByRelevance, score, tokenize } from "@/lib/catalogo/busca";
 
 const CATALOG = [
   { codigo: "IP15-128-PRE", nome: "iPhone 15 128GB Preto", marca: "Apple", categoria: "Mobile" },
@@ -14,7 +14,7 @@ const CATALOG = [
 ];
 
 const names = (query: string): string[] =>
-  ordenarPorRelevancia(CATALOG, query).map((a) => a.produto.nome);
+  sortByRelevance(CATALOG, query).map((a) => a.produto.nome);
 
 describe("the ability that the client said ELIMINATES those who don't have it", () => {
   it("whoever asks for 128 DOES NOT see 256 — not even in second place", () => {
@@ -34,9 +34,9 @@ describe("the ability that the client said ELIMINATES those who don't have it", 
   });
 
   it("the number matches the pasted unit, but NOT a number that only starts the same", () => {
-    expect(pontuar({ nome: "iPhone 15 128GB", codigo: "X" }, tokenizar("128"))).not.toBeNull();
-    expect(pontuar({ nome: "Perfume 153ml", codigo: "X" }, tokenizar("15"))).toBeNull();
-    expect(pontuar({ nome: "Memória 1256GB", codigo: "X" }, tokenizar("256"))).toBeNull();
+    expect(score({ nome: "iPhone 15 128GB", codigo: "X" }, tokenize("128"))).not.toBeNull();
+    expect(score({ nome: "Perfume 153ml", codigo: "X" }, tokenize("15"))).toBeNull();
+    expect(score({ nome: "Memória 1256GB", codigo: "X" }, tokenize("256"))).toBeNull();
   });
 });
 
@@ -49,7 +49,7 @@ describe("the word is fuzzy — the customer makes a typo", () => {
   });
 
   it('"ifone" prefers the iPhone to the Fone — the score is the QUALITY of the marriage', () => {
-    const achados = ordenarPorRelevancia(CATALOG, "ifone");
+    const achados = sortByRelevance(CATALOG, "ifone");
 
     expect(achados[0]?.produto.nome).toContain("iPhone");
     const phone = achados.find((a) => a.produto.nome.startsWith("Fone"));
@@ -87,11 +87,11 @@ describe("the number that is NOT an attribute cannot reset the search", () => {
 
 
     const withMacBook = [...CATALOG, { codigo: "MBP-512", nome: "MacBook Pro 512GB", marca: "Apple", categoria: "Notebook" }];
-    expect(ordenarPorRelevancia(withMacBook, "iphone 15 512")).toEqual([]);
+    expect(sortByRelevance(withMacBook, "iphone 15 512")).toEqual([]);
   });
 
   it("⚠️ IN THE STORE THAT DOESN'T HAVE 512 ANYWHERE, the find is MARKED as relaxed", () => {
-    const r = buscarComRelaxamento(CATALOG, "iphone 15 pro 512");
+    const r = searchWithRelaxation(CATALOG, "iphone 15 pro 512");
     expect(r.ignorados).toEqual(["512"]);
     expect(r.achados.length).toBeGreaterThan(0);
   });
@@ -99,13 +99,13 @@ describe("the number that is NOT an attribute cannot reset the search", () => {
   it("the search that finds WITHOUT relaxing does not score anything (positive control)", () => {
 
 
-    const r = buscarComRelaxamento(CATALOG, "iphone 15 128");
+    const r = searchWithRelaxation(CATALOG, "iphone 15 128");
     expect(r.ignorados).toEqual([]);
     expect(r.achados.map((a) => a.produto.nome)).toEqual(["iPhone 15 128GB Preto"]);
   });
 
   it('"I want 2 iPhone 15" is marked: the "2" was ignored', () => {
-    const r = buscarComRelaxamento(CATALOG, "quero 2 iphone 15");
+    const r = searchWithRelaxation(CATALOG, "quero 2 iphone 15");
     expect(r.ignorados).toEqual(["2"]);
     expect(r.achados.length).toBeGreaterThan(0);
   });
@@ -142,7 +142,7 @@ describe("the tie is PRESERVED — the person who chooses is", () => {
   it('"iphone 15 pro 256" returns the Pro and Pro Max, both', () => {
 
 
-    const achados = ordenarPorRelevancia(CATALOG, "iphone 15 pro 256");
+    const achados = sortByRelevance(CATALOG, "iphone 15 pro 256");
 
     expect(achados).toHaveLength(2);
     expect(achados[0]?.nota).toBe(achados[1]?.nota);

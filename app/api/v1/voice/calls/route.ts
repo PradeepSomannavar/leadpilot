@@ -8,9 +8,9 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { exigirVozLigada } from "@/lib/voice/guarda";
-import { resolverNumeroDiscavel } from "@/lib/voice/numero-discavel";
-import { getWacallsClient, wacallsFriendlyError, wacallsSemConexao } from "@/lib/wacalls/client";
+import { requireVoiceEnabled } from "@/lib/voice/guarda";
+import { resolveDialableNumber } from "@/lib/voice/numero-discavel";
+import { getWacallsClient, wacallsFriendlyError, isWacallsDisconnected } from "@/lib/wacalls/client";
 import { resolveWacallsSession } from "@/lib/wacalls/session";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export async function POST(req: Request): Promise<Response> {
 
   // Second gate of the same consent. It is not redundant with the pairing
   // one:
-  const voiceDisabledResponse = await exigirVozLigada(supabase, activeOrg.orgId, {
+  const voiceDisabledResponse = await requireVoiceEnabled(supabase, activeOrg.orgId, {
     requestId,
     instalacaoOferece: true,
   });
@@ -105,7 +105,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     // The record stores the mobile number WITH the ninth digit; WhatsApp may have it
     // registered WITHOUT it.
-    const destino = await resolverNumeroDiscavel(supabase, activeOrg.orgId, contact.phone_number);
+    const destino = await resolveDialableNumber(supabase, activeOrg.orgId, contact.phone_number);
     if (destino.fonte === "cadastro") {
       logger.warn("wacalls: número discado sem confirmação do WhatsApp", {
         request_id: requestId,
@@ -177,7 +177,7 @@ export async function POST(req: Request): Promise<Response> {
     });
     // WhatsApp socket down — see the `wacallsSemConexao` header for what
     // that IS (a passing network drop) and for what it is NOT anymore (the client …
-    if (wacallsSemConexao(err)) {
+    if (isWacallsDisconnected(err)) {
       return fail("wacalls_not_connected", wacallsFriendlyError(err), 503, {
         requestId,
         headers: { "Retry-After": "3" },

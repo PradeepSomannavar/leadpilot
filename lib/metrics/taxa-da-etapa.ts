@@ -2,30 +2,30 @@
 import type { Json } from "@/lib/database.types";
 
 
-export const MINIMO_DE_CASOS = 10;
+export const MIN_CASES = 10;
 
 
-export interface AtividadeDaEtapa {
+export interface StageActivity {
   lead_id: string;
   performed_at: string;
   payload: Json;
 }
 
 
-export interface EtapaDaTaxa {
+export interface RateStage {
   id: string;
   is_won: boolean;
   is_lost: boolean;
 }
 
 
-export interface Janela {
+export interface Window {
   inicio: string;
   fim: string;
 }
 
 
-export interface TaxaDaEtapa {
+export interface StageRate {
   etapa_id: string;
 
   total: number;
@@ -49,11 +49,11 @@ function idOfStage(payload: Json, ...keys: string[]): string | null {
 }
 
 
-export function calcularTaxas(
-  activities: readonly AtividadeDaEtapa[],
-  stages: readonly EtapaDaTaxa[],
-  window: Janela,
-): TaxaDaEtapa[] {
+export function calculateRates(
+  activities: readonly StageActivity[],
+  stages: readonly RateStage[],
+  window: Window,
+): StageRate[] {
   const start = Date.parse(window.inicio);
   const end = Date.parse(window.fim);
 
@@ -119,7 +119,7 @@ export function calcularTaxas(
       total: current.total,
       ganhos: current.ganhos,
       percentual: percentage,
-      sugestao: current.total >= MINIMO_DE_CASOS ? percentage : null,
+      sugestao: current.total >= MIN_CASES ? percentage : null,
     };
   });
 }

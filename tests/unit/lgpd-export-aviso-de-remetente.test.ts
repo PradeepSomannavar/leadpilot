@@ -5,7 +5,7 @@ const mock = vi.hoisted(() => ({ admin: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 import { collectExportData } from "@/lib/lgpd/export-collector";
-import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectFileParts } from "@/lib/lgpd/copia-do-titular";
 import { REF_REMETENTE_LEMBRETE } from "@/lib/agenda/aviso-de-remetente";
 
 type Tables = Database["public"]["Tables"];
@@ -123,7 +123,7 @@ describe("LGPD: reminder sender notice in export (#2669)", () => {
 
   it("the holder's data.json does not take appointment_notices", async () => {
     const data = await collectExportData(request);
-    const file = [...partesDoArquivoDoTitular(data, "BR")].join("");
+    const file = [...dataSubjectFileParts(data, "BR")].join("");
     expect(file).not.toContain("appointment_notices");
     expect(file).not.toContain("REMETENTE-DO-TITULAR");
   });

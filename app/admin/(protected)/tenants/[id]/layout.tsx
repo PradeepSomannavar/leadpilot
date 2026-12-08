@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { CaretLeft } from "@/lib/ui/icons";
 import { TabNav } from "./_tab-nav";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 // Status badge helpers (same palette as TenantsTable)
 
@@ -53,7 +53,7 @@ export default async function TenantDetailLayout({ children, params }: TenantLay
   // Auth check — outer (protected)/layout.tsx already guards, but we need
   // org data server-side for the header. requirePlatformAdmin is cheap (cached).
   const { user } = await requirePlatformAdmin();
-  const idioma = normalizarIdioma((user.user_metadata?.locale as string | undefined) ?? null);
+  const idioma = normalizeLanguage((user.user_metadata?.locale as string | undefined) ?? null);
 
   const { id } = await params;
   const admin = createAdminClient();
@@ -74,7 +74,7 @@ export default async function TenantDetailLayout({ children, params }: TenantLay
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <CaretLeft size={14} aria-hidden />
-        {traduzir("Tenants", idioma)}
+        {translate("Tenants", idioma)}
       </Link>
 
       {/* Header */}
@@ -88,7 +88,7 @@ export default async function TenantDetailLayout({ children, params }: TenantLay
           )}
           {org?.status && (
             <Badge variant={STATUS_VARIANTS[org.status] ?? "neutral"}>
-              {traduzir(STATUS_LABELS[org.status] ?? org.status, idioma)}
+              {translate(STATUS_LABELS[org.status] ?? org.status, idioma)}
             </Badge>
           )}
         </div>

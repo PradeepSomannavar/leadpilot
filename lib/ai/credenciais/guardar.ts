@@ -1,11 +1,11 @@
 
 import { audit } from "@/lib/audit";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
-import { PROVEDOR_POR_ASSINATURA, type ProvedorComChave } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/pontos/provedores";
 import { validateProviderKey, type ServiceProvider } from "@/lib/ai/provider-validators";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDeGuardar =
+export type SaveCredentialResult =
   | { ok: true; id: string; last4: string }
   | {
       ok: false;
@@ -15,10 +15,10 @@ export type ResultadoDeGuardar =
     };
 
 
-export const MENSAGEM_ASSINATURA_SO_PELO_LOGIN =
+export const SUBSCRIPTION_LOGIN_ONLY_MESSAGE =
   "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
 
-export type ResultadoDeRotacionar =
+export type RotateCredentialResult =
   | { ok: true; id: string; last4: string | null; trocouChave: boolean }
   | {
       ok: false;
@@ -27,11 +27,11 @@ export type ResultadoDeRotacionar =
       detalhe?: string;
     };
 
-export interface PedidoDeGuardar {
+export interface SaveCredentialRequest {
   admin: ReturnType<typeof createAdminClient>;
   orgId: string;
   userId: string;
-  provider: ProvedorComChave | ServiceProvider;
+  provider: ProviderWithKey | ServiceProvider;
   label: string;
   /** Plaintext. Vive só no escopo desta chamada — nunca persistido nem logado. */
   apiKey: string;
@@ -41,9 +41,9 @@ export interface PedidoDeGuardar {
 }
 
 
-function encryptedColumns(apiKey: string, provider: ProvedorComChave | ServiceProvider) {
+function encryptedColumns(apiKey: string, provider: ProviderWithKey | ServiceProvider) {
   const encrypted = encryptKey(apiKey);
-  const last4 = provider === PROVEDOR_POR_ASSINATURA ? loginLast4(apiKey) : encrypted.last4;
+  const last4 = provider === SUBSCRIPTION_PROVIDER ? loginLast4(apiKey) : encrypted.last4;
   return {
     api_key_encrypted: bufToBytea(encrypted.ciphertext),
     api_key_iv: bufToBytea(encrypted.iv),
@@ -67,8 +67,8 @@ function loginLast4(json: string): string {
 }
 
 
-export async function guardarCredencial(p: PedidoDeGuardar): Promise<ResultadoDeGuardar> {
-  if (p.provider === PROVEDOR_POR_ASSINATURA) return { ok: false, motivo: "assinatura_so_pelo_login" };
+export async function saveCredential(p: SaveCredentialRequest): Promise<SaveCredentialResult> {
+  if (p.provider === SUBSCRIPTION_PROVIDER) return { ok: false, motivo: "assinatura_so_pelo_login" };
   return insertCredential(p);
 }
 
@@ -76,13 +76,13 @@ export async function guardarCredencial(p: PedidoDeGuardar): Promise<ResultadoDe
  * O ÚNICO caminho de nascimento da credencial da assinatura: `guardarLoginCodex`
  * (`./login-codex.ts`), depois de o login provar o par de tokens.
  */
-export async function guardarCredencialDoLogin(
-  p: Omit<PedidoDeGuardar, "provider" | "baseUrl">,
-): Promise<ResultadoDeGuardar> {
-  return insertCredential({ ...p, provider: PROVEDOR_POR_ASSINATURA });
+export async function saveLoginCredential(
+  p: Omit<SaveCredentialRequest, "provider" | "baseUrl">,
+): Promise<SaveCredentialResult> {
+  return insertCredential({ ...p, provider: SUBSCRIPTION_PROVIDER });
 }
 
-async function insertCredential(p: PedidoDeGuardar): Promise<ResultadoDeGuardar> {
+async function insertCredential(p: SaveCredentialRequest): Promise<SaveCredentialResult> {
   let encrypted: ReturnType<typeof encryptedColumns>;
   try {
     encrypted = encryptedColumns(p.apiKey, p.provider);
@@ -104,7 +104,7 @@ async function insertCredential(p: PedidoDeGuardar): Promise<ResultadoDeGuardar>
       ...(p.baseUrl !== undefined ? { base_url: p.baseUrl } : {}),
 
 
-      ...(p.provider === PROVEDOR_POR_ASSINATURA ? { validated_at: new Date().toISOString() } : {}),
+      ...(p.provider === SUBSCRIPTION_PROVIDER ? { validated_at: new Date().toISOString() } : {}),
       is_active: true,
       created_by: p.userId,
     })
@@ -136,13 +136,13 @@ async function insertCredential(p: PedidoDeGuardar): Promise<ResultadoDeGuardar>
 }
 
 
-export interface PedidoDeRotacionar {
+export interface RotateCredentialRequest {
   admin: ReturnType<typeof createAdminClient>;
   orgId: string;
 
   userId: string | null;
   credentialId: string;
-  provider: ProvedorComChave | ServiceProvider;
+  provider: ProviderWithKey | ServiceProvider;
   /** Presente = trocar a chave. Ausente = manter a atual. Plaintext: nunca logado. */
   apiKey?: string;
 
@@ -152,9 +152,9 @@ export interface PedidoDeRotacionar {
   requestId?: string;
 }
 
-export async function rotacionarCredencial(
-  p: PedidoDeRotacionar,
-): Promise<ResultadoDeRotacionar> {
+export async function rotateCredential(
+  p: RotateCredentialRequest,
+): Promise<RotateCredentialResult> {
   const patch: Record<string, unknown> = {};
   let last4: string | null = null;
 
@@ -170,7 +170,7 @@ export async function rotacionarCredencial(
     patch.api_key_iv = encrypted.api_key_iv;
     patch.api_key_tag = encrypted.api_key_tag;
     patch.api_key_last4 = encrypted.api_key_last4;
-    if (p.provider === PROVEDOR_POR_ASSINATURA) {
+    if (p.provider === SUBSCRIPTION_PROVIDER) {
 
 
       patch.validated_at = new Date().toISOString();
@@ -228,7 +228,7 @@ export async function rotacionarCredencial(
 }
 
 
-export async function lerBaseUrlDaCredencial(
+export async function readCredentialBaseUrl(
   admin: ReturnType<typeof createAdminClient>,
   credentialId: string,
 ): Promise<string | undefined> {
@@ -246,17 +246,17 @@ async function validateInBackground(
   admin: ReturnType<typeof createAdminClient>,
   credentialId: string,
   organizationId: string,
-  provider: ProvedorComChave | ServiceProvider,
+  provider: ProviderWithKey | ServiceProvider,
   apiKey: string,
 ): Promise<void> {
 
 
-  if (provider === PROVEDOR_POR_ASSINATURA) return;
+  if (provider === SUBSCRIPTION_PROVIDER) return;
   try {
     // O endereço do provedor personalizado vem DA LINHA gravada, nunca do
     // chamador:
     const baseUrl =
-      provider === "custom" ? await lerBaseUrlDaCredencial(admin, credentialId) : undefined;
+      provider === "custom" ? await readCredentialBaseUrl(admin, credentialId) : undefined;
     const r = await validateProviderKey(provider, apiKey, baseUrl);
     await admin
       .from("ai_provider_credentials")

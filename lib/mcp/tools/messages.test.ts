@@ -3,21 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
-  depsDoRitmo: vi.fn(async () => ({})),
-  segurarEnvioPorToken: vi.fn(async () => null),
-  registrarEnvioPorToken: vi.fn(async () => {}),
+  paceDeps: vi.fn(async () => ({})),
+  holdSendByToken: vi.fn(async () => null),
+  recordSendByToken: vi.fn(async () => {}),
 }));
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { McpContext } from "@/lib/mcp/types";
-import { registrarEnvioPorToken, segurarEnvioPorToken } from "@/lib/messaging/ritmo-do-envio-por-token";
+import { recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
 
 import { crmSendWhatsappMessage } from "./messages";
 
 const mockedSend = vi.mocked(sendMessageHandler);
-const mockedReserve = vi.mocked(segurarEnvioPorToken);
-const mockedRegister = vi.mocked(registrarEnvioPorToken);
+const mockedReserve = vi.mocked(holdSendByToken);
+const mockedRegister = vi.mocked(recordSendByToken);
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION_ID = "44444444-4444-4444-8444-444444444444";

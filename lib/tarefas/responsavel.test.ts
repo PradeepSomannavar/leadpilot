@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Db } from "@/lib/db";
 
-import { conferirResponsavel } from "./responsavel";
+import { checkAssignee } from "./responsavel";
 
 function databaseFake(response: { linha?: unknown; erro?: Error }): {
   db: Db;
@@ -26,7 +26,7 @@ describe("Check task owner eligibility", () => {
   it("⭐ Active organization members pass using the owner-list rules", async () => {
     const { db, consultas: queriesLocal } = databaseFake({ linha: { user_id: "u1" } });
 
-    expect(await conferirResponsavel(db, "org-1", "u1")).toBe("aceito");
+    expect(await checkAssignee(db, "org-1", "u1")).toBe("aceito");
     expect(queriesLocal).toHaveLength(1);
     const { sql, parametros: parametersLocal } = queriesLocal[0]!;
     expect(parametersLocal).toEqual(["org-1", "u1"]);
@@ -40,11 +40,11 @@ describe("Check task owner eligibility", () => {
 
   it("Other-organization, revoked and viewer members reject", async () => {
     const { db } = databaseFake({ linha: null });
-    expect(await conferirResponsavel(db, "org-1", "u-de-fora")).toBe("fora_da_equipe");
+    expect(await checkAssignee(db, "org-1", "u-de-fora")).toBe("fora_da_equipe");
   });
 
   it("Database errors do not become acceptance", async () => {
     const { db } = databaseFake({ erro: new Error("timeout") });
-    expect(await conferirResponsavel(db, "org-1", "u1")).toBe("falha_na_consulta");
+    expect(await checkAssignee(db, "org-1", "u1")).toBe("falha_na_consulta");
   });
 });

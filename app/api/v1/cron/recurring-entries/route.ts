@@ -5,14 +5,14 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 /** This month's accrual date for a template. */
-export function competenciaDoMes(year: number, month: number, dayOfMonth: number): string {
+export function monthAccountingPeriod(year: number, month: number, dayOfMonth: number): string {
   // Day 0 of the following month is this month's last day. `Date.UTC` because the
   // accrual is a civil date, not an instant:
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -24,14 +24,14 @@ export function competenciaDoMes(year: number, month: number, dayOfMonth: number
   * Does the accrual still fit the contract? `ends_on` null = no deadline (every template
   * typed by hand); with a date, the accrual after it doesn't get created.
  */
-export function dentroDoPrazo(accrualDate: string, endsOn: string | null | undefined): boolean {
+export function isWithinDeadline(accrualDate: string, endsOn: string | null | undefined): boolean {
   return !endsOn || accrualDate <= endsOn;
 }
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -57,14 +57,14 @@ async function handle(req: NextRequest): Promise<Response> {
   let failed = 0;
 
   for (const template of templates ?? []) {
-    const accrualDate = competenciaDoMes(year, month, template.day_of_month as number);
+    const accrualDate = monthAccountingPeriod(year, month, template.day_of_month as number);
 
     // Only generates once the date has arrived. Without this, on day 1 the twelve
     // bills of the whole month would be born and the pending screen would turn into a list of things …
     if (accrualDate > now.toISOString().slice(0, 10)) continue;
     // The contract ended (`ends_on`, written by the deal being won from
     // `recurring_months`): the accrual after the last month doesn't get created.
-    if (!dentroDoPrazo(accrualDate, template.ends_on as string | null)) continue;
+    if (!isWithinDeadline(accrualDate, template.ends_on as string | null)) continue;
 
     const { error: insertError } = await admin.from("financial_entries").insert({
       organization_id: template.organization_id,

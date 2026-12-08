@@ -43,16 +43,16 @@ vi.mock("@/lib/mcp/tools/agendamento", async () => {
 });
 
 import {
-  falarQuando,
-  montarAgendaDaVoz,
-  normalizarHora,
-  type AgendaDaVoz,
+  speakDateTime,
+  buildVoiceCalendar,
+  normalizeTime,
+  type VoiceCalendar,
 } from "./agenda-da-voz";
 
 const START = "2030-01-07T17:00:00.000Z";
 
-function calendarOf(contactId: string | null = "contato-1"): AgendaDaVoz {
-  return montarAgendaDaVoz({
+function calendarOf(contactId: string | null = "contato-1"): VoiceCalendar {
+  return buildVoiceCalendar({
     supabase: { from: vi.fn() } as never,
     organizationId: "org-da-ligacao",
     callId: "chamada-1",
@@ -116,17 +116,17 @@ beforeEach(() => {
 
 describe("short speech", () => {
   it("translates calendar label into speech", () => {
-    expect(falarQuando("segunda-feira 07/01 às 14:00")).toBe("Monday, January 7, at 2 PM");
-    expect(falarQuando("terça-feira 08/01 às 09:30")).toBe("Tuesday, January 8, at 9:30 AM");
+    expect(speakDateTime("segunda-feira 07/01 às 14:00")).toBe("Monday, January 7, at 2 PM");
+    expect(speakDateTime("terça-feira 08/01 às 09:30")).toBe("Tuesday, January 8, at 9:30 AM");
   });
 
   it("accepts the ways that the model speaks", () => {
-    expect(normalizarHora("14")).toBe("14:00");
-    expect(normalizarHora("14h")).toBe("14:00");
-    expect(normalizarHora("14h30")).toBe("14:30");
-    expect(normalizarHora("9:05")).toBe("09:05");
-    expect(normalizarHora("meio-dia")).toBeNull();
-    expect(normalizarHora("25:00")).toBeNull();
+    expect(normalizeTime("14")).toBe("14:00");
+    expect(normalizeTime("14h")).toBe("14:00");
+    expect(normalizeTime("14h30")).toBe("14:30");
+    expect(normalizeTime("9:05")).toBe("09:05");
+    expect(normalizeTime("meio-dia")).toBeNull();
+    expect(normalizeTime("25:00")).toBeNull();
   });
 });
 

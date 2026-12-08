@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filtrarLigacoes } from "./filtrar-ligacoes";
+import { filterCalls } from "./filtrar-ligacoes";
 
 const CALLS = [
   { id: "1", titulo: "Padaria São João", telefone: "+551199998765" },
@@ -8,7 +8,7 @@ const CALLS = [
   { id: "3", titulo: "Clínica Conceição", telefone: null },
 ];
 
-const ids = (term: string) => filtrarLigacoes(CALLS, term).map((l) => l.id);
+const ids = (term: string) => filterCalls(CALLS, term).map((l) => l.id);
 
 describe("Cold call: \"sao joao\" finds \"São João\" (#4167)", () => {
   it("Unaccented input retains accented deals in the queue", () => {
@@ -33,7 +33,7 @@ describe("Cold call: \"sao joao\" finds \"São João\" (#4167)", () => {
   });
 
   it("A lead without a phone does not break search", () => {
-    expect(filtrarLigacoes(CALLS, "clinica").map((l) => l.telefone)).toEqual([null]);
+    expect(filterCalls(CALLS, "clinica").map((l) => l.telefone)).toEqual([null]);
   });
 
   it("An absent term returns an empty list", () => {
@@ -41,7 +41,7 @@ describe("Cold call: \"sao joao\" finds \"São João\" (#4167)", () => {
   });
 
   it("An empty term returns the full list with the same reference", () => {
-    expect(filtrarLigacoes(CALLS, "")).toBe(CALLS);
-    expect(filtrarLigacoes(CALLS, "  ")).toBe(CALLS);
+    expect(filterCalls(CALLS, "")).toBe(CALLS);
+    expect(filterCalls(CALLS, "  ")).toBe(CALLS);
   });
 });

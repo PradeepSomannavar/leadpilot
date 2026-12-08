@@ -2,28 +2,28 @@
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
-  ADIAMENTO_DO_CANAL_MS,
-  ADIAMENTO_DO_DRENO_EM_REQUEST_MS,
-  IDADE_MAXIMA_DO_EVENTO_MS,
-  TETO_DE_TENTATIVAS_DE_ENVIO,
-  TETO_DE_TENTATIVAS_DO_CANAL,
-  mascara,
-  type CanalDoAviso,
-  type ConfigDoAviso,
-  type PacingDoAviso,
-  type TransporteDoAviso,
+  CHANNEL_DEFERRAL_MS,
+  REQUEST_DRAIN_DEFERRAL_MS,
+  MAX_EVENT_AGE_MS,
+  SEND_ATTEMPT_CAP,
+  CHANNEL_ATTEMPT_CAP,
+  mask,
+  type NoticeChannel,
+  type NoticeConfig,
+  type NoticePacing,
+  type NoticeTransport,
 } from "@/lib/escalacao/aviso-ao-suporte";
-import { resolveDestinoDoEnvio, type MundoDoAviso } from "@/lib/escalacao/membros-do-aviso";
-import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";
-import { urlPublicaUsavel } from "@/lib/escalacao/url-publica";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { resolveSendDestination, type NoticeContextData } from "@/lib/escalacao/membros-do-aviso";
+import { firstName } from "@/lib/escalacao/texto-do-aviso";
+import { usablePublicUrl } from "@/lib/escalacao/url-publica";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export const EVENTO_PROPOSTA_PRONTA = "proposal.ready_for_review";
+export const PROPOSAL_READY_EVENT = "proposal.ready_for_review";
 
-export interface AvisoDePropostaDb {
+export interface ProposalNoticeDb {
   preferencia(orgId: string): Promise<boolean>;
-  carregaConfig(orgId: string): Promise<ConfigDoAviso | null>;
+  carregaConfig(orgId: string): Promise<NoticeConfig | null>;
   carregaProposta(orgId: string, proposalId: string): Promise<{
     titulo: string | null;
     status: string;
@@ -36,20 +36,20 @@ export interface AvisoDePropostaDb {
     organizationId: string;
     conversationId: string | null;
     contactId: string | null;
-  }): Promise<MundoDoAviso>;
+  }): Promise<NoticeContextData>;
   avisoAberto(orgId: string, proposalId: string): Promise<boolean>;
   nomeDoContato(orgId: string, contactId: string): Promise<string | null>;
-  carregaCanal(orgId: string, channelSessionId: string): Promise<CanalDoAviso | null>;
+  carregaCanal(orgId: string, channelSessionId: string): Promise<NoticeChannel | null>;
   /** A mesma pergunta do aviso de caso: o destino é uma conexão ATIVA desta organização? */
   destinoEhDaPropriaOrganizacao(orgId: string, phone: string): Promise<boolean>;
   registraJidDoAviso(orgId: string, jid: string): Promise<void>;
   marcaDaOrganizacao(orgId: string): Promise<{ nome: string; idioma: Idioma }>;
 }
 
-export interface AvisoDePropostaDeps {
-  db: AvisoDePropostaDb;
-  transporte: TransporteDoAviso;
-  pacing: PacingDoAviso;
+export interface ProposalNoticeDeps {
+  db: ProposalNoticeDb;
+  transporte: NoticeTransport;
+  pacing: NoticePacing;
   clock: () => Date;
   urlPublica: string;
   origemDoDreno: () => "worker" | "request";
@@ -61,25 +61,25 @@ export interface AvisoDePropostaDeps {
   }) => void;
 }
 
-export interface DesfechoDoAvisoDeProposta {
+export interface ProposalNoticeOutcome {
   status: "ok" | "skipped" | "retry";
   detail: string;
   retry_at?: string;
 }
 
-const skipped = (detail: string): DesfechoDoAvisoDeProposta => ({ status: "skipped", detail });
-const retry = (when: Date, detail: string): DesfechoDoAvisoDeProposta => ({ status: "retry", detail, retry_at: when.toISOString() });
+const skipped = (detail: string): ProposalNoticeOutcome => ({ status: "skipped", detail });
+const retry = (when: Date, detail: string): ProposalNoticeOutcome => ({ status: "retry", detail, retry_at: when.toISOString() });
 
-export function linkDaProposta(base: string, proposalId: string): string {
+export function proposalLink(base: string, proposalId: string): string {
   return `${base.replace(/\/+$/, "")}/app/proposals/${proposalId}`;
 }
 
-export function montarAvisoDeProposta(e: { marca: string; idioma: Idioma; titulo: string | null; cliente: string | null; link: string }): string {
-  const t = (text: string): string => traduzir(text, e.idioma);
+export function buildProposalNotice(e: { marca: string; idioma: Idioma; titulo: string | null; cliente: string | null; link: string }): string {
+  const t = (text: string): string => translate(text, e.idioma);
   const rows = [`📄 ${e.marca}: ${t("the AI drafted a proposal")}`, ""];
   const title = (e.titulo ?? "").trim().slice(0, 80);
   if (title) rows.push(`${t("Proposal")}: ${title}`);
-  const customer = primeiroNome(e.cliente);
+  const customer = firstName(e.cliente);
   if (customer) rows.push(`${t("Client")}: ${customer}`);
   rows.push("", `${t("Review and send")}: ${e.link}`, "");
   rows.push(t("Replying here doesn't reach the client — open the link to review."));
@@ -89,16 +89,16 @@ export function montarAvisoDeProposta(e: { marca: string; idioma: Idioma; titulo
 function exceededLimit(row: EventRow, now: Date): boolean {
   if (!row.created_at) return false;
   const issued = Date.parse(row.created_at);
-  return !Number.isNaN(issued) && now.getTime() - issued > IDADE_MAXIMA_DO_EVENTO_MS;
+  return !Number.isNaN(issued) && now.getTime() - issued > MAX_EVENT_AGE_MS;
 }
 
-export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: EventRow): Promise<DesfechoDoAvisoDeProposta> {
-  if (row.event_type !== EVENTO_PROPOSTA_PRONTA) return skipped("evento_ignorado");
+export async function proposalNoticeApplies(deps: ProposalNoticeDeps, row: EventRow): Promise<ProposalNoticeOutcome> {
+  if (row.event_type !== PROPOSAL_READY_EVENT) return skipped("evento_ignorado");
   const now = deps.clock();
   const orgId = row.organization_id;
 
   if (deps.origemDoDreno() === "request") {
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS), "adiado: dreno dentro da requisição");
+    return retry(new Date(now.getTime() + REQUEST_DRAIN_DEFERRAL_MS), "adiado: dreno dentro da requisição");
   }
 
   const proposalId =
@@ -119,7 +119,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
   if (!(await deps.db.avisoAberto(orgId, proposalId))) return skipped("aviso_ja_resolvido");
 
   const attempt = row.attempts + 1;
-  const failure = (code: string): DesfechoDoAvisoDeProposta => {
+  const failure = (code: string): ProposalNoticeOutcome => {
     deps.audita({
       action: "proposal.aviso_whatsapp_falhou",
       organizationId: orgId,
@@ -134,15 +134,15 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
   if (channel.desativado) return failure("canal_desativado");
   if (!channel.aceitaMensagemLivre) return failure("canal_nao_aceita_aviso_livre");
   if (channel.status !== "WORKING") {
-    if (attempt >= TETO_DE_TENTATIVAS_DO_CANAL) return failure("canal_desconectado");
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${channel.status}`);
+    if (attempt >= CHANNEL_ATTEMPT_CAP) return failure("canal_desconectado");
+    return retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), `canal ${channel.status}`);
   }
 
-  if (!urlPublicaUsavel(deps.urlPublica)) return failure("sem_endereco_publico");
+  if (!usablePublicUrl(deps.urlPublica)) return failure("sem_endereco_publico");
 
   if (!(await deps.transporte.configurado(orgId, channel))) {
-    if (attempt >= TETO_DE_TENTATIVAS_DE_ENVIO) return failure("transporte_ausente");
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
+    if (attempt >= SEND_ATTEMPT_CAP) return failure("transporte_ausente");
+    return retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), "transport down");
   }
 
   const pacing = await deps.pacing.decide(orgId, channelId, now);
@@ -150,7 +150,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
 
 
 
-  const destination = await resolveDestinoDoEnvio({
+  const destination = await resolveSendDestination({
     config: { destino_modo: cfg.destino_modo, telefone_destino: cfg.telefone_destino },
     organizationId: orgId,
     conversationId: proposal.conversation_id ?? null,
@@ -170,19 +170,19 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
 
   const brand = await deps.db.marcaDaOrganizacao(orgId);
   const customer = proposal.contact_id ? await deps.db.nomeDoContato(orgId, proposal.contact_id) : null;
-  const body = montarAvisoDeProposta({
+  const body = buildProposalNotice({
     marca: brand.nome,
     idioma: brand.idioma,
     titulo: proposal.titulo,
     cliente: customer,
-    link: linkDaProposta(deps.urlPublica, proposalId),
+    link: proposalLink(deps.urlPublica, proposalId),
   });
 
   try {
     await deps.transporte.envia(orgId, channel, to, body);
   } catch {
-    if (attempt >= TETO_DE_TENTATIVAS_DE_ENVIO) return failure("falha_no_envio");
-    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
+    if (attempt >= SEND_ATTEMPT_CAP) return failure("falha_no_envio");
+    return retry(new Date(now.getTime() + CHANNEL_DEFERRAL_MS), "sending refused");
   }
 
 
@@ -208,7 +208,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
     metadata: {
       canal: channelId,
       tentativas: attempt,
-      destino_mascarado: mascara(destination.telefone),
+      destino_mascarado: mask(destination.telefone),
 
 
       destino: destination.origem,

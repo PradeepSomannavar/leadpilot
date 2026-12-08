@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { protecaoAgendaSupabase, protecaoDaAgenda } from "@/lib/agenda/protecao-followup";
-import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
+import { calendarProtectionSupabase, calendarProtection } from "@/lib/agenda/protecao-followup";
+import { IDS_PER_BATCH } from "@/lib/supabase/em-lotes";
 import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
@@ -121,7 +121,7 @@ function expected(contacts: string[], appointments: Appointment[], settings: unk
   return new Map(
     contacts.map((id) => [
       id,
-      protecaoDaAgenda(
+      calendarProtection(
         appointments.filter((a) => a.contact_id === id),
         settings,
         NOW,
@@ -141,16 +141,16 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
       const contacts = Array.from({ length: volume }, (_, n) => uuid(n));
       const appointments = contacts.map((c, n) => appointment(c, n + 1));
       const database = databaseFalse({ agendamentos: appointments });
-      const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+      const protections = await calendarProtectionSupabase(database.db, ORG, contacts, NOW);
 
       const queries = database.consultasDaAgenda();
 
 
       const batches = new Set(queries.map((c) => c.ids.join(",")));
-      expect(batches.size).toBe(Math.ceil(volume / IDS_POR_LOTE));
+      expect(batches.size).toBe(Math.ceil(volume / IDS_PER_BATCH));
       expect(queries.length).toBeLessThanOrEqual(2 * batches.size);
       for (const query of queries) {
-        expect(query.ids.length).toBeLessThanOrEqual(IDS_POR_LOTE);
+        expect(query.ids.length).toBeLessThanOrEqual(IDS_PER_BATCH);
       }
 
       const seen = [...new Set(queries.flatMap((c) => c.ids))];
@@ -163,7 +163,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
   );
 
   it("the URL of each lot fits into the ceiling with ease (measured model: 249 B fixed + 39 B per uuid)", () => {
-    const bytes = 249 + 39 * IDS_POR_LOTE;
+    const bytes = 249 + 39 * IDS_PER_BATCH;
     expect(bytes).toBeLessThan(8_192);
     expect(bytes).toBeLessThan(16_384);
   });
@@ -173,7 +173,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
     const appointments = contacts.map((c, n) => appointment(c, n + 1));
     const database = databaseFalse({ agendamentos: appointments });
 
-    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+    const protections = await calendarProtectionSupabase(database.db, ORG, contacts, NOW);
 
 
 
@@ -185,7 +185,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
 
   it("empty list does not make any requests", async () => {
     const database = databaseFalse({});
-    const protections = await protecaoAgendaSupabase(database.db, ORG, [], NOW);
+    const protections = await calendarProtectionSupabase(database.db, ORG, [], NOW);
     expect(protections.size).toBe(0);
     expect(database.consultas()).toHaveLength(0);
   });
@@ -200,7 +200,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
       falharLote: (ids) => ids.includes(ofBatchThatFailure[0]!),
     });
 
-    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+    const protections = await calendarProtectionSupabase(database.db, ORG, contacts, NOW);
 
 
     for (const id of ofBatchThatFailure) {
@@ -231,7 +231,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
     const alheios = contacts.map((c, n) => appointment(c, n + 1001, OTHER_ORG));
     const database = databaseFalse({ agendamentos: [...my, ...alheios] });
 
-    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+    const protections = await calendarProtectionSupabase(database.db, ORG, contacts, NOW);
 
     expect(database.consultasDaAgenda().every((c) => c.org === ORG)).toBe(true);
     expect(protections).toEqual(expected(contacts, my));
@@ -254,7 +254,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
     ];
     const database = databaseFalse({ agendamentos: appointments, capa: 127 });
 
-    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+    const protections = await calendarProtectionSupabase(database.db, ORG, contacts, NOW);
 
     const ofBatchTruncado = database
       .consultasDaAgenda()
@@ -270,7 +270,7 @@ describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
     const contacts = Array.from({ length: 5000 }, (_, n) => uuid(n));
     const database = databaseFalse({ agendamentos: [] });
 
-    await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+    await calendarProtectionSupabase(database.db, ORG, contacts, NOW);
 
     expect(database.consultasDaAgenda()).toHaveLength(50);
     expect(database.picoEmVoo()).toBeGreaterThan(1);

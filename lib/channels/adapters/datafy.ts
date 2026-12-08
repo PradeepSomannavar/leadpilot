@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { canalGraphParceiroLigado, graphPartnerGraphBase, resolveGraphPartnerCreds } from "../graph-parceiro/credentials";
+import { graphPartnerChannelEnabled, graphPartnerGraphBase, resolveGraphPartnerCreds } from "../graph-parceiro/credentials";
 import { graphPartnerTemplateOps } from "../graph-parceiro/templates";
 import { sendTemplateForSession } from "../meta/send-template-for-session";
 import type {
@@ -29,7 +29,7 @@ export const datafyAdapter: ChannelAdapter = {
   },
 
   async checkHealth(input: ChannelTenantScope & { sessionRef: string }): Promise<ChannelHealth> {
-    if (!canalGraphParceiroLigado()) {
+    if (!graphPartnerChannelEnabled()) {
       return { reachable: false, status: null, detail: "canal_desligado_na_instalacao" };
     }
     const creds = await resolveGraphPartnerCreds(createAdminClient(), {
@@ -68,7 +68,7 @@ export const datafyAdapter: ChannelAdapter = {
   templates: graphPartnerTemplateOps,
 
   async sendTemplate(input): Promise<{ externalId: string | null }> {
-    if (!canalGraphParceiroLigado()) {
+    if (!graphPartnerChannelEnabled()) {
       throw new Error(`${NOT_CONFIGURED}: the channel is turned off on this installation (DATAFY_ENABLED).`);
     }
     const admin = createAdminClient();
@@ -98,7 +98,7 @@ export const datafyAdapter: ChannelAdapter = {
   },
 
   async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
-    if (!canalGraphParceiroLigado()) {
+    if (!graphPartnerChannelEnabled()) {
       throw new Error(`${NOT_CONFIGURED}: the channel is turned off on this installation (DATAFY_ENABLED).`);
     }
     const creds = await resolveGraphPartnerCreds(createAdminClient(), {

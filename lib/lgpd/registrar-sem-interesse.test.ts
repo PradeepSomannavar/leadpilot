@@ -7,10 +7,10 @@ const { auditSpy, encerraDemandaSpy: closesRequestSpy } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: auditSpy }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/leads/encerramento", () => ({ encerraDemanda: closesRequestSpy }));
+vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: closesRequestSpy }));
 
-import { desfazerSemInteresse, registrarSemInteresse } from "@/lib/lgpd/registrar-sem-interesse";
-import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
+import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
+import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
 
 const ORG = "org-1";
 const CONTACT = "contato-1";
@@ -160,7 +160,7 @@ beforeEach(() => {
 
 describe("registrarSemInteresse", () => {
   it("stores, audits and closes prospecting deal", async () => {
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toMatchObject({ gravado: true, negociosFechados: 1 });
     const marketing = (state.contato?.consent as Record<string, Record<string, unknown>>).marketing;
     expect(marketing).toMatchObject({ granted: false, motivo: "sem_interesse", origem: "conversa_de_prospeccao" });
@@ -173,7 +173,7 @@ describe("registrarSemInteresse", () => {
   it("fence: every read/write carries organization_id (and contact id in contacts)", async () => {
     state.inscricoes = [{ id: "insc-1", status: "waiting_reply", current_node_id: "n1", conversation_id: "conv-x" }];
     state.conversas = [{ id: "conv-x", metadata: { prospecting_campaign_id: "campanha-0" } }];
-    await registrarSemInteresse(databaseFake(), REQUEST);
+    await recordNotInterested(databaseFake(), REQUEST);
     const withFence = ops.filter((o) => o.tipo !== "insert");
     expect(withFence.length).toBeGreaterThan(4);
     for (const op of withFence) expect([op.tabela, valueOf(op, "organization_id")]).toEqual([op.tabela, ORG]);
@@ -184,7 +184,7 @@ describe("registrarSemInteresse", () => {
 
   it("anonymized contact: nothing stored, audited or closed", async () => {
     if (state.contato) state.contato.is_anonymized = true;
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toEqual({ gravado: false, motivo: "anonimizado" });
     expect(opsOf("contacts", "update")).toHaveLength(0);
     expect(auditSpy).not.toHaveBeenCalled();
@@ -193,8 +193,8 @@ describe("registrarSemInteresse", () => {
 
   it("repeating message neither stores nor audits again but closes open deal again", async () => {
     if (state.contato)
-      state.contato.consent = consentComSemInteresse({}, { agora: "2026-11-14T11:00:00.000Z", origem: "ficha" });
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+      state.contato.consent = consentWithNotInterested({}, { agora: "2026-11-14T11:00:00.000Z", origem: "ficha" });
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toMatchObject({ gravado: false, motivo: "ja_recusado", negociosFechados: 1 });
     expect(opsOf("contacts", "update")).toHaveLength(0);
     expect(auditSpy).not.toHaveBeenCalled();
@@ -203,7 +203,7 @@ describe("registrarSemInteresse", () => {
 
   it("rejection from acquisition is outside this rule: does not close deal", async () => {
     if (state.contato) state.contato.consent = { marketing: { granted: false, declined_at: "2026-10-01T00:00:00.000Z" } };
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toMatchObject({ gravado: false, motivo: "ja_recusado", negociosFechados: 0 });
     expect(closesRequestSpy).not.toHaveBeenCalled();
   });
@@ -211,11 +211,11 @@ describe("registrarSemInteresse", () => {
   it("failed enrollment UPDATE: repeated message completes service (event does not lock key)", async () => {
     state.inscricoes = [{ id: "insc-da-frase", status: "waiting_reply", current_node_id: "n1", conversation_id: "conv-prosp" }];
     state.falhasNoUpdateDaInscricao = 1;
-    const first = await registrarSemInteresse(databaseFake(), REQUEST);
+    const first = await recordNotInterested(databaseFake(), REQUEST);
     expect(first).toMatchObject({ gravado: true, followupsEncerrados: 0 });
     expect(opsOf("followup_enrollment_events", "insert")).toHaveLength(0);
 
-    const second = await registrarSemInteresse(databaseFake(), REQUEST);
+    const second = await recordNotInterested(databaseFake(), REQUEST);
     expect(second).toMatchObject({ gravado: false, motivo: "ja_recusado", followupsEncerrados: 1 });
     expect(state.inscricoes[0]?.status).toBe("cancelled");
     expect(opsOf("followup_enrollment_events", "insert")).toHaveLength(1);
@@ -224,7 +224,7 @@ describe("registrarSemInteresse", () => {
   it("enrollment already closed elsewhere: no false closed entry in timeline", async () => {
     state.inscricoes = [{ id: "insc-da-frase", status: "waiting_reply", current_node_id: "n1", conversation_id: "conv-prosp" }];
     state.outroEncerraAntesDoUpdate = true;
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toMatchObject({ gravado: true, followupsEncerrados: 0 });
     expect(opsOf("followup_enrollment_events", "insert")).toHaveLength(0);
   });
@@ -240,7 +240,7 @@ describe("registrarSemInteresse", () => {
       { id: "conv-x", metadata: { prospecting_campaign_id: "campanha-0" } },
       { id: "conv-atend", metadata: { origem: "inbox" } },
     ];
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toMatchObject({ gravado: true, followupsEncerrados: 2 });
     const canceled = opsOf("followup_enrollments", "update").map((o) => valueOf(o, "id"));
     expect(canceled.sort()).toEqual(["insc-da-frase", "insc-outra-campanha"]);
@@ -254,7 +254,7 @@ describe("registrarSemInteresse", () => {
 
   it("concurrent write between read and save is not erased: rereads and overlays it", async () => {
     state.concorrente = (consent) => ({ ...consent, profiling: { granted: true } });
-    const r = await registrarSemInteresse(databaseFake(), REQUEST);
+    const r = await recordNotInterested(databaseFake(), REQUEST);
     expect(r).toMatchObject({ gravado: true });
     const consent = state.contato?.consent as Record<string, Record<string, unknown>>;
     expect(consent.profiling).toEqual({ granted: true });
@@ -267,11 +267,11 @@ describe("registrarSemInteresse", () => {
 describe("desfazerSemInteresse", () => {
   it("restores prior consent and audits 'recusa_desfeita' with fence", async () => {
     if (state.contato)
-      state.contato.consent = consentComSemInteresse(
+      state.contato.consent = consentWithNotInterested(
         { marketing: { granted: true, granted_at: "2026-01-01T00:00:00.000Z" }, transactional: { granted: true } },
         { agora: "2026-11-14T11:00:00.000Z", origem: "ficha" },
       );
-    const r = await desfazerSemInteresse(databaseFake(), {
+    const r = await undoNotInterested(databaseFake(), {
       organizationId: ORG,
       contactId: CONTACT,
       actor: { type: "user", id: "admin-1" },
@@ -292,7 +292,7 @@ describe("desfazerSemInteresse", () => {
 
   it("acquisition rejection cannot be undone here", async () => {
     if (state.contato) state.contato.consent = { marketing: { granted: false, declined_at: "2026-10-01T00:00:00.000Z" } };
-    const r = await desfazerSemInteresse(databaseFake(), {
+    const r = await undoNotInterested(databaseFake(), {
       organizationId: ORG,
       contactId: CONTACT,
       actor: { type: "user", id: "admin-1" },

@@ -4,12 +4,12 @@
 import { useState, useTransition } from "react";
 
 import {
-  definirServidorMcpExterno,
-  type ResultadoRegistroDeServidorMcp,
+  setExternalMcpServer,
+  type McpServerRegistrationResult,
 } from "@/app/actions/settings/definirServidorMcpExterno";
 import {
-  listarFerramentasMcpExternas,
-  type ResultadoDaListagem,
+  listExternalMcpTools,
+  type ListResult,
 } from "@/app/actions/settings/listarFerramentasMcpExternas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,18 +17,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 /** Todo motivo de recusa que as DUAS actions sabem devolver. */
 type CodigoDeRecusa =
-  | Extract<ResultadoRegistroDeServidorMcp, { ok: false }>["error"]
-  | Extract<ResultadoDaListagem, { ok: false }>["error"];
+  | Extract<McpServerRegistrationResult, { ok: false }>["error"]
+  | Extract<ListResult, { ok: false }>["error"];
 
 /**
  * A frase de CADA recusa, em português — a chave de tradução é o próprio texto
  * (`lib/i18n/dicionario.ts`).
  */
-export const MENSAGEM_DA_RECUSA: Record<CodigoDeRecusa, string> = {
+export const REJECTION_MESSAGE: Record<CodigoDeRecusa, string> = {
   unauthenticated: "Your session expired. Sign in again to continue.",
   forbidden_role: "Only the installation owner registers this company's external server.",
   forbidden_tenant: "Could not identify the active company for this session.",
@@ -49,7 +49,7 @@ interface FerramentaAnunciada {
   readonly descricao: string | null;
 }
 
-export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liberadasIniciais?: string }) {
+export function ExternalMcpServerRegistration({ liberadasIniciais = "" }: { liberadasIniciais?: string }) {
   const t = useT();
   const [endpoint, setEndpoint] = useState("");
   const [chave, setChave] = useState("");
@@ -70,8 +70,8 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
 
   /** A recusa em frase; a do código leva ao desafio, que entrar de novo não traria. */
   function recusar(codigo: CodigoDeRecusa) {
-    if (codigo === "mfa_required") irAoDesafioDeMfa();
-    setErro(t(MENSAGEM_DA_RECUSA[codigo]));
+    if (codigo === "mfa_required") goToMfaChallenge();
+    setErro(t(REJECTION_MESSAGE[codigo]));
   }
 
   /** Zera o retrato da rodada anterior — nenhuma frase antiga sobrevive a um clique. */
@@ -91,7 +91,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
       return;
     }
     iniciar(async () => {
-      const r = await definirServidorMcpExterno({
+      const r = await setExternalMcpServer({
         endpoint,
         chave,
         escritasLiberadasConexao: liberadasConexao,
@@ -113,7 +113,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
     iniciar(async () => {
       // Endereço vazio é o contrato de APAGAR da action — a mesma porta do
       // salvar, com o mesmo gate de permissão e a mesma trilha de auditoria.
-      const r = await definirServidorMcpExterno({ endpoint: "", chave: "" });
+      const r = await setExternalMcpServer({ endpoint: "", chave: "" });
       if (!r.ok) {
         recusar(r.error);
         return;
@@ -129,7 +129,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
   function testar() {
     limparRetrato();
     iniciar(async () => {
-      const r = await listarFerramentasMcpExternas();
+      const r = await listExternalMcpTools();
       if (!r.ok) {
         recusar(r.error);
         return;

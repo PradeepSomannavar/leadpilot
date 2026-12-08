@@ -9,7 +9,7 @@ interface AdHierarchy {
   campaign_name: string | null;
 }
 
-export function useHierarquiaDoAnuncio(contactId: string, enabled: boolean) {
+export function useAdHierarchy(contactId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["contact", contactId, "hierarquia-do-anuncio"],
     enabled: Boolean(contactId) && enabled,

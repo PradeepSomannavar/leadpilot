@@ -2,36 +2,36 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import {
-  pausarIaPorAtendimentoManual,
-  type FalhaDaPausa,
-  type MotivoDaPausaNaoGravada,
+  pauseAiForManualCustomerService,
+  type PauseFailure,
+  type UnsavedPauseReason,
 } from "@/lib/escalacao/atendimento-manual";
-import { estamparAtribuicaoDoContato, metadataDoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
-import { ancoraCtwaDaMensagem } from "@/lib/leads/prova-meta-lead-submitted";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
+import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
-  ehNumeroInternoDeAviso,
-  registrarMensagemIgnorada,
+  isInternalNoticeNumber,
+  recordIgnoredMessage,
 } from "@/lib/escalacao/numero-interno-de-aviso";
-import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { extrairAtribuicaoMeta } from "../atribuicao-de-anuncio-oficial";
-import { aplicarEfeitosPosEntrada } from "../pos-entrada";
-import { encontrarContatoPorTelefone, encontrarContatoPorTelefoneComAnonimizacao } from "../contato-por-telefone";
-import { marcarConversaComMensagem } from "../marcar-conversa";
-import { gravarReacaoDeMensagem } from "../reacao";
+import { extractMetaAttribution } from "../atribuicao-de-anuncio-oficial";
+import { applyPostInboundEffects } from "../pos-entrada";
+import { findContactByPhone, findContactByPhoneWithAnonymization } from "../contato-por-telefone";
+import { markConversationWithMessage } from "../marcar-conversa";
+import { saveMessageReaction } from "../reacao";
 import { canonicalPhoneBR, phoneLookupVariants } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
-import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
+import { cleanFilename } from "@/lib/messaging/media/nome-de-arquivo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 import type {
   AppContactSyncEvent,
   InboundMessageEvent,
   OutboundEchoEvent,
   ReactionEvent,
 } from "./webhook";
-import { MOTIVO_CONTATO_ANONIMIZADO, MOTIVO_TITULAR_APAGADO, type ApagadosNoLote } from "./titular-apagado";
+import { ANONYMIZED_CONTACT_REASON, DELETED_DATA_SUBJECT_REASON, type BatchDeleted } from "./titular-apagado";
 
 type Admin = SupabaseClient;
 
@@ -40,7 +40,7 @@ export type IngestOutcome =
       status: "ingested";
       messageId: string;
       conversationId: string;
-      pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
+      pausaDaIANaoGravada?: UnsavedPauseReason;
     }
   | { status: "duplicate" }
   | { status: "no_session" }
@@ -76,7 +76,7 @@ async function findContactByVariants(
   orgId: string,
   waId: string,
 ): Promise<{ id: string; phone_number: string } | null> {
-  return encontrarContatoPorTelefone(admin as never, orgId, waId);
+  return findContactByPhone(admin as never, orgId, waId);
 }
 
 function bodyOfPreview(e: InboundMessageEvent | OutboundEchoEvent): string | null {
@@ -84,7 +84,7 @@ function bodyOfPreview(e: InboundMessageEvent | OutboundEchoEvent): string | nul
 }
 
 function previewOf(e: InboundMessageEvent): string {
-  return previaDaMensagem(bodyOfPreview(e), e.type);
+  return messagePreview(bodyOfPreview(e), e.type);
 }
 
 export async function ingestMetaInbound(
@@ -109,7 +109,7 @@ export async function ingestMetaInbound(
   const orgId = session.organization_id;
 
   if (
-    await consumirRespostaDoSuporteNoWhatsApp(admin, {
+    await consumeSupportReplyOnWhatsApp(admin, {
       organizationId: orgId,
       channelSessionId: session.id,
       identidade: {
@@ -145,8 +145,8 @@ export async function ingestMetaInbound(
     return { status: "failed", reason: `contato: ${errorContact?.message ?? "no id"}` };
   }
 
-  const assignment = extrairAtribuicaoMeta(e.referral);
-  if (assignment) await estamparAtribuicaoDoContato(admin, orgId, contactId as string, assignment);
+  const assignment = extractMetaAttribution(e.referral);
+  if (assignment) await stampContactAttribution(admin, orgId, contactId as string, assignment);
 
   const { data: conversationId, error: errorConversation } = await admin.rpc(
     "fn_upsert_wa_conversation" as never,
@@ -156,7 +156,7 @@ export async function ingestMetaInbound(
     return { status: "failed", reason: `conversa: ${errorConversation?.message ?? "no id"}` };
   }
 
-  const nameOfFile = nomeDeArquivoLimpo(e.media?.filename);
+  const nameOfFile = cleanFilename(e.media?.filename);
   const { data: inserted, error: errorInsert } = await admin
     .from("messages")
     .insert({
@@ -173,11 +173,11 @@ export async function ingestMetaInbound(
       media_mime: e.media?.mime ?? null,
       sent_at: e.sentAt.toISOString(),
       metadata: {
-        ...ancoraCtwaDaMensagem(assignment),
+        ...messageCtwaAnchor(assignment),
         ...(e.media ? { meta_media_id: e.media.id, voice: e.media.voice } : {}),
         ...(nameOfFile ? { media_filename: nameOfFile } : {}),
         ...(e.sharedContact ? { shared_contact: e.sharedContact } : {}),
-        ...metadataDoAnuncio(assignment),
+        ...adMetadata(assignment),
       },
     })
     .select("id")
@@ -188,7 +188,7 @@ export async function ingestMetaInbound(
     return { status: "failed", reason: `mensagem: ${errorInsert.message}` };
   }
 
-  await marcarConversaComMensagem(admin, {
+  await markConversationWithMessage(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
     direction: "inbound",
@@ -214,7 +214,7 @@ export async function ingestMetaInbound(
       );
     }
   }
-  await aplicarEfeitosPosEntrada(admin, {
+  await applyPostInboundEffects(admin, {
     organizationId: orgId,
     contactId: contactId as string,
     conversationId: conversationId as string,
@@ -233,7 +233,7 @@ export async function ingestMetaInbound(
 }
 
 function previewOfEcho(e: OutboundEchoEvent): string {
-  return previaDaMensagem(bodyOfPreview(e), e.type);
+  return messagePreview(bodyOfPreview(e), e.type);
 }
 
 export async function ingestMetaEcho(
@@ -258,8 +258,8 @@ export async function ingestMetaEcho(
   const orgId = sessionLocal.organization_id;
   const phoneLocal = `+${e.to.replace(/\D/g, "")}`;
 
-  if (await ehNumeroInternoDeAviso(admin, orgId, { kind: "phone", phone: phoneLocal, lid: null })) {
-    await registrarMensagemIgnorada(admin, orgId, { direction: "outbound", sessionId: sessionLocal.id });
+  if (await isInternalNoticeNumber(admin, orgId, { kind: "phone", phone: phoneLocal, lid: null })) {
+    await recordIgnoredMessage(admin, orgId, { direction: "outbound", sessionId: sessionLocal.id });
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
@@ -291,7 +291,7 @@ export async function ingestMetaEcho(
     return { status: "failed", reason: `conversa: ${errorConversationLocal?.message ?? "no id"}` };
   }
 
-  const nameOfFileLocal = nomeDeArquivoLimpo(e.media?.filename);
+  const nameOfFileLocal = cleanFilename(e.media?.filename);
   const { data: insertedLocal, error: errorInsertLocal } = await admin
     .from("messages")
     .insert({
@@ -323,7 +323,7 @@ export async function ingestMetaEcho(
     return { status: "failed", reason: `mensagem: ${errorInsertLocal.message}` };
   }
 
-  await marcarConversaComMensagem(admin, {
+  await markConversationWithMessage(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
     direction: "outbound",
@@ -350,8 +350,8 @@ export async function ingestMetaEcho(
     }
   }
 
-  let pauseOfAiNotStored: MotivoDaPausaNaoGravada | undefined;
-  await pausarIaPorAtendimentoManual(admin, {
+  let pauseOfAiNotStored: UnsavedPauseReason | undefined;
+  await pauseAiForManualCustomerService(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
     canal: "meta",
@@ -382,7 +382,7 @@ export async function ingestMetaEcho(
   };
 }
 
-function notifyPauseNotStored(failureLocal: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failureLocal: PauseFailure): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
     organizationId: failureLocal.organizationId,
@@ -402,7 +402,7 @@ export async function ingestMetaAppContactSync(
   ownerLocal2: ChannelTenantScope & {
     channelSessionId?: string;
   },
-  deletedItemsInBatch?: ApagadosNoLote,
+  deletedItemsInBatch?: BatchDeleted,
 ): Promise<IngestOutcome> {
   const nameLocal = e.name?.trim() ?? "";
   if (!nameLocal) return { status: "ignored", reason: "sem_nome" };
@@ -422,14 +422,14 @@ export async function ingestMetaAppContactSync(
   const orgId = sessionLocal2.organization_id;
   const phoneLocal2 = `+${e.phone.replace(/\D/g, "")}`;
 
-  if (await ehNumeroInternoDeAviso(admin, orgId, { kind: "phone", phone: phoneLocal2, lid: null })) {
+  if (await isInternalNoticeNumber(admin, orgId, { kind: "phone", phone: phoneLocal2, lid: null })) {
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
   const phoneCanonical = canonicalPhoneBR(phoneLocal2);
   if (deletedItemsInBatch) {
     if (deletedItemsInBatch.has(phoneCanonical)) {
-      return { status: "ignored", reason: MOTIVO_TITULAR_APAGADO };
+      return { status: "ignored", reason: DELETED_DATA_SUBJECT_REASON };
     }
   } else {
     const { data: deleted, error: errorDeleted } = await admin.rpc(
@@ -442,11 +442,11 @@ export async function ingestMetaAppContactSync(
         reason: `titular_apagado: ${errorDeleted?.message ?? "response without a boolean"}`,
       };
     }
-    if (deleted) return { status: "ignored", reason: MOTIVO_TITULAR_APAGADO };
+    if (deleted) return { status: "ignored", reason: DELETED_DATA_SUBJECT_REASON };
   }
 
-  const existingLocal2 = await encontrarContatoPorTelefoneComAnonimizacao(admin, orgId, e.phone);
-  if (existingLocal2?.is_anonymized) return { status: "ignored", reason: MOTIVO_CONTATO_ANONIMIZADO };
+  const existingLocal2 = await findContactByPhoneWithAnonymization(admin, orgId, e.phone);
+  if (existingLocal2?.is_anonymized) return { status: "ignored", reason: ANONYMIZED_CONTACT_REASON };
   const phone = existingLocal2?.phone_number
     ? canonicalPhoneBR(existingLocal2.phone_number)
     : canonicalPhoneBR(phoneLocal2);
@@ -500,17 +500,17 @@ export async function ingestMetaReaction(
   const orgId = sessionLocal3.organization_id;
 
   if (
-    await ehNumeroInternoDeAviso(admin, orgId, {
+    await isInternalNoticeNumber(admin, orgId, {
       kind: "phone",
       phone: `+${e.from.replace(/\D/g, "")}`,
       lid: null,
     })
   ) {
-    await registrarMensagemIgnorada(admin, orgId, { direction: "inbound", sessionId: sessionLocal3.id });
+    await recordIgnoredMessage(admin, orgId, { direction: "inbound", sessionId: sessionLocal3.id });
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
-  const outcome = await gravarReacaoDeMensagem(admin, {
+  const outcome = await saveMessageReaction(admin, {
     organizationId: orgId,
     channelSessionId: sessionLocal3.id,
     externalId: e.externalId,

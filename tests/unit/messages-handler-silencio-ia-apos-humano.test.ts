@@ -4,20 +4,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendMessageHandler } from '@/app/api/v1/messages/_handler';
 import type { HandlerCtx } from '@/lib/api/handlers/types';
 import type { SendMessageInput } from '@/lib/schemas';
-import { criarDubleDoHandler } from '@/tests/helpers/duble-do-handler';
+import { createHandlerDouble } from '@/tests/helpers/duble-do-handler';
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/send-whatsapp";
 import "@/lib/automation/actions/send-ai-message";
 import type { ActionCtx } from "@/lib/automation/types";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 const generation = vi.hoisted(() => ({ run: async () => ({ ok: true as const, texto: "Resposta gerada" }), authorize: vi.fn(async () => {}) }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({ gerarAbordagemDeFormulario: () => generation.run() }));
+vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({ generateFormOutreach: () => generation.run() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
-vi.mock("@/lib/automation/dados-do-formulario", () => ({ dadosDoFormularioDoContexto: async () => ({ dados: {}, origem: "form", origemDaAbordagem: "formulario" }) }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: generation.authorize }));
+vi.mock("@/lib/automation/dados-do-formulario", () => ({ formDataFromContext: async () => ({ dados: {}, origem: "form", origemDaAbordagem: "formulario" }) }));
+vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: generation.authorize }));
 const pacing = vi.hoisted(() => ({ run: async () => {} }));
-vi.mock("@/lib/automation/throttle", () => ({ espacarEnvio: () => pacing.run(), checkDailyLimit: vi.fn() }));
+vi.mock("@/lib/automation/throttle", () => ({ spaceOutSend: () => pacing.run(), checkDailyLimit: vi.fn() }));
 
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
@@ -59,7 +59,7 @@ const RPC_PATTERN = {
 };
 
 function doubleDo(botSilencedUntil: string | null, snapshot?: () => Record<string, unknown>) {
-  const { supabase, capturas } = criarDubleDoHandler({
+  const { supabase, capturas } = createHandlerDouble({
     conversation: conversationRow(botSilencedUntil),
     rpcData: snapshot ?? RPC_PATTERN,
   });
@@ -219,12 +219,12 @@ it("automation action preserves origin during pacing and two current sends arriv
     expect(generation.authorize).toHaveBeenCalledTimes(1);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(3);
     revision = 3;
-    const old = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "Caso antigo", serviceBoundary: boundary });
+    const old = await notifyCrmLead(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "Caso antigo", serviceBoundary: boundary });
     expect(old.avisado).toBe(false);
     expect(old.avisado ? null : old.porque).not.toMatch(/^(ia_nunca_falou_nesta_conversa|aviso_ja_enviado_na_janela)$/);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(3);
 
-    const notice = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "requested_human" });
+    const notice = await notifyCrmLead(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "requested_human" });
     expect(notice.avisado).toBe(true);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(4);
   } finally { await new Promise<void>((resolve) => receiver.close(() => resolve())); }

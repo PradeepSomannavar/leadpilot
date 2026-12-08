@@ -1,19 +1,19 @@
 
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 
-export interface AgenteBuscavel {
+export interface SearchableAgent {
   name: string;
 
   description?: string | null;
 }
 
 
-export function filtrarAgentes<T extends AgenteBuscavel>(agents: T[], search: string): T[] {
-  const term = termoSemAcento(search.trim());
+export function filterAgents<T extends SearchableAgent>(agents: T[], search: string): T[] {
+  const term = termWithoutAccents(search.trim());
   if (!term) return agents;
   return agents.filter((agent) => {
-    if (termoSemAcento(agent.name).includes(term)) return true;
-    return termoSemAcento(agent.description ?? "").includes(term);
+    if (termWithoutAccents(agent.name).includes(term)) return true;
+    return termWithoutAccents(agent.description ?? "").includes(term);
   });
 }

@@ -7,7 +7,7 @@ import { GET } from "@/app/api/v1/contacts/[id]/timeline/route";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({
-  nomesDosAtendentes: vi.fn(async () => new Map<string, string>()),
+  agentNames: vi.fn(async () => new Map<string, string>()),
 }));
 
 type Row = Record<string, unknown>;

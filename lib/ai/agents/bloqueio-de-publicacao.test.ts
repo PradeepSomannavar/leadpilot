@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { bloqueioDePublicacao, type EntradaDoBloqueio } from "./bloqueio-de-publicacao";
+import { publicationBlock, type PublicationBlockInput } from "./bloqueio-de-publicacao";
 
 
-function ready(over: Partial<EntradaDoBloqueio> = {}): EntradaDoBloqueio {
+function ready(over: Partial<PublicationBlockInput> = {}): PublicationBlockInput {
   return {
     temRascunhoVigente: true,
     formularioValido: true,
@@ -21,11 +21,11 @@ function ready(over: Partial<EntradaDoBloqueio> = {}): EntradaDoBloqueio {
 
 describe("bloqueioDePublicacao", () => {
   it("does not block when everything is in place", () => {
-    expect(bloqueioDePublicacao(ready())).toBeNull();
+    expect(publicationBlock(ready())).toBeNull();
   });
 
   it("PUBLISHES with the installation key without an org credential row", () => {
-    const reason = bloqueioDePublicacao(
+    const reason = publicationBlock(
       ready({
         chave: {
           daInstalacao: true,
@@ -40,7 +40,7 @@ describe("bloqueioDePublicacao", () => {
   });
 
   it("rejects the installation key when the provider key is absent from the environment", () => {
-    const reason = bloqueioDePublicacao(
+    const reason = publicationBlock(
       ready({
         provedor: "openai",
         chave: {
@@ -58,26 +58,26 @@ describe("bloqueioDePublicacao", () => {
 
 
   it("blocks publication, and only publication, when no number is selected", () => {
-    expect(bloqueioDePublicacao(ready({ numero: { estado: null } }))).toEqual({
+    expect(publicationBlock(ready({ numero: { estado: null } }))).toEqual({
       codigo: "sem_numero",
     });
   });
 
   it("blocks a disconnected number and states its status", () => {
-    expect(bloqueioDePublicacao(ready({ numero: { estado: "SCAN_QR_CODE" } }))).toEqual({
+    expect(publicationBlock(ready({ numero: { estado: "SCAN_QR_CODE" } }))).toEqual({
       codigo: "numero_desconectado",
       estado: "SCAN_QR_CODE",
     });
   });
 
   it("accepts lowercase channel status as the same status", () => {
-    expect(bloqueioDePublicacao(ready({ numero: { estado: "working" } }))).toBeNull();
+    expect(publicationBlock(ready({ numero: { estado: "working" } }))).toBeNull();
   });
 
 
   it("requires a choice when not using the installation key and no row matches", () => {
     expect(
-      bloqueioDePublicacao(
+      publicationBlock(
         ready({
           chave: {
             daInstalacao: false,
@@ -93,7 +93,7 @@ describe("bloqueioDePublicacao", () => {
     "rejects org credentials in status %s",
     (state) => {
       expect(
-        bloqueioDePublicacao(
+        publicationBlock(
           ready({
             chave: {
               daInstalacao: false,
@@ -108,7 +108,7 @@ describe("bloqueioDePublicacao", () => {
 
   it("accepts validated org credentials", () => {
     expect(
-      bloqueioDePublicacao(
+      publicationBlock(
         ready({
           chave: {
             daInstalacao: false,
@@ -133,12 +133,12 @@ describe("bloqueioDePublicacao", () => {
       },
       numero: { estado: null },
     });
-    expect(bloqueioDePublicacao(everythingWrong)).toEqual({ codigo: "sem_rascunho" });
-    expect(bloqueioDePublicacao({ ...everythingWrong, temRascunhoVigente: true })).toEqual({
+    expect(publicationBlock(everythingWrong)).toEqual({ codigo: "sem_rascunho" });
+    expect(publicationBlock({ ...everythingWrong, temRascunhoVigente: true })).toEqual({
       codigo: "formulario_invalido",
     });
     expect(
-      bloqueioDePublicacao({
+      publicationBlock({
         ...everythingWrong,
         temRascunhoVigente: true,
         formularioValido: true,
@@ -146,26 +146,26 @@ describe("bloqueioDePublicacao", () => {
     ).toEqual({ codigo: "alteracoes_nao_salvas" });
   });
   it("allows publishing a router member without its own number when the router channel is WORKING", () => {
-    expect(bloqueioDePublicacao(ready({
+    expect(publicationBlock(ready({
       numero: { estado: null },
       roteador: { estadoDoCanal: "WORKING" },
     }))).toBeNull();
   });
 
   it("does not release an ordinary agent without a number or router", () => {
-    expect(bloqueioDePublicacao(ready({ numero: { estado: null }, roteador: null })))
+    expect(publicationBlock(ready({ numero: { estado: null }, roteador: null })))
       .toEqual({ codigo: "sem_numero" });
   });
 
   it("blocks a router member with a disconnected channel", () => {
-    expect(bloqueioDePublicacao(ready({
+    expect(publicationBlock(ready({
       numero: { estado: null },
       roteador: { estadoDoCanal: "STOPPED" },
     }))).toEqual({ codigo: "numero_desconectado", estado: "STOPPED" });
   });
 
   it("does not ignore pending edits even with a connected router", () => {
-    expect(bloqueioDePublicacao(ready({
+    expect(publicationBlock(ready({
       numero: { estado: null },
       roteador: { estadoDoCanal: "WORKING" },
       alteracoesNaoSalvas: true,

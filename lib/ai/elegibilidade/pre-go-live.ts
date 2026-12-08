@@ -45,7 +45,7 @@ function asObject(metadata: unknown): Record<string, unknown> {
 }
 
 /** Lê o estado sem transformar allowlist legado em "aberto" por engano. */
-export function lerModoDeAcessoDaIa(metadata: unknown): AiAccessMode {
+export function readAiAccessMode(metadata: unknown): AiAccessMode {
   const value = asObject(metadata);
   if (value.ai_gate !== "allowlist") return "open";
   return value.ai_gate_mode === AI_GATE_PRE_GO_LIVE ? "pre_go_live" : "allowlist";
@@ -55,7 +55,7 @@ export function lerModoDeAcessoDaIa(metadata: unknown): AiAccessMode {
  * Lista validada e canônica. Metadata antiga ou editada manualmente falha
  * fechado: item inválido é ignorado, nunca vira um match permissivo.
  */
-export function lerNumerosDeTeste(metadata: unknown): string[] {
+export function readTestNumbers(metadata: unknown): string[] {
   const raw = asObject(metadata)[AI_TEST_PHONE_NUMBERS_KEY];
   if (!Array.isArray(raw)) return [];
 
@@ -67,12 +67,12 @@ export function lerNumerosDeTeste(metadata: unknown): string[] {
   return [...new Set(numbers)];
 }
 
-export function preGoLiveAtivo(metadata: unknown): boolean {
-  return lerModoDeAcessoDaIa(metadata) === "pre_go_live";
+export function isPreGoLiveActive(metadata: unknown): boolean {
+  return readAiAccessMode(metadata) === "pre_go_live";
 }
 
 
-export function metadataInicialDoCanal(): Record<string, unknown> {
+export function initialChannelMetadata(): Record<string, unknown> {
   return {
     ai_gate: "allowlist",
     ai_gate_mode: AI_GATE_PRE_GO_LIVE,
@@ -81,7 +81,7 @@ export function metadataInicialDoCanal(): Record<string, unknown> {
 }
 
 
-export function numeroPodeTestar(
+export function canNumberTest(
   contactPhone: string | null | undefined,
   testNumbers: readonly string[],
 ): boolean {

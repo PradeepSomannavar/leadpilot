@@ -22,13 +22,13 @@ const resultSchema = z.object({
   com_agendamento_que_nao_conta: z.number().int().nonnegative().default(0),
 });
 
-export type ResultadoClientePelaAgenda = z.infer<typeof resultSchema>;
+export type CustomerFromAppointmentResult = z.infer<typeof resultSchema>;
 
 /**
  * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
  * would reach people using the product in Spanish in Portuguese.
  */
-export type ErroClientePelaAgenda =
+export type CustomerFromAppointmentError =
   | "sessao"
   | "somente_leitura"
   | "sem_empresa"
@@ -37,13 +37,13 @@ export type ErroClientePelaAgenda =
   | "tente_de_novo"
   | "falha";
 
-export type RespostaClientePelaAgenda =
-  | ({ ok: true } & ResultadoClientePelaAgenda)
-  | { ok: false; erro: ErroClientePelaAgenda };
+export type CustomerFromAppointmentResponse =
+  | ({ ok: true } & CustomerFromAppointmentResult)
+  | { ok: false; erro: CustomerFromAppointmentError };
 
-export async function definirClientePelaAgenda(
+export async function setCustomerFromAppointment(
   isEnabled: boolean,
-): Promise<RespostaClientePelaAgenda> {
+): Promise<CustomerFromAppointmentResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, erro: "falha" };

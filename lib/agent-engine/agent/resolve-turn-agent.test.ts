@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { EstadoDaTarefa } from '@/lib/ai/decisao/config';
-import type { EscolhaDoJev, JevNoRoteador } from '@/lib/ai/decisao/roteador';
+import type { TaskState } from '@/lib/ai/decisao/config';
+import type { JevChoice, JevInRouter } from '@/lib/ai/decisao/roteador';
 
-import { agenteDoDestino, destinoDoVeredito, resolveConversationTurn, resolveTurnAgent } from './resolve-turn-agent';
+import { destinationAgent, verdictDestination, resolveConversationTurn, resolveTurnAgent } from './resolve-turn-agent';
 import type { PublishedAgentConfig } from './agent-config';
 import type { IntentVerdict } from './intent-classifier';
 import type { LoadedRouter } from './router-config';
@@ -79,9 +79,9 @@ const baseInput = {
   conversationId: 'conv-1',
 };
 
-function jevFake(state: EstadoDaTarefa = 'desligada', selection: Promise<EscolhaDoJev | null> = Promise.resolve(null), mode: 'comparacao' | 'sob_demanda' = 'comparacao') {
-  const jev = { estado: Promise.resolve(state), escolha: selection, modo: Promise.resolve(mode), observar: vi.fn<JevNoRoteador['observar']>() };
-  return { jev, consultarJev: vi.fn((): JevNoRoteador => jev) };
+function jevFake(state: TaskState = 'desligada', selection: Promise<JevChoice | null> = Promise.resolve(null), mode: 'comparacao' | 'sob_demanda' = 'comparacao') {
+  const jev = { estado: Promise.resolve(state), escolha: selection, modo: Promise.resolve(mode), observar: vi.fn<JevInRouter['observar']>() };
+  return { jev, consultarJev: vi.fn((): JevInRouter => jev) };
 }
 
 function makeDeps(overrides: {
@@ -575,7 +575,7 @@ describe('resolveConversationTurn — short classifier context', () => {
   });
 });
 
-function selectionLocal(intentName: string | null, confidence: number, stateLocal: 'observando' | 'decidindo'): EscolhaDoJev {
+function selectionLocal(intentName: string | null, confidence: number, stateLocal: 'observando' | 'decidindo'): JevChoice {
   return {
     estado: stateLocal,
     veredito: { intentName, confidence },
@@ -649,7 +649,7 @@ describe('Jev in the router (Jev wave 2, block 2.2)', () => {
   });
 
   it('observing: turn does NOT await Jev; regular AI applies, observation emits on Jev reply', async () => {
-    const slow = deferred<EscolhaDoJev | null>();
+    const slow = deferred<JevChoice | null>();
     const jev = jevFake('observando', slow.promessa);
 
 
@@ -740,7 +740,7 @@ describe('Jev in the router (Jev wave 2, block 2.2)', () => {
 
   describe('R2 — without regular AI, today\'s rule applies, NEVER Jev', () => {
     it('no sticky: classifier_failed and fallback; turn does not await Jev', async () => {
-      const slowLocal = deferred<EscolhaDoJev | null>();
+      const slowLocal = deferred<JevChoice | null>();
       const jev = jevFake('decidindo', slowLocal.promessa);
       const { out } = await run({ daIa: null, jev });
       expect(out.outcome).toBe('classifier_failed');
@@ -844,13 +844,13 @@ describe('destinoDoVeredito — single rule (rules 2 to 5 without loading agents
     ['sem sticky, intenção desconhecida', undefined, null, { intentName: 'financeiro', confidence: 0.99 }, 'no_match', 'agent-reserva'],
     ['sticky, intenção desconhecida', sticky, 'vendas', { intentName: 'financeiro', confidence: 0.99 }, 'sticky', 'agent-vendas'],
   ] as const)('%s', (_case, stickyMember, stickyIntent, verdict, outcome, agent) => {
-    const d = destinoDoVeredito(r, stickyMember, stickyIntent, verdict);
+    const d = verdictDestination(r, stickyMember, stickyIntent, verdict);
     expect(d.outcome).toBe(outcome);
-    expect(agenteDoDestino(r, d)).toBe(agent);
+    expect(destinationAgent(r, d)).toBe(agent);
   });
 
   it("no router fallback agent means session's published agent; 'fallback' label on both sides", () => {
-    expect(agenteDoDestino(router(), destinoDoVeredito(router(), undefined, null, null))).toBe('fallback');
+    expect(destinationAgent(router(), verdictDestination(router(), undefined, null, null))).toBe('fallback');
   });
 });
 

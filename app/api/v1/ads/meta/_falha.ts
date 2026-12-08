@@ -1,14 +1,14 @@
 /** Maps a read failure to an HTTP response. */
 import { fail, type ApiError } from "@/lib/api/wrappers";
 import type { NextResponse } from "next/server";
-import type { FalhaDeLeitura } from "@/lib/plataformas-de-anuncio/types";
+import type { ReadFailure } from "@/lib/plataformas-de-anuncio/types";
 
 interface Options {
   requestId?: string;
 }
 
-export function respostaDeFalha(
-  failure: FalhaDeLeitura,
+export function failureResponse(
+  failure: ReadFailure,
   detalhe: string,
   { requestId }: Options = {},
 ): NextResponse<ApiError> {
@@ -61,7 +61,7 @@ export function respostaDeFalha(
 }
 
 /** A missing credential is a configuration failure, not a read failure. */
-export function respostaSemConexao(
+export function noConnectionResponse(
   motivo: "sem_conexao" | "cifra_indisponivel",
   { requestId }: Options = {},
 ): NextResponse<ApiError> {

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MfaEnrollModal } from "./MfaEnrollModal";
-import { TETO_DA_ESPERA_MS } from "./teto-da-espera";
+import { WAIT_CAP_MS } from "./teto-da-espera";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (value: string) => value }));
 vi.mock("@/app/actions/auth/enrollMfa", () => ({ enrollMfa: vi.fn() }));
@@ -30,7 +30,7 @@ describe("MfaEnrollModal — a espera tem teto", () => {
     expect(screen.getByText("Generating QR code...")).toBeInTheDocument();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
+      await vi.advanceTimersByTimeAsync(WAIT_CAP_MS + 500);
     });
 
     expect(screen.queryByText("Generating QR code...")).not.toBeInTheDocument();

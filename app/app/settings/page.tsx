@@ -3,8 +3,8 @@ import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 import type { Metadata } from "next";
 import { NavHub } from "@/components/shell/NavHub";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { enabledModules } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function SettingsHubPage() {
   const activeOrg = await resolveActiveOrg(user);
   const idioma = user.idioma;
 
-  const ligados = await modulosLigados(createAdminClient());
+  const ligados = await enabledModules(createAdminClient());
   const agencia =
     ligados.includes("agencias") &&
     activeOrg &&
@@ -27,8 +27,8 @@ export default async function SettingsHubPage() {
     <>
       {agencia && (
         <Link className="mx-6 mt-6 block rounded-lg border p-6" href={porta.href}>
-          <h2 className="font-semibold">{traduzir(porta.label, idioma)}</h2>
-          <p className="text-sm text-muted-foreground">{traduzir(porta.description, idioma)}</p>
+          <h2 className="font-semibold">{translate(porta.label, idioma)}</h2>
+          <p className="text-sm text-muted-foreground">{translate(porta.description, idioma)}</p>
         </Link>
       )}
       <NavHub
@@ -38,8 +38,8 @@ export default async function SettingsHubPage() {
         interfaceSettings={activeOrg?.interface_settings}
         // A porta do banco externo mora neste hub, e só existe com o módulo ligado.
         modulosLigados={ligados}
-        title={traduzir("Settings", idioma)}
-        subtitle={traduzir("Your account, your company's data, and who has access to what.", idioma)}
+        title={translate("Settings", idioma)}
+        subtitle={translate("Your account, your company's data, and who has access to what.", idioma)}
         locale={idioma}
       />
     </>

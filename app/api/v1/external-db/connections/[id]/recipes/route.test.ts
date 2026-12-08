@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: deps.admin,
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: deps.modulo,
+  isModuleEnabled: deps.modulo,
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: deps.rate,
@@ -29,10 +29,10 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
 vi.mock("@/lib/external-db/receitas/instancias", async (importOriginal) => {
   const actual = await importOriginal() as typeof import("@/lib/external-db/receitas/instancias");
   return {
-    lerReceitasDoBanco: deps.receitas,
-    validarFixosDaReceita: deps.validarFixos,
-    atualizarReceitasSchema: actual.atualizarReceitasSchema,
-    ErroDeFixosInvalidos: actual.ErroDeFixosInvalidos,
+    readRecipesFromDatabase: deps.receitas,
+    validateRecipeFixedParams: deps.validarFixos,
+    updateRecipesSchema: actual.updateRecipesSchema,
+    InvalidFixedParamsError: actual.InvalidFixedParamsError,
   };
 });
 vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => {
@@ -43,11 +43,11 @@ vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => {
   };
 });
 vi.mock("../../../_falha", () => ({
-  seModuloDesligado: deps.moduloDesligado,
+  ifModuleDisabled: deps.moduloDesligado,
 }));
 
 import { GET, PUT } from "./route";
-import { ErroDeFixosInvalidos } from "@/lib/external-db/receitas/instancias";
+import { InvalidFixedParamsError } from "@/lib/external-db/receitas/instancias";
 import type { receitaDe } from "@/lib/external-db/receitas/registro";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -220,7 +220,7 @@ describe("PUT /connections/:id/recipes", () => {
 
   it("invalid fixed parameters: the 422 carries the field PATH in details.fieldErrors", async () => {
     deps.validarFixos.mockImplementation(() => {
-      throw new ErroDeFixosInvalidos("wordpress-conteudo", {
+      throw new InvalidFixedParamsError("wordpress-conteudo", {
         "esconder.meta_key": [
           "Use only letters, numbers, underscores and hyphens in the field name.",
         ],

@@ -1,24 +1,24 @@
-import { canalQueReportaConversao } from "@/lib/channels/conversao-pelo-canal";
+import { channelReportingConversion } from "@/lib/channels/conversao-pelo-canal";
 import type { ChannelConversionInput, ChannelConversionResult } from "@/lib/channels/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
-import { transporteDe, ehPlataformaConhecida } from "@/lib/plataformas-de-anuncio/registry";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
+import { transportFor, isKnownPlatform } from "@/lib/plataformas-de-anuncio/registry";
 import type {
-  ConversaoOffline,
-  NomeDoEvento,
-  ResultadoDeEnvio,
+  OfflineConversion,
+  EventName,
+  SendResult,
 } from "@/lib/plataformas-de-anuncio/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerAtribuicao } from "./leitura-da-atribuicao";
-import { lerValorDaConversa } from "./valor-da-conversa";
-import { lerVendaPeloCanal } from "./venda-pelo-canal";
-import { ehEventoDeEtapa } from "./regras-google";
+import { readAttribution } from "./leitura-da-atribuicao";
+import { readConversationValue } from "./valor-da-conversa";
+import { readChannelSale } from "./venda-pelo-canal";
+import { isStageEvent } from "./regras-google";
 import {
-  EVENTOS_DE_ETAPA_NO_CANAL,
-  ehEventoDeEtapaMeta,
-  rotuloDoEventoDaMeta,
+  CHANNEL_STAGE_EVENTS,
+  isMetaStageEvent,
+  metaEventLabel,
 } from "./regras-meta";
-import { lerRegistro, registraEnvio } from "./registro-de-envio";
+import { readRecord, recordSend } from "./registro-de-envio";
 
 const CONSUMER_KEY = "conversoes.venda";
 
@@ -30,23 +30,23 @@ const ok = (status: HandlerResult["status"], detail?: string): HandlerResult => 
   detail,
 });
 
-export interface EventoDeEtapa {
+export interface StageEvent {
   ocorridoEm: string;
-  evento?: NomeDoEvento;
+  evento?: EventName;
   googleActionId?: string;
   eventoMeta?: string;
 }
 
-export async function processarConversao(
+export async function processConversion(
   row: EventRow,
-  qualification?: EventoDeEtapa,
+  qualification?: StageEvent,
 ): Promise<HandlerResult> {
-  const EVENT: NomeDoEvento = qualification ? (qualification.evento ?? "QualifiedLead") : "Purchase";
+  const EVENT: EventName = qualification ? (qualification.evento ?? "QualifiedLead") : "Purchase";
   if (
     !qualification &&
     row.event_type === "ad_conversion.retry_requested" &&
-    (ehEventoDeEtapa(row.payload.event_name) ||
-      ehEventoDeEtapaMeta(row.payload.event_name) ||
+    (isStageEvent(row.payload.event_name) ||
+      isMetaStageEvent(row.payload.event_name) ||
       row.payload.event_name === "LeadSubmitted")
   )
     return ok("skipped", "outro_evento");
@@ -81,7 +81,7 @@ export async function processarConversao(
     contact_id: string | null;
   };
 
-  const record = await lerRegistro(admin, row.organization_id, lead.id, EVENT);
+  const record = await readRecord(admin, row.organization_id, lead.id, EVENT);
   if (!qualification && lead.status !== "won" && !record?.remote_request_id)
     return ok("skipped", "nao_e_ganho");
   if (record?.status === "sent") {
@@ -89,12 +89,12 @@ export async function processarConversao(
   }
 
   const read =
-    record?.remote_request_id && ehPlataformaConhecida(record.platform)
+    record?.remote_request_id && isKnownPlatform(record.platform)
       ? {
           temAtribuicao: true as const,
           atribuicao: { plataforma: record.platform, cliqueDeOrigem: "", telefone: null },
         }
-      : await lerAtribuicao(admin, row.organization_id, lead.contact_id);
+      : await readAttribution(admin, row.organization_id, lead.contact_id);
   if (!read.temAtribuicao) return ok("skipped", read.motivo);
 
   const { plataforma: platformLocal, cliqueDeOrigem: clickOfSource, telefone: phoneLocal } = read.atribuicao;
@@ -121,7 +121,7 @@ export async function processarConversao(
     protocol?: string | null,
     requestedIn?: string | null,
   ) =>
-    registraEnvio(admin, {
+    recordSend(admin, {
       organizationId: row.organization_id,
       leadId: lead.id,
       plataforma: platformLocal,
@@ -147,7 +147,7 @@ export async function processarConversao(
       solicitadoEm: requestedIn,
     });
 
-  const transport = transporteDe(platformLocal);
+  const transport = transportFor(platformLocal);
   if (!transport) {
     await registers("skipped", "plataforma_sem_transporte");
     return ok("skipped", "plataforma_sem_transporte");
@@ -160,7 +160,7 @@ export async function processarConversao(
     platformLocal === "meta_ads";
   let withoutValue = !qualification && !record?.remote_request_id && valueOfSale === null;
   const readValueInConversation = async () => {
-    const readLocal = await lerValorDaConversa(
+    const readLocal = await readConversationValue(
       admin,
       row.organization_id,
       lead.contact_id,
@@ -182,7 +182,7 @@ export async function processarConversao(
     return ok("skipped", "sem_valor");
   }
 
-  const credential = await lerCredencial(admin, row.organization_id, platformLocal, {
+  const credential = await readCredential(admin, row.organization_id, platformLocal, {
     exigirAcaoDeVenda: !qualification,
   });
   if (!credential.ok) {
@@ -199,8 +199,8 @@ export async function processarConversao(
     ) {
       let channel = null;
       try {
-        if (await lerVendaPeloCanal(admin, row.organization_id))
-          channel = await canalQueReportaConversao(admin, row.organization_id, lead.contact_id);
+        if (await readChannelSale(admin, row.organization_id))
+          channel = await channelReportingConversion(admin, row.organization_id, lead.contact_id);
       } catch (err) {
         return {
           consumer_key: CONSUMER_KEY,
@@ -264,7 +264,7 @@ export async function processarConversao(
   }
   if (qualification && !record?.event_occurred_at) {
     await registers("skipped", "nova_tentativa_agendada");
-    const saved = await lerRegistro(admin, row.organization_id, lead.id, EVENT);
+    const saved = await readRecord(admin, row.organization_id, lead.id, EVENT);
     if (qualification.eventoMeta) {
       if (!saved?.event_occurred_at || !saved.meta_event_name)
         throw new Error("Stage event snapshot missing.");
@@ -281,7 +281,7 @@ export async function processarConversao(
     }
   }
 
-  const conversion: ConversaoOffline = {
+  const conversion: OfflineConversion = {
     organizationId: row.organization_id,
     leadId: lead.id,
     evento: EVENT,
@@ -310,7 +310,7 @@ export async function processarConversao(
   return outcomeLocal(result, Boolean(credential.credencial.testEventCode));
 
   async function outcomeLocal(
-    resultLocal: ResultadoDeEnvio,
+    resultLocal: SendResult,
     modeOfTest: boolean,
   ): Promise<HandlerResult> {
     if (resultLocal.tipo === "processando") {
@@ -378,20 +378,20 @@ export async function processarConversao(
 const EVENT_OUTSIDE_OF_CHANNEL = "evento_fora_do_canal";
 
 function eventOutsideOfChannel(name: string): string {
-  return `Event chosen: ${rotuloDoEventoDaMeta(name)} (${name}).`;
+  return `Event chosen: ${metaEventLabel(name)} (${name}).`;
 }
 
 function eventToChannel(
-  qualificationLocal: EventoDeEtapa | undefined,
+  qualificationLocal: StageEvent | undefined,
   snapshot: string | null | undefined,
 ): ChannelConversionInput["event"] | null {
   if (!qualificationLocal) return "Purchase";
   if (!qualificationLocal.eventoMeta) return null;
   const nameLocal = snapshot ?? qualificationLocal.eventoMeta;
-  return EVENTOS_DE_ETAPA_NO_CANAL.find((e) => e === nameLocal) ?? null;
+  return CHANNEL_STAGE_EVENTS.find((e) => e === nameLocal) ?? null;
 }
 
-function ofChannel(r: ChannelConversionResult): ResultadoDeEnvio {
+function ofChannel(r: ChannelConversionResult): SendResult {
   if (r.outcome === "ok") return { tipo: "ok", detalhe: r.detail };
   if (r.outcome === "retry")
     return { tipo: "transitorio", detalhe: r.detail, tentarEmMs: r.retryInMs };
@@ -400,7 +400,7 @@ function ofChannel(r: ChannelConversionResult): ResultadoDeEnvio {
 
 async function handle(row: EventRow): Promise<HandlerResult> {
   try {
-    return await processarConversao(row);
+    return await processConversion(row);
   } catch {
     return {
       consumer_key: CONSUMER_KEY,
@@ -411,7 +411,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
 }
 
-export const conversaoDeVendaHandler: EventHandler = {
+export const saleConversionHandler: EventHandler = {
   key: CONSUMER_KEY,
   naOrgParada: "pula",
   events: ["lead.won", "lead.stage_changed", "ad_conversion.retry_requested"],

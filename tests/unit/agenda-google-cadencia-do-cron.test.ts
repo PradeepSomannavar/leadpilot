@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { JANELA_DE_RENOVACAO_MS } from "@/app/api/v1/cron/agenda-google-refresh/route";
+import { RENEWAL_WINDOW_MS } from "@/app/api/v1/cron/agenda-google-refresh/route";
 
 const ENTRYPOINT = readFileSync(
   path.join(process.cwd(), "docker/scheduler/entrypoint.sh"),
@@ -31,7 +31,7 @@ describe("the cadence of Google calendar rounds", () => {
   });
 
   it("renewal runs CLEARLY within the window — otherwise the token expires between ticks", () => {
-    const windowInMinutes = JANELA_DE_RENOVACAO_MS / 60_000;
+    const windowInMinutes = RENEWAL_WINDOW_MS / 60_000;
     const interval = intervalInMinutes("agenda-google-refresh");
     expect(interval).not.toBeNull();
     expect(interval!).toBeLessThan(windowInMinutes);

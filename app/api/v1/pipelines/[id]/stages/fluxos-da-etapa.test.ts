@@ -6,11 +6,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import {
   ORG_ID,
-  OUTRA_ORG,
+  OTHER_ORG,
   PIPE,
   authOk,
-  etapa,
-  grafoDeFluxo,
+  stage,
+  flowGraph,
   makeDb,
 } from "@/tests/helpers/stages-db-double";
 
@@ -26,8 +26,8 @@ const FLOW_A = "11111111-aaaa-4aaa-8aaa-111111111111";
 const VERSION_A = "99999999-9999-4999-8999-999999999999";
 
 const stages = () => [
-  etapa({ id: STAGE_A, name: "Proposal", position: 1000 }),
-  etapa({ id: STAGE_B, name: "Pago", position: 2000, is_won: true }),
+  stage({ id: STAGE_A, name: "Proposal", position: 1000 }),
+  stage({ id: STAGE_B, name: "Pago", position: 2000, is_won: true }),
 ];
 
 /** A pointer as stored in the database. `over` lets the test override only the field under test. */
@@ -44,7 +44,7 @@ function pointer(over: Record<string, unknown> = {}) {
 }
 
 /** The active flow version — by default, just fixed text and a trigger node. */
-function version(graph: unknown = grafoDeFluxo()) {
+function version(graph: unknown = flowGraph()) {
   return { id: VERSION_A, organization_id: ORG_ID, graph };
 }
 
@@ -162,7 +162,7 @@ describe("GET /api/v1/pipelines/[id]/stages — flows armed by stage (#3603)", (
         pointer({
           id: "77777777-aaaa-4aaa-8aaa-777777777777",
           name: "Fluxo de outra empresa",
-          organization_id: OUTRA_ORG,
+          organization_id: OTHER_ORG,
         }),
         pointer({
           id: "88888888-aaaa-4aaa-8aaa-888888888888",
@@ -183,8 +183,8 @@ describe("GET /api/v1/pipelines/[id]/stages — flows armed by stage (#3603)", (
     const db = dbWithActiveVersion({
       stages: [
         ...stages(),
-        etapa({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Negociação", position: 1500 }),
-        etapa({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Canceled", position: 3000 }),
+        stage({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Negociação", position: 1500 }),
+        stage({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Canceled", position: 3000 }),
       ],
       pointers: [
         pointer(),
@@ -219,7 +219,7 @@ describe("GET /api/v1/pipelines/[id]/stages — flows armed by stage (#3603)", (
     makeDb({
       stages: stages(),
       pointers: [pointer()],
-      flowVersions: [version(grafoDeFluxo({ gatilho: false }))],
+      flowVersions: [version(flowGraph({ gatilho: false }))],
     });
 
     const byId = await readStages();
@@ -232,7 +232,7 @@ describe("GET /api/v1/pipelines/[id]/stages — flows armed by stage (#3603)", (
     makeDb({
       stages: stages(),
       pointers: [pointer()],
-      flowVersions: [version(grafoDeFluxo({ pedeIA: true }))],
+      flowVersions: [version(flowGraph({ pedeIA: true }))],
       // An agent that lists the flow but has follow-up DISABLED does not arm it.
       // Neither does a draft-only agent with follow-up enabled.
       agentVersions: [
@@ -253,7 +253,7 @@ describe("GET /api/v1/pipelines/[id]/stages — flows armed by stage (#3603)", (
     makeDb({
       stages: stages(),
       pointers: [pointer()],
-      flowVersions: [version(grafoDeFluxo({ pedeIA: true }))],
+      flowVersions: [version(flowGraph({ pedeIA: true }))],
       agentVersions: [agent([FLOW_A])],
     });
 

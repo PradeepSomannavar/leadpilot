@@ -97,10 +97,10 @@ function worldDoCrm() {
 }
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
-  avisarLeadDoCrm: vi.fn(async () => ({ avisado: true })),
+  notifyCrmLead: vi.fn(async () => ({ avisado: true })),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: vi.fn(async () => ({
+  decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",
     bloqueioPorAllowlist: false,
@@ -115,7 +115,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => worldDoCrm() }
 
 vi.mock("@/lib/atendimento/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
-  expectativaDeAtendimento: vi.fn(async () => ({ frase: "A equipe dará continuidade." })),
+  customerServiceExpectation: vi.fn(async () => ({ frase: "A equipe dará continuidade." })),
 }));
 vi.mock("@/lib/leads/agent-activity", () => ({ emitAgentActivityForContact: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/cron/scheduler", () => ({ cancelPendingCronsForLead: vi.fn(async () => {}) }));

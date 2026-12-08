@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { StaleServiceBoundaryError } from "../atendimento/fronteira";
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "./engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "./engine";
 import type { FlowGraph } from "./graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "./node-handlers";
 
@@ -101,7 +101,7 @@ describe("dormant dispatch — calendar guard does not cancel", () => {
     const { db, patches, avisos: noticesLocal, agendaChamada: calendarCallLocal } = buildDb({ fronteiraVencida: false });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollmentDormant());
+    await advanceActiveEnrollment(deps, enrollmentDormant());
 
 
     expect(calendarCallLocal).toEqual([]);
@@ -114,7 +114,7 @@ describe("dormant dispatch — calendar guard does not cancel", () => {
     const { db, patches, avisos: noticesLocal2 } = buildDb({ fronteiraVencida: true });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollmentDormant());
+    await advanceActiveEnrollment(deps, enrollmentDormant());
 
     expect(
       patches.some(
@@ -130,7 +130,7 @@ describe("cancellation reason identifies rejecting guard", () => {
     const { db, patches, avisos: noticesLocal3 } = buildDb({ fronteiraVencida: true });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollmentDormant());
+    await advanceActiveEnrollment(deps, enrollmentDormant());
 
     const cancellation = patches.find((p) => p.status === "cancelled");
     expect(cancellation?.cancel_reason).toBe("Conversation closed or replaced");
@@ -141,7 +141,7 @@ describe("cancellation reason identifies rejecting guard", () => {
     const { db, patches, avisos: noticesLocal4 } = buildDb({ fronteiraVencida: false, agendaVencida: true });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollmentActive());
+    await advanceActiveEnrollment(deps, enrollmentActive());
 
     const cancellationLocal = patches.find((p) => p.status === "cancelled");
     expect(cancellationLocal?.cancel_reason).toBe("Follow-up schedule expired");

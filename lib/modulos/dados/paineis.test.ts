@@ -58,7 +58,7 @@ beforeEach(() => {
 describe("paineisDaEntidade", () => {
   it("returns the painel of the objeto that declara referência to the contact", async () => {
     mocks.rows.mockReturnValue({ data: [installation()], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
 
     expect(await dashboardsOfEntity("contato", ORG)).toEqual([
       { modulo: "odontograma", objeto: "marcacao" },
@@ -71,7 +71,7 @@ describe("paineisDaEntidade", () => {
       withoutRef.extension_artifacts.manifest.data.objetos[0] as unknown as Record<string, unknown>
     ).refs = [];
     mocks.rows.mockReturnValue({ data: [withoutRef], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
 
     expect(await dashboardsOfEntity("contato", ORG)).toEqual([]);
   });
@@ -80,14 +80,14 @@ describe("paineisDaEntidade", () => {
     const declarative = installation();
     (declarative.extension_artifacts.manifest as Record<string, unknown>).profile = "declarative";
     mocks.rows.mockReturnValue({ data: [declarative], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
 
     expect(await dashboardsOfEntity("contato", ORG)).toEqual([]);
   });
 
   it("⭐ company without none ficha nãthe recebe painel — nem the name of the módulo", async () => {
     mocks.rows.mockReturnValue({ data: [installation()], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
     mocks.contagem.mockReturnValue({ count: 0, error: null });
 
     expect(await dashboardsOfEntity("contato", OTHER)).toEqual([]);
@@ -95,7 +95,7 @@ describe("paineisDaEntidade", () => {
 
   it("⭐ and the company with ficha recebe — senãthe the case of cima seria vacuidade", async () => {
     mocks.rows.mockReturnValue({ data: [installation()], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
     mocks.contagem.mockReturnValue({ count: 3, error: null });
 
     expect(await dashboardsOfEntity("contato", ORG)).toEqual([
@@ -105,14 +105,14 @@ describe("paineisDaEntidade", () => {
 
   it("the contagem é pedida with the organizaçãthe DADA, and NEVER without filtro", async () => {
     mocks.rows.mockReturnValue({ data: [installation()], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
     await dashboardsOfEntity("contato", OTHER);
     expect(mocks.orgsPedidas).toEqual([OTHER]);
   });
 
   it("contagem that failure nãthe vira painel — failure fechada, how the resto", async () => {
     mocks.rows.mockReturnValue({ data: [installation()], error: null });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
     mocks.contagem.mockReturnValue({ count: null, error: { code: "42P01", message: "sem tabela" } });
 
     expect(await dashboardsOfEntity("contato", ORG)).toEqual([]);
@@ -120,7 +120,7 @@ describe("paineisDaEntidade", () => {
 
   it("failure of reading returns lista vazia — the ficha of the contact nãthe depende disto", async () => {
     mocks.rows.mockReturnValue({ data: null, error: { message: "fora do ar" } });
-    const { paineisDaEntidade: dashboardsOfEntity } = await import("./paineis");
+    const { entityDashboards: dashboardsOfEntity } = await import("./paineis");
 
     expect(await dashboardsOfEntity("contato", ORG)).toEqual([]);
   });

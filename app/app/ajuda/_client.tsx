@@ -4,16 +4,16 @@ import Link from "next/link";
 
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { blocosVisiveis } from "@/lib/ajuda/hub";
-import { destinosDaInterface } from "@/lib/navigation/interface";
-import { BlocoDoPapel } from "./_papel";
+import { visibleBlocks } from "@/lib/ajuda/hub";
+import { interfaceDestinations } from "@/lib/navigation/interface";
+import { RoleBlock } from "./_papel";
 
-export function AjudaConteudo() {
+export function HelpContent() {
   const t = useT();
   const { user, activeOrg } = useAuth();
   // Same context enriched by the layout, and the same rule as the Sidebar.
   // Empty arrays are intentional: undefined would turn off these filters.
-  const destinations = destinosDaInterface(
+  const destinations = interfaceDestinations(
     activeOrg?.interface_settings,
     user.is_platform_admin && !user.support,
     activeOrg?.role ?? null,
@@ -22,7 +22,7 @@ export function AjudaConteudo() {
   );
   // Update reads also allow platform access during support. This is not the
   // role bypass used by regular shortcuts (settings/atualizacao/page.tsx).
-  const blocks = blocosVisiveis(user.is_platform_admin, destinations);
+  const blocks = visibleBlocks(user.is_platform_admin, destinations);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -36,7 +36,7 @@ export function AjudaConteudo() {
       </header>
 
       {/* Apply role visibility BEFORE indexing: "can I?" before "where?". */}
-      <BlocoDoPapel papel={activeOrg?.role ?? null} destinos={destinations} />
+      <RoleBlock papel={activeOrg?.role ?? null} destinos={destinations} />
 
       <div className="grid gap-6 md:grid-cols-2">
         {blocks.map((block) => (

@@ -1,17 +1,17 @@
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
-import { decideMotivoDaPerda, recusaDeMotivoDaPerdaPeloBanco } from "@/lib/leads/motivo-da-perda";
+import { decideLossReason, databaseLossReasonRejection } from "@/lib/leads/motivo-da-perda";
 
 
 
 
-export interface EstagioCandidato {
+export interface CandidateStage {
   id: string;
   name: string;
   agent_stage_hint: string | null;
@@ -20,7 +20,7 @@ export interface EstagioCandidato {
   is_lost?: boolean | null;
 }
 
-export type DestinoDoAgente =
+export type AgentDestination =
   | { move: true; stageId: string; stageName: string }
 
   | { move: false; motivo: "sem_mapeamento"; passo: string }
@@ -63,17 +63,17 @@ export type DestinoDoAgente =
   | { move: false; motivo: "perda_sem_motivo"; passo: string; stageName: string };
 
 
-export function resolveDestinoDoAgente(
-  stages: EstagioCandidato[],
+export function resolveAgentDestination(
+  stages: CandidateStage[],
   step: string,
   stageCurrentId: string,
-): DestinoDoAgente {
+): AgentDestination {
   const target = stages.find((e) => !e.is_archived && e.agent_stage_hint === step);
   if (!target) return { move: false, motivo: "sem_mapeamento", passo: step };
   if (target.id === stageCurrentId) return { move: false, motivo: "ja_esta_la", passo: step };
 
 
-  const verdict = decideMotivoDaPerda({ etapaDeDestino: target });
+  const verdict = decideLossReason({ etapaDeDestino: target });
 
 
   if (!verdict.ok) return { move: false, motivo: "perda_sem_motivo", passo: step, stageName: target.name };
@@ -81,7 +81,7 @@ export function resolveDestinoDoAgente(
 }
 
 
-export function razaoDaMudancaPeloAgente(stageName: string, step: string): string {
+export function agentChangeReason(stageName: string, step: string): string {
   return `Moved to ${stageName} by the assistant (conversation step "${step}")`;
 }
 
@@ -91,13 +91,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import { resolveActiveLeadForContact } from "@/lib/leads/active-lead";
 import { stageChangeReason } from "@/lib/leads/activity-emitter";
-import { podeOperarNoFunil } from "./escopo-de-funil";
-import { lerPosicaoDeEntrada } from "@/lib/leads/posicao-de-entrada";
+import { canOperateInPipeline } from "./escopo-de-funil";
+import { readEntryPosition } from "@/lib/leads/posicao-de-entrada";
 
-export interface ResultadoDaSincronizacao {
+export interface SyncResult {
   moveu: boolean;
 
   motivo:
@@ -121,7 +121,7 @@ export interface ResultadoDaSincronizacao {
 }
 
 
-export async function sincronizaEstagioDoAgente(
+export async function syncAgentStage(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -130,7 +130,7 @@ export async function sincronizaEstagioDoAgente(
 
     escopoDeFunis?: readonly string[];
   },
-): Promise<ResultadoDaSincronizacao> {
+): Promise<SyncResult> {
 
 
   const { data: leadRows, error: errorLeads } = await admin
@@ -175,7 +175,7 @@ export async function sincronizaEstagioDoAgente(
 
 
   if (input.escopoDeFunis !== undefined) {
-    const verdict = podeOperarNoFunil(input.escopoDeFunis, lead.pipeline_id);
+    const verdict = canOperateInPipeline(input.escopoDeFunis, lead.pipeline_id);
     if (!verdict.permitido) {
       return {
         moveu: false,
@@ -202,8 +202,8 @@ export async function sincronizaEstagioDoAgente(
     return { moveu: false, motivo: "indisponivel", leadId: lead.id, detalhe: errorStages.message };
   }
 
-  const destination = resolveDestinoDoAgente(
-    (stageRows ?? []) as EstagioCandidato[],
+  const destination = resolveAgentDestination(
+    (stageRows ?? []) as CandidateStage[],
     input.passo,
     lead.stage_id,
   );
@@ -219,17 +219,17 @@ export async function sincronizaEstagioDoAgente(
 
 
 
-  const settings = await settingsDoFunil(admin, lead.pipeline_id);
+  const settings = await pipelineSettings(admin, lead.pipeline_id);
   const stagesCandidates = (stageRows ?? []) as Array<{
     id: string;
     is_lost?: boolean | null;
     is_won?: boolean | null;
   }>;
   const stageOfDestination = stagesCandidates.find((s) => s.id === destination.stageId);
-  const verdictOfFields = validaCamposExigidos({
+  const verdictOfFields = validateRequiredFields({
     lead: lead as unknown as Record<string, unknown>,
     settingsDoFunil: settings,
-    camposComAnexo: await camposComAnexo(admin, settings, input.organizationId, lead.id),
+    camposComAnexo: await fieldsWithAttachment(admin, settings, input.organizationId, lead.id),
     destino: {
       stageId: destination.stageId,
       desfecho: stageOfDestination?.is_won ? "won" : stageOfDestination?.is_lost ? "lost" : null,
@@ -240,7 +240,7 @@ export async function sincronizaEstagioDoAgente(
       moveu: false,
       motivo: "campos_obrigatorios",
       leadId: lead.id,
-      detalhe: recusaDeCamposObrigatorios(verdictOfFields.faltando, null).mensagem,
+      detalhe: requiredFieldsRejection(verdictOfFields.faltando, null).mensagem,
 
 
       stageName: destination.stageName,
@@ -256,7 +256,7 @@ export async function sincronizaEstagioDoAgente(
     .maybeSingle();
 
   const serviceOrigin = await observeServiceOrigin(admin, input.organizationId, input.contactId);
-  const position = await lerPosicaoDeEntrada(admin, input.organizationId, destination.stageId);
+  const position = await readEntryPosition(admin, input.organizationId, destination.stageId);
   const { data: updated, error } = await admin
     .from("crm_leads")
     .update({ stage_id: destination.stageId, ...(position === null ? {} : { position_in_stage: position }) })
@@ -272,7 +272,7 @@ export async function sincronizaEstagioDoAgente(
   if (error) {
 
 
-    const rejection = recusaDeMotivoDaPerdaPeloBanco(error);
+    const rejection = databaseLossReasonRejection(error);
     if (rejection) {
       return {
         moveu: false,
@@ -308,7 +308,7 @@ export async function sincronizaEstagioDoAgente(
     payload: { passo_do_agente: input.passo, de: lead.stage_id, para: destination.stageId },
   });
   if (!activity.ok) {
-    await registraFalhaDeAtividade(admin, {
+    await recordActivityFailure(admin, {
       organizationId: input.organizationId,
       leadId: lead.id,
       tipo: "stage_changed",

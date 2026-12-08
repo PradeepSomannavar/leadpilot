@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
-import { renderizar } from "@/lib/campanhas/renderizador";
-import { patchDoNome } from "@/lib/contacts/nome-da-agenda";
-import { nomeDoContato, rotuloDoContato, rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { renderFollowupText } from "@/lib/automation/texto-do-followup";
+import { render } from "@/lib/campanhas/renderizador";
+import { namePatch } from "@/lib/contacts/nome-da-agenda";
+import { contactName, contactLabel, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 
 const APELIDO = "Maria caloteira";
@@ -32,7 +32,7 @@ describe("the name of the calendar does not appear in the message", () => {
   });
 
   it("follow-up: neither {{name}} nor the explicit path contain the nickname", () => {
-    const text = renderizarTextoDeFollowup(
+    const text = renderFollowupText(
       "Oi {{nome}}, {{primeiro_nome}}! Lembrete para {{contact.address_book_name}}.",
       { contact: CONTACT },
     );
@@ -42,7 +42,7 @@ describe("the name of the calendar does not appear in the message", () => {
   });
 
   it("campaign: recipient name is missing, and variable is marked as missing", () => {
-    const r = renderizar("Oi {{nome}}, {{primeiro_nome}}", { nome: nomeDoContato(CONTACT) });
+    const r = render("Oi {{nome}}, {{primeiro_nome}}", { nome: contactName(CONTACT) });
     expect(r.texto).not.toContain("Maria");
     expect(r.faltando).toEqual(expect.arrayContaining(["nome", "primeiro_nome"]));
   });
@@ -52,12 +52,12 @@ describe("the name of the calendar does not appear in the message", () => {
   });
 
   it("label that goes out to the client (PDF of the proposal) appears on the phone, not on the nickname", () => {
-    expect(nomeDoContato(CONTACT)).toBeNull();
-    expect(rotuloDoContato(CONTACT)).not.toContain("Maria");
+    expect(contactName(CONTACT)).toBeNull();
+    expect(contactLabel(CONTACT)).not.toContain("Maria");
   });
 
   it("the scan writes the agenda only in the team field", () => {
-    const patch = patchDoNome(CONTACT, { agenda: APELIDO, perfil: null });
+    const patch = namePatch(CONTACT, { agenda: APELIDO, perfil: null });
     expect(patch).toEqual({ address_book_name: APELIDO });
     expect(patch).not.toHaveProperty("name");
     expect(patch).not.toHaveProperty("display_name");
@@ -66,13 +66,13 @@ describe("the name of the calendar does not appear in the message", () => {
 
 describe("control: the team sees the name", () => {
   it("labelParaAEquipe shows the agenda when there is no name chosen in the CRM", () => {
-    expect(rotuloParaAEquipe(CONTACT)).toBe(APELIDO);
+    expect(labelForTeam(CONTACT)).toBe(APELIDO);
   });
 
   it("the name chosen in the CRM wins the agenda; the agenda beats the profile nickname", () => {
-    expect(rotuloParaAEquipe({ ...CONTACT, name: "Maria Souza" })).toBe("Maria Souza");
-    expect(rotuloParaAEquipe({ ...CONTACT, display_name: "Mari" })).toBe(APELIDO);
-    expect(rotuloParaAEquipe({ ...CONTACT, address_book_name: null, display_name: "Mari" })).toBe("Mari");
+    expect(labelForTeam({ ...CONTACT, name: "Maria Souza" })).toBe("Maria Souza");
+    expect(labelForTeam({ ...CONTACT, display_name: "Mari" })).toBe(APELIDO);
+    expect(labelForTeam({ ...CONTACT, address_book_name: null, display_name: "Mari" })).toBe("Mari");
   });
 });
 

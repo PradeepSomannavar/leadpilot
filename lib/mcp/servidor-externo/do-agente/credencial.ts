@@ -6,25 +6,25 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-import { abrir, apagado, cifrar } from "../cifra";
+import { decrypt, clearedSecretColumns, encrypt } from "../cifra";
 import {
-  ErroDeOauth,
-  type ClienteOauth,
-  type OpcoesDeRede,
-  type TokensDoContato,
-  gerarCodeVerifier,
-  montarUrlDeAutorizacao,
-  novoState,
-  renovar,
-  revogar,
+  OauthError,
+  type OauthClient,
+  type NetworkOptions,
+  type ContactTokens,
+  generateCodeVerifier,
+  buildAuthorizationUrl,
+  newState,
+  refresh,
+  revoke,
 } from "./oauth";
-import { urlDeInicioMcp, urlDoCallbackMcp } from "./enderecos";
-import type { ServidorDoAgenteComSegredo } from "./registro";
+import { mcpStartUrl, mcpCallbackUrl } from "./enderecos";
+import type { AgentServerWithSecret } from "./registro";
 
 
-export const VALIDADE_DO_PEDIDO_MS = 10 * 60 * 1000;
+export const REQUEST_TTL_MS = 10 * 60 * 1000;
 
-export const MARGEM_DE_RENOVACAO_MS = 60 * 1000;
+export const REFRESH_MARGIN_MS = 60 * 1000;
 
 
 
@@ -32,7 +32,7 @@ export const MARGEM_DE_RENOVACAO_MS = 60 * 1000;
  * Os escopos de um pedido: os do cadastro, ou o step-up pedido pelo servidor —
  * sempre LIMITADOS aos `escopos_pedidos` (o terceiro não amplia o que o admin …
  */
-export function escoposDoPedido(registration: readonly string[], requests?: readonly string[]): string[] {
+export function requestScopes(registration: readonly string[], requests?: readonly string[]): string[] {
   if (!requests || requests.length === 0) return [...registration];
   if (registration.length === 0) return [];
   const allowed = new Set(registration);
@@ -44,25 +44,25 @@ export function escoposDoPedido(registration: readonly string[], requests?: read
  * Cria o pedido de uso único e devolve o LINK CURTO. O contato e a conversa
  * vêm do turno (quem chama é o runtime, nunca o modelo).
  */
-export async function criarPedidoDeAutorizacao(
+export async function createAuthorizationRequest(
   supabase: SupabaseClient,
   entry: {
-    servidor: ServidorDoAgenteComSegredo;
+    servidor: AgentServerWithSecret;
     contactId: string;
     conversationId?: string;
     escopos?: readonly string[];
   },
 ): Promise<{ link: string; expiraEm: Date } | null> {
-  const state = novoState();
-  const expiresAt = new Date(Date.now() + VALIDADE_DO_PEDIDO_MS);
+  const state = newState();
+  const expiresAt = new Date(Date.now() + REQUEST_TTL_MS);
   const { error } = await supabase.from("mcp_oauth_pedidos").insert({
     id: state,
     organization_id: entry.servidor.organizationId,
     servidor_id: entry.servidor.id,
     contact_id: entry.contactId,
     conversation_id: entry.conversationId ?? null,
-    ...cifrar("code_verifier", gerarCodeVerifier()),
-    escopos: escoposDoPedido(entry.servidor.escoposPedidos, entry.escopos),
+    ...encrypt("code_verifier", generateCodeVerifier()),
+    escopos: requestScopes(entry.servidor.escoposPedidos, entry.escopos),
     expira_em: expiresAt.toISOString(),
   });
   if (error) {
@@ -73,10 +73,10 @@ export async function criarPedidoDeAutorizacao(
     });
     return null;
   }
-  return { link: urlDeInicioMcp(state), expiraEm: expiresAt };
+  return { link: mcpStartUrl(state), expiraEm: expiresAt };
 }
 
-export interface PedidoLido {
+export interface ReadRequest {
   id: string;
   organizationId: string;
   servidorId: string;
@@ -86,8 +86,8 @@ export interface PedidoLido {
   escopos: string[];
 }
 
-function readRequest(row: Record<string, unknown>): PedidoLido | null {
-  const codeVerifier = abrir("code_verifier", row);
+function readRequest(row: Record<string, unknown>): ReadRequest | null {
+  const codeVerifier = decrypt("code_verifier", row);
   if (!codeVerifier || typeof row.id !== "string") return null;
   return {
     id: row.id,
@@ -106,7 +106,7 @@ const COLUMNS_OF_REQUEST =
 const STATE_VALID = /^[A-Za-z0-9_-]{43}$/;
 
 
-export async function pedidoValido(supabase: SupabaseClient, state: string): Promise<PedidoLido | null> {
+export async function validRequest(supabase: SupabaseClient, state: string): Promise<ReadRequest | null> {
   if (!STATE_VALID.test(state)) return null;
   const { data, error } = await supabase
     .from("mcp_oauth_pedidos")
@@ -120,7 +120,7 @@ export async function pedidoValido(supabase: SupabaseClient, state: string): Pro
 }
 
 
-export async function consumirPedido(supabase: SupabaseClient, state: string): Promise<PedidoLido | null> {
+export async function consumeRequest(supabase: SupabaseClient, state: string): Promise<ReadRequest | null> {
   if (!STATE_VALID.test(state)) return null;
   const now = new Date().toISOString();
   const { data, error } = await supabase
@@ -136,12 +136,12 @@ export async function consumirPedido(supabase: SupabaseClient, state: string): P
 }
 
 /** URL do authorization server para o pedido — o destino do 302 do link curto. */
-export function urlDeAutorizacaoDoPedido(server: ServidorDoAgenteComSegredo, request: PedidoLido): string | null {
+export function requestAuthorizationUrl(server: AgentServerWithSecret, request: ReadRequest): string | null {
   if (!server.oauth || !server.oauthClientId) return null;
-  return montarUrlDeAutorizacao({
+  return buildAuthorizationUrl({
     authorizationEndpoint: server.oauth.authorization_endpoint,
     clientId: server.oauthClientId,
-    redirectUri: urlDoCallbackMcp(server.id),
+    redirectUri: mcpCallbackUrl(server.id),
     state: request.id,
     codeVerifier: request.codeVerifier,
     escopos: request.escopos,
@@ -150,7 +150,7 @@ export function urlDeAutorizacaoDoPedido(server: ServidorDoAgenteComSegredo, req
 }
 
 /** O cliente OAuth do servidor, para troca, renovação e revogação. */
-export function clienteDoServidor(server: ServidorDoAgenteComSegredo): ClienteOauth | null {
+export function serverClient(server: AgentServerWithSecret): OauthClient | null {
   if (!server.oauth || !server.oauthClientId) return null;
   return {
     tokenEndpoint: server.oauth.token_endpoint,
@@ -164,7 +164,7 @@ export function clienteDoServidor(server: ServidorDoAgenteComSegredo): ClienteOa
 
 // ─── Credencial ──────────────────────────────────────────────────────────────
 
-export interface CredencialDoContato {
+export interface ContactCredential {
   id: string;
   versao: number;
   accessToken: string;
@@ -176,10 +176,10 @@ export interface CredencialDoContato {
 const COLUMNS_OF_CREDENTIAL =
   "id, versao, access_token_encrypted, access_token_iv, access_token_tag, refresh_token_encrypted, refresh_token_iv, refresh_token_tag, expira_em, escopos, revogado_em, revogar_apos";
 
-function columnsOfTokens(tokens: TokensDoContato) {
+function columnsOfTokens(tokens: ContactTokens) {
   return {
-    ...cifrar("access_token", tokens.accessToken),
-    ...(tokens.refreshToken ? cifrar("refresh_token", tokens.refreshToken) : apagado("refresh_token")),
+    ...encrypt("access_token", tokens.accessToken),
+    ...(tokens.refreshToken ? encrypt("refresh_token", tokens.refreshToken) : clearedSecretColumns("refresh_token")),
     expira_em: tokens.expiraEm ? tokens.expiraEm.toISOString() : null,
     escopos: tokens.escopos,
   };
@@ -189,12 +189,12 @@ function columnsOfTokens(tokens: TokensDoContato) {
  * A credencial VIVA do contato para o servidor, ou `null`. Revogada, com
  * revogação vencida ou com cifra que não abre = sem credencial.
  */
-export async function credencialDoContato(
+export async function contactCredential(
   supabase: SupabaseClient,
   organizationId: string,
   serverId: string,
   contactId: string,
-): Promise<CredencialDoContato | null> {
+): Promise<ContactCredential | null> {
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
     .select(COLUMNS_OF_CREDENTIAL)
@@ -208,13 +208,13 @@ export async function credencialDoContato(
   if (typeof row.revogar_apos === "string" && new Date(row.revogar_apos).getTime() <= Date.now()) {
     return null;
   }
-  const accessToken = abrir("access_token", row);
+  const accessToken = decrypt("access_token", row);
   if (!accessToken) return null;
   return {
     id: String(row.id),
     versao: Number(row.versao),
     accessToken,
-    refreshToken: abrir("refresh_token", row),
+    refreshToken: decrypt("refresh_token", row),
     expiraEm: typeof row.expira_em === "string" ? new Date(row.expira_em) : null,
     escopos: Array.isArray(row.escopos) ? (row.escopos as string[]) : [],
   };
@@ -224,15 +224,15 @@ export async function credencialDoContato(
  * Grava a credencial nova do (servidor, contato). Se havia uma viva, ela é
  * REVOGADA no terceiro antes (uma autorização nova substitui a anterior). …
  */
-export async function gravarCredencial(
+export async function saveCredential(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
+  server: AgentServerWithSecret,
   contactId: string,
-  tokens: TokensDoContato,
-  options?: OpcoesDeRede & { revogarApos?: Date | null },
+  tokens: ContactTokens,
+  options?: NetworkOptions & { revogarApos?: Date | null },
 ): Promise<boolean> {
-  const previous = await credencialDoContato(supabase, server.organizationId, server.id, contactId);
-  if (previous) await revogarNoTerceiro(server, previous, options);
+  const previous = await contactCredential(supabase, server.organizationId, server.id, contactId);
+  if (previous) await revokeAtProvider(server, previous, options);
   const { error } = await supabase.from("contato_mcp_credenciais").upsert(
     {
       organization_id: server.organizationId,
@@ -261,7 +261,7 @@ export async function gravarCredencial(
 }
 
 /** Apaga a credencial (sem revogar no terceiro) — `invalid_grant`, LGPD. */
-export async function apagarCredencial(
+export async function deleteCredential(
   supabase: SupabaseClient,
   organizationId: string,
   credentialId: string,
@@ -273,14 +273,14 @@ export async function apagarCredencial(
 const WAIT_OF_RENEWAL_OTHER_MS = 400;
 
 
-export async function renovarCredencial(
+export async function refreshCredential(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
+  server: AgentServerWithSecret,
   contactId: string,
-  credential: CredencialDoContato,
-  options?: OpcoesDeRede,
-): Promise<CredencialDoContato | null> {
-  const customer = clienteDoServidor(server);
+  credential: ContactCredential,
+  options?: NetworkOptions,
+): Promise<ContactCredential | null> {
+  const customer = serverClient(server);
   if (!customer || !credential.refreshToken) return null;
 
   const claimed = credential.versao + 1;
@@ -295,15 +295,15 @@ export async function renovarCredencial(
   if (errorOfClaim) return null;
   if (!claim) {
     await new Promise((ok) => setTimeout(ok, WAIT_OF_RENEWAL_OTHER_MS));
-    const reread = await credencialDoContato(supabase, server.organizationId, server.id, contactId);
+    const reread = await contactCredential(supabase, server.organizationId, server.id, contactId);
     return reread && reread.accessToken !== credential.accessToken ? reread : null;
   }
 
-  let newValues: TokensDoContato;
+  let newValues: ContactTokens;
   try {
-    newValues = await renovar(customer, credential.refreshToken, credential.escopos, options);
+    newValues = await refresh(customer, credential.refreshToken, credential.escopos, options);
   } catch (err) {
-    if (err instanceof ErroDeOauth && err.codigo === "invalid_grant") {
+    if (err instanceof OauthError && err.codigo === "invalid_grant") {
       await supabase
         .from("contato_mcp_credenciais")
         .delete()
@@ -328,7 +328,7 @@ export async function renovarCredencial(
     .maybeSingle();
   if (error || !data) {
 
-    return credencialDoContato(supabase, server.organizationId, server.id, contactId);
+    return contactCredential(supabase, server.organizationId, server.id, contactId);
   }
   return {
     id: credential.id,
@@ -341,27 +341,27 @@ export async function renovarCredencial(
 }
 
 
-export function expiraLogo(c: CredencialDoContato, now: number = Date.now()): boolean {
-  return c.expiraEm !== null && c.expiraEm.getTime() - now < MARGEM_DE_RENOVACAO_MS;
+export function expiresSoon(c: ContactCredential, now: number = Date.now()): boolean {
+  return c.expiraEm !== null && c.expiraEm.getTime() - now < REFRESH_MARGIN_MS;
 }
 
 /**
  * O token pronto para o turno: lido do banco PELO CONTATO DO TURNO e renovado
  * se está para expirar. `null` = sem acesso (monta `solicitar_acesso_*`).
  */
-export async function credencialProntaParaOTurno(
+export async function turnReadyCredential(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
+  server: AgentServerWithSecret,
   contactId: string,
-  options?: OpcoesDeRede,
-): Promise<CredencialDoContato | null> {
-  const read = await credencialDoContato(supabase, server.organizationId, server.id, contactId);
+  options?: NetworkOptions,
+): Promise<ContactCredential | null> {
+  const read = await contactCredential(supabase, server.organizationId, server.id, contactId);
   if (!read) return null;
-  if (!expiraLogo(read)) return read;
-  return renovarCredencial(supabase, server, contactId, read, options);
+  if (!expiresSoon(read)) return read;
+  return refreshCredential(supabase, server, contactId, read, options);
 }
 
-export async function marcarUso(supabase: SupabaseClient, organizationId: string, credentialId: string): Promise<void> {
+export async function markUsed(supabase: SupabaseClient, organizationId: string, credentialId: string): Promise<void> {
   await supabase
     .from("contato_mcp_credenciais")
     .update({ ultimo_uso_em: new Date().toISOString() })
@@ -372,18 +372,18 @@ export async function marcarUso(supabase: SupabaseClient, organizationId: string
 
 
 
-export async function revogarNoTerceiro(
-  server: ServidorDoAgenteComSegredo,
-  credential: Pick<CredencialDoContato, "accessToken" | "refreshToken">,
-  options?: OpcoesDeRede,
+export async function revokeAtProvider(
+  server: AgentServerWithSecret,
+  credential: Pick<ContactCredential, "accessToken" | "refreshToken">,
+  options?: NetworkOptions,
 ): Promise<boolean> {
   const revocationEndpoint = server.oauth?.revocation_endpoint;
-  const customer = clienteDoServidor(server);
+  const customer = serverClient(server);
   if (!revocationEndpoint || !customer) return false;
   const target = { clientId: customer.clientId, clientSecret: customer.clientSecret ?? null, recurso: customer.recurso, revocationEndpoint };
   let ok = true;
-  if (credential.refreshToken) ok = (await revogar(target, credential.refreshToken, "refresh_token", options)) && ok;
-  ok = (await revogar(target, credential.accessToken, "access_token", options)) && ok;
+  if (credential.refreshToken) ok = (await revoke(target, credential.refreshToken, "refresh_token", options)) && ok;
+  ok = (await revoke(target, credential.accessToken, "access_token", options)) && ok;
   return ok;
 }
 
@@ -391,11 +391,11 @@ export async function revogarNoTerceiro(
  * Revoga (terceiro + banco) uma credencial VIVA lida pelo id, dentro da
  * organização. `apagar` remove a linha inteira (LGPD, servidor
  */
-export async function revogarCredencialPorId(
+export async function revokeCredentialById(
   supabase: SupabaseClient,
-  server: ServidorDoAgenteComSegredo,
+  server: AgentServerWithSecret,
   credentialId: string,
-  options?: OpcoesDeRede & { apagar?: boolean },
+  options?: NetworkOptions & { apagar?: boolean },
 ): Promise<{ revogadaNoTerceiro: boolean } | null> {
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
@@ -412,8 +412,8 @@ export async function revogarCredencialPorId(
   const { data: won, error: errorOfClaim } = await supabase
     .from("contato_mcp_credenciais")
     .update({
-      ...apagado("access_token"),
-      ...apagado("refresh_token"),
+      ...clearedSecretColumns("access_token"),
+      ...clearedSecretColumns("refresh_token"),
       versao: version + 1,
       revogado_em: now,
       atualizado_em: now,
@@ -426,16 +426,16 @@ export async function revogarCredencialPorId(
     .maybeSingle();
   if (errorOfClaim || !won) return null;
 
-  const accessToken = abrir("access_token", row);
+  const accessToken = decrypt("access_token", row);
   const revokedInThirdParty = accessToken
-    ? await revogarNoTerceiro(server, { accessToken, refreshToken: abrir("refresh_token", row) }, options)
+    ? await revokeAtProvider(server, { accessToken, refreshToken: decrypt("refresh_token", row) }, options)
     : false;
-  if (options?.apagar) await apagarCredencial(supabase, server.organizationId, credentialId);
+  if (options?.apagar) await deleteCredential(supabase, server.organizationId, credentialId);
   return { revogadaNoTerceiro: revokedInThirdParty };
 }
 
 /** O que a ficha do contato mostra: nunca o token. */
-export interface AcessoDoContato {
+export interface ContactAccess {
   id: string;
   servidorId: string;
   servidorNome: string;
@@ -446,11 +446,11 @@ export interface AcessoDoContato {
   revogarApos: string | null;
 }
 
-export async function listarAcessosDoContato(
+export async function listContactAccess(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
-): Promise<AcessoDoContato[]> {
+): Promise<ContactAccess[]> {
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
     .select("id, servidor_id, escopos, criado_em, ultimo_uso_em, revogar_apos, ai_agent_mcp_servers(nome, agent_id)")

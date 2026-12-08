@@ -8,7 +8,7 @@ const { listar: list, patch } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
-  listarFerramentasMcpExternas: list,
+  listExternalMcpTools: list,
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
 // `t` returns the key: the text read here is the Portuguese shown by the screen.
@@ -16,8 +16,8 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { ServidorExternoNoAtendimento } from "@/app/app/ai/agents/[id]/_components/ServidorExternoNoAtendimento";
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { ExternalServerInCustomerService } from "@/app/app/ai/agents/[id]/_components/ServidorExternoNoAtendimento";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 
 /** The three ERP tools from the #3586 report, all declared read-only. */
 const TOOLS = [
@@ -51,7 +51,7 @@ function Bancada({
   const [toolIds, setToolIds] = useState<string[]>(initialIds);
   return (
     <>
-      <ServidorExternoNoAtendimento
+      <ExternalServerInCustomerService
         agentId="66666666-6666-4666-8666-666666666666"
         inicial={initialValue}
         toolIds={toolIds}
@@ -206,13 +206,13 @@ describe("agent editor — external MCP server tools (#3586)", () => {
   });
 
   it("at the capability limit, selecting another is rejected and tool_ids stays unchanged", async () => {
-    const full = Array.from({ length: TETO_TOOLS_POR_AGENTE }, (_, i) => `nativa_${i}`);
+    const full = Array.from({ length: TOOLS_PER_AGENT_CAP }, (_, i) => `nativa_${i}`);
     render(<Bancada idsIniciais={full} />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
     selectTool("buscar_carros");
 
-    expect(screen.getByTestId("recusa-teto").textContent).toContain(String(TETO_TOOLS_POR_AGENTE));
+    expect(screen.getByTestId("recusa-teto").textContent).toContain(String(TOOLS_PER_AGENT_CAP));
     expect(visibleIds()).toEqual(full);
   });
 

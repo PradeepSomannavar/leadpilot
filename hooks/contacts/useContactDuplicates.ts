@@ -2,9 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { MotivoDeDuplicidade } from "@/lib/contacts/duplicados";
+import type { DuplicateReason } from "@/lib/contacts/duplicados";
 
-export interface ContatoDuplicado {
+export interface DuplicateContact {
   id: string;
   name: string | null;
   display_name: string | null;
@@ -15,15 +15,15 @@ export interface ContatoDuplicado {
   last_activity_at: string | null;
 }
 
-export interface GrupoDuplicado {
+export interface DuplicateGroup {
   chave: string;
-  motivos: MotivoDeDuplicidade[];
+  motivos: DuplicateReason[];
   principal_sugerido: string;
-  contatos: ContatoDuplicado[];
+  contatos: DuplicateContact[];
 }
 
 interface DuplicatesResponse {
-  data: GrupoDuplicado[];
+  data: DuplicateGroup[];
   meta?: {
     varreu_tudo?: boolean;
     contatos_varridos?: number;

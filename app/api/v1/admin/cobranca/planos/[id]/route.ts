@@ -9,13 +9,13 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO, edicaoDoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { PLAN_COLUMNS, editPlanSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 interface CurrentPlan {
@@ -32,19 +32,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
   const { id } = await params;
   // The ID enters the `.or()` filter below as TEXT: only UUIDs pass this point.
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
     return fail("not_found", "Plan not found", 404, { requestId });
   }
 
-  const body = edicaoDoPlanoSchema.safeParse(await req.json().catch(() => null));
+  const body = editPlanSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     return fail("validation_failed", "Invalid plan edit", 400, { requestId, details: body.error.flatten() });
   }
@@ -87,7 +87,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .from("cobranca_planos")
     .update({ ...fields, ...archivedAt, updated_at: now, updated_by: adminCtx.user.id })
     .eq("id", id)
-    .select(COLUNAS_DO_PLANO)
+    .select(PLAN_COLUMNS)
     .single();
   if (error?.code === "23505") {
     return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });

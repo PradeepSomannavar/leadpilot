@@ -4,14 +4,14 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { inscreverNaEspera, configDaEspera } from "@/lib/agenda/encaixe-supabase";
-import { configDaListaDeEsperaSchema, janelasDaEsperaSchema } from "@/lib/agenda/lista-de-espera";
+import { joinWaitlist, waitlistConfig } from "@/lib/agenda/encaixe-supabase";
+import { waitlistConfigSchema, waitlistWindowsSchema } from "@/lib/agenda/lista-de-espera";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,7 +21,7 @@ const enrollmentSchema = z.strictObject({
   contact_id: z.uuid(),
   event_type_id: z.uuid(),
   owner_user_id: z.uuid().nullish(),
-  janelas: janelasDaEsperaSchema.default([]),
+  janelas: waitlistWindowsSchema.default([]),
   antecedencia_minima_horas: z.number().int().min(0).max(720).default(0),
   valido_ate: z.iso.datetime().nullish(),
   urgencia: z.number().int().min(-5).max(5).default(0),
@@ -31,7 +31,7 @@ const enrollmentSchema = z.strictObject({
 });
 
 async function whenModuleDisabled(requestId: string): Promise<Response | null> {
-  if (await moduloLigado(createAdminClient(), "lista_de_espera")) return null;
+  if (await isModuleEnabled(createAdminClient(), "lista_de_espera")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 
@@ -67,11 +67,11 @@ export async function GET(): Promise<Response> {
     supabase.from("calendar_event_types").select("id, name").eq("organization_id", org)
       .in("id", [...new Set(queue.map((l) => l.event_type_id))]),
   ]);
-  const names = new Map((contacts ?? []).map((c) => [c.id, nomeDoContato(c as ContatoNomeavel)]));
+  const names = new Map((contacts ?? []).map((c) => [c.id, contactName(c as NameableContact)]));
   const servicos = new Map((tipos ?? []).map((t) => [t.id, t.name]));
 
   const settings = organization.settings as Record<string, unknown> | null;
-  const config = configDaListaDeEsperaSchema.safeParse(settings?.lista_de_espera);
+  const config = waitlistConfigSchema.safeParse(settings?.lista_de_espera);
   return ok(
     {
       config: config.success ? config.data : null,
@@ -95,7 +95,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const disabled = await whenModuleDisabled(requestId);
   if (disabled) return disabled;
 
-  const parsed = configDaListaDeEsperaSchema.safeParse(await req.json().catch(() => null));
+  const parsed = waitlistConfigSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", "Choose the three deadlines before turning on the waiting list.", 422, {
       requestId,
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const org = authz.org.orgId;
   const admin = createAdminClient();
-  if (!(await configDaEspera(admin, org))) {
+  if (!(await waitlistConfig(admin, org))) {
     return fail("conflict", "The waiting list hasn't been turned on for this organization yet.", 409, { requestId });
   }
 
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!type) return fail("not_found", "Service type unavailable.", 404, { requestId });
   if (!professional) return fail("not_found", "Professional not found.", 404, { requestId });
 
-  const result = await inscreverNaEspera(admin, {
+  const result = await joinWaitlist(admin, {
     organizationId: org,
     contactId: request.contact_id,
     eventTypeId: request.event_type_id,

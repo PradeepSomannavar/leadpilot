@@ -1,21 +1,21 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
-import type { InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
+import { organizationTimeZone } from "@/lib/automation/cron-de-data";
+import type { SendInstant } from "@/lib/variaveis/resolvedor";
 
 
-export function usaSaudacao(text: string): boolean {
+export function usesGreeting(text: string): boolean {
   return /\{\{\s*saudacao\s*(?:\||\}\})/i.test(text);
 }
 
 
-export async function instanteDoEnvio(
+export async function sendInstant(
   admin: SupabaseClient,
   organizationId: string,
   ...texts: string[]
-): Promise<InstanteDoEnvio | undefined> {
-  if (!texts.some(usaSaudacao)) return undefined;
+): Promise<SendInstant | undefined> {
+  if (!texts.some(usesGreeting)) return undefined;
   const { data } = await admin
     .from("organizations")
     .select("timezone")
@@ -23,6 +23,6 @@ export async function instanteDoEnvio(
     .maybeSingle();
   return {
     instante: new Date(),
-    fuso: fusoDaOrganizacao((data as { timezone?: string | null } | null)?.timezone),
+    fuso: organizationTimeZone((data as { timezone?: string | null } | null)?.timezone),
   };
 }

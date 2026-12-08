@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  motivoDoFallback,
-  precisaSemear,
-  sementeDoAmbiente,
-  type LinhaDaMarca,
+  fallbackReason,
+  needsSeeding,
+  environmentSeed,
+  type BrandingRow,
 } from "@/lib/branding/instalacao";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import {
-  camadaDaInstalacao,
-  camadaDoAmbiente,
-  resolverMarca,
+  installationLayer,
+  environmentLayer,
+  resolveLayeredBranding,
 } from "@/lib/branding/resolve";
 
-const RULE = REGUA_DO_PRODUTO;
+const RULE = PRODUCT_SCALE;
 
 
-function row(patch: Partial<LinhaDaMarca> = {}): LinhaDaMarca {
+function row(patch: Partial<BrandingRow> = {}): BrandingRow {
   return {
     app_name: null,
     logo_url: null,
@@ -31,13 +31,13 @@ function row(patch: Partial<LinhaDaMarca> = {}): LinhaDaMarca {
 
 describe("o que o `.env` promove", () => {
   it("an environment without any brand does not promote anything", () => {
-    expect(sementeDoAmbiente({})).toBeNull();
-    expect(sementeDoAmbiente({ APP_NAME: "", APP_LOGO_URL: "", APP_ACCENT_HEX: "" })).toBeNull();
-    expect(sementeDoAmbiente({ APP_NAME: "   " })).toBeNull();
+    expect(environmentSeed({})).toBeNull();
+    expect(environmentSeed({ APP_NAME: "", APP_LOGO_URL: "", APP_ACCENT_HEX: "" })).toBeNull();
+    expect(environmentSeed({ APP_NAME: "   " })).toBeNull();
   });
 
   it("promotes only what exists, and the rest remains null", () => {
-    expect(sementeDoAmbiente({ APP_NAME: "  Revenda XPTO  " })).toEqual({
+    expect(environmentSeed({ APP_NAME: "  Revenda XPTO  " })).toEqual({
       app_name: "Revenda XPTO",
       logo_url: null,
       accent_hex: null,
@@ -45,17 +45,17 @@ describe("o que o `.env` promove", () => {
   });
 
   it("NORMALIZE the hex before recording", () => {
-    expect(sementeDoAmbiente({ APP_ACCENT_HEX: "#FFF" })?.accent_hex).toBe("#ffffff");
-    expect(sementeDoAmbiente({ APP_ACCENT_HEX: " #2563EB " })?.accent_hex).toBe("#2563eb");
+    expect(environmentSeed({ APP_ACCENT_HEX: "#FFF" })?.accent_hex).toBe("#ffffff");
+    expect(environmentSeed({ APP_ACCENT_HEX: " #2563EB " })?.accent_hex).toBe("#2563eb");
   });
 
   it("invalid hex is NOT promoted, but the rest of the tag is", () => {
-    const semente = sementeDoAmbiente({ APP_NAME: "Revenda XPTO", APP_ACCENT_HEX: "azul" });
+    const semente = environmentSeed({ APP_NAME: "Revenda XPTO", APP_ACCENT_HEX: "azul" });
     expect(semente).toEqual({ app_name: "Revenda XPTO", logo_url: null, accent_hex: null });
   });
 
   it("invalid hex ALONE does not generate any seed", () => {
-    expect(sementeDoAmbiente({ APP_ACCENT_HEX: "#gg0011" })).toBeNull();
+    expect(environmentSeed({ APP_ACCENT_HEX: "#gg0011" })).toBeNull();
   });
 });
 
@@ -63,42 +63,42 @@ describe("When to sow (and when NOT)", () => {
   const semente = { app_name: "Revenda XPTO", logo_url: null, accent_hex: "#2563eb" };
 
   it("missing row with seed → insert", () => {
-    expect(precisaSemear(null, semente)).toBe("inserir");
+    expect(needsSeeding(null, semente)).toBe("inserir");
   });
 
   it("without seed nothing can be done, not even when the line does not exist", () => {
 
 
-    expect(precisaSemear(null, null)).toBe("nao");
-    expect(precisaSemear(row(), null)).toBe("nao");
+    expect(needsSeeding(null, null)).toBe("nao");
+    expect(needsSeeding(row(), null)).toBe("nao");
   });
 
   it("seeded and EMPTY line → complete", () => {
-    expect(precisaSemear(row({ seeded_from_env: true }), semente)).toBe("completar");
+    expect(needsSeeding(row({ seeded_from_env: true }), semente)).toBe("completar");
   });
 
   it("row sown and FILLED is not sown again", () => {
-    expect(precisaSemear(row({ app_name: "Já Tem" }), semente)).toBe("nao");
+    expect(needsSeeding(row({ app_name: "Já Tem" }), semente)).toBe("nao");
 
 
-    expect(precisaSemear(row({ logo_url: "https://x.test/l.svg" }), semente)).toBe("nao");
+    expect(needsSeeding(row({ logo_url: "https://x.test/l.svg" }), semente)).toBe("nao");
   });
 
   it("EMPTY HUMAN LINE IS NEVER SOWN — this is what protects those who erased it on purpose", () => {
-    expect(precisaSemear(row({ seeded_from_env: false }), semente)).toBe("nao");
+    expect(needsSeeding(row({ seeded_from_env: false }), semente)).toBe("nao");
   });
 });
 
 describe("what counts as FALLBACK (and what is just noise)", () => {
   it("for no reason, there is no alarm", () => {
-    expect(motivoDoFallback([])).toBeNull();
+    expect(fallbackReason([])).toBeNull();
   });
 
   it("MOTION reason does not trigger the alarm", () => {
 
 
     expect(
-      motivoDoFallback([
+      fallbackReason([
         { codigo: "accent_deslocado", alvo: "--color-accent" },
         { codigo: "semantica_deslocada", alvo: "--color-success" },
         { codigo: "marca_acromatica", alvo: null },
@@ -109,34 +109,34 @@ describe("what counts as FALLBACK (and what is just noise)", () => {
   it("`accent_sem_contraste_possivel` is NOT fallback — it is degradation", () => {
 
 
-    expect(motivoDoFallback([{ codigo: "accent_sem_contraste_possivel", alvo: null }])).toBeNull();
+    expect(fallbackReason([{ codigo: "accent_sem_contraste_possivel", alvo: null }])).toBeNull();
   });
 
   it("declared phase debt is not the operator's fault", () => {
 
 
-    expect(motivoDoFallback([{ codigo: "token_nao_serializado", alvo: "--color-success" }])).toBeNull();
+    expect(fallbackReason([{ codigo: "token_nao_serializado", alvo: "--color-success" }])).toBeNull();
   });
 
   it("`algoritmo_desconhecido` is not fallback — it is exactly rollback working", () => {
-    expect(motivoDoFallback([{ codigo: "algoritmo_desconhecido", alvo: null }])).toBeNull();
+    expect(fallbackReason([{ codigo: "algoritmo_desconhecido", alvo: null }])).toBeNull();
   });
 
   it("refusal of serialization lights up, with the target next", () => {
     expect(
-      motivoDoFallback([{ codigo: "valor_fora_da_allowlist", alvo: "--color-accent" }]),
+      fallbackReason([{ codigo: "valor_fora_da_allowlist", alvo: "--color-accent" }]),
     ).toBe("valor_fora_da_allowlist@--color-accent");
   });
 
   it("refusal of resolution lights up", () => {
-    expect(motivoDoFallback([{ codigo: "semente_invalida", alvo: null }])).toBe(
+    expect(fallbackReason([{ codigo: "semente_invalida", alvo: null }])).toBe(
       "semente_invalida",
     );
   });
 
   it("joins the orderly refusals without repeating, ignoring the noise around", () => {
     expect(
-      motivoDoFallback([
+      fallbackReason([
         { codigo: "semantica_deslocada", alvo: "--color-success" },
         { codigo: "valor_fora_da_allowlist", alvo: "--color-accent" },
         { codigo: "envelope_malformado", alvo: null },
@@ -146,7 +146,7 @@ describe("what counts as FALLBACK (and what is just noise)", () => {
   });
 
   it("no brand hex enters the motif", () => {
-    const reason = motivoDoFallback([
+    const reason = fallbackReason([
       { codigo: "valor_fora_da_allowlist", alvo: "--color-accent" },
       { codigo: "semente_invalida", alvo: null },
     ]);
@@ -158,7 +158,7 @@ describe("what counts as FALLBACK (and what is just noise)", () => {
       codigo: "valor_fora_da_allowlist",
       alvo: `--color-token-numero-${i}`,
     }));
-    const reason = motivoDoFallback(many);
+    const reason = fallbackReason(many);
     expect(reason).not.toBeNull();
     expect(reason!.length).toBeLessThanOrEqual(500);
     expect(reason!.endsWith("…")).toBe(true);
@@ -166,7 +166,7 @@ describe("what counts as FALLBACK (and what is just noise)", () => {
 });
 
 describe("the bank layer within the precedence", () => {
-  const environment = camadaDoAmbiente({
+  const environment = environmentLayer({
     APP_NAME: "Revenda XPTO",
     APP_LOGO_URL: "https://cdn.exemplo.com/revenda.svg",
     APP_ACCENT_HEX: "#2563eb",
@@ -175,15 +175,15 @@ describe("the bank layer within the precedence", () => {
   it("absent bank DOES NOT delete the `.env` — it is the rollback safety net", () => {
 
 
-    const brand = resolverMarca([camadaDaInstalacao(null), environment], RULE);
+    const brand = resolveLayeredBranding([installationLayer(null), environment], RULE);
     expect(brand.name).toBe("Revenda XPTO");
     expect(brand.origens).toEqual({ nome: "env", logoUrl: "env", cor: "env" });
     expect(brand.cor?.semente).toBe("#2563eb");
   });
 
   it("bank beats `.env` when it has something to say", () => {
-    const brand = resolverMarca(
-      [camadaDaInstalacao({ app_name: "Clínica Sant'Ana", accent_hex: "#7f8c3a" }), environment],
+    const brand = resolveLayeredBranding(
+      [installationLayer({ app_name: "Clínica Sant'Ana", accent_hex: "#7f8c3a" }), environment],
       RULE,
     );
     expect(brand.name).toBe("Clínica Sant'Ana");
@@ -192,15 +192,15 @@ describe("the bank layer within the precedence", () => {
   });
 
   it("precedence is BY FIELD: bank with only name maintains the `.env` logo", () => {
-    const brand = resolverMarca([camadaDaInstalacao({ app_name: "Só o Nome" }), environment], RULE);
+    const brand = resolveLayeredBranding([installationLayer({ app_name: "Só o Nome" }), environment], RULE);
     expect(brand.name).toBe("Só o Nome");
     expect(brand.logoUrl).toBe("https://cdn.exemplo.com/revenda.svg");
     expect(brand.origens.cor).toBe("env");
   });
 
   it("line sown without color does not emit `cor_ausente`", () => {
-    const brand = resolverMarca(
-      [camadaDaInstalacao({ app_name: "Sem Cor", accent_hex: "" })],
+    const brand = resolveLayeredBranding(
+      [installationLayer({ app_name: "Sem Cor", accent_hex: "" })],
       RULE,
     );
     expect(brand.motivos.map((m) => m.codigo)).toEqual([]);
@@ -208,14 +208,14 @@ describe("the bank layer within the precedence", () => {
   });
 
   it("BROKEN color on the bench falls into the color of the `.env`, not the product", () => {
-    const brand = resolverMarca([camadaDaInstalacao({ accent_hex: "azul" }), environment], RULE);
+    const brand = resolveLayeredBranding([installationLayer({ accent_hex: "azul" }), environment], RULE);
     expect(brand.cor?.semente).toBe("#2563eb");
     expect(brand.origens.cor).toBe("env");
     expect(brand.motivos.map((m) => m.codigo)).toContain("semente_invalida");
   });
 
   it("a color rejected in the bank becomes recordable FALLBACK", () => {
-    const brand = resolverMarca([camadaDaInstalacao({ accent_hex: "azul" })], RULE);
-    expect(motivoDoFallback(brand.motivos)).toBe("semente_invalida");
+    const brand = resolveLayeredBranding([installationLayer({ accent_hex: "azul" })], RULE);
+    expect(fallbackReason(brand.motivos)).toBe("semente_invalida");
   });
 });

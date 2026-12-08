@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_ORG, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 const REFUSAL = "canal_ligacao_ao_provedor_e_do_servidor";
 
@@ -52,7 +52,7 @@ function errorOf(fn: () => unknown): string | null {
     fn();
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

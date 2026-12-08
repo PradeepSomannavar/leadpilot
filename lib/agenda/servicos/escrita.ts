@@ -5,9 +5,9 @@ import { ApiError } from "@/lib/api/types";
 import { currentExecutionAgentOperation, currentExecutionBoundary, currentExecutionJob } from "@/lib/atendimento/fronteira-server";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { googleRpc } from "../google/sync-store";
-import { MOTIVOS_DO_SERVICO } from "./consulta";
+import { SERVICE_REASONS } from "./consulta";
 
-export function execucaoDoServico() {
+export function serviceExecution() {
   const job = currentExecutionJob();
   const claim = job ? claimOfJob(job) : null;
   if (!job && !currentExecutionBoundary()) return null;
@@ -30,7 +30,7 @@ const receiptSchema = z.object({
   meeting_state: z.string(), meeting_url: z.string().nullable(), deduplicated: z.boolean().optional(),
 });
 
-export function reciboDoServico(raw: unknown) {
+export function serviceReceipt(raw: unknown) {
   const row = receiptSchema.parse(raw);
   const privateRow = z.object({
     google_event_id: z.string().nullable(), google_synced_local_revision: z.coerce.number(), google_local_revision: z.coerce.number(),
@@ -47,7 +47,7 @@ export function reciboDoServico(raw: unknown) {
     ...(human === "confirmed" ? { human_confirmed_at: privateRow.service_confirmed_at } : {}) };
 }
 
-export async function rpcDoServico(db: SupabaseClient, ctx: HandlerCtx, name: string, args: Record<string, unknown>, includeActor = true): Promise<unknown> {
+export async function serviceRpc(db: SupabaseClient, ctx: HandlerCtx, name: string, args: Record<string, unknown>, includeActor = true): Promise<unknown> {
   try {
     return await googleRpc(db, name, { p_org: ctx.organization_id, ...(includeActor ? { p_actor: { ...ctx.actor, ...(ctx.sourceJobId ? { native_job: ctx.sourceJobId } : {}) } } : {}), ...args });
   } catch (error) {
@@ -55,6 +55,6 @@ export async function rpcDoServico(db: SupabaseClient, ctx: HandlerCtx, name: st
     const reason = e.message ?? "";
     throw new ApiError(e.code === "42501" ? 403 : e.code === "P0002" ? 404 : e.code === "PT409" || e.code === "40001" ? 409 : 422,
       e.code === "42501" ? "forbidden" : e.code === "P0002" ? "not_found" : "validation_failed", undefined, ctx.requestId,
-      MOTIVOS_DO_SERVICO[reason] ?? "Couldn't complete the booking. Check the request and look up the times again.");
+      SERVICE_REASONS[reason] ?? "Couldn't complete the booking. Check the request and look up the times again.");
   }
 }

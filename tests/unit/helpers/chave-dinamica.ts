@@ -3,10 +3,10 @@ import path from "node:path";
 
 import ts from "typescript";
 
-import { arquivosDeCodigo, RAIZ_DO_REPO, caminhoRelativo } from "./varrer-codigo";
+import { sourceFiles, REPO_ROOT, relativePath } from "./varrer-codigo";
 
 
-export interface SitioDeChaveDinamica {
+export interface DynamicKeySite {
 
   readonly arquivo: string;
 
@@ -24,24 +24,24 @@ export interface SitioDeChaveDinamica {
 }
 
 
-export interface SitioNaoResolvido {
+export interface UnresolvedSite {
   readonly local: string;
   readonly expressao: string;
 }
 
-export interface VarreduraDeChaves {
+export interface KeyScan {
 
   readonly chaves: Map<string, string[]>;
 
-  readonly dinamicos: SitioDeChaveDinamica[];
+  readonly dinamicos: DynamicKeySite[];
 
-  readonly naoResolvidos: SitioNaoResolvido[];
+  readonly naoResolvidos: UnresolvedSite[];
 
   readonly arquivosVarridos: number;
 }
 
 
-export const AREAS_DE_PRODUTO = ["app", "components", "hooks", "lib"] as const;
+export const PRODUCT_AREAS = ["app", "components", "hooks", "lib"] as const;
 
 
 const DIRECTORY_OF_FIXTURES = "tests/fixtures";
@@ -93,7 +93,7 @@ function valuesOf(expr: ts.Expression): string[] | null {
 
 function pathOfModule(especificador: string, fileOfOrigin: string): string | null {
   let base: string;
-  if (especificador.startsWith("@/")) base = path.join(RAIZ_DO_REPO, especificador.slice(2));
+  if (especificador.startsWith("@/")) base = path.join(REPO_ROOT, especificador.slice(2));
   else if (especificador.startsWith("."))
     base = path.resolve(path.dirname(fileOfOrigin), especificador);
   else return null;
@@ -296,7 +296,7 @@ function baseOfExpression(
     if (moduleRead && table) {
       return {
         inicializador: table,
-        procedencia: `const ${target.name.text} em ${caminhoRelativo(mod ?? "")} (importado como ${target.expression.text})`,
+        procedencia: `const ${target.name.text} em ${relativePath(mod ?? "")} (importado como ${target.expression.text})`,
       };
     }
   }
@@ -317,7 +317,7 @@ function baseOf(
     const mod = readModule(importedLocal.arquivo, cache);
     const destination = mod?.constantes.get(importedLocal.exportado);
     if (mod && destination) {
-      const where = caminhoRelativo(importedLocal.arquivo);
+      const where = relativePath(importedLocal.arquivo);
       const name =
         importedLocal.exportado === "default"
           ? `default de ${where}`
@@ -355,7 +355,7 @@ function accessEstatico(
       if (sheet)
         return {
           valores: sheet,
-          procedencia: `const ${target.name.text} em ${caminhoRelativo(mod ?? "")} (importado como ${target.expression.text})`,
+          procedencia: `const ${target.name.text} em ${relativePath(mod ?? "")} (importado como ${target.expression.text})`,
         };
       return null;
     }
@@ -381,19 +381,19 @@ function sheetOf(inicializador: ts.Expression, name: string): string[] | null {
   return null;
 }
 
-export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves {
+export function scanI18nKeys(raizes: readonly string[]): KeyScan {
   const keys = new Map<string, string[]>();
-  const dinamicos: SitioDeChaveDinamica[] = [];
-  const notResolved: SitioNaoResolvido[] = [];
+  const dinamicos: DynamicKeySite[] = [];
+  const notResolved: UnresolvedSite[] = [];
   const cache: CacheOfSources = new Map();
   let filesVarridos = 0;
 
-  for (const file of arquivosDeCodigo(raizes)) {
-    const rel = caminhoRelativo(file);
+  for (const file of sourceFiles(raizes)) {
+    const rel = relativePath(file);
 
     if (rel === "lib/i18n/dicionario.ts") continue;
     const src = readFileSync(file, "utf8");
-    if (!/\bt\(|\btraduzir\(/.test(src)) continue;
+    if (!/\b(?:t|traduzir|translate|translateText)\(/.test(src)) continue;
     filesVarridos++;
     const owner = analyze(file);
     const records = (text: string, inValue: ts.Node) => {
@@ -410,7 +410,7 @@ export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves
             ? target.name.text
             : "";
         const arg = inValue.arguments[0];
-        if ((call === "t" || call === "traduzir") && arg) {
+        if (["t", "traduzir", "translate", "translateText"].includes(call) && arg) {
           const row = owner.fonte.getLineAndCharacterOfPosition(arg.getStart()).line + 1;
           if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) {
             records(arg.text, arg);
@@ -443,10 +443,10 @@ export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves
 }
 
 
-export const RAIZ_DAS_FIXTURES = `${DIRECTORY_OF_FIXTURES}/catraca-do-espanhol`;
+export const FIXTURE_ROOT = `${DIRECTORY_OF_FIXTURES}/catraca-do-espanhol`;
 
 
-export interface BuracoDeEspanhol {
+export interface SpanishTranslationGap {
   readonly arquivo: string;
   readonly chave: string;
 
@@ -455,10 +455,10 @@ export interface BuracoDeEspanhol {
   readonly procedencia: string;
 }
 
-export function buracosDeEspanhol(
-  scan: VarreduraDeChaves,
+export function spanishTranslationGaps(
+  scan: KeyScan,
   hasSpanish: (key: string) => boolean,
-): BuracoDeEspanhol[] {
+): SpanishTranslationGap[] {
   const buracos = new Map<
     string,
     { arquivo: string; chave: string; locais: string[]; procedencia: string }

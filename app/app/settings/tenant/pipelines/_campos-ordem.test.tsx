@@ -10,11 +10,11 @@ vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({
 // As duas seções irmãs falam com a API; este arquivo é sobre os CAMPOS.
 vi.mock("./_stages", () => ({
   StagesSection: () => null,
-  ancoraDasEtapas: () => "etapas",
+  stageAnchor: () => "etapas",
 }));
 vi.mock("./_mapping", () => ({
   AgentMappingSection: () => null,
-  ancoraDoMapeamento: () => "mapeamento",
+  mappingAnchor: () => "mapeamento",
 }));
 
 // Polyfills que o Radix Select exige e o jsdom não tem.
@@ -32,12 +32,12 @@ import { toast } from "sonner";
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import {
-  camposDoFunilPatchSchema,
-  MENSAGEM_DE_CHAVE_REPETIDA,
+  pipelineFieldsPatchSchema,
+  DUPLICATE_KEY_MESSAGE,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
-import { moverCampo, PipelinesClient, type PipelineRow } from "./_client";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { moveField, PipelinesClient, type PipelineRow } from "./_client";
 
 /** O caso da issue, reduzido: três campos criados fora de ordem. */
 const AEREO: CustomFieldDef = { key: "aereo", label: "Aéreo", type: "text" };
@@ -89,12 +89,12 @@ describe("moverCampo — the calculation shared by dragging and arrows", () => {
   const lista = [AEREO, HOTEIS, SEGURO];
 
   it("moves one position up or down, returning a NEW list without modifying fields", () => {
-    const subiu = moverCampo(lista, 2, 1);
+    const subiu = moveField(lista, 2, 1);
     expect(subiu.map((c) => c.key)).toEqual(["aereo", "seguro", "hospedagem"]);
     // O campo é o MESMO objeto: mover não clona, não reescreve chave nem rótulo.
     expect(subiu[1]).toBe(SEGURO);
 
-    const desceu = moverCampo(lista, 0, 1);
+    const desceu = moveField(lista, 0, 1);
     expect(desceu.map((c) => c.key)).toEqual(["hospedagem", "aereo", "seguro"]);
     expect(desceu[1]).toBe(AEREO);
   });
@@ -102,12 +102,12 @@ describe("moverCampo — the calculation shared by dragging and arrows", () => {
   it("a position outside the list returns the SAME list — never a slice", () => {
     // O `splice` de um índice inválido apagaria justamente o campo que a pessoa
     // está movendo, e o save seguiria com o array truncado.
-    expect(moverCampo(lista, 0, -1)).toBe(lista);
-    expect(moverCampo(lista, 3, 1)).toBe(lista);
-    expect(moverCampo(lista, -1, 0)).toBe(lista);
-    expect(moverCampo(lista, 1, 3)).toBe(lista);
+    expect(moveField(lista, 0, -1)).toBe(lista);
+    expect(moveField(lista, 3, 1)).toBe(lista);
+    expect(moveField(lista, -1, 0)).toBe(lista);
+    expect(moveField(lista, 1, 3)).toBe(lista);
     // Mesma posição é gesto cancelado, não lista nova.
-    expect(moverCampo(lista, 1, 1)).toBe(lista);
+    expect(moveField(lista, 1, 1)).toBe(lista);
   });
 });
 
@@ -178,7 +178,7 @@ describe("the pipeline editor reorders fields (#4043)", () => {
     });
     await salvar();
 
-    expect(toast.error).toHaveBeenCalledWith(MENSAGEM_DE_CHAVE_REPETIDA("aereo"));
+    expect(toast.error).toHaveBeenCalledWith(DUPLICATE_KEY_MESSAGE("aereo"));
     expect(updatePipelineConfig).not.toHaveBeenCalled();
   });
 
@@ -211,11 +211,11 @@ describe("the pipeline editor reorders fields (#4043)", () => {
 
 describe("camposDoFunilPatchSchema — the full list in screen order", () => {
   it("accepts the reordered list and reads it in the received order", () => {
-    const recebida = camposDoFunilPatchSchema.safeParse([SEGURO, AEREO, HOTEIS]);
+    const recebida = pipelineFieldsPatchSchema.safeParse([SEGURO, AEREO, HOTEIS]);
     expect(recebida.success).toBe(true);
     // A ordem não é normalizada no caminho: o que a tela mandou é o que o card
     // desenha depois.
-    expect(camposDoFunil({ fields: recebida.success ? recebida.data : [] })).toEqual([
+    expect(pipelineFields({ fields: recebida.success ? recebida.data : [] })).toEqual([
       SEGURO,
       AEREO,
       HOTEIS,
@@ -223,13 +223,13 @@ describe("camposDoFunilPatchSchema — the full list in screen order", () => {
   });
 
   it("rejects a duplicate key — only one issue, even with three copies", () => {
-    const r = camposDoFunilPatchSchema.safeParse([AEREO, SEGURO, AEREO, AEREO]);
+    const r = pipelineFieldsPatchSchema.safeParse([AEREO, SEGURO, AEREO, AEREO]);
     expect(r.success).toBe(false);
     expect(r.error?.issues).toHaveLength(1);
-    expect(r.error?.issues[0]?.message).toBe(MENSAGEM_DE_CHAVE_REPETIDA("aereo"));
+    expect(r.error?.issues[0]?.message).toBe(DUPLICATE_KEY_MESSAGE("aereo"));
   });
 
   it("accepts an empty list: removing the last field is a legitimate decision", () => {
-    expect(camposDoFunilPatchSchema.safeParse([]).success).toBe(true);
+    expect(pipelineFieldsPatchSchema.safeParse([]).success).toBe(true);
   });
 });

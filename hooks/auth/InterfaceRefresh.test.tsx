@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ refresh: vi.fn(), realtime: vi.fn(), toast: vi
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("sonner", () => ({ toast: { info: mocks.toast, warning: mocks.aviso } }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({ useRealtimeChannel: mocks.realtime }));
-vi.mock("@/lib/auth/recarregar-aba", () => ({ recarregarAba: mocks.recarregar }));
+vi.mock("@/lib/auth/recarregar-aba", () => ({ reloadTab: mocks.recarregar }));
 import { InterfaceRefresh } from "./InterfaceRefresh";
 const a = { orgId: "a", name: "A", role: "agent" as const, interface_settings: { preset: "completa" as const } };
 const fetcher = vi.fn();

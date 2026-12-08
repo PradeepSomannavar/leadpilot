@@ -14,8 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { PencilSimple, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-import { desfechoDoAgendamento, type Desfecho } from "@/lib/agendamento-mensagem/desfecho";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
+import { scheduledMessageOutcome, type Outcome } from "@/lib/agendamento-mensagem/desfecho";
 
 interface Appointment {
   id: string;
@@ -31,7 +31,7 @@ interface Appointment {
 
 const SIZE_OF_PAGE = 20;
 
-function labelOfOutcome(d: Desfecho, t: (text: string) => string): string {
+function labelOfOutcome(d: Outcome, t: (text: string) => string): string {
   switch (d) {
     case "enviada":
       return t("Sent");
@@ -99,7 +99,7 @@ function useAppointments(conversationId: string) {
   });
 }
 
-export function MensagensAgendadasBotao({
+export function ScheduledMessagesButton({
   conversationId,
   textoInicial: textInitial,
   aberto: openLocal,
@@ -150,7 +150,7 @@ function MessagesScheduledDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const qc = useQueryClient();
   const queryLocal = useAppointments(conversationId);
   const [report, setReport] = useState(false);
@@ -251,7 +251,7 @@ function MessagesScheduledDialog({
                 ) : (
                   <ul className="divide-y rounded-md border">
                     {listOfCompany.map((a) => {
-                      const d = desfechoDoAgendamento(a);
+                      const d = scheduledMessageOutcome(a);
                       return (
                         <li key={a.id} className="flex items-center gap-3 p-3 text-sm">
                           <div className="min-w-0 flex-1">
@@ -302,7 +302,7 @@ function MessagesScheduledDialog({
               ) : (
                 <ul className="divide-y rounded-md border">
                   {history.map((a) => {
-                    const d = desfechoDoAgendamento(a);
+                    const d = scheduledMessageOutcome(a);
                     const reasonLocal = labelOfReason(a.motivo, t);
                     return (
                       <li key={a.id} className="flex items-center gap-3 p-3 text-sm">

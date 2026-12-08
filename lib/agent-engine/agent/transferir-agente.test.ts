@@ -5,22 +5,22 @@ import type pg from 'pg';
 import type { z } from 'zod';
 
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from './agent-config';
-import { agenteDaCampanhaDaConversa } from './agente-da-campanha';
+import { conversationCampaignAgent } from './agente-da-campanha';
 import { classifyIntent } from './intent-classifier';
 import { loadActiveRouter, type LoadedRouter } from './router-config';
 import {
-  CODIGOS_DE_RECUSA_DA_TRANSFERENCIA,
-  MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE,
-  TransferenciaDeAgenteRecusada,
-  ferramentaDePassagemEntreAgentes,
-  transferirAgenteDaConversa,
+  TRANSFER_REJECTION_CODES,
+  AGENT_TRANSFER_REASONS,
+  AgentTransferRejected,
+  agentToAgentHandoffTool,
+  transferConversationAgent,
 } from './transferir-agente';
 
 vi.mock('./intent-classifier', () => ({ classifyIntent: vi.fn() }));
 
 
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
-vi.mock('./agente-da-campanha', () => ({ agenteDaCampanhaDaConversa: vi.fn() }));
+vi.mock('./agente-da-campanha', () => ({ conversationCampaignAgent: vi.fn() }));
 vi.mock('./agent-config', () => ({ loadPublishedAgentConfigById: vi.fn() }));
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -75,7 +75,7 @@ interface Cenario {
 function poolFake(scenario: Cenario): { db: pg.Pool; escritas: Escrita[] } {
   const writes: Escrita[] = [];
   vi.mocked(loadActiveRouter).mockResolvedValue(scenario.roteador);
-  vi.mocked(agenteDaCampanhaDaConversa).mockResolvedValue(scenario.agenteDaCampanha ?? null);
+  vi.mocked(conversationCampaignAgent).mockResolvedValue(scenario.agenteDaCampanha ?? null);
   vi.mocked(loadPublishedAgentConfigById).mockImplementation(async (_db, _org, id) =>
     id in scenario.publicados ? published(id, scenario.publicados[id] ?? null) : null,
   );
@@ -111,8 +111,8 @@ const INPUT = {
 
 async function rejection(scenarioLocal: Cenario, codeLocal: string): Promise<void> {
   const p = poolFake(scenarioLocal);
-  const errorLocal = await transferirAgenteDaConversa(p.db, INPUT).catch((e: unknown) => e);
-  expect(errorLocal).toBeInstanceOf(TransferenciaDeAgenteRecusada);
+  const errorLocal = await transferConversationAgent(p.db, INPUT).catch((e: unknown) => e);
+  expect(errorLocal).toBeInstanceOf(AgentTransferRejected);
   expect(errorLocal).toMatchObject({ codigo: codeLocal });
   expect(p.escritas).toHaveLength(0);
 }
@@ -124,7 +124,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
   it('valid destination: conversation belongs to agent X and decision records action origin', async () => {
     const p = poolFake(SCENARIO_OK);
-    const result = await transferirAgenteDaConversa(p.db, INPUT);
+    const result = await transferConversationAgent(p.db, INPUT);
 
     expect(result).toEqual({
       agenteAnteriorId: AGENT_PREVIOUS,
@@ -158,7 +158,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
   it('#4318: handoff write also records the marker read by the next turn', async () => {
     const p = poolFake(SCENARIO_OK);
-    await transferirAgenteDaConversa(p.db, INPUT);
+    await transferConversationAgent(p.db, INPUT);
 
     const { sql } = p.escritas[0]!;
 
@@ -169,7 +169,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
   it('trail records from/to, when, requester and reason, without free text', async () => {
     const p = poolFake(SCENARIO_OK);
-    await transferirAgenteDaConversa(p.db, { ...INPUT, solicitadoPor: null });
+    await transferConversationAgent(p.db, { ...INPUT, solicitadoPor: null });
 
     const { sql, params } = p.escritas[0]!;
 
@@ -181,7 +181,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
     expect(sql).toMatch(/solicitado_por/);
     expect(sql).toMatch(/motivo/);
     expect(params[8]).toBeNull();
-    expect(MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE).toContain(params[7]);
+    expect(AGENT_TRANSFER_REASONS).toContain(params[7]);
   });
 
   it('number without router: rejects since the turn would use the number\'s agent; NOTHING changes', async () => {
@@ -210,7 +210,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
   it('router with EMPTY sender list is not sender-based: passes', async () => {
     const p = poolFake({ ...SCENARIO_OK, roteador: router({ senderRoutes: [] }) });
-    await transferirAgenteDaConversa(p.db, INPUT);
+    await transferConversationAgent(p.db, INPUT);
     expect(p.escritas).toHaveLength(1);
   });
 
@@ -227,7 +227,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
 
   it('campaign agent WITHOUT published version: turn uses number rules and handoff is valid', async () => {
     const p = poolFake({ ...SCENARIO_OK, agenteDaCampanha: AGENT_CAMPAIGN });
-    await transferirAgenteDaConversa(p.db, INPUT);
+    await transferConversationAgent(p.db, INPUT);
     expect(p.escritas).toHaveLength(1);
   });
 
@@ -245,7 +245,7 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
   it('router member published on ANOTHER number: passes; turn loads member by id', async () => {
 
     const p = poolFake(SCENARIO_OK);
-    const resultLocal = await transferirAgenteDaConversa(p.db, INPUT);
+    const resultLocal = await transferConversationAgent(p.db, INPUT);
     expect(resultLocal.agenteDestinoId).toBe(AGENT_DESTINATION);
     expect(loadPublishedAgentConfigById).toHaveBeenCalledWith(p.db, ORG, AGENT_DESTINATION);
     expect(p.escritas).toHaveLength(1);
@@ -275,18 +275,18 @@ describe('transferirAgenteDaConversa — handoff independent of classifier', () 
   it('conversation disappears between read and write: clear error without orphan trail', async () => {
     const p = poolFake({ ...SCENARIO_OK, updateSemLinha: true });
 
-    await expect(transferirAgenteDaConversa(p.db, INPUT)).rejects.toMatchObject({
+    await expect(transferConversationAgent(p.db, INPUT)).rejects.toMatchObject({
       codigo: 'conversa_nao_encontrada',
     });
   });
 
   it('rejection vocabulary no longer includes number checking', () => {
-    expect(CODIGOS_DE_RECUSA_DA_TRANSFERENCIA).not.toContain('agente_de_outro_numero');
+    expect(TRANSFER_REJECTION_CODES).not.toContain('agente_de_outro_numero');
   });
 
   it('does NOT call classifier; handoff incurs no model cost', async () => {
     const p = poolFake(SCENARIO_OK);
-    await transferirAgenteDaConversa(p.db, INPUT);
+    await transferConversationAgent(p.db, INPUT);
 
     expect(classifyIntent).not.toHaveBeenCalled();
     const source = readFileSync(
@@ -323,7 +323,7 @@ describe('transfer_to_agent tool — consumer with pedido_do_agente reason', () 
       },
     ]) {
       const p = poolFake(scenarioLocal2);
-      expect(await ferramentaDePassagemEntreAgentes(p.db, CTX)).toBeNull();
+      expect(await agentToAgentHandoffTool(p.db, CTX)).toBeNull();
     }
   });
 
@@ -332,12 +332,12 @@ describe('transfer_to_agent tool — consumer with pedido_do_agente reason', () 
       ...SCENARIO_OK,
       roteador: router({ members: router().members.filter((m) => m.agentId === AGENT_PREVIOUS) }),
     });
-    expect(await ferramentaDePassagemEntreAgentes(p.db, CTX)).toBeNull();
+    expect(await agentToAgentHandoffTool(p.db, CTX)).toBeNull();
   });
 
   it('destination is an enum of OTHER router members', async () => {
     const p = poolFake(SCENARIO_OK);
-    const tool = await ferramentaDePassagemEntreAgentes(p.db, CTX);
+    const tool = await agentToAgentHandoffTool(p.db, CTX);
     expect(tool).not.toBeNull();
     const schema = tool!.inputSchema as z.ZodType;
     expect(schema.safeParse({ destino: 'automacao' }).success).toBe(true);
@@ -348,7 +348,7 @@ describe('transfer_to_agent tool — consumer with pedido_do_agente reason', () 
 
   it('hands off with pedido_do_agente reason, no person, turn job and action origin', async () => {
     const p = poolFake(SCENARIO_OK);
-    const toolLocal = await ferramentaDePassagemEntreAgentes(p.db, CTX);
+    const toolLocal = await agentToAgentHandoffTool(p.db, CTX);
     const resultLocal2 = await toolLocal!.execute!({ destino: 'automacao' }, OPTIONS);
 
     expect(resultLocal2).toMatchObject({ ok: true, status: 'transferida' });
@@ -363,7 +363,7 @@ describe('transfer_to_agent tool — consumer with pedido_do_agente reason', () 
 
   it('rejection becomes a tool result, not an exception, and writes nothing', async () => {
     const p = poolFake(SCENARIO_OK);
-    const toolLocal2 = await ferramentaDePassagemEntreAgentes(p.db, CTX);
+    const toolLocal2 = await agentToAgentHandoffTool(p.db, CTX);
 
     vi.mocked(loadPublishedAgentConfigById).mockResolvedValue(published(AGENT_DESTINATION, '2026-11-10T12:00:00Z'));
 

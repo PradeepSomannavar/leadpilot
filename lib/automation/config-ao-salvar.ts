@@ -1,5 +1,5 @@
 
-export function configAoSalvarDaTela(entry: {
+export function configWhenSavingFromScreen(entry: {
 
   gatilhoDaRegra: string | null | undefined;
 

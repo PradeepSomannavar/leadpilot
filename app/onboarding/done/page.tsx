@@ -1,10 +1,10 @@
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
-import { resumoDoOnboarding } from "@/lib/onboarding/passos";
+import { onboardingSummary } from "@/lib/onboarding/passos";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
-import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
+import { otherSystemFeatures } from "@/lib/onboarding/o-que-mais-existe";
 import { DoneClient } from "./_client";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export default async function DonePage() {
   const { state } = await loadOnboardingState(activeOrg.orgId);
 
   // O resumo sai da MESMA fonte que decidiu a ordem e desenhou o indicador.
-  const itens = resumoDoOnboarding(state, { lojaLigada: env.NUVEMSHOP_ENABLED });
+  const itens = onboardingSummary(state, { lojaLigada: env.NUVEMSHOP_ENABLED });
 
   const supabase = await createClient();
   // SE O ATENDENTE ESTÁ NO AR vem do banco, não das pendências:
@@ -30,5 +30,5 @@ export default async function DonePage() {
     .limit(1);
   const noAr = (publicados ?? []).length > 0;
 
-  return <DoneClient itens={itens} pecas={oQueMaisExiste()} noAr={noAr} />;
+  return <DoneClient itens={itens} pecas={otherSystemFeatures()} noAr={noAr} />;
 }

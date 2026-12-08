@@ -8,16 +8,16 @@ import { cn } from "@/lib/utils";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
-import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
-import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
-import { ContadorDeTarefas } from "@/components/shell/ContadorDeTarefas";
+import { CaseCounter } from "@/components/shell/ContadorDeCasos";
+import { QueueCounter } from "@/components/shell/ContadorDaFila";
+import { TaskCounter } from "@/components/shell/ContadorDeTarefas";
 import { VersionFooter } from "@/components/shell/VersionFooter";
-import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
-import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
-import { classeDoGrupo, classeDoItem } from "@/lib/navigation/classes-estaveis";
-import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
+import { ProductLogo, ProductMark } from "@/components/branding/MarcaDoProduto";
+import { isProductBranding } from "@/lib/branding";
+import { useInstallationBranding } from "@/lib/branding/contexto";
+import { FOOTER_GROUP, sidebarGroups } from "@/lib/navigation/registry";
+import { groupClass, itemClass } from "@/lib/navigation/classes-estaveis";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
 
 const KEY_GROUPS_CLOSED = "sidebar-grupos-fechados";
 
@@ -36,7 +36,7 @@ export function SidebarContent({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const { user, activeOrg } = useAuth();
-  const intent = usePrefetchPorIntencao();
+  const intent = usePrefetchOnIntent();
   const all = sidebarGroups(
     user.is_platform_admin && !user.support,
     activeOrg?.role ?? null,
@@ -44,8 +44,8 @@ export function SidebarContent({
     activeOrg?.modulos_ligados ?? [],
     activeOrg?.capacidades_ligadas ?? [],
   );
-  const groups = all.filter((g) => g.group.id !== GRUPO_NO_RODAPE);
-  const groupOfFooter = all.find((g) => g.group.id === GRUPO_NO_RODAPE);
+  const groups = all.filter((g) => g.group.id !== FOOTER_GROUP);
+  const groupOfFooter = all.find((g) => g.group.id === FOOTER_GROUP);
   const footer = groupOfFooter?.group.hub;
   const help = groupOfFooter?.items.find((d) => d.href === "/app/ajuda");
 
@@ -72,7 +72,7 @@ export function SidebarContent({
     });
   }
 
-  const brand = useMarcaDaInstalacao();
+  const brand = useInstallationBranding();
   const nameLocal = activeOrg?.marca?.nome ?? brand.name;
   const logo = activeOrg?.marca?.logoUrl || brand.logoUrl;
   const logoDark =
@@ -81,7 +81,7 @@ export function SidebarContent({
       : activeOrg?.marca?.logoUrl
         ? null
         : brand.logoDarkUrl;
-  const brandOfProduct = marcaEhADoProduto({ name: nameLocal, logoUrl: logo ?? null });
+  const brandOfProduct = isProductBranding({ name: nameLocal, logoUrl: logo ?? null });
 
   return (
     <>
@@ -129,9 +129,9 @@ export function SidebarContent({
           </div>
         ) : brandOfProduct ? (
           collapsed ? (
-            <SimboloDoProduto nome={nameLocal} className="h-8 w-8" />
+            <ProductMark nome={nameLocal} className="h-8 w-8" />
           ) : (
-            <LogotipoDoProduto nome={nameLocal} className="h-8 w-auto" />
+            <ProductLogo nome={nameLocal} className="h-8 w-auto" />
           )
         ) : (
           <span
@@ -177,7 +177,7 @@ export function SidebarContent({
           const titleId = `nav-grupo-${group.id}`;
           const open = collapsed || !groupsClosed.has(group.id);
           return (
-            <div key={group.id} className={cn("space-y-1 nav-grupo", classeDoGrupo(group.id))}>
+            <div key={group.id} className={cn("space-y-1 nav-grupo", groupClass(group.id))}>
               {collapsed ? (
                 <div aria-hidden className="mx-2 border-t first:hidden" />
               ) : (
@@ -219,7 +219,7 @@ export function SidebarContent({
                           aria-current={isActive ? "page" : undefined}
                           onClick={onNavigate}
                           className={cn(
-                            classeDoItem(item.href),
+                            itemClass(item.href),
                             "relative flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
                             isActive
                               ? "bg-accent text-accent-foreground"
@@ -234,10 +234,10 @@ export function SidebarContent({
                               className={cn(collapsed ? "absolute top-1.5 right-1.5" : "ml-auto")}
                             />
                           )}
-                          {item.contador === "casos" && <ContadorDeCasos compacto={collapsed} />}
-                          {item.contador === "fila" && <ContadorDaFila compacto={collapsed} />}
+                          {item.contador === "casos" && <CaseCounter compacto={collapsed} />}
+                          {item.contador === "fila" && <QueueCounter compacto={collapsed} />}
                           {item.contador === "tarefas" && (
-                            <ContadorDeTarefas compacto={collapsed} />
+                            <TaskCounter compacto={collapsed} />
                           )}
                         </Link>
                       </li>
@@ -270,7 +270,7 @@ export function SidebarContent({
           );
         })}
       </nav>
-      <div className={cn("border-t px-2 py-1 nav-grupo", classeDoGrupo(GRUPO_NO_RODAPE))}>
+      <div className={cn("border-t px-2 py-1 nav-grupo", groupClass(FOOTER_GROUP))}>
         {footer && (
           <Link
             href={footer.href}
@@ -280,7 +280,7 @@ export function SidebarContent({
             onClick={onNavigate}
             className={cn(
               "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
-              classeDoItem(footer.href),
+              itemClass(footer.href),
               pathname.startsWith(footer.href)
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -300,7 +300,7 @@ export function SidebarContent({
             onClick={onNavigate}
             className={cn(
               "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
-              classeDoItem(help.href),
+              itemClass(help.href),
               pathname.startsWith(help.href)
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",

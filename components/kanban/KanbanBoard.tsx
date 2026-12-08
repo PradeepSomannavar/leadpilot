@@ -5,26 +5,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/hooks/i18n/useT";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { chaveDoQuadro, useBoard } from "@/hooks/kanban/useBoard";
-import { useMoveCard, type MoveArgs, type RecusaDeCampos, type RetomadaPendente } from "@/hooks/kanban/useMoveCard";
+import { boardKey, useBoard } from "@/hooks/kanban/useBoard";
+import { useMoveCard, type MoveArgs, type FieldRejection, type PendingResume } from "@/hooks/kanban/useMoveCard";
 import { useRenameStage } from "@/hooks/kanban/useRenameStage";
-import { CamposObrigatoriosDialog } from "./CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "./CamposObrigatoriosDialog";
 import { LoseLeadDialog } from "./LoseLeadDialog";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
 import { useReactivations } from "@/hooks/leads/useReactivations";
 import { midpoint } from "@/lib/kanban/fractional-indexing";
-import { ordenarEtapasDoFunil } from "@/lib/kanban/ordem-das-etapas";
-import { posicaoNoFimDaEtapa, proximoNaEtapaInteira } from "@/lib/kanban/vizinho-na-etapa";
-import { compararNaEtapa, posicaoNoTopoDaEtapa } from "@/lib/kanban/entrada-na-etapa";
-import { decideMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
+import { sortPipelineStages } from "@/lib/kanban/ordem-das-etapas";
+import { stageEndPosition, nextInEntireStage } from "@/lib/kanban/vizinho-na-etapa";
+import { compareInStage, stageTopPosition } from "@/lib/kanban/entrada-na-etapa";
+import { decideLossReason } from "@/lib/leads/motivo-da-perda";
 import type { Lead } from "@/lib/types/leads";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import { StageColumn } from "./StageColumn";
 import { LeadDossier } from "./LeadDossier";
-import { RetomarComoNovoNegocioDialog } from "./RetomarComoNovoNegocioDialog";
-import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
-import { camposPorEscopo, camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { ResumeAsNewDealDialog } from "./RetomarComoNovoNegocioDialog";
+import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
+import { fieldsByScope, pipelineFields } from "@/lib/leads/campos-do-funil";
 
 interface KanbanBoardProps {
   pipelineId: string;
@@ -50,7 +50,7 @@ function groupLeadsByStage(stages: Stage[], leads: Lead[]): Map<string, Lead[]> 
     if (bucket) bucket.push(lead);
   }
   for (const list of map.values()) {
-    list.sort(compararNaEtapa);
+    list.sort(compareInStage);
   }
   return map;
 }
@@ -92,8 +92,8 @@ export function KanbanBoard({
   const queryResult = useBoard(useExternal ? null : pipelineId);
   const qc = useQueryClient();
   const renameStage = useRenameStage(pipelineId);
-  const [rejectionOfFields, setRejectionOfFields] = useState<RecusaDeCampos | null>(null);
-  const [resumption, setResumption] = useState<RetomadaPendente | null>(null);
+  const [rejectionOfFields, setRejectionOfFields] = useState<FieldRejection | null>(null);
+  const [resumption, setResumption] = useState<PendingResume | null>(null);
   const [lossPending, setLossPending] = useState<MoveArgs | null>(null);
   const moveCard = useMoveCard(pipelineId, {
     onCamposFaltando: setRejectionOfFields,
@@ -142,7 +142,7 @@ export function KanbanBoard({
     : queryResult.data;
 
   const stagesOfBoard = useMemo(
-    () => ordenarEtapasDoFunil(data?.stages ?? []).filter((e) => !e.is_archived),
+    () => sortPipelineStages(data?.stages ?? []).filter((e) => !e.is_archived),
     [data?.stages],
   );
   const isLoading = useExternal ? false : queryResult.isLoading;
@@ -184,7 +184,7 @@ export function KanbanBoard({
       const lead = data?.leads.find((l) => l.id === args.leadId);
       const reasonCurrent =
         lead && (lead.status === "lost" || lead.stage_id === args.stageId) ? lead.lost_reason : null;
-      if (!decideMotivoDaPerda({ etapaDeDestino: stageLocal, motivoAtual: reasonCurrent }).ok) {
+      if (!decideLossReason({ etapaDeDestino: stageLocal, motivoAtual: reasonCurrent }).ok) {
         setLossPending(args);
         return;
       }
@@ -195,13 +195,13 @@ export function KanbanBoard({
 
   const onMoveByList = useCallback(
     (lead: Lead, stageId: string) => {
-      const pipelineLocal = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.leads ?? data?.leads ?? [];
+      const pipelineLocal = qc.getQueryData<BoardData>(boardKey(pipelineId))?.leads ?? data?.leads ?? [];
       const stageLocal2 = pipelineLocal.filter((l) => l.stage_id === stageId);
       moveTo({
         leadId: lead.id,
         stageId,
         positionInStage:
-          stageId === lead.stage_id ? posicaoNoFimDaEtapa(stageLocal2, lead.id) : posicaoNoTopoDaEtapa(stageLocal2, lead.id),
+          stageId === lead.stage_id ? stageEndPosition(stageLocal2, lead.id) : stageTopPosition(stageLocal2, lead.id),
         expectedUpdatedAt: lead.updated_at,
       });
     },
@@ -232,9 +232,9 @@ export function KanbanBoard({
       const before = destination.index > 0 ? destList[destination.index - 1] : null;
       const stageWhole =
         qc
-          .getQueryData<BoardData>(chaveDoQuadro(pipelineId))
+          .getQueryData<BoardData>(boardKey(pipelineId))
           ?.leads.filter((l) => l.stage_id === destStageId) ?? null;
-      const after = proximoNaEtapaInteira(
+      const after = nextInEntireStage(
         before ?? null,
         destList[destination.index] ?? null,
         stageWhole,
@@ -327,18 +327,18 @@ export function KanbanBoard({
           lead={leadOfDossier}
           pipelineId={pipelineId}
           expandirHref={hrefOfDeal?.(leadOfDossier.id)}
-          fieldDefs={camposPorEscopo(camposDoFunil(data.pipeline.settings ?? null), "negocio")}
+          fieldDefs={fieldsByScope(pipelineFields(data.pipeline.settings ?? null), "negocio")}
           stageName={
             stagesOfBoard.find((s) => s.id === leadOfDossier.stage_id)?.name ?? "—"
           }
           ownerNames={ownerNames}
           etapas={stagesOfBoard}
           onMudarEtapa={(stageId) => onMoveByList(leadOfDossier, stageId)}
-          atalhos={atalhosDoFunil(data.pipeline.settings ?? null)}
+          atalhos={pipelineShortcuts(data.pipeline.settings ?? null)}
         />
       )}
 
-      <CamposObrigatoriosDialog
+      <RequiredFieldsDialog
         open={rejectionOfFields !== null}
         onOpenChange={(openLocal) => {
           if (!openLocal) setRejectionOfFields(null);
@@ -371,7 +371,7 @@ export function KanbanBoard({
         }}
       />
       {resumption && (
-        <RetomarComoNovoNegocioDialog
+        <ResumeAsNewDealDialog
           open
           onOpenChange={(v: boolean) => !v && setResumption(null)}
           leadId={resumption.leadId}

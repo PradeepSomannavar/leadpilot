@@ -10,7 +10,7 @@ type Config = {
   unknown_protection_minutes: number;
   pending_expires_after_minutes: number;
 };
-export function PrazosDePresenca({ podeEditar }: { podeEditar: boolean }) {
+export function AttendanceConfirmationTiming({ podeEditar }: { podeEditar: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Config | null>(null);

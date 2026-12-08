@@ -4,39 +4,39 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import {
-  PROVIDERS_DE_MENSAGEM,
-  PROVIDERS_DE_TELEFONE,
-  type ProviderDeMensagem,
+  MESSAGE_PROVIDERS,
+  PHONE_PROVIDERS,
+  type MessageProvider,
 } from "@/lib/channels/capabilities";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { abrirNegocioDaConversaNova } from "@/lib/leads/entrada-automatica-no-funil";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { openDealForNewConversation } from "@/lib/leads/entrada-automatica-no-funil";
 import { logger } from "@/lib/logger";
 
 
 
-export interface PreferenciaDeSessao {
+export interface SessionPreference {
 
   preferirTelefone?: boolean;
 }
 
 
-export interface EscolhaDeSessao {
+export interface SessionChoice {
 
   id: string | null;
 
   todosDesligados: boolean;
 }
 
-export async function escolherSessaoParaEnvio(
+export async function chooseSessionForSend(
   supabase: SupabaseClient,
   organizationId: string,
-  preference: PreferenciaDeSessao = {},
-): Promise<EscolhaDeSessao> {
+  preference: SessionPreference = {},
+): Promise<SessionChoice> {
 
   let sawOff = false;
 
   const list = (
-    providers: readonly ProviderDeMensagem[],
+    providers: readonly MessageProvider[],
     onlyWorking: boolean,
     ignoreArchived: boolean,
   ) => {
@@ -57,7 +57,7 @@ export async function escolherSessaoParaEnvio(
     return q.order("created_at", { ascending: true });
   };
   const attemptOperation = async (
-    providers: readonly ProviderDeMensagem[],
+    providers: readonly MessageProvider[],
     onlyWorking: boolean,
   ) => {
     const { data } = await queryTolerantToMissingArchived(
@@ -65,16 +65,16 @@ export async function escolherSessaoParaEnvio(
       () => list(providers, onlyWorking, false),
     );
     const rows = (data as Array<{ id: string; metadata?: unknown }> | null) ?? [];
-    const enabled = rows.find((row) => !canalDesativado(row.metadata));
+    const enabled = rows.find((row) => !channelDisabled(row.metadata));
     if (!enabled && rows.length > 0) sawOff = true;
     return enabled?.id ?? null;
   };
 
 
 
-  const filters: ReadonlyArray<readonly ProviderDeMensagem[]> = preference.preferirTelefone
-    ? [PROVIDERS_DE_TELEFONE, PROVIDERS_DE_MENSAGEM]
-    : [PROVIDERS_DE_MENSAGEM];
+  const filters: ReadonlyArray<readonly MessageProvider[]> = preference.preferirTelefone
+    ? [PHONE_PROVIDERS, MESSAGE_PROVIDERS]
+    : [MESSAGE_PROVIDERS];
 
   for (const providers of filters) {
     for (const onlyWorking of [true, false]) {
@@ -86,12 +86,12 @@ export async function escolherSessaoParaEnvio(
 }
 
 
-export async function sessaoProntaParaEnvio(
+export async function isSessionReadyToSend(
   supabase: SupabaseClient,
   organizationId: string,
-  preference: PreferenciaDeSessao = {},
+  preference: SessionPreference = {},
 ): Promise<string | null> {
-  return (await escolherSessaoParaEnvio(supabase, organizationId, preference)).id;
+  return (await chooseSessionForSend(supabase, organizationId, preference)).id;
 }
 
 export async function ensureConversation(
@@ -105,7 +105,7 @@ export async function ensureConversation(
 
 
   try {
-    await abrirNegocioDaConversaNova(admin, { organizationId, contactId, conversationId });
+    await openDealForNewConversation(admin, { organizationId, contactId, conversationId });
   } catch (error) {
     logger.error("[start-conversation] entrada no funil não pôde ser aplicada", {
       organizationId,

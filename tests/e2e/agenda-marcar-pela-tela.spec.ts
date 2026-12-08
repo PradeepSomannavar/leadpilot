@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -58,7 +58,7 @@ test("set a time on the screen and see it appear in the grid — without reloadi
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
 
-  const daysDaweek = await irParaASemanaSeguinte(page);
+  const daysDaweek = await goToNextWeek(page);
 
   const before = await cardsOfGrade(page).count();
 
@@ -69,7 +69,7 @@ test("set a time on the screen and see it appear in the grid — without reloadi
   await page.getByRole("button", { name: new RegExp(`^${credentialsLocal1.agenda.tipo_nome}`) }).click();
 
   try {
-    await escolherDiaDesenhado(page, daysDaweek);
+    await chooseRenderedDay(page, daysDaweek);
   } catch (errorr) {
     throw new Error(
       `nenhum dia com vaga no painel. O que a rota de horários respondeu:\n` +

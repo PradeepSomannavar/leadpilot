@@ -69,11 +69,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
+  findContactByPhone: async () => null,
 }));
 
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async () => {
+  applyPostInboundEffects: async () => {
     state.ordem.push("pos_entrada");
   },
 }));

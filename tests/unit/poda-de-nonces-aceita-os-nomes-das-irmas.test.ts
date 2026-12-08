@@ -75,7 +75,7 @@ describe("OAuth nonce pruning accepts sister names", () => {
   it("cron speaks two names, and these are", () => {
     const cited = [...new Set(CRON.match(/\bp_[a-z_]+\b/g) ?? [])].sort();
     expect(cited).toEqual([...NAMES_DO_CRON].sort());
-    expect(CRON).toMatch(/await db\.rpc\(nome, \{\s*p_retencao_dias: dias,\s*p_limite: TAMANHO_DO_LOTE,/);
+    expect(CRON).toMatch(/await db\.rpc\(nome, \{\s*p_retencao_dias: dias,\s*p_limite: BATCH_SIZE,/);
   });
 
   it("pruning the same loop declares exactly both names", () => {

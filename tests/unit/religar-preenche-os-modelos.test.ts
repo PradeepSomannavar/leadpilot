@@ -4,10 +4,10 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/v1/ai/credentials/[id]/revalidate/route";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { renovarComTravaDeBanco } from "@/lib/ai/credenciais/login-codex";
-import { listarModelosDaAssinatura } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { fecharAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import { renewWithDatabaseLock } from "@/lib/ai/credenciais/login-codex";
+import { listSubscriptionModels } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { closeSubscriptionNotice } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -17,17 +17,17 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
-vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({ renovarPorRefreshToken: vi.fn() }));
-vi.mock("@/lib/ai/credenciais/login-codex", () => ({ renovarComTravaDeBanco: vi.fn() }));
+vi.mock("@/lib/ai/pontos/pkce-da-assinatura", () => ({ renewWithRefreshToken: vi.fn() }));
+vi.mock("@/lib/ai/credenciais/login-codex", () => ({ renewWithDatabaseLock: vi.fn() }));
 vi.mock("@/lib/ai/credenciais/aviso-da-assinatura", () => ({
-  fecharAvisoDaAssinatura: vi.fn(async () => "resolvido"),
+  closeSubscriptionNotice: vi.fn(async () => "resolvido"),
 }));
 vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
-  FalhaAoListarModelosDaAssinatura: class FailureToListTemplatesOfSignature extends Error {
+  SubscriptionModelListError: class FailureToListTemplatesOfSignature extends Error {
     motivo = "http_401";
     status = 401;
   },
-  listarModelosDaAssinatura: vi.fn(),
+  listSubscriptionModels: vi.fn(),
 }));
 
 const org = "55555555-5555-4555-8555-555555555555";
@@ -36,7 +36,7 @@ const id = "66666666-6666-4666-8666-666666666666";
 const row = {
   id,
   organization_id: org,
-  provider: PROVEDOR_POR_ASSINATURA,
+  provider: SUBSCRIPTION_PROVIDER,
   label: "Conta ChatGPT",
   api_key_encrypted: "\\x00",
   api_key_iv: "\\x00",
@@ -48,7 +48,7 @@ const row = {
 const safe = {
   id,
   organization_id: org,
-  provider: PROVEDOR_POR_ASSINATURA,
+  provider: SUBSCRIPTION_PROVIDER,
   label: "Conta ChatGPT",
   api_key_last4: null,
   validated_at: "2026-10-27T20:00:00Z",
@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(
     fakeAdmin() as unknown as ReturnType<typeof createAdminClient>,
   );
-  vi.mocked(renovarComTravaDeBanco).mockResolvedValue({
+  vi.mocked(renewWithDatabaseLock).mockResolvedValue({
     ok: true,
     tokens: {
       access_token: "at-novo",
@@ -114,9 +114,9 @@ beforeEach(() => {
       expires_at: Date.now() + 3_600_000,
     },
   });
-  vi.mocked(listarModelosDaAssinatura).mockResolvedValue([
+  vi.mocked(listSubscriptionModels).mockResolvedValue([
     {
-      provider: PROVEDOR_POR_ASSINATURA,
+      provider: SUBSCRIPTION_PROVIDER,
       model_id: "gpt-5.6-luna",
       display_name: "GPT-5.6 Luna",
       description: null,
@@ -135,8 +135,8 @@ describe("reconnect subscription", () => {
   it("⭐ the listing runs instantly — the publication cannot be created without a model", async () => {
     const response = await invocar();
 
-    expect(vi.mocked(listarModelosDaAssinatura), "religou sem listar modelos").toHaveBeenCalledTimes(1);
-    expect(vi.mocked(listarModelosDaAssinatura).mock.calls[0]?.[0]).toBe(org);
+    expect(vi.mocked(listSubscriptionModels), "religou sem listar modelos").toHaveBeenCalledTimes(1);
+    expect(vi.mocked(listSubscriptionModels).mock.calls[0]?.[0]).toBe(org);
     expect(response.status).toBe(200);
     const body = (await response.json()) as { data?: { models_available?: unknown } };
     expect(body.data?.models_available).toEqual(["gpt-5.6-luna", "gpt-5.6-mini"]);
@@ -144,18 +144,18 @@ describe("reconnect subscription", () => {
 
   it("the Central warning closes by itself when the credential returns", async () => {
     await invocar();
-    expect(vi.mocked(fecharAvisoDaAssinatura)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fecharAvisoDaAssinatura).mock.calls[0]?.[1]).toBe(org);
+    expect(vi.mocked(closeSubscriptionNotice)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(closeSubscriptionNotice).mock.calls[0]?.[1]).toBe(org);
   });
 
   it("down listing DOES NOT turn a good login into an error on the screen", async () => {
-    vi.mocked(listarModelosDaAssinatura).mockRejectedValue(
+    vi.mocked(listSubscriptionModels).mockRejectedValue(
       new Error("formato_de_resposta_desconhecido"),
     );
 
     const response = await invocar();
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(fecharAvisoDaAssinatura)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(closeSubscriptionNotice)).toHaveBeenCalledTimes(1);
   });
 });

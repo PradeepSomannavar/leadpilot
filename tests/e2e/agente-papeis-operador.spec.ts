@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
-import { test, expect, esperarARevelacaoNasCargas, type Browser, type Page } from "./helpers/test";
+import { test, expect, waitForRevealOnLoads, type Browser, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginAsAdmin, readCredentials, type E2eCredentials } from "./helpers/login-admin";
 
-import { CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA } from "@/lib/ai/guardrails/lista-de-conferencia";
-let credentials: CredsE2E = lerCreds();
+import { OUTPUT_CHECKS, INPUT_CHECK } from "@/lib/ai/guardrails/lista-de-conferencia";
+let credentials: E2eCredentials = readCredentials();
 
 test.use({ locale: "pt-BR" });
 
@@ -14,7 +14,7 @@ test.describe.configure({ timeout: 240_000 });
 
 test.beforeAll(() => {
   execFileSync("npx", ["tsx", "scripts/seed-e2e-capacidades.ts"], { stdio: "inherit" });
-  credentials = lerCreds();
+  credentials = readCredentials();
 });
 
 test.describe.configure({ mode: "serial" });
@@ -23,9 +23,9 @@ let page: Page;
 
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
   const context = await browser.newContext({ locale: "pt-BR" });
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   page = await context.newPage();
-  credentials = await loginComoAdmin(page, credentials);
+  credentials = await loginAsAdmin(page, credentials);
 });
 
 test.afterAll(async () => {
@@ -77,9 +77,9 @@ test.describe("The paper flap that organizes the system", () => {
     expect(height, "o painel está no DOM e não ocupa espaço na tela").toBeGreaterThan(100);
 
     const items = panel.locator('[data-testid^="item-conferencia-"]');
-    await expect(items).toHaveCount([...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].length);
+    await expect(items).toHaveCount([...OUTPUT_CHECKS, INPUT_CHECK].length);
 
-    const withChoice = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].filter((c) => c.escolha !== null);
+    const withChoice = [...OUTPUT_CHECKS, INPUT_CHECK].filter((c) => c.escolha !== null);
     expect(
       withChoice.filter((c) => c.escolha?.consultaModelo).length,
       "as camadas pagas (que consultam modelo) continuam sendo duas",

@@ -7,9 +7,9 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { formatCents, parseReaisToCents } from "@/lib/money";
+import { formatCents, parseCurrencyToCents } from "@/lib/money";
 
-import { AtendimentosSemComanda, type Pendente } from "./_pendentes";
+import { CustomerServiceWithoutOrderTickets, type PendingOrder } from "./_pendentes";
 
 type Item = {
   id: string;
@@ -46,7 +46,7 @@ const STATUS_LABEL: Record<Tab["status"], string> = {
   cancelled: "Canceled",
 };
 
-export function Comandas({
+export function OrderTickets({
   podeLancar: canPost,
   podeEstornar: canReverse,
   moedaDaOrg: orgCurrency,
@@ -142,7 +142,7 @@ export function Comandas({
     queryKey: ["comandas", "pendentes"],
     enabled: canPost,
     queryFn: async () =>
-      (await apiClient.get<{ data: Pendente[] }>("/api/v1/financeiro/comandas/pendentes")).data,
+      (await apiClient.get<{ data: PendingOrder[] }>("/api/v1/financeiro/comandas/pendentes")).data,
   });
 
   const billBatch = useMutation({
@@ -201,7 +201,7 @@ export function Comandas({
           ) : null}
         </ul>
 
-        <AtendimentosSemComanda
+        <CustomerServiceWithoutOrderTickets
           pendentes={pendingAppointments.data ?? []}
           formas={paymentMethods.data ?? []}
           moeda={orgCurrency}
@@ -323,7 +323,7 @@ function ItemForm({
 
   // The price is entered in the tab's currency and converted HERE. `parseReaisToCents`
   // reads the separator according to that currency (#3367) and returns null for anything that is not …
-  const cents = parseReaisToCents(price, currency);
+  const cents = parseCurrencyToCents(price, currency);
   const canAdd = description.trim().length > 0 && cents !== null && !pending;
 
   return (

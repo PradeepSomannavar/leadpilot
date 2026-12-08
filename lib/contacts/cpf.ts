@@ -30,7 +30,7 @@ export async function encryptCpfSql(
 }
 
 /** The CPF columns for an insert/patch row — BOTH or NEITHER (#2522). */
-export async function camposCpfParaGravar(
+export async function cpfFieldsToWrite(
   supabase: SupabaseClient,
   raw: string,
 ): Promise<{ cpf_hash?: string; cpf_encrypted?: Uint8Array }> {

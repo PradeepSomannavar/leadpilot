@@ -1,15 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 afterEach(cleanup);
 
 
-function row(adjustments: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
+function row(adjustments: Partial<CampaignRow> = {}): CampaignRow {
   return {
     campanhaId: "120254402954150350",
     nome: "Cadastro: Agenda Cheia",
@@ -43,7 +43,7 @@ function labelsOfColumns(): string[] {
 
 describe("Connect rate on screen", () => {
   it("is born between CTR and Frequency, and the table has 16 columns", () => {
-    render(<TabelaDeCampanhas linhas={[row()]} moeda="BRL" />);
+    render(<CampaignsTable linhas={[row()]} moeda="BRL" />);
 
     const labels = labelsOfColumns();
 
@@ -55,7 +55,7 @@ describe("Connect rate on screen", () => {
   });
 
   it("takes the formula in `title`, as Hook Rate takes the numerator", () => {
-    render(<TabelaDeCampanhas linhas={[row()]} moeda="BRL" />);
+    render(<CampaignsTable linhas={[row()]} moeda="BRL" />);
 
     const column = screen
       .getAllByRole("columnheader")
@@ -65,13 +65,13 @@ describe("Connect rate on screen", () => {
   });
 
   it("formats percentage like neighboring percentage columns", () => {
-    render(<TabelaDeCampanhas linhas={[row({ connectRate: 70 })]} moeda="BRL" />);
+    render(<CampaignsTable linhas={[row({ connectRate: 70 })]} moeda="BRL" />);
 
     expect(screen.getByText("70,00%")).toBeTruthy();
   });
 
   it("shows “—” when there was no measurement — never 0.00%", () => {
-    render(<TabelaDeCampanhas linhas={[row({ connectRate: null })]} moeda="BRL" />);
+    render(<CampaignsTable linhas={[row({ connectRate: null })]} moeda="BRL" />);
 
     const body = screen.getAllByRole("row")[1];
     if (!body) throw new Error("esperava a linha da campanha");
@@ -86,7 +86,7 @@ describe("Connect rate on screen", () => {
 
 describe("the name of the campaign on mobile", () => {
   it("the 1st cell and the name within it stop at 9rem below md and return to 22rem above", () => {
-    render(<TabelaDeCampanhas linhas={[row()]} moeda="BRL" />);
+    render(<CampaignsTable linhas={[row()]} moeda="BRL" />);
 
     const name = screen.getByTitle("Cadastro: Agenda Cheia");
     const celula = name.closest("td");

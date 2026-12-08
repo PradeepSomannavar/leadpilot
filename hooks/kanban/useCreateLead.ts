@@ -6,7 +6,7 @@ import type { Lead } from "@/lib/types/leads";
 import type { CreateLeadInput } from "@/lib/schemas/leads";
 
 /** O envelope da criação (issue #1751). */
-export interface RespostaCriacaoDeLead {
+export interface CreateLeadResponse {
   data: Lead;
   meta?: {
     avisos?: string[];
@@ -18,7 +18,7 @@ export function useCreateLead(pipelineId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateLeadInput) =>
-      apiClient.post<RespostaCriacaoDeLead>("/api/v1/leads", input),
+      apiClient.post<CreateLeadResponse>("/api/v1/leads", input),
     onError: showApiError,
     onSettled: () => qc.invalidateQueries({ queryKey: ["board", pipelineId] }),
   });

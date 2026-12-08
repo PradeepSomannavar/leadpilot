@@ -2,15 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { dayStartInTz } from "@/lib/agent-engine/pacing/engine";
 
-import type { EstadoDoEnvio } from "./ritmo";
+import type { SendState } from "./ritmo";
 
 
-export async function estadoDeEnvio(
+export async function sendState(
   admin: SupabaseClient,
   campaignId: string,
   now: Date,
   timezone: string,
-): Promise<EstadoDoEnvio> {
+): Promise<SendState> {
 
 
   const startOfDay = dayStartInTz(now, timezone).toISOString();

@@ -2,13 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fail } from "@/lib/api/wrappers";
 import { env } from "@/lib/env";
-import { estadoDaVoz, instalacaoOfereceVoz, type EscolhaDeVoz } from "@/lib/voice/opt-in";
+import { voiceState, doesInstallationOfferVoice, type VoiceSelection } from "@/lib/voice/opt-in";
 
-export async function lerEscolhaDaOrg(
+export async function readOrganizationSelection(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   organizationId: string,
-): Promise<{ escolha: EscolhaDeVoz; riscoAceitoEm: string | null }> {
+): Promise<{ escolha: VoiceSelection; riscoAceitoEm: string | null }> {
   const { data, error } = await supabase
     .from("org_voice_calls")
     .select("enabled, risco_aceito_em")
@@ -21,15 +21,15 @@ export async function lerEscolhaDaOrg(
   return { escolha: row?.enabled ?? null, riscoAceitoEm: row?.risco_aceito_em ?? null };
 }
 
-export async function exigirVozLigada(
+export async function requireVoiceEnabled(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   organizationId: string,
   opts: { requestId?: string; instalacaoOferece?: boolean } = {},
 ): Promise<Response | null> {
-  let choice: EscolhaDeVoz;
+  let choice: VoiceSelection;
   try {
-    ({ escolha: choice } = await lerEscolhaDaOrg(supabase, organizationId));
+    ({ escolha: choice } = await readOrganizationSelection(supabase, organizationId));
   } catch {
     return fail(
       "voice_estado_indeterminado",
@@ -39,9 +39,9 @@ export async function exigirVozLigada(
     );
   }
 
-  const state = estadoDaVoz(
+  const state = voiceState(
     choice,
-    opts.instalacaoOferece ?? instalacaoOfereceVoz(env.WACALLS_API_BASE_URL),
+    opts.instalacaoOferece ?? doesInstallationOfferVoice(env.WACALLS_API_BASE_URL),
   );
   if (state.ligada) return null;
 

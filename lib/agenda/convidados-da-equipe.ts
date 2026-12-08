@@ -1,8 +1,8 @@
 import { ehUuid } from "@/lib/inbox/rascunho-sugerido";
 
-export const MAXIMO_DE_CONVIDADOS_DA_EQUIPE = 20;
+export const MAX_TEAM_GUESTS = 20;
 
-export function normalizarConvidadosDaEquipe(
+export function normalizeTeamGuests(
   ids: readonly string[] | null | undefined,
 ): string[] {
   const seen = new Set<string>();
@@ -12,31 +12,31 @@ export function normalizarConvidadosDaEquipe(
     if (!ehUuid(id) || seen.has(id)) continue;
     seen.add(id);
     output.push(id);
-    if (output.length >= MAXIMO_DE_CONVIDADOS_DA_EQUIPE) break;
+    if (output.length >= MAX_TEAM_GUESTS) break;
   }
   return output;
 }
 
-export function separarConvidadosDaEquipe(
+export function splitTeamGuests(
   ids: readonly string[] | null | undefined,
   organizationMembers: ReadonlySet<string>,
 ): { aceitos: string[]; recusados: string[] } {
   const accepted: string[] = [];
   const refused: string[] = [];
-  for (const id of normalizarConvidadosDaEquipe(ids)) {
+  for (const id of normalizeTeamGuests(ids)) {
     if (organizationMembers.has(id)) accepted.push(id);
     else refused.push(id);
   }
   return { aceitos: accepted, recusados: refused };
 }
 
-export function equipeParaSalvar(
+export function teamToSave(
   previous: readonly string[] | null | undefined,
   chosen: readonly string[] | null | undefined,
   organizationPeople?: readonly string[],
 ): string[] | undefined {
-  const before = normalizarConvidadosDaEquipe(previous);
-  const after = normalizarConvidadosDaEquipe(chosen);
+  const before = normalizeTeamGuests(previous);
+  const after = normalizeTeamGuests(chosen);
   if (before.length === after.length) {
     const set = new Set(before);
     if (after.every((id) => set.has(id))) return undefined;
@@ -46,7 +46,7 @@ export function equipeParaSalvar(
   return after.filter((id) => present.has(id));
 }
 
-export function estaNaAgendaDe(
+export function isOnCalendarOf(
   appointment: { responsavelId?: string | null; convidadosDaEquipe?: string[] },
   personId: string,
 ): boolean {

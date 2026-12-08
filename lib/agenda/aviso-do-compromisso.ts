@@ -1,5 +1,5 @@
 
-export interface RecorteDoCompromisso {
+export interface AppointmentSlice {
   starts_at?: unknown;
   ends_at?: unknown;
   status?: unknown;
@@ -7,19 +7,19 @@ export interface RecorteDoCompromisso {
   event_type_id?: unknown;
 }
 
-export interface TipoDoAtendimento {
+export interface AppointmentServiceType {
   slug?: unknown;
   name?: unknown;
 }
 
-export interface EntradaDoAviso {
+export interface NoticeInput {
   appointmentId: string;
   contactId: string | null;
   transicao: string;
   fuso: string;
   nomeDoTipo: string;
-  compromisso?: RecorteDoCompromisso | null;
-  tipo?: TipoDoAtendimento | null;
+  compromisso?: AppointmentSlice | null;
+  tipo?: AppointmentServiceType | null;
   leadIds?: string[];
   autor?: string | null;
 }
@@ -28,7 +28,7 @@ const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ?
 
 const isoDate = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
-export function payloadDoAviso(entry: EntradaDoAviso): Record<string, unknown> {
+export function noticePayload(entry: NoticeInput): Record<string, unknown> {
   const appointment = entry.compromisso ?? null;
   const type = entry.tipo ?? null;
 

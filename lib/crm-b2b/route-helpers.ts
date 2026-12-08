@@ -5,11 +5,11 @@ import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { RoleCheck } from "@/lib/auth/require-role";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function seModuloB2bDesligado(requestId: string): Promise<Response | null> {
-  if (await moduloLigado(createAdminClient(), "crm_b2b")) return null;
+export async function ifB2bModuleDisabled(requestId: string): Promise<Response | null> {
+  if (await isModuleEnabled(createAdminClient(), "crm_b2b")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 

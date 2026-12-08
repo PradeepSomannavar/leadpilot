@@ -27,7 +27,7 @@ vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/hooks/followup/useEtapasDeGatilho")>();
   return {
     ...real,
-    useEtapasDeGatilho: () => ({
+    useTriggerStages: () => ({
       etapas: [
         {
           stageId: PIPELINE_STAGE,

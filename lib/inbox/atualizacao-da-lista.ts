@@ -4,9 +4,9 @@ import type {
   ConversationsFilters,
   ConversationWithContact,
 } from "@/hooks/inbox/useConversationsRealtime";
-import { comandoDaConversa } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl } from "@/lib/inbox/comando-da-conversa";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas/messaging";
-import { marcadoresEscolhidos } from "@/lib/inbox/marcador-da-conversa";
+import { selectedMarkers } from "@/lib/inbox/marcador-da-conversa";
 
 
 
@@ -30,7 +30,7 @@ const FIELDS_OF_ORDER = [
 ] as const;
 
 
-export function mudouAOrdem(
+export function hasOrderChanged(
   previous: ConversationWithContact,
   update: Record<string, unknown>,
 ): boolean {
@@ -42,7 +42,7 @@ export function mudouAOrdem(
 }
 
 
-export function conversaAtualizada(payload: unknown): Record<string, unknown> | null {
+export function updatedConversation(payload: unknown): Record<string, unknown> | null {
   if (!payload || typeof payload !== "object") return null;
   const event = payload as { eventType?: unknown; table?: unknown; new?: unknown };
   if (event.eventType !== "UPDATE") return null;
@@ -55,7 +55,7 @@ export function conversaAtualizada(payload: unknown): Record<string, unknown> | 
 }
 
 
-export function mesclarConversa(
+export function mergeConversation(
   previous: ConversationWithContact,
   update: Record<string, unknown>,
 ): ConversationWithContact {
@@ -79,7 +79,7 @@ export function mesclarConversa(
 export type Julgamento = "fica" | "sai" | "indecidivel";
 
 
-export function julgarAtualizacao(
+export function assessUpdate(
   previous: ConversationWithContact,
   update: Record<string, unknown>,
   filters: ConversationsFilters,
@@ -87,12 +87,12 @@ export function julgarAtualizacao(
 
 
   if (filters.search?.trim()) return "indecidivel";
-  const markers = marcadoresEscolhidos(
+  const markers = selectedMarkers(
     typeof filters.tag === "string" ? [filters.tag] : (filters.tag ?? []),
   );
   if (markers.length > 0) return "indecidivel";
 
-  const current = mesclarConversa(previous, update);
+  const current = mergeConversation(previous, update);
 
   if (filters.status) {
 
@@ -125,7 +125,7 @@ export function julgarAtualizacao(
   if (filters.comando && filters.comando.length > 0) {
 
 
-    const { comando: command } = comandoDaConversa({
+    const { comando: command } = conversationControl({
       status: String(current.status),
       assigned_to_user_id: current.assigned_to_user_id ?? null,
       assigned_to_user_name: current.assigned_to_user_name ?? null,
@@ -158,24 +158,24 @@ function mergePages(
       if (index < 0) return page;
       const previous = page.data[index];
       if (!previous) return page;
-      if (julgarAtualizacao(previous, update, filters) === "sai") {
+      if (assessUpdate(previous, update, filters) === "sai") {
         return { ...page, data: page.data.filter((c) => c.id !== id) };
       }
       const data = page.data.slice();
-      data[index] = mesclarConversa(previous, update);
+      data[index] = mergeConversation(previous, update);
       return { ...page, data };
     }),
   };
 }
 
 
-export function aplicarAtualizacaoNaLista(
+export function applyListUpdate(
   qc: QueryClient,
   keyActive: readonly unknown[],
   filtersActiveItems: ConversationsFilters,
   payload: unknown,
 ): boolean {
-  const update = conversaAtualizada(payload);
+  const update = updatedConversation(payload);
   if (!update) return false;
   const id = update.id as string;
 
@@ -183,8 +183,8 @@ export function aplicarAtualizacaoNaLista(
   const inActive = active?.pages.flatMap((p) => p.data).find((c) => c.id === id);
   if (!inActive) return false;
 
-  if (mudouAOrdem(inActive, update)) return false;
-  if (julgarAtualizacao(inActive, update, filtersActiveItems) === "indecidivel") return false;
+  if (hasOrderChanged(inActive, update)) return false;
+  if (assessUpdate(inActive, update, filtersActiveItems) === "indecidivel") return false;
 
   qc.setQueryData<CachedList>(keyActive, (lists) =>
     mergePages(lists, update, filtersActiveItems),
@@ -197,7 +197,7 @@ export function aplicarAtualizacaoNaLista(
     const that = lists?.pages.flatMap((p) => p.data).find((c) => c.id === id);
     if (!that) continue;
     const filtersThat = key[1] as ConversationsFilters;
-    if (julgarAtualizacao(that, update, filtersThat) === "indecidivel") continue;
+    if (assessUpdate(that, update, filtersThat) === "indecidivel") continue;
     qc.setQueryData<CachedList>(key, (currentItems) =>
       mergePages(currentItems, update, filtersThat),
     );
@@ -205,7 +205,7 @@ export function aplicarAtualizacaoNaLista(
 
 
   qc.setQueryData<ConversationWithContact>(["conversation", id], (open) =>
-    open ? mesclarConversa(open, update) : open,
+    open ? mergeConversation(open, update) : open,
   );
 
   return true;

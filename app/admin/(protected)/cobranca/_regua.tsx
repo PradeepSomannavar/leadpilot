@@ -16,7 +16,7 @@ const MIN_DAYS = 5;
 const MAX_DAYS = 30;
 
 /** The Dunning schedule (spec §7g, D-5): the grace period and the timeline the company will experience. */
-export function ReguaDaCobranca({ tolerancia: graceDays }: { tolerancia: number }) {
+export function BillingDunningSchedule({ tolerancia: graceDays }: { tolerancia: number }) {
   const t = useT();
   const router = useRouter();
   const [daysInput, setDaysInput] = useState(String(graceDays));

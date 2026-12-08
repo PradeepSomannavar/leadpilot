@@ -15,9 +15,9 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { playSound } from "@/lib/notifications/sounds";
-import { SOM_PADRAO, TIPOS_DE_SOM, type TipoDeSom } from "@/lib/notifications/sons-da-org";
+import { DEFAULT_SOUND, SOUND_TYPES, type SoundType } from "@/lib/notifications/sons-da-org";
 
-const ROTULO: Record<TipoDeSom, { titulo: string; quando: string }> = {
+const ROTULO: Record<SoundType, { titulo: string; quando: string }> = {
   venda: {
     titulo: "Stage that notifies",
     quando:
@@ -29,27 +29,27 @@ const ROTULO: Record<TipoDeSom, { titulo: string; quando: string }> = {
   },
 };
 
-export function SonsDosAvisos() {
+export function NoticeSounds() {
   const t = useT();
   const qc = useQueryClient();
   const { user, activeOrg } = useAuth();
   const podeTrocar =
     (user.is_platform_admin && !user.support) ||
     (activeOrg !== null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
-  const [enviando, setEnviando] = React.useState<TipoDeSom | null>(null);
+  const [enviando, setEnviando] = React.useState<SoundType | null>(null);
   const { data: urls } = useQuery({
     queryKey: ["settings-sons"],
     queryFn: () =>
-      apiClient.get<{ data: Record<TipoDeSom, string | null> }>("/api/v1/settings/sons").then((r) => r.data),
+      apiClient.get<{ data: Record<SoundType, string | null> }>("/api/v1/settings/sons").then((r) => r.data),
   });
 
-  function ouvir(tipo: TipoDeSom) {
+  function ouvir(tipo: SoundType) {
     const url = urls?.[tipo];
-    if (url) void new Audio(url).play().catch(() => playSound(SOM_PADRAO[tipo]));
-    else playSound(SOM_PADRAO[tipo]);
+    if (url) void new Audio(url).play().catch(() => playSound(DEFAULT_SOUND[tipo]));
+    else playSound(DEFAULT_SOUND[tipo]);
   }
 
-  async function enviar(tipo: TipoDeSom, arquivo: File) {
+  async function enviar(tipo: SoundType, arquivo: File) {
     setEnviando(tipo);
     try {
       const form = new FormData();
@@ -69,7 +69,7 @@ export function SonsDosAvisos() {
     }
   }
 
-  async function remover(tipo: TipoDeSom) {
+  async function remover(tipo: SoundType) {
     try {
       await apiClient.delete(`/api/v1/settings/sons?tipo=${tipo}`);
       toast.success(t("Back to the system sound"));
@@ -86,7 +86,7 @@ export function SonsDosAvisos() {
         {t("They play while the site is open when the alert arrives in the Notification center. MP3, OGG, or WAV up to 1 MB.")}
       </p>
       <ul className="divide-y">
-        {TIPOS_DE_SOM.map((tipo) => (
+        {SOUND_TYPES.map((tipo) => (
           <li key={tipo} className="flex flex-wrap items-center gap-3 py-3" data-testid={`som-${tipo}`}>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t(ROTULO[tipo].titulo)}</p>

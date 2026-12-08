@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: "usuario-1", is_platform_admin: true, idioma: "pt-BR" })),
 }));
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({
-  modoDeCadastro: vi.fn(async () => scene.modo),
+  signupMode: vi.fn(async () => scene.modo),
 }));
 vi.mock("@/lib/auth/registration-requests", () => ({
   listPendingRegistrationRequests: vi.fn(async () => []),
@@ -37,7 +37,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) })
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { updateSignupMode } from "@/app/actions/settings/updateSignupMode";
-import { disableSignupEsperado } from "@/lib/auth/aviso-da-troca-de-modo";
+import { expectedDisableSignup } from "@/lib/auth/aviso-da-troca-de-modo";
 
 import Page from "@/app/admin/(protected)/cadastro/page";
 
@@ -199,8 +199,8 @@ describe("with separate Supabase, update.sh does not bring mode to GoTrue", () =
 
 describe("the warning ruler is the same as the kit (#1665)", () => {
   it("only 'invite only' mode expects disable_signup=true", () => {
-    expect(disableSignupEsperado("so_convite")).toBe(true);
-    expect(disableSignupEsperado("aberto")).toBe(false);
-    expect(disableSignupEsperado("com_aprovacao")).toBe(false);
+    expect(expectedDisableSignup("so_convite")).toBe(true);
+    expect(expectedDisableSignup("aberto")).toBe(false);
+    expect(expectedDisableSignup("com_aprovacao")).toBe(false);
   });
 });

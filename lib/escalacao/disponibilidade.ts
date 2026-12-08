@@ -5,7 +5,7 @@ import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
 import type { Queryable } from "../agent-engine/queue/queue";
 
-export interface QuemPodeAssumir {
+export interface EligibleAgent {
 
   disponiveis: number;
 
@@ -21,11 +21,11 @@ interface AvailabilityRow {
 }
 
 
-export async function quemPodeAssumirAgora(
+export async function whoCanTakeOverNow(
   db: Queryable,
   tenantId: string,
   now: Date,
-): Promise<QuemPodeAssumir> {
+): Promise<EligibleAgent> {
   const { rows } = await db.query<AvailabilityRow>(
     `select uo.user_id,
             uo.role,
@@ -70,7 +70,7 @@ export async function quemPodeAssumirAgora(
 }
 
 
-export function fraseDeExpectativa(q: QuemPodeAssumir): string {
+export function fraseDeExpectativa(q: EligibleAgent): string {
   if (q.total === 0) {
     return (
       "WARNING: this account doesn't have anyone set up to receive conversations yet. DON'T promise that someone will get in touch — say the request was recorded and the team will reply as soon as possible."
@@ -86,13 +86,13 @@ export function fraseDeExpectativa(q: QuemPodeAssumir): string {
 }
 
 
-export async function expectativaDeAtendimento(
+export async function customerServiceExpectation(
   db: Queryable,
   tenantId: string,
   now: Date,
-): Promise<{ quem: QuemPodeAssumir | null; frase: string }> {
+): Promise<{ quem: EligibleAgent | null; frase: string }> {
   try {
-    const who = await quemPodeAssumirAgora(db, tenantId, now);
+    const who = await whoCanTakeOverNow(db, tenantId, now);
     return { quem: who, frase: fraseDeExpectativa(who) };
   } catch {
     return {

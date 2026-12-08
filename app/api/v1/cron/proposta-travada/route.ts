@@ -6,8 +6,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
@@ -20,17 +20,17 @@ interface StuckProposal {
   message_id: string | null;
 }
 
-export interface RecuperarResult {
+export interface RecoverStuckProposalsResult {
   scanned: number;
   revertidas: number;
   organizations: number;
 }
 
-export async function recuperarPropostasTravadas(
+export async function recoverStuckProposals(
   admin: ReturnType<typeof createAdminClient>,
   now: Date,
   requestId: string,
-): Promise<RecuperarResult> {
+): Promise<RecoverStuckProposalsResult> {
   const cutoff = new Date(now.getTime() - STUCK_AFTER_MS).toISOString();
 
   const { data, error } = await admin
@@ -109,15 +109,15 @@ void PASSOS_DEPOIS_DO_PORTAO;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
+  if (!authorizeCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
 
   // #3694 (credit: @webtecnica): an installation with NO proposal in `enviando`
   // came out empty 117 times out of 117.
-  if (await recursoOcioso("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let result: RecuperarResult;
+  let result: RecoverStuckProposalsResult;
   try {
-    result = await recuperarPropostasTravadas(createAdminClient(), new Date(), requestId);
+    result = await recoverStuckProposals(createAdminClient(), new Date(), requestId);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[proposta-travada] falhou", { error: detail, requestId });

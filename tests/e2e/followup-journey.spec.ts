@@ -4,11 +4,11 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { zoomAte } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/canvas-do-fluxo";
 
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const ARTIFACTS_DIR = path.join(process.cwd(), "e2e-artifacts");
@@ -35,7 +35,7 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envOfTeste = carregarEnvLocal();
+  const envOfTeste = loadEnvLocal();
   const match = [null, envOfTeste.INTERNAL_SECRET];
   const secret = match?.[1]?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
@@ -45,7 +45,7 @@ function loadInternalSecret(): string {
 let creds = loadCreds();
 
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 const secret = loadInternalSecret();
 
@@ -199,7 +199,7 @@ test.describe("followup — complete journey (Task 8.3)", () => {
       throw new Error("node ids ausentes após montar a paleta");
     }
 
-    await zoomAte(page, 0.7);
+    await zoomTo(page, 0.7);
     await page.waitForTimeout(300);
 
     const canvasBox = await page.getByTestId("flow-canvas").boundingBox();

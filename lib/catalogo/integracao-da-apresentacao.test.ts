@@ -8,12 +8,12 @@ import { generateText, stepCountIs, tool } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { z } from "zod";
 import {
-  apresentacaoEncerraTurno,
-  terminalizarApresentacaoNoTurno,
+  presentationEndsTurn,
+  endTurnWithPresentation,
 } from "./terminalidade-de-apresentacao";
 import { prepareCatalogPresentationPayloads } from "./preparo-de-apresentacao";
 import {
-  CHAVE_DO_SNAPSHOT_DA_APRESENTACAO,
+  PRESENTATION_SNAPSHOT_KEY,
   resolveAndSnapshotCatalogPresentation,
 } from "./snapshot-de-apresentacao";
 import { resumePersistedCatalogPresentation } from "./retomada-de-apresentacao";
@@ -221,7 +221,7 @@ describe("persisted selection integration with worker disposition", () => {
     const f = fixture([], { withoutPresentation: case_.withoutPresentation });
     const respond = vi.fn(async () => ({ ok: true, message: "Resposta ao cliente" }));
     const triggered = vi.fn();
-    const tools = terminalizarApresentacaoNoTurno(
+    const tools = endTurnWithPresentation(
       {
         present_catalog_items: tool({
           inputSchema: z.object({ product_codes: z.array(z.string()) }),
@@ -245,7 +245,7 @@ describe("persisted selection integration with worker disposition", () => {
       },
       "present_catalog_items",
       triggered,
-      apresentacaoEncerraTurno,
+      presentationEndsTurn,
     );
     const options = { toolCallId: "turno", messages: [], context: {} };
     const presentation = await tools.present_catalog_items!.execute!(
@@ -259,7 +259,7 @@ describe("persisted selection integration with worker disposition", () => {
     });
     expect(respond).toHaveBeenCalledOnce();
     expect(triggered).not.toHaveBeenCalled();
-    expect(f.job().payload).not.toHaveProperty(CHAVE_DO_SNAPSHOT_DA_APRESENTACAO);
+    expect(f.job().payload).not.toHaveProperty(PRESENTATION_SNAPSHOT_KEY);
     expect(f.sends).toEqual([]);
   });
 
@@ -275,7 +275,7 @@ describe("persisted selection integration with worker disposition", () => {
       leadMessages.push(message);
       return { ok: true, message };
     });
-    const tools = terminalizarApresentacaoNoTurno(
+    const tools = endTurnWithPresentation(
       {
         present_catalog_items: tool({
           inputSchema: z.object({ product_codes: z.array(z.string()) }),
@@ -302,7 +302,7 @@ describe("persisted selection integration with worker disposition", () => {
       },
       "present_catalog_items",
       triggered,
-      apresentacaoEncerraTurno,
+      presentationEndsTurn,
     );
     const model: MockLanguageModelV3 = new MockLanguageModelV3({
       doGenerate: async (options) => {
@@ -356,7 +356,7 @@ describe("persisted selection integration with worker disposition", () => {
     expect(respond).toHaveBeenCalledOnce();
     expect(leadMessages).toEqual(["Resposta ao cliente"]);
     expect(triggered).not.toHaveBeenCalled();
-    expect(f.job().payload).not.toHaveProperty(CHAVE_DO_SNAPSHOT_DA_APRESENTACAO);
+    expect(f.job().payload).not.toHaveProperty(PRESENTATION_SNAPSHOT_KEY);
     expect(f.sends).toEqual([]);
     expect(f.events).not.toContain("snapshot-written");
   });

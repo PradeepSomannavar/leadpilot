@@ -14,14 +14,14 @@ vi.mock("@/app/api/v1/leads/_handler", async (original) => ({
 
 vi.mock("@/lib/mcp/conferencia-de-campos", async (original) => ({
   ...(await original<object>()),
-  conferirCamposPersonalizados: vi.fn(),
+  checkCustomFields: vi.fn(),
 }));
 
-import { conferirCamposPersonalizados } from "@/lib/mcp/conferencia-de-campos";
+import { checkCustomFields } from "@/lib/mcp/conferencia-de-campos";
 import { allTools } from "@/lib/mcp/tools";
 import { crmCreateLead } from "@/lib/mcp/tools/leads";
 
-const check = vi.mocked(conferirCamposPersonalizados);
+const check = vi.mocked(checkCustomFields);
 
 const PIPE = "11111111-1111-4111-8111-111111111111";
 const STAGE = "22222222-2222-4222-8222-222222222222";
@@ -82,7 +82,7 @@ describe("fence — every tool with custom_fields goes through the conference", 
       expect.arrayContaining(["crm_create_lead", "crm_update_lead"]),
     );
     const withoutCheck = withFields
-      .filter((tool) => !tool.handler.toString().includes("conferirCamposPersonalizados"))
+      .filter((tool) => !tool.handler.toString().includes("checkCustomFields"))
       .map((tool) => tool.name);
     expect(withoutCheck).toEqual([]);
   });

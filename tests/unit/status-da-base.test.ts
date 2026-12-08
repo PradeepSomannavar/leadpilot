@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { resumirBase } from "@/components/ai/StatusDaBase";
+import { summarizeKnowledgeBase } from "@/components/ai/StatusDaBase";
 
 describe("resumirBase", () => {
   it("conta prontos, preparando e com erro — e ignora arquivados", () => {
     expect(
-      resumirBase([
+      summarizeKnowledgeBase([
         { status: "ready", last_index_status: "success" },
         { status: "ready", last_index_status: "indexando" },
         { status: "ready", last_index_status: "failed" },

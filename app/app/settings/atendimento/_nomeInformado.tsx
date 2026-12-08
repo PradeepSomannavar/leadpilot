@@ -2,18 +2,18 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { definirNomeInformado } from '@/app/actions/settings/definirNomeInformado';
+import { setProvidedName } from '@/app/actions/settings/definirNomeInformado';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { traduzir } from '@/lib/i18n/dicionario';
+import { translate } from '@/lib/i18n/dicionario';
 import type { Idioma } from '@/lib/i18n/idiomas';
 
-export function NomeInformado({ ligada, podeMudar, idioma }: { ligada: boolean; podeMudar: boolean; idioma: Idioma }) {
+export function ProvidedName({ ligada, podeMudar, idioma }: { ligada: boolean; podeMudar: boolean; idioma: Idioma }) {
   const [valor, setValor] = useState(ligada);
   const [pendente, startTransition] = useTransition();
   const router = useRouter();
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   return <Card className="p-6">
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
@@ -23,7 +23,7 @@ export function NomeInformado({ ligada, podeMudar, idioma }: { ligada: boolean; 
       </div>
       <Switch id="nome_informado_no_atendimento" checked={valor} disabled={pendente || !podeMudar}
         onCheckedChange={(novo) => startTransition(async () => {
-          const r = await definirNomeInformado(novo);
+          const r = await setProvidedName(novo);
           if (!r.ok) { toast.error(t(r.error ?? 'Couldn\'t save.')); return; }
           setValor(novo); toast.success(t('Option saved.')); router.refresh();
         })} />

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import { requireOnboardingCtx, patchOnboardingState } from "./_shared";
 
-export async function marcarTesteFeito(didRespond: boolean): Promise<void> {
+export async function markTestDone(didRespond: boolean): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { teste: { respondeu: didRespond } });
   await audit({
@@ -18,7 +18,7 @@ export async function marcarTesteFeito(didRespond: boolean): Promise<void> {
   redirect("/onboarding");
 }
 
-export async function pularTeste(): Promise<void> {
+export async function skipTest(): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { teste: { skipped: true } });
   await audit({

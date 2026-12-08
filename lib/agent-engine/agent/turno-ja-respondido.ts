@@ -1,27 +1,27 @@
 
 import type pg from 'pg';
 
-import { DERIVACAO_TERMINADA, TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
+import { DERIVATION_FINISHED, DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
 
 type Queryable = Pick<pg.Pool, 'query'>;
 
-export interface AlvoDoTurno {
+export interface TurnTarget {
   organizationId: string;
   contactId: string;
   conversationId: string;
   jobId: string;
 }
 
-export interface OpcoesDaAnotacao {
+export interface AnnotationOptions {
 
   apenasMidiaComTexto?: boolean;
 }
 
 
-export async function anotarUltimaInboundVista(
+export async function noteLastSeenInbound(
   db: Queryable,
-  target: AlvoDoTurno,
-  options: OpcoesDaAnotacao = {},
+  target: TurnTarget,
+  options: AnnotationOptions = {},
 ): Promise<void> {
   await db.query(
     `update job_queue
@@ -38,16 +38,16 @@ export async function anotarUltimaInboundVista(
       target.conversationId,
       target.jobId,
       options.apenasMidiaComTexto === true,
-      [...TIPOS_DERIVAVEIS],
-      [...DERIVACAO_TERMINADA],
+      [...DERIVABLE_TYPES],
+      [...DERIVATION_FINISHED],
     ],
   );
 }
 
 
-export async function ultimaInboundJaRespondida(
+export async function hasRepliedToLastInbound(
   db: Queryable,
-  targetLocal: AlvoDoTurno,
+  targetLocal: TurnTarget,
 ): Promise<boolean> {
   const { rows } = await db.query<{ respondida: boolean }>(
     `with ultima as (
@@ -75,9 +75,9 @@ export async function ultimaInboundJaRespondida(
 }
 
 
-export async function respostaFicouObsoleta(
+export async function hasReplyBecomeStale(
   db: Queryable,
-  targetLocal2: Pick<AlvoDoTurno, 'organizationId' | 'conversationId' | 'jobId'>,
+  targetLocal2: Pick<TurnTarget, 'organizationId' | 'conversationId' | 'jobId'>,
   capMs: number,
 ): Promise<boolean> {
   if (!(capMs > 0)) return false;

@@ -5,14 +5,14 @@
 import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function sePropostasDesligadas(
+export async function ifProposalsDisabled(
   organizationId: string,
   requestId: string,
 ): Promise<NextResponse<ApiError> | null> {
-  const enabled = await capacidadesDaOrganizacao(createAdminClient(), organizationId);
+  const enabled = await organizationCapabilities(createAdminClient(), organizationId);
   if (enabled.includes("propostas")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }

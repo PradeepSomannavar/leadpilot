@@ -1,16 +1,16 @@
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 
-export const BOLSO_MCP_EXTERNO = "mcp_externo";
+export const EXTERNAL_MCP_SETTINGS_KEY = "mcp_externo";
 
 
-export interface ServidorMcpExterno {
+export interface ExternalMcpServer {
   endpoint: string;
   chave: string;
 }
 
 
-export interface EntradaServidorMcpExterno {
+export interface ExternalMcpServerInput {
   endpoint: string;
   chave: string;
 }
@@ -32,7 +32,7 @@ function isEndpointValid(endpoint: unknown): endpoint is string {
 }
 
 
-export function hostDoEndpoint(endpoint: string): string {
+export function endpointHost(endpoint: string): string {
   try {
     return new URL(endpoint).host;
   } catch {
@@ -44,9 +44,9 @@ export function hostDoEndpoint(endpoint: string): string {
  * O ENDEREÇO registrado, ou `null` — inclusive quando o bolso existe mas está
  * malformado. NUNCA lança:
  */
-export function lerEndpointMcpExterno(settings: unknown): string | null {
+export function readExternalMcpEndpoint(settings: unknown): string | null {
   if (typeof settings !== "object" || settings === null) return null;
-  const raw = (settings as Record<string, unknown>)[BOLSO_MCP_EXTERNO];
+  const raw = (settings as Record<string, unknown>)[EXTERNAL_MCP_SETTINGS_KEY];
   if (typeof raw !== "object" || raw === null) return null;
   const { endpoint } = raw as Record<string, unknown>;
   if (!isEndpointValid(endpoint)) return null;
@@ -57,15 +57,15 @@ export function lerEndpointMcpExterno(settings: unknown): string | null {
  * A prova textual anti-SSRF do ENDEREÇO no cadastro (item 4): recusa literal
  * privado, IPv6 literal e `http://` em produção, antes de qualquer gravação.
  */
-export function conferirEndpointSeguro(endpoint: string): void {
+export function checkSafeEndpoint(endpoint: string): void {
   if (!isEndpointValid(endpoint)) throw new Error("unsafe_url:invalid");
   assertSafeOutboundUrl(endpoint);
 }
 
 
-export function mesclarServidorMcpExterno(
+export function mergeExternalMcpServer(
   settings: unknown,
-  entry: EntradaServidorMcpExterno,
+  entry: ExternalMcpServerInput,
 ): Record<string, unknown> {
   const current: Record<string, unknown> =
     typeof settings === "object" && settings !== null
@@ -75,9 +75,9 @@ export function mesclarServidorMcpExterno(
   const endpoint = entry.endpoint.trim();
   const key = entry.chave.trim();
   if (endpoint === "" || key === "") {
-    delete current[BOLSO_MCP_EXTERNO];
+    delete current[EXTERNAL_MCP_SETTINGS_KEY];
     return current;
   }
 
-  return { ...current, [BOLSO_MCP_EXTERNO]: { endpoint } };
+  return { ...current, [EXTERNAL_MCP_SETTINGS_KEY]: { endpoint } };
 }

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { ScheduleDialog, fusoNoResumo } from "@/app/app/team/_components/AttendantsClient";
+import { ScheduleDialog, summaryTimeZone } from "@/app/app/team/_components/AttendantsClient";
 import type { AttendantAvailability } from "@/hooks/team/useAttendants";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
@@ -197,12 +197,12 @@ describe("time zone in the Time column summary", () => {
   const window = [{ dow: 1, start: "08:00", end: "18:00" }];
 
   it("appears when the person's time zone differs from that of the organization", () => {
-    expect(fusoNoResumo(window, "America/Manaus", "America/Sao_Paulo")).toBe(" (America/Manaus)");
+    expect(summaryTimeZone(window, "America/Manaus", "America/Sao_Paulo")).toBe(" (America/Manaus)");
   });
 
   it("disappears when it is the same time zone, when there is no journey or when the time zone has not been recorded", () => {
-    expect(fusoNoResumo(window, "America/Sao_Paulo", "America/Sao_Paulo")).toBe("");
-    expect(fusoNoResumo([], "America/Manaus", "America/Sao_Paulo")).toBe("");
-    expect(fusoNoResumo(window, undefined, "America/Sao_Paulo")).toBe("");
+    expect(summaryTimeZone(window, "America/Sao_Paulo", "America/Sao_Paulo")).toBe("");
+    expect(summaryTimeZone([], "America/Manaus", "America/Sao_Paulo")).toBe("");
+    expect(summaryTimeZone(window, undefined, "America/Sao_Paulo")).toBe("");
   });
 });

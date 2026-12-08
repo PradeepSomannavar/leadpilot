@@ -1,12 +1,12 @@
 
 import type pg from 'pg';
 
-import { etiquetarNegocioComProdutoApresentado } from '@/lib/leads/etiqueta-do-produto-apresentado';
+import { labelDealWithPresentedProduct } from '@/lib/leads/etiqueta-do-produto-apresentado';
 
 import type { ChannelSendResult } from '../channel-adapter';
 import type { Logger } from '../obs/logger';
 
-export async function etiquetarProdutoAposEnvio(
+export async function tagProductAfterSend(
   pool: pg.Pool,
   log: Logger,
   input: {
@@ -20,7 +20,7 @@ export async function etiquetarProdutoAposEnvio(
     contactId: string;
     agentId: string | null;
   },
-  tag: typeof etiquetarNegocioComProdutoApresentado = etiquetarNegocioComProdutoApresentado,
+  tag: typeof labelDealWithPresentedProduct = labelDealWithPresentedProduct,
 ): Promise<void> {
   const { outcome } = input;
   if (input.preview || input.produtoApresentado === null) return;

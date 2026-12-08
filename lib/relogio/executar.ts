@@ -1,27 +1,27 @@
 import { recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contato-por-telefone";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { inboundEhDestaPergunta } from "@/lib/followup/aplicar-inbound";
+import { isInboundForQuestion } from "@/lib/followup/aplicar-inbound";
 import {
-  aplicarRespostaInbound,
+  applyInboundResponse,
   createSupabaseAdminClient,
   runFollowupTick,
   type FollowupJobRequest,
   type TickDeps,
 } from "@/lib/followup/engine";
-import { encerrarRoteirosVencidos } from "@/lib/followup/atendimento";
-import { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
+import { closeExpiredScripts } from "@/lib/followup/atendimento";
+import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
 import { logger } from "@/lib/logger";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organizacao/operante";
 import { runRoutingWorker } from "@/lib/routing/worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type ResultadoDeTarefa = {
+export type TaskResult = {
   id: string;
   ok: boolean;
   detalhe?: string;
@@ -38,18 +38,18 @@ async function enqueueFollowup(job: FollowupJobRequest): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: TickDeps): Promise<number> {
+export async function applyArrivedReplies(admin: SupabaseClient, deps: TickDeps): Promise<number> {
   const { data, error } = await admin
     .from("followup_enrollments")
     .select("*, organizations:organization_id!inner(status)")
     .in("status", ["waiting_reply"])
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .limit(40);
   if (error) throw new Error(error.message);
   let n = 0;
   const rows = (data ?? []).filter((row) =>
-    ehOperante(
-      statusDaOrgEmbutida(
+    isOperating(
+      embeddedOrgStatus(
         (row as { organizations?: { status?: string | null } | Array<{ status?: string | null }> | null })
           .organizations,
       ),
@@ -65,7 +65,7 @@ export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: T
       .maybeSingle();
     if (contactErr) throw new Error(contactErr.message);
     if ((contact as { is_personal?: boolean } | null)?.is_personal === true) continue;
-    const ids = await idsDoContatoEGemeos(admin, enrollment.organization_id, enrollment.contact_id);
+    const ids = await contactAndTwinIds(admin, enrollment.organization_id, enrollment.contact_id);
     const { data: msg, error: msgErr } = await admin
       .from("messages")
       .select("body, sent_at")
@@ -79,19 +79,19 @@ export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: T
     const text = typeof msg?.body === "string" ? msg.body.trim() : "";
     if (!text) continue;
     const sent = typeof msg?.sent_at === "string" ? msg.sent_at : "";
-    if (sent && !inboundEhDestaPergunta(sent, enrollment.updated_at)) continue;
-    await aplicarRespostaInbound(deps, enrollment, text);
+    if (sent && !isInboundForQuestion(sent, enrollment.updated_at)) continue;
+    await applyInboundResponse(deps, enrollment, text);
     n++;
   }
   return n;
 }
 
-export async function executarTickDoRelogio(): Promise<{
-  tarefas: ResultadoDeTarefa[];
+export async function runClockTick(): Promise<{
+  tarefas: TaskResult[];
   mexeu: boolean;
 }> {
   const admin = createAdminClient();
-  const tasks: ResultadoDeTarefa[] = [];
+  const tasks: TaskResult[] = [];
   let changed = false;
 
   const one = async (id: string, fn: () => Promise<unknown>): Promise<void> => {
@@ -118,7 +118,7 @@ export async function executarTickDoRelogio(): Promise<{
       clock: () => new Date(),
       enqueueJob: enqueueFollowup,
     };
-    const wokenItems = await aplicarRespostasQueChegaram(admin, deps);
+    const wokenItems = await applyArrivedReplies(admin, deps);
     if (wokenItems > 0) {
       changed = true;
     logger.info("[relogio] follow-up avancou por resposta inbound", { acordados: wokenItems });
@@ -147,7 +147,7 @@ export async function executarTickDoRelogio(): Promise<{
       });
     }
     try {
-      const expiredItems = await encerrarRoteirosVencidos(admin);
+      const expiredItems = await closeExpiredScripts(admin);
       if (expiredItems > 0) {
         changed = true;
         logger.info("[relogio] roteiros de atendimento encerrados por prazo", { expirados: expiredItems });
@@ -157,7 +157,7 @@ export async function executarTickDoRelogio(): Promise<{
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    const sentItems = await enviarTextoFixoPendente(admin);
+    const sentItems = await sendPendingFixedText(admin);
     if (sentItems > 0) changed = true;
     return summary;
   });

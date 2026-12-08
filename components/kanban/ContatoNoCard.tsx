@@ -1,6 +1,6 @@
 "use client";
 
-import { ListaDeLinks } from "@/components/contacts/ListaDeLinks";
+import { LinksList } from "@/components/contacts/ListaDeLinks";
 import { useT } from "@/hooks/i18n/useT";
 import type { Lead } from "@/lib/types/leads";
 import { EnvelopeSimple, Phone } from "@/lib/ui/icons";
@@ -9,7 +9,7 @@ interface Props {
   lead: Pick<Lead, "contact_phone" | "contact_email" | "contact_links">;
 }
 
-export function ContatoNoCard({ lead }: Props) {
+export function ContactOnCard({ lead }: Props) {
   const t = useT();
   const phone = lead.contact_phone;
   const email = lead.contact_email;
@@ -38,7 +38,7 @@ export function ContatoNoCard({ lead }: Props) {
         </div>
       )}
       {links.length > 0 && (
-        <ListaDeLinks links={links} aoClicarNoLink={(e) => e.stopPropagation()} />
+        <LinksList links={links} aoClicarNoLink={(e) => e.stopPropagation()} />
       )}
     </div>
   );

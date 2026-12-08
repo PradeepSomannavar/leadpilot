@@ -41,7 +41,7 @@ const FIELDS_OF_CONTENT_DO_EVENT = /\b(?:title|summary|description|location)\b/g
 const FIELDS_DO_BLOCK_OF_SCREEN = ["id", "donoId", "iniciaEm", "terminaEm"];
 
 
-const DECLARATION_BLOCK = /export interface BlocoExternoDaTela \{([\s\S]*?)\n\}/;
+const DECLARATION_BLOCK = /export interface ExternalCalendarBlock \{([\s\S]*?)\n\}/;
 
 function queriesOfEventExterno(): Array<{ caminho: string; onde: string; colunas: string | null }> {
   const out: Array<{ caminho: string; onde: string; colunas: string | null }> = [];
@@ -104,16 +104,16 @@ describe("Google occupation does not bring the event name to the screen", () => 
 
     expect(
       body,
-      `não achei \`export interface BlocoExternoDaTela\` em ${owner} — o bloco entregue à tela ` +
+      `não achei \`export interface ExternalCalendarBlock\` em ${owner} — o bloco entregue à tela ` +
         "mudou de nome ou de arquivo, e este gate ficou cego.",
     ).toBeTypeOf("string");
 
     const fields = [...(body ?? "").matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1] ?? "");
-    expect(fields.length, `nenhum campo lido de \`BlocoExternoDaTela\` em ${owner}`).toBeGreaterThan(0);
+    expect(fields.length, `nenhum campo lido de \`ExternalCalendarBlock\` em ${owner}`).toBeGreaterThan(0);
 
     expect(
       fields.filter((field) => !FIELDS_DO_BLOCK_OF_SCREEN.includes(field)),
-      `\`BlocoExternoDaTela\` ganhou campo fora de ${JSON.stringify(FIELDS_DO_BLOCK_OF_SCREEN)}. ` +
+      `\`ExternalCalendarBlock\` ganhou campo fora de ${JSON.stringify(FIELDS_DO_BLOCK_OF_SCREEN)}. ` +
         "O bloco descreve QUANDO o horário está tomado e DE QUEM é a agenda — nunca O QUÊ está " +
         "marcado. Campo de conteúdo (título, descrição, local, convidados) atravessando aqui é a " +
         "exposição que este arquivo inteiro existe para impedir. Campo novo de FORMA (dia " +
@@ -166,7 +166,7 @@ describe("Google occupation does not bring the event name to the screen", () => 
     expect("  const tituloDoEvento = 1;".match(FIELDS_OF_CONTENT_DO_EVENT)).toBeNull();
 
     const bodyFalse = DECLARATION_BLOCK.exec(
-      'export interface BlocoExternoDaTela {\n  id: string;\n  titulo?: string | null;\n}\n',
+      'export interface ExternalCalendarBlock {\n  id: string;\n  titulo?: string | null;\n}\n',
     )?.[1];
     expect([...(bodyFalse ?? "").matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1] ?? "")).toEqual([
       "id",

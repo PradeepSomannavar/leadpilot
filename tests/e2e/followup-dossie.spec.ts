@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "followup-dossie");
@@ -50,7 +50,7 @@ function loadCreds(): Creds {
 }
 
 const creds = loadCreds();
-const INTERNAL_SECRET = (carregarEnvLocal().INTERNAL_SECRET ?? "").trim();
+const INTERNAL_SECRET = (loadEnvLocal().INTERNAL_SECRET ?? "").trim();
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");

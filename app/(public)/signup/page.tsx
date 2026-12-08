@@ -1,21 +1,21 @@
 import Link from "next/link";
 
-import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
+import { SignInWithGoogle } from "@/components/auth/EntrarComGoogle";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { Button } from "@/components/ui/button";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerCadastroNaTela, planoInicialDoSeletor, planosNaMoedaDoLink } from "@/lib/cobranca/cadastro";
-import { selecionarPlanoDoLink } from "@/lib/cobranca/selecao-do-link";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { readSignupView, initialSelectorPlan, plansInLinkCurrency } from "@/lib/cobranca/cadastro";
+import { selectLinkPlan } from "@/lib/cobranca/selecao-do-link";
+import { publicPageTitle } from "@/lib/i18n/titulo-da-tela-publica";
 
 // The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Create account"));
+export const generateMetadata = () => publicPageTitle((t) => t("Create account"));
 
 /**
  * Accepts `?invite=<token>`: this is the path for someone who was invited and does not yet have
@@ -35,21 +35,21 @@ export default async function SignupPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const locale = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (text: string) => traduzir(text, locale);
+  const t = (text: string) => translate(text, locale);
   // The brand name comes from the resolver that READS THE DATABASE (`marcaDaSaida`):
-  const brand = await marcaDaSaida(null);
+  const brand = await outputBranding(null);
   // When a plan is offered, the selector appears. Google does not carry over the selection:
-  const signup = invitation ? null : await lerCadastroNaTela(createAdminClient());
+  const signup = invitation ? null : await readSignupView(createAdminClient());
   // Migration 9332: the link selects the currency (`?moeda=`, or the currency of `?plano=`), and the
   // selector only shows plans in that currency. If none is requested, it shows the full list as before.
-  const plans = planosNaMoedaDoLink(signup?.oferecidos ?? [], { moeda: currency, plano: plan });
-  const selection = selecionarPlanoDoLink(
+  const plans = plansInLinkCurrency(signup?.oferecidos ?? [], { moeda: currency, plano: plan });
+  const selection = selectLinkPlan(
     plan,
     plans,
-    planoInicialDoSeletor(plans, signup?.padraoId ?? null),
+    initialSelectorPlan(plans, signup?.padraoId ?? null),
     Boolean(invite),
   );
   // Google currently creates the account on the default plan; a link that selected an offered plan must not
@@ -57,7 +57,7 @@ export default async function SignupPage({
   const requiresPlanSelection = (signup?.exigeEscolha ?? false) || selection.linkEscolheuPlano;
 
   // A VALID invitation works in any mode — that's the whole point of the invitation.
-  const mode = invitation ? null : await modoDeCadastro();
+  const mode = invitation ? null : await signupMode();
   const isInvitationOnly = mode === "so_convite";
 
   if (isInvitationOnly) {
@@ -123,7 +123,7 @@ export default async function SignupPage({
         <p className="text-center text-xs text-muted-foreground">{t("To make sure the selected plan is the one you subscribe to, complete sign-up with email and password.")}</p>
       ) : (
         <>
-          <EntrarComGoogle convite={invitation?.token} />
+          <SignInWithGoogle convite={invitation?.token} />
           {plans.length > 0 && (
             <p className="text-center text-xs text-muted-foreground">{t("With Google, the company starts on the default plan. To choose another one, use email and password.")}</p>
           )}

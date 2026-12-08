@@ -1,17 +1,17 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { campanhaDeProspeccaoDaConversa } from "@/lib/lgpd/sem-interesse";
+import { conversationProspectingCampaign } from "@/lib/lgpd/sem-interesse";
 import { logger } from "@/lib/logger";
 
 
-export const EVENTO_DA_RECUSA = "cancelled_sem_interesse";
+export const REJECTION_EVENT = "cancelled_sem_interesse";
 
 
 export const MOTIVO_DA_RECUSA = "sem_interesse";
 
 /** Os mesmos status que o opt-out alcança (`reactivity.ts`). */
-export const STATUS_QUE_A_RECUSA_ALCANCA = [
+export const STATUSES_AFFECTED_BY_REJECTION = [
   "active",
   "waiting_reply",
   "paused_handoff",
@@ -20,7 +20,7 @@ export const STATUS_QUE_A_RECUSA_ALCANCA = [
   "paused_manual",
 ] as const;
 
-export interface PedidoDeEncerramento {
+export interface ClosureRequest {
   organizationId: string;
   contactId: string;
 
@@ -35,9 +35,9 @@ interface Enrollment {
 }
 
 
-export async function encerrarFollowupsDaProspeccao(
+export async function closeProspectingFollowups(
   admin: SupabaseClient,
-  request: PedidoDeEncerramento,
+  request: ClosureRequest,
 ): Promise<number> {
   try {
     const { data, error } = await admin
@@ -45,7 +45,7 @@ export async function encerrarFollowupsDaProspeccao(
       .select("id, status, current_node_id, conversation_id")
       .eq("organization_id", request.organizationId)
       .eq("contact_id", request.contactId)
-      .in("status", [...STATUS_QUE_A_RECUSA_ALCANCA]);
+      .in("status", [...STATUSES_AFFECTED_BY_REJECTION]);
     if (error) throw new Error(error.message);
     const live = ((data ?? []) as Enrollment[]).filter((i) => i.conversation_id);
     if (live.length === 0) return 0;
@@ -63,7 +63,7 @@ export async function encerrarFollowupsDaProspeccao(
         .in("id", aCheck);
       if (errConversations) throw new Error(errConversations.message);
       for (const c of (conversations ?? []) as Array<{ id: string; metadata: unknown }>) {
-        if (campanhaDeProspeccaoDaConversa(c.metadata)) fromProspecting.add(c.id);
+        if (conversationProspectingCampaign(c.metadata)) fromProspecting.add(c.id);
       }
     }
 
@@ -85,7 +85,7 @@ export async function encerrarFollowupsDaProspeccao(
         })
         .eq("organization_id", request.organizationId)
         .eq("id", enrollment.id)
-        .in("status", [...STATUS_QUE_A_RECUSA_ALCANCA])
+        .in("status", [...STATUSES_AFFECTED_BY_REJECTION])
         // Sem o `select`, um UPDATE que não casa nada responde sem erro e contaria
         // um encerramento que não houve.
         .select("id");
@@ -97,7 +97,7 @@ export async function encerrarFollowupsDaProspeccao(
         organization_id: request.organizationId,
         enrollment_id: enrollment.id,
         node_id: enrollment.current_node_id,
-        event_type: EVENTO_DA_RECUSA,
+        event_type: REJECTION_EVENT,
         payload: { reason: MOTIVO_DA_RECUSA, previous_status: enrollment.status },
         idempotency_key: `sem-interesse:${enrollment.id}`,
       });

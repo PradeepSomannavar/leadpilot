@@ -5,9 +5,9 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { montarPayloadDeUso, usoDeIaSchema } from "@/lib/ai/usage/aggregate";
+import { buildUsagePayload, aiUsageSchema } from "@/lib/ai/usage/aggregate";
 import { logger } from "@/lib/logger";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_usage" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const parsed = querySchema.safeParse(
@@ -88,13 +88,13 @@ export async function GET(req: NextRequest): Promise<Response> {
     logger.warn("ai_usage.rpc_falhou", { requestId, error: error.message });
     return fail("internal_error", t("Error aggregating AI usage."), 500, { requestId });
   }
-  const usage = usoDeIaSchema.safeParse(data);
+  const usage = aiUsageSchema.safeParse(data);
   if (!usage.success) {
     logger.warn("ai_usage.formato_inesperado", { requestId, issues: usage.error.issues.length });
     return fail("internal_error", t("Error aggregating AI usage."), 500, { requestId });
   }
 
-  const payload = montarPayloadDeUso(usage.data, range);
+  const payload = buildUsagePayload(usage.data, range);
 
   return ok(payload, { requestId });
 }

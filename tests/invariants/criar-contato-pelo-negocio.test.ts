@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "09112000-0000-4000-8000-000000000001";
 const ORG_B = "09112000-0000-4000-8000-000000000002";
@@ -34,7 +34,7 @@ function refusal(user: string, org: string, deal: string, contact: object): stri
   try {
     call(user, org, deal, contact);
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
   throw new Error("a função deveria ter recusado e não recusou");
 }

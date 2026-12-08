@@ -7,9 +7,9 @@ import { requireRole } from "@/lib/auth/require-role";
 import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import {
-  alineasDoArt15Visiveis,
-  art15DoControlador,
-  NAO_INFORMADO_PELO_CONTROLADOR,
+  visibleArt15Subparagraphs,
+  controllerArt15,
+  NOT_PROVIDED_BY_CONTROLLER,
 } from "@/lib/legal/art15";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -111,8 +111,8 @@ describe("/api/v1/settings/art15 — the missing entry", () => {
       expect.objectContaining({ action: "org.art15_updated", organizationId: ORG }),
     );
 
-    expect(art15DoControlador(state.settings)).toEqual(FULL);
-    expect(NAO_INFORMADO_PELO_CONTROLADOR).toBe("not provided by the controller");
+    expect(controllerArt15(state.settings)).toEqual(FULL);
+    expect(NOT_PROVIDED_BY_CONTROLLER).toBe("not provided by the controller");
   });
 
   it("the blank field becomes null — the document continues saying that it was not informed", async () => {
@@ -131,7 +131,7 @@ describe("/api/v1/settings/art15 — the missing entry", () => {
       destinatarios: null,
       prazo_conservacao: null,
     });
-    const read = art15DoControlador(state.settings);
+    const read = controllerArt15(state.settings);
     expect(read.finalidades).toBeNull();
     expect(read.destinatarios).toBeNull();
     expect(read.prazo_conservacao).toBeNull();
@@ -167,11 +167,11 @@ describe("/api/v1/settings/art15 — the missing entry", () => {
 
 describe("the Settings › Company card", () => {
   it("exists outside Brazil and does not exist in Brazil (LGPD does not have this section)", () => {
-    expect(alineasDoArt15Visiveis("PT")).toBe(true);
-    expect(alineasDoArt15Visiveis("ES")).toBe(true);
-    expect(alineasDoArt15Visiveis("BR")).toBe(false);
+    expect(visibleArt15Subparagraphs("PT")).toBe(true);
+    expect(visibleArt15Subparagraphs("ES")).toBe(true);
+    expect(visibleArt15Subparagraphs("BR")).toBe(false);
 
-    expect(alineasDoArt15Visiveis(null)).toBe(false);
+    expect(visibleArt15Subparagraphs(null)).toBe(false);
   });
 
   it("renders exactly the three paragraphs of the issue, with the limits of the schema", () => {

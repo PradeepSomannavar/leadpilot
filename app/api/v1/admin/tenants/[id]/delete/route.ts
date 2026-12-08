@@ -5,14 +5,14 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { excluirOrganizacao, ExclusaoInterrompida, ExclusaoRecusada } from "@/lib/tenants/exclusao";
+import { deleteOrganization, InterruptedDeletion, RejectedDeletion } from "@/lib/tenants/exclusao";
 
 const bodySchema = z.object({
   /** Organization slug typed by the admin to confirm which organization they are deleting. */
@@ -24,7 +24,7 @@ const bodySchema = z.object({
     .max(500, "The reason must have at most 500 characters"),
 });
 
-const STATUS_DA_RECUSA: Record<ExclusaoRecusada["codigo"], number> = {
+const STATUS_DA_RECUSA: Record<RejectedDeletion["codigo"], number> = {
   not_found: 404,
   state_conflict: 409,
   exclusao_com_cobranca_pendente: 409,
@@ -46,9 +46,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let body: z.infer<typeof bodySchema>;
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   try {
-    const result = await excluirOrganizacao(createAdminClient(), {
+    const result = await deleteOrganization(createAdminClient(), {
       orgId: id,
       atorId: adminCtx.user.id,
       confirmacao: body.confirmacao.trim(),
@@ -75,10 +75,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
     return ok(result, { requestId });
   } catch (err) {
-    if (err instanceof ExclusaoRecusada) {
+    if (err instanceof RejectedDeletion) {
       return fail(err.codigo, err.message, STATUS_DA_RECUSA[err.codigo], { requestId });
     }
-    if (err instanceof ExclusaoInterrompida) {
+    if (err instanceof InterruptedDeletion) {
       logger.error("[admin.tenants.delete] exclusão interrompida depois do commit", {
         requestId,
         organization_id: id,

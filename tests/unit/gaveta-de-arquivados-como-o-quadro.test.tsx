@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FunisClient, type FunilDaLista } from "@/app/app/kanban/_client";
+import { PipelinesClient, type PipelineListItem } from "@/app/app/kanban/_client";
 
 
 const mocks = vi.hoisted(() => ({
@@ -24,13 +24,13 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/hooks/pipelines/usePipelines", () => ({
-  useCriarFunil: () => ({ isPending: false, mutate: mocks.criar }),
-  useEditarFunil: () => ({ isPending: false, mutate: mocks.editar }),
-  useArquivarFunil: () => ({ isPending: false, mutate: mocks.arquivar }),
+  useCreatePipeline: () => ({ isPending: false, mutate: mocks.criar }),
+  useEditPipeline: () => ({ isPending: false, mutate: mocks.editar }),
+  useArchivePipeline: () => ({ isPending: false, mutate: mocks.arquivar }),
 }));
-vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
+vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportLeads: () => null }));
 
-const ARCHIVED: FunilDaLista = {
+const ARCHIVED: PipelineListItem = {
   id: "funil-velho",
   name: "Comercial 2025",
   slug: "comercial-2025",
@@ -55,7 +55,7 @@ describe("confirming the deletion of the drawer", () => {
   it("it's a `alertdialog` that holds focus, not a warning loose on the page", async () => {
     const user = userEvent.setup();
     render(
-      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
+      withQuery(<PipelinesClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
@@ -87,7 +87,7 @@ describe("confirming the deletion of the drawer", () => {
     );
 
     render(
-      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
+      withQuery(<PipelinesClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
@@ -106,7 +106,7 @@ describe("the drawer button", () => {
   it("says WHICH list it controls, with `aria-controls` pointing to `ul`", async () => {
     const user = userEvent.setup();
     render(
-      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
+      withQuery(<PipelinesClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     const button = screen.getByTestId("arquivados-abrir");
@@ -133,7 +133,7 @@ describe("the line error", () => {
 
     render(
       withQuery(
-        <FunisClient funis={[ARCHIVED]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />,
+        <PipelinesClient funis={[ARCHIVED]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />,
       ),
     );
 

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import type { MotivoSemRemetente } from "./remetente-do-lembrete";
+import type { MissingSenderReason } from "./remetente-do-lembrete";
 
 export const REF_REMETENTE_LEMBRETE = "agenda_reminder_sender";
-const explanations: Record<MotivoSemRemetente, string> = {
+const explanations: Record<MissingSenderReason, string> = {
   remetente_ambiguo: "There's more than one channel available and the booking doesn't say which to use.",
   sem_canal: "There's no messaging channel available.",
   canal_indicado_indisponivel:
@@ -16,11 +16,11 @@ const explanations: Record<MotivoSemRemetente, string> = {
     "Couldn't look up the booking's channel. The next round will try again.",
 };
 
-export async function atualizarAvisoDeRemetente(
+export async function updateSenderNotice(
   admin: SupabaseClient,
   org: string,
   appointmentId: string,
-  reason: MotivoSemRemetente | null,
+  reason: MissingSenderReason | null,
 ): Promise<void> {
   try {
     const filter = () =>

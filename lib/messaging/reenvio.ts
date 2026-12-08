@@ -2,10 +2,10 @@
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import { MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 
-export type TipoDeReenvio = "seguro" | "confirmar" | "nenhum";
+export type RetryType = "seguro" | "confirmar" | "nenhum";
 
 
-export interface MensagemDoReenvio {
+export interface RetryMessage {
   organization_id: string;
   conversation_id: string;
   direction: string;
@@ -21,7 +21,7 @@ export interface MensagemDoReenvio {
 }
 
 
-export const QUEUED_PARADA_MS = 5 * 60 * 1000;
+export const STALLED_QUEUE_THRESHOLD_MS = 5 * 60 * 1000;
 
 const TYPES_OF_MEDIA = new Set(["image", "audio", "video", "document", "sticker"]);
 
@@ -54,10 +54,10 @@ const FAILURE_WITHOUT_RESEND = new Set([
   "368",
 ]);
 
-export function reenvioDaMensagem(
-  msg: MensagemDoReenvio,
+export function messageRetry(
+  msg: RetryMessage,
   who: { userId: string | null | undefined; podeReenviarDeOutros: boolean; agora?: number },
-): TipoDeReenvio {
+): RetryType {
   if (msg.direction !== "outbound" || !["user", "crm"].includes(msg.sent_via)) return "nenhum";
   if (!who.userId || (msg.sent_by_user_id !== who.userId && !who.podeReenviarDeOutros)) return "nenhum";
 
@@ -86,7 +86,7 @@ export function reenvioDaMensagem(
 
     if (!msg.updated_at) return "nenhum";
     const now = who.agora ?? Date.now();
-    return now - new Date(msg.updated_at).getTime() >= QUEUED_PARADA_MS ? "confirmar" : "nenhum";
+    return now - new Date(msg.updated_at).getTime() >= STALLED_QUEUE_THRESHOLD_MS ? "confirmar" : "nenhum";
   }
 
   return "nenhum";

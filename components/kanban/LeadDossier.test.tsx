@@ -4,13 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LeadDossier } from "./LeadDossier";
-import { CHAVE_DAS_SECOES_RECOLHIDAS } from "./SecaoDoDossie";
+import { COLLAPSED_SECTIONS_KEY } from "./SecaoDoDossie";
 import type { Lead } from "@/lib/types/leads";
 
 const rowOfTime = vi.hoisted(() => ({ itens: [] as Array<{ id: string; type: string }> }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (keyLocal: string) => keyLocal }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
   useActiveOrg: () => ({ role: "agent" }),
@@ -28,15 +28,15 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
 }));
 
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
-  chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
-  useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
+  relatedContactsKey: (leadId: string | null) => ["contatos-relacionados", leadId],
+  useRelatedContacts: () => ({ data: { data: [] }, isLoading: false, isError: false }),
 }));
 
-vi.mock("./ContatoDoNegocio", () => ({ ContatoDoNegocio: () => <div data-peca="contato" /> }));
+vi.mock("./ContatoDoNegocio", () => ({ DealContact: () => <div data-peca="contato" /> }));
 vi.mock("./LeadFieldsForm", () => ({ LeadFieldsForm: () => <div data-peca="campos" /> }));
-vi.mock("./TarefasDoNegocio", () => ({ TarefasDoNegocio: () => <div data-peca="tarefas" /> }));
-vi.mock("./PropostasDoNegocio", () => ({ PropostasDoNegocio: () => null }));
-vi.mock("./ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
+vi.mock("./TarefasDoNegocio", () => ({ DealTasks: () => <div data-peca="tarefas" /> }));
+vi.mock("./PropostasDoNegocio", () => ({ DealProposals: () => null }));
+vi.mock("./ConversaNoDossie", () => ({ DossierConversation: () => null }));
 vi.mock("./ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("./OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("./LeadTimeline", () => ({
@@ -150,7 +150,7 @@ describe("Collapsed timeline (#3181)", () => {
   });
 
   it("⭐ Collapsed: at most 3 entries, the most recent, and view-all", async () => {
-    window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
+    window.localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify(["linha-do-tempo"]));
 
     mountDossier();
 
@@ -174,7 +174,7 @@ describe("Collapsed timeline (#3181)", () => {
 
   it("View-all opens the section with the complete list", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
+    window.localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify(["linha-do-tempo"]));
     mountDossier();
 
     const seeAll = await within(section("linha-do-tempo")).findByRole("button", { name: "View all" });
@@ -186,7 +186,7 @@ describe("Collapsed timeline (#3181)", () => {
 
   it("A short timeline does not invent an empty view-all", async () => {
     rowOfTime.itens = [{ id: "a1", type: "lead_created" }];
-    window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
+    window.localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify(["linha-do-tempo"]));
     mountDossier();
 
     await waitFor(() => expect(entriesVisibleItems()).toEqual(["a1"]));
@@ -206,7 +206,7 @@ describe("Collapsed state is REMEMBERED between renders (#3181)", () => {
 
     await user.click(within(section("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
     expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
-    expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toContain(
+    expect(JSON.parse(window.localStorage.getItem(COLLAPSED_SECTIONS_KEY) ?? "[]")).toContain(
       "linha-do-tempo",
     );
     first.unmount();
@@ -225,19 +225,19 @@ describe("Collapsed state is REMEMBERED between renders (#3181)", () => {
     expect(section("contato").getAttribute("data-recolhida")).toBe("sim");
     expect(section("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
     expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("nao");
-    expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toEqual(["contato"]);
+    expect(JSON.parse(window.localStorage.getItem(COLLAPSED_SECTIONS_KEY) ?? "[]")).toEqual(["contato"]);
   });
 
   it("Reopening a section is also remembered", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["contato", "linha-do-tempo"]));
+    window.localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify(["contato", "linha-do-tempo"]));
     mountDossier();
 
     await waitFor(() => expect(section("contato").getAttribute("data-recolhida")).toBe("sim"));
     await user.click(within(section("contato")).getByRole("button", { name: "Contact" }));
 
     expect(section("contato").getAttribute("data-recolhida")).toBe("nao");
-    expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toEqual([
+    expect(JSON.parse(window.localStorage.getItem(COLLAPSED_SECTIONS_KEY) ?? "[]")).toEqual([
       "linha-do-tempo",
     ]);
     expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
@@ -273,7 +273,7 @@ describe("Deal fields remain reachable (#3181)", () => {
 
   it("The edit-fields shortcut OPENS the collapsed section and mounts the form", async () => {
     const user = userEvent.setup();
-    window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["dados-do-negocio"]));
+    window.localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify(["dados-do-negocio"]));
     mountDossier();
 
     await waitFor(() => expect(section("dados-do-negocio").getAttribute("data-recolhida")).toBe("sim"));

@@ -4,12 +4,12 @@
 import { useT } from "@/hooks/i18n/useT";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ValoresDoPeriodo } from "@/lib/metrics/valores-do-periodo";
-import { mesLegivel } from "@/lib/metas/periodo";
-import { MOEDA_PADRAO, formatValorDoNegocio } from "@/lib/money";
+import type { PeriodValues } from "@/lib/metrics/valores-do-periodo";
+import { readableMonth } from "@/lib/metas/periodo";
+import { DEFAULT_CURRENCY, formatDealValue } from "@/lib/money";
 import Link from "next/link";
 
-export interface MetaDaEmpresa {
+export interface CompanyGoal {
   id: string;
   escopo: "empresa" | "funil";
   pipeline_id: string | null;
@@ -21,25 +21,25 @@ export interface MetaDaEmpresa {
   atingida: boolean;
 }
 
-export type EstadoDaMeta = "carregando" | "erro" | "vazio" | "ok";
+export type GoalState = "carregando" | "erro" | "vazio" | "ok";
 
 interface Props {
-  estado: EstadoDaMeta;
+  estado: GoalState;
   /** O 1º dia do mês da meta, como `YYYY-MM-01`; nulo quando não há meta. */
   periodo: string | null;
-  metas: readonly MetaDaEmpresa[];
+  metas: readonly CompanyGoal[];
   /** manager+: mostra a porta do cadastro em Configurações. */
   podeConfigurar: boolean;
   /**
    * As duas parcelas do período (fatia 2, item 1, da #3602). Ausente ou
    * `null` = nada a mostrar (resposta antiga ou leitura ainda sem o bloco).
    */
-  valores?: ValoresDoPeriodo | null;
+  valores?: PeriodValues | null;
 }
 
-export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores }: Props) {
+export function MonthlyGoalPanel({ estado, periodo, metas, podeConfigurar, valores }: Props) {
   const t = useT();
-  const mes = mesLegivel(periodo);
+  const mes = readableMonth(periodo);
 
   return (
     <Card>
@@ -161,7 +161,7 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                   <span>
                     <span className="text-muted-foreground">{t("One-time sold")}: </span>
                     <span className="tabular-nums" data-valores="unico">
-                      {formatValorDoNegocio(balde.unico_centavos, balde.moeda ?? MOEDA_PADRAO)}
+                      {formatDealValue(balde.unico_centavos, balde.moeda ?? DEFAULT_CURRENCY)}
                     </span>
                   </span>
                   <span>
@@ -169,9 +169,9 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                       {t("New recurring (monthly)")}:{" "}
                     </span>
                     <span className="tabular-nums" data-valores="recorrente-mensal">
-                      {formatValorDoNegocio(
+                      {formatDealValue(
                         balde.recorrente_mensal_centavos,
-                        balde.moeda ?? MOEDA_PADRAO,
+                        balde.moeda ?? DEFAULT_CURRENCY,
                       )}
                     </span>
                     <span className="text-muted-foreground">{t("/month")}</span>

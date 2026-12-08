@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { lerInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
+import { readInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
 
 function fieldsOrders(urls: string[]): string[] {
   const first = urls[0];
@@ -31,7 +31,7 @@ describe("request insights with Connect rate fields", () => {
   it("asks for `actions` and `inline_link_clicks` without adding request", async () => {
     const urls = capturarUrlsDoOrder();
 
-    const reading = await lerInsights("token-de-teste", "act_1", "2026-09-01", "2026-09-30");
+    const reading = await readInsights("token-de-teste", "act_1", "2026-09-01", "2026-09-30");
 
     expect(reading.ok).toBe(true);
     const fields = fieldsOrders(urls);
@@ -45,7 +45,7 @@ describe("request insights with Connect rate fields", () => {
   it("does not lose any fields that the screen already requested", async () => {
     const urls = capturarUrlsDoOrder();
 
-    await lerInsights("token-de-teste", "act_1", "2026-09-01", "2026-09-30");
+    await readInsights("token-de-teste", "act_1", "2026-09-01", "2026-09-30");
 
     expect(fieldsOrders(urls)).toEqual(
       expect.arrayContaining([

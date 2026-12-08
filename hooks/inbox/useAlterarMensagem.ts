@@ -6,9 +6,9 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 
-export function useAlterarMensagem(conversationId: string | null) {
+export function useEditMessage(conversationId: string | null) {
   const qc = useQueryClient();
   const t = useT();
   const edit = useMutation({
@@ -65,7 +65,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onSuccess: (res) => {
       const msg = res?.data;
       if (msg?.status !== "failed") return;
-      toast.error(t("The message didn't go out again."), { description: motivoDaFalhaDaMensagem(msg, t) });
+      toast.error(t("The message didn't go out again."), { description: messageFailureReason(msg, t) });
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });

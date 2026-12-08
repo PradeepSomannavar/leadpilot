@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 // The `sectors` module is enabled (doc 213): the disabled case has its own file,
 // tests/unit/setores-modulo-desligado.test.ts.
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => true) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ACTIVE = "22222222-2222-4222-8222-222222222222";

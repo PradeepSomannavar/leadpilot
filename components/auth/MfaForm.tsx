@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { TOTPInput } from "@/components/auth/TOTPInput";
 import { Button } from "@/components/ui/button";
 import { verifyMfa } from "@/app/actions/auth/verifyMfa";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/teto-da-espera";
 
 interface MfaFormProps {
   next?: string;
@@ -20,7 +20,7 @@ export function MfaForm({ next }: MfaFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
 
   useEffect(() => {
     if (!locked || secondsLeft <= 0) return;
@@ -100,7 +100,7 @@ export function MfaForm({ next }: MfaFormProps) {
             : error}
         </div>
       )}
-      {withoutResponse && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
 
       <Button
         type="submit"

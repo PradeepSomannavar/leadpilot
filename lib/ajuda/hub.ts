@@ -2,7 +2,7 @@
 
 import type { NavMetadata } from "@/lib/navigation/catalogo";
 
-export interface ItemDeAjuda {
+export interface HelpItem {
 
   texto: string;
 
@@ -11,14 +11,14 @@ export interface ItemDeAjuda {
   detalhe: string;
 }
 
-export interface BlocoDeAjuda {
+export interface HelpBlock {
   titulo: string;
-  itens: readonly ItemDeAjuda[];
+  itens: readonly HelpItem[];
 
   soParaQuemInstala?: boolean;
 }
 
-export const BLOCOS_DE_AJUDA: readonly BlocoDeAjuda[] = [
+export const HELP_BLOCKS: readonly HelpBlock[] = [
   {
     titulo: "Start using",
     itens: [
@@ -93,12 +93,12 @@ export const BLOCOS_DE_AJUDA: readonly BlocoDeAjuda[] = [
 ];
 
 
-export function blocosVisiveis(
+export function visibleBlocks(
   isServerOwner: boolean,
   destinations: readonly Pick<NavMetadata, "href">[],
-): readonly BlocoDeAjuda[] {
+): readonly HelpBlock[] {
   const visibleItems = new Set(destinations.map((destination) => destination.href));
-  return BLOCOS_DE_AJUDA.flatMap((block) => {
+  return HELP_BLOCKS.flatMap((block) => {
     if (block.soParaQuemInstala) return isServerOwner ? [block] : [];
     const items = block.itens.filter((item) => visibleItems.has(item.href));
     return items.length ? [{ ...block, itens: items }] : [];

@@ -4,10 +4,10 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { logger } from "@/lib/logger";
-import { venceReativacoes } from "@/lib/leads/reactivation";
-import { observaTravessias } from "@/lib/leads/risk-worker";
+import { expireReactivations } from "@/lib/leads/reactivation";
+import { observeCrossings } from "@/lib/leads/risk-worker";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ const ORG_LIMIT = 50;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -49,7 +49,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const org of orgs) {
     try {
-      const r = await observaTravessias(admin, org);
+      const r = await observeCrossings(admin, org);
       crossings += r.travessias;
       cooledDown += r.esfriaram;
       reactivated += r.reativaram;
@@ -59,7 +59,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
       // THE EXPIRY RUNS IN THE SAME TICK, after the crossing. If it lived in a
       // separate cron, the proposal could expire in silence until the other one runs …
-      const v = await venceReativacoes(admin, org, new Date());
+      const v = await expireReactivations(admin, org, new Date());
       expired += v.vencidas;
       failures += v.falhasDeAtividade;
     } catch (e) {

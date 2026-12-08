@@ -3,16 +3,16 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { diaLocalDoPrazo, estaAtrasada, estaEncerrada, type Tarefa } from "@/lib/tarefas/tipos";
+import { localDueDate, isOverdue, isClosed, type Task } from "@/lib/tarefas/tipos";
 import { CaretLeft, CaretRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  tarefas: Tarefa[];
+  tarefas: Task[];
   podeEditar: boolean;
-  aoAbrirTarefa: (tarefa: Tarefa) => void;
+  aoAbrirTarefa: (tarefa: Task) => void;
   /** `YYYY-MM-DD` do dia clicado — o formulário abre já com esse prazo. */
   aoClicarNoDia: (dia: string) => void;
 }
@@ -29,20 +29,20 @@ function diasDaGrade(ano: number, mes: number): (Date | null)[] {
   return grade;
 }
 
-export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClicarNoDia }: Props) {
+export function TaskCalendar({ tarefas, podeEditar, aoAbrirTarefa, aoClicarNoDia }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const hoje = new Date();
   const [ano, setAno] = useState(hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getMonth());
 
   const grade = diasDaGrade(ano, mes);
-  const diaDeHoje = diaLocalDoPrazo(hoje.toISOString());
+  const diaDeHoje = localDueDate(hoje.toISOString());
 
-  const porDia = new Map<string, Tarefa[]>();
+  const porDia = new Map<string, Task[]>();
   for (const tarefa of tarefas) {
     if (!tarefa.due_date) continue;
-    const chave = diaLocalDoPrazo(tarefa.due_date);
+    const chave = localDueDate(tarefa.due_date);
     const atual = porDia.get(chave);
     if (atual) atual.push(tarefa);
     else porDia.set(chave, [tarefa]);
@@ -102,7 +102,7 @@ export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClic
         {grade.map((dia, i) => {
           if (!dia) return <div key={`vazio-${i}`} className="min-h-[104px] bg-muted/15" />;
 
-          const chave = diaLocalDoPrazo(dia.toISOString());
+          const chave = localDueDate(dia.toISOString());
           const doDia = porDia.get(chave) ?? [];
           const excedente = doDia.length - POR_DIA_VISIVEIS;
 
@@ -138,9 +138,9 @@ export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClic
                   }}
                   className={cn(
                     "w-full truncate rounded-md px-1.5 py-0.5 text-left text-[10px] font-medium",
-                    estaEncerrada(tarefa)
+                    isClosed(tarefa)
                       ? "bg-muted text-muted-foreground line-through"
-                      : estaAtrasada(tarefa)
+                      : isOverdue(tarefa)
                         ? "bg-destructive/15 font-semibold text-destructive"
                         : "bg-primary/10 text-primary",
                   )}

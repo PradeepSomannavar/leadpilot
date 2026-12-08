@@ -1,24 +1,24 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import {
-  apagarDadosOperacionaisDaOrg,
-  type ContagensApagadas,
+  deleteOrganizationOperationalData,
+  type DeletionCounts,
 } from "@/lib/settings/apagar-dados-operacionais";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ confirmNome: z.string().min(1).max(200) });
 
-export type ApagarDadosOperacionaisResult =
-  | { ok: true; counts: ContagensApagadas }
+export type DeleteOperationalDataResult =
+  | { ok: true; counts: DeletionCounts }
   | {
       ok: false;
       error:
@@ -36,9 +36,9 @@ export type ApagarDadosOperacionaisResult =
  * Settings › Organization danger zone: permanently deletes messages,
  * conversations, leads, contacts, appointments, and orders for the ACTIVE organization.
  */
-export async function apagarDadosOperacionaisDaOrganizacao(input: {
+export async function deleteOrganizationOperationalDataAction(input: {
   confirmNome: string;
-}): Promise<ApagarDadosOperacionaisResult> {
+}): Promise<DeleteOperationalDataResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
@@ -49,10 +49,10 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) {
+  if (await isMfaOutstanding()) {
     return { ok: false, error: "mfa_required" };
   }
 
@@ -71,7 +71,7 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
     return { ok: false, error: "confirmacao_nao_confere" };
   }
 
-  const result = await apagarDadosOperacionaisDaOrg(supabase, activeOrg.orgId);
+  const result = await deleteOrganizationOperationalData(supabase, activeOrg.orgId);
 
   const hdrs = await headers();
   await audit({
@@ -81,7 +81,7 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
     resourceType: "organization",
     resourceId: activeOrg.orgId,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent") ?? null,
     bypassedRls: true,
     actingAsPlatformAdmin: authUser.is_platform_admin,

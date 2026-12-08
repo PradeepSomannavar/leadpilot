@@ -1,4 +1,4 @@
-export const LIMITES_DO_PLANO = {
+export const PLAN_LIMITS = {
   nome: 120,
   descricao: 300,
   tituloDoPasso: 200,

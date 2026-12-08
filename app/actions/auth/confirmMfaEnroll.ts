@@ -3,14 +3,14 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { generateRecoveryCodes, hashRecoveryCode } from "@/lib/auth/recovery-codes";
 import { sessionAal } from "@/lib/auth/server";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 
 export type ConfirmMfaEnrollResult =
   | { ok: true; recovery_codes: string[] }
@@ -28,7 +28,7 @@ export async function confirmMfaEnroll(
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const {
@@ -92,7 +92,7 @@ export async function confirmMfaEnroll(
     return { ok: false, error: "verify_failed", message: verifyErr.message };
   }
   // The user's other sessions require proof now, not in 30 s.
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
 
   // Replace the previous set: only the codes shown now are valid.
   const admin = createAdminClient();

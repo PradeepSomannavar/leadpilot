@@ -1,16 +1,16 @@
 
-import type { Resposta } from "@/lib/ai/decisao/cliente";
+import type { Answer } from "@/lib/ai/decisao/cliente";
 
 
-export const LIMIAR_AFIRMACAO = 0.7;
+export const CLAIM_THRESHOLD = 0.7;
 
-export const LIMIAR_SUPORTE = 0.3;
-export const LIMIAR_CONTRADICAO = 0.7;
+export const SUPPORT_THRESHOLD = 0.3;
+export const CONTRADICTION_THRESHOLD = 0.7;
 
-export type VereditoDaAfirmacao = "passa" | "contradiz" | "nao_esta_na_base";
+export type ClaimVerdict = "passa" | "contradiz" | "nao_esta_na_base";
 
 
-export type MotivoDeNaoConferir =
+export type SkipCheckReason =
   | "desligada"
   | "sem_evidencia"
   | "sem_frases"
@@ -19,11 +19,11 @@ export type MotivoDeNaoConferir =
   | "falha";
 
 
-export interface ConferenciaDeFato {
+export interface FactCheck {
 
   estado: "observando" | "decidindo" | "nao_conferida";
-  veredito: VereditoDaAfirmacao | "nao_conferido";
-  motivo?: MotivoDeNaoConferir;
+  veredito: ClaimVerdict | "nao_conferido";
+  motivo?: SkipCheckReason;
 
   frase: string | null;
   quantidadeDeFrases: number;
@@ -41,12 +41,12 @@ const LINK_ONLY = /^(?:https?:\/\/|www\.)\S+$/i;
 const MARKED_LINK = /^\[[^\]]*\]\((?:https?:\/\/|www\.)[^)]+\)$/i;
 
 
-export function ehPergunta(phrase: string): boolean {
+export function isQuestion(phrase: string): boolean {
   return /\?\s*$/.test(phrase);
 }
 
 
-export function ehSaudacao(phrase: string): boolean {
+export function isGreeting(phrase: string): boolean {
   const unaccented = phrase.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return /^(?:oi|ola|opa|e ai|bom dia|boa tarde|boa noite|boa sorte|obrigad[oa]|valeu|fala|hello|hi|hey|thanks|thank you|tchau|falou)[.!…\s]*$/.test(
     unaccented,
@@ -54,18 +54,18 @@ export function ehSaudacao(phrase: string): boolean {
 }
 
 
-export function ehSomenteUmLink(phrase: string): boolean {
+export function isOnlyLink(phrase: string): boolean {
   const compact = phrase.replace(/\s+/g, "");
   return LINK_ONLY.test(compact) || MARKED_LINK.test(compact);
 }
 
 
-export function saiPorRegraSimples(phrase: string): boolean {
-  return ehPergunta(phrase) || ehSaudacao(phrase) || ehSomenteUmLink(phrase);
+export function passesSimpleRule(phrase: string): boolean {
+  return isQuestion(phrase) || isGreeting(phrase) || isOnlyLink(phrase);
 }
 
 
-export function frasesParaConferir(candidate: string): string[] {
+export function sentencesToCheck(candidate: string): string[] {
   const links: string[] = [];
   const masked = candidate.replace(LINK, (link) => {
     links.push(link);
@@ -76,7 +76,7 @@ export function frasesParaConferir(candidate: string): string[] {
     const withoutList = rawValue.replace(LIST_MARKER, "").trim();
     if (withoutList === "") continue;
     const phrase = withoutList.replace(/\u0000(\d+)\u0000/g, (_t, i: string) => links[Number(i)] ?? "");
-    if (phrase.trim() === "" || saiPorRegraSimples(phrase)) continue;
+    if (phrase.trim() === "" || passesSimpleRule(phrase)) continue;
     phrases.push(phrase.trim());
   }
   return phrases;
@@ -86,18 +86,18 @@ export function frasesParaConferir(candidate: string): string[] {
 
 
 
-function probability(response: Resposta | undefined): number | null {
+function probability(response: Answer | undefined): number | null {
   if (response === undefined || response.tipo !== "noul") return null;
   return Number.isFinite(response.noul) ? response.noul : null;
 }
 
-const SEVERITY: Record<VereditoDaAfirmacao, number> = { passa: 0, nao_esta_na_base: 1, contradiz: 2 };
+const SEVERITY: Record<ClaimVerdict, number> = { passa: 0, nao_esta_na_base: 1, contradiz: 2 };
 
-export interface ResultadoDoCalculo {
+export interface CalculationResult {
 
   ilegivel: boolean;
 
-  veredito: VereditoDaAfirmacao | null;
+  veredito: ClaimVerdict | null;
   frase: string | null;
 }
 
@@ -187,7 +187,7 @@ function nameMatches(item: string, excerpt: ReadonlySet<string>): boolean {
 }
 
 
-export function temBaseNumerica(phrase: string, evidence: string): boolean {
+export function hasNumericBasis(phrase: string, evidence: string): boolean {
   const targets = labeledValues(phrase);
   if (targets.length === 0) return false;
   const excerpts = labeledValues(evidence);
@@ -211,12 +211,12 @@ export function temBaseNumerica(phrase: string, evidence: string): boolean {
 }
 
 
-export function decidirAfirmacoes(
+export function decideClaims(
   phrases: readonly string[],
-  responses: Readonly<Record<string, Resposta>>,
+  responses: Readonly<Record<string, Answer>>,
   evidence?: string,
-): ResultadoDoCalculo {
-  let worst: VereditoDaAfirmacao = "passa";
+): CalculationResult {
+  let worst: ClaimVerdict = "passa";
   let vetoPhrase: string | null = null;
   for (let i = 0; i < phrases.length; i += 1) {
     const claim = probability(responses[`claim_${i}`]);
@@ -225,13 +225,13 @@ export function decidirAfirmacoes(
     if (claim === null || supported === null || contradicts === null) {
       return { ilegivel: true, veredito: null, frase: null };
     }
-    let ofThis: VereditoDaAfirmacao = "passa";
-    if (contradicts > LIMIAR_CONTRADICAO) ofThis = "contradiz";
-    else if (claim > LIMIAR_AFIRMACAO && supported < LIMIAR_SUPORTE) {
+    let ofThis: ClaimVerdict = "passa";
+    if (contradicts > CONTRADICTION_THRESHOLD) ofThis = "contradiz";
+    else if (claim > CLAIM_THRESHOLD && supported < SUPPORT_THRESHOLD) {
 
 
       ofThis =
-        evidence !== undefined && temBaseNumerica(phrases[i] ?? "", evidence)
+        evidence !== undefined && hasNumericBasis(phrases[i] ?? "", evidence)
           ? "passa"
           : "nao_esta_na_base";
     }
@@ -244,7 +244,7 @@ export function decidirAfirmacoes(
 }
 
 
-export function renderVetoDeAfirmacao(verdict: VereditoDaAfirmacao, phrase: string | null): string {
+export function renderClaimVeto(verdict: ClaimVerdict, phrase: string | null): string {
   if (verdict === "contradiz") {
     return (
       `The consulted base says the opposite of "${phrase}". Don't send this claim: rephrase it from what's written in the material.`

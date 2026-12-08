@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/server", () => ({
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
+  activeOrganizationWithoutGate: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// The REAL `orgAtivaDaApi` (over the mocked `orgAtivaSemPortao`): it's what decides the 403 for a suspended org.
+// The REAL `orgAtivaDaApi` (over the mocked `activeOrganizationWithoutGate`): it's what decides the 403 for a suspended org.
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
@@ -60,7 +60,7 @@ beforeEach(() => {
       { organization_id: ORG_ID, organization_name: "Org", role: "manager" },
     ],
   } as AuthUser);
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue({
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({
     orgId: ORG_ID,
     name: "Org",
     role: "manager",

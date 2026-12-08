@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  inicioDoPeriodo,
-  lerDiagnosticoGoogle,
-  lerFiltros,
-  lerHistorico,
-  rotuloDoEvento,
-  situacaoDaLinha,
+  periodStart,
+  readGoogleDiagnostics,
+  readFilters,
+  readHistory,
+  eventLabel,
+  rowStatus,
 } from "@/lib/conversoes/historico";
 
 const STAGE = "11111111-1111-4111-8111-111111111111";
@@ -39,7 +39,7 @@ function adminGravador(responses: Record<string, unknown>) {
 describe("history filters coming from the URL", () => {
   it("unknown value falls into the pattern and the search misses what is not text", () => {
     expect(
-      lerFiltros({
+      readFilters({
         periodo: "ano",
         situacao: "tudo",
         evento: "DROP TABLE",
@@ -57,29 +57,29 @@ describe("history filters coming from the URL", () => {
     });
   });
   it("accepts ledger events", () => {
-    expect(lerFiltros({ evento: `Etapa:${STAGE}` }).evento).toBe(`Etapa:${STAGE}`);
-    expect(lerFiltros({ evento: "QualifiedLead" }).evento).toBe("QualifiedLead");
+    expect(readFilters({ evento: `Etapa:${STAGE}` }).evento).toBe(`Etapa:${STAGE}`);
+    expect(readFilters({ evento: "QualifiedLead" }).evento).toBe("QualifiedLead");
   });
 });
 
 describe("one line situation", () => {
   it("separates what awaits the platform from what awaits the person", () => {
-    expect(situacaoDaLinha("sent", null)).toBe("entregue");
-    expect(situacaoDaLinha("error", "recusado_pela_plataforma")).toBe("falha");
-    expect(situacaoDaLinha("skipped", "aguardando_processamento")).toBe("aguardando");
-    expect(situacaoDaLinha("skipped", "sem_valor")).toBe("nao_enviado");
+    expect(rowStatus("sent", null)).toBe("entregue");
+    expect(rowStatus("error", "recusado_pela_plataforma")).toBe("falha");
+    expect(rowStatus("skipped", "aguardando_processamento")).toBe("aguardando");
+    expect(rowStatus("skipped", "sem_valor")).toBe("nao_enviado");
   });
   it("period relative to now", () => {
     const now = new Date("2026-09-27T12:00:00Z");
-    expect(inicioDoPeriodo("24h", now)).toBe("2026-09-26T12:00:00.000Z");
-    expect(inicioDoPeriodo("7d", now)).toBe("2026-09-20T12:00:00.000Z");
-    expect(inicioDoPeriodo("tudo", now)).toBeNull();
+    expect(periodStart("24h", now)).toBe("2026-09-26T12:00:00.000Z");
+    expect(periodStart("7d", now)).toBe("2026-09-20T12:00:00.000Z");
+    expect(periodStart("tudo", now)).toBeNull();
   });
   it("event label uses rule name", () => {
     const rules = [{ eventName: `Etapa:${STAGE}`, label: "Quote sent" }];
-    expect(rotuloDoEvento("Purchase", rules)).toBe("Purchase");
-    expect(rotuloDoEvento(`Etapa:${STAGE}`, rules)).toBe("Quote sent");
-    expect(rotuloDoEvento("QualifiedLead", [])).toBe("Qualified lead");
+    expect(eventLabel("Purchase", rules)).toBe("Purchase");
+    expect(eventLabel(`Etapa:${STAGE}`, rules)).toBe("Quote sent");
+    expect(eventLabel("QualifiedLead", [])).toBe("Qualified lead");
   });
 });
 
@@ -110,10 +110,10 @@ describe("reading history", () => {
         count: 51,
       },
     });
-    const r = await lerHistorico(
+    const r = await readHistory(
       admin as never,
       "org",
-      lerFiltros({ situacao: "falha", plataforma: "google_ads", busca: "Maria", pagina: "2" }),
+      readFilters({ situacao: "falha", plataforma: "google_ads", busca: "Maria", pagina: "2" }),
       new Date("2026-09-27T12:00:00Z"),
     );
     expect(r.total).toBe(51);
@@ -132,7 +132,7 @@ describe("reading history", () => {
     const { admin } = adminGravador({
       ad_conversion_dispatches: { data: null, error: { message: "x" }, count: null },
     });
-    await expect(lerHistorico(admin as never, "org", lerFiltros({}))).rejects.toThrow();
+    await expect(readHistory(admin as never, "org", readFilters({}))).rejects.toThrow();
   });
 });
 
@@ -149,13 +149,13 @@ describe("Google diagnostics", () => {
     const { admin } = adminGravador({
       ad_conversion_dispatches: { data: null, error: { message: "unavailable" }, count: null },
     });
-    await expect(lerDiagnosticoGoogle(admin as never, "org", base)).rejects.toThrow(
+    await expect(readGoogleDiagnostics(admin as never, "org", base)).rejects.toThrow(
       "Couldn't read the conversions diagnosis.",
     );
   });
   it("installation without credentials is the first problem, and tells you what to configure", async () => {
     const { admin } = adminGravador({});
-    const items = await lerDiagnosticoGoogle(admin as never, "org", {
+    const items = await readGoogleDiagnostics(admin as never, "org", {
       ...base,
       instalacaoConfigurada: false,
     });
@@ -167,7 +167,7 @@ describe("Google diagnostics", () => {
       ad_conversion_dispatches: { data: { attempted_at: "2026-09-01T00:00:00Z" }, error: null, count: 2 },
       google_ads_conversion_rules: { data: [], error: null },
     });
-    const items = await lerDiagnosticoGoogle(
+    const items = await readGoogleDiagnostics(
       admin as never,
       "org",
       base,

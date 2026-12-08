@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { validateVersionScope } from "@/lib/ai/agents/escopo";
 import type { AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/impersonate/support", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/impersonate/support", () => ({
 }));
 vi.mock("@/lib/ai/agents/escopo", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agents/escopo")>()),
-  validarEscopoDaVersao: vi.fn(async () => ({ ok: true as const })),
+  validateVersionScope: vi.fn(async () => ({ ok: true as const })),
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -26,7 +26,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
     idioma: "en",
     via: "session",
   })),
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -106,7 +106,7 @@ describe("PATCH .../versions/:vid — partial update", () => {
       org: { orgId: ORG, name: "Org", role: "admin" },
     });
     vi.mocked(createAdminClient).mockReturnValue(adminStub(updates) as never);
-    vi.mocked(validarEscopoDaVersao).mockResolvedValue({ ok: true } as never);
+    vi.mocked(validateVersionScope).mockResolvedValue({ ok: true } as never);
   });
 
   it("writes the pipeline and material scope, and submits them for verification", async () => {
@@ -122,7 +122,7 @@ describe("PATCH .../versions/:vid — partial update", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(validarEscopoDaVersao).mock.calls.at(-1)?.[2]).toMatchObject({
+    expect(vi.mocked(validateVersionScope).mock.calls.at(-1)?.[2]).toMatchObject({
       pipeline_ids: [PIPELINE],
       knowledge_source_ids: [MATERIAL],
     });

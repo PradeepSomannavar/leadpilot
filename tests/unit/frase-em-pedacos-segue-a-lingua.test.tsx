@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
-  useModelosAprovadosDoFluxo: () => ({ isLoading: false, isError: false, data: [] }),
+  useApprovedFlowTemplates: () => ({ isLoading: false, isError: false, data: [] }),
 }));
 
 import { ActionForm } from "@/app/app/ai/followups/[id]/_components/forms/ActionForm";

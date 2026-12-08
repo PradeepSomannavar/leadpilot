@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { INTERNOS } from "@/lib/plataformas-de-anuncio/google/conversions";
-import { VERSAO_DA_API_DO_GOOGLE_ADS } from "@/lib/plataformas-de-anuncio/google/versao-da-api";
+import { INTERNALS } from "@/lib/plataformas-de-anuncio/google/conversions";
+import { GOOGLE_ADS_API_VERSION } from "@/lib/plataformas-de-anuncio/google/versao-da-api";
 
 const ROOT = path.join(__dirname, "..", "..");
 
@@ -42,8 +42,8 @@ function withoutComments(source: string): string {
 
 describe("Google Ads API version", () => {
   it(`is within the live window (>= v${FLOOR_OF_WINDOW_LIVE}) — v17 of main failed here`, () => {
-    const home = /^v(\d+)$/.exec(VERSAO_DA_API_DO_GOOGLE_ADS);
-    expect(home, `formato inesperado: ${VERSAO_DA_API_DO_GOOGLE_ADS}`).not.toBeNull();
+    const home = /^v(\d+)$/.exec(GOOGLE_ADS_API_VERSION);
+    expect(home, `formato inesperado: ${GOOGLE_ADS_API_VERSION}`).not.toBeNull();
     expect(Number(home![1])).toBeGreaterThanOrEqual(FLOOR_OF_WINDOW_LIVE);
   });
 
@@ -62,7 +62,7 @@ describe("Google Ads API version", () => {
 
   it("transport assembles the address WITH the constant (not with a literal)", () => {
     const source = fs.readFileSync(path.join(ROOT, FOLDER_DO_GOOGLE_ADS, "conversions.ts"), "utf8");
-    expect(source).toMatch(/\$\{ENDERECO_BASE\}\/\$\{VERSAO_DA_API_DO_GOOGLE_ADS\}\/customers\//);
+    expect(source).toMatch(/\$\{ENDERECO_BASE\}\/\$\{GOOGLE_ADS_API_VERSION\}\/customers\//);
   });
 });
 
@@ -72,23 +72,23 @@ describe("error without JSON becomes readable reason", () => {
     "<p><b>404.</b> <ins>That’s an error.</ins><p>The requested URL was not found on this server.";
 
   it("404 in HTML: no markup in the detail, and the version clue appears", () => {
-    const body = INTERNOS.lerCorpoDeErro(404, HTML_DO_404);
-    const r = INTERNOS.classificaErro(404, body);
+    const body = INTERNALS.lerCorpoDeErro(404, HTML_DO_404);
+    const r = INTERNALS.classificaErro(404, body);
     expect(r.tipo).toBe("permanente");
     if (r.tipo !== "permanente") throw new Error("inalcançável");
     expect(r.detalhe).not.toMatch(/[<>]/);
-    expect(r.detalhe).toContain(VERSAO_DA_API_DO_GOOGLE_ADS);
+    expect(r.detalhe).toContain(GOOGLE_ADS_API_VERSION);
     expect(r.detalhe).toMatch(/deactivated/);
   });
 
   it("another status without JSON: says the status, without the version clue", () => {
-    const body = INTERNOS.lerCorpoDeErro(400, "Bad Request");
+    const body = INTERNALS.lerCorpoDeErro(400, "Bad Request");
     expect(body.message).toContain("HTTP 400");
     expect(body.message).not.toMatch(/disabled/);
   });
 
   it("error in JSON continues to be read as Google says", () => {
-    const body = INTERNOS.lerCorpoDeErro(
+    const body = INTERNALS.lerCorpoDeErro(
       400,
       JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message: "gclid inválido" } }),
     );

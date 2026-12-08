@@ -5,7 +5,7 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { deriveActor } from "@/lib/mcp/auth";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -84,7 +84,7 @@ afterEach(() => {
 describe("token sending respects the 24h window", () => {
   it("free text outside the window: 422 closed_window, with the detail, and NOTHING is recorded", async () => {
     const last = hoursBehind(30);
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation({ lastInboundAt: last }),
     });
 
@@ -109,7 +109,7 @@ describe("token sending respects the 24h window", () => {
   });
 
   it("client who NEVER wrote is also rejected — the window never opened", async () => {
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation({ lastInboundAt: null }),
     });
 
@@ -123,7 +123,7 @@ describe("token sending respects the 24h window", () => {
 
   it("inside the window, the free text continues to accept as before", async () => {
     goalAccept();
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation({ lastInboundAt: hoursBehind(1) }),
     });
 
@@ -135,7 +135,7 @@ describe("token sending respects the 24h window", () => {
 
   it("approved model with the window closed continues to exit — this is the exit that 422 indicates", async () => {
     goalAccept();
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation({ lastInboundAt: hoursBehind(48) }),
       templateRow: {
         name: "pedido_confirmado",
@@ -159,7 +159,7 @@ describe("token sending respects the 24h window", () => {
   });
 
   it("channel via QR, without window: nothing changes (the text continues to be accepted)", async () => {
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation({ provider: "waha", lastInboundAt: null }),
     });
 
@@ -174,7 +174,7 @@ describe("token sending respects the 24h window", () => {
   it("whoever types on the screen doesn't go through here: the screen already blocks the composer", async () => {
 
 
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation({ lastInboundAt: hoursBehind(30) }),
     });
 

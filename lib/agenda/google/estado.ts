@@ -1,11 +1,11 @@
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export const VALIDADE_DO_ESTADO_MS = 10 * 60 * 1000;
+export const STATE_TTL_MS = 10 * 60 * 1000;
 
 const MINIMUM_SECRET_LENGTH = 16;
 
-export interface EstadoDaConexao {
+export interface ConnectionState {
   organizationId: string;
   userId: string;
   authSessionId?: string;
@@ -27,7 +27,7 @@ function checkSecret(secret: string): string {
   return s;
 }
 
-export function emitirEstado(
+export function issueState(
   data: { organizationId: string; userId: string; authSessionId?: string },
   options: { segredo: string; agora: Date; nonce?: string; validadeMs?: number },
 ): string {
@@ -42,16 +42,16 @@ export function emitirEstado(
   }
 
   const nonce = options.nonce?.trim() || randomBytes(16).toString("hex");
-  const expires = options.agora.getTime() + (options.validadeMs ?? VALIDADE_DO_ESTADO_MS);
+  const expires = options.agora.getTime() + (options.validadeMs ?? STATE_TTL_MS);
   const payload = `${organizationId}.${userId}.${nonce}.${expires}${data.authSessionId ? `.${data.authSessionId}` : ""}`;
   const signature = sign(payload, secret).toString("hex");
   return `${Buffer.from(payload, "utf8").toString("base64url")}.${signature}`;
 }
 
-export function verificarEstado(
+export function verifyState(
   token: string | null | undefined,
   options: { segredo: string; agora: Date },
-): EstadoDaConexao | null {
+): ConnectionState | null {
   if (!token) return null;
   const secret = checkSecret(options.segredo);
 

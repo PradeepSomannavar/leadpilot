@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
-import { corDaFilaSchema } from "@/lib/schemas/routing";
+import { queueColorSchema } from "@/lib/schemas/routing";
 import { seedGov, GOV_ORG as org } from "./gov-helpers";
 
 const pool = new Pool({
@@ -104,7 +104,7 @@ describe("queue color (9084)", () => {
     ];
 
     for (const grafia of matriz) {
-      const acceptInZod = corDaFilaSchema.safeParse(grafia).success;
+      const acceptInZod = queueColorSchema.safeParse(grafia).success;
       let acceptInDatabase = true;
       try {
         await createSetor(grafia);

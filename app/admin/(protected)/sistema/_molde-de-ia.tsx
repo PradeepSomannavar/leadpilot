@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { updateMoldeDeIa } from "@/app/actions/settings/updateMoldeDeIa";
+import { updateAiTemplate } from "@/app/actions/settings/updateMoldeDeIa";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,9 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import type { EmpresaParaMolde, ResumoDoMolde } from "@/lib/ai/molde-de-ia";
-import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import type { CompanyForTemplate, TemplateSummary } from "@/lib/ai/molde-de-ia";
+import { providerLabel } from "@/lib/ai/pontos/provedores";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /** Select value for "no template" — Radix does not accept an empty item value. */
 const NONE_VALUE = "nenhuma";
@@ -23,19 +23,19 @@ const NONE_VALUE = "nenhuma";
 const N = "{n}";
 
 /** The AI configuration NEW COMPANIES start with (migration 9096). */
-export function FormularioDoMoldeDeIa({
+export function AiTemplateForm({
   inicial: initialTemplate,
   empresas: companies,
   resumoInicial: initialSummary,
 }: {
   inicial: string | null;
   /** `null` = the list could not be read; keep the selector disabled rather than mislead. */
-  empresas: readonly EmpresaParaMolde[] | null;
-  resumoInicial: ResumoDoMolde | null;
+  empresas: readonly CompanyForTemplate[] | null;
+  resumoInicial: TemplateSummary | null;
 }) {
   const t = useT();
   const [template, setTemplate] = useState<string | null>(initialTemplate);
-  const [summary, setSummary] = useState<ResumoDoMolde | null>(initialSummary);
+  const [summary, setSummary] = useState<TemplateSummary | null>(initialSummary);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -45,14 +45,14 @@ export function FormularioDoMoldeDeIa({
     setError(null);
     setTemplate(next);
     startTransition(async () => {
-      const r = await updateMoldeDeIa({ molde_de_ia_org_id: next });
+      const r = await updateAiTemplate({ molde_de_ia_org_id: next });
       if (!r.ok) {
         setTemplate(previous.molde);
         setSummary(previous.resumo);
         setError(
           t(
-            ehRecusaDeEscrita(r.error)
-              ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+            isWriteRejection(r.error)
+              ? WRITE_REJECTION_MESSAGE[r.error]
               : r.error === "molde_invalido"
                 ? "Only an active company can serve as a template. Reload the page and choose another one."
                 : "Couldn't save. Try again in a moment.",
@@ -144,7 +144,7 @@ export function FormularioDoMoldeDeIa({
                     <li key={`${m.provider}|${m.model_id}`} className="flex flex-wrap gap-x-2">
                       <span className="font-mono">{m.model_id}</span>
                       <span className="text-muted-foreground">
-                        {rotuloDoProvedor(m.provider) ?? m.provider} ·{" "}
+                        {providerLabel(m.provider) ?? m.provider} ·{" "}
                         {m.funcoes === 1 ? t("1 function") : t("{n} functions").replace(N, String(m.funcoes))}
                       </span>
                     </li>
@@ -156,7 +156,7 @@ export function FormularioDoMoldeDeIa({
                   <>
                     {t("Default model:")} <span className="font-mono">{summary.padrao.default_model}</span>{" "}
                     <span className="text-muted-foreground">
-                      · {rotuloDoProvedor(summary.padrao.provider) ?? summary.padrao.provider}
+                      · {providerLabel(summary.padrao.provider) ?? summary.padrao.provider}
                     </span>
                   </>
                 ) : (

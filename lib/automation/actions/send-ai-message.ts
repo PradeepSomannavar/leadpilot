@@ -1,11 +1,11 @@
-import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
+import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
 import {
-  AgendaPuladoError,
+  CalendarSkipError,
   MOTIVO_DO_PULO,
-  decidirNoEnvio,
-  lerEscolhaNoEnvio,
-  type EscolhaNoEnvio,
+  decideAtSend,
+  readSendChoice,
+  type SendChoice,
 } from "@/lib/agenda/escolha-no-envio";
 
 import { registerAction } from "@/lib/automation/actions";
@@ -13,24 +13,24 @@ import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { checkDailyLimit, espacarEnvio } from "@/lib/automation/throttle";
-import { reportarEnvio, type MensagemEnviada } from "@/lib/automation/desfecho-do-envio";
-import { dadosDoFormularioDoContexto } from "@/lib/automation/dados-do-formulario";
-import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
+import { reportSend, type SentMessage } from "@/lib/automation/desfecho-do-envio";
+import { formDataFromContext } from "@/lib/automation/dados-do-formulario";
+import { checkContactGuards } from "@/lib/automation/guarda-do-contato";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import { generateFormOutreach } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
-import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
-import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
+import { authorizeContactForAi } from "@/lib/ai/elegibilidade/autorizacao";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 import {
-  comercialExigeHumanoViaSupabase,
-  restricaoComercialBarra,
-  trechoComercialNaSaida,
+  commercialRequiresHumanViaSupabase,
+  blocksDueToCommercialRestriction,
+  commercialExcerptInOutput,
 } from "@/lib/escalacao/assunto-comercial";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
@@ -56,7 +56,7 @@ async function customerWaitResponse(ctx: ActionCtx, conversationId: string): Pro
 
 
 function skipByCalendar(err: unknown): ActionResultDetail | null {
-  if (!(err instanceof AgendaPuladoError)) return null;
+  if (!(err instanceof CalendarSkipError)) return null;
   return {
     type: TYPE,
     status: "skipped",
@@ -65,20 +65,20 @@ function skipByCalendar(err: unknown): ActionResultDetail | null {
 }
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
-  const choice = lerEscolhaNoEnvio(config);
-  const contactLocal = checarGuardasDeContato(ctx);
+  const choice = readSendChoice(config);
+  const contactLocal = checkContactGuards(ctx);
 
 
   if (!contactLocal.ok) return null;
-  const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contactLocal.contact.id])).get(contactLocal.contact.id)!;
+  const protection = (await calendarProtectionSupabase(ctx.admin, ctx.organizationId, [contactLocal.contact.id])).get(contactLocal.contact.id)!;
   if (protection.motivo === "leitura_indisponivel") throw new Error("agenda_read_failed");
 
-  const decision = decidirNoEnvio(protection, choice);
+  const decision = decideAtSend(protection, choice);
   if (decision.acao === "adiar") return decision.reavaliar_em;
   if (decision.acao === "pular") ctx.anotarPuloPelaAgenda?.(decision.appointment_id);
   const sessionId = typeof config.channel_session_id === "string" ? config.channel_session_id : null;
   if (!sessionId) return null;
-  const outsideOfWindow = await adiarAteAJanelaAbrir(ctx.admin, ctx.organizationId, sessionId);
+  const outsideOfWindow = await deferUntilWindowOpens(ctx.admin, ctx.organizationId, sessionId);
   if (outsideOfWindow) return outsideOfWindow;
   const daily = await checkDailyLimit(ctx.admin, ctx.organizationId, sessionId);
   return daily.allowed ? null : (daily.retry_at ?? null);
@@ -95,19 +95,19 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
   // Source-inspected names are declared in motivo-de-parada-tem-frase.test.ts.
-  const guarda = checarGuardasDeContato(ctx);
+  const guarda = checkContactGuards(ctx);
   if (!guarda.ok) return { type: TYPE, status: "skipped", detail: { reason: guarda.reason } };
   const contact = guarda.contact;
 
 
 
-  const choice: EscolhaNoEnvio = lerEscolhaNoEnvio(config);
+  const choice: SendChoice = readSendChoice(config);
   const contextOfSending = { organizationId: ctx.organizationId, contactId: contact.id, escolhaNoEnvio: choice };
 
 
 
   try {
-    const acesso = await decidirPreGoLiveDoCanalViaSupabase(ctx.admin, {
+    const acesso = await decideChannelPreGoLiveViaSupabase(ctx.admin, {
       organizationId: ctx.organizationId,
       channelSessionId: sessionId,
       contactPhoneNumber: contact.phone_number,
@@ -121,7 +121,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       status: "skipped",
       detail: {
         reason: "elegibilidade_indeterminada",
-        error: mensagemDeErro(err, 160),
+        error: errorMessage(err, 160),
       },
     };
   }
@@ -137,11 +137,11 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: TYPE, status: "failed", error: "ia_indisponivel", detail: { reason: "ia_indisponivel" } };
   }
 
-  const { dados: dataLocal, origem: origin, origemDaAbordagem: originOfApproach } = await dadosDoFormularioDoContexto(ctx);
+  const { dados: dataLocal, origem: origin, origemDaAbordagem: originOfApproach } = await formDataFromContext(ctx);
 
   let boundary: ServiceBoundary;
   try { boundary = await serviceForAutomation(ctx, contact.id, sessionId); }
-  catch (error) { return { type: TYPE, status: "failed", error: mensagemDeErro(error) }; }
+  catch (error) { return { type: TYPE, status: "failed", error: errorMessage(error) }; }
 
   if (ctx.puloCongeladoPelaAgenda) {
     return {
@@ -152,8 +152,8 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   }
   let text: string;
   try {
-    await assertAgendaEffectSupabase(ctx.admin, contextOfSending);
-    const gerado = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+    await assertCalendarEffectSupabase(ctx.admin, contextOfSending);
+    const gerado = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
       tenantId: ctx.organizationId,
       agentId,
       leadId: contact.id,
@@ -171,7 +171,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     const skip = skipByCalendar(err);
     if (skip) return skip;
 
-    const cause = mensagemDeErro(err);
+    const cause = errorMessage(err);
     logger.error("[automation.send_ai_message] a IA não conseguiu escrever", {
       organizationId: ctx.organizationId,
       ruleId: ctx.ruleId,
@@ -187,7 +187,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     await assertServiceBoundarySupabase(ctx.admin, boundary);
 
 
-    await autorizarContatoParaIA(ctx.admin, {
+    await authorizeContactForAi(ctx.admin, {
       organizationId: ctx.organizationId,
       contactId: contact.id,
       reason: `automacao:${ctx.ruleId}`,
@@ -196,9 +196,9 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
     const bar = (body: string) =>
-      restricaoComercialBarra(
+      blocksDueToCommercialRestriction(
         body,
-        () => comercialExigeHumanoViaSupabase(ctx.admin, ctx.organizationId),
+        () => commercialRequiresHumanViaSupabase(ctx.admin, ctx.organizationId),
         (messageLocal, context) =>
           logger.warn(`[automation.send_ai_message] ${messageLocal}`, {
             organizationId: ctx.organizationId,
@@ -241,15 +241,15 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
               },
         };
       }
-      const first = { texto: text, trecho: trechoComercialNaSaida(text) };
+      const first = { texto: text, trecho: commercialExcerptInOutput(text) };
       logger.info("[automation.send_ai_message] texto barrado pela restrição comercial — escrevendo de novo", {
         organizationId: ctx.organizationId,
         ruleId: ctx.ruleId,
         conversationId,
       });
-      let gerado: Awaited<ReturnType<typeof gerarAbordagemDeFormulario>>;
+      let gerado: Awaited<ReturnType<typeof generateFormOutreach>>;
       try {
-        gerado = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+        gerado = await generateFormOutreach(pool, llmEdgeConfigFromEnv(env), {
           tenantId: ctx.organizationId,
           agentId,
           leadId: contact.id,
@@ -262,7 +262,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       } catch (err) {
         const skip = skipByCalendar(err);
         if (skip) return skip;
-        return { type: TYPE, status: "failed", error: mensagemDeErro(err) };
+        return { type: TYPE, status: "failed", error: errorMessage(err) };
       }
       if (!gerado.ok) {
         return { type: TYPE, status: "failed", error: gerado.reason, detail: { reason: gerado.reason } };
@@ -275,7 +275,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
             reason: "commercial_requires_human_duas_tentativas",
             conversation_id: conversationId,
             textos_barrados: [first.texto, gerado.texto],
-            trecho: trechoComercialNaSaida(gerado.texto),
+            trecho: commercialExcerptInOutput(gerado.texto),
           },
         };
       }
@@ -283,7 +283,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       text = gerado.texto;
     }
 
-    await espacarEnvio(sessionId);
+    await spaceOutSend(sessionId);
     const message = await sendMessageHandler(
       ctx.admin,
       {
@@ -303,10 +303,10 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         typeof sendMessageHandler
       >[2],
     );
-    const outcome = await reportarEnvio(
+    const outcome = await reportSend(
       ctx,
       TYPE,
-      message as unknown as MensagemEnviada,
+      message as unknown as SentMessage,
       conversationId,
     );
 
@@ -323,7 +323,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return {
       type: TYPE,
       status: "failed",
-      error: mensagemDeErro(err),
+      error: errorMessage(err),
     };
   }
 }

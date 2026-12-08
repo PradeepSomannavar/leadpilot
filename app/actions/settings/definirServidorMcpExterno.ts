@@ -9,19 +9,19 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
-import { regraPlatformAdmin } from "@/lib/extensions/http";
+import { platformAdminRule } from "@/lib/extensions/http";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { BOLSO_MCP_EXTERNO, conferirEndpointSeguro, hostDoEndpoint, mesclarServidorMcpExterno } from "@/lib/mcp/servidor-externo/registro";
+import { EXTERNAL_MCP_SETTINGS_KEY, checkSafeEndpoint, endpointHost, mergeExternalMcpServer } from "@/lib/mcp/servidor-externo/registro";
 import {
-  CONEXAO_COMPARTILHADA,
-  lerEscritaLiberada,
-  mesclarEscritaLiberada,
-  separarNomesDigitados,
+  SHARED_CONNECTION,
+  readWriteAllowlist,
+  mergeWriteAllowlist,
+  splitEnteredNames,
 } from "@/lib/mcp/servidor-externo/escrita-liberada";
-import { SEGREDO_APAGADO, cifrarChaveMcpExterno } from "@/lib/mcp/servidor-externo/segredo";
+import { DELETED_SECRET, encryptExternalMcpKey } from "@/lib/mcp/servidor-externo/segredo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoRegistroDeServidorMcp =
+export type McpServerRegistrationResult =
   | { ok: true; chaveUltimos4: string | null }
   | {
       ok: false;
@@ -50,11 +50,11 @@ const entradaSchema = z.object({
   escritasLiberadasConexao: z.string().max(4000).optional(),
 });
 
-export type RegistroDeServidorMcpInput = z.infer<typeof entradaSchema>;
+export type McpServerRegistrationInput = z.infer<typeof entradaSchema>;
 
-export async function definirServidorMcpExterno(
-  input: RegistroDeServidorMcpInput,
-): Promise<ResultadoRegistroDeServidorMcp> {
+export async function setExternalMcpServer(
+  input: McpServerRegistrationInput,
+): Promise<McpServerRegistrationResult> {
   // 1) SESSION AND PERMISSION BEFORE SHAPE (item 1) — see the header.
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
@@ -63,7 +63,7 @@ export async function definirServidorMcpExterno(
   // shows at the top.
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
 
-  const rule = await regraPlatformAdmin(user);
+  const rule = await platformAdminRule(user);
   if (!rule.ok) {
     return { ok: false, error: rule.codigo === "forbidden" ? "forbidden_role" : rule.codigo };
   }
@@ -82,7 +82,7 @@ export async function definirServidorMcpExterno(
   // it is the delete contract, not an address to call.
   if (!deleting) {
     try {
-      conferirEndpointSeguro(endpoint);
+      checkSafeEndpoint(endpoint);
     } catch {
       // `unsafe_url:*` (private literal, IPv6 literal, http in production, invalid
       // shape) becomes a form rejection; the technical reason stays in the error.
@@ -93,7 +93,7 @@ export async function definirServidorMcpExterno(
   // 3b) The WRITE LIST, before touching the database (#4445): a wildcard is rejected
   // with its own code.
   const typedConnection = entrada.data.escritasLiberadasConexao;
-  const connectionList = typedConnection === undefined ? null : separarNomesDigitados(typedConnection);
+  const connectionList = typedConnection === undefined ? null : splitEnteredNames(typedConnection);
   if ((connectionList?.curingas.length ?? 0) > 0) {
     return { ok: false, error: "curinga_nao_aceito" };
   }
@@ -108,18 +108,18 @@ export async function definirServidorMcpExterno(
 
   // `settings` is shared jsonb: read, merge ONLY our pocket, and write back
   // preserves other features' data — hence the two-level merge.
-  let settings = mesclarServidorMcpExterno(current?.settings ?? {}, { endpoint, chave: key });
+  let settings = mergeExternalMcpServer(current?.settings ?? {}, { endpoint, chave: key });
   if (connectionList !== null) {
     // The OTHER connections (agent servers) leave here as they arrived: the shared
     // server screen does not own their allowlist.
-    const currentAllowlist = lerEscritaLiberada(settings);
-    settings = mesclarEscritaLiberada(settings, {
-      conexoes: { ...currentAllowlist.conexoes, [CONEXAO_COMPARTILHADA]: connectionList.nomes },
+    const currentAllowlist = readWriteAllowlist(settings);
+    settings = mergeWriteAllowlist(settings, {
+      conexoes: { ...currentAllowlist.conexoes, [SHARED_CONNECTION]: connectionList.nomes },
     });
   }
-  const hasRecord = settings[BOLSO_MCP_EXTERNO] !== undefined;
+  const hasRecord = settings[EXTERNAL_MCP_SETTINGS_KEY] !== undefined;
   // The KEY never enters the jsonb: it leaves encrypted, or cleared when deleting.
-  const columns = hasRecord ? cifrarChaveMcpExterno(key) : SEGREDO_APAGADO;
+  const columns = hasRecord ? encryptExternalMcpKey(key) : DELETED_SECRET;
 
   const { error } = await admin
     .from("organizations")
@@ -139,7 +139,7 @@ export async function definirServidorMcpExterno(
     metadata: {
       // SHAPE, never credential: the ERP KEY does not enter the trail, neither in
       // prose nor the last 4 characters.
-      endpoint: hasRecord ? hostDoEndpoint(endpoint) : null,
+      endpoint: hasRecord ? endpointHost(endpoint) : null,
       registrado: hasRecord,
       chave_presente: hasRecord,
       // The allowlisted WRITE list (#4445): tool NAMES, never

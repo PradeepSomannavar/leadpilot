@@ -9,7 +9,7 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { decidir, MODELO_DO_JEV, TETO_PADRAO_MS } from "@/lib/ai/decisao/cliente";
+import { decide, JEV_MODEL, DEFAULT_TIMEOUT_MS } from "@/lib/ai/decisao/cliente";
 
 const KEY = "tsk_teste";
 const QUESTIONS = {
@@ -40,7 +40,7 @@ const VALID_BODY = {
 describe("System One client", () => {
   it("builds the request according to the vendor contract", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
-    await decidir(
+    await decide(
       { chave: KEY, estado: "cliente disse: adorei!", perguntas: QUESTIONS },
       { fetchImpl },
     );
@@ -54,7 +54,7 @@ describe("System One client", () => {
 
 
     expect(body.model).toBe("jev-1.13.0");
-    expect(MODELO_DO_JEV).toBe("jev-1.13.0");
+    expect(JEV_MODEL).toBe("jev-1.13.0");
     expect(body.state).toBe("cliente disse: adorei!");
     expect(body.questions).toEqual({
       clima: { type: "score", instructions: "Qual o clima?", criteria: ["péssimo", "neutro", "ótimo"] },
@@ -63,7 +63,7 @@ describe("System One client", () => {
 
   it("returns the typed response with telemetry usage", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -94,7 +94,7 @@ describe("System One client", () => {
     "HTTP %i does not throw — reason %s, requiresAction %s, ourFault %s",
     async (status, reason, requiresAction, ourFault) => {
       const fetchImpl = vi.fn().mockResolvedValue(httpResponse(status, { error: "x" }));
-      const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+      const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
       expect(r.ok).toBe(false);
       if (r.ok) return;
       expect(r.motivo).toBe(reason);
@@ -106,21 +106,21 @@ describe("System One client", () => {
 
   it("401 is NOT our fault: a revoked key requires operator action", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(401, {}));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok === false && r.defeitoNosso).toBe(false);
     expect(r.ok === false && r.exigeAcao).toBe(true);
   });
 
   it("passes retry-after seconds to the circuit breaker", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(429, {}, { "retry-after": "30" }));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok === false && r.retryAfterMs).toBe(30_000);
   });
 
   it("passes retry-after as an HTTP date", async () => {
     const fromHere = new Date(Date.now() + 60_000).toUTCString();
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(429, {}, { "retry-after": fromHere }));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
 
@@ -130,14 +130,14 @@ describe("System One client", () => {
 
   it("without retry-after, invents no wait", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(429, {}));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.retryAfterMs).toBeUndefined();
   });
 
   it("cuts off a slow vendor at the default 1,5 s cap", async () => {
-    expect(TETO_PADRAO_MS).toBe(1_500);
+    expect(DEFAULT_TIMEOUT_MS).toBe(1_500);
     vi.useFakeTimers();
     try {
 
@@ -147,7 +147,7 @@ describe("System One client", () => {
             init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
           }),
       );
-      const promise = decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+      const promise = decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
       await vi.advanceTimersByTimeAsync(1_499);
       let finished = false;
       void promise.then(() => {
@@ -170,19 +170,19 @@ describe("System One client", () => {
     envMock.JEV_API_BASE_URL = "http://127.0.0.1:4010/";
     try {
       const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
-      await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+      await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
       expect(String(fetchImpl.mock.calls[0]![0])).toBe("http://127.0.0.1:4010/v1/systemone");
     } finally {
       envMock.JEV_API_BASE_URL = "";
     }
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
-    await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://api.typesafe.ai/v1/systemone");
   });
 
   it("network failure does not throw", async () => {
     const fetchImpl = vi.fn().mockRejectedValue(new Error("fetch failed"));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("provedor_indisponivel");
@@ -190,7 +190,7 @@ describe("System One client", () => {
 
   it("an out-of-contract body does not throw or invent a response", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, { answers: { clima: { type: "?" } } }));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("resposta_ilegivel");
@@ -202,7 +202,7 @@ describe("System One client", () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response("<html>bad gateway</html>", { status: 200, headers: { "content-type": "text/html" } }),
     );
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("resposta_ilegivel");
@@ -211,7 +211,7 @@ describe("System One client", () => {
 
   it("without a key, never leaves the machine", async () => {
     const fetchImpl = vi.fn();
-    const r = await decidir({ chave: "", estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: "", estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("sem_credencial");
@@ -220,12 +220,12 @@ describe("System One client", () => {
 
   it("422 is our fault; vendor overload is not", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(httpResponse(422, { error: "malformed" }));
-    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
+    const r = await decide({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.defeitoNosso, "422 sinaliza pergunta malformada nossa").toBe(true);
 
-    const unavailable = await decidir(
+    const unavailable = await decide(
       { chave: KEY, estado: "x", perguntas: QUESTIONS },
       { fetchImpl: vi.fn().mockResolvedValue(httpResponse(529, {})) },
     );

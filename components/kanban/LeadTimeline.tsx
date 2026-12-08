@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
@@ -11,7 +11,7 @@ import {
   actorName,
   actorShape,
 } from "@/lib/leads/activity-vocabulary";
-import { agrupaTimeline, ehBlocoColapsavel, ehBlocoDeDia } from "@/lib/leads/timeline-grouping";
+import { groupTimeline, isCollapsibleBlock, isDayBlock } from "@/lib/leads/timeline-grouping";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
 interface Props {
@@ -50,7 +50,7 @@ function Marker({ item }: { item: TimelineItemView }) {
 }
 
 function Row({ item, aoVivo: onLive }: { item: TimelineItemView; aoVivo?: boolean }) {
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   const name = actorName(
     item.actor_kind ?? null,
@@ -84,7 +84,7 @@ function Row({ item, aoVivo: onLive }: { item: TimelineItemView; aoVivo?: boolea
 export function LeadTimeline({ itens: items, chegouAoVivo: arrivedOnLive, isLoading, isError }: Props) {
   const t = useT();
   const [openItems, setOpenItems] = useState<Set<number>>(new Set());
-  const blocks = agrupaTimeline(items, arrivedOnLive);
+  const blocks = groupTimeline(items, arrivedOnLive);
 
   if (isLoading) {
     return <p className="py-4 text-xs text-text-muted">{t("Loading the timeline…")}</p>;
@@ -111,7 +111,7 @@ export function LeadTimeline({ itens: items, chegouAoVivo: arrivedOnLive, isLoad
           return <Row key={b.item.id} item={b.item} aoVivo={b.aoVivo} />;
         }
         if (b.tipo === "dia") {
-          if (!ehBlocoDeDia(b)) return <Row key={b.itens[0]!.id} item={b.itens[0]!} />;
+          if (!isDayBlock(b)) return <Row key={b.itens[0]!.id} item={b.itens[0]!} />;
           const open = openItems.has(i);
           return (
             <li key={b.dia} className="py-1.5">
@@ -145,7 +145,7 @@ export function LeadTimeline({ itens: items, chegouAoVivo: arrivedOnLive, isLoad
             </li>
           );
         }
-        if (!ehBlocoColapsavel(b)) {
+        if (!isCollapsibleBlock(b)) {
           return <Row key={b.itens[0]!.id} item={b.itens[0]!} />;
         }
         const openLocal = openItems.has(i);

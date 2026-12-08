@@ -1,5 +1,5 @@
 
-export class ErroDoProvedorDeVoz extends Error {
+export class VoiceProviderError extends Error {
   constructor(
     public readonly status: number,
     public readonly mensagemDoProvedor: string | null,

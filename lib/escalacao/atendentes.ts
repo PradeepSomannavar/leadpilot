@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { estaPresente } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/atendimento/presenca";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { isAttendantEligible, OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
@@ -9,7 +9,7 @@ import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 const COLUMNS_AVAILABILITY =
   "user_id, is_available, capacity, schedule, updated_at, last_heartbeat_at";
 
-export interface AtendenteDoRoster {
+export interface RosterAgent {
   userId: string;
   papel: Role;
   disponivel: boolean;
@@ -26,11 +26,11 @@ export interface AtendenteDoRoster {
 }
 
 
-export async function carregarRosterDeAtendimento(
+export async function loadCustomerServiceRoster(
   admin: SupabaseClient,
   organizationId: string,
   nowLocal: Date,
-): Promise<AtendenteDoRoster[]> {
+): Promise<RosterAgent[]> {
   const { data: members, error: mErr } = await admin
     .from("user_organizations")
     .select("user_id, role")
@@ -93,13 +93,13 @@ export async function carregarRosterDeAtendimento(
 
 
       ultimoSinalEm: a?.last_heartbeat_at ?? null,
-      presente: estaPresente(a?.last_heartbeat_at ?? null, nowLocal),
+      presente: isPresent(a?.last_heartbeat_at ?? null, nowLocal),
     };
   });
 }
 
 
-export function podeAssumirAgora(attendant: AtendenteDoRoster, now: Date): boolean {
+export function canTakeOverNow(attendant: RosterAgent, now: Date): boolean {
   if (attendant.capacidade === null) return false;
   return isAttendantEligible(
     {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { VitrineDaAgenda } from "./_client";
+import { CalendarShowcase } from "./_client";
 
 /** Vitrine do kit visual da Agenda — componentes com dados de mentira. */
 export const metadata: Metadata = {
@@ -10,6 +10,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function VitrineDaAgendaPage() {
-  return <VitrineDaAgenda />;
+export default function CalendarShowcasePage() {
+  return <CalendarShowcase />;
 }

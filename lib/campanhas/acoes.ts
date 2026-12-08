@@ -8,32 +8,32 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 
-import { baloesDaCampanha, enviarEmBaloes, pausaEntreBaloes } from "./baloes";
-import { baseLegalValida, motivoParaExcluir, recusouMarketing } from "./elegibilidade";
-import { ehStatusDaCampanha, podeTransitar } from "./maquina-de-estados";
-import { prepararCampanha } from "./preparacao";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { camposDoDestinatario } from "./consulta-de-audiencia";
-import { codigoDaPlataforma, fraseDaFalha } from "@/lib/channels/erro-da-plataforma";
+import { campaignBubbles, sendInBubbles, pauseBetweenBubbles } from "./baloes";
+import { validLegalBasis, exclusionReason, optedOutOfMarketing } from "./elegibilidade";
+import { isCampaignStatus, canTransition } from "./maquina-de-estados";
+import { prepareCampaign } from "./preparacao";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { recipientFields } from "./consulta-de-audiencia";
+import { platformCode, failurePhrase } from "@/lib/channels/erro-da-plataforma";
 import {
-  camposDoNegocioUsados,
-  type ConteudoDoEnvio,
-  resolverValoresDaCampanha,
-  textoDoModeloParaAConversa,
-  variaveisDaCampanhaSchema,
+  dealFieldsUsed,
+  type SendContent,
+  resolveCampaignValues,
+  templateTextForConversation,
+  campaignVariablesSchema,
 } from "./modelo";
 import { logger } from "@/lib/logger";
-import { conferirModeloDaCampanha } from "./modelo-da-conexao";
-import type { ModeloPreparado } from "./preparacao";
-import { renderizar } from "./renderizador";
-import { encerrarTransmissao } from "./transmissao";
-import type { ModoDaMensagem, StatusDaCampanha, VelocidadeDaCampanha } from "./tipos";
+import { verifyCampaignTemplate } from "./modelo-da-conexao";
+import type { PreparedTemplate } from "./preparacao";
+import { render } from "./renderizador";
+import { endBroadcast } from "./transmissao";
+import type { MessageMode, CampaignStatus, CampaignSpeed } from "./tipos";
 
-export interface CampanhaCarregada {
+export interface LoadedCampaign {
   id: string;
   organization_id: string;
   name: string;
-  status: StatusDaCampanha;
+  status: CampaignStatus;
 
   channel_session_id: string | null;
   message_body: string | null;
@@ -50,21 +50,21 @@ export interface CampanhaCarregada {
   teto_horario: number | null;
   description: string | null;
 
-  message_mode: ModoDaMensagem;
+  message_mode: MessageMode;
 
   email_subject: string | null;
   provider_template_name: string | null;
   provider_template_language: string | null;
   provider_template_variables: unknown;
 
-  velocidade: VelocidadeDaCampanha;
+  velocidade: CampaignSpeed;
 
   provider_broadcast_id: string | null;
 
   split_messages: boolean;
 }
 
-export type Recusa = {
+export type Rejection = {
   ok: false;
   codigo: ApiErrorCode;
   mensagem: string;
@@ -72,7 +72,7 @@ export type Recusa = {
 
   gravado?: Record<string, unknown>;
 };
-export type Desfecho<T = unknown> = ({ ok: true } & T) | Recusa;
+export type Outcome<T = unknown> = ({ ok: true } & T) | Rejection;
 
 const COLUMNS =
   "id, organization_id, name, status, channel_session_id, message_body, base_legal, lia_ref, " +
@@ -81,11 +81,11 @@ const COLUMNS =
   "message_mode, email_subject, provider_template_name, provider_template_language, " +
   "provider_template_variables, velocidade, provider_broadcast_id, split_messages";
 
-export async function carregarCampanha(
+export async function loadCampaign(
   admin: SupabaseClient,
   organizationId: string,
   campaignId: string,
-): Promise<Desfecho<{ campanha: CampanhaCarregada }>> {
+): Promise<Outcome<{ campanha: LoadedCampaign }>> {
   const { data } = await admin
     .from("campaigns")
     .select(COLUMNS)
@@ -100,8 +100,8 @@ export async function carregarCampanha(
       status: 404,
     };
   }
-  const campaign = data as unknown as CampanhaCarregada;
-  if (!ehStatusDaCampanha(campaign.status)) {
+  const campaign = data as unknown as LoadedCampaign;
+  if (!isCampaignStatus(campaign.status)) {
     return {
       ok: false,
       codigo: "campanha_estado_invalido",
@@ -112,13 +112,13 @@ export async function carregarCampanha(
   return { ok: true, campanha: campaign };
 }
 
-function refusalOfTransition(from: StatusDaCampanha, to: StatusDaCampanha): Recusa | null {
-  const r = podeTransitar(from, to);
+function refusalOfTransition(from: CampaignStatus, to: CampaignStatus): Rejection | null {
+  const r = canTransition(from, to);
   return r.pode ? null : { ok: false, codigo: "campanha_estado_invalido", mensagem: r.motivo, status: 409 };
 }
 
 
-function missingToSend(c: CampanhaCarregada): Recusa | null {
+function missingToSend(c: LoadedCampaign): Rejection | null {
 
 
   if (c.message_mode === "email") {
@@ -147,7 +147,7 @@ function missingToSend(c: CampanhaCarregada): Recusa | null {
       status: 422,
     };
   }
-  if (!baseLegalValida({ baseLegal: c.base_legal, liaRef: c.lia_ref })) {
+  if (!validLegalBasis({ baseLegal: c.base_legal, liaRef: c.lia_ref })) {
     return {
       ok: false,
       codigo: "campanha_base_legal_invalida",
@@ -160,10 +160,10 @@ function missingToSend(c: CampanhaCarregada): Recusa | null {
 }
 
 
-export async function modeloDaCampanha(
+export async function campaignTemplate(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
-): Promise<Desfecho<{ modelo?: ModeloPreparado }>> {
+  c: LoadedCampaign,
+): Promise<Outcome<{ modelo?: PreparedTemplate }>> {
   if (c.message_mode !== "template") return { ok: true };
   const number = c.channel_session_id;
   if (number === null) {
@@ -174,7 +174,7 @@ export async function modeloDaCampanha(
       status: 409,
     };
   }
-  const variables = variaveisDaCampanhaSchema.safeParse(c.provider_template_variables ?? {});
+  const variables = campaignVariablesSchema.safeParse(c.provider_template_variables ?? {});
   if (!variables.success) {
     return {
       ok: false,
@@ -183,7 +183,7 @@ export async function modeloDaCampanha(
       status: 422,
     };
   }
-  const conference = await conferirModeloDaCampanha(
+  const conference = await verifyCampaignTemplate(
     admin,
     {
       organizationId: c.organization_id,
@@ -212,14 +212,14 @@ async function alreadySent(admin: SupabaseClient, campaignId: string): Promise<b
   return (count ?? 0) > 0;
 }
 
-export async function prepararAcao(
+export async function prepareAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   now: Date,
-): Promise<Desfecho<{ resumo: { total: number; elegiveis: number; excluidos: number } }>> {
+): Promise<Outcome<{ resumo: { total: number; elegiveis: number; excluidos: number } }>> {
   const refusal = refusalOfTransition(c.status, "preparing") ?? missingToSend(c);
   if (refusal) return refusal;
-  const ofTemplate = await modeloDaCampanha(admin, c);
+  const ofTemplate = await campaignTemplate(admin, c);
   if (!ofTemplate.ok) return ofTemplate;
   if (await alreadySent(admin, c.id)) {
     return {
@@ -247,7 +247,7 @@ export async function prepararAcao(
   }
 
   try {
-    const summary = await prepararCampanha(admin, {
+    const summary = await prepareCampaign(admin, {
       campanhaId: c.id,
       organizationId: c.organization_id,
       filtro: c.audience_filter,
@@ -320,16 +320,16 @@ async function returnToDraft(admin: SupabaseClient, id: string, code: string): P
     .eq("status", "preparing");
 }
 
-export async function iniciarAcao(
+export async function startAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   now: Date,
-): Promise<Desfecho<{ retomada: boolean }>> {
+): Promise<Outcome<{ retomada: boolean }>> {
   const refusal = refusalOfTransition(c.status, "running") ?? missingToSend(c);
   if (refusal) return refusal;
 
 
-  const ofTemplate = await modeloDaCampanha(admin, c);
+  const ofTemplate = await campaignTemplate(admin, c);
   if (!ofTemplate.ok) return ofTemplate;
 
   const { count } = await admin
@@ -366,12 +366,12 @@ export async function iniciarAcao(
   return { ok: true, retomada: resumption };
 }
 
-export async function agendarAcao(
+export async function scheduleAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   when: Date,
   now: Date,
-): Promise<Desfecho> {
+): Promise<Outcome> {
   const refusal = refusalOfTransition(c.status, "scheduled") ?? missingToSend(c);
   if (refusal) return refusal;
   if (when.getTime() <= now.getTime()) {
@@ -392,11 +392,11 @@ export async function agendarAcao(
   return { ok: true };
 }
 
-export async function pausarAcao(
+export async function pauseAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   now: Date,
-): Promise<Desfecho> {
+): Promise<Outcome> {
   const refusal = refusalOfTransition(c.status, "paused");
   if (refusal) return refusal;
   const { data } = await admin
@@ -411,11 +411,11 @@ export async function pausarAcao(
   return { ok: true };
 }
 
-export async function cancelarAcao(
+export async function cancelAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   now: Date,
-): Promise<Desfecho<{ cancelados: number; reconciliado?: true }>> {
+): Promise<Outcome<{ cancelados: number; reconciliado?: true }>> {
 
 
   if (c.status === "cancelled") return reconcileQueue(admin, c, now);
@@ -434,7 +434,7 @@ export async function cancelarAcao(
   const queue = await closeQueue(admin, c.id, now);
 
 
-  const closedInBroadcast = await encerrarTransmissao(admin, c, now);
+  const closedInBroadcast = await endBroadcast(admin, c, now);
   if (!queue.ok) {
     return queueNotClosed({ cancelados: closedInBroadcast, fila_fechada: false });
   }
@@ -463,16 +463,16 @@ async function closeQueue(
 
 async function reconcileQueue(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   now: Date,
-): Promise<Desfecho<{ cancelados: number; reconciliado: true }>> {
+): Promise<Outcome<{ cancelados: number; reconciliado: true }>> {
   const queue = await closeQueue(admin, c.id, now);
   if (!queue.ok) return queueNotClosed();
   if (queue.fechados === 0) return refusalOfTransition(c.status, "cancelled") ?? conflictOfRace();
   return { ok: true, cancelados: queue.fechados, reconciliado: true };
 }
 
-function queueNotClosed(stored?: Record<string, unknown>): Recusa {
+function queueNotClosed(stored?: Record<string, unknown>): Rejection {
   return {
     ok: false,
     codigo: "internal_error",
@@ -483,11 +483,11 @@ function queueNotClosed(stored?: Record<string, unknown>): Recusa {
   };
 }
 
-export async function duplicarAcao(
+export async function duplicateAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   authorId: string,
-): Promise<Desfecho<{ id: string }>> {
+): Promise<Outcome<{ id: string }>> {
   const { data, error } = await admin
     .from("campaigns")
     .insert({
@@ -530,13 +530,13 @@ export async function duplicarAcao(
 }
 
 
-export async function testarAcao(
+export async function testAction(
   admin: SupabaseClient,
-  c: CampanhaCarregada,
+  c: LoadedCampaign,
   contactId: string,
   now: Date,
   timezone: string,
-): Promise<Desfecho<{ status: string }>> {
+): Promise<Outcome<{ status: string }>> {
   const refusal = missingToSend(c);
   if (refusal) return refusal;
 
@@ -567,13 +567,13 @@ export async function testarAcao(
 
 
 
-  const reason = motivoParaExcluir({
+  const reason = exclusionReason({
     contactId: row.id,
     telefone: row.phone_number,
     bloqueado: row.is_blocked,
     pessoal: row.is_personal === true,
     anonimizado: row.is_anonymized,
-    recusouMarketing: recusouMarketing(row.consent),
+    recusouMarketing: optedOutOfMarketing(row.consent),
   });
   if (reason) {
     return {
@@ -584,24 +584,24 @@ export async function testarAcao(
     };
   }
 
-  const ofTemplate = await modeloDaCampanha(admin, c);
+  const ofTemplate = await campaignTemplate(admin, c);
   if (!ofTemplate.ok) return ofTemplate;
   const template = ofTemplate.modelo;
 
 
 
-  const fields = await camposDoDestinatario(admin, {
+  const fields = await recipientFields(admin, {
     organizationId: c.organization_id,
     contactId: row.id,
     corpo: template ? "" : (c.message_body ?? ""),
-    lerCamposDoNegocio: template ? camposDoNegocioUsados(template.variaveis).length > 0 : false,
+    lerCamposDoNegocio: template ? dealFieldsUsed(template.variaveis).length > 0 : false,
   });
 
-  let content: ConteudoDoEnvio;
+  let content: SendContent;
   if (template) {
 
-    const r = resolverValoresDaCampanha(template.contrato, template.variaveis, {
-      nomeDoContato: nomeDoContato(row),
+    const r = resolveCampaignValues(template.contrato, template.variaveis, {
+      nomeDoContato: contactName(row),
       camposDoNegocio: (fields.lead ?? {}) as Record<string, unknown>,
     });
     if (!r.ok) {
@@ -617,23 +617,23 @@ export async function testarAcao(
       template_name: template.definicao.name,
       template_language: template.definicao.language,
       template_values: r.values,
-      body: textoDoModeloParaAConversa(template.definicao, r.values),
+      body: templateTextForConversation(template.definicao, r.values),
     };
   } else {
-    const render = renderizar(
+    const rendered = render(
       c.message_body ?? "",
-      { nome: nomeDoContato(row), ...fields },
+      { nome: contactName(row), ...fields },
       { agora: now, fuso: timezone },
     );
-    if (render.faltando.length > 0) {
+    if (rendered.faltando.length > 0) {
       return {
         ok: false,
         codigo: "campanha_conteudo_invalido",
-        mensagem: `${render.faltando.join(", ")} is missing from this contact's profile — choose another one for the test.`,
+        mensagem: `${rendered.faltando.join(", ")} is missing from this contact's profile — choose another one for the test.`,
         status: 422,
       };
     }
-    content = { type: "text", body: render.texto };
+    content = { type: "text", body: rendered.texto };
   }
 
   const numberOfTest = c.channel_session_id;
@@ -648,8 +648,8 @@ export async function testarAcao(
   const boundary = await beginServiceAtOrigin(admin, c.organization_id, row.id, numberOfTest);
 
 
-  const bubbles = content.type === "text" ? baloesDaCampanha(content.body, c.split_messages === true) : [content.body];
-  const { desfecho: message } = await enviarEmBaloes(bubbles, {
+  const bubbles = content.type === "text" ? campaignBubbles(content.body, c.split_messages === true) : [content.body];
+  const { desfecho: message } = await sendInBubbles(bubbles, {
     enviar: (text) =>
       sendMessageHandler(
         admin,
@@ -667,7 +667,7 @@ export async function testarAcao(
           metadata: { source: "campaign_test", campaign_id: c.id },
         } as Parameters<typeof sendMessageHandler>[2],
       ),
-    esperar: () => new Promise((ok) => setTimeout(ok, pausaEntreBaloes(PACING_DEFAULTS))),
+    esperar: () => new Promise((ok) => setTimeout(ok, pauseBetweenBubbles(PACING_DEFAULTS))),
   });
 
   const status = (message as { status?: string }).status ?? "desconhecido";
@@ -675,7 +675,7 @@ export async function testarAcao(
 
 
     const m = message as { error_code?: string | null; error_message?: string | null };
-    const sentence = fraseDaFalha(codigoDaPlataforma(m.error_code, m.error_message), m.error_message);
+    const sentence = failurePhrase(platformCode(m.error_code, m.error_message), m.error_message);
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
@@ -688,7 +688,7 @@ export async function testarAcao(
   return { ok: true, status };
 }
 
-function conflictOfRace(): Recusa {
+function conflictOfRace(): Rejection {
   return {
     ok: false,
     codigo: "campanha_estado_invalido",

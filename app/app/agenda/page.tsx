@@ -1,29 +1,29 @@
-import { tituloDaAgenda } from "@/lib/agenda/apresentacao";
+import { calendarTitle } from "@/lib/agenda/apresentacao";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
 import {
-  enderecoDeRetorno,
-  faltaParaConectarOGoogle,
-  googleEstaConfigurado,
-  origemLocalDosCabecalhos,
+  returnUrl,
+  missingGoogleConnectionRequirements,
+  isGoogleConfigured,
+  localOriginFromHeaders,
 } from "@/lib/agenda/google/config";
-import { funisComCamposDeData } from "@/lib/agenda/datas-dos-negocios";
-import { lerEscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
-import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
-import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
+import { pipelinesWithDateFields } from "@/lib/agenda/datas-dos-negocios";
+import { readLayerChoice } from "@/lib/agenda/preferencia-da-camada";
+import { calendarOwners } from "@/lib/agenda/donos-da-agenda";
+import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
 import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
-import { requireAuth, resolveActiveOrg, metadadosDaSessao } from "@/lib/auth/server";
-import { diaDeHojeNoFuso, semanaSemente } from "@/lib/agenda/semana-semente";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
+import { requireAuth, resolveActiveOrg, sessionMetadata } from "@/lib/auth/server";
+import { todayInTimeZone, seedWeek } from "@/lib/agenda/semana-semente";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 
-import type { Agendamento as AgendamentoDaTela } from "@/components/agenda/tipos";
+import type { Appointment as AgendamentoDaTela } from "@/components/agenda/tipos";
 
-import { AgendaClient } from "./_client";
+import { CalendarClient } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -32,16 +32,16 @@ export const dynamic = "force-dynamic";
  * A PostgREST embed returns an object for a to-one foreign key or an array
  * when the type generator cannot prove the relationship is to-one.
  */
-function embeddedContactName(c: ContatoNomeavel | ContatoNomeavel[] | null): string | undefined {
-  return nomeDoContato(Array.isArray(c) ? (c[0] ?? null) : c) ?? undefined;
+function embeddedContactName(c: NameableContact | NameableContact[] | null): string | undefined {
+  return contactName(Array.isArray(c) ? (c[0] ?? null) : c) ?? undefined;
 }
 
-export default async function AgendaPage() {
+export default async function CalendarPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   const requestHeaders = await headers();
-  const localOrigin = origemLocalDosCabecalhos(requestHeaders);
+  const localOrigin = localOriginFromHeaders(requestHeaders);
 
   // Use `user.timezone`, not `user_metadata.timezone`: AuthUser exposes the
   // fields screens need rather than the raw metadata.
@@ -56,10 +56,10 @@ export default async function AgendaPage() {
   const supabase = await createClient();
 
   /** Use the organization's clock, as decided by the product owner (2026-09-20, #1350). */
-  const calendarTimeZone = fusoUtilizavel(activeOrg.timezone);
-  const { de: start, ate: end } = semanaSemente(new Date(), calendarTimeZone);
+  const calendarTimeZone = isUsableTimeZone(activeOrg.timezone);
+  const { de: start, ate: end } = seedWeek(new Date(), calendarTimeZone);
   /** Today's date in the organization's time zone, so the client uses the same date. */
-  const todayInOrganization = diaDeHojeNoFuso(new Date(), calendarTimeZone);
+  const todayInOrganization = todayInTimeZone(new Date(), calendarTimeZone);
 
   // Use `.eq("organization_id", activeOrg.orgId)` in every query on this page
   // rather than relying on RLS alone.
@@ -95,19 +95,19 @@ export default async function AgendaPage() {
   /** Busy time from events the owner creates in Google rather than in this app. */
   // The screen reads external busy time once via `lib/agenda/ocupacao-externa`,
   // the same read the route uses.
-  const { donos: calendarOwners, erro: ownersError } = await donosDaAgenda(activeOrg.orgId);
+  const { donos: owners, erro: ownersError } = await calendarOwners(activeOrg.orgId);
   if (ownersError) {
     logger.warn("[agenda.page] donos da agenda não vieram", { erro: ownersError });
   }
 
-  const { blocos: externalBlocks } = await lerOcupacaoExterna(
+  const { blocos: externalBlocks } = await readExternalBusyTimes(
     supabase,
     {
       organizationId: activeOrg.orgId,
       de: start.toISOString(),
       ate: end.toISOString(),
     },
-    calendarOwners,
+    owners,
   );
 
   // Find which account is connected. The card never received this prop, so
@@ -129,12 +129,12 @@ export default async function AgendaPage() {
 
   // `await`: the credential can now come from the database (migration 0201),
   // not just `.env`.
-  const googleConfigured = await googleEstaConfigurado();
-  const missingGoogleSettings = googleConfigured ? [] : await faltaParaConectarOGoogle();
+  const googleConfigured = await isGoogleConfigured();
+  const missingGoogleSettings = googleConfigured ? [] : await missingGoogleConnectionRequirements();
 
   // Pipelines that declare date fields supply the calendar layer, using the
   // same criteria as the pipeline calendar.
-  const pipelinesWithDates = funisComCamposDeData(
+  const pipelinesWithDates = pipelinesWithDateFields(
     (
       (pipelines ?? []) as Array<{
         id: string;
@@ -150,12 +150,12 @@ export default async function AgendaPage() {
    */
   const layerSelection =
     pipelinesWithDates.length > 0
-      ? lerEscolhaDaCamada(await metadadosDaSessao(), pipelinesWithDates)
+      ? readLayerChoice(await sessionMetadata(), pipelinesWithDates)
       : undefined;
 
   return (
-    <AgendaClient
-      tituloDaAgenda={tituloDaAgenda(presentation?.settings)}
+    <CalendarClient
+      tituloDaAgenda={calendarTitle(presentation?.settings)}
       // The organization's resolved time zone governs the entire grid.
       fusoDaAgenda={calendarTimeZone}
       fusoDeApresentacao={displayTimeZone}
@@ -173,7 +173,7 @@ export default async function AgendaPage() {
       escolhaDaCamada={layerSelection}
       googleConfigurado={googleConfigured}
       contaConectada={connections?.map((c) => c.account_email).join(", ") || null}
-      enderecoDeRetorno={enderecoDeRetorno(localOrigin ?? undefined)}
+      enderecoDeRetorno={returnUrl(localOrigin ?? undefined)}
       faltaNoGoogle={missingGoogleSettings}
       // Only installation admins can access the OAuth app screen. It lives
       // under `/admin` and calls `notFound()` for everyone else.

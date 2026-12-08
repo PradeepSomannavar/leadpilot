@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 /**
@@ -30,7 +30,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function FormularioDeMetaAds({
+export function MetaAdsForm({
   conectada,
   contaPadrao,
   idioma,
@@ -39,7 +39,7 @@ export function FormularioDeMetaAds({
   contaPadrao: string | null;
   idioma: Idioma;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 

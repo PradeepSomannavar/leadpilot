@@ -15,50 +15,50 @@ import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secre
 import {
   campaignConfigSchema,
   normalizeProspect,
-  RAZAO_NAO_SELECIONADA,
-  razaoDeAbordarSelecionado,
+  UNSELECTED_REASON,
+  selectedOutreachReason,
   type CampaignConfig,
   type CampaignBriefing,
   type CampaignPace,
   type SearchInput,
-  type BuscaDaPlanilha,
+  type SpreadsheetSearch,
   type Prospect,
 } from "./schema";
-import { CanalReconectandoError, ProspectingError } from "./provider";
-import { arquivadaEm, semMarcadorDeArquivamento } from "./arquivamento";
+import { ChannelReconnectingError, ProspectingError } from "./provider";
+import { archivedAt, withoutArchiveMarker } from "./arquivamento";
 import type {
-  LeituraComMotivos,
-  LinhaExcluida,
-  MotivoDeExclusao,
-  PreviaDaImportacao,
+  ReadWithReasons,
+  ExcludedRow,
+  ExclusionReason,
+  ImportPreview,
 } from "./importacao-previa";
-import { montarPrevia, motivosDe, resumoVazio } from "./importacao-previa";
+import { buildPreview, countReasons, emptySummary } from "./importacao-previa";
 import { audit } from "@/lib/audit";
-import { vereditoPuro } from "./site-classify";
-import { linksDoCandidato } from "./links-do-candidato";
-import { aplicarLinks } from "@/lib/leads/links-de-contato";
-import { segmentoDoContatoNovo } from "@/lib/contacts/diagnostico-do-contato";
+import { pureVerdict } from "./site-classify";
+import { candidateLinks } from "./links-do-candidato";
+import { applyLinks } from "@/lib/leads/links-de-contato";
+import { newContactSegment } from "@/lib/contacts/diagnostico-do-contato";
 import { defsDoPadraoDaOrg } from "@/lib/leads/padrao-do-campo";
-import { pedidoDaProspeccao } from "./pedido-da-prospeccao";
-import { motivoSemWhatsapp } from "./whatsapp";
-import { idiomaDaOrganizacao } from "./idioma";
+import { prospectingRequest } from "./pedido-da-prospeccao";
+import { noWhatsappReason } from "./whatsapp";
+import { organizationLanguage } from "./idioma";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
 import {
-  palavraDeSaida,
-  problemaNoTextoDaSaidaNoIdioma,
-  TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
+  optOutWord,
+  optOutTextProblemInLanguage,
+  MAX_OPT_OUT_TEXT_LENGTH,
 } from "./rodape-de-saida";
 import {
-  provedorDaOrganizacao,
-  provedorExigeCredencialDaOrganizacao,
-  validarCredencialDaOrganizacao,
+  organizationProvider,
+  providerRequiresOrganizationCredential,
+  validateOrganizationCredential,
 } from "./provedor";
 
 export interface Campaign {
   id: string;
   organization_id: string;
   name: string;
-  search: SearchInput | BuscaDaPlanilha;
+  search: SearchInput | SpreadsheetSearch;
   config: CampaignConfig | null;
   status: string;
   search_status: string;
@@ -143,10 +143,10 @@ export async function configureCredential(
   org: string,
   key: string,
 ) {
-  await validarCredencialDaOrganizacao(pool, org, key);
+  await validateOrganizationCredential(pool, org, key);
   // #2942: `local-http` has NO organization secret — the engine URL
   // comes from the INSTALLATION (`PROSPECTING_LOCAL_HTTP_URL`).
-  if (!(await provedorExigeCredencialDaOrganizacao(pool, org))) return;
+  if (!(await providerRequiresOrganizationCredential(pool, org))) return;
   const encrypted = await encryptWebhookSecret(admin, key);
   if (!encrypted)
     throw new ProspectingError("The installation's credential encryption isn't available.");
@@ -168,9 +168,9 @@ export async function createSearch(
       [org, requestId],
     );
     if (prior.rows[0]) return prior.rows[0];
-    const providerLocal = await provedorDaOrganizacao(db, org);
+    const providerLocal = await organizationProvider(db, org);
     // A credential is required only for providers with an ORGANIZATION secret:
-    const key = (await provedorExigeCredencialDaOrganizacao(db, org))
+    const key = (await providerRequiresOrganizationCredential(db, org))
       ? await credential(db, admin, org)
       : "";
     const { rows } = await db.query<Campaign>(
@@ -180,7 +180,7 @@ export async function createSearch(
     const campaign = rows[0]!;
     try {
       const run = await providerLocal.startSearch(key, search, {
-        idioma: await idiomaDaOrganizacao(db, org),
+        idioma: await organizationLanguage(db, org),
       });
       await db.query(
         "update prospecting_campaigns set run_id=$3,dataset_id=$4,search_status='running',updated_at=now() where organization_id=$1 and id=$2",
@@ -206,7 +206,7 @@ export async function createSearch(
     ).rows[0]!;
   });
 }
-export async function gravarCandidatos(
+export async function saveCandidates(
   db: pg.PoolClient,
   org: string,
   campaignId: string,
@@ -216,7 +216,7 @@ export async function gravarCandidatos(
   const pureClasses: Record<string, number> = {};
   const nowIso = new Date().toISOString();
   for (const p of prospects) {
-    const pure = vereditoPuro(p.website, nowIso);
+    const pure = pureVerdict(p.website, nowIso);
     const data = pure ? { ...p, site: pure } : p;
     const result = await db.query(
       "insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values($1,$2,$3,$4,$5) on conflict do nothing",
@@ -233,10 +233,10 @@ export async function gravarCandidatos(
 export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient, c: Campaign) {
   if (!c.run_id) return;
   if ("origem" in c.search) return;
-  const providerLocal2 = await provedorDaOrganizacao(db, c.organization_id);
+  const providerLocal2 = await organizationProvider(db, c.organization_id);
   // As in `createSearch`: only providers with an ORGANIZATION secret look up the
   // credential here (#2942, `local-http` reads the installation URL).
-  const key = (await provedorExigeCredencialDaOrganizacao(db, c.organization_id))
+  const key = (await providerRequiresOrganizationCredential(db, c.organization_id))
     ? await credential(db, admin, c.organization_id)
     : "";
   const run = await providerLocal2.readSearch(key, c.run_id);
@@ -262,7 +262,7 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
   let pureClassesLocal: Record<string, number> = {};
   await db.query("begin");
   try {
-    ({ inseridos: inserted, classesPuras: pureClassesLocal } = await gravarCandidatos(
+    ({ inseridos: inserted, classesPuras: pureClassesLocal } = await saveCandidates(
       db,
       c.organization_id,
       c.id,
@@ -303,16 +303,16 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
     });
   }
 }
-export type CamposDaImportacao = Omit<BuscaDaPlanilha, "origem">;
+export type ImportFields = Omit<SpreadsheetSearch, "origem">;
 
-export interface ResultadoDaImportacao {
+export interface ImportResult {
   campaign: Campaign;
   inseridos: number;
   ja_na_base: number;
   classesPuras: Record<string, number>;
   repetida: boolean;
-  fora: LinhaExcluida[];
-  resumo: Record<MotivoDeExclusao, number>;
+  fora: ExcludedRow[];
+  resumo: Record<ExclusionReason, number>;
   total_linhas: number;
 }
 
@@ -367,26 +367,26 @@ async function phonesSuppressedItems(
   return new Set(rows.map((r) => r.phone));
 }
 
-export async function previaDaPlanilha(
+export async function spreadsheetPreview(
   db: Query,
   org: string,
-  spreadsheet: LeituraComMotivos,
-): Promise<PreviaDaImportacao> {
+  spreadsheet: ReadWithReasons,
+): Promise<ImportPreview> {
   const phones = spreadsheet.candidatos.map((c) => c.prospect.phone);
   const [contacts, suppressedItems] = await Promise.all([
     phonesThatAreContact(db, org, phones),
     phonesSuppressedItems(db, org, phones),
   ]);
-  return montarPrevia(spreadsheet, { contatos: contacts, suprimidos: suppressedItems });
+  return buildPreview(spreadsheet, { contatos: contacts, suprimidos: suppressedItems });
 }
 
-export async function importarPlanilha(
+export async function importSpreadsheet(
   pool: pg.Pool,
   org: string,
   requestId: string,
-  fields: CamposDaImportacao,
-  spreadsheetLocal: LeituraComMotivos,
-): Promise<ResultadoDaImportacao> {
+  fields: ImportFields,
+  spreadsheetLocal: ReadWithReasons,
+): Promise<ImportResult> {
   return withProspectingLock(pool, org, async (db) => {
     const prior = await db.query<Campaign & { result_count: number | null; skipped_count: number | null }>(
       "select * from prospecting_campaigns where organization_id=$1 and request_id=$2",
@@ -401,12 +401,12 @@ export async function importarPlanilha(
         classesPuras: {},
         repetida: true,
         fora: [],
-        resumo: resumoVazio(),
+        resumo: emptySummary(),
         total_linhas: (existingLocal.result_count ?? 0) + (existingLocal.skipped_count ?? 0),
       };
     }
-    const preview = await previaDaPlanilha(db, org, spreadsheetLocal);
-    const search: BuscaDaPlanilha = { origem: "importacao", ...fields };
+    const preview = await spreadsheetPreview(db, org, spreadsheetLocal);
+    const search: SpreadsheetSearch = { origem: "importacao", ...fields };
     await db.query("begin");
     try {
       const { rows } = await db.query<Campaign>(
@@ -414,7 +414,7 @@ export async function importarPlanilha(
         [org, requestId, fields.name, search],
       );
       const campaign = rows[0]!;
-      const { inseridos: insertedItemsLocal, classesPuras: pureClassesLocal2 } = await gravarCandidatos(
+      const { inseridos: insertedItemsLocal, classesPuras: pureClassesLocal2 } = await saveCandidates(
         db,
         org,
         campaign.id,
@@ -433,7 +433,7 @@ export async function importarPlanilha(
         classesPuras: pureClassesLocal2,
         repetida: false,
         fora: preview.fora,
-        resumo: motivosDe(preview.fora),
+        resumo: countReasons(preview.fora),
         total_linhas: preview.total_linhas,
       };
     } catch (error) {
@@ -446,22 +446,22 @@ function channelReconnecting(status: string): boolean {
   return status === "STARTING" || status === "STOPPED";
 }
 
-export const MSG_CANAL_RECONECTANDO =
+export const MSG_CHANNEL_RECONNECTING =
   "The outgoing connection is reconnecting. Try again in a moment.";
 
-export const MSG_CANAL_DESCONECTADO =
+export const MSG_CHANNEL_DISCONNECTED =
   "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.";
 
-export type FaltaDoAgentePublicado = { causa: "ferramenta" | "funil"; frase: string };
+export type PublishedAgentGap = { causa: "ferramenta" | "funil"; frase: string };
 
-export const FERRAMENTA_DE_MOVER_NEGOCIO = "crm_move_lead_stage";
+export const MOVE_DEAL_TOOL = "crm_move_lead_stage";
 
-export function faltasDoAgentePublicado(
+export function publishedAgentGaps(
   agent: { tool_ids?: string[] | null; pipeline_ids?: string[] | null },
   pipeline: { id: string; name: string | null },
-): FaltaDoAgentePublicado[] {
-  const absences: FaltaDoAgentePublicado[] = [];
-  if (!agent.tool_ids?.includes(FERRAMENTA_DE_MOVER_NEGOCIO))
+): PublishedAgentGap[] {
+  const absences: PublishedAgentGap[] = [];
+  if (!agent.tool_ids?.includes(MOVE_DEAL_TOOL))
     absences.push({
       causa: "ferramenta",
       frase:
@@ -477,13 +477,13 @@ export function faltasDoAgentePublicado(
   return absences;
 }
 
-export const FECHO_DA_VERSAO_PUBLICADA =
+export const PUBLISHED_VERSION_CLOSING =
   "The campaign uses the agent's published version: the adjustment only applies after publishing.";
 
-export function mensagemDoAgenteIncompleto(
-  absencesLocal: readonly FaltaDoAgentePublicado[],
+export function incompleteAgentMessage(
+  absencesLocal: readonly PublishedAgentGap[],
 ): string {
-  return [...absencesLocal.map((f) => f.frase), FECHO_DA_VERSAO_PUBLICADA].join(" ");
+  return [...absencesLocal.map((f) => f.frase), PUBLISHED_VERSION_CLOSING].join(" ");
 }
 
 async function validateTextOfOutputInLanguage(
@@ -493,18 +493,18 @@ async function validateTextOfOutputInLanguage(
 ): Promise<void> {
   const own = (text ?? "").trim();
   if (own === "") return;
-  const language = await idiomaDaOrganizacao(db, org);
-  const problem = problemaNoTextoDaSaidaNoIdioma(own, language);
+  const language = await organizationLanguage(db, org);
+  const problem = optOutTextProblemInLanguage(own, language);
   if (problem === null) return;
   if (problem === "sem_palavra")
     throw new ProspectingError(
-      `The stop option's text must contain "${palavraDeSaida(language)}", the word the person replies with to opt out on this installation.`,
+      `The stop option's text must contain "${optOutWord(language)}", the word the person replies with to opt out on this installation.`,
       422,
       "campanha",
     );
   throw new ProspectingError(
     problem === "longo"
-      ? `The stop option's text has up to ${TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA} characters.`
+      ? `The stop option's text has up to ${MAX_OPT_OUT_TEXT_LENGTH} characters.`
       : "The stop option's text can't have a link.",
     422,
     "campanha",
@@ -536,13 +536,13 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
           [org, config.pipeline_id],
         )
       ).rows[0] ?? null);
-  const absencesLocal2 = faltasDoAgentePublicado(agent, {
+  const absencesLocal2 = publishedAgentGaps(agent, {
     id: config.pipeline_id,
     name: pipelineOfCampaign?.name ?? null,
   });
   if (absencesLocal2.length)
     throw new ProspectingError(
-      mensagemDoAgenteIncompleto(absencesLocal2),
+      incompleteAgentMessage(absencesLocal2),
       422,
       "campanha",
       "prospecting_agent_incompleto",
@@ -567,9 +567,9 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
       "This connection requires an approved template and isn't part of this campaign yet. Choose a connection that allows starting text conversations.",
     );
   if (channelReconnecting(channel.status))
-    throw new CanalReconectandoError(MSG_CANAL_RECONECTANDO);
+    throw new ChannelReconnectingError(MSG_CHANNEL_RECONNECTING);
   if (channel.status !== "WORKING")
-    throw new ProspectingError(MSG_CANAL_DESCONECTADO);
+    throw new ProspectingError(MSG_CHANNEL_DISCONNECTED);
   const router = await loadActiveRouter(db as unknown as pg.Pool, org, config.channel_session_id);
   if (router) {
     if (!router.sticky || !router.members.some((m) => m.agentId === config.agent_id))
@@ -599,14 +599,14 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     );
   return config;
 }
-export async function triarCandidato(
+export async function triageCandidate(
   db: pg.PoolClient,
   org: string,
   campaignId: string,
   p: Candidate,
 ): Promise<{ motivo: string } | { contatoDaCampanha: string | null }> {
   if (!p.phone) return { motivo: "No valid Brazilian phone number." };
-  const withoutWhatsapp = motivoSemWhatsapp(p.data);
+  const withoutWhatsapp = noWhatsappReason(p.data);
   if (withoutWhatsapp) return { motivo: withoutWhatsapp };
   let known = await db.query(
     "select id from contacts where organization_id=$1 and phone_number=any($2::text[])",
@@ -633,7 +633,7 @@ export async function triarCandidato(
   return { contatoDaCampanha: contactId };
 }
 
-export async function marcarEtiquetasDaCampanha(
+export async function tagWithCampaignTags(
   admin: SupabaseClient,
   org: string,
   campaignId: string,
@@ -680,8 +680,8 @@ async function fieldsOfContactNew(
       ? (await defsDoPadraoDaOrg(admin, org, "contato")).map((def) => def.key)
       : [];
     const fieldsLocal = {
-      ...aplicarLinks({}, linksDoCandidato(p.data)),
-      ...segmentoDoContatoNovo(p.data.category, keysOfOrganization),
+      ...applyLinks({}, candidateLinks(p.data)),
+      ...newContactSegment(p.data.category, keysOfOrganization),
     };
     return Object.keys(fieldsLocal).length > 0 ? fieldsLocal : undefined;
   } catch (error) {
@@ -693,7 +693,7 @@ async function fieldsOfContactNew(
   }
 }
 
-export async function criarPegadaDoCandidato(
+export async function createCandidateFootprint(
   db: pg.PoolClient,
   admin: SupabaseClient,
   org: string,
@@ -706,7 +706,7 @@ export async function criarPegadaDoCandidato(
   const ctx = {
     organization_id: org,
     actor: { type: "webhook_source" as const, id: c.id },
-    requestId: pedidoDaProspeccao(c.id),
+    requestId: prospectingRequest(c.id),
   };
   const dealBase = createLeadSchema.parse({
     pipeline_id: config.pipeline_id,
@@ -743,7 +743,7 @@ Qualification: ${config.qualification}`.slice(0, 2000),
     );
   }
   if (config.contact_tags?.length)
-    await marcarEtiquetasDaCampanha(admin, org, c.id, contactId, config.contact_tags);
+    await tagWithCampaignTags(admin, org, c.id, contactId, config.contact_tags);
   let leadId = p.lead_id;
   if (!leadId) {
     const existing = await db.query(
@@ -780,7 +780,7 @@ Qualification: ${config.qualification}`.slice(0, 2000),
   return rows[0] as Candidate;
 }
 
-export async function prepararCandidatoNoEnvio(
+export async function prepareCandidateAtSend(
   db: pg.PoolClient,
   admin: SupabaseClient,
   c: Pick<Campaign, "id" | "name" | "organization_id">,
@@ -788,7 +788,7 @@ export async function prepararCandidatoNoEnvio(
   p: Candidate,
 ): Promise<Candidate | null> {
   const org = c.organization_id;
-  const triage = await triarCandidato(db, org, c.id, p);
+  const triage = await triageCandidate(db, org, c.id, p);
   if ("motivo" in triage) {
     await db.query(
       "update prospecting_candidates set status='skipped',error=$3,updated_at=now() where organization_id=$1 and id=$2 and status='queued'",
@@ -797,7 +797,7 @@ export async function prepararCandidatoNoEnvio(
     return null;
   }
   try {
-    return await criarPegadaDoCandidato(db, admin, org, c, config, p, triage.contatoDaCampanha);
+    return await createCandidateFootprint(db, admin, org, c, config, p, triage.contatoDaCampanha);
   } catch (error) {
     if (error instanceof ZodError) {
       await db.query(
@@ -820,7 +820,7 @@ export async function prepararCandidatoNoEnvio(
     return null;
   }
 }
-export async function enfileirarCandidatos(
+export async function enqueueCandidates(
   db: pg.PoolClient,
   admin: SupabaseClient,
   org: string,
@@ -830,7 +830,7 @@ export async function enfileirarCandidatos(
 ) {
   const id = c.id;
   for (const p of candidates) {
-    const selectionReason = motivoSemWhatsapp(p.data) ?? razaoDeAbordarSelecionado(p.selected);
+    const selectionReason = noWhatsappReason(p.data) ?? selectedOutreachReason(p.selected);
     if (selectionReason) {
       await db.query(
         "update prospecting_candidates set status='skipped',error=$3 where organization_id=$1 and id=$2",
@@ -838,7 +838,7 @@ export async function enfileirarCandidatos(
       );
       continue;
     }
-    const triageLocal = await triarCandidato(db, org, id, p);
+    const triageLocal = await triageCandidate(db, org, id, p);
     if ("motivo" in triageLocal) {
       await db.query(
         "update prospecting_candidates set status='skipped',error=$3 where organization_id=$1 and id=$2",
@@ -853,11 +853,11 @@ export async function enfileirarCandidatos(
       );
       continue;
     }
-    await criarPegadaDoCandidato(db, admin, org, c, config, p, triageLocal.contatoDaCampanha);
+    await createCandidateFootprint(db, admin, org, c, config, p, triageLocal.contatoDaCampanha);
   }
 }
-import { assertCanalLivre, canalDaCampanha } from "./canal-da-campanha";
-export { assertCanalLivre, canalDaCampanha };
+import { assertChannelAvailable, campaignChannel } from "./canal-da-campanha";
+export { assertChannelAvailable, campaignChannel };
 
 export async function activateCampaign(
   pool: pg.Pool,
@@ -867,7 +867,7 @@ export async function activateCampaign(
   input: CampaignConfig,
 ) {
   return withProspectingLock(pool, org, async (db) => {
-    const config = await validateConfig(db, org, semMarcadorDeArquivamento(input));
+    const config = await validateConfig(db, org, withoutArchiveMarker(input));
     const c = (
       await db.query<Campaign>(
         "select * from prospecting_campaigns where organization_id=$1 and id=$2",
@@ -875,14 +875,14 @@ export async function activateCampaign(
       )
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
-    if (arquivadaEm(c.config))
+    if (archivedAt(c.config))
       throw new ProspectingError("Unarchive the campaign before starting.", 409);
     if (c.status !== "draft" || c.search_status !== "succeeded")
       throw new ProspectingError(
         "Wait for the search to finish; a campaign already started should be resumed.",
         409,
       );
-    await assertCanalLivre(db, org, id, config.channel_session_id);
+    await assertChannelAvailable(db, org, id, config.channel_session_id);
     if (c.config) {
       const saves = campaignConfigSchema.safeParse(c.config);
       if (saves.success && JSON.stringify(saves.data) !== JSON.stringify(config))
@@ -903,7 +903,7 @@ export async function activateCampaign(
         [org, id],
       )
     ).rows;
-    await enfileirarCandidatos(db, admin, org, c, config, candidates);
+    await enqueueCandidates(db, admin, org, c, config, candidates);
     try {
       await db.query(
         "update prospecting_campaigns set config=$3,channel_session_id=$4,status='running',next_send_at=now()+interval '1 minute',error=null,channel_down_since=null,updated_at=now() where organization_id=$1 and id=$2",
@@ -911,7 +911,7 @@ export async function activateCampaign(
       );
     } catch (error) {
       if ((error as { code?: string }).code === "23505") {
-        await assertCanalLivre(db, org, id, config.channel_session_id);
+        await assertChannelAvailable(db, org, id, config.channel_session_id);
       }
       throw error;
     }
@@ -919,13 +919,13 @@ export async function activateCampaign(
   });
 }
 
-export const FILA_DESMARCAR_SQL =
+export const QUEUE_DESELECT_SQL =
   "update prospecting_candidates set selected=false,status='skipped',error=$4,updated_at=now() where organization_id=$1 and campaign_id=$2 and id=any($3::uuid[]) and status='queued' returning id";
 
-export const FILA_REMARCAR_SQL =
+export const QUEUE_RESELECT_SQL =
   "update prospecting_candidates set selected=true,status='queued',error=null,updated_at=now() where organization_id=$1 and campaign_id=$2 and id=any($3::uuid[]) and status='skipped' and selected=false and error=$4 and ($5::boolean or conversation_id is not null) returning id";
 
-export async function selecionarNaFila(
+export async function selectInQueue(
   pool: pg.Pool,
   org: string,
   campaignId: string,
@@ -944,27 +944,27 @@ export async function selecionarNaFila(
       throw new ProspectingError("Pause the campaign before changing who's in the queue.", 409);
     const onlyInSending = c.config.funnel_entry === "on_send";
     const { rows } = selected
-      ? await db.query<{ id: string }>(FILA_REMARCAR_SQL, [
+      ? await db.query<{ id: string }>(QUEUE_RESELECT_SQL, [
           org,
           campaignId,
           candidateIds,
-          RAZAO_NAO_SELECIONADA,
+          UNSELECTED_REASON,
           onlyInSending,
         ])
-      : await db.query<{ id: string }>(FILA_DESMARCAR_SQL, [
+      : await db.query<{ id: string }>(QUEUE_DESELECT_SQL, [
           org,
           campaignId,
           candidateIds,
-          RAZAO_NAO_SELECIONADA,
+          UNSELECTED_REASON,
         ]);
     return { selected, changed_ids: rows.map((r) => r.id) };
   });
 }
 
-export const DESCARTAR_DESMARCADAS_SQL =
+export const DISCARD_DESELECTED_SQL =
   "delete from prospecting_candidates where organization_id=$1 and campaign_id=$2 and selected=false and (status='new' or (status='skipped' and error=$3)) and contact_id is null and lead_id is null and conversation_id is null and suppression_salt is null returning id";
 
-export async function descartarDesmarcadas(pool: pg.Pool, org: string, campaignId: string) {
+export async function discardDeselected(pool: pg.Pool, org: string, campaignId: string) {
   return withProspectingLock(pool, org, async (db) => {
     const c = (
       await db.query<{ status: string }>(
@@ -975,16 +975,16 @@ export async function descartarDesmarcadas(pool: pg.Pool, org: string, campaignI
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "draft" && c.status !== "paused")
       throw new ProspectingError("Pause the campaign before deleting the unchecked ones.", 409);
-    const { rows } = await db.query<{ id: string }>(DESCARTAR_DESMARCADAS_SQL, [
+    const { rows } = await db.query<{ id: string }>(DISCARD_DESELECTED_SQL, [
       org,
       campaignId,
-      RAZAO_NAO_SELECIONADA,
+      UNSELECTED_REASON,
     ]);
     return { discarded: rows.length };
   });
 }
 
-export const AJUSTE_DE_RITMO_SQL =
+export const ADJUST_PACE_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('daily_limit', $3::int, 'interval_minutes', $4::int), next_send_at = least(next_send_at, now()), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
 export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: CampaignPace) {
@@ -998,7 +998,7 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError("Pause the campaign before adjusting the pace.", 409);
-    const changed = await db.query(AJUSTE_DE_RITMO_SQL, [
+    const changed = await db.query(ADJUST_PACE_SQL, [
       org,
       id,
       pace.daily_limit,
@@ -1016,7 +1016,7 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
   });
 }
 
-export const AJUSTE_DE_ETIQUETAS_SQL =
+export const ADJUST_TAGS_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('contact_tags', $3::jsonb), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
 export async function adjustTags(pool: pg.Pool, org: string, id: string, tagsLocal2: string[]) {
@@ -1030,7 +1030,7 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, tagsLoc
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError("Pause the campaign before adjusting the tags.", 409);
-    const changed = await db.query(AJUSTE_DE_ETIQUETAS_SQL, [
+    const changed = await db.query(ADJUST_TAGS_SQL, [
       org,
       id,
       JSON.stringify(tagsLocal2),
@@ -1044,16 +1044,16 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, tagsLoc
   });
 }
 
-export const EDICAO_DO_BRIEFING_SQL =
+export const EDIT_BRIEFING_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('instruction', $3::text, 'qualification', $4::text, 'ofertas', $5::jsonb, 'briefing_editado_em', $6::text), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
-export const CONGELA_BRIEFING_DOS_ABORDADOS_SQL =
+export const FREEZE_CONTACTED_BRIEFING_SQL =
   "update prospecting_candidates set data = data || jsonb_build_object('briefing', jsonb_strip_nulls($3::jsonb)), updated_at = now() where organization_id = $1 and campaign_id = $2 and status in ('sending','sent') and not (data ? 'briefing')";
 
-export const DESCARTA_PREVIAS_DA_FILA_SQL =
+export const DROP_QUEUED_PREVIEWS_SQL =
   "update prospecting_candidates set data = data - 'previa', updated_at = now() where organization_id = $1 and campaign_id = $2 and status in ('new','queued') and data ? 'previa'";
 
-export const MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR =
+export const CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE =
   "Pause the campaign before editing the instruction and criteria.";
 
 export async function editBriefing(
@@ -1071,7 +1071,7 @@ export async function editBriefing(
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
-      throw new ProspectingError(MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR, 409);
+      throw new ProspectingError(CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE, 409);
     const previousLocal = {
       instruction: c.config.instruction ?? null,
       qualification: c.config.qualification ?? null,
@@ -1079,7 +1079,7 @@ export async function editBriefing(
     };
     await db.query("begin");
     try {
-      const changed = await db.query(EDICAO_DO_BRIEFING_SQL, [
+      const changed = await db.query(EDIT_BRIEFING_SQL, [
         org,
         id,
         briefing.instruction,
@@ -1088,9 +1088,9 @@ export async function editBriefing(
         new Date().toISOString(),
       ]);
       if (!changed.rows.length)
-        throw new ProspectingError(MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR, 409);
-      await db.query(CONGELA_BRIEFING_DOS_ABORDADOS_SQL, [org, id, JSON.stringify(previousLocal)]);
-      await db.query(DESCARTA_PREVIAS_DA_FILA_SQL, [org, id]);
+        throw new ProspectingError(CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE, 409);
+      await db.query(FREEZE_CONTACTED_BRIEFING_SQL, [org, id, JSON.stringify(previousLocal)]);
+      await db.query(DROP_QUEUED_PREVIEWS_SQL, [org, id]);
       await db.query("commit");
     } catch (error) {
       await db.query("rollback");
@@ -1107,13 +1107,13 @@ export async function editBriefing(
   });
 }
 
-export const ARQUIVAR_CAMPANHA_SQL =
+export const ARCHIVE_CAMPAIGN_SQL =
   "update prospecting_campaigns set config = coalesce(config, '{}'::jsonb) || jsonb_build_object('arquivada_em', $3::text), status = case when status='running' then 'paused' else status end, updated_at=now() where organization_id=$1 and id=$2 and coalesce(config->>'arquivada_em','') = '' returning id,status";
 
-export const DESARQUIVAR_CAMPANHA_SQL =
+export const UNARCHIVE_CAMPAIGN_SQL =
   "update prospecting_campaigns set config = nullif(coalesce(config, '{}'::jsonb) - 'arquivada_em', '{}'::jsonb), updated_at=now() where organization_id=$1 and id=$2 and coalesce(config->>'arquivada_em','') <> '' returning id,status";
 
-export interface ResultadoDoArquivamento {
+export interface ArchivingResult {
   arquivada: boolean;
   ja_estava: boolean;
   status: string;
@@ -1136,14 +1136,14 @@ async function readArchival(
   return rows[0];
 }
 
-export async function arquivarCampanha(
+export async function archiveCampaign(
   pool: pg.Pool,
   org: string,
   id: string,
-): Promise<ResultadoDoArquivamento> {
+): Promise<ArchivingResult> {
   return withProspectingLock(pool, org, async (db) => {
     const now = new Date().toISOString();
-    const changedLocal = await db.query<{ status: string }>(ARQUIVAR_CAMPANHA_SQL, [org, id, now]);
+    const changedLocal = await db.query<{ status: string }>(ARCHIVE_CAMPAIGN_SQL, [org, id, now]);
     if (changedLocal.rows.length)
       return { arquivada: true, ja_estava: false, status: changedLocal.rows[0]!.status, arquivada_em: now };
     const current = await readArchival(db, org, id);
@@ -1156,13 +1156,13 @@ export async function arquivarCampanha(
   });
 }
 
-export async function desarquivarCampanha(
+export async function unarchiveCampaign(
   pool: pg.Pool,
   org: string,
   id: string,
-): Promise<ResultadoDoArquivamento> {
+): Promise<ArchivingResult> {
   return withProspectingLock(pool, org, async (db) => {
-    const changedLocal2 = await db.query<{ status: string }>(DESARQUIVAR_CAMPANHA_SQL, [org, id]);
+    const changedLocal2 = await db.query<{ status: string }>(UNARCHIVE_CAMPAIGN_SQL, [org, id]);
     if (changedLocal2.rows.length)
       return {
         arquivada: false,

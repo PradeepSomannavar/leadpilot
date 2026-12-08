@@ -3,15 +3,15 @@ import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-p
 import React from "react";
 
 import {
-  VERSAO_DO_ATESTADO,
-  dataHoraNoFuso,
-  textoDaDeclaracao,
+  CERTIFICATE_VERSION,
+  dateTimeInTimeZone,
+  declarationText,
   type AlgoritmoDoCodigo,
-  type DadosDoAtestado,
+  type CertificateData,
 } from "@/lib/lgpd/atestado-de-anonimizacao";
 
-export interface PropsDoAtestado {
-  dados: DadosDoAtestado;
+export interface CertificateProps {
+  dados: CertificateData;
 
   codigo: string;
   algoritmo: AlgoritmoDoCodigo;
@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 22, left: 44, right: 44, fontSize: 7, color: "#666666" },
 });
 
-export function AtestadoDeAnonimizacaoPdf({ dados: data, codigo: code, algoritmo: algorithm }: PropsDoAtestado): React.ReactElement {
+export function AnonymizationCertificatePdf({ dados: data, codigo: code, algoritmo: algorithm }: CertificateProps): React.ReactElement {
   const e = data.evidencia;
   const executor = e.executor
     ? `${e.executor.nome}${e.executor.papel ? ` — ${e.executor.papel}` : ""}${e.executor.email ? ` <${e.executor.email}>` : ""}`
@@ -83,14 +83,14 @@ export function AtestadoDeAnonimizacaoPdf({ dados: data, codigo: code, algoritmo
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Declaration</Text>
-          <Text style={styles.declaracao}>{textoDaDeclaracao(data)}</Text>
+          <Text style={styles.declaracao}>{declarationText(data)}</Text>
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Execution</Text>
           <View style={styles.row}>
             <Text style={styles.label}>Data e hora:</Text>
-            <Text style={styles.value}>{dataHoraNoFuso(e.em, data.fuso)}</Text>
+            <Text style={styles.value}>{dateTimeInTimeZone(e.em, data.fuso)}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Executado por:</Text>
@@ -123,7 +123,7 @@ export function AtestadoDeAnonimizacaoPdf({ dados: data, codigo: code, algoritmo
             {algorithm === "hmac-sha256"
               ? "Produced with this installation's signing key over the fields declared in this document: only whoever has the key can reproduce the code, and any edit to any field invalidates it."
               : "This installation has no signing key set up: the code proves the declared fields weren't edited, but doesn't prove the document's origin."}
-            {` Format ${VERSAO_DO_ATESTADO}. The code can be cited and rechecked by the controller.`}
+            {` Format ${CERTIFICATE_VERSION}. The code can be cited and rechecked by the controller.`}
           </Text>
         </View>
 
@@ -135,7 +135,7 @@ export function AtestadoDeAnonimizacaoPdf({ dados: data, codigo: code, algoritmo
   );
 }
 
-export async function renderAtestadoPdf(props: PropsDoAtestado): Promise<Buffer> {
-  const element = <AtestadoDeAnonimizacaoPdf {...props} />;
+export async function renderCertificatePdf(props: CertificateProps): Promise<Buffer> {
+  const element = <AnonymizationCertificatePdf {...props} />;
   return (await renderToBuffer(element)) as Buffer;
 }

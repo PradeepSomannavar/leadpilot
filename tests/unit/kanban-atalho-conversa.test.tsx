@@ -11,7 +11,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { ConversaSlot } from "@/components/kanban/ConversaSlot";
+import { ConversationSlot } from "@/components/kanban/ConversaSlot";
 import type { Lead } from "@/lib/types/leads";
 
 const conversation = (over: Partial<NonNullable<Lead["conversa"]>> = {}) =>
@@ -25,29 +25,29 @@ const conversation = (over: Partial<NonNullable<Lead["conversa"]>> = {}) =>
 
 describe("shows the last message", () => {
   it("paint the preview — without it, the shortcut is a gamble", () => {
-    render(<ConversaSlot conversa={conversation()} />);
+    render(<ConversationSlot conversa={conversation()} />);
     expect(screen.getByText("Quiero saber el precio")).toBeInTheDocument();
   });
 
   it("points to inbox IN THIS conversation", () => {
-    render(<ConversaSlot conversa={conversation()} />);
+    render(<ConversationSlot conversa={conversation()} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", "/app/inbox?id=conv-1");
   });
 
   it("shows the NUMBER of unreads, not a dot", () => {
 
 
-    render(<ConversaSlot conversa={conversation({ unread: 12 })} />);
+    render(<ConversationSlot conversa={conversation({ unread: 12 })} />);
     expect(screen.getByLabelText("12 unread")).toHaveTextContent("12");
   });
 
   it("without unread does not paint counter", () => {
-    render(<ConversaSlot conversa={conversation({ unread: 0 })} />);
+    render(<ConversationSlot conversa={conversation({ unread: 0 })} />);
     expect(screen.queryByLabelText(/unread/)).not.toBeInTheDocument();
   });
 
   it("existing but empty conversation says this instead of blank line", () => {
-    render(<ConversaSlot conversa={conversation({ preview: null })} />);
+    render(<ConversationSlot conversa={conversation({ preview: null })} />);
     expect(screen.getByText("conversation with no messages")).toBeInTheDocument();
     expect(screen.getByRole("link")).toBeInTheDocument();
   });
@@ -57,12 +57,12 @@ describe("disappears when there is no conversation", () => {
   it("lead without conversation AND without contact renders NOTHING", () => {
 
 
-    const { container } = render(<ConversaSlot conversa={null} />);
+    const { container } = render(<ConversationSlot conversa={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("undefined conversation (not yet loaded) also does not render", () => {
-    const { container } = render(<ConversaSlot conversa={undefined} />);
+    const { container } = render(<ConversationSlot conversa={undefined} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -72,7 +72,7 @@ describe("the gesture does not collide with the card", () => {
     const inCard = vi.fn();
     render(
       <div onClick={inCard}>
-        <ConversaSlot conversa={conversation()} />
+        <ConversationSlot conversa={conversation()} />
       </div>,
     );
     fireEvent.click(screen.getByRole("link"));
@@ -83,7 +83,7 @@ describe("the gesture does not collide with the card", () => {
     const inCard = vi.fn();
     render(
       <div onPointerDown={inCard}>
-        <ConversaSlot conversa={conversation()} />
+        <ConversationSlot conversa={conversation()} />
       </div>,
     );
     fireEvent.pointerDown(screen.getByRole("link"));
@@ -133,7 +133,7 @@ describe("the link that disappears without noise", () => {
     const source = readFileSync("components/kanban/KanbanCard.tsx", "utf8");
 
 
-    expect(source).toMatch(/<ConversaSlot\s+conversa=\{lead\.conversa\}/);
+    expect(source).toMatch(/<ConversationSlot\s+conversa=\{lead\.conversa\}/);
     expect(source).toContain("contactId={lead.contact_id}");
     expect(source).toContain("phone={lead.contact_phone}");
   });

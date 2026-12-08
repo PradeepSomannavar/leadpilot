@@ -6,7 +6,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("sonner", () => ({ toast: { error: api.erro, success: vi.fn() } }));
 
-import { CanalVozClient } from "@/components/connections/CanalVozClient";
+import { VoiceChannelClient } from "@/components/connections/CanalVozClient";
 
 class Events {
   static abertos: Events[] = [];
@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("first voice pairing", () => {
   it("opens the events first and only then asks for pairing — a POST, without 'preparing'", async () => {
-    render(<CanalVozClient wacallsConfigured />);
+    render(<VoiceChannelClient wacallsConfigured />);
     fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
 
 
@@ -53,7 +53,7 @@ describe("first voice pairing", () => {
   });
 
   it("Expired QR disappears from the screen, warns you, and the button returns — instead of leaving a dead code", async () => {
-    render(<CanalVozClient wacallsConfigured />);
+    render(<VoiceChannelClient wacallsConfigured />);
     fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Events.abertos).toHaveLength(1));
     await act(async () => Events.abertos[0]!.onopen?.());
@@ -72,7 +72,7 @@ describe("first voice pairing", () => {
 
   it("409 'already paired' rereads screen state — route just corrected bank", async () => {
     api.post.mockRejectedValueOnce(new Error("voice_already_paired"));
-    render(<CanalVozClient wacallsConfigured />);
+    render(<VoiceChannelClient wacallsConfigured />);
     fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Events.abertos).toHaveLength(1));
     const readingsBefore = api.get.mock.calls.filter((c) => String(c[0]).endsWith("/status")).length;
@@ -83,7 +83,7 @@ describe("first voice pairing", () => {
   });
 
   it("loss of connection with the QR on the screen removes the dead code and returns the button", async () => {
-    render(<CanalVozClient wacallsConfigured />);
+    render(<VoiceChannelClient wacallsConfigured />);
     fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Events.abertos).toHaveLength(1));
     await act(async () => Events.abertos[0]!.onopen?.());
@@ -98,7 +98,7 @@ describe("first voice pairing", () => {
   });
 
   it("Connection failure notifies the person and allows them to try again", async () => {
-    render(<CanalVozClient wacallsConfigured />);
+    render(<VoiceChannelClient wacallsConfigured />);
     fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Events.abertos).toHaveLength(1));
     act(() => Events.abertos[0]!.onerror?.());

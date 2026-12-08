@@ -1,5 +1,5 @@
 "use client";
-import { ehAFila } from "@/lib/inbox/comando-da-conversa";
+import { isQueue as matchesQueue } from "@/lib/inbox/comando-da-conversa";
 import { useEffect, useMemo, useCallback } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -7,17 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Check } from "@/lib/ui/icons";
 import { useChannelSessions } from "@/hooks/channels/useChannelSessions";
-import { useConversasComMencao } from "@/hooks/inbox/useConversasComMencao";
-import { desmarcarConversaMencionada } from "@/lib/notifications/mencao-na-lista";
+import { useConversationsWithMentions } from "@/hooks/inbox/useConversasComMencao";
+import { unmarkMentionedConversation } from "@/lib/notifications/mencao-na-lista";
 
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
-import { useMarcarComoExemplo } from "@/hooks/inbox/useMarcarComoExemplo";
+import { useAutomationEnabled } from "@/hooks/ai/useAutomaticoAtivo";
+import { useMarkAsExample } from "@/hooks/inbox/useMarcarComoExemplo";
 
 import { ConversationListItem } from "./ConversationListItem";
 import { EmptyInbox } from "@/components/empty";
-import { EmptyPorFiltro } from "./EmptyPorFiltro";
-import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
-import { textoDaFalhaDaLista } from "@/lib/inbox/falha-da-lista";
+import { EmptyByFilter } from "./EmptyPorFiltro";
+import { activeAuxiliaryFilters } from "@/lib/inbox/filtros-ativos";
+import { listFailureText } from "@/lib/inbox/falha-da-lista";
 import type {
   ConversationsFilters,
   ConversationWithContact,
@@ -55,10 +55,10 @@ export function ConversationList({
   podeMarcarExemplo: canMarkExample = false,
 }: Props) {
   const t = useT();
-  const mentioned = useConversasComMencao();
+  const mentioned = useConversationsWithMentions();
   const openConversation = useCallback(
     (id: string) => {
-      desmarcarConversaMencionada(id);
+      unmarkMentionedConversation(id);
       onSelect(id);
     },
     [onSelect],
@@ -66,10 +66,10 @@ export function ConversationList({
   const channels = useChannelSessions().data ?? [];
   const moreOfOneChannel = channels.length > 1;
 
-  const isQueue = ehAFila(filters);
-  const automaticOfOrg = useAutomaticoAtivo();
+  const isQueue = matchesQueue(filters);
+  const automaticOfOrg = useAutomationEnabled();
 
-  const { alternar: toggleExample } = useMarcarComoExemplo();
+  const { alternar: toggleExample } = useMarkAsExample();
 
   const items = useMemo(
     () => (q.data?.pages.flatMap((p) => p.data) ?? []) as ConversationWithContact[],
@@ -109,7 +109,7 @@ export function ConversationList({
   if (q.isError && q.data === undefined) {
     return (
       <div className="space-y-2 p-4 text-center text-sm text-muted-foreground" role="alert">
-        <p className="text-foreground">{textoDaFalhaDaLista(q.error, t)}</p>
+        <p className="text-foreground">{listFailureText(q.error, t)}</p>
         <p>{t("The conversations are still saved. Nothing was lost.")}</p>
         <Button
           size="sm"
@@ -123,7 +123,7 @@ export function ConversationList({
     );
   }
 
-  const filtersActiveItems = filtrosAuxiliaresAtivos(filters);
+  const filtersActiveItems = activeAuxiliaryFilters(filters);
   if (items.length === 0 && filtersActiveItems.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-6">
@@ -136,7 +136,7 @@ export function ConversationList({
     <div className="flex h-full flex-col">
       <div className="flex-1 overflow-y-auto">
         {items.length === 0 && filtersActiveItems.length > 0 && (
-          <EmptyPorFiltro filtros={filtersActiveItems} onLimpar={onClearFilters} />
+          <EmptyByFilter filtros={filtersActiveItems} onLimpar={onClearFilters} />
         )}
         {items.length === 0 && filters.is_group && (
           <p className="px-6 pb-6 text-center text-xs text-text-subtle">

@@ -2,15 +2,15 @@
 import { useEffect, type ReactNode } from "react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
-import { BarraInferior } from "@/components/shell/BarraInferior";
-import { BarraDeProgressoNavegacao } from "@/components/shell/BarraDeProgressoNavegacao";
-import { useSinalDePresenca } from "@/hooks/atendimento/useSinalDePresenca";
+import { BottomBar } from "@/components/shell/BarraInferior";
+import { NavigationProgressBar } from "@/components/shell/BarraDeProgressoNavegacao";
+import { usePresenceSignal } from "@/hooks/atendimento/useSinalDePresenca";
 import { useInboundMessageAlerts } from "@/hooks/notifications/useInboundMessageAlerts";
 import { useInboundCallAlerts } from "@/hooks/calls/useInboundCallAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";
 import { useNotifyOpenFromServiceWorker } from "@/lib/notifications/notify_open";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { estiloDaReserva, useOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
+import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/rodape-ocupado";
 
 interface AppShellProps {
   sidebarCollapsed: boolean;
@@ -33,16 +33,16 @@ export function AppShell({ sidebarCollapsed, podeAtender: canProvideService, chi
   }, []);
   // The PRESENCE SIGNAL (issue #996) starts here because presence means "this tab
   // is open", not "the person is on the Team page".
-  useSinalDePresenca(canProvideService);
+  usePresenceSignal(canProvideService);
   // The space the fixed footer components say they currently occupy (issue #1305).
-  const footerOccupancy = useOcupacaoDoRodape();
+  const footerOccupancy = useFooterOccupancy();
   return (
     /*
      * `min-h-dvh`, not `min-h-screen`: `100vh` on mobile is the viewport with the
      * address bar COLLAPSED, a value the browser never corrects. …
      */
     <div className="flex min-h-[calc(100dvh-var(--faixas-de-cima,0px))] w-full bg-background">
-      <BarraDeProgressoNavegacao />
+      <NavigationProgressBar />
       <div className="hidden md:block">
         <Sidebar collapsed={sidebarCollapsed} />
       </div>
@@ -89,7 +89,7 @@ export function AppShell({ sidebarCollapsed, podeAtender: canProvideService, chi
         */}
         <main
           className="flex-1 overflow-auto p-4 pb-area-segura sm:p-6"
-          style={estiloDaReserva(footerOccupancy)}
+          style={reservedSpaceStyle(footerOccupancy)}
           data-rodape-ocupado={footerOccupancy}
         >
           {children}
@@ -108,7 +108,7 @@ export function AppShell({ sidebarCollapsed, podeAtender: canProvideService, chi
         The bar hides itself above `md`, the same breakpoint where the
         sidebar just above it appears.
       */}
-      <BarraInferior />
+      <BottomBar />
     </div>
   );
 }

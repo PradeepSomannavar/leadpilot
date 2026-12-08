@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ImportarLeads } from "@/app/app/kanban/_components/ImportarLeads";
+import { ImportLeads } from "@/app/app/kanban/_components/ImportarLeads";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ChatThread } from "@/components/inbox/ChatThread";
@@ -17,29 +17,29 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useVoiceCall } from "@/components/voice/VoiceCallContext";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
 import { apiClient } from "@/lib/api/client";
 import { copyToClipboard } from "@/lib/clipboard";
-import { filtrarLigacoes } from "@/lib/cold-call/filtrar-ligacoes";
+import { filterCalls } from "@/lib/cold-call/filtrar-ligacoes";
 import { ROLE_RANK } from "@/lib/auth/types";
 import {
-  aceitaResultadoDaLigacao,
-  caminhoDaLigacao,
-  comoTerminou,
-  ETAPAS_DA_FILA,
-  linhasDoRoteiro,
-  ordenarFila,
-  RESULTADOS,
-  RESULTADOS_DA_LIGACAO,
-  ROTULO_DE_NAO_LIGAR,
-  type MotivoParaNaoLigar,
-  type ResultadoDaLigacao,
+  acceptsCallOutcome,
+  callPath,
+  callEnding,
+  QUEUE_STAGES,
+  scriptLines,
+  sortQueue,
+  OUTCOMES,
+  CALL_OUTCOMES,
+  DO_NOT_CALL_LABEL,
+  type DoNotCallReason,
+  type CallOutcome,
 } from "@/lib/cold-call/regras";
-import { liberarSons, tocarAtendeu, tocarDiscando, tocarEncerrou, tocarRecusada } from "@/lib/cold-call/sons";
-import { GuiaDoColdCall, guiaJaVisto } from "./_guia";
+import { unlockSounds, playAnswered, playDialing, playEnded, playRejected } from "@/lib/cold-call/sons";
+import { ColdCallGuide, hasSeenGuide } from "./_guia";
 import {
   ArrowRight,
   CalendarCheck,
@@ -71,7 +71,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface Attempt {
-  resultado: ResultadoDaLigacao | null;
+  resultado: CallOutcome | null;
   em: string;
 }
 
@@ -83,7 +83,7 @@ interface Lead {
   contato_id: string | null;
   tem_foto: boolean;
 /** Blocked, personal or anonymized: stays visible in the list but receives no calls. */
-  nao_ligar: MotivoParaNaoLigar | null;
+  nao_ligar: DoNotCallReason | null;
   contato_nome: string | null;
   telefone: string | null;
   email: string | null;
@@ -94,7 +94,7 @@ interface Lead {
   etapa_nome: string;
   tentativas: number;
   ultima_tentativa_em: string | null;
-  ultimo_resultado: ResultadoDaLigacao | null;
+  ultimo_resultado: CallOutcome | null;
   historico: Attempt[];
   criado_em: string;
 }
@@ -146,17 +146,17 @@ function Initials({ nome: displayName, tamanho: size = "size-8" }: { nome: strin
  * The call outcome in the contact column. For contacts who cannot receive calls (blocked,
  * personal, anonymized), it is disabled and explains why: the server would reject it with 403.
  */
-export function SeletorDoResultado({
+export function ResultPicker({
   valor: value,
   aoMudar: onChange,
   naoLigar: doNotCall,
 }: {
-  valor: ResultadoDaLigacao | null;
-  aoMudar: (outcome: ResultadoDaLigacao | null) => void;
-  naoLigar: MotivoParaNaoLigar | null;
+  valor: CallOutcome | null;
+  aoMudar: (outcome: CallOutcome | null) => void;
+  naoLigar: DoNotCallReason | null;
 }) {
   const t = useT();
-  const acceptsOutcome = aceitaResultadoDaLigacao(doNotCall);
+  const acceptsOutcome = acceptsCallOutcome(doNotCall);
   return (
     <>
       <label className="mt-3 block text-xs text-text-muted" htmlFor="resultado-cold-call">
@@ -167,20 +167,20 @@ export function SeletorDoResultado({
         value={acceptsOutcome ? (value ?? "") : ""}
         disabled={!acceptsOutcome}
         aria-describedby={doNotCall ? "resultado-cold-call-motivo" : undefined}
-        onChange={(e) => onChange((e.target.value || null) as ResultadoDaLigacao | null)}
+        onChange={(e) => onChange((e.target.value || null) as CallOutcome | null)}
         className="mt-1 h-10 w-full rounded-xl border border-border bg-surface-elevated/40 px-2 text-sm text-text outline-hidden transition-colors focus:border-accent disabled:opacity-50"
         data-testid="resultado-cold-call"
       >
         <option value="">--</option>
-        {RESULTADOS_DA_LIGACAO.map((id) => (
+        {CALL_OUTCOMES.map((id) => (
           <option key={id} value={id}>
-            {t(RESULTADOS[id].rotulo)}
+            {t(OUTCOMES[id].rotulo)}
           </option>
         ))}
       </select>
       {doNotCall && (
         <p id="resultado-cold-call-motivo" className="mt-1 text-xs font-medium text-error" data-testid="motivo-sem-resultado">
-          {t("Do not call")} · {t(ROTULO_DE_NAO_LIGAR[doNotCall])}
+          {t("Do not call")} · {t(DO_NOT_CALL_LABEL[doNotCall])}
         </p>
       )}
     </>
@@ -216,7 +216,7 @@ export function ColdCall() {
 
     // After mounting: the server cannot access browser storage.
   useEffect(() => {
-    if (!guiaJaVisto()) setGuide(true);
+    if (!hasSeenGuide()) setGuide(true);
   }, []);
 
   const query = useQuery({
@@ -294,7 +294,7 @@ export function ColdCall() {
         aoAbrirGuia={() => setGuide(true)}
       />
       {editing && <ScriptEditor roteiro={data.roteiro} aoFechar={() => setEditing(false)} />}
-      {guide && <GuiaDoColdCall aoFechar={() => setGuide(false)} />}
+      {guide && <ColdCallGuide aoFechar={() => setGuide(false)} />}
     </>
   );
 }
@@ -315,7 +315,7 @@ function Queue({
   aoAbrirGuia: () => void;
 }) {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const qc = useQueryClient();
   const [stage, setStage] = useState("fila");
   const [search, setSearch] = useState("");
@@ -331,7 +331,7 @@ function Queue({
     return map;
   }, [members.data]);
 
-  const queue = useMemo(() => ordenarFila(leads), [leads]);
+  const queue = useMemo(() => sortQueue(leads), [leads]);
   const stages = useMemo(() => {
     const seen = new Map<string, string>();
     for (const l of leads) seen.set(l.etapa, l.etapa_nome);
@@ -342,7 +342,7 @@ function Queue({
     const base = stage === "fila" ? queue : stage === "todos" ? leads : leads.filter((l) => l.etapa === stage);
   // #4167: term matching belongs to `lib/cold-call/filtrar-ligacoes.ts`, outside
   // the component. Filtering by stage and owner still belongs to the screen.
-    return filtrarLigacoes(base, search).filter((l) => !ownerId || l.responsavel_id === ownerId);
+    return filterCalls(base, search).filter((l) => !ownerId || l.responsavel_id === ownerId);
   }, [search, stage, queue, leads, ownerId]);
 
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
@@ -389,7 +389,7 @@ function Queue({
         <div className="ml-auto">
           {/* QueryClient does not refetch on focus, and staleTime is 30 s: without this, the queue
               stayed at "(0)" after importing until the page was reloaded. */}
-          <ImportarLeads funis={[pipeline]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
+          <ImportLeads funis={[pipeline]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
         </div>
       </header>
 
@@ -509,7 +509,7 @@ function Queue({
               </thead>
               <tbody>
                 {pageItems.map((lead) => {
-                  const inQueue = ETAPAS_DA_FILA.includes(lead.etapa);
+                  const inQueue = QUEUE_STAGES.includes(lead.etapa);
                   const ownerName = lead.responsavel_id ? names.get(lead.responsavel_id) : null;
                   return (
                     <tr key={lead.id} className="border-b border-border/40 last:border-0 hover:bg-surface-elevated/50" data-testid="linha-da-fila">
@@ -566,7 +566,7 @@ function Queue({
                       <td className="px-3 py-2.5 text-text">
                         {lead.nao_ligar ? (
                           <span className="font-medium text-error" data-testid="nao-ligar">
-                            {t("Do not call")} · {t(ROTULO_DE_NAO_LIGAR[lead.nao_ligar])}
+                            {t("Do not call")} · {t(DO_NOT_CALL_LABEL[lead.nao_ligar])}
                           </span>
                         ) : lead.tentativas === 0 && lead.etapa === "na-fila" ? (
                           t("Not started")
@@ -769,14 +769,14 @@ function Session({
   aoSair: () => void;
 }) {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const qc = useQueryClient();
   const user = useUser();
   const { data: voice } = useVoiceSessionStatus();
   // Freeze the order at the start: a just-attempted contact must not jump to the front mid-session.
   const [order] = useState(initialOrder);
   const [position, setPosition] = useState(0);
-  const [outcome, setOutcome] = useState<ResultadoDaLigacao | null>(null);
+  const [outcome, setOutcome] = useState<CallOutcome | null>(null);
   const [note, setNote] = useState("");
   const [completed, setCompleted] = useState(0);
   const [scriptTab, setScriptTab] = useState<ScriptTab>("roteiro");
@@ -799,7 +799,7 @@ function Session({
   };
 
   const save = useMutation({
-    mutationFn: (r: ResultadoDaLigacao) =>
+    mutationFn: (r: CallOutcome) =>
       apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead!.id, resultado: r, nota: note.trim() || undefined }),
     onSuccess: (_d, r) => {
       if (r !== "removido") setCompleted((n) => n + 1);
@@ -810,12 +810,12 @@ function Session({
   });
 
   const proceed = () => {
-    if (outcome && aceitaResultadoDaLigacao(lead?.nao_ligar)) save.mutate(outcome);
+    if (outcome && acceptsCallOutcome(lead?.nao_ligar)) save.mutate(outcome);
     else next();
   };
 
   const lines = useMemo(
-    () => (lead ? linhasDoRoteiro(script, { negocio: lead.titulo, quemLiga: firstName(user), suaEmpresa: organization?.name }) : []),
+    () => (lead ? scriptLines(script, { negocio: lead.titulo, quemLiga: firstName(user), suaEmpresa: organization?.name }) : []),
     [lead, script, user, organization?.name],
   );
   const tabLines = useMemo(() => {
@@ -974,7 +974,7 @@ function Session({
                 </span>
               </p>
             </div>
-            <SeletorDoResultado valor={outcome} aoMudar={setOutcome} naoLigar={lead.nao_ligar} />
+            <ResultPicker valor={outcome} aoMudar={setOutcome} naoLigar={lead.nao_ligar} />
             <p className="mt-2 text-xs tabular-nums text-text-muted">
               {t("Attempts")}: {lead.tentativas}
             </p>
@@ -1038,7 +1038,7 @@ function Session({
               {lead.historico.slice(-3).map((h) => (
                 <li key={h.em} className="flex items-center gap-1.5 rounded-lg border border-border/60 px-2 py-1 text-xs text-text">
                   <Phone size={12} weight="fill" className="text-accent" aria-hidden />
-                  {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
+                  {h.resultado && OUTCOMES[h.resultado] ? t(OUTCOMES[h.resultado].rotulo) : t("Connection")}
                   <span className="tabular-nums text-text-muted">{formatTime(h.em, language)}</span>
                 </li>
               ))}
@@ -1147,7 +1147,7 @@ function Session({
                       {t("Do not call")}
                     </Button>
                     <span className="text-center text-xs text-text-muted" data-testid="motivo-nao-ligar">
-                      {t(ROTULO_DE_NAO_LIGAR[lead.nao_ligar])}
+                      {t(DO_NOT_CALL_LABEL[lead.nao_ligar])}
                     </span>
                   </div>
                 ) : lead.telefone ? (
@@ -1180,14 +1180,14 @@ function Session({
           <div>
             <h3 className="mb-2 text-sm font-semibold text-text">{t("Quick Actions")}</h3>
             <div className="grid grid-cols-2 gap-2">
-              {RESULTADOS_DA_LIGACAO.map((id) => {
+              {CALL_OUTCOMES.map((id) => {
                 const Icon = OUTCOME_ICONS[id] ?? Phone;
                 return (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={outcome === id}
-                    disabled={!aceitaResultadoDaLigacao(lead.nao_ligar)}
+                    disabled={!acceptsCallOutcome(lead.nao_ligar)}
                     onClick={() => setOutcome(outcome === id ? null : id)}
                     data-testid={`resultado-${id}`}
                     className={cn(
@@ -1198,7 +1198,7 @@ function Session({
                     )}
                   >
                     <Icon size={17} className="shrink-0" aria-hidden />
-                    {t(RESULTADOS[id].rotulo)}
+                    {t(OUTCOMES[id].rotulo)}
                   </button>
                 );
               })}
@@ -1223,7 +1223,7 @@ function Session({
             <Button
               className="flex-1 transition-transform active:scale-[.98]"
               onClick={() => outcome && save.mutate(outcome)}
-              disabled={!outcome || save.isPending || !aceitaResultadoDaLigacao(lead.nao_ligar)}
+              disabled={!outcome || save.isPending || !acceptsCallOutcome(lead.nao_ligar)}
               data-testid="salvar-e-seguir"
             >
               <Check size={16} className="mr-2" aria-hidden /> {t("Save")}
@@ -1327,7 +1327,7 @@ function Session({
                     {[...lead.historico].reverse().map((h) => (
                       <li key={h.em} className="rounded-lg border border-border/60 px-3 py-2">
                         <p className="font-medium text-text">
-                          {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
+                          {h.resultado && OUTCOMES[h.resultado] ? t(OUTCOMES[h.resultado].rotulo) : t("Connection")}
                         </p>
                         <p className="text-xs tabular-nums text-text-muted">{formatDateTime(h.em, language)}</p>
                       </li>
@@ -1366,7 +1366,7 @@ function Session({
 
 function ContactTasks({ contatoId: contactId }: { contatoId: string | null }) {
   const t = useT();
-  const language = useTagDeIdioma();
+  const language = useLanguageTag();
   const query = useQuery({
     enabled: !!contactId,
     queryKey: ["cold-call", "tarefas", contactId],
@@ -1426,7 +1426,7 @@ function useCallState(lead: Lead | null): CallState {
   const { data: voice, refetch: checkVoice } = useVoiceSessionStatus();
   const t = useT();
   const { call, startCall, hangUp, ultimoFim: lastEnd } = useVoiceCall();
-  const viaCrm = caminhoDaLigacao(voice, lead?.contato_id, lead?.nao_ligar) === "crm";
+  const viaCrm = callPath(voice, lead?.contato_id, lead?.nao_ligar) === "crm";
   const [local, setLocal] = useState<{ inicio: number; fim: number | null } | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -1469,20 +1469,20 @@ function useCallState(lead: Lead | null): CallState {
   useEffect(() => {
     const before = previousPhase.current;
     previousPhase.current = soundPhase;
-    if (soundPhase === "discando") return tocarDiscando();
-    if (soundPhase === "na-linha" && before === "discando") tocarAtendeu();
+    if (soundPhase === "discando") return playDialing();
+    if (soundPhase === "na-linha" && before === "discando") playAnswered();
   }, [soundPhase]);
 
     // The outcome arrives separately from the phase: the call row disappears as soon as it ends.
   const leadContactId = lead?.contato_id;
   useEffect(() => {
     if (!lastEnd || lastEnd.contact_id !== leadContactId) return;
-    const ending = comoTerminou(lastEnd);
+    const ending = callEnding(lastEnd);
     if (ending === "recusada") {
-      tocarRecusada();
+      playRejected();
       toast.error(t("The lead declined the call."));
     } else {
-      tocarEncerrou();
+      playEnded();
       if (ending === "sem_resposta") toast(t("The phone rang and nobody answered."));
     }
     // One ending, one sound: changing the lead or language afterward must not play it again.
@@ -1493,13 +1493,13 @@ function useCallState(lead: Lead | null): CallState {
 
   const dial = useCallback(async () => {
     if (!lead?.telefone || lead.nao_ligar) return;
-    liberarSons();
+    unlockSounds();
     // Screen data may be stale: the SIM may have just connected, or the status
     // may not have returned yet. Check again before falling back to the dialer.
-    let path = caminhoDaLigacao(voice, lead.contato_id, lead.nao_ligar);
+    let path = callPath(voice, lead.contato_id, lead.nao_ligar);
     if (path !== "crm") {
       const { data: checked } = await checkVoice();
-      path = caminhoDaLigacao(checked, lead.contato_id, lead.nao_ligar);
+      path = callPath(checked, lead.contato_id, lead.nao_ligar);
     }
     if (path === "indefinido") {
       toast.error(t("I couldn't confirm the voice channel. Try calling again."));

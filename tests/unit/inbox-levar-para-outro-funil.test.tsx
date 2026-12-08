@@ -33,7 +33,7 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({
 }));
 
 
-vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
+vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ RequestTasks: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { support: null, is_platform_admin: false },
@@ -42,10 +42,10 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 
 
-vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
+vi.mock("@/components/contacts/RoteirosDoContato", () => ({ ContactScripts: () => null }));
 
 
-vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
+vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ PortfolioCard: () => null }));
 
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();

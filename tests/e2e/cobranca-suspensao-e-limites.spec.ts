@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-import { esperarARevelacaoNasCargas, test, expect, type BrowserContext, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { waitForRevealOnLoads, test, expect, type BrowserContext, type Page } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 const suffix = randomUUID().slice(0, 8);
@@ -127,7 +127,7 @@ test("the owner creates the plan, the limits are valid on the screen, and the de
     await page.screenshot({ path: `${EVIDENCE}/tenant-card-cobranca.png`, fullPage: true });
 
     const ctxB = await browser.newContext();
-    ctxB.on("page", esperarARevelacaoNasCargas);
+    ctxB.on("page", waitForRevealOnLoads);
     contexts.push(ctxB);
     const pB = await ctxB.newPage();
     pB.setDefaultTimeout(20_000);

@@ -6,15 +6,15 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { confereGrupoDaConexao } from "@/lib/agenda/grupo-do-aviso-de-agendamento";
-import { lerEstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import { verifyConnectionGroup } from "@/lib/agenda/grupo-do-aviso-de-agendamento";
+import { readAppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mascara } from "@/lib/escalacao/aviso-ao-suporte";
-import { limparCacheDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
-import { criarDepsDeGrupos } from "@/lib/grupos/servico";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { mask } from "@/lib/escalacao/aviso-ao-suporte";
+import { clearInternalNumberCache } from "@/lib/escalacao/numero-interno-de-aviso";
+import { createGroupDeps } from "@/lib/grupos/servico";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -115,7 +115,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const db = await createClient();
-  return ok(await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId), { requestId });
+  return ok(await readAppointmentNoticeScreenState(db, authz.org.orgId), { requestId });
 }
 
 export async function PUT(req: NextRequest): Promise<Response> {
@@ -126,7 +126,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: RESOURCE });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -150,11 +150,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   // it belongs to this connection — using the same list shown by the screen
   // (`lib/agenda/grupo-do-aviso-de-agendamento.ts`).
   if (requestData.grupo) {
-    const before = await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId);
+    const before = await readAppointmentNoticeScreenState(db, authz.org.orgId);
     const connection = requestData.usa_numero_do_aviso_de_caso
       ? (before.aviso_de_caso?.channel_session_id ?? null)
       : (requestData.channel_session_id ?? null);
-    const verification = await confereGrupoDaConexao(criarDepsDeGrupos(createAdminClient()), {
+    const verification = await verifyConnectionGroup(createGroupDeps(createAdminClient()), {
       organizationId: authz.org.orgId,
       channelSessionId: connection,
       grupo: requestData.grupo,
@@ -199,7 +199,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
   }
 
-  limparCacheDoNumeroInterno();
+  clearInternalNumberCache();
   const result = (data ?? {}) as { trocou_numero?: boolean; antes_ligado?: boolean };
 
   // The pre-appointment reminder is a second setting (9326), applied after the
@@ -230,7 +230,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     resourceId: authz.org.orgId,
     metadata: {
       usa_numero_do_aviso_de_caso: requestData.usa_numero_do_aviso_de_caso,
-      destino_mascarado: requestData.usa_numero_do_aviso_de_caso || !requestData.telefone ? null : mascara(requestData.telefone),
+      destino_mascarado: requestData.usa_numero_do_aviso_de_caso || !requestData.telefone ? null : mask(requestData.telefone),
       canal: requestData.usa_numero_do_aviso_de_caso ? null : (requestData.channel_session_id ?? null),
       trocou_numero: Boolean(result.trocou_numero),
       antes_ligado: Boolean(result.antes_ligado),
@@ -243,5 +243,5 @@ export async function PUT(req: NextRequest): Promise<Response> {
     },
   });
 
-  return ok(await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId), { requestId });
+  return ok(await readAppointmentNoticeScreenState(db, authz.org.orgId), { requestId });
 }

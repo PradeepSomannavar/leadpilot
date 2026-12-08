@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { BuscarEEscolher, type Opcao } from "@/components/crm-b2b/BuscarEEscolher";
-import { telefoneOuEmail } from "@/components/crm-b2b/telefone-ou-email";
+import { SearchAndSelect, type Option } from "@/components/crm-b2b/BuscarEEscolher";
+import { phoneOrEmail } from "@/components/crm-b2b/telefone-ou-email";
 
 afterEach(cleanup);
 
@@ -17,17 +17,17 @@ beforeEach(() => {
   );
 });
 
-const map = (l: Record<string, unknown>): Opcao => ({
+const map = (l: Record<string, unknown>): Option => ({
   id: l.id as string,
   titulo: l.full_name as string,
 });
 
-function build(extra: Partial<Parameters<typeof BuscarEEscolher>[0]> = {}) {
+function build(extra: Partial<Parameters<typeof SearchAndSelect>[0]> = {}) {
   const onConfirm = vi.fn(async () => null);
   const action = vi.fn(async () => null);
   const onOpenChange = vi.fn();
   render(
-    <BuscarEEscolher
+    <SearchAndSelect
       aberto
       onAbertoChange={onOpenChange}
       titulo="Add person"
@@ -99,7 +99,7 @@ describe("SearchAndChoose — the main button creates someone who doesn’t exis
       criarNovo: {
         rotulo: "Create contact",
         acao: action,
-        aceita: (text) => telefoneOuEmail(text) !== null,
+        aceita: (text) => phoneOrEmail(text) !== null,
       },
     });
     const field = screen.getByPlaceholderText("Buscar pessoa");
@@ -122,22 +122,22 @@ describe("SearchAndChoose — the main button creates someone who doesn’t exis
 
 describe("phoneOrEmail — which becomes a new contact", () => {
   it("Brazilian telephone with area code becomes E.164", () => {
-    expect(telefoneOuEmail("(16) 99999-0001")).toEqual({ phone_number: "+5516999990001" });
-    expect(telefoneOuEmail("+55 16 99999-0001")).toEqual({ phone_number: "+5516999990001" });
+    expect(phoneOrEmail("(16) 99999-0001")).toEqual({ phone_number: "+5516999990001" });
+    expect(phoneOrEmail("+55 16 99999-0001")).toEqual({ phone_number: "+5516999990001" });
   });
   it("email becomes email, in lower case", () => {
-    expect(telefoneOuEmail(" Ana@Empresa.com.br ")).toEqual({ email: "ana@empresa.com.br" });
+    expect(phoneOrEmail(" Ana@Empresa.com.br ")).toEqual({ email: "ana@empresa.com.br" });
   });
   it("name, short or empty number: null", () => {
-    expect(telefoneOuEmail("William")).toBeNull();
-    expect(telefoneOuEmail("1234")).toBeNull();
-    expect(telefoneOuEmail("  ")).toBeNull();
+    expect(phoneOrEmail("William")).toBeNull();
+    expect(phoneOrEmail("1234")).toBeNull();
+    expect(phoneOrEmail("  ")).toBeNull();
   });
 });
 
 describe("NovoContato — phone and email in the SAME contact", () => {
   it("⭐ records just one contact, with both of you, and calls the person", async () => {
-    const { NovoContato: NewContact } = await import("@/components/crm-b2b/NovoContato");
+    const { NewContact: NewContact } = await import("@/components/crm-b2b/NovoContato");
     const calls: Array<{ url: string; corpo: unknown }> = [];
     vi.stubGlobal(
       "fetch",
@@ -179,7 +179,7 @@ describe("NovoContato — phone and email in the SAME contact", () => {
   });
 
   it("invalid phone doesn't record anything and says why", async () => {
-    const { NovoContato: NewContact } = await import("@/components/crm-b2b/NovoContato");
+    const { NewContact: NewContact } = await import("@/components/crm-b2b/NovoContato");
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     render(
@@ -199,7 +199,7 @@ describe("NovoContato — phone and email in the SAME contact", () => {
 
 describe("AddEmailToContato — the email from the form goes to the contact on the phone", () => {
   async function buildJoin(candidates: Array<{ id: string; rotulo: string }>) {
-    const { JuntarEmailAoContato: JoinEmailToContact } = await import("@/components/crm-b2b/JuntarEmailAoContato");
+    const { AddEmailToContact: JoinEmailToContact } = await import("@/components/crm-b2b/JuntarEmailAoContato");
     const f = vi.fn(async () => new Response(JSON.stringify({ data: {} }), { status: 200 }));
     vi.stubGlobal("fetch", f);
     const onDone = vi.fn();

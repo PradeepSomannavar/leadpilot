@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 
 vi.mock("@/lib/branding/saida", async () => {
   const real = await vi.importActual<typeof import("@/lib/branding/saida")>(
     "@/lib/branding/saida",
   );
-  return { ...real, marcaDaSaida: vi.fn() };
+  return { ...real, outputBranding: vi.fn() };
 });
 
 const MARCA = {
@@ -28,7 +28,7 @@ const chamar = (modelo: string) =>
 describe("GET /email-templates/[modelo]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(marcaDaSaida).mockResolvedValue(MARCA);
+    vi.mocked(outputBranding).mockResolvedValue(MARCA);
   });
 
   it("serves the confirmation template with the link that completes the session", async () => {
@@ -51,12 +51,12 @@ describe("GET /email-templates/[modelo]", () => {
     // e o cliente receberia isso por e-mail em vez de nada.
     const res = await chamar("../../etc/passwd");
     expect(res.status).toBe(404);
-    expect(vi.mocked(marcaDaSaida)).not.toHaveBeenCalled();
+    expect(vi.mocked(outputBranding)).not.toHaveBeenCalled();
   });
 
   it("resolves INSTALLATION branding — there is no organization at this point", async () => {
     await chamar("confirmation");
-    expect(vi.mocked(marcaDaSaida)).toHaveBeenCalledWith(null);
+    expect(vi.mocked(outputBranding)).toHaveBeenCalledWith(null);
   });
 
   it("requests a short cache — branding changes must arrive", async () => {

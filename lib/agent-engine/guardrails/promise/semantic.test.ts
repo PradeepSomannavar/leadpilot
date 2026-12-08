@@ -5,7 +5,7 @@ import {
   classifyPromise,
   parsePromiseClassification,
 } from "./semantic";
-import { criarEvidenciasComerciaisDoTurno } from "./evidencias-comerciais";
+import { createTurnCommercialEvidence } from "./evidencias-comerciais";
 import { runModelCall } from "../../edge/llm/run-model-call";
 import { createLogger } from "../../obs/logger";
 
@@ -38,7 +38,7 @@ it("without evidence, keeps the exact old instruction including fixed sends", as
 });
 
 it("carries the full offer in the same call and keeps additional promises visible", async () => {
-  const e = criarEvidenciasComerciaisDoTurno([]);
+  const e = createTurnCommercialEvidence([]);
   e.registrarCatalogo({
     produtos: [
       {

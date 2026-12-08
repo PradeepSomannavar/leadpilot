@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import {
-  ehProvedorSuportado,
-  IDS_DE_PROVEDOR,
-  PROVEDORES,
-  PROVEDOR_POR_ID,
+  isSupportedProvider,
+  PROVIDER_IDS,
+  CONVERSATION_PROVIDERS,
+  PROVIDER_BY_ID,
 } from "@/lib/ai/pontos/provedores";
 
 const registry = createDefaultRegistry();
@@ -17,7 +17,7 @@ describe("list of providers × registry", () => {
   });
 
   it("every provider offered on the screen is executable", () => {
-    const withoutExecution = PROVEDORES.filter((p) => registry[p.id] === undefined).map((p) => p.id);
+    const withoutExecution = CONVERSATION_PROVIDERS.filter((p) => registry[p.id] === undefined).map((p) => p.id);
     expect(
       withoutExecution,
       "a tela ofereceria um provedor que toda chamada recusaria com llm_provider_unknown",
@@ -25,7 +25,7 @@ describe("list of providers × registry", () => {
   });
 
   it("every executable provider is offered on the screen", () => {
-    const withoutPort = Object.keys(registry).filter((id) => !ehProvedorSuportado(id));
+    const withoutPort = Object.keys(registry).filter((id) => !isSupportedProvider(id));
     expect(
       withoutPort,
       "o sistema saberia usar um provedor que ninguém consegue escolher — trabalho inalcançável",
@@ -35,22 +35,22 @@ describe("list of providers × registry", () => {
 
 describe("OpenRouter actually entered", () => {
   it("is on the list and in the registry", () => {
-    expect(ehProvedorSuportado("openrouter")).toBe(true);
+    expect(isSupportedProvider("openrouter")).toBe(true);
     expect(registry["openrouter"]).toBeTypeOf("function");
   });
 
   it("is declared as synchronizable — this is what justifies the catalog cron", () => {
-    expect(PROVEDOR_POR_ID.get("openrouter")?.catalogoSincronizavel).toBe(true);
+    expect(PROVIDER_BY_ID.get("openrouter")?.catalogoSincronizavel).toBe(true);
   });
 
   it("accepts own endpoint — this is what prepares the local model", () => {
-    expect(PROVEDOR_POR_ID.get("openrouter")?.aceitaEndpointProprio).toBe(true);
+    expect(PROVIDER_BY_ID.get("openrouter")?.aceitaEndpointProprio).toBe(true);
   });
 });
 
 describe("form of each provider", () => {
   it("each one explains when to use it, in human Portuguese", () => {
-    for (const p of PROVEDORES) {
+    for (const p of CONVERSATION_PROVIDERS) {
       expect(p.rotulo.trim().length, `${p.id} sem rótulo`).toBeGreaterThan(0);
       expect(p.quandoUsar.trim().length, `${p.id} sem explicação`).toBeGreaterThan(20);
       expect(p.ondePegarAChave, `${p.id} sem link da chave`).toMatch(/^https:\/\//);
@@ -58,12 +58,12 @@ describe("form of each provider", () => {
   });
 
   it("ids are unique", () => {
-    const ids = PROVEDORES.map((p) => p.id);
+    const ids = CONVERSATION_PROVIDERS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("OpenAI remains on the list and is declared necessary in addition to chat", () => {
-    const openai = PROVEDOR_POR_ID.get("openai");
+    const openai = PROVIDER_BY_ID.get("openai");
     expect(openai).toBeDefined();
     expect(openai?.quandoUsar.toLowerCase()).toMatch(/audio|transcrib|index/i);
   });
@@ -82,7 +82,7 @@ describe("your own endpoint reaches the factory", () => {
 });
 
 describe("list of providers × WRITE points", () => {
-  const ids = PROVEDORES.map((p) => p.id).sort();
+  const ids = CONVERSATION_PROVIDERS.map((p) => p.id).sort();
 
   it("agent version schema accepts the entire list", async () => {
     const { PROVIDERS } = await import("@/lib/ai/agents/validation");
@@ -108,7 +108,7 @@ describe("list of providers × WRITE points", () => {
   it("no copies of the list of three are left in the provider code", async () => {
     const { readFileSync } = await import("node:fs");
     const { relative } = await import("node:path");
-    const { RAIZ_DO_REPO: ROOT_REPO, arquivosDeCodigo: filesOfCode } = await import("./helpers/varrer-codigo");
+    const { REPO_ROOT: ROOT_REPO, sourceFiles: filesOfCode } = await import("./helpers/varrer-codigo");
 
     const ALLOWED = new Set([
 
@@ -159,7 +159,7 @@ describe("the entire chain: list × execution × screen", () => {
   it("the ESSAY runtime runs every provider in the list", async () => {
     const { buildModel } = await import("@/lib/ai/runtime/agent");
     const refused: string[] = [];
-    for (const id of IDS_DE_PROVEDOR) {
+    for (const id of PROVIDER_IDS) {
       try {
         buildModel(
           id,
@@ -190,7 +190,7 @@ describe("the entire chain: list × execution × screen", () => {
 
     const literals = [...source.matchAll(/<SelectItem\s+value="([^"]+)"/g)]
       .map((m) => m[1])
-      .filter((v): v is string => typeof v === "string" && ehProvedorSuportado(v));
+      .filter((v): v is string => typeof v === "string" && isSupportedProvider(v));
 
     expect(
       literals,

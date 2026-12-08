@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { montarFatosDoCrm } from '@/lib/leads/fatos-do-crm-no-prompt';
+import { buildCrmFacts } from '@/lib/leads/fatos-do-crm-no-prompt';
 
 import { buildClassifierPrompt, parseIntentVerdict, classifyIntent } from './intent-classifier';
 
@@ -56,7 +56,7 @@ describe('buildClassifierPrompt', () => {
   it('masks customer data in CRM fact names while retaining ordinary names (#3917)', () => {
 
 
-    const withData = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
+    const withData = buildClassifierPrompt(members, 'oi', [], buildCrmFacts(
       [{ funil: 'Sales', etapa: 'Ligar 11 98765-4321' }],
       ['cpf 123.456.789-09', 'ana@exemplo.com'],
     ));
@@ -66,7 +66,7 @@ describe('buildClassifierPrompt', () => {
     expect(withData).not.toContain('123.456.789-09');
     expect(withData).not.toContain('ana@exemplo.com');
 
-    const common = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
+    const common = buildClassifierPrompt(members, 'oi', [], buildCrmFacts(
       [{ funil: 'Experiência', etapa: 'Pós-viagem' }],
       ['cliente'],
     ));

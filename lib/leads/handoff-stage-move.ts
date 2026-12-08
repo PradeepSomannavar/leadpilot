@@ -3,20 +3,20 @@ import { assertServiceBoundarySupabase, observeServiceOrigin } from "@/lib/atend
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { lerPosicaoDeEntrada } from "@/lib/leads/posicao-de-entrada";
+import { readEntryPosition } from "@/lib/leads/posicao-de-entrada";
 import { emitLeadActivity, stageChangeReason } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
 
 
-export const SLUG_ETAPA_HANDOFF = "chamar-humano";
+export const HANDOFF_STAGE_SLUG = "chamar-humano";
 
-export interface ResultadoDoMovimentoDeHandoff {
+export interface HandoffMoveResult {
   moveu: boolean;
   motivo:
     | "movido"
@@ -33,7 +33,7 @@ export interface ResultadoDoMovimentoDeHandoff {
   detalhe?: string;
 }
 
-export async function moverLeadParaEtapaDeHandoff(
+export async function moveLeadToHandoffStage(
   admin: SupabaseClient,
   input: {
     organizationId: string;
@@ -42,7 +42,7 @@ export async function moverLeadParaEtapaDeHandoff(
     reason: string;
     serviceBoundary?: ServiceBoundary;
   },
-): Promise<ResultadoDoMovimentoDeHandoff> {
+): Promise<HandoffMoveResult> {
   const { data: lead, error: errorLead } = await admin
     .from("crm_leads")
 
@@ -82,7 +82,7 @@ export async function moverLeadParaEtapaDeHandoff(
     .from("crm_stages")
     .select("id, name, is_won, is_lost")
     .eq("pipeline_id", leadRow.pipeline_id)
-    .eq("slug", SLUG_ETAPA_HANDOFF)
+    .eq("slug", HANDOFF_STAGE_SLUG)
     .eq("is_archived", false)
     .maybeSingle();
   if (errorStage) {
@@ -94,12 +94,12 @@ export async function moverLeadParaEtapaDeHandoff(
     return { moveu: false, motivo: "indisponivel" };
   }
   let stage = stageData;
-  if (!stage && SLUG_ETAPA_HANDOFF.includes("-")) {
+  if (!stage && HANDOFF_STAGE_SLUG.includes("-")) {
     const { data: stageLegacy, error: errorLegacy } = await admin
       .from("crm_stages")
       .select("id, name, is_won, is_lost")
       .eq("pipeline_id", leadRow.pipeline_id)
-      .eq("slug", SLUG_ETAPA_HANDOFF.replace(/-/g, "_"))
+      .eq("slug", HANDOFF_STAGE_SLUG.replace(/-/g, "_"))
       .eq("is_archived", false)
       .maybeSingle();
     if (errorLegacy) {
@@ -130,18 +130,18 @@ export async function moverLeadParaEtapaDeHandoff(
 
 
 
-  const settings = await settingsDoFunil(admin, leadRow.pipeline_id);
-  const verdictOfFields = validaCamposExigidos({
+  const settings = await pipelineSettings(admin, leadRow.pipeline_id);
+  const verdictOfFields = validateRequiredFields({
     lead: leadRow as unknown as Record<string, unknown>,
     settingsDoFunil: settings,
-    camposComAnexo: await camposComAnexo(admin, settings, input.organizationId, leadRow.id),
+    camposComAnexo: await fieldsWithAttachment(admin, settings, input.organizationId, leadRow.id),
     destino: {
       stageId: stageRow.id,
       desfecho: stageRow.is_won ? "won" : stageRow.is_lost ? "lost" : null,
     },
   });
   if (verdictOfFields.faltando.length > 0) {
-    const detail = recusaDeCamposObrigatorios(verdictOfFields.faltando, null).mensagem;
+    const detail = requiredFieldsRejection(verdictOfFields.faltando, null).mensagem;
 
     logger.warn("[handoff-stage-move] etapa exige campos; card não movido", {
       lead_id: leadRow.id,
@@ -166,7 +166,7 @@ export async function moverLeadParaEtapaDeHandoff(
   const serviceOrigin = input.serviceBoundary
     ? { kind: "continuation" as const, boundary: input.serviceBoundary }
     : await observeServiceOrigin(admin, input.organizationId, leadRow.contact_id);
-  const position = await lerPosicaoDeEntrada(admin, input.organizationId, stageRow.id);
+  const position = await readEntryPosition(admin, input.organizationId, stageRow.id);
   const { data: updated, error: errorUpdate } = await admin
     .from("crm_leads")
     .update({ stage_id: stageRow.id, ...(position === null ? {} : { position_in_stage: position }) })
@@ -199,7 +199,7 @@ export async function moverLeadParaEtapaDeHandoff(
     payload: { motivo_do_handoff: input.reason, de: leadRow.stage_id, para: stageRow.id },
   });
   if (!activity.ok) {
-    await registraFalhaDeAtividade(admin, {
+    await recordActivityFailure(admin, {
       organizationId: input.organizationId,
       leadId: leadRow.id,
       tipo: "stage_changed",

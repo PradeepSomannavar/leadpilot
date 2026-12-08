@@ -1,8 +1,8 @@
 // lib/propostas/documento/montar-dados.ts
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
-export interface DadosDaPropostaParaDocumento {
+export interface ProposalDataForDocument {
   briefing_json: unknown;
   total_cents: number;
   moeda: string;
@@ -13,7 +13,7 @@ export interface DadosDaPropostaParaDocumento {
   lead_id?: string | null;
 }
 
-export interface ContatoParaDocumento {
+export interface ContactForDocument {
   name: string | null;
   display_name: string | null;
 }
@@ -23,12 +23,12 @@ function daysBetween(start: string, end: string): number {
 }
 
 
-export const LINHA_EM_BRANCO = "____/____/______";
+export const BLANK_LINE = "____/____/______";
 
 
-export function montarDadosDoDocumento(
-  proposal: DadosDaPropostaParaDocumento,
-  contact: ContatoParaDocumento | null,
+export function buildDocumentData(
+  proposal: ProposalDataForDocument,
+  contact: ContactForDocument | null,
   deal?: Record<string, unknown> | null,
 ): Record<string, unknown> {
   const briefing =
@@ -44,7 +44,7 @@ export function montarDadosDoDocumento(
       : {}
   ) as Record<string, unknown>;
 
-  const nameDisplayable = nomeDoContato(contact);
+  const nameDisplayable = contactName(contact);
   const company = (briefingClient.company as string | undefined) ?? null;
   const nameOfBriefing = (briefingClient.name as string | undefined) ?? null;
 
@@ -63,7 +63,7 @@ export function montarDadosDoDocumento(
       ...briefingCommercialTerms,
       validity_days: proposal.valid_until ? daysBetween(proposal.created_at, proposal.valid_until) : null,
     },
-    approval: { date: LINHA_EM_BRANCO },
+    approval: { date: BLANK_LINE },
   };
 
 

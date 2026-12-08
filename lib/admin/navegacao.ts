@@ -22,7 +22,7 @@ import {
   Warning,
   WebhooksLogo,
 } from "@/lib/ui/icons";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 export type AdminGrupoId = "operacao" | "clientes" | "canais" | "plataforma";
 
@@ -45,7 +45,7 @@ export interface AdminDestination {
   termosDeBusca?: readonly string[];
   group: AdminGrupoId;
   icon: PhosphorIcon;
-  modulo?: ModuloOpcional;
+  modulo?: OptionalModule;
 }
 
 export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
@@ -199,7 +199,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
 ];
 
 export function destinosDoAdmin(
-  enabledModules: readonly ModuloOpcional[] = [],
+  enabledModules: readonly OptionalModule[] = [],
 ): AdminDestination[] {
   return ADMIN_DESTINATIONS.filter(
     (destination) => !destination.modulo || enabledModules.includes(destination.modulo),

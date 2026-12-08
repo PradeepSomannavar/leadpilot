@@ -12,13 +12,13 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import {
-  PISO_DE_TETO_CENTS,
-  normalizarModoDeOrcamento,
-  type ModoDeOrcamento,
+  MIN_CAP_CENTS,
+  normalizeBudgetMode,
+  type BudgetMode,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,13 +29,13 @@ const GRACE_PERIOD_HOURS = 72;
  * The minimum formatted as a Brazilian reader would read it. `toFixed(2)` would return
  * "US$ 1.00" — a decimal point in a Portuguese sentence, in the only line where …
  */
-const READABLE_FLOOR = `US$ ${(PISO_DE_TETO_CENTS / 100).toLocaleString("pt-BR", {
+const READABLE_FLOOR = `US$ ${(MIN_CAP_CENTS / 100).toLocaleString("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })}`;
 
 /** The ladder. Compare by position — never by scattered string equality checks. */
-const STEP: Record<ModoDeOrcamento, number> = { off: 0, avisar: 1, bloquear: 2 };
+const STEP: Record<BudgetMode, number> = { off: 0, avisar: 1, bloquear: 2 };
 
 const patchSchema = z
   .object({
@@ -72,7 +72,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_budget" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   let body: unknown;
@@ -106,7 +106,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error reading the budget."), 500, { requestId });
   }
 
-  const previousMode = normalizarModoDeOrcamento(existing?.enforcement_mode ?? null);
+  const previousMode = normalizeBudgetMode(existing?.enforcement_mode ?? null);
   // Without a row, the PREVIOUS cap is 0 ("no cap"), not the column's `DEFAULT 5000`:
   const previousCap = Number(existing?.monthly_limit_cents ?? 0);
   const previousThreshold = Number(existing?.alarm_threshold_pct ?? 80);
@@ -130,14 +130,14 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   // ⚠️ THE FLOOR ALSO GUARDS `avisar`, not just `bloquear`. When it guarded
   // only stopping, `avisar` with a cap of 0 was reachable through the UI and API — and …
-  if (nextMode !== "off" && nextCap < PISO_DE_TETO_CENTS) {
+  if (nextMode !== "off" && nextCap < MIN_CAP_CENTS) {
     return fail(
       "unprocessable_entity",
       `To warn or stop at the limit, the limit must be at least ${READABLE_FLOOR} per month. If you only want to track spending with no limit, choose "Track only".`,
       422,
       {
         requestId,
-        details: { piso_cents: PISO_DE_TETO_CENTS, teto_cents: nextCap, modo: nextMode },
+        details: { piso_cents: MIN_CAP_CENTS, teto_cents: nextCap, modo: nextMode },
       },
     );
   }

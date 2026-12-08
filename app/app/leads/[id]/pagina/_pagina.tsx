@@ -5,20 +5,20 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { LeadDossier } from "@/components/kanban/LeadDossier";
-import { CamposObrigatoriosDialog } from "@/components/kanban/CamposObrigatoriosDialog";
+import { RequiredFieldsDialog } from "@/components/kanban/CamposObrigatoriosDialog";
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";
-import { RetomarComoNovoNegocioDialog } from "@/components/kanban/RetomarComoNovoNegocioDialog";
+import { ResumeAsNewDealDialog } from "@/components/kanban/RetomarComoNovoNegocioDialog";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import {
   useMoveCard,
   type MoveArgs,
-  type RecusaDeCampos,
-  type RetomadaPendente,
+  type FieldRejection,
+  type PendingResume,
 } from "@/hooks/kanban/useMoveCard";
 import { apiClient } from "@/lib/api/client";
-import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { decideMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
+import { pipelineShortcuts } from "@/lib/leads/atalhos-do-card";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
+import { decideLossReason } from "@/lib/leads/motivo-da-perda";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
@@ -37,7 +37,7 @@ async function readDeal(leadId: string): Promise<Lead | null> {
   }
 }
 
-export function PaginaDoNegocio({
+export function DealPage({
   lead,
   pipeline: dealPipeline,
   etapas: stages,
@@ -62,13 +62,13 @@ export function PaginaDoNegocio({
    * prepared `fieldDefs` and never decides on its own which fields belong to the deal.
    */
   const fieldDefs = useMemo(
-    () => camposPorEscopo(camposDoFunil(dealPipeline.settings ?? null), "negocio"),
+    () => fieldsByScope(pipelineFields(dealPipeline.settings ?? null), "negocio"),
     [dealPipeline.settings],
   );
-  const shortcuts = useMemo(() => atalhosDoFunil(dealPipeline.settings ?? null), [dealPipeline.settings]);
+  const shortcuts = useMemo(() => pipelineShortcuts(dealPipeline.settings ?? null), [dealPipeline.settings]);
 
-  const [rejection, setRejection] = useState<RecusaDeCampos | null>(null);
-  const [resumption, setResumption] = useState<RetomadaPendente | null>(null);
+  const [rejection, setRejection] = useState<FieldRejection | null>(null);
+  const [resumption, setResumption] = useState<PendingResume | null>(null);
   const [loss, setLoss] = useState<MoveArgs | null>(null);
 
   /**
@@ -95,7 +95,7 @@ export function PaginaDoNegocio({
 
       // The LOST stage requests a reason BEFORE writing, using the same decision as the
       // board (`decideMotivoDaPerda`) — and the window is the SAME dialog.
-      if (!decideMotivoDaPerda({ etapaDeDestino: stage, motivoAtual: currentReason }).ok) {
+      if (!decideLossReason({ etapaDeDestino: stage, motivoAtual: currentReason }).ok) {
         setLoss({ leadId: deal.id, stageId, expectedUpdatedAt: expectedUpdatedAt });
         return;
       }
@@ -129,7 +129,7 @@ export function PaginaDoNegocio({
         atalhos={shortcuts}
       />
 
-      <CamposObrigatoriosDialog
+      <RequiredFieldsDialog
         open={rejection !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setRejection(null);
@@ -179,7 +179,7 @@ export function PaginaDoNegocio({
       />
 
       {resumption && (
-        <RetomarComoNovoNegocioDialog
+        <ResumeAsNewDealDialog
           open
           onOpenChange={(v: boolean) => !v && setResumption(null)}
           leadId={resumption.leadId}

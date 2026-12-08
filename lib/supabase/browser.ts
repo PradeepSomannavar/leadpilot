@@ -15,7 +15,7 @@ export function resetRealtimeAuthentication(): void {
   searchInFlight = null;
 }
 
-export const __resetTokenDoRealtime = resetRealtimeAuthentication;
+export const __resetRealtimeToken = resetRealtimeAuthentication;
 
 async function tokenDoRealtime(): Promise<string | null> {
   const epoch = authEpoch;

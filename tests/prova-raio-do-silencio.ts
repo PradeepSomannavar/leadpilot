@@ -2,10 +2,10 @@ import { chromium, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { BASE, CREDS, carimbar, login, mensagemDeSonda, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CREDS, stamp, login, probeMessage, shotPage } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -121,7 +121,7 @@ async function measure(sup: Surface, engolir: boolean): Promise<Record<string, s
 }
 
 async function main(): Promise<void> {
-  carimbar([
+  stamp([
     "tests/prova-raio-do-silencio.ts",
     "hooks/realtime/useRealtimeChannel.ts",
     "hooks/kanban/useBoard.ts",
@@ -146,7 +146,7 @@ async function main(): Promise<void> {
   const conversation = (convs ?? [])[0] as { id: string; channel_session_id: string; contact_id: string };
 
 
-  let plantada: Awaited<ReturnType<typeof mensagemDeSonda>> | null = null;
+  let plantada: Awaited<ReturnType<typeof probeMessage>> | null = null;
   const surfaces: Surface[] = [
     {
       nome: "board",
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
       },
       gatilho: async () => {
         const brand = `RAIO${RUN}`;
-        plantada = await mensagemDeSonda(admin, {
+        plantada = await probeMessage(admin, {
           organizationId: ORG,
           conversationId: conversation.id,
           contactId: conversation.contact_id,

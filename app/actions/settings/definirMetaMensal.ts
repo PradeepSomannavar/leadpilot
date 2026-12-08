@@ -7,13 +7,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 
-export type DefinirMetaMensalResult =
+export type SetMonthlyGoalResult =
   | { ok: true }
   | {
       ok: false;
@@ -38,11 +38,11 @@ const entradaSchema = z.object({
   alvo: z.number().int().min(1).max(1_000_000),
 });
 
-export type DefinirMetaMensalInput = z.input<typeof entradaSchema>;
+export type SetMonthlyGoalInput = z.input<typeof entradaSchema>;
 
-export async function definirMetaMensal(
-  input: DefinirMetaMensalInput,
-): Promise<DefinirMetaMensalResult> {
+export async function setMonthlyGoal(
+  input: SetMonthlyGoalInput,
+): Promise<SetMonthlyGoalResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
@@ -54,10 +54,10 @@ export async function definirMetaMensal(
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
   // The minimum role is `manager`, not the `admin` in `podeAdministrarEmpresa`:
-  if (!podeAdministrarEmpresa(authUser, activeOrg) && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
+  if (!canManageCompany(authUser, activeOrg) && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const supabase = await createClient();
   const orgId = activeOrg.orgId;
@@ -107,7 +107,7 @@ export async function definirMetaMensal(
     // `select`); identify the target by period and metric.
     resourceId: (existing as { id?: string } | null)?.id ?? null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       periodo: firstDay,

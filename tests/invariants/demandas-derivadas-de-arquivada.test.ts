@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
-  CATEGORIAS,
-  lerLinhas,
-  resumir,
+  CATEGORIES,
+  readRows,
+  summarize,
 } from "@/scripts/demandas-derivadas-de-arquivada.leitura";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
@@ -119,7 +119,7 @@ function measure() {
     });
     cruas.push(object);
   }
-  return { linhas: lerLinhas(cruas as ReadonlyArray<Record<string, unknown>>), cruas };
+  return { linhas: readRows(cruas as ReadonlyArray<Record<string, unknown>>), cruas };
 }
 
 function ofSemente<T extends { readonly demanda_id: string }>(rows: readonly T[]): T[] {
@@ -316,12 +316,12 @@ describe("the diagnosis separates waste from legitimate demand in an installatio
 
     expect(new Set(Object.values(REQUEST).filter((id) => id !== "")).size).toBe(6);
     const rows = ofSemente(measure().linhas);
-    const summary = resumir(rows);
+    const summary = summarize(rows);
     expect(summary.total, "o universo contou a demanda com canal vivo").toBe(5);
     expect(summary.porCategoria.derivada_limpa).toBe(1);
     expect(summary.porCategoria.ambigua).toBe(2);
     expect(summary.porCategoria.legitima).toBe(2);
-    for (const category of CATEGORIAS) {
+    for (const category of CATEGORIES) {
       expect(summary.porCategoria[category]).toBeGreaterThanOrEqual(0);
     }
     const ofLive = rows.find((l) => l.demanda_id === REQUEST.viva);

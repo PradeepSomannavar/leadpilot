@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { SQL_ERRORS } from "@/lib/extensions/erros-do-banco";
 import { ExtensionServiceError } from "@/lib/extensions/http";
 
-import { CATALOGO_DE_MODULOS, moduloDoCatalogo } from "./catalogo";
+import { MODULE_CATALOG, catalogModule } from "./catalogo";
 
 const operationRowSchema = z.object({
   id: z.string().uuid(),
@@ -24,7 +24,7 @@ const operationRowSchema = z.object({
 
 const appliedSchema = z.object({ applied_now: z.boolean() });
 
-export interface ModuloInstaladoView {
+export interface InstalledModuleView {
   modulo: string;
   estado: "ativo" | "suspenso";
   instalado_em: string;
@@ -32,7 +32,7 @@ export interface ModuloInstaladoView {
   motivo_suspensao: string | null;
 }
 
-export interface ModuloInstalarResultado {
+export interface ModuleInstallationResult {
   operationId: string;
   appliedNow: boolean;
 }
@@ -56,9 +56,9 @@ function dbFailure(error: { code?: string; message?: string } | null): void {
 }
 
 
-export async function listarModulos(): Promise<{
-  disponiveis: typeof CATALOGO_DE_MODULOS;
-  instalados: ModuloInstaladoView[];
+export async function listModules(): Promise<{
+  disponiveis: typeof MODULE_CATALOG;
+  instalados: InstalledModuleView[];
 }> {
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -66,19 +66,19 @@ export async function listarModulos(): Promise<{
     .select("modulo, estado, instalado_em, reaplicado_em, motivo_suspensao")
     .order("modulo", { ascending: true });
   dbFailure(error);
-  return { disponiveis: CATALOGO_DE_MODULOS, instalados: (data ?? []) as ModuloInstaladoView[] };
+  return { disponiveis: MODULE_CATALOG, instalados: (data ?? []) as InstalledModuleView[] };
 }
 
 /**
  * Instala um módulo NA INSTÂNCIA (ADR-0002, D3) — nunca numa organização. Idempotente pela
  * chave de operação: repetir com a mesma chave devolve o mesmo recibo sem reexecutar.
  */
-export async function instalarModulo(
+export async function installModule(
   actorId: string,
   operationId: string,
   module: string,
-): Promise<ModuloInstalarResultado> {
-  if (!moduloDoCatalogo(module)) {
+): Promise<ModuleInstallationResult> {
+  if (!catalogModule(module)) {
     throw new ExtensionServiceError(
       "extension_module_unknown",
       SQL_ERRORS.extension_module_unknown!.message,

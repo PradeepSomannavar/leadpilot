@@ -8,13 +8,13 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { despareaVoz } from "@/lib/voice/desparear";
-import { lerEscolhaDaOrg } from "@/lib/voice/guarda";
-import { estadoDaVoz, instalacaoOfereceVoz } from "@/lib/voice/opt-in";
+import { unpairVoice } from "@/lib/voice/desparear";
+import { readOrganizationSelection } from "@/lib/voice/guarda";
+import { voiceState, doesInstallationOfferVoice } from "@/lib/voice/opt-in";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
 
 export const dynamic = "force-dynamic";
@@ -32,14 +32,14 @@ export async function GET(): Promise<Response> {
   // blew up would make the UI offer pairing a number whose consent nobody …
   let escolha, riskAcceptedAt;
   try {
-    ({ escolha, riscoAceitoEm: riskAcceptedAt } = await lerEscolhaDaOrg(db, org.orgId));
+    ({ escolha, riscoAceitoEm: riskAcceptedAt } = await readOrganizationSelection(db, org.orgId));
   } catch (err) {
     return fail("read_failed", err instanceof Error ? err.message : String(err), 500, {
       requestId,
     });
   }
 
-  const state = estadoDaVoz(escolha, instalacaoOfereceVoz(env.WACALLS_API_BASE_URL));
+  const state = voiceState(escolha, doesInstallationOfferVoice(env.WACALLS_API_BASE_URL));
 
   return ok(
     { ...state, riscoAceitoEm: riskAcceptedAt, podeEditar: roleAtLeast(org.role, "admin") },
@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "org_voice_calls" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = putBodySchema.safeParse(await req.json().catch(() => null));
@@ -86,7 +86,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   // Turning it on in an environment without the service saves a choice that becomes no
   // capability at all, and the UI would show "on" with the pair button returning 503. …
-  if (body.enabled && !instalacaoOfereceVoz(env.WACALLS_API_BASE_URL)) {
+  if (body.enabled && !doesInstallationOfferVoice(env.WACALLS_API_BASE_URL)) {
     return fail(
       "voice_indisponivel_na_instalacao",
       t(
@@ -105,7 +105,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     const wacalls = getWacallsClient();
     if (wacalls) {
       try {
-        const result = await despareaVoz(db, wacalls, org.orgId);
+        const result = await unpairVoice(db, wacalls, org.orgId);
         deviceDisconnected = result.desapareado;
         if (result.desapareado) {
           void audit({

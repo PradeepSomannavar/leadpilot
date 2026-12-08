@@ -1,5 +1,5 @@
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, ha, semErro } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, timeAgo, assertNoError } from "../semear-demonstracao";
 
 const callId = (n: number) => `f1b00001-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const IDS = [1, 2, 3, 4].map(callId);
@@ -7,7 +7,7 @@ const IDS = [1, 2, 3, 4].map(callId);
 type Speech = ["agent" | "customer", string];
 
 function call(
-  c: Contexto,
+  c: Context,
   n: number,
   direction: "inbound" | "outbound",
   peer_phone: string,
@@ -17,7 +17,7 @@ function call(
   handled_by: "ai" | "human",
   speeches: Speech[] | null,
 ) {
-  const start = new Date(ha(minutes)).getTime();
+  const start = new Date(timeAgo(minutes)).getTime();
   const answered = seconds !== null ? new Date(start + 8_000).toISOString() : null;
   const end = new Date(start + 8_000 + (seconds ?? 22) * 1000).toISOString();
   return {
@@ -42,13 +42,13 @@ function call(
   };
 }
 
-export async function limpar(c: Contexto) {
-  semErro(await c.db.from("voice_calls").delete().eq("organization_id", c.org).in("id", IDS), "limpar chamadas");
+export async function clear(c: Context) {
+  assertNoError(await c.db.from("voice_calls").delete().eq("organization_id", c.org).in("id", IDS), "limpar chamadas");
 }
 
-export async function semear(c: Contexto) {
-  await limpar(c);
-  semErro(
+export async function seed(c: Context) {
+  await clear(c);
+  assertNoError(
     await c.db.from("voice_calls").insert([
       call(c, 1, "inbound", "+5511976540001", 95, 222, "user_ended", "ai", [
         ["agent", "Clínica Bem Viver, boa tarde! Em que posso ajudar?"],

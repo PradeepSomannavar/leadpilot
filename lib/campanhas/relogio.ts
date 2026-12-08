@@ -1,5 +1,5 @@
 
-export function horaNoFuso(instant: Date, timezone: string): number {
+export function hourInTimeZone(instant: Date, timezone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     hour: "numeric",
     hourCycle: "h23",

@@ -1,18 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { regrasDeCliente, type RegrasDeCliente } from "@/lib/schemas/settings";
+import { customerRules, type CustomerRules } from "@/lib/schemas/settings";
 
-export const REGRAS_DE_CLIENTE_PADRAO: RegrasDeCliente = {
+export const DEFAULT_CUSTOMER_RULES: CustomerRules = {
   pelaAgenda: false,
   pelaVenda: false,
   posVendaDias: 0,
 };
 
-export async function lerRegrasDeCliente(
+export async function readCustomerRules(
   db: SupabaseClient,
   organizationId: string,
-): Promise<RegrasDeCliente> {
+): Promise<CustomerRules> {
   const { data, error } = await db
     .from("organizations")
     .select("settings")
@@ -24,8 +24,8 @@ export async function lerRegrasDeCliente(
       organization_id: organizationId,
       error: error.message,
     });
-    return REGRAS_DE_CLIENTE_PADRAO;
+    return DEFAULT_CUSTOMER_RULES;
   }
-  if (!data) return REGRAS_DE_CLIENTE_PADRAO;
-  return regrasDeCliente((data as { settings?: unknown }).settings);
+  if (!data) return DEFAULT_CUSTOMER_RULES;
+  return customerRules((data as { settings?: unknown }).settings);
 }

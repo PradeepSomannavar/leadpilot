@@ -1,12 +1,12 @@
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { ERRO_SEM_CANAL, ehSemCanalDeAtendimento } from "@/lib/atendimento/erro-de-canal";
+import { ERRO_SEM_CANAL, isMissingServiceChannel } from "@/lib/atendimento/erro-de-canal";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { invalidarRetrato } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot } from "@/lib/cron/piso-ocioso";
 import {
   createSupabaseFollowupGateDb,
   resolveAgentForAutomaticTrigger,
@@ -14,7 +14,7 @@ import {
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
 
-export const MENSAGEM_SEM_NUMERO_CONECTADO =
+export const NO_CONNECTED_NUMBER_MESSAGE =
   "Connect a WhatsApp number before starting the follow-up.";
 
 export const ENROLLMENT_LIST_COLUMNS =
@@ -128,11 +128,11 @@ export async function enrollFollowupFlow(
       : await beginServiceAtOrigin(supabase, organizationId, contactId);
     if (input.resolveServiceBoundary) await assertServiceBoundarySupabase(supabase, boundary);
   } catch (errorLocal) {
-    if (!ehSemCanalDeAtendimento(errorLocal)) throw errorLocal;
+    if (!isMissingServiceChannel(errorLocal)) throw errorLocal;
     return {
       ok: false,
       code: ERRO_SEM_CANAL,
-      message: MENSAGEM_SEM_NUMERO_CONECTADO,
+      message: NO_CONNECTED_NUMBER_MESSAGE,
       status: 409,
     };
   }
@@ -174,7 +174,7 @@ export async function enrollFollowupFlow(
 
 
 
-  invalidarRetrato();
+  invalidateSnapshot();
 
   if (input.actorUserId) {
     void audit({

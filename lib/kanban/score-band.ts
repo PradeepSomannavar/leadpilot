@@ -9,22 +9,22 @@ export const SCORE_BAND_LABELS = {
 } as const satisfies Record<ScoreBand, string>;
 
 
-export const LIMIAR_QUENTE = 70;
-export const LIMIAR_MORNO = 40;
+export const HOT_THRESHOLD = 70;
+export const WARM_THRESHOLD = 40;
 
 export const BANDA = 5;
 
 
-export const FAIXA_LIMITES = {
-  quente: { min: LIMIAR_QUENTE - BANDA, max: 100 },
-  morno: { min: LIMIAR_MORNO - BANDA, max: LIMIAR_QUENTE + BANDA },
-  frio: { min: 0, max: LIMIAR_MORNO + BANDA },
+export const BAND_LIMITS = {
+  quente: { min: HOT_THRESHOLD - BANDA, max: 100 },
+  morno: { min: WARM_THRESHOLD - BANDA, max: HOT_THRESHOLD + BANDA },
+  frio: { min: 0, max: WARM_THRESHOLD + BANDA },
 } as const satisfies Record<ScoreBand, { min: number; max: number }>;
 
 
 function rawBand(score: number): ScoreBand {
-  if (score >= LIMIAR_QUENTE) return "quente";
-  if (score >= LIMIAR_MORNO) return "morno";
+  if (score >= HOT_THRESHOLD) return "quente";
+  if (score >= WARM_THRESHOLD) return "morno";
   return "frio";
 }
 
@@ -35,8 +35,8 @@ const ORDER: Record<ScoreBand, number> = { frio: 0, morno: 1, quente: 2 };
 
 
 const THRESHOLD_OF: Record<ScoreBand, number> = {
-  quente: LIMIAR_QUENTE,
-  morno: LIMIAR_MORNO,
+  quente: HOT_THRESHOLD,
+  morno: WARM_THRESHOLD,
   frio: 0,
 };
 

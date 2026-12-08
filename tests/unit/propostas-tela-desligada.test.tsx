@@ -14,10 +14,10 @@ vi.mock("@/lib/auth/server", () => ({
   requireAuth: vi.fn(async () => ({ id: "u-1" })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: "org-1", role: "admin" })),
 }));
-vi.mock("@/lib/organizacao/capacidades", () => ({ capacidadesDaOrganizacao: mocks.capacidades }));
+vi.mock("@/lib/organizacao/capacidades", () => ({ organizationCapabilities: mocks.capacidades }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-import PropostasLayout from "@/app/app/proposals/layout";
+import ProposalsLayout from "@/app/app/proposals/layout";
 
 describe("layout de /app/proposals", () => {
   beforeEach(() => {
@@ -27,13 +27,13 @@ describe("layout de /app/proposals", () => {
 
   it("desligada: notFound, sem renderizar a tela", async () => {
     mocks.capacidades.mockResolvedValue([]);
-    await expect(PropostasLayout({ children: "tela" })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(ProposalsLayout({ children: "tela" })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(mocks.capacidades).toHaveBeenCalledWith(expect.anything(), "org-1");
   });
 
   it("ligada: renderiza os filhos (controle positivo)", async () => {
     mocks.capacidades.mockResolvedValue(["propostas"]);
-    const r = await PropostasLayout({ children: "tela" });
+    const r = await ProposalsLayout({ children: "tela" });
     expect(mocks.notFound).not.toHaveBeenCalled();
     expect(JSON.stringify(r)).toContain("tela");
   });

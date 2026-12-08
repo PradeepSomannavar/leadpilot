@@ -9,7 +9,7 @@ interface Props {
   onLimpar?: () => void;
 }
 
-export function EmptyPorFiltro({ filtros: filters, onLimpar: onClear }: Props) {
+export function EmptyByFilter({ filtros: filters, onLimpar: onClear }: Props) {
   const t = useT();
   return (
     <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">

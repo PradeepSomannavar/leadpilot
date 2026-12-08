@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/users/nome-do-atendente", () => ({
-  nomesDosAtendentes: vi.fn(async () => new Map()),
+  agentNames: vi.fn(async () => new Map()),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -78,7 +78,7 @@ describe("client metadata does not control media derivation", () => {
         json: async () => ({ success: true, data: { messageId: "wamid.OK" } }),
       })),
     );
-    const { supabase, capturas } = criarDubleDoHandler({
+    const { supabase, capturas } = createHandlerDouble({
       conversation: conversation,
       organizacao: { settings: {}, status: "active" },
     });

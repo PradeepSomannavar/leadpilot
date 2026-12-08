@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { resumirPainelDoDia, type ReservaDoPainel } from "./painel-do-dia";
+import { summarizeDailyDashboard, type DashboardBooking } from "./painel-do-dia";
 
 const BRASILIA = "America/Sao_Paulo";
 
-function reservation(over: Partial<ReservaDoPainel> & { id: string }): ReservaDoPainel {
+function reservation(over: Partial<DashboardBooking> & { id: string }): DashboardBooking {
   return {
     inicio: "2026-11-08T13:00:00.000Z",
     fim: "2026-11-08T14:00:00.000Z",
@@ -19,7 +19,7 @@ function reservation(over: Partial<ReservaDoPainel> & { id: string }): ReservaDo
 
 describe("summarize daily dashboard", () => {
   it("(a) sums expected people using party_size, keeping each class's capacity separate", () => {
-    const dashboard = resumirPainelDoDia("2026-11-08", BRASILIA, [
+    const dashboard = summarizeDailyDashboard("2026-11-08", BRASILIA, [
       reservation({ id: "r1", turmaId: "turma-a", turma: "Manhã", capacidade: 8, pessoas: 2 }),
       reservation({ id: "r2", turmaId: "turma-a", turma: "Manhã", capacidade: 8, pessoas: 1 }),
       reservation({ id: "r3", turmaId: "turma-b", turma: "Tarde", capacidade: 4, pessoas: 3, situacao: "pending" }),
@@ -36,19 +36,19 @@ describe("summarize daily dashboard", () => {
   });
 
   it("(b) confirmed percentage with 0, 1, and 3 reservations", () => {
-    expect(resumirPainelDoDia("2026-11-08", BRASILIA, []).totais.percentual).toBeNull();
+    expect(summarizeDailyDashboard("2026-11-08", BRASILIA, []).totais.percentual).toBeNull();
 
-    const one = resumirPainelDoDia("2026-11-08", BRASILIA, [reservation({ id: "r1" })]);
+    const one = summarizeDailyDashboard("2026-11-08", BRASILIA, [reservation({ id: "r1" })]);
     expect(one.totais).toMatchObject({ reservas: 1, confirmadas: 1, percentual: 100 });
 
-    const three = resumirPainelDoDia("2026-11-08", BRASILIA, [
+    const three = summarizeDailyDashboard("2026-11-08", BRASILIA, [
       reservation({ id: "r1", situacao: "confirmed" }),
       reservation({ id: "r2", situacao: "confirmed" }),
       reservation({ id: "r3", situacao: "pending" }),
     ]);
     expect(three.totais).toMatchObject({ reservas: 3, confirmadas: 2, percentual: 67 });
 
-    const oneOfThree = resumirPainelDoDia("2026-11-08", BRASILIA, [
+    const oneOfThree = summarizeDailyDashboard("2026-11-08", BRASILIA, [
       reservation({ id: "r1", situacao: "confirmed" }),
       reservation({ id: "r2", situacao: "pending" }),
       reservation({ id: "r3", situacao: "pending" }),
@@ -57,7 +57,7 @@ describe("summarize daily dashboard", () => {
   });
 
   it("(c) an empty day returns an empty structure and explicit percentage — no division by zero", () => {
-    const dashboard = resumirPainelDoDia("2026-11-08", BRASILIA, []);
+    const dashboard = summarizeDailyDashboard("2026-11-08", BRASILIA, []);
     expect(dashboard).toMatchObject({ dia: "2026-11-08", fuso: BRASILIA, vazio: true, linhas: [] });
     expect(dashboard.linhas).toEqual([]);
     expect(dashboard.totais).toEqual({
@@ -72,7 +72,7 @@ describe("summarize daily dashboard", () => {
   });
 
   it("(d) the day belongs to the ORGANIZATION: 23:00 Brasília falls on the right day, 00:30 does not", () => {
-    const dashboard = resumirPainelDoDia("2026-11-08", BRASILIA, [
+    const dashboard = summarizeDailyDashboard("2026-11-08", BRASILIA, [
       reservation({ id: "r-noite", inicio: "2026-11-09T02:00:00.000Z", fim: "2026-11-09T03:00:00.000Z" }),
       reservation({ id: "r-madrugada", inicio: "2026-11-09T03:30:00.000Z", fim: "2026-11-09T04:30:00.000Z" }),
       reservation({ id: "r-vespera", inicio: "2026-11-08T02:00:00.000Z", fim: "2026-11-08T03:00:00.000Z" }),
@@ -81,14 +81,14 @@ describe("summarize daily dashboard", () => {
     expect(dashboard.totais.reservas).toBe(1);
     expect(dashboard.linhas[0]?.inicio).toBe("2026-11-09T02:00:00.000Z");
 
-    const next = resumirPainelDoDia("2026-11-09", BRASILIA, [
+    const next = summarizeDailyDashboard("2026-11-09", BRASILIA, [
       reservation({ id: "r-madrugada", inicio: "2026-11-09T03:30:00.000Z", fim: "2026-11-09T04:30:00.000Z" }),
     ]);
     expect(next.totais.reservas).toBe(1);
   });
 
   it("cancelled and no_show are not daily reservations — neither inflates the denominator or people", () => {
-    const dashboard = resumirPainelDoDia("2026-11-08", BRASILIA, [
+    const dashboard = summarizeDailyDashboard("2026-11-08", BRASILIA, [
       reservation({ id: "r1", situacao: "confirmed" }),
       reservation({ id: "r2", situacao: "cancelled", pessoas: 5 }),
       reservation({ id: "r3", situacao: "no_show", pessoas: 5 }),

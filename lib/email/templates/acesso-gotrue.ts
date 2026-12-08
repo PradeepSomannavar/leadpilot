@@ -1,14 +1,14 @@
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
-import { estruturaDeEmail } from "./estrutura";
-import { preencher } from "./texto";
+import { emailStructure } from "./estrutura";
+import { fill } from "./texto";
 
 
-export type ModeloDeAcesso = "confirmation" | "recovery";
+export type AccessTemplate = "confirmation" | "recovery";
 
-export const MODELOS_DE_ACESSO: readonly ModeloDeAcesso[] = ["confirmation", "recovery"];
+export const ACCESS_TEMPLATES: readonly AccessTemplate[] = ["confirmation", "recovery"];
 
 interface CopyOfTemplate {
   assunto: string;
@@ -18,8 +18,8 @@ interface CopyOfTemplate {
   rodape: string;
 }
 
-function copyOfTemplate(template: ModeloDeAcesso, brand: MarcaDeSaida, language: Idioma): CopyOfTemplate {
-  const t = (text: string) => preencher(traduzir(text, language), { marca: brand.nome });
+function copyOfTemplate(template: AccessTemplate, brand: OutputBranding, language: Idioma): CopyOfTemplate {
+  const t = (text: string) => fill(translate(text, language), { marca: brand.nome });
 
   if (template === "confirmation") {
     return {
@@ -44,26 +44,26 @@ function copyOfTemplate(template: ModeloDeAcesso, brand: MarcaDeSaida, language:
   };
 }
 
-export function assuntoDoModelo(
-  templateLocal: ModeloDeAcesso,
-  brandLocal: MarcaDeSaida,
+export function templateSubject(
+  templateLocal: AccessTemplate,
+  brandLocal: OutputBranding,
   languageLocal: Idioma = IDIOMA_PADRAO,
 ): string {
   return copyOfTemplate(templateLocal, brandLocal, languageLocal).assunto;
 }
 
-export function montarTemplateDeAcesso(
-  templateLocal2: ModeloDeAcesso,
-  brandLocal2: MarcaDeSaida,
+export function buildAccessTemplate(
+  templateLocal2: AccessTemplate,
+  brandLocal2: OutputBranding,
   languageLocal2: Idioma = IDIOMA_PADRAO,
 ): string {
   const t = copyOfTemplate(templateLocal2, brandLocal2, languageLocal2);
 
   const destination = "{{ .RedirectTo }}&token_hash={{ .TokenHash }}";
 
-  return estruturaDeEmail(
+  return emailStructure(
     brandLocal2,
-    `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
+    `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${OUTPUT_NEUTRALS.texto}">
       ${escapeHtml(t.titulo)}
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
@@ -74,11 +74,11 @@ export function montarTemplateDeAcesso(
         ${escapeHtml(t.botao)}
       </a>
     </p>
-    <p style="margin:0 0 8px;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
-      ${escapeHtml(traduzir("Or copy and paste this link into your browser:", languageLocal2))}<br>
+    <p style="margin:0 0 8px;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">
+      ${escapeHtml(translate("Or copy and paste this link into your browser:", languageLocal2))}<br>
       <span style="word-break:break-all;color:${brandLocal2.accent}">${destination}</span>
     </p>
-    <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
+    <p style="margin:24px 0 0;font-size:13px;color:${OUTPUT_NEUTRALS.suave}">
       ${escapeHtml(t.rodape)}
     </p>`,
     languageLocal2,

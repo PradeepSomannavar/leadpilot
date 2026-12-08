@@ -6,7 +6,7 @@ const identifier = z
   .min(1)
   .max(512)
   .regex(/^[A-Za-z0-9._~-]+$/);
-export const identificadoresGoogleSchema = z
+export const googleIdentifiersSchema = z
   .object({
     gclid: identifier.optional(),
     gbraid: identifier.optional(),
@@ -14,16 +14,16 @@ export const identificadoresGoogleSchema = z
   })
   .refine((v) => Boolean(v.gclid || v.gbraid || v.wbraid));
 
-export type IdentificadoresGoogle = z.infer<typeof identificadoresGoogleSchema>;
+export type GoogleIdentifiers = z.infer<typeof googleIdentifiersSchema>;
 
 /** Nunca converte um identificador iOS em gclid nem aceita macros não resolvidas. */
-export function lerIdentificadoresGoogle(value: unknown): IdentificadoresGoogle | null {
-  const read = identificadoresGoogleSchema.safeParse(value);
+export function readGoogleIdentifiers(value: unknown): GoogleIdentifiers | null {
+  const read = googleIdentifiersSchema.safeParse(value);
   return read.success ? read.data : null;
 }
 
 
-export function identificadorParaUpload(ids: IdentificadoresGoogle): IdentificadoresGoogle {
+export function uploadIdentifier(ids: GoogleIdentifiers): GoogleIdentifiers {
   if (ids.gclid) return { gclid: ids.gclid };
   if (ids.gbraid) return { gbraid: ids.gbraid };
   return { wbraid: ids.wbraid };

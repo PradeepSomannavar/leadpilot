@@ -1,8 +1,8 @@
 
 import { registerAction } from "@/lib/automation/actions";
-import { portaDaAplicacao } from "@/lib/db";
+import { applicationPort } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { aplicarPlanoDeTarefas } from "@/lib/tarefas/plano";
+import { applyTaskPlan } from "@/lib/tarefas/plano";
 
 async function execute(
   ctx: ActionCtx,
@@ -19,7 +19,7 @@ async function execute(
     return { type: "apply_task_plan", status: "skipped", detail: { reason: "no_target" } };
   }
 
-  const resultado = await aplicarPlanoDeTarefas(portaDaAplicacao(), {
+  const resultado = await applyTaskPlan(applicationPort(), {
     organizationId: ctx.organizationId,
     leadId: lead.id,
     planoId: planId,

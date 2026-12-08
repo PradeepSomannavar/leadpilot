@@ -15,20 +15,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import {
   useContactDuplicates,
-  type GrupoDuplicado,
+  type DuplicateGroup,
 } from "@/hooks/contacts/useContactDuplicates";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
-import { useDispensarParecido } from "@/hooks/contacts/useDispensarParecido";
+import { useDismissSimilarContact } from "@/hooks/contacts/useDispensarParecido";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { MotivoDeDuplicidade } from "@/lib/contacts/duplicados";
-import { ComparacaoDeFichas } from "@/components/contacts/ComparacaoDeFichas";
+import type { DuplicateReason } from "@/lib/contacts/duplicados";
+import { RecordComparison } from "@/components/contacts/ComparacaoDeFichas";
 import {
-  ConfirmarJuncao,
-  avisarResultadoDaJuncao,
+  ConfirmMerge,
+  notifyMergeResult,
 } from "@/components/contacts/ConfirmarJuncao";
 
 interface Props {
@@ -36,7 +36,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
 }
 
-const LABEL_OF_REASON: Record<MotivoDeDuplicidade, string> = {
+const LABEL_OF_REASON: Record<DuplicateReason, string> = {
   telefone: "same phone number",
   email: "same email",
   telefone_em_conflito: "phone number WhatsApp left in conflict",
@@ -49,7 +49,7 @@ function GroupOfDuplicates({
   grupo: group,
   onFundido: onMerged,
 }: {
-  grupo: GrupoDuplicado;
+  grupo: DuplicateGroup;
   onFundido: () => void;
 }) {
   const t = useT();
@@ -59,10 +59,10 @@ function GroupOfDuplicates({
 
   const secondaryItems = group.contatos.map((c) => c.id).filter((id) => id !== primary);
   const contactPrimary = group.contatos.find((c) => c.id === primary);
-  const nameOfWhoStays = contactPrimary ? rotuloDoContato(contactPrimary, t) : "";
+  const nameOfWhoStays = contactPrimary ? contactLabel(contactPrimary, t) : "";
   const namesAbsorbedItems = group.contatos
     .filter((c) => c.id !== primary)
-    .map((c) => rotuloDoContato(c, t))
+    .map((c) => contactLabel(c, t))
     .join(", ");
 
   async function mergeLocal() {
@@ -72,7 +72,7 @@ function GroupOfDuplicates({
         primary_contact_id: primary,
         secondary_contact_ids: secondaryItems,
       });
-      avisarResultadoDaJuncao(res.data, t);
+      notifyMergeResult(res.data, t);
       onMerged();
     } catch {
       /* showApiError já falou no toast */
@@ -102,7 +102,7 @@ function GroupOfDuplicates({
               aria-label={t("Keep this record")}
             />
             <span className="min-w-0">
-              <span className="block truncate font-medium">{rotuloDoContato(c, t)}</span>
+              <span className="block truncate font-medium">{contactLabel(c, t)}</span>
               <span className="block truncate text-muted-foreground">{c.email ?? "—"}</span>
               <span className="block truncate text-muted-foreground">
                 {c.phone_number ? phoneForDisplay(c.phone_number) : "—"}
@@ -136,7 +136,7 @@ function GroupOfDuplicates({
         </Button>
       </div>
 
-      <ConfirmarJuncao
+      <ConfirmMerge
         aberto={confirming}
         onAbertoChange={setConfirming}
         nomeDeQuemFica={nameOfWhoStays}
@@ -153,13 +153,13 @@ function GroupSimilar({
   onFundido: onMergedLocal,
   podeJuntar: canMerge,
 }: {
-  grupo: GrupoDuplicado;
+  grupo: DuplicateGroup;
   onFundido: () => void;
   podeJuntar: boolean;
 }) {
   const t = useT();
   const merge = useMergeContacts();
-  const dismiss = useDispensarParecido();
+  const dismiss = useDismissSimilarContact();
   const [primaryLocal, setPrimaryLocal] = useState(groupLocal.principal_sugerido);
   const [confirmingLocal, setConfirmingLocal] = useState(false);
 
@@ -169,8 +169,8 @@ function GroupSimilar({
   const secondary = primaryLocal === idA ? idB : idA;
   const contactPrimaryLocal = groupLocal.contatos.find((c) => c.id === primaryLocal);
   const contactAbsorbed = groupLocal.contatos.find((c) => c.id !== primaryLocal);
-  const nameOfWhoStaysLocal = contactPrimaryLocal ? rotuloDoContato(contactPrimaryLocal, t) : "";
-  const nameAbsorbed = contactAbsorbed ? rotuloDoContato(contactAbsorbed, t) : "";
+  const nameOfWhoStaysLocal = contactPrimaryLocal ? contactLabel(contactPrimaryLocal, t) : "";
+  const nameAbsorbed = contactAbsorbed ? contactLabel(contactAbsorbed, t) : "";
 
   async function mergeLocal2() {
     setConfirmingLocal(false);
@@ -179,7 +179,7 @@ function GroupSimilar({
         primary_contact_id: primaryLocal,
         secondary_contact_ids: [secondary],
       });
-      avisarResultadoDaJuncao(res.data, t);
+      notifyMergeResult(res.data, t);
       onMergedLocal();
     } catch {
       /* showApiError já falou no toast */
@@ -205,7 +205,7 @@ function GroupSimilar({
         {t("Grouped by")}: {t(LABEL_OF_REASON.nome_parecido)}
       </p>
 
-      <ComparacaoDeFichas
+      <RecordComparison
         ids={[idA, idB]}
         principalId={primaryLocal}
         onEscolherPrincipal={canMerge ? setPrimaryLocal : undefined}
@@ -228,7 +228,7 @@ function GroupSimilar({
           >
             {merge.isPending ? t("Merging…") : t("Merge")}
           </Button>
-          <ConfirmarJuncao
+          <ConfirmMerge
             aberto={confirmingLocal}
             onAbertoChange={setConfirmingLocal}
             nomeDeQuemFica={nameOfWhoStaysLocal}

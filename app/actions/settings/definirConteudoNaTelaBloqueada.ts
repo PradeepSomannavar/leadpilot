@@ -7,17 +7,17 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import {
-  conteudoNaTelaBloqueada,
-  conteudoNaTelaBloqueadaWriteSchema,
-  type ConteudoNaTelaBloqueada,
+  lockScreenContent,
+  lockScreenContentWriteSchema,
+  type LockScreenContent,
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Codes, not sentences: the screen translates them. */
-export type ErroTelaBloqueada =
+export type LockScreenError =
   | "invalido"
   | "sessao"
   | "somente_leitura"
@@ -26,13 +26,13 @@ export type ErroTelaBloqueada =
   | "mfa"
   | "falha";
 
-export type RespostaTelaBloqueada =
-  | { ok: true; valor: ConteudoNaTelaBloqueada; mudou: boolean }
-  | { ok: false; erro: ErroTelaBloqueada };
+export type LockScreenResponse =
+  | { ok: true; valor: LockScreenContent; mudou: boolean }
+  | { ok: false; erro: LockScreenError };
 
-export async function definirConteudoNaTelaBloqueada(value: ConteudoNaTelaBloqueada): Promise<RespostaTelaBloqueada> {
+export async function setLockScreenContent(value: LockScreenContent): Promise<LockScreenResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
-  const entrada = conteudoNaTelaBloqueadaWriteSchema.safeParse(value);
+  const entrada = lockScreenContentWriteSchema.safeParse(value);
   if (!entrada.success) return { ok: false, erro: "invalido" };
 
   const user = await loadAuthUser();
@@ -41,7 +41,7 @@ export async function definirConteudoNaTelaBloqueada(value: ConteudoNaTelaBloque
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, erro: "sem_empresa" };
   if (org.role !== "admin") return { ok: false, erro: "sem_permissao" };
-  if (await mfaEmDivida()) return { ok: false, erro: "mfa" };
+  if (await isMfaOutstanding()) return { ok: false, erro: "mfa" };
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin
@@ -52,7 +52,7 @@ export async function definirConteudoNaTelaBloqueada(value: ConteudoNaTelaBloque
   if (readError) return { ok: false, erro: "falha" };
 
   const settings = (current?.settings ?? {}) as Record<string, unknown>;
-  const previous = conteudoNaTelaBloqueada(settings);
+  const previous = lockScreenContent(settings);
   if (previous === entrada.data) return { ok: true, valor: previous, mudou: false };
 
   const notifications = (settings.notificacoes ?? {}) as Record<string, unknown>;

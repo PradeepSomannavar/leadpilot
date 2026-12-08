@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { doEventoDoGoogle, type EventoDoGoogle } from "./evento";
-import { ehEventoNosso } from "./escrita";
-import { classificarErroDoGoogle } from "./erros";
+import { fromGoogleEvent, type GoogleEvent } from "./evento";
+import { isOurEvent } from "./escrita";
+import { classifyGoogleError } from "./erros";
 import { googleTransport, GoogleHttpError, type GoogleFetch } from "./transport";
 import { calendarSnapshotSchema, googleRpc, type CalendarFence } from "./sync-store";
 import { reconcileAppointment, tokenForConnection } from "./sync-executor";
 
-export function mensagemDaRecusaDeLeitura(errorLocal: unknown): string {
+export function readRejectionMessage(errorLocal: unknown): string {
   if (errorLocal instanceof GoogleHttpError) {
-    return classificarErroDoGoogle(errorLocal, "sincronizar").mensagem;
+    return classifyGoogleError(errorLocal, "sincronizar").mensagem;
   }
   return "The reading didn't finish. Try syncing again in the settings.";
 }
@@ -103,7 +103,7 @@ export async function syncCalendar(
       throw new Error("Invalid coverage window.");
     }
     for (const rawEvent of page.items) {
-      const event = rawEvent as EventoDoGoogle;
+      const event = rawEvent as GoogleEvent;
       const eventId = event.id!.trim();
       const linkedAppointmentId = linkedByEventId.get(eventId);
       if (linkedAppointmentId) {
@@ -119,9 +119,9 @@ export async function syncCalendar(
         pruneIds.add(eventId);
         continue;
       }
-      if (ehEventoNosso(event.id))
+      if (isOurEvent(event.id))
         throw new Error("Product event with no link. Review the old publication.");
-      const read = doEventoDoGoogle(event, { fusoDoCalendario: timeZone! });
+      const read = fromGoogleEvent(event, { fusoDoCalendario: timeZone! });
       if (read.tipo === "recusado")
         throw new Error("Invalid event. The reading wasn't completed.");
       if (read.tipo === "cancelado") {
@@ -166,7 +166,7 @@ export async function syncCalendar(
   } catch (e) {
     try {
       if (e instanceof GoogleHttpError && e.status === 410) await call("reset");
-      else await call("error", { message: mensagemDaRecusaDeLeitura(e) });
+      else await call("error", { message: readRejectionMessage(e) });
     } catch {
       /* fence vencido não grava diagnóstico tardio */
     }

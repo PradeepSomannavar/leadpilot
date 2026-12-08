@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { abrirArquivoDoWebhook } from "./arquivo-de-webhook";
+import { openWebhookArchive } from "./arquivo-de-webhook";
 
 function adminThatGuard() {
   const rows: Array<Record<string, unknown>> = [];
@@ -24,7 +24,7 @@ describe("The webhook archive never stores header credentials", () => {
       authorization: "Bearer qualquer",
       "x-hub-signature-256": "sha256=abc",
     });
-    await abrirArquivoDoWebhook(admin, {
+    await openWebhookArchive(admin, {
       organizationId: "org",
       channelSessionId: "sessao",
       provider: "generic",
@@ -39,7 +39,7 @@ describe("The webhook archive never stores header credentials", () => {
 
   it("⭐ The Telegram bot webhook secret is excluded — it is the full secret, not a signature", async () => {
     const { admin, linhas: rowsLocal2 } = adminThatGuard();
-    await abrirArquivoDoWebhook(admin, {
+    await openWebhookArchive(admin, {
       organizationId: "org",
       channelSessionId: "sessao",
       provider: "telegram",

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, type BancoFalso, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, type FakeDb, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -9,24 +9,24 @@ const h = vi.hoisted(() => ({
   audit: vi.fn(),
   ligada: true,
   provedor: "stripe" as "stripe" | "asaas" | null,
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, loadAuthUser: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, loadAuthUser: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
+  isModuleEnabled: async (_db: unknown, moduleEnabled: string) => moduleEnabled === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ provedorDaInstalacao: async () => h.provedor }));
+vi.mock("@/lib/cobranca/configuracao", () => ({ installationProvider: async () => h.provedor }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 
 import { POST } from "./route";
 
@@ -37,21 +37,21 @@ const request = (body: unknown) =>
     method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" },
   });
 
-let response: Resposta;
+let response: Answer;
 beforeEach(() => {
   vi.clearAllMocks();
   h.ligada = true;
   h.provedor = "stripe";
   h.escrita.mockResolvedValue({ user: { id: h.ator }, platformAdmin: { user_id: h.ator, scope: "full", mfa_required: false } });
   response = { data: PLANO };
-  h.banco = bancoFalso(() => response);
+  h.banco = fakeDb(() => response);
 });
 
 describe("POST /api/v1/admin/cobranca/planos", () => {
   it("⭐ USD plan with Stripe (migration 9332): saves the requested currency", async () => {
     const res = await POST(request({ ...BODY, moeda: "USD" }));
     expect(res.status).toBe(201);
-    expect(argumentos(h.banco.cadeias[0]!, "insert")?.[0]).toEqual({ ...BODY, moeda: "USD", updated_by: h.ator });
+    expect(args(h.banco.cadeias[0]!, "insert")?.[0]).toEqual({ ...BODY, moeda: "USD", updated_by: h.ator });
   });
 
   it("⭐ EUR plan with Asaas: 422 with a message, nothing saved — Asaas would charge the amount as BRL", async () => {
@@ -74,7 +74,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     expect(h.banco.cadeias).toHaveLength(1);
     const [insercao] = h.banco.cadeias;
     expect(insercao!.tabela).toBe("cobranca_planos");
-    expect(argumentos(insercao!, "insert")?.[0]).toEqual({ ...BODY, updated_by: h.ator });
+    expect(args(insercao!, "insert")?.[0]).toEqual({ ...BODY, updated_by: h.ator });
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "cobranca.plano_salvo", actorUserId: h.ator, resourceId: PLANO.id }),
     );
@@ -87,7 +87,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
   });
 
   it("support_readonly → 403 forbidden_scope, nothing saved", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only"));
     const res = await POST(request(BODY));
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");

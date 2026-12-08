@@ -10,7 +10,7 @@ export interface ClassifierContextMessage {
 }
 
 
-export function contextoDoClassificador(messages: readonly ClassifierContextMessage[], quantity = CLASSIFIER_CONTEXT_MESSAGES) {
+export function classifierContext(messages: readonly ClassifierContextMessage[], quantity = CLASSIFIER_CONTEXT_MESSAGES) {
   const limit = Math.max(0, Math.min(MAX_CLASSIFIER_CONTEXT_MESSAGES, quantity));
   return limit === 0 ? [] : messages.slice(-limit).map((m) => ({ ...m, body: m.body.slice(0, MAX_CLASSIFIER_CONTEXT_CHARS) }));
 }

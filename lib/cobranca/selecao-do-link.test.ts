@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selecionarPlanoDoLink } from "./selecao-do-link";
+import { selectLinkPlan } from "./selecao-do-link";
 
 const ids = [
   "10000000-0000-4000-8000-000000000001",
@@ -9,7 +9,7 @@ const ids = [
 ] as const;
 const offered = ids.map((id) => ({ id }));
 const resolve = (request: string | string[] | undefined, invitation = false) =>
-  selecionarPlanoDoLink(request, offered, ids[0], invitation);
+  selectLinkPlan(request, offered, ids[0], invitation);
 
 describe("Plan selection through a public link", () => {
   it.each(ids)("Selects exactly the offered plan %s", (id) => {
@@ -24,7 +24,7 @@ describe("Plan selection through a public link", () => {
   });
   it("Without offered plans, ignores the link without notice or hiding Google", () => {
     for (const requestLocal2 of [ids[1], "abc"]) {
-      expect(selecionarPlanoDoLink(requestLocal2, [], undefined, false)).toEqual({ planoInicial: undefined, linkInvalido: false, linkEscolheuPlano: false });
+      expect(selectLinkPlan(requestLocal2, [], undefined, false)).toEqual({ planoInicial: undefined, linkInvalido: false, linkEscolheuPlano: false });
     }
   });
   it("Invitation takes precedence over valid or invalid plan selection", () => {

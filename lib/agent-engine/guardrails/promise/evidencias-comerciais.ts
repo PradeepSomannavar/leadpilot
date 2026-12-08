@@ -1,43 +1,43 @@
 
-export interface EvidenciaComercial {
-  origem: OrigemDaEvidencia;
+export interface CommercialOfferEvidence {
+  origem: EvidenceSource;
   referencia: string;
   titulo: string;
   conteudo: string;
 }
 
 
-export type OrigemDaEvidencia = "catalogo" | "conhecimento" | "servidor_externo";
+export type EvidenceSource = "catalogo" | "conhecimento" | "servidor_externo";
 
-const ORIGINS: readonly OrigemDaEvidencia[] = ["conhecimento", "catalogo", "servidor_externo"];
+const ORIGINS: readonly EvidenceSource[] = ["conhecimento", "catalogo", "servidor_externo"];
 
 import { anonymize } from "@/lib/ai/anonymize";
-import { canonizarTipoDeFonte, type TipoDeFonteId } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType, type SourceTypeId } from "@/lib/ai/rag/tipos-de-fonte";
 import type { Queryable } from "../../queue/queue";
 
 /**
  * Lista de PERMISSÃO, não de bloqueio: "Conversas anteriores" guarda o que o
  * CLIENTE escreveu, e um cliente não autoriza oferta.
  */
-const OFFER_EVIDENCE_TYPES: ReadonlySet<TipoDeFonteId> = new Set([
+const OFFER_EVIDENCE_TYPES: ReadonlySet<SourceTypeId> = new Set([
   "faq",
   "documento",
   "catalogo",
 ]);
 
-export function fontesQueProvamOferta(
+export function sourcesSupportingOffer(
   sources: readonly { id: string; source_type: string }[],
 ): string[] {
   return sources
     .filter((f) => {
-      const type = canonizarTipoDeFonte(f.source_type);
+      const type = canonicalizeSourceType(f.source_type);
       return type !== null && OFFER_EVIDENCE_TYPES.has(type);
     })
     .map((f) => f.id);
 }
 
 
-export async function carregarFontesQueProvamOferta(
+export async function loadSourcesSupportingOffer(
   db: Queryable,
   tenantId: string,
   agentSources: readonly string[],
@@ -47,7 +47,7 @@ export async function carregarFontesQueProvamOferta(
     "select id::text as id, source_type from ai_knowledge_sources where organization_id = $1 and id = any($2::uuid[])",
     [tenantId, agentSources],
   );
-  return fontesQueProvamOferta(rows);
+  return sourcesSupportingOffer(rows);
 }
 
 const MAX_EVIDENCE = 20;
@@ -82,12 +82,12 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-export function criarEvidenciasComerciaisDoTurno(enabledSources: readonly string[]) {
+export function createTurnCommercialEvidence(enabledSources: readonly string[]) {
   const sources = new Set(enabledSources);
-  const evidenceItems = new Map<string, EvidenciaComercial>();
+  const evidenceItems = new Map<string, CommercialOfferEvidence>();
 
 
-  function storeItem(evidence: EvidenciaComercial): boolean {
+  function storeItem(evidence: CommercialOfferEvidence): boolean {
     const key = `${evidence.origem}:${evidence.referencia}`;
     evidenceItems.delete(key);
     // Nunca cortar uma frase: a ressalva no fim pode mudar toda a autorização.
@@ -164,7 +164,7 @@ export function criarEvidenciasComerciaisDoTurno(enabledSources: readonly string
       const raw =
         typeof part === "string" ? text(part) : part == null ? null : JSON.stringify(part);
       if (!raw) return;
-      const evidence: EvidenciaComercial = {
+      const evidence: CommercialOfferEvidence = {
         origem: "servidor_externo",
         referencia: `${name}:${remoteQueries}${parts.length > 1 ? `.${i + 1}` : ""}`,
         titulo: `Lookup in the external system: ${name}`,
@@ -181,7 +181,7 @@ export function criarEvidenciasComerciaisDoTurno(enabledSources: readonly string
     registrarLeituraRemota: recordRemoteRead,
     // Relevância escolhe o CONTEXTO, nunca concede autorização. O classificador
     // recebe os trechos completos, inclusive condições/negações, e decide.
-    ler: (candidate = ""): EvidenciaComercial[] => {
+    ler: (candidate = ""): CommercialOfferEvidence[] => {
       const query = terms(candidate);
       const collection = [...evidenceItems.values()].map((e, order) => ({
         e,
@@ -201,9 +201,9 @@ export function criarEvidenciasComerciaisDoTurno(enabledSources: readonly string
           ),
         }))
         .sort((a, b) => b.pontos - a.pontos || b.ordem - a.ordem);
-      const chosenItems: EvidenciaComercial[] = [];
-      const used = new Set<EvidenciaComercial>();
-      function addItem(e: EvidenciaComercial) {
+      const chosenItems: CommercialOfferEvidence[] = [];
+      const used = new Set<CommercialOfferEvidence>();
+      function addItem(e: CommercialOfferEvidence) {
         if (used.has(e) || chosenItems.length >= MAX_EVIDENCE) return;
         if (JSON.stringify([...chosenItems, e]).length > MAX_CHARACTERS) return;
         chosenItems.push(e);

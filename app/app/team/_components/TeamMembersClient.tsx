@@ -1,7 +1,7 @@
 "use client";
 
 import { MemberInterfaceDialog } from "@/components/team/MemberInterfaceDialog";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -42,9 +42,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 import { DotsThree } from "@/lib/ui/icons";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
   currentUserId: string;
@@ -52,7 +52,7 @@ interface Props {
 }
 
 export function TeamMembersClient({ currentUserId, canManage }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { data, isLoading, isError } = useTeamMembers();
   const changeRole = useChangeRole();
@@ -95,7 +95,7 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
               >
                 <TableCell className="max-md:basis-full max-md:p-0 max-md:wrap-anywhere">
                   <div className="font-medium">
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                   </div>
                   {m.email ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
                 </TableCell>
@@ -109,20 +109,20 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                     >
                       <SelectTrigger
                         className="w-[130px]"
-                        aria-label={`${t("Role of")} ${rotuloDoMembro(m, t)}`}
+                        aria-label={`${t("Role of")} ${memberLabel(m, t)}`}
                       >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {ROLES.map((r) => (
                           <SelectItem key={r} value={r}>
-                            {t(rotuloDoPapel(r))}
+                            {t(roleLabel(r))}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   ) : (
-                    <Badge variant="secondary">{t(rotuloDoPapel(m.role))}</Badge>
+                    <Badge variant="secondary">{t(roleLabel(m.role))}</Badge>
                   )}
                 </TableCell>
                 <TableCell className="max-md:p-0">
@@ -130,7 +130,7 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`${t("Interface for")} ${rotuloDoMembro(m, t)}`}
+                      aria-label={`${t("Interface for")} ${memberLabel(m, t)}`}
                       onClick={() => setInterfaceMember(m)}
                     >
                       {m.interface_settings?.destinos

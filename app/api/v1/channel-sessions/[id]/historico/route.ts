@@ -7,11 +7,11 @@ import type { AuditAction } from "@/lib/audit/actions";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  TETO_DE_CLIENTES_POR_RODADA,
-  previaDaAnaliseDoHistoricoSchema,
-  type PreviaDaAnaliseDoHistorico,
+  MAX_CUSTOMERS_PER_ROUND,
+  historyAnalysisPreviewSchema,
+  type HistoryAnalysisPreview,
 } from "@/lib/channels/historico/analise";
-import { calcularPrevia, lerSessaoDoHistorico, type SessaoDoHistorico } from "@/lib/channels/historico/previa";
+import { calculatePreview, readHistorySession, type HistorySession } from "@/lib/channels/historico/previa";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,9 +29,9 @@ async function sessionOrError(
   orgId: string,
   id: string,
   requestId: string,
-): Promise<{ sessao: SessaoDoHistorico } | { resposta: Response }> {
+): Promise<{ sessao: HistorySession } | { resposta: Response }> {
   try {
-    const session = await lerSessaoDoHistorico(admin, orgId, id);
+    const session = await readHistorySession(admin, orgId, id);
     if (!session) return { resposta: fail("not_found", "Channel not found.", 404, { requestId }) };
     return { sessao: session };
   } catch (err) {
@@ -60,7 +60,7 @@ const bodySchema = z.discriminatedUnion("acao", [
   z.object({
     acao: z.literal("analisar"),
     importacaoId: z.uuid(),
-    clientesConfirmados: z.number().int().min(1).max(TETO_DE_CLIENTES_POR_RODADA),
+    clientesConfirmados: z.number().int().min(1).max(MAX_CUSTOMERS_PER_ROUND),
   }),
 ]);
 
@@ -103,13 +103,13 @@ async function readAnalysisPreview(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   importId: string,
-): Promise<{ previa: PreviaDaAnaliseDoHistorico } | { erro: true }> {
+): Promise<{ previa: HistoryAnalysisPreview } | { erro: true }> {
   const { data, error } = await admin.rpc("fn_previa_historico_analise", {
     p_org: orgId,
     p_importacao: importId,
-    p_limite: TETO_DE_CLIENTES_POR_RODADA,
+    p_limite: MAX_CUSTOMERS_PER_ROUND,
   });
-  const parsed = previaDaAnaliseDoHistoricoSchema.safeParse(data);
+  const parsed = historyAnalysisPreviewSchema.safeParse(data);
   if (error || !parsed.success) return { erro: true };
   return { previa: parsed.data };
 }
@@ -148,7 +148,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .maybeSingle();
   if (recoveryError) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
   let analysis: Record<string, number> | null = null;
-  let analysisPreview: PreviaDaAnaliseDoHistorico | null = null;
+  let analysisPreview: HistoryAnalysisPreview | null = null;
   if (data && (data as { status?: string }).status === "concluida") {
     const importId = (data as { id: string }).id;
     const { data: summary, error: summaryError } = await admin.rpc("fn_resumo_historico_analise", {
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
     if (inProgress.ocupado) return fail("state_conflict", "There's already an import in progress on this number.", 409, { requestId });
     let previa;
     try {
-      previa = await calcularPrevia(admin, orgId, request.escopo, session.nomeNoCanal, request.dias);
+      previa = await calculatePreview(admin, orgId, request.escopo, session.nomeNoCanal, request.dias);
     } catch (err) {
       logger.warn("[historico] prévia falhou", { requestId, detail: err instanceof Error ? err.message : "erro" });
       return fail("channel_unavailable", "The channel's server didn't respond. Try again in a moment.", 502, { requestId });
@@ -283,7 +283,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
       clientes_para_a_proxima_rodada: Math.max(previa.nesta_rodada + previa.restantes - customersInRound, 0),
       pulados_por_recusa_de_ia: previa.pulados_recusa,
       pulados_por_estado_mais_novo: previa.pulados_mais_novos,
-      teto_da_rodada: TETO_DE_CLIENTES_POR_RODADA,
+      teto_da_rodada: MAX_CUSTOMERS_PER_ROUND,
       estimativa_cents: previa.estimativa_cents,
       // The REAL cost of earlier rounds in this import (`llm_calls` from its
       // jobs): every new round records how much the earlier rounds cost.

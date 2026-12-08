@@ -4,13 +4,13 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { decidirElegibilidade, montarEstadoDeElegibilidade } from "@/lib/ai/elegibilidade/gate";
-import { lerModoDeAcessoDaIa, metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { decideEligibility, buildEligibilityState } from "@/lib/ai/elegibilidade/gate";
+import { readAiAccessMode, initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import {
-  checkPlanoDeEscrita,
-  metadataComGate,
-  vereditoDepoisDoGate,
-  type CtxAtivacao,
+  checkWritePlan,
+  metadataWithGate,
+  postGateVerdict,
+  type ActivationContext,
 } from "../../scripts/lib/gate-ativacao";
 
 const ROOT = process.cwd();
@@ -47,8 +47,8 @@ function decisionEngine(
   contact: { aiAuthorizedAt: string | null },
   now: Date,
 ) {
-  return decidirElegibilidade(
-    montarEstadoDeElegibilidade({
+  return decideEligibility(
+    buildEligibilityState({
       orgStatus: "active",
       aiGate: metadata.ai_gate,
       aiGateMode: metadata.ai_gate_mode,
@@ -64,7 +64,7 @@ function decisionEngine(
   );
 }
 
-function ctxChannel(metadata: Record<string, unknown>): CtxAtivacao {
+function ctxChannel(metadata: Record<string, unknown>): ActivationContext {
   return {
     pool: { query: async () => ({ rows: [] }) },
     organizationId: "d1a7e000-0000-4000-8000-00000000f601",
@@ -93,7 +93,7 @@ describe("AI access returns to operator track (issue #602)", () => {
 
   it("CLI writing writes BOTH gate fields, from the same source", () => {
     const source = readFileSync(resolve(ROOT, SCRIPT), "utf8");
-    const start = source.indexOf("const depois = metadataComGate(");
+    const start = source.indexOf("const depois = metadataWithGate(");
     expect(start, "o script parou de usar o contrato `metadataComGate`").toBeGreaterThan(-1);
     const block = source.slice(start, source.indexOf('await cliente.query("commit")'));
 
@@ -109,7 +109,7 @@ describe("AI access returns to operator track (issue #602)", () => {
     const now = new Date("2026-09-14T12:00:00.000Z");
 
 
-    const toBe = metadataInicialDoCanal();
+    const toBe = initialChannelMetadata();
     expect(toBe).toMatchObject({ ai_gate: "allowlist", ai_gate_mode: "pre_go_live" });
 
 
@@ -120,14 +120,14 @@ describe("AI access returns to operator track (issue #602)", () => {
       ai_gate_mode: "open",
       ai_test_phone_numbers: [PHONE_OF_TEST],
     };
-    expect(lerModoDeAcessoDaIa(open)).toBe("open");
+    expect(readAiAccessMode(open)).toBe("open");
 
 
-    const afterDoCli = metadataComGate(open, "allowlist");
+    const afterDoCli = metadataWithGate(open, "allowlist");
 
 
 
-    expect(lerModoDeAcessoDaIa(afterDoCli)).toBe("allowlist");
+    expect(readAiAccessMode(afterDoCli)).toBe("allowlist");
     expect(decisionEngine(afterDoCli, { aiAuthorizedAt: now.toISOString() }, now)).toEqual({
       permite: true,
       motivo: "autorizado",
@@ -151,7 +151,7 @@ describe("AI access returns to operator track (issue #602)", () => {
 
 
 
-    expect(metadataComGate(OPEN_WITH_MARCADOR_WON, "allowlist")).toEqual({
+    expect(metadataWithGate(OPEN_WITH_MARCADOR_WON, "allowlist")).toEqual({
       ai_gate: "allowlist",
       ai_gate_mode: "allowlist",
       ai_test_phone_numbers: [PHONE_OF_TEST],
@@ -161,13 +161,13 @@ describe("AI access returns to operator track (issue #602)", () => {
   it("CLI preflight promises exactly what the engine performs", () => {
     const now = new Date("2026-09-14T12:00:00.000Z");
     const ctx = ctxChannel(OPEN_WITH_MARCADOR_WON);
-    const promise = vereditoDepoisDoGate(ctx, now);
-    const plan = checkPlanoDeEscrita(ctx);
+    const promise = postGateVerdict(ctx, now);
+    const plan = checkWritePlan(ctx);
     const text = (plan.linhas ?? []).join("\n");
 
 
     const readByEngine = decisionEngine(
-      metadataComGate(OPEN_WITH_MARCADOR_WON, "allowlist"),
+      metadataWithGate(OPEN_WITH_MARCADOR_WON, "allowlist"),
       { aiAuthorizedAt: now.toISOString() },
       now,
     );

@@ -16,7 +16,7 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
   isLeadInHandoff: mocks.handoff,
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pg", () => ({
-  decidirElegibilidadeDaConversa: mocks.elegibilidade,
+  decideConversationEligibility: mocks.elegibilidade,
 }));
 vi.mock("@/lib/agent-engine/agent/agent-config", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -49,9 +49,9 @@ import {
   JobSettledError,
   type InboundTurnDeps,
 } from "@/lib/agent-engine/agent/inbound-turn";
-import { CAMADA_RESTRICAO_COMERCIAL } from "@/lib/agent-engine/guardrails/camadas-da-org";
+import { COMMERCIAL_RESTRICTION_LAYER } from "@/lib/agent-engine/guardrails/camadas-da-org";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { CHAVE_DO_SNAPSHOT_DA_APRESENTACAO, readCatalogPresentationSnapshot } from "@/lib/catalogo/snapshot-de-apresentacao";
+import { PRESENTATION_SNAPSHOT_KEY, readCatalogPresentationSnapshot } from "@/lib/catalogo/snapshot-de-apresentacao";
 
 const IDS = {
   organization: "11000000-0000-4000-8000-000000000001",
@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.query.mockImplementation(async (sql: string, values: unknown[]) => {
     expect(sql).toBe("select enabled from org_guardrail_layers where organization_id = $1 and layer = $2");
-    expect(values).toEqual([IDS.organization, CAMADA_RESTRICAO_COMERCIAL]);
+    expect(values).toEqual([IDS.organization, COMMERCIAL_RESTRICTION_LAYER]);
     return { rows: [{ enabled: false }] };
   });
   mocks.handoff.mockResolvedValue(false);
@@ -204,7 +204,7 @@ describe("replay of presentation persisted before classification", () => {
 
 
 it("columnNULL and legacy payload do not impede the normal path of a valid message",async()=>{
-  const legacy={...job,catalog_presentation_snapshot:null,payload:{...job.payload,[CHAVE_DO_SNAPSHOT_DA_APRESENTACAO]:{forged:true}}};
+  const legacy={...job,catalog_presentation_snapshot:null,payload:{...job.payload,[PRESENTATION_SNAPSHOT_KEY]:{forged:true}}};
   await expect(run(legacy)).rejects.toThrow("classifier_must_not_run");
   expect(mocks.resolveConversation).toHaveBeenCalledOnce();
   expect(mocks.resume).not.toHaveBeenCalled();

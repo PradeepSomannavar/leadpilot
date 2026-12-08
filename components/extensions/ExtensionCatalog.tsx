@@ -26,9 +26,9 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
+import { readablePorts } from "@/lib/extensions/portas-legiveis";
 import { localize, type CatalogEntry, type ExtensionManifest } from "@/lib/extensions/manifest";
-import { compararVersoes } from "@/lib/extensions/versao";
+import { compareVersions } from "@/lib/extensions/versao";
 import {
   BookOpen,
   CheckCircle,
@@ -41,7 +41,7 @@ import {
   X,
 } from "@/lib/ui/icons";
 
-import { continuamAtivas, usavamAntesDaRemocao } from "./frases-de-versao";
+import { remainActive, usedBeforeRemoval } from "./frases-de-versao";
 
 const CATEGORY_VALUES = ["all", "productivity", "sales", "service"] as const;
 export type CategoryFilter = (typeof CATEGORY_VALUES)[number];
@@ -277,7 +277,7 @@ export function CatalogExtensionCard({
   const identityLocal = `${entry.publisher}-${entry.name}-${entry.version}`;
   const installed = identity.kind === "installed" ? identity : null;
   const sameVersion = installed?.version === entry.version;
-  const upgrade = installed ? compararVersoes(entry.version, installed.version) > 0 : false;
+  const upgrade = installed ? compareVersions(entry.version, installed.version) > 0 : false;
   const confirmable = (installed && !sameVersion) || identity.kind === "removed";
   const actionLabel = installed
     ? upgrade
@@ -332,7 +332,7 @@ export function CatalogExtensionCard({
         ) : null}
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">{t("What it opens")}</dt>
-          <dd className="text-right">{portasLegiveis(entry.permissions, t)}</dd>
+          <dd className="text-right">{readablePorts(entry.permissions, t)}</dd>
         </div>
       </dl>
       {entry.tags && entry.tags.length > 0 ? (
@@ -433,7 +433,7 @@ export function CatalogExtensionCard({
                       )}
                     </p>
                     {installed.activeOrganizations !== null ? (
-                      <p>{continuamAtivas(t, installed.activeOrganizations)}</p>
+                      <p>{remainActive(t, installed.activeOrganizations)}</p>
                     ) : null}
                     <p>
                       {t(
@@ -449,7 +449,7 @@ export function CatalogExtensionCard({
                         new Date(identity.removedAt).toLocaleDateString(locale),
                       )}
                     </p>
-                    <p>{usavamAntesDaRemocao(t, identity.awaitingReactivation)}</p>
+                    <p>{usedBeforeRemoval(t, identity.awaitingReactivation)}</p>
                     <p>{t("The version is downloaded again from the catalog.")}</p>
                   </>
                 ) : null}

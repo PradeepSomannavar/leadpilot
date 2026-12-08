@@ -3,19 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/users/nome-do-atendente", () => ({
-  nomesDosAtendentes: vi.fn(async () => new Map()),
+  agentNames: vi.fn(async () => new Map()),
 }));
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 
 
 vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
-  nomeDoAgenteDeIA: vi.fn(async () => "Bia da Locação"),
+  aiAgentName: vi.fn(async () => "Bia da Locação"),
 }));
-import { nomeDoAgenteDeIA } from "@/lib/messaging/nome-do-agente-de-ia";
+import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
@@ -45,8 +45,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-const mockedNames = vi.mocked(nomesDosAtendentes);
-const mockedNameOfAgent = vi.mocked(nomeDoAgenteDeIA);
+const mockedNames = vi.mocked(agentNames);
+const mockedNameOfAgent = vi.mocked(aiAgentName);
 const AGENT = "77777777-7777-4777-8777-777777777777";
 
 type Row = Record<string, unknown>;
@@ -79,7 +79,7 @@ function conversationComplete(shape: Shape = {}): Row {
 }
 
 function doubleOf(row: Row, settings: unknown) {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation: row,
     organizacao: { settings, status: "active" },
   });

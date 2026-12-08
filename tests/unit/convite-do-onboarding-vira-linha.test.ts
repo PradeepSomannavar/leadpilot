@@ -40,8 +40,8 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: () => state.serviceRole,
 }));
 vi.mock("@/lib/branding/saida", () => ({
-  NEUTROS_DE_SAIDA: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
-  marcaDaSaida: async () => ({
+  OUTPUT_NEUTRALS: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
+  outputBranding: async () => ({
     nome: "Branding",
     logoUrl: null,
     accent: "#506d48",
@@ -55,8 +55,8 @@ vi.mock("@/lib/email/roteador", () => ({
 }));
 vi.mock("@/lib/supabase/cookie-secure", () => ({ cookieSecure: () => false }));
 vi.mock("@/lib/auth/cache-curto", () => ({
-  invalidarOrg: () => undefined,
-  invalidarUsuario: () => undefined,
+  invalidateOrganization: () => undefined,
+  invalidateUser: () => undefined,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerFalse() }));
@@ -203,7 +203,7 @@ import { sendOnboardingInvites } from "@/app/actions/onboarding/sendOnboardingIn
 import { GET as listarConvites } from "@/app/api/v1/team/invites/route";
 import { POST as revogarConvite } from "@/app/api/v1/team/invites/[id]/revoke/route";
 import { POST as convidarPelaAbaMembros } from "@/app/api/v1/team/invite/route";
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
+import { applyInvitation } from "@/lib/auth/aplicar-convite";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 
 
@@ -353,7 +353,7 @@ describe("opposite side (c) — revoke works for onboarding invite", () => {
 
 
     if (!payload) throw new Error("o link do onboarding não decodificou");
-    expect(await aplicarConvite({ userId: USER, payload })).toEqual({
+    expect(await applyInvitation({ userId: USER, payload })).toEqual({
       ok: false,
       motivo: "invalid_or_expired",
     });
@@ -369,7 +369,7 @@ describe("opposite side (d) — accepting the onboarding invitation creates the 
     );
     if (!payload) throw new Error("o link do onboarding não decodificou");
 
-    expect(await aplicarConvite({ userId: USER, payload })).toEqual({
+    expect(await applyInvitation({ userId: USER, payload })).toEqual({
       ok: true,
       membershipId: "membership-1",
       mudou: true,

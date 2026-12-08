@@ -4,29 +4,29 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
-import type { HorarioLivre, Pessoa } from "@/components/agenda/tipos";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import type { AvailableSlot, Person } from "@/components/agenda/tipos";
 
 afterEach(cleanup);
 
 const NOW = new Date("2026-09-15T12:00:00");
-const RESPONSIBLE: Pessoa = { id: "p1", nome: "Ana", trilha: 1 };
+const RESPONSIBLE: Person = { id: "p1", nome: "Ana", trilha: 1 };
 
 
-const TIMES: Record<string, HorarioLivre[]> = {
+const TIMES: Record<string, AvailableSlot[]> = {
   "2026-09-16": [
     { instante: "2026-09-16T13:00:00.000Z", rotulo: "10:00" },
     { instante: "2026-09-16T14:00:00.000Z", rotulo: "11:00" },
   ],
 };
 
-type Props = Partial<ComponentProps<typeof PainelDeMarcacao>>;
+type Props = Partial<ComponentProps<typeof BookingPanel>>;
 
 function build(about: Props = {}) {
   const onConfirm = vi.fn(async () => undefined);
   const onDurationChange = vi.fn();
   render(
-    <PainelDeMarcacao
+    <BookingPanel
       ancora={NOW}
       agora={NOW}
       responsavel={RESPONSIBLE}

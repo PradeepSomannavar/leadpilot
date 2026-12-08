@@ -31,7 +31,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async (_a: unknown, encrypted: string) => encrypted.replace(/^enc:/, ""),
 }));
 vi.mock("@/lib/channels/reactivate", () => ({ reactivateChannelSession: async () => ({ error: null }) }));
-vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({ metadataInicialDoCanal: () => ({}) }));
+vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({ initialChannelMetadata: () => ({}) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/channels/bot/credentials", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/channels/bot/credentials")>();
@@ -86,12 +86,12 @@ beforeEach(() => {
   ingeridos.length = 0;
 });
 
-const { conectarRobo: connectRobot } = await import("@/lib/channels/bot/connect");
+const { connectBot: connectRobot } = await import("@/lib/channels/bot/connect");
 const { telegramAdapter } = await import("@/lib/channels/adapters/telegram");
 const { handleInboundWebhook } = await import("@/lib/channels/inbound");
 const { readTelegramUpdate } = await import("@/lib/channels/bot/webhook");
-const { modoDeCampanhaDoCanal: modoOfCampaignOfChannel } = await import("@/lib/channels/capabilities");
-const { decidirConteudo: decideContent, lerModoDoCanal: readModoOfChannel } = await import("@/lib/campanhas/conteudo-do-canal");
+const { channelCampaignMode: modoOfCampaignOfChannel } = await import("@/lib/channels/capabilities");
+const { decideContent: decideContent, readChannelMode: readModoOfChannel } = await import("@/lib/campanhas/conteudo-do-canal");
 
 
 async function connectECapturarSecret(): Promise<string> {

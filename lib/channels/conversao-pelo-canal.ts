@@ -5,22 +5,22 @@ import { getAdapter } from "./index";
 import { CHANNEL_SESSION_REF_COLUMNS, resolveSessionRef, type ChannelSessionRef } from "./session-ref";
 import type { ChannelConversionInput, ChannelConversionResult } from "./types";
 
-export type VendaParaOCanal = Omit<
+export type SaleForChannel = Omit<
   ChannelConversionInput,
   "organizationId" | "sessionRef" | "providerConversationId"
 >;
 
-export interface CanalQueReporta {
-  reportar(sale: VendaParaOCanal): Promise<ChannelConversionResult>;
+export interface ReportingChannel {
+  reportar(sale: SaleForChannel): Promise<ChannelConversionResult>;
 }
 
 const CONVERSATIONS_CONSIDERED = 5;
 
-export async function canalQueReportaConversao(
+export async function channelReportingConversion(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null,
-): Promise<CanalQueReporta | null> {
+): Promise<ReportingChannel | null> {
   if (!contactId) return null;
 
   const { data: conversations, error } = await admin

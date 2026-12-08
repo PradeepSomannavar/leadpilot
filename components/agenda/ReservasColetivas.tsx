@@ -4,30 +4,30 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { apiClient } from "@/lib/api/client";
-import { instanteDe } from "@/lib/agenda/fuso";
-import type { AgendamentoListado } from "@/lib/agenda/consulta";
-import { DetalheDoCompromisso } from "./DetalheDoCompromisso";
+import { instantFor } from "@/lib/agenda/fuso";
+import type { ListedAppointment } from "@/lib/agenda/consulta";
+import { AppointmentDetail } from "./DetalheDoCompromisso";
 
 const PUBLICATION: Record<string, string> = { not_configured: "CRM only", pending: "Publishing pending", synced: "Published to Google", failed: "Publishing failed", conflict: "Conflict with Google", removed: "Removal confirmed in Google" };
 const field = "rounded-md border border-border bg-surface-elevated p-2 text-sm";
 function instanteCivil(value: string, zone: string) {
   const [date = "", time = "00:00"] = value.split("T"); const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = date.split("-").map(Number); const [hour = 0, minute = 0] = time.split(":").map(Number);
-  return instanteDe({ ano: year, mes: month, dia: day, hora: hour, minuto: minute }, zone);
+  return instantFor({ ano: year, mes: month, dia: day, hora: hour, minuto: minute }, zone);
 }
 
 /** Cada pessoa mantém sua reserva; a turma é agrupada pela ocorrência persistida. */
-export function ReservasColetivas({ today, zone, canWrite }: { today: string; zone: string; canWrite: boolean }) {
-  const t = useT(); const locale = useTagDeIdioma(); const qc = useQueryClient(); const { activeOrg } = useAuth();
+export function GroupBookings({ today, zone, canWrite }: { today: string; zone: string; canWrite: boolean }) {
+  const t = useT(); const locale = useLanguageTag(); const qc = useQueryClient(); const { activeOrg } = useAuth();
   const [day, setDay] = React.useState(today); const [opened, setOpened] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null); const [busy, setBusy] = React.useState(false);
   const [detailId, setDetailId] = React.useState<string | null>(null);
   const de = instanteCivil(day, zone).toISOString(), ate = new Date(instanteCivil(day, zone).getTime() + 7 * 86400000).toISOString();
   const query = useQuery({ queryKey: ["agenda", "coletivas", activeOrg?.orgId, de, ate], enabled: opened && !!activeOrg,
-    queryFn: async () => (await apiClient.get<{ data: AgendamentoListado[] }>(`/api/v1/agenda/agendamentos?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}&limite=500&collective_only=true`)).data });
-  const groups = new Map<string, AgendamentoListado[]>();
+    queryFn: async () => (await apiClient.get<{ data: ListedAppointment[] }>(`/api/v1/agenda/agendamentos?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}&limite=500&collective_only=true`)).data });
+  const groups = new Map<string, ListedAppointment[]>();
   for (const row of query.data ?? []) if (row.servico && row.servico.booking_mode !== "individual") {
     const members = groups.get(row.servico.occurrence_id) ?? []; members.push(row); groups.set(row.servico.occurrence_id, members);
   }
@@ -55,6 +55,6 @@ export function ReservasColetivas({ today, zone, canWrite }: { today: string; zo
         </li>)}</ul>
       </section>; })}
     </div>}
-    <DetalheDoCompromisso id={detailId} podeEditar={canWrite} onClose={() => { setDetailId(null); void query.refetch(); }}/>
+    <AppointmentDetail id={detailId} podeEditar={canWrite} onClose={() => { setDetailId(null); void query.refetch(); }}/>
   </details>;
 }

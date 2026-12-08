@@ -5,10 +5,10 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async () => "provider-key",
   encryptWebhookSecret: async () => "enc",
 }));
-vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: h.saude }));
+vi.mock("@/lib/channels/health", () => ({ resolveRemovedConnectionHealth: h.saude }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: vi.fn() } }));
 
-import { desvincularPerfilSocial } from "./store";
+import { unlinkSocialProfile } from "./store";
 
 const org = "org-1";
 
@@ -62,17 +62,17 @@ beforeEach(() => {
 
 it("Rejects with 409 for an active social channel without deleting anything", async () => {
   const { db, apagou: deletedLocal } = fakeDb([channel], [channel], true);
-  await expect(desvincularPerfilSocial(db, org)).rejects.toMatchObject({
+  await expect(unlinkSocialProfile(db, org)).rejects.toMatchObject({
     status: 409,
   });
-  await expect(desvincularPerfilSocial(db, org)).rejects.toThrow(/Arquive ou exclua/);
+  await expect(unlinkSocialProfile(db, org)).rejects.toThrow(/Arquive ou exclua/);
   expect(deletedLocal).toEqual([]);
   expect(h.saude).not.toHaveBeenCalled();
 });
 
 it("Deletes integration even without a remaining session", async () => {
   const { db, apagou: deletedLocal2 } = fakeDb([], [], true);
-  await expect(desvincularPerfilSocial(db, org)).resolves.toEqual({
+  await expect(unlinkSocialProfile(db, org)).resolves.toEqual({
     desvinculado: true,
     avisos_fechados: "sem_mudanca",
   });
@@ -84,7 +84,7 @@ it("Closes notices for remaining archived sessions", async () => {
   h.saude.mockResolvedValue("resolvido");
   const archived = { id: "ch-velha" };
   const { db, apagou: deletedLocal3 } = fakeDb([], [archived], true);
-  await expect(desvincularPerfilSocial(db, org)).resolves.toEqual({
+  await expect(unlinkSocialProfile(db, org)).resolves.toEqual({
     desvinculado: true,
     avisos_fechados: "resolvido",
   });
@@ -98,14 +98,14 @@ it("Closes notices for remaining archived sessions", async () => {
 
 it("Returns 404 without a linked profile", async () => {
   const { db, apagou: deletedLocal4 } = fakeDb([], [], false);
-  await expect(desvincularPerfilSocial(db, org)).rejects.toMatchObject({ status: 404 });
+  await expect(unlinkSocialProfile(db, org)).rejects.toMatchObject({ status: 404 });
   expect(deletedLocal4).toEqual([]);
 });
 
 it("Notice closure failure does not undo unlinking", async () => {
   h.saude.mockRejectedValue(new Error("ler os avisos abertos: 500"));
   const { db, apagou: deletedLocal5 } = fakeDb([], [{ id: "ch-velha" }], true);
-  await expect(desvincularPerfilSocial(db, org)).resolves.toEqual({
+  await expect(unlinkSocialProfile(db, org)).resolves.toEqual({
     desvinculado: true,
     avisos_fechados: "falhou",
   });

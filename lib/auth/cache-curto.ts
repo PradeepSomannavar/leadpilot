@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 
 
-export const TTL_CURTO_MS = 30_000;
+export const SHORT_TTL_MS = 30_000;
 
 
 const MAX_ENTRIES = 2_000;
@@ -44,20 +44,20 @@ const clock = () => Date.now();
 
 
 
-export function etiquetaDeUsuario(userId: string): string {
+export function userTag(userId: string): string {
   return `usuario:${userId}`;
 }
 
-export function etiquetaDeOrg(orgId: string): string {
+export function organizationTag(orgId: string): string {
   return `org:${orgId}`;
 }
 
-export function etiquetaDeSessao(sessionKey: string): string {
+export function sessionTag(sessionKey: string): string {
   return `sessao:${sessionKey}`;
 }
 
 
-export function tamanhoDoCacheCurto(): number {
+export function shortCacheSize(): number {
   return entries.size;
 }
 
@@ -65,34 +65,34 @@ export function tamanhoDoCacheCurto(): number {
  * Derruba tudo o que foi calculado para esta pessoa: permissões, papel em
  * qualquer organização e contexto de acompanhamento.
  */
-export function invalidarUsuario(...ids: string[]): void {
-  for (const id of ids) forgetTag(etiquetaDeUsuario(id));
+export function invalidateUser(...ids: string[]): void {
+  for (const id of ids) forgetTag(userTag(id));
 }
 
 
-export function invalidarOrg(...ids: string[]): void {
-  for (const id of ids) forgetTag(etiquetaDeOrg(id));
+export function invalidateOrganization(...ids: string[]): void {
+  for (const id of ids) forgetTag(organizationTag(id));
 }
 
 /** Derruba o que foi validado para ESTA sessão (saída, fim de acompanhamento). */
-export function invalidarSessao(sessionKey: string): void {
-  forgetTag(etiquetaDeSessao(sessionKey));
+export function invalidateSession(sessionKey: string): void {
+  forgetTag(sessionTag(sessionKey));
 }
 
 /** Derruba qualquer chave exata (o `sessao:<hash>` é o caso de uso). */
-export function invalidarChave(key: string): void {
+export function invalidateKey(key: string): void {
   state.geracao += 1;
   try {
     forgetKey(key);
   } catch {
 
 
-    esquecerTudo();
+    clearAll();
   }
 }
 
 
-export function esquecerTudo(): void {
+export function clearAll(): void {
   state.geracao += 1;
   entries.clear();
   byTag.clear();
@@ -191,7 +191,7 @@ function copyItem<T>(value: T): T {
   }
 }
 
-export interface OpcoesDoCacheCurto<T> {
+export interface ShortCacheOptions<T> {
 
   chave: string;
 
@@ -212,15 +212,15 @@ export interface OpcoesDoCacheCurto<T> {
 }
 
 
-export async function comCacheCurto<T>({
+export async function withShortCache<T>({
   chave: key,
   etiquetas: tags = [],
   etiquetasDoValor: valueTags,
-  ttlMs = TTL_CURTO_MS,
+  ttlMs = SHORT_TTL_MS,
   ate: until,
   guardar: storeItem,
   carregar: load,
-}: OpcoesDoCacheCurto<T>): Promise<T> {
+}: ShortCacheOptions<T>): Promise<T> {
   const now = clock();
   const expiresAt = Math.min(now + ttlMs, until ?? Number.POSITIVE_INFINITY) - (until ? EXPIRATION_MARGIN_MS : 0);
 
@@ -232,7 +232,7 @@ export async function comCacheCurto<T>({
     } catch {
 
       try {
-        esquecerTudo();
+        clearAll();
       } catch {
         /* nada a fazer — o TTL cobre */
       }
@@ -265,7 +265,7 @@ const SESSION_COOKIE = /^sb-[A-Za-z0-9._-]*auth(-token)?(\.\d+)?$/;
 
 const BASE64_PREFIX = "base64-";
 
-export interface SessaoDosCookies {
+export interface SessionFromCookies {
   /** Hash estável do valor dos cookies: muda quando o token é rotacionado. */
   chave: string;
 
@@ -276,9 +276,9 @@ export interface SessaoDosCookies {
  * Identifica a sessão pelos cookies, SEM falar com o GoTrue e SEM confiar neles
  * para autorizar nada.
  */
-export function sessaoDosCookies(
+export function cookieSession(
   cookies: { name: string; value: string }[],
-): SessaoDosCookies | null {
+): SessionFromCookies | null {
   try {
     const pieces = cookies
       .filter((c) => SESSION_COOKIE.test(c.name) && !c.name.includes("code-verifier"))

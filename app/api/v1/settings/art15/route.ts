@@ -9,9 +9,9 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { art15DoControlador, art15SettingsSchema, type Art15Settings } from "@/lib/legal/art15";
+import { controllerArt15, art15SettingsSchema, type Art15Settings } from "@/lib/legal/art15";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "settings_art15" });
   if (!authz.ok) return authz.response;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   const parsed = art15SettingsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -67,5 +67,5 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     metadata: clauses,
   });
 
-  return ok(art15DoControlador({ art15: clauses }), { requestId });
+  return ok(controllerArt15({ art15: clauses }), { requestId });
 }

@@ -3,29 +3,29 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { logger } from "@/lib/logger";
-import { emitirFalhaDeEntrega } from "@/lib/messaging/falha-de-entrega";
+import { emitDeliveryFailure } from "@/lib/messaging/falha-de-entrega";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  EVENTO_REENVIO_DESACELERADO,
-  MAX_REENVIOS,
-  reenvioDesaceleradoAtende,
-  TETO_DA_ESPERA_DA_FILA_MS,
+  THROTTLED_RETRY_EVENT,
+  MAX_RETRIES,
+  throttledRetryApplies,
+  QUEUE_WAIT_CAP_MS,
 } from "./reenvio-desacelerado";
 
-export { MAX_REENVIOS, TETO_DA_ESPERA_DA_FILA_MS };
+export { MAX_RETRIES, QUEUE_WAIT_CAP_MS };
 
 const CONSUMER_KEY = "messages.reenvio_desacelerado";
-export const ESPERA_PADRAO_MS = 60_000;
-export const ESPERA_MINIMA_MS = 30_000;
-export const ESPERA_MAXIMA_MS = 5 * 60_000;
+export const DEFAULT_WAIT_MS = 60_000;
+export const MIN_WAIT_MS = 30_000;
+export const MAX_WAIT_MS = 5 * 60_000;
 
-export const ESPERA_DA_FILA_MS = 15_000;
+export const QUEUE_WAIT_MS = 15_000;
 
-export const ESPERA_DO_TURNO_MS = 30_000;
+export const TURN_WAIT_MS = 30_000;
 
 const WINDOW_OF_QUEUE_MS = 30 * 60_000;
 
@@ -61,9 +61,9 @@ const result = (status: HandlerResult["status"], detail: string, retryAt?: numbe
 });
 
 
-export function esperaDoPedido(waitMs: unknown): number {
-  const requested = typeof waitMs === "number" && Number.isFinite(waitMs) && waitMs > 0 ? waitMs : ESPERA_PADRAO_MS;
-  return Math.min(ESPERA_MAXIMA_MS, Math.max(ESPERA_MINIMA_MS, requested));
+export function requestWait(waitMs: unknown): number {
+  const requested = typeof waitMs === "number" && Number.isFinite(waitMs) && waitMs > 0 ? waitMs : DEFAULT_WAIT_MS;
+  return Math.min(MAX_WAIT_MS, Math.max(MIN_WAIT_MS, requested));
 }
 
 
@@ -98,7 +98,7 @@ function bodyOfResend(organizationId: string, m: RowOfMessage): SendMessageInput
 }
 
 function actorOfResend(m: RowOfMessage): Parameters<typeof sendMessageHandler>[1]["actor"] | null {
-  if (!reenvioDesaceleradoAtende(m.sent_via)) return null;
+  if (!throttledRetryApplies(m.sent_via)) return null;
   if (m.sent_via === "user") return m.sent_by_user_id ? { type: "user", id: m.sent_by_user_id } : null;
   if (m.sent_via === "ai") {
 
@@ -169,7 +169,7 @@ async function bookFailure(
   if (lockedAt) q = q.eq("updated_at", lockedAt);
   const { data } = await q.select("id");
   if (((data as unknown[] | null) ?? []).length === 0) return;
-  await emitirFalhaDeEntrega(admin, {
+  await emitDeliveryFailure(admin, {
     organizationId,
     source: "reenvio-desacelerado",
     falha: {
@@ -183,7 +183,7 @@ async function bookFailure(
   });
 }
 
-export async function tratarReenvioDesacelerado(
+export async function handleThrottledRetry(
   row: EventRow,
   deps: { admin?: SupabaseClient; agora?: () => number; enviar?: typeof sendMessageHandler } = {},
 ): Promise<HandlerResult> {
@@ -195,7 +195,7 @@ export async function tratarReenvioDesacelerado(
 
 
   const createdAt = row.created_at ? Date.parse(row.created_at) : now;
-  const when = createdAt + esperaDoPedido(p.espera_ms);
+  const when = createdAt + requestWait(p.espera_ms);
   if (now < when) return result("retry", "esperando_o_canal", when);
 
   const admin = deps.admin ?? createAdminClient();
@@ -207,7 +207,7 @@ export async function tratarReenvioDesacelerado(
     .eq("organization_id", org)
     .eq("id", messageId)
     .maybeSingle();
-  if (error) return result("retry", `reading the message failed: ${error.message}`, now + ESPERA_PADRAO_MS);
+  if (error) return result("retry", `reading the message failed: ${error.message}`, now + DEFAULT_WAIT_MS);
   const m = data as RowOfMessage | null;
   if (!m) return result("skipped", "mensagem_inexistente");
   if (m.direction !== "outbound" || m.status !== "queued" || m.metadata?.queued_reason !== reason) {
@@ -220,14 +220,14 @@ export async function tratarReenvioDesacelerado(
   if (!body) return result("skipped", "conteudo_nao_reenviavel");
 
   if (m.sent_via === "ai" && (await shiftStillAndOwner(admin, org, m.id))) {
-    return result("retry", "turno_ainda_e_dono", now + ESPERA_DO_TURNO_MS);
+    return result("retry", "turno_ainda_e_dono", now + TURN_WAIT_MS);
   }
-  if (now - createdAt < TETO_DA_ESPERA_DA_FILA_MS && (await agoOneInFront(admin, org, m, reason))) {
-    return result("retry", "espera_a_da_frente", now + ESPERA_DA_FILA_MS);
+  if (now - createdAt < QUEUE_WAIT_CAP_MS && (await agoOneInFront(admin, org, m, reason))) {
+    return result("retry", "espera_a_da_frente", now + QUEUE_WAIT_MS);
   }
 
   const attempts = typeof m.metadata?.reenvios_automaticos === "number" ? m.metadata.reenvios_automaticos : 0;
-  if (attempts >= MAX_REENVIOS) {
+  if (attempts >= MAX_RETRIES) {
     await bookFailure(
       admin,
       org,
@@ -294,14 +294,14 @@ export async function tratarReenvioDesacelerado(
       message_id: m.id,
       detail: err instanceof Error ? err.message.slice(0, 160) : String(err),
     });
-    return result("retry", "falha_transitoria", now + ESPERA_PADRAO_MS);
+    return result("retry", "falha_transitoria", now + DEFAULT_WAIT_MS);
   }
 }
 
-export const reenvioDesaceleradoHandler: EventHandler = {
+export const throttledRetryHandler: EventHandler = {
   key: CONSUMER_KEY,
   // Reenviar é falar com o cliente: numa organização parada, não.
   naOrgParada: "pula",
-  events: [EVENTO_REENVIO_DESACELERADO],
-  handle: (row) => tratarReenvioDesacelerado(row),
+  events: [THROTTLED_RETRY_EVENT],
+  handle: (row) => handleThrottledRetry(row),
 };

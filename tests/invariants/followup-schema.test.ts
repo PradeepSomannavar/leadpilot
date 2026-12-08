@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import { sql, countAs } from "./gov-helpers";
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
+import { isolateFollowUpFixture } from "./followup-isolamento";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -220,7 +220,7 @@ describe("followup schema (0054) — check: active requires next_eval_at", () =>
 
 describe("followup schema (0054) — fn_claim_due_followup_enrollments competition", () => {
   beforeEach(async () => {
-    await isolarFixtureDeFollowup(pool);
+    await isolateFollowUpFixture(pool);
   });
 
   it("2 concurrent connections asking for limit 5 do not return the same id (union = 5, no intersection)", async () => {

@@ -2,9 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
-import type { Pessoa } from "@/components/agenda/tipos";
-import { PAPEL_MINIMO_DA_LISTA } from "@/lib/agenda/lista-de-pessoas";
+import { PeopleFilter } from "@/components/agenda/FiltroDePessoas";
+import type { Person } from "@/components/agenda/tipos";
+import { MIN_PEOPLE_LIST_ROLE } from "@/lib/agenda/lista-de-pessoas";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 vi.mock("@/hooks/i18n/useT", () => {
@@ -14,13 +14,13 @@ vi.mock("@/hooks/i18n/useT", () => {
 
 afterEach(cleanup);
 
-const ANA: Pessoa = { id: "ana", nome: "Ana Prado", trilha: 1 };
-const BRUNO: Pessoa = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
+const ANA: Person = { id: "ana", nome: "Ana Prado", trilha: 1 };
+const BRUNO: Person = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
 const TEAM = [ANA, BRUNO];
 
 describe("FiltroDePessoas — 'All' is the default", () => {
   it("starts on 'All' without a pressed button or an 'All' button to return to it", () => {
-    render(<FiltroDePessoas pessoas={TEAM} isolada={null} onIsolar={vi.fn()} />);
+    render(<PeopleFilter pessoas={TEAM} isolada={null} onIsolar={vi.fn()} />);
 
     expect(screen.getByTestId("filtro-de-pessoas").getAttribute("data-isolada")).toBe("todos");
     expect(screen.getByTestId("botao-pessoa-ana").getAttribute("aria-pressed")).toBe("false");
@@ -31,7 +31,7 @@ describe("FiltroDePessoas — 'All' is the default", () => {
 
   it("selects a staff member when their button is clicked", async () => {
     const onIsolar = vi.fn();
-    render(<FiltroDePessoas pessoas={TEAM} isolada={null} onIsolar={onIsolar} />);
+    render(<PeopleFilter pessoas={TEAM} isolada={null} onIsolar={onIsolar} />);
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
 
@@ -40,7 +40,7 @@ describe("FiltroDePessoas — 'All' is the default", () => {
 
   it("marks the selected person's button as pressed and restores the full list with 'All'", async () => {
     const onIsolar = vi.fn();
-    render(<FiltroDePessoas pessoas={TEAM} isolada={ANA.id} onIsolar={onIsolar} />);
+    render(<PeopleFilter pessoas={TEAM} isolada={ANA.id} onIsolar={onIsolar} />);
 
     expect(screen.getByTestId("filtro-de-pessoas").getAttribute("data-isolada")).toBe("ana");
     expect(screen.getByTestId("botao-pessoa-ana").getAttribute("aria-pressed")).toBe("true");
@@ -52,7 +52,7 @@ describe("FiltroDePessoas — 'All' is the default", () => {
 
   it("also returns to 'All' when the selected person is clicked again", async () => {
     const onIsolar = vi.fn();
-    render(<FiltroDePessoas pessoas={TEAM} isolada={ANA.id} onIsolar={onIsolar} />);
+    render(<PeopleFilter pessoas={TEAM} isolada={ANA.id} onIsolar={onIsolar} />);
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
     expect(onIsolar).toHaveBeenCalledWith(null);
@@ -61,17 +61,17 @@ describe("FiltroDePessoas — 'All' is the default", () => {
 
 describe("FiltroDePessoas — when the filter is hidden", () => {
   it("hides the filter on an empty list (a 403 from /api/v1/agenda/pessoas)", () => {
-    render(<FiltroDePessoas pessoas={[]} isolada={null} onIsolar={vi.fn()} />);
+    render(<PeopleFilter pessoas={[]} isolada={null} onIsolar={vi.fn()} />);
     expect(screen.queryByTestId("filtro-de-pessoas")).toBeNull();
   });
 
   it("hides the filter for a team of one because there is nothing to choose between", () => {
-    render(<FiltroDePessoas pessoas={[ANA]} isolada={null} onIsolar={vi.fn()} />);
+    render(<PeopleFilter pessoas={[ANA]} isolada={null} onIsolar={vi.fn()} />);
     expect(screen.queryByTestId("filtro-de-pessoas")).toBeNull();
   });
 
   it("hides the filter when the staff endpoint returns 403 for a viewer", () => {
-    expect(ROLE_RANK.viewer).toBeLessThan(ROLE_RANK[PAPEL_MINIMO_DA_LISTA]);
-    expect(PAPEL_MINIMO_DA_LISTA).toBe("agent");
+    expect(ROLE_RANK.viewer).toBeLessThan(ROLE_RANK[MIN_PEOPLE_LIST_ROLE]);
+    expect(MIN_PEOPLE_LIST_ROLE).toBe("agent");
   });
 });

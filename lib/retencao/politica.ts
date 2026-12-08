@@ -32,13 +32,13 @@
  */
 
 /** 90 dias. Longe o bastante do horizonte em que "1º outbound" ainda diz algo. */
-export const RETENCAO_FILA_DIAS_PADRAO = 90;
+export const DEFAULT_QUEUE_RETENTION_DAYS = 90;
 /** Piso da fila: abaixo disso a cascata em `send_ledger` alcança lead vivo. */
-export const RETENCAO_FILA_DIAS_PISO = 7;
+export const MIN_QUEUE_RETENTION_DAYS = 7;
 /** 1825 dias = os 5 anos da regra L-10 (`docs/business-rules`, L-10). */
-export const RETENCAO_AUDITORIA_DIAS_PADRAO = 1825;
+export const DEFAULT_AUDIT_RETENTION_DAYS = 1825;
 /** Piso da auditoria: o knob nunca vira apagador de rastro recente. */
-export const RETENCAO_AUDITORIA_DIAS_PISO = 90;
+export const MIN_AUDIT_RETENTION_DAYS = 90;
 /**
  * 365 dias para o HISTÓRICO de leads captados (`webhook_lead_captures`).
  *
@@ -59,7 +59,7 @@ export const RETENCAO_AUDITORIA_DIAS_PISO = 90;
  * O corte é por `ends_at`, nunca por `created_at`: compromisso futuro não
  * envelhece, e apagá-lo faria a agenda marcar em cima de hora ocupada.
  */
-export const RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO = 90;
+export const DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS = 90;
 
 /**
  * Piso BAIXO de propósito, ao contrário do da auditoria.
@@ -68,9 +68,9 @@ export const RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO = 90;
  * um incidente. Aqui é cache: quem quiser mais passado pede ao sync, que repõe.
  * Piso alto não protegeria ninguém — só guardaria mais tempo dado de terceiro.
  */
-export const RETENCAO_ESPELHO_AGENDA_DIAS_PISO = 7;
+export const MIN_CALENDAR_MIRROR_RETENTION_DAYS = 7;
 
-export const RETENCAO_CAPTACAO_DIAS_PADRAO = 365;
+export const DEFAULT_LEAD_CAPTURE_RETENTION_DAYS = 365;
 /**
  * Piso da captação: o knob nunca vira apagador de ORIGEM.
  *
@@ -85,7 +85,7 @@ export const RETENCAO_CAPTACAO_DIAS_PADRAO = 365;
  * DELETE do admin client, não uma `security definer` — não há função onde
  * enfiá-lo. O alcance é menor e está escrito aqui em vez de presumido.
  */
-export const RETENCAO_CAPTACAO_DIAS_PISO = 30;
+export const MIN_LEAD_CAPTURE_RETENTION_DAYS = 30;
 
 /**
  * 365 dias para a CONVERSA DO CASO (`agent_case_chat_messages`, migration 0281).
@@ -95,7 +95,7 @@ export const RETENCAO_CAPTACAO_DIAS_PISO = 30;
  * conversa que a precedeu. Guardar a deliberação para sempre seria manter
  * indefinidamente texto sobre uma pessoa identificável cuja utilidade acabou.
  */
-export const RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO = 365;
+export const DEFAULT_CASE_CONVERSATION_RETENTION_DAYS = 365;
 /**
  * Piso da conversa do caso: 90 dias, o MESMO da auditoria e pela mesma razão.
  *
@@ -106,7 +106,7 @@ export const RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO = 365;
  * serve para o operador ver no log que o valor dele foi elevado, em vez de
  * descobrir pela ausência de efeito.
  */
-export const RETENCAO_CONVERSA_DO_CASO_DIAS_PISO = 90;
+export const MIN_CASE_CONVERSATION_RETENTION_DAYS = 90;
 
 /**
  * 1825 dias (5 anos) para a PASSAGEM para uma pessoa
@@ -118,7 +118,7 @@ export const RETENCAO_CONVERSA_DO_CASO_DIAS_PISO = 90;
  * e é de onde sai a medida de repetição que diz se o briefing serviu para
  * alguma coisa.
  */
-export const RETENCAO_PASSAGEM_DIAS_PADRAO = 1825;
+export const DEFAULT_HANDOFF_RETENTION_DAYS = 1825;
 /**
  * Piso da passagem: 90 dias, o mesmo da auditoria.
  *
@@ -133,7 +133,7 @@ export const RETENCAO_PASSAGEM_DIAS_PADRAO = 1825;
  * demanda viva — alguém do outro lado está esperando e ninguém assumiu — e
  * apagá-la por idade seria o expurgo virando esquecedor de pendência.
  */
-export const RETENCAO_PASSAGEM_DIAS_PISO = 90;
+export const MIN_HANDOFF_RETENTION_DAYS = 90;
 
 /**
  * 180 dias para o REGISTRO DE ENTREGA do aviso de caso
@@ -147,7 +147,7 @@ export const RETENCAO_PASSAGEM_DIAS_PISO = 90;
  * A linha não guarda texto nenhum (só `corpo_hash`), então o que se poda aqui é
  * volume de operação, não relato de pessoa.
  */
-export const RETENCAO_AVISO_DE_CASO_DIAS_PADRAO = 180;
+export const DEFAULT_CASE_NOTICE_RETENTION_DAYS = 180;
 /**
  * Piso do aviso: 30 dias — o mais baixo dos pisos com dono no SQL, e de
  * propósito.
@@ -163,7 +163,7 @@ export const RETENCAO_AVISO_DE_CASO_DIAS_PADRAO = 180;
  * inclusive um `psql` na mão; a cópia aqui serve para o operador ver no log que
  * o valor dele foi elevado, em vez de descobrir pela ausência de efeito.
  */
-export const RETENCAO_AVISO_DE_CASO_DIAS_PISO = 30;
+export const MIN_CASE_NOTICE_RETENTION_DAYS = 30;
 
 /**
  * 365 dias para os CANDIDATOS da prospecção nativa (`prospecting_candidates`,
@@ -189,8 +189,8 @@ export const RETENCAO_AVISO_DE_CASO_DIAS_PISO = 30;
  *   `prospecting_refuse_erased` barrar a reimportação futura da mesma pessoa.
  *   Expurgá-lo reabriria a porta que a anonimização (0370) fechou.
  */
-export const RETENCAO_PROSPECCAO_DIAS_PADRAO = 365;
-export const RETENCAO_PROSPECCAO_DIAS_PISO = 90;
+export const DEFAULT_PROSPECTING_RETENTION_DAYS = 365;
+export const MIN_PROSPECTING_RETENTION_DAYS = 90;
 
 /**
  * 90 dias para as OBSERVAÇÕES DO JEV (`jev_observacoes`, migration 0421).
@@ -203,13 +203,13 @@ export const RETENCAO_PROSPECCAO_DIAS_PISO = 90;
  * Quem aplica é `fn_expurgar_observacoes_do_jev` (0421), em lotes pelo cron
  * `data-retention`, com o piso no CORPO da função, como as irmãs.
  */
-export const RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO = 90;
+export const DEFAULT_JEV_OBSERVATION_RETENTION_DAYS = 90;
 /**
  * Piso de 30 dias: a janela da concordância no cartão
  * (`app/api/v1/ai/jev/route.ts`). Abaixo dela o cartão continuaria dizendo
  * "nos últimos 30 dias" contando menos do que isso.
  */
-export const RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO = 30;
+export const MIN_JEV_OBSERVATION_RETENTION_DAYS = 30;
 
 /**
  * 30 dias para o RASCUNHO SUGERIDO POR INTEGRAÇÃO já vencido
@@ -231,7 +231,7 @@ export const RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO = 30;
  * acima. Por isso a cerca `tests/unit/retencao-todo-piso-tem-dono.test.ts` a
  * lista em `SEM_FUNCAO_NO_SQL`, com esta razão escrita aqui.
  */
-export const RETENCAO_RASCUNHO_DIAS_PADRAO = 30;
+export const DEFAULT_DRAFT_RETENTION_DAYS = 30;
 /**
  * Piso de 7 dias CONTADOS DO VENCIMENTO — nunca do `created_at`.
  *
@@ -241,7 +241,7 @@ export const RETENCAO_RASCUNHO_DIAS_PADRAO = 30;
  * linha não tem leitor depois do vencimento, e apagá-la cedo ou tarde não muda
  * o que a trilha de auditoria responde.
  */
-export const RETENCAO_RASCUNHO_DIAS_PISO = 7;
+export const MIN_DRAFT_RETENTION_DAYS = 7;
 
 /**
  * 90 dias para os CANDIDATOS AO GOLDEN SET (`golden_candidates`, migration 0428).
@@ -256,12 +256,12 @@ export const RETENCAO_RASCUNHO_DIAS_PISO = 7;
  * Quem aplica é `fn_expurgar_candidatos_do_golden` (0428), em lotes pelo cron
  * `data-retention`, com o piso no CORPO da função, como as irmãs.
  */
-export const RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO = 90;
+export const DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS = 90;
 /**
  * Piso de 30 dias: a janela em que um near-miss ainda é curável. Abaixo dela a
  * poda viraria apagador de rastro recente para quem acabou de ligar o knob.
  */
-export const RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO = 30;
+export const MIN_GOLDEN_CANDIDATE_RETENTION_DAYS = 30;
 
 /**
  * 365 dias para a MÍDIA de mensagem (`messages.media_storage_path` / bucket
@@ -283,7 +283,7 @@ export const RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO = 30;
  * (doc 92, opção A). Esta dupla de constantes descreve o PADRÃO e o PISO; quem
  * decide se VALE para uma organização é o interruptor, não estes números.
  */
-export const RETENCAO_MIDIA_DIAS_PADRAO = 365;
+export const DEFAULT_MEDIA_RETENTION_DAYS = 365;
 /**
  * Piso de 30 dias para a MÍDIA: o mesmo piso que o formulário do tenant.
  *
@@ -292,7 +292,7 @@ export const RETENCAO_MIDIA_DIAS_PADRAO = 365;
  * irmãs. Não pode ficar abaixo disso: o aceite do #1534 diz explicitamente que
  * o piso vale mesmo com valor menor no banco.
  */
-export const RETENCAO_MIDIA_DIAS_PISO = 30;
+export const MIN_MEDIA_RETENTION_DAYS = 30;
 
 /**
  * 400 dias para a TELEMETRIA DA IA (`llm_calls`, `metrics`, `skill_activations`,
@@ -306,9 +306,9 @@ export const RETENCAO_MIDIA_DIAS_PISO = 30;
  * NUNCA apaga `llm_calls` com `legacy_invocation_id`: o backfill da 0130, que o
  * `update.sh` reaplica, recopiaria a linha de `ai_invocations` a cada atualização.
  */
-export const RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO = 400;
+export const DEFAULT_AI_TELEMETRY_RETENTION_DAYS = 400;
 /** Piso de 100 dias: acima da janela de 90 que as telas de uso e evolução mostram. */
-export const RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO = 100;
+export const MIN_AI_TELEMETRY_RETENTION_DAYS = 100;
 
 /**
  * 2 dias para o RITMO DE ENVIO (`pacing_ledger`, migration 0587) — o padrão É o
@@ -320,9 +320,9 @@ export const RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO = 100;
  * em nenhuma idade — é dela que o espaçamento do próximo envio mede. Subir o
  * knob só serve a quem quer investigar à mão os envios de dias passados.
  */
-export const RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO = 2;
+export const DEFAULT_SEND_PACE_RETENTION_DAYS = 2;
 /** Piso de 2 dias: o dobro do dia local, a janela mais longa que o ritmo lê. */
-export const RETENCAO_RITMO_DE_ENVIO_DIAS_PISO = 2;
+export const MIN_SEND_PACE_RETENTION_DAYS = 2;
 
 /**
  * 30 dias para as CÓPIAS ENVIADAS (`outbound_copies`, migration 0587), e nunca
@@ -334,9 +334,9 @@ export const RETENCAO_RITMO_DE_ENVIO_DIAS_PISO = 2;
  * prazo. A tabela guarda texto enviado sem `contact_id` — fora da cascata de
  * LGPD —, então guardar menos é também apagar menos texto de pessoa sem dono.
  */
-export const RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO = 30;
+export const DEFAULT_SENT_COPY_RETENTION_DAYS = 30;
 /** Piso de 7 dias: o que o operador investiga depois de um alerta de número. */
-export const RETENCAO_COPIAS_ENVIADAS_DIAS_PISO = 7;
+export const MIN_SENT_COPY_RETENTION_DAYS = 7;
 
 /**
  * 180 dias para o CHECKPOINT SUPERADO (`lead_checkpoints`, migration 0587).
@@ -348,9 +348,9 @@ export const RETENCAO_COPIAS_ENVIADAS_DIAS_PISO = 7;
  * para sempre; o que se poda é o resumo de turnos que um resumo mais novo já
  * substituiu. Quem aplica é `fn_expurgar_checkpoints_superados`, piso no CORPO.
  */
-export const RETENCAO_CHECKPOINTS_DIAS_PADRAO = 180;
+export const DEFAULT_CHECKPOINT_RETENTION_DAYS = 180;
 /** Piso de 30 dias: o turno de um mês atrás ainda é investigável por inteiro. */
-export const RETENCAO_CHECKPOINTS_DIAS_PISO = 30;
+export const MIN_CHECKPOINT_RETENTION_DAYS = 30;
 
 /**
  * Teto de 36500 dias (100 anos) para todo knob que passa por
@@ -378,9 +378,9 @@ export const RETENCAO_CHECKPOINTS_DIAS_PISO = 30;
  * `lib/webhooks/retencao-da-captacao.ts` e os knobs do #2140 — sem cada
  * caller precisar se lembrar do teto.
  */
-export const RETENCAO_TETO_DIAS = 36500;
+export const MAX_RETENTION_DAYS = 36500;
 
-export interface RetencaoInterpretada {
+export interface ParsedRetention {
   /** Dias a pedir ao banco. Nunca abaixo do piso, nunca acima do teto, nunca `NaN`. */
   readonly dias: number;
   /**
@@ -401,10 +401,10 @@ export interface RetencaoInterpretada {
  * Acima do teto (`RETENCAO_TETO_DIAS`) → o teto, COM aviso, no mesmo formato
  * do piso: um prazo enorme não pode derrubar o cron com `timestamp out of range`.
  */
-export function interpretarRetencao(
+export function parseRetention(
   raw: string | undefined,
   options: { readonly chave: string; readonly padrao: number; readonly piso: number },
-): RetencaoInterpretada {
+): ParsedRetention {
   const text = (raw ?? "").trim();
   if (text === "") return { dias: options.padrao, aviso: null };
 
@@ -428,11 +428,11 @@ export function interpretarRetencao(
     };
   }
 
-  if (number > RETENCAO_TETO_DIAS) {
+  if (number > MAX_RETENTION_DAYS) {
     return {
-      dias: RETENCAO_TETO_DIAS,
+      dias: MAX_RETENTION_DAYS,
       aviso:
-        `${options.chave}=${number} is above the cap of ${RETENCAO_TETO_DIAS} days — using ${RETENCAO_TETO_DIAS}.`,
+        `${options.chave}=${number} is above the cap of ${MAX_RETENTION_DAYS} days — using ${MAX_RETENTION_DAYS}.`,
     };
   }
 

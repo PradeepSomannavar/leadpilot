@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 }));
 
 const convert = vi.hoisted(() =>
-  vi.fn<typeof VoiceTranscode.paraReproducaoAac>(async () => Buffer.from("mp4-aac")),
+  vi.fn<typeof VoiceTranscode.toAacForPlayback>(async () => Buffer.from("mp4-aac")),
 );
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -39,7 +39,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ idioma: "pt-BR" }) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  orgAtivaDaApi: async () => ({ ok: true, org: { orgId: "org-1" } }),
+  apiActiveOrganization: async () => ({ ok: true, org: { orgId: "org-1" } }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string): Promise<RateLimitResult> => {
@@ -65,7 +65,7 @@ vi.mock("@/lib/channels", () => ({
 }));
 vi.mock("@/lib/messaging/media/voice-transcode", async (original) => ({
   ...(await original<typeof VoiceTranscode>()),
-  paraReproducaoAac: convert,
+  toAacForPlayback: convert,
 }));
 
 import { GET } from "@/app/api/v1/messages/[id]/media/route";
@@ -170,7 +170,7 @@ describe("?formato=aac", () => {
   });
 
   it("503 with Retry-After when process converter is full — wait, not fault", async () => {
-    const { ConversorOcupado: ConversorBusy } = await vi.importActual<typeof VoiceTranscode>("@/lib/messaging/media/voice-transcode");
+    const { ConverterBusy: ConversorBusy } = await vi.importActual<typeof VoiceTranscode>("@/lib/messaging/media/voice-transcode");
     convert.mockRejectedValue(new ConversorBusy());
     const r = await ask("aac");
     expect(r.status).toBe(503);

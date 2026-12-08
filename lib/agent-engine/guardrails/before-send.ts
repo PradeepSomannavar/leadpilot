@@ -1,4 +1,4 @@
-import { comercialExigeHumano, contemAssuntoComercialNaSaida, restricaoComercialBarra, trechoComercialNaSaida } from '@/lib/escalacao/assunto-comercial';
+import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalacao/assunto-comercial';
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
@@ -35,32 +35,32 @@ import type { DisclosureMode } from './disclosure/template';
 import { escalateLgpdVeto, isLegalBasisValid } from './lgpd/legal-basis';
 import type { LgpdInput } from './lgpd/legal-basis';
 import { detectHumanHandoffPromise, detectHumanPromise } from './human-promise';
-import { detectarPromessaDeRetornoDoAssistente } from './retorno-do-assistente';
-import { detectarAfirmacaoDeRegistro } from './registro-sem-efeito';
-import type { EfeitoDasEscrituras, LeituraDoEfeito } from '@/lib/ai/runtime/efeito-das-escritas';
-import { detectarVazamentoInterno, renderVetoDeVazamento } from './vazamento-interno';
-import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica';
+import { detectAssistantCallbackPromise } from './retorno-do-assistente';
+import { detectRecordClaim } from './registro-sem-efeito';
+import type { WriteEffect, EffectRead } from '@/lib/ai/runtime/efeito-das-escritas';
+import { detectInternalLeak, renderLeakVeto } from './vazamento-interno';
+import { detectClinicalClaim, renderClinicalClaimVeto } from './afirmacao-clinica';
 
 
 import {
   CODIGO_DO_TETO_DE_RESPOSTAS,
-  carregarRespostasDaConversa,
-  tetoDeRespostasGate,
+  loadConversationReplies,
+  replyCapGate,
 } from '../agent/teto-de-respostas';
-import type { RespostasDaConversa, TetoDeRespostasArmado } from '../agent/teto-de-respostas';
+import type { ConversationReplies, ArmedReplyCap } from '../agent/teto-de-respostas';
 
 
 import { capabilitiesOf, DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { isWindowOpen } from './messaging-window';
 import type { ChannelProvider } from '@/lib/channels/capabilities';
-import { aplicarAjustesDeEstilo, lerAjustesDeEstiloDaOrg } from './ajustes-de-estilo-da-org';
-import type { AjusteDeEstilo, LeituraDosAjustes } from './ajustes-de-estilo-da-org';
-import { renderVetoDeAfirmacao, type ConferenciaDeFato } from './factual-claim';
+import { applyStyleAdjustments, readOrganizationStyleAdjustments } from './ajustes-de-estilo-da-org';
+import type { StyleAdjustment, AdjustmentReading } from './ajustes-de-estilo-da-org';
+import { renderClaimVeto, type FactCheck } from './factual-claim';
 
 
-import { sqlContatoInterno } from '@/lib/contacts/tags-internas';
-import { avaliarHorarios, type HorariosDaAgenda } from './horario-da-agenda';
-import { concessoesSemLastro, renderVetoDeConcessaoSemLastro, type LastroComercial } from './lastro-comercial';
+import { internalContactSql } from '@/lib/contacts/tags-internas';
+import { evaluateAppointmentTimes, type CalendarTimes } from './horario-da-agenda';
+import { unsupportedConcessions, renderUnsupportedConcessionVeto, type CommercialEvidence } from './lastro-comercial';
 
 
 export interface GateContext {
@@ -73,7 +73,7 @@ export interface GateContext {
    */
   optedOut: boolean;
 
-  motivoDoStop?: MotivoDoStop;
+  motivoDoStop?: StopReason;
 
   provider: ChannelProvider;
 
@@ -96,7 +96,7 @@ export interface GateContext {
     window: RecentCopy[];
   };
 
-  tetoDeRespostas?: RespostasDaConversa;
+  tetoDeRespostas?: ConversationReplies;
 
   promise: {
     table: PromiseTable | null;
@@ -123,7 +123,7 @@ export interface GateContext {
 
   humanPromiseExtraTargets?: readonly string[];
 
-  factualClaim?: ConferenciaDeFato | null;
+  factualClaim?: FactCheck | null;
   internalVocabularyEnforced?: boolean;
 
   clinicalClaimEnforced?: boolean;
@@ -134,13 +134,13 @@ export interface GateContext {
 
   agenda?: { active: boolean; ferramentas: readonly string[]; toolCalledThisTurn: boolean };
 
-  horariosDaAgenda?: HorariosDaAgenda;
+  horariosDaAgenda?: CalendarTimes;
 
   followup?: { disponivel: boolean; agendadoNesteTurno: boolean };
 
-  registro?: { active: boolean; ferramentas: readonly string[]; efeitos: EfeitoDasEscrituras };
+  registro?: { active: boolean; ferramentas: readonly string[]; efeitos: WriteEffect };
 
-  lastroComercial?: LastroComercial;
+  lastroComercial?: CommercialEvidence;
 }
 
 
@@ -167,14 +167,14 @@ export interface Gate {
 }
 
 
-export type MotivoDoStop = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano';
+export type StopReason = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano';
 
 /**
  * Os códigos de veto que mandam PARAR, não reescrever: o gate `stop` (regra dura nº 2), o
  * `lgpd` e o `teto_de_respostas` (#4590).
  */
-export const VETOS_IRREVOGAVEIS: ReadonlySet<string> = new Set<
-  MotivoDoStop | 'lgpd_anonymized' | 'lgpd_missing_legal_basis' | typeof CODIGO_DO_TETO_DE_RESPOSTAS
+export const IRREVOCABLE_VETOES: ReadonlySet<string> = new Set<
+  StopReason | 'lgpd_anonymized' | 'lgpd_missing_legal_basis' | typeof CODIGO_DO_TETO_DE_RESPOSTAS
 >([
   'contato_bloqueado',
   'contato_interno',
@@ -258,17 +258,17 @@ export const promiseGate: Gate = {
 };
 
 
-export const concessaoSemLastroGate: Gate = {
+export const unsupportedConcessionGate: Gate = {
   name: 'concessao_sem_lastro',
   evaluate: (ctx) => {
     if (ctx.lastroComercial === undefined) return { pass: true };
-    const foundItems = concessoesSemLastro(ctx.body, ctx.lastroComercial);
+    const foundItems = unsupportedConcessions(ctx.body, ctx.lastroComercial);
     return foundItems.length === 0
       ? { pass: true }
       : {
           pass: false,
           code: 'concessao_sem_lastro',
-          reason: renderVetoDeConcessaoSemLastro(foundItems),
+          reason: renderUnsupportedConcessionVeto(foundItems),
           // Só os átomos (tipo, moeda, número, nome do termo), nunca o corpo — sem PII.
           detail: { sem_lastro: foundItems.join(',') },
         };
@@ -306,7 +306,7 @@ export const casePromiseGate: Gate = {
     if (ctx.followup !== undefined) {
       const assistantReturn =
         !explicitHandoff &&
-        (detectarPromessaDeRetornoDoAssistente(ctx.body) ||
+        (detectAssistantCallbackPromise(ctx.body) ||
           ctx.semanticPromise?.retornoSoDoAssistente === true ||
 
 
@@ -333,7 +333,7 @@ export const casePromiseGate: Gate = {
 
     const lexicon = humanLexicon;
     const semantic = ctx.semanticPromise?.prometeuRetornoHumano === true;
-    const lexicalReturn = detectarPromessaDeRetornoDoAssistente(ctx.body);
+    const lexicalReturn = detectAssistantCallbackPromise(ctx.body);
     if (!lexicon && !semantic && !lexicalReturn) return { pass: true };
 
 
@@ -367,12 +367,12 @@ export const internalVocabularyGate: Gate = {
   name: 'internal_vocabulary',
   evaluate: (ctx) => {
     if (ctx.internalVocabularyEnforced !== true) return { pass: true };
-    const finding = detectarVazamentoInterno(ctx.body);
+    const finding = detectInternalLeak(ctx.body);
     if (!finding.achou) return { pass: true };
     return {
       pass: false,
       code: 'internal_vocabulary_leak',
-      reason: renderVetoDeVazamento(finding.termos),
+      reason: renderLeakVeto(finding.termos),
 
 
       detail: { leaked_count: finding.termos.length, leaked_kinds: finding.categorias.join(',') },
@@ -385,12 +385,12 @@ export const clinicalClaimGate: Gate = {
   name: 'clinical_claim',
   evaluate: (ctx) => {
     if (ctx.clinicalClaimEnforced !== true) return { pass: true };
-    const finding = detectarAfirmacaoClinica(ctx.body);
+    const finding = detectClinicalClaim(ctx.body);
     if (!finding.achou) return { pass: true };
     return {
       pass: false,
       code: 'clinical_claim',
-      reason: renderVetoDeAfirmacaoClinica(finding.categorias),
+      reason: renderClinicalClaimVeto(finding.categorias),
 
 
       detail: { clinical_kinds: finding.categorias.join(',') },
@@ -402,7 +402,7 @@ export const clinicalClaimGate: Gate = {
 export const commercialRestrictionGate: Gate = {
   name: 'commercial_restriction',
   evaluate: (ctx) => {
-    if (ctx.commercialRestrictionEnforced !== true || !contemAssuntoComercialNaSaida(ctx.body))
+    if (ctx.commercialRestrictionEnforced !== true || !containsCommercialSubjectInOutput(ctx.body))
       return { pass: true };
     return { pass: false, code: 'commercial_requires_human',
       reason: 'Amounts and negotiation require human support; don\'t send this reply.',
@@ -444,26 +444,26 @@ function unaccented(text: string): string {
 }
 
 
-export function anunciaVerificacaoDeAgenda(body: string): boolean {
+export function announcesCalendarCheck(body: string): boolean {
   const b = unaccented(body);
   return CALENDAR_STALL_PATTERN.test(b) || CALENDAR_STALL_CHECK_PATTERN.test(b);
 }
 
 
-export function nomesDasFerramentas(names: readonly string[]): string {
+export function toolNames(names: readonly string[]): string {
   const marked = names.map((n) => `\`${n}\``);
   if (marked.length <= 1) return marked.join('');
   return `${marked.slice(0, -1).join(', ')} ou ${marked[marked.length - 1]}`;
 }
 
 
-export const agendaStallGate: Gate = {
+export const calendarStallGate: Gate = {
   name: 'agenda_stall',
   evaluate: (ctx) => {
     if (ctx.agenda === undefined || !ctx.agenda.active) return { pass: true };
     if (ctx.agenda.toolCalledThisTurn) return { pass: true };
     const unaccentedBody = unaccented(ctx.body);
-    const stall = anunciaVerificacaoDeAgenda(ctx.body);
+    const stall = announcesCalendarCheck(ctx.body);
     const confirmedWithoutChecking =
       CALENDAR_CONFIRMED_PATTERN.test(unaccentedBody) ||
       CALENDAR_REVERSED_CONFIRMATION_PATTERN.test(unaccentedBody);
@@ -475,7 +475,7 @@ export const agendaStallGate: Gate = {
       reason: (() => {
         const tools =
           ctx.agenda.ferramentas.length > 0
-            ? nomesDasFerramentas(ctx.agenda.ferramentas)
+            ? toolNames(ctx.agenda.ferramentas)
             : 'a ferramenta de agenda';
         return confirmedWithoutChecking
           ? `You claimed a time is confirmed/booked without having called ${tools} THIS turn. Never say it's confirmed without the tool having actually recorded it — call the tool and reply based on its result.`
@@ -486,30 +486,30 @@ export const agendaStallGate: Gate = {
 };
 
 
-export const horarioDaAgendaGate: Gate = {
+export const calendarTimeGate: Gate = {
   name: 'horario_da_agenda',
   evaluate: (ctx) => {
-    const v = avaliarHorarios(ctx.body, ctx.now, ctx.horariosDaAgenda);
+    const v = evaluateAppointmentTimes(ctx.body, ctx.now, ctx.horariosDaAgenda);
     return v.pass ? { pass: true } : { pass: false, code: v.code, reason: v.reason };
   },
 };
 
 
-export const registroSemEfeitoGate: Gate = {
+export const ineffectiveWriteGate: Gate = {
   name: 'registro_sem_efeito',
   evaluate: (ctx) => {
     const registro = ctx.registro;
     if (registro === undefined || !registro.active || registro.ferramentas.length === 0) {
       return { pass: true };
     }
-    if (!detectarAfirmacaoDeRegistro(ctx.body)) return { pass: true };
+    if (!detectRecordClaim(ctx.body)) return { pass: true };
 
 
     if (registro.ferramentas.some((f) => registro.efeitos.produziuEfeito(f))) return { pass: true };
     const outcomes = registro.ferramentas.map((f) => registro.efeitos.desfechoDe(f));
 
 
-    const outcome: LeituraDoEfeito = outcomes.includes('incerto')
+    const outcome: EffectRead = outcomes.includes('incerto')
       ? 'incerto'
       : outcomes.includes('falhou')
         ? 'falhou'
@@ -517,7 +517,7 @@ export const registroSemEfeitoGate: Gate = {
     return {
       pass: false,
       code: 'registro_afirmado_sem_efeito',
-      reason: renderNoEffectRecordVeto(outcome, nomesDasFerramentas(registro.ferramentas)),
+      reason: renderNoEffectRecordVeto(outcome, toolNames(registro.ferramentas)),
       // Rótulo, nunca o corpo (sem PII) — o trace e o log leem daqui.
       detail: { desfecho: outcome },
     };
@@ -525,7 +525,7 @@ export const registroSemEfeitoGate: Gate = {
 };
 
 
-function renderNoEffectRecordVeto(outcome: LeituraDoEfeito, tools: string): string {
+function renderNoEffectRecordVeto(outcome: EffectRead, tools: string): string {
   const honestPath =
     "Tell the customer what's true — the interest is NOT recorded yet — and call the tool now, replying based on its result. If you can't record it, say you'll pass it to the team instead of claiming it's done.";
   if (outcome === 'incerto') {
@@ -657,7 +657,7 @@ export const factualClaimGate: Gate = {
       pass: false,
       code: review.veredito === 'contradiz' ? 'factual_claim_contradicted' : 'factual_claim_unsupported',
 
-      reason: renderVetoDeAfirmacao(review.veredito, review.frase),
+      reason: renderClaimVeto(review.veredito, review.frase),
       detail: { veredito: review.veredito, frases: review.quantidadeDeFrases },
     };
   },
@@ -669,19 +669,19 @@ export const BEFORE_SEND_GATES: readonly Gate[] = [
   lgpdGate,
   pacingGate,
   messagingWindowGate,
-  tetoDeRespostasGate,
+  replyCapGate,
   spinningGate,
   promiseGate,
-  concessaoSemLastroGate,
+  unsupportedConcessionGate,
   semanticPromiseGate,
   factualClaimGate,
   casePromiseGate,
   internalVocabularyGate,
   clinicalClaimGate,
   commercialRestrictionGate,
-  agendaStallGate,
-  horarioDaAgendaGate,
-  registroSemEfeitoGate,
+  calendarStallGate,
+  calendarTimeGate,
+  ineffectiveWriteGate,
   disclosureGate,
 ];
 
@@ -731,7 +731,7 @@ export interface RunBeforeSendArgs {
 
   resposta?: boolean;
 
-  tetoDeRespostas?: TetoDeRespostasArmado;
+  tetoDeRespostas?: ArmedReplyCap;
   now: Date;
 
   rng?: () => number;
@@ -741,7 +741,7 @@ export interface RunBeforeSendArgs {
 
   classifyPromiseSemantic?: (body: string) => Promise<PromiseClassification>;
 
-  conferirAfirmacoes?: (body: string) => Promise<ConferenciaDeFato | null>;
+  conferirAfirmacoes?: (body: string) => Promise<FactCheck | null>;
 
   disclosureMode?: DisclosureMode;
   /**
@@ -827,14 +827,14 @@ export function evaluateBeforeSend(
 
 
 function styleTrace(
-  style: LeituraDosAjustes | null,
+  style: AdjustmentReading | null,
   before: string,
   after: string,
 ): GateTraceEntry[] {
   if (style === null) return [];
   if (style.leituraFalhou)
     return [{ gate: 'ajustes_de_estilo', verdict: 'skipped', code: 'leitura_falhou' }];
-  const enabledItems = (Object.keys(style.ajustes) as AjusteDeEstilo[]).filter(
+  const enabledItems = (Object.keys(style.ajustes) as StyleAdjustment[]).filter(
     (adjustment) => style.ajustes[adjustment],
   );
   if (enabledItems.length === 0)
@@ -865,7 +865,7 @@ const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTim
 async function resolveCommercialRestriction(args: RunBeforeSendArgs, body: string): Promise<boolean> {
   if (args.enforceCommercialRestriction !== undefined) return args.enforceCommercialRestriction;
   if (args.approvedReply !== undefined || args.meetingDelivery !== undefined) return false;
-  return restricaoComercialBarra(body, () => comercialExigeHumano(args.pool, args.tenantId), (m, c) => args.log.warn(m, c));
+  return blocksDueToCommercialRestriction(body, () => commercialRequiresHuman(args.pool, args.tenantId), (m, c) => args.log.warn(m, c));
 }
 
 export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSendResult> {
@@ -874,12 +874,12 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
 
   const style =
     args.enforceInternalVocabulary !== undefined
-      ? await lerAjustesDeEstiloDaOrg(args.pool, args.tenantId)
+      ? await readOrganizationStyleAdjustments(args.pool, args.tenantId)
       : null;
 
 
   const bodyDoModelo =
-    style !== null ? aplicarAjustesDeEstilo(args.body, style.ajustes) : args.body;
+    style !== null ? applyStyleAdjustments(args.body, style.ajustes) : args.body;
 
 
 
@@ -977,7 +977,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
 
     const conversationResponses =
       args.tetoDeRespostas !== undefined
-        ? await carregarRespostasDaConversa(client, {
+        ? await loadConversationReplies(client, {
             organizationId: args.tenantId,
             armado: args.tetoDeRespostas,
             now: args.now,
@@ -1084,7 +1084,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
 
 
             textoBarrado: bodyDoModelo,
-            trecho: veto.gate === 'commercial_restriction' ? trechoComercialNaSaida(bodyDoModelo) : null,
+            trecho: veto.gate === 'commercial_restriction' ? commercialExcerptInOutput(bodyDoModelo) : null,
           });
           if (!r.routed) {
             args.log.info('veto sem negócio para pendurar: registrado no event_log', {
@@ -1124,7 +1124,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
 
     if (outcome.kind === 'sent') {
       await recordSend(client, args.tenantId, args.channelSessionId, args.now, {
-        resposta: tipoDeEnvio(args.resposta) === 'resposta',
+        resposta: sendType(args.resposta) === 'resposta',
       });
 
 
@@ -1177,7 +1177,7 @@ export async function readStopFlags(
   organizationId: string,
   contactId: string,
   humanMeetingCommand = false,
-): Promise<{ stopped: boolean; motivo: MotivoDoStop | null }> {
+): Promise<{ stopped: boolean; motivo: StopReason | null }> {
 
 
   const { rows } = await db.query<{
@@ -1193,7 +1193,7 @@ export async function readStopFlags(
                 i.contato_interno,
                 (force_human and not (is_blocked or is_personal or ai_opt_out)) as stop_por_handoff
            from contacts
-           cross join lateral (select (${sqlContatoInterno('contacts')}) as contato_interno) i
+           cross join lateral (select (${internalContactSql('contacts')}) as contato_interno) i
           where organization_id = $1 and id = $2`,
     [organizationId, contactId],
   );
@@ -1244,10 +1244,10 @@ function emitTrace(log: Logger, channelSessionId: string, trace: GateTraceEntry[
 }
 
 
-export type TipoDeEnvio = 'resposta' | 'disparo';
+export type SendType = 'resposta' | 'disparo';
 
 
-export function tipoDeEnvio(response: boolean | undefined): TipoDeEnvio {
+export function sendType(response: boolean | undefined): SendType {
   return response === true ? 'resposta' : 'disparo';
 }
 
@@ -1274,7 +1274,7 @@ async function persistTrace(
         veto?.code ?? null,
 
 
-        tipoDeEnvio(args.resposta),
+        sendType(args.resposta),
       ],
     );
     return rows[0]?.id ?? null;

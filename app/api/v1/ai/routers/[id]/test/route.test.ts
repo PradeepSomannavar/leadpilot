@@ -7,8 +7,8 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent } from "@/lib/agent-engine/agent/intent-classifier";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
-import type { EstadoDaTarefa } from "@/lib/ai/decisao/config";
-import { consultarJevNoRoteador, registrarRoteadorDoJev, type EscolhaDoJev } from "@/lib/ai/decisao/roteador";
+import type { TaskState } from "@/lib/ai/decisao/config";
+import { consultJevInRouter, recordJevRouter, type JevChoice } from "@/lib/ai/decisao/roteador";
 
 import type * as Credenciais from "@/lib/agent-engine/edge/llm/credentials";
 
@@ -23,11 +23,11 @@ vi.mock("@/lib/env", () => ({ env: { ANTHROPIC_API_KEY: "test-key" } }));
 const { temIaDeSempre: hasAlwaysOnAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<typeof Credenciais>()),
-  temIaDeSempre: hasAlwaysOnAi,
+  hasUsualAi: hasAlwaysOnAi,
 }));
 vi.mock("@/lib/ai/decisao/roteador", () => ({
-  consultarJevNoRoteador: vi.fn(),
-  registrarRoteadorDoJev: vi.fn(async () => undefined),
+  consultJevInRouter: vi.fn(),
+  recordJevRouter: vi.fn(async () => undefined),
 }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -112,8 +112,8 @@ function ctx() {
 }
 
 /** The Jev on the test click: the task state and its choice. */
-function jevWith(state: EstadoDaTarefa, choice: EscolhaDoJev | null, mode: "comparacao" | "sob_demanda" = "comparacao") {
-  vi.mocked(consultarJevNoRoteador).mockReturnValue({
+function jevWith(state: TaskState, choice: JevChoice | null, mode: "comparacao" | "sob_demanda" = "comparacao") {
+  vi.mocked(consultJevInRouter).mockReturnValue({
     modo: Promise.resolve(mode),
     estado: Promise.resolve(state),
     escolha: Promise.resolve(choice),
@@ -121,7 +121,7 @@ function jevWith(state: EstadoDaTarefa, choice: EscolhaDoJev | null, mode: "comp
   });
 }
 
-function jevChoice(intentName: string | null, confidence: number, state: "observando" | "decidindo"): EscolhaDoJev {
+function jevChoice(intentName: string | null, confidence: number, state: "observando" | "decidindo"): JevChoice {
   return {
     estado: state,
     veredito: { intentName, confidence },
@@ -332,7 +332,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
         decide: false,
       });
       // The test sentence, alone, with no customer or job behind it.
-      expect(vi.mocked(consultarJevNoRoteador).mock.calls[0]![1]).toMatchObject({
+      expect(vi.mocked(consultJevInRouter).mock.calls[0]![1]).toMatchObject({
         mensagem: "meu pedido não chegou",
         contactId: null,
         jobId: null,
@@ -346,8 +346,8 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
       jevWith("observando", choice);
 
       await runTest();
-      expect(registrarRoteadorDoJev).toHaveBeenCalledOnce();
-      expect(vi.mocked(registrarRoteadorDoJev).mock.calls[0]![1]).toMatchObject({
+      expect(recordJevRouter).toHaveBeenCalledOnce();
+      expect(vi.mocked(recordJevRouter).mock.calls[0]![1]).toMatchObject({
         jev: choice,
         observacao: null,
         decidiu: false,
@@ -442,7 +442,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
         agent_name: null,
         decide: false,
       });
-      expect(registrarRoteadorDoJev).not.toHaveBeenCalled();
+      expect(recordJevRouter).not.toHaveBeenCalled();
     });
   });
 

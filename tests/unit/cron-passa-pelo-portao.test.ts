@@ -100,7 +100,7 @@ const isCallPortao = (expr: ts.Expression): boolean =>
   ts.isAwaitExpression(expr) &&
   ts.isCallExpression(expr.expression) &&
   ts.isIdentifier(expr.expression.expression) &&
-  expr.expression.expression.text === "recursoOcioso";
+  expr.expression.expression.text === "idleResource";
 
 function rowOf(inValue: ts.Node, arq: ts.SourceFile): number {
   return arq.getLineAndCharacterOfPosition(inValue.getStart(arq)).line + 1;
@@ -136,7 +136,7 @@ function declarationOfRoute(arq: ts.SourceFile): string[] | null {
   return null;
 }
 
-export function lerPortao(source: string, file: string): Reading | null {
+export function readGate(source: string, file: string): Reading | null {
   const arq = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
 
   let portao: ts.IfStatement | undefined;
@@ -165,7 +165,7 @@ export function lerPortao(source: string, file: string): Reading | null {
   };
 }
 
-export function divergencias({ arquivo: file, linhaDoPortao: rowPortao, declarados: declared, passos: steps }: Reading): string[] {
+export function discrepancies({ arquivo: file, linhaDoPortao: rowPortao, declarados: declared, passos: steps }: Reading): string[] {
   if (declared === null) {
     return [
       `${file}:${rowPortao}: a rota sai pelo portão do piso ocioso e não declara ` +
@@ -202,7 +202,7 @@ export function divergencias({ arquivo: file, linhaDoPortao: rowPortao, declarad
 
 function readOfRoute(route: string): Reading | null {
   const file = pathOfRoute(route);
-  return lerPortao(readFileSync(join(ROOT, file), "utf8"), file);
+  return readGate(readFileSync(join(ROOT, file), "utf8"), file);
 }
 
 describe("idle floor gate × step below it (#3773)", () => {
@@ -222,19 +222,19 @@ describe("idle floor gate × step below it (#3773)", () => {
     const reading = readOfRoute(route);
 
     if (reading === null) return;
-    expect(divergencias(reading), HELP).toEqual([]);
+    expect(discrepancies(reading), HELP).toEqual([]);
   });
 
   describe("the instrument accuses (negative control, in synthetic route)", () => {
     const ROUTE = `
       import { ok } from "@/lib/api/wrappers";
-      import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+      import { idleResource } from "@/lib/cron/piso-ocioso";
 
       const PASSOS_DEPOIS_DO_PORTAO = ["const db", "const {data, error}", "if (error)", "return"];
       void PASSOS_DEPOIS_DO_PORTAO;
 
       async function handle() {
-        if (await recursoOcioso("campanhas")) return ok({ pulado: "recurso_ocioso" });
+        if (await idleResource("campanhas")) return ok({ pulado: "recurso_ocioso" });
         const db = createAdminClient();
         const { data, error } = await ler(db);
         if (error) return ok({ erro: true });
@@ -243,15 +243,15 @@ describe("idle floor gate × step below it (#3773)", () => {
     `;
 
     it("does not indicate anything when the declaration matches the file", () => {
-      const reading = lerPortao(ROUTE, "rota-sintetica.ts");
+      const reading = readGate(ROUTE, "rota-sintetica.ts");
       expect(reading).not.toBeNull();
-      expect(divergencias(reading!)).toEqual([]);
+      expect(discrepancies(reading!)).toEqual([]);
     });
 
     it("accuses the new step that no one declared, pointing to file and line", () => {
       const withStepNew = ROUTE.replace("        return ok(data);", "        await auditar(data);\n        return ok(data);");
-      const reading = lerPortao(withStepNew, "rota-sintetica.ts");
-      const messages = divergencias(reading!);
+      const reading = readGate(withStepNew, "rota-sintetica.ts");
+      const messages = discrepancies(reading!);
 
 
       expect(messages.length).toBeGreaterThan(0);
@@ -264,33 +264,33 @@ describe("idle floor gate × step below it (#3773)", () => {
         '["const db", "const {data, error}", "if (error)", "return"]',
         '["const {data, error}", "const db", "if (error)", "return"]',
       );
-      const messages = divergencias(lerPortao(exchanged, "rota-sintetica.ts")!);
+      const messages = discrepancies(readGate(exchanged, "rota-sintetica.ts")!);
       expect(messages.length).toBeGreaterThan(0);
       expect(messages[0]).toMatch(/^rota-sintetica\.ts:\d+: o passo 1 abaixo do portão é "const db"/);
     });
 
     it("accuses the route that has the gate and declares nothing", () => {
       const withoutDeclaration = ROUTE.replace(/const PASSOS_DEPOIS_DO_PORTAO = \[[\s\S]*?\]\;\n\s*void PASSOS_DEPOIS_DO_PORTAO;\n/, "");
-      const messages = divergencias(lerPortao(withoutDeclaration, "rota-sintetica.ts")!);
+      const messages = discrepancies(readGate(withoutDeclaration, "rota-sintetica.ts")!);
       expect(messages).toHaveLength(1);
       expect(messages[0]).toContain(`não declara ${NAME_OF_DECLARATION}`);
     });
 
     it("only the top level is declared — step INSIDE existing block does not enter (known limit)", () => {
       const withStepInsideDoLoop = `
-        import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+        import { idleResource } from "@/lib/cron/piso-ocioso";
         const PASSOS_DEPOIS_DO_PORTAO = ["for (l of linhas)", "return"];
         async function handle() {
-          if (await recursoOcioso("historico")) return ok({ pulado: "recurso_ocioso" });
+          if (await idleResource("historico")) return ok({ pulado: "recurso_ocioso" });
           for (const l of linhas) {
             await fecharAviso(l);
           }
           return ok({});
         }
       `;
-      const reading = lerPortao(withStepInsideDoLoop, "rota-sintetica.ts")!;
+      const reading = readGate(withStepInsideDoLoop, "rota-sintetica.ts")!;
       expect(reading.passos.map((p) => p.rotulo)).toEqual(["for (l of linhas)", "return"]);
-      expect(divergencias(reading)).toEqual([]);
+      expect(discrepancies(reading)).toEqual([]);
     });
   });
 });

@@ -18,7 +18,7 @@ vi.mock("@/hooks/notifications/useNotificationPermission", () => ({
 }));
 
 const pushClient = vi.hoisted(() => ({
-  encerrarPushDesteAparelho: vi.fn(async () => {}),
+  endPushOnThisDevice: vi.fn(async () => {}),
   syncPushSubscription: vi.fn(async () => ({ situacao: "ativo", motivo: "" })),
 }));
 vi.mock("@/lib/notifications/push_client", async (importOriginal) => ({
@@ -41,7 +41,7 @@ beforeEach(async () => {
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
-  pushClient.encerrarPushDesteAparelho.mockClear();
+  pushClient.endPushOnThisDevice.mockClear();
   pushClient.syncPushSubscription.mockClear();
 });
 
@@ -109,7 +109,7 @@ describe("notification preferences do not diverge between SSR and the client's f
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
 
     act(() => {
-      prefs.gravarCanal("message", "push", false);
+      prefs.saveChannel("message", "push", false);
     });
 
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
@@ -127,9 +127,9 @@ describe("the message Push switch enables and disables the device subscription",
   it("disabling only messages does NOT unsubscribe the device: saves the subscription with that type muted", async () => {
     const container = montar();
     await clicar(container, "Nova mensagem via push");
-    expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
+    expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
-    expect(prefs.tiposCalados(prefs.lerPrefs())).toEqual(["message"]);
+    expect(prefs.mutedTypes(prefs.readPrefs())).toEqual(["message"]);
   });
 
   it("disabling the LAST enabled push type unsubscribes this device from push", async () => {
@@ -141,7 +141,7 @@ describe("the message Push switch enables and disables the device subscription",
     );
     const container = montar();
     await clicar(container, "Lead atribuído a você via push");
-    expect(pushClient.encerrarPushDesteAparelho).toHaveBeenCalledTimes(1);
+    expect(pushClient.endPushOnThisDevice).toHaveBeenCalledTimes(1);
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
   });
 
@@ -150,7 +150,7 @@ describe("the message Push switch enables and disables the device subscription",
     const container = montar();
     await clicar(container, "Nova mensagem via push");
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
-    expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
+    expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
   });
 
   it("subscription rejected by the server: the message appears and the switch does NOT stay enabled", async () => {
@@ -232,7 +232,7 @@ describe("the message Push switch enables and disables the device subscription",
     for (const motivo of motivos) {
       // Pela store, e não só pelo storage: `sem_service_worker` deixa o
       // interruptor LIGADO, e o cache da store sobreviveria à volta seguinte.
-      prefs.gravarCanal("message", "push", false);
+      prefs.saveChannel("message", "push", false);
       pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "ignorado", motivo });
       const container = montar();
 
@@ -282,7 +282,7 @@ describe("the message Push switch enables and disables the device subscription",
     await clicar(container, "Nova mensagem via in_app");
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
     await clicar(container, "Lead ganho via push");
-    expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
+    expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
   });
 

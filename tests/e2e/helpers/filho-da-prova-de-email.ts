@@ -2,13 +2,13 @@ import { execFile, type ChildProcess } from "node:child_process";
 
 const active = new Map<ChildProcess, Promise<void>>();
 
-export async function encerrarFilhosDaProvaDeEmail(): Promise<void> {
+export async function stopEmailProofChildren(): Promise<void> {
   const current = [...active];
   for (const [child] of current) child.kill("SIGKILL");
   await Promise.all(current.map(([, closed]) => closed));
 }
 
-export async function executarFilhoDaProvaDeEmail(
+export async function runEmailProofChild(
   args: string[],
   input: Record<string, unknown>,
   deadlineMs = 20_000,

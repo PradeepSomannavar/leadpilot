@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RolagemDeChegada } from "./rolagem-de-chegada";
+import { ArrivalScroll } from "./rolagem-de-chegada";
 
 const scroll = vi.fn();
 
@@ -27,10 +27,10 @@ describe("Arrival scrolling", () => {
     target("cases_enabled");
     const onFinish = vi.fn();
     const { rerender } = render(
-      <RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando aoTerminar={onFinish} />,
+      <ArrivalScroll ancora="cases_enabled" scrollY={0} esperando aoTerminar={onFinish} />,
     );
     expect(scroll).not.toHaveBeenCalled();
-    rerender(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinish} />);
+    rerender(<ArrivalScroll ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinish} />);
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
     expect(onFinish).toHaveBeenCalledTimes(1);
@@ -38,7 +38,7 @@ describe("Arrival scrolling", () => {
 
   it("Waits for the target to appear in DOM", async () => {
     const onFinishLocal = vi.fn();
-    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinishLocal} />);
+    render(<ArrivalScroll ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinishLocal} />);
     expect(scroll).not.toHaveBeenCalled();
     await act(async () => {
       target("cases_enabled");
@@ -52,7 +52,7 @@ describe("Arrival scrolling", () => {
     target("cases_enabled");
     Object.defineProperty(window, "scrollY", { value: 300, configurable: true });
     const onFinishLocal2 = vi.fn();
-    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinishLocal2} />);
+    render(<ArrivalScroll ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinishLocal2} />);
     expect(scroll).not.toHaveBeenCalled();
     expect(onFinishLocal2).toHaveBeenCalledTimes(1);
   });
@@ -60,7 +60,7 @@ describe("Arrival scrolling", () => {
   it("Respects reduced motion", () => {
     target("cases_enabled");
     window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={vi.fn()} />);
+    render(<ArrivalScroll ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={vi.fn()} />);
     expect(scroll).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
   });
 });

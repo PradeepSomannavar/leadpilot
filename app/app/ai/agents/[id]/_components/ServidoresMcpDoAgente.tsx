@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  descobrirOauthDoServidor,
-  listarFerramentasDoServidorMcpDoAgente,
-  listarServidoresMcpDoAgente,
-  removerServidorMcpDoAgente,
-  salvarServidorMcpDoAgente,
-  type ErroDaAcao,
-  type ServidorNaTela,
+  discoverServerOauth,
+  listAgentMcpServerTools,
+  listAgentMcpServers,
+  removeAgentMcpServer,
+  saveAgentMcpServer,
+  type ActionError,
+  type DisplayServer,
 } from "@/app/actions/agents/servidoresMcpDoAgente";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,13 +19,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  desmarcarRemota,
-  desmarcarServidor,
-  marcaDaRemota,
-  marcarRemota,
+  deselectRemoteTool,
+  deselectServer,
+  remoteToolMark,
+  selectRemoteTool,
 } from "@/lib/mcp/servidor-externo/escolha-do-editor";
-import { escolhasDoServidor, type MarcaRemota } from "@/lib/mcp/servidor-externo/ids";
-import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
+import { serverChoices, type RemoteMark } from "@/lib/mcp/servidor-externo/ids";
+import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { randomId } from "@/lib/random-id";
 
 type Modo = "nenhuma" | "chave_estatica" | "oauth_por_contato";
@@ -37,7 +37,7 @@ interface Props {
   disabled?: boolean;
 }
 
-const ERROR_MESSAGE: Record<ErroDaAcao, string> = {
+const ERROR_MESSAGE: Record<ActionError, string> = {
   unauthenticated: "Your session expired. Sign in again to continue.",
   forbidden_tenant: "Could not identify the active company for this session.",
   forbidden_role: "Only administrators manage the agent's MCP servers.",
@@ -91,7 +91,7 @@ const EMPTY: Formulario = {
   ativo: true,
 };
 
-function doServidor(s: ServidorNaTela): Formulario {
+function doServidor(s: DisplayServer): Formulario {
   return {
     nome: s.nome,
     endpoint: s.endpoint,
@@ -115,9 +115,9 @@ interface DiscoveryResult {
   redirectUri: string | null;
 }
 
-export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disabled }: Props) {
+export function AgentMcpServers({ agentId, toolIds, onChangeToolIds, disabled }: Props) {
   const t = useT();
-  const [servers, setServers] = useState<ServidorNaTela[] | null>(null);
+  const [servers, setServers] = useState<DisplayServer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // `idNovo`: the ID reserved for the new server — the return address is
   // per server, and manual registration with the third party needs it before saving.
@@ -128,7 +128,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
   const reload = useCallback(async () => {
   // The action uses the network: transport failure (or a test without request scope) becomes
   // screen state, never an unhandled rejection.
-    const r = await listarServidoresMcpDoAgente(agentId).catch(
+    const r = await listAgentMcpServers(agentId).catch(
       () => ({ ok: false, error: "rede" }) as const,
     );
     if (!r.ok) {
@@ -146,7 +146,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     void reload();
   }, [reload]);
 
-  function open(s: ServidorNaTela | null) {
+  function open(s: DisplayServer | null) {
     setDiscovery(null);
     setError(null);
     setEditing({ id: s?.id ?? null, idNovo: randomId(), form: s ? doServidor(s) : EMPTY });
@@ -161,7 +161,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     setBusy(true);
     setError(null);
     try {
-      const r = await descobrirOauthDoServidor(agentId, editing.form.endpoint.trim(), editing.id ?? editing.idNovo);
+      const r = await discoverServerOauth(agentId, editing.form.endpoint.trim(), editing.id ?? editing.idNovo);
       if (!r.ok) {
         setDiscovery(null);
         setError(t(ERROR_MESSAGE[r.error]));
@@ -179,7 +179,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     setBusy(true);
     setError(null);
     try {
-      const r = await salvarServidorMcpDoAgente(agentId, editing.id, {
+      const r = await saveAgentMcpServer(agentId, editing.id, {
         ...editing.form,
         nome: editing.form.nome.trim(),
         endpoint: editing.form.endpoint.trim(),
@@ -197,16 +197,16 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     }
   }
 
-  async function remove(s: ServidorNaTela) {
+  async function remove(s: DisplayServer) {
     setBusy(true);
     try {
-      const r = await removerServidorMcpDoAgente(agentId, s.id);
+      const r = await removeAgentMcpServer(agentId, s.id);
       if (!r.ok) {
         setError(t(ERROR_MESSAGE[r.error]));
         return;
       }
   // This server's selections come from the `tool_ids` being edited (they are included on the next save).
-      onChangeToolIds(desmarcarServidor(toolIds, s.id));
+      onChangeToolIds(deselectServer(toolIds, s.id));
       toast.success(t("MCP server removed. Customer access to it has been revoked."));
       await reload();
     } finally {
@@ -476,7 +476,7 @@ function ServerInList({
   onRemover: onRemove,
 }: {
   agentId: string;
-  servidor: ServidorNaTela;
+  servidor: DisplayServer;
   toolIds: readonly string[];
   onChangeToolIds: (ids: string[]) => void;
   disabled?: boolean;
@@ -491,11 +491,11 @@ function ServerInList({
   const [manual, setManual] = useState("");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
 
-  const selectedItems = escolhasDoServidor(toolIds, servidor.id);
+  const selectedItems = serverChoices(toolIds, servidor.id);
 
   async function load() {
     setError(null);
-    const r = await listarFerramentasDoServidorMcpDoAgente(agentId, servidor.id);
+    const r = await listAgentMcpServerTools(agentId, servidor.id);
     if (!r.ok) {
       setError(t(ERROR_MESSAGE[r.error]));
       setList(null);
@@ -506,12 +506,12 @@ function ServerInList({
   }
 
   function toggle(name: string, checked: boolean) {
-    if (!checked) return onChangeToolIds(desmarcarRemota(toolIds, name, servidor.id));
-    if (toolIds.length >= TETO_TOOLS_POR_AGENTE) {
-      setError(`${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities. Turn one off before turning on another.")}`);
+    if (!checked) return onChangeToolIds(deselectRemoteTool(toolIds, name, servidor.id));
+    if (toolIds.length >= TOOLS_PER_AGENT_CAP) {
+      setError(`${t("You've already turned on")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities. Turn one off before turning on another.")}`);
       return;
     }
-    onChangeToolIds(marcarRemota(toolIds, name, "escrita", servidor.id));
+    onChangeToolIds(selectRemoteTool(toolIds, name, "escrita", servidor.id));
   }
 
   // What to show: the announced tools plus those already selected (a saved selection stays
@@ -571,7 +571,7 @@ function ServerInList({
           ) : null}
           <ul className="flex flex-col gap-1">
             {[...names.entries()].map(([name, info]) => {
-              const marker = marcaDaRemota(toolIds, name, servidor.id);
+              const marker = remoteToolMark(toolIds, name, servidor.id);
               return (
                 <li key={name} className="flex flex-wrap items-start gap-3 rounded-md border border-border px-3 py-2" data-testid={`ferramenta-mcp-${servidor.slug}-${name}`}>
                   {/* The label forwards taps on the name to the checkbox: alone it is only 16px. */}
@@ -593,7 +593,7 @@ function ServerInList({
                     <select
                       aria-label={`${t("Mark for this tool")}: ${name}`}
                       value={marker}
-                      onChange={(e) => onChangeToolIds(marcarRemota(toolIds, name, e.target.value as MarcaRemota, servidor.id))}
+                      onChange={(e) => onChangeToolIds(selectRemoteTool(toolIds, name, e.target.value as RemoteMark, servidor.id))}
                       disabled={disabled}
                       className="rounded-md border border-border bg-background px-2 py-1 text-xs max-md:min-h-11"
                     >

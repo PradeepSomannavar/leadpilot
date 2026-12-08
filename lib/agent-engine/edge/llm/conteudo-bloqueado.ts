@@ -1,7 +1,7 @@
 /** Falha do provedor, separada dos vetos locais; não altera sua proteção. */
 const REASONS = new Set(['PROHIBITED_CONTENT', 'SAFETY', 'BLOCKLIST', 'IMAGE_SAFETY', 'IMAGE_PROHIBITED_CONTENT', 'SPII', 'RECITATION']);
 
-export class LlmConteudoBloqueadoError extends Error {
+export class LlmContentBlockedError extends Error {
   override readonly name = 'llm_conteudo_bloqueado';
   readonly statusCode: number | undefined;
   constructor(readonly motivo: string, status: number | undefined) {
@@ -11,8 +11,8 @@ export class LlmConteudoBloqueadoError extends Error {
 }
 
 /** Lê só metadados conhecidos, sem expor corpo, prompt, chave ou erro cru. */
-export function identificarConteudoBloqueado(err: unknown): LlmConteudoBloqueadoError | null {
-  if (err instanceof LlmConteudoBloqueadoError) return err;
+export function identifyBlockedContent(err: unknown): LlmContentBlockedError | null {
+  if (err instanceof LlmContentBlockedError) return err;
   if (!err || typeof err !== 'object') return null;
   const root = err as Record<string, unknown>;
   const status = typeof root.statusCode === 'number' ? root.statusCode : typeof root.status === 'number' ? root.status : undefined;
@@ -32,7 +32,7 @@ export function identificarConteudoBloqueado(err: unknown): LlmConteudoBloqueado
     const feedback = obj.promptFeedback;
     if (feedback && typeof feedback === 'object') {
       const reason = (feedback as Record<string, unknown>).blockReason;
-      if (typeof reason === 'string' && REASONS.has(reason)) return new LlmConteudoBloqueadoError(reason, status);
+      if (typeof reason === 'string' && REASONS.has(reason)) return new LlmContentBlockedError(reason, status);
     }
     for (const key of ['cause', 'value', 'responseBody', 'response', 'data', 'body']) {
       if (obj[key] !== undefined) pending.push({ value: obj[key], depth: next.depth + 1 });

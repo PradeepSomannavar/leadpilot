@@ -65,7 +65,7 @@ beforeEach(async () => {
   delete process.env.META_APP_SECRET;
   delete process.env.META_WEBHOOK_VERIFY_TOKEN;
 
-  (await import("@/lib/channels/meta/app")).invalidarAppDaMeta();
+  (await import("@/lib/channels/meta/app")).invalidateMetaApp();
 });
 
 afterEach(() => {

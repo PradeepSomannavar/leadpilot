@@ -8,9 +8,9 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarEtiqueta } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
-import { membrosDaOrganizacao } from "@/lib/users/nome-do-atendente";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeTag } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
+import { organizationMembers } from "@/lib/users/nome-do-atendente";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // spec 13 §6.1: agent floor (sees their own); RLS gates the manager+ comparison.
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   // #3212: the split tag goes through the SAME normalization as the database
   // (`normalizarEtiqueta` = the RPC's `btrim`):
-  const excludeTag = normalizarEtiqueta(parsed.data.excluir_etiqueta);
+  const excludeTag = normalizeTag(parsed.data.excluir_etiqueta);
   const { data, error } = await supabase.rpc("fn_attendant_metrics", {
     p_org: activeOrg.orgId,
     p_from: from.toISOString(),
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const names = new Map<string, { name: string | null; email: string | null }>();
   if (isServiceRoleConfigured() && metrics.attendants.length > 0) {
     const admin = createAdminClient();
-    const members = await membrosDaOrganizacao(
+    const members = await organizationMembers(
       admin,
       activeOrg.orgId,
       metrics.attendants.map((a) => a.user_id),

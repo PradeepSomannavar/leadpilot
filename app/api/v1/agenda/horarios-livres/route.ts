@@ -5,15 +5,15 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import {
-  horariosLivresDaOrg,
-  MAXIMO_DE_DIAS,
-  type CodigoDeRecusaDaConsulta,
+  organizationAvailableSlots,
+  MAX_DAYS,
+  type AvailabilityRejectionCode,
 } from "@/lib/agenda/consulta";
-import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN } from "@/lib/agenda/duracao-escolhida";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/agenda/duracao-escolhida";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate as translateText } from "@/lib/i18n/dicionario";
 
 const querySchema = z.object({
   event_type_id: z.string().uuid(),
@@ -24,8 +24,8 @@ const querySchema = z.object({
   duracao_minutos: z.coerce
     .number()
     .int()
-    .min(DURACAO_MINIMA_MIN)
-    .max(DURACAO_MAXIMA_MIN)
+    .min(MIN_DURATION_MIN)
+    .max(MAX_DURATION_MIN)
     .optional(),
 });
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const translate = (text: string) => traduzir(text, authz.user.idioma);
+  const translate = (text: string) => translateText(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -59,8 +59,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       requestId,
     });
   }
-  if (endDate.getTime() - de.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
-    return fail("validation_failed", translate(`The period can't be longer than ${MAXIMO_DE_DIAS} days.`), 422, {
+  if (endDate.getTime() - de.getTime() > MAX_DAYS * 86_400_000) {
+    return fail("validation_failed", translate(`The period can't be longer than ${MAX_DAYS} days.`), 422, {
       requestId,
     });
   }
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The core logic lives in `lib/agenda/consulta.ts` because MCP tools need the
   // SAME calculation without a request or cookie.
-  const availabilityResult = await horariosLivresDaOrg(supabase, activeOrg.orgId, {
+  const availabilityResult = await organizationAvailableSlots(supabase, activeOrg.orgId, {
     eventTypeId: parsed.data.event_type_id,
     eventTypeSlug: null,
     ownerUserId: parsed.data.owner_user_id ?? null,
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!availabilityResult.ok) {
     // This route is consumed by the OPERATOR SCREEN, so include the reason
     // with the field name.
-    const status: Record<CodigoDeRecusaDaConsulta, { codigo: string; http: number }> = {
+    const status: Record<AvailabilityRejectionCode, { codigo: string; http: number }> = {
       tipo_desconhecido: { codigo: "not_found", http: 404 },
       tipo_desativado: { codigo: "validation_failed", http: 422 },
       sem_responsavel: { codigo: "validation_failed", http: 422 },

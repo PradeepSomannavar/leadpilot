@@ -6,35 +6,35 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { updateMarcaDaOrganizacao } from "@/app/actions/settings/updateMarcaDaOrganizacao";
+import { updateOrganizationBranding } from "@/app/actions/settings/updateMarcaDaOrganizacao";
 import {
-  conectarContaResendDaOrganizacao,
-  desconectarContaResendDaOrganizacao,
+  connectOrganizationResendAccount,
+  disconnectOrganizationResendAccount,
 } from "@/app/actions/settings/conectarContaResendDaOrganizacao";
-import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
-import { TiraDeTons, type ItemDaLegenda } from "@/components/branding/TiraDeTons";
+import { LogoField } from "@/components/branding/CampoDeLogo";
+import { ShadeStrip, type LegendItem } from "@/components/branding/TiraDeTons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cssDaMarca, ESCOPO_DA_ORGANIZACAO } from "@/lib/branding/css";
+import { brandingCss, ORGANIZATION_SCOPE } from "@/lib/branding/css";
 import {
-  avisosDaMarca,
-  type Aviso,
-  type DistanciaAteSuaCor,
-  type Tom,
+  brandingNotices,
+  type Notice,
+  type DistanceToRequestedColor,
+  type Tone,
 } from "@/lib/branding/linguagem";
-import { ehHexValido, K, normalizarHex } from "@/lib/branding/rampa";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { isValidHex, K, normalizeHex } from "@/lib/branding/rampa";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 import {
-  camadaDaInstalacao,
-  camadaDaOrganizacao,
-  camadaDoAmbiente,
-  resolverMarca,
-  type LinhaDaInstalacao,
+  installationLayer,
+  organizationLayer,
+  environmentLayer,
+  resolveLayeredBranding,
+  type InstallationRow,
 } from "@/lib/branding/resolve";
-import { marcaDaOrganizacaoSchema } from "@/lib/schemas/settings";
-import { dicaDoRelatorio, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
+import { organizationBrandingSchema } from "@/lib/schemas/settings";
+import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-relatorio-de-dados";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -63,7 +63,7 @@ interface Props {
     readonly indisponivel?: boolean;
   };
   /** A linha da marca da INSTALAÇÃO — a camada logo abaixo desta. */
-  readonly instalacao: LinhaDaInstalacao;
+  readonly instalacao: InstallationRow;
   /** O arquivo de instalação do servidor — o fundo da pilha. */
   readonly ambiente: {
     readonly APP_NAME?: string;
@@ -107,7 +107,7 @@ const ERRO_DA_CONTA_EM_PORTUGUES: Record<string, string> = {
   db_error: "I couldn't connect the account right now. Try again.",
 };
 
-const CLASSE_DO_TOM: Record<Tom, string> = {
+const CLASSE_DO_TOM: Record<Tone, string> = {
   informativo: "text-text-muted",
   atencao: "text-warning-fg",
   problema: "text-error-fg",
@@ -135,7 +135,7 @@ function LinhaDeOrigem({ campo, valor }: { campo: string; valor: string }) {
   );
 }
 
-export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalacao, ambiente, vocabulario }: Props) {
+export function OrganizationBrandingForm({ gravada, contaResend, instalacao, ambiente, vocabulario }: Props) {
   const t = useT();
   const router = useRouter();
   const [nome, setNome] = useState(gravada.app_name ?? "");
@@ -157,9 +157,9 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
 
   const nomeLimpo = nome.trim();
   const hexLimpo = hex.trim();
-  const hexValido = hexLimpo.length === 0 || ehHexValido(hexLimpo);
+  const hexValido = hexLimpo.length === 0 || isValidHex(hexLimpo);
   const hexEscuroLimpo = hexEscuro.trim();
-  const hexEscuroValido = hexEscuroLimpo.length === 0 || ehHexValido(hexEscuroLimpo);
+  const hexEscuroValido = hexEscuroLimpo.length === 0 || isValidHex(hexEscuroLimpo);
   const remetenteNomeLimpo = remetenteNome.trim();
   const responderParaLimpo = responderPara.trim();
   // Mesmo piso do schema (`marcaDaOrganizacaoSchema`) — a tela avisa antes de
@@ -170,18 +170,18 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
   // As duas camadas de baixo, montadas uma vez. `abaixo` sozinho responde "o que
   // aparece se eu não definir nada";
   const abaixo = useMemo(
-    () => [camadaDaInstalacao(instalacao), camadaDoAmbiente(ambiente)],
+    () => [installationLayer(instalacao), environmentLayer(ambiente)],
     [instalacao, ambiente],
   );
 
   /** O que a empresa mostraria com os campos vazios — vira placeholder, nunca texto fixo. */
-  const semAOrganizacao = useMemo(() => resolverMarca(abaixo, REGUA_DO_PRODUTO), [abaixo]);
+  const semAOrganizacao = useMemo(() => resolveLayeredBranding(abaixo, PRODUCT_SCALE), [abaixo]);
 
   const resolvida = useMemo(
     () =>
-      resolverMarca(
+      resolveLayeredBranding(
         [
-          camadaDaOrganizacao({
+          organizationLayer({
             app_name: nomeLimpo.length > 0 ? nomeLimpo : null,
             accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
             // O par (#2482): mesma camada, mesma precedência por campo —
@@ -194,7 +194,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           }),
           ...abaixo,
         ],
-        REGUA_DO_PRODUTO,
+        PRODUCT_SCALE,
       ),
     [nomeLimpo, hexLimpo, hexEscuroLimpo, gravada.logo_path, gravada.logo_dark_path, abaixo],
   );
@@ -202,7 +202,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
   // A MESMA serialização, com o MESMO escopo, que o layout de `/app` roda no
   // servidor — inclusive o seletor.
   const serializacao = useMemo(
-    () => cssDaMarca(resolvida.cor, ESCOPO_DA_ORGANIZACAO),
+    () => brandingCss(resolvida.cor, ORGANIZATION_SCOPE),
     [resolvida.cor],
   );
 
@@ -221,25 +221,25 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     const preso = (indice: number) => Math.max(0, Math.min(10, indice));
     return {
       suaCor: derivada.origemDaRampa === "semente" ? K : null,
-      claro: preso(REGUA_DO_PRODUTO.claro.indices.accent + derivada.claro.deslocamento),
-      escuro: preso(REGUA_DO_PRODUTO.escuro.indices.accent + derivadaEscura.escuro.deslocamento),
+      claro: preso(PRODUCT_SCALE.claro.indices.accent + derivada.claro.deslocamento),
+      escuro: preso(PRODUCT_SCALE.escuro.indices.accent + derivadaEscura.escuro.deslocamento),
     };
   }, [derivada, derivadaEscura]);
 
   // A distância é medida a partir da COR DA PESSOA, que é a referência de quem
   // lê. Ver `DistanciaAteSuaCor` em `lib/branding/linguagem.ts`.
-  const distancia = useMemo<DistanciaAteSuaCor>(() => {
+  const distancia = useMemo<DistanceToRequestedColor>(() => {
     if (!degraus || degraus.suaCor === null) return { claro: null, escuro: null };
     const suaCor = degraus.suaCor;
     return { claro: degraus.claro - suaCor, escuro: degraus.escuro - suaCor };
   }, [degraus]);
 
-  const avisos = useMemo<Aviso[]>(
-    () => avisosDaMarca([...resolvida.motivos, ...serializacao.motivos], distancia),
+  const avisos = useMemo<Notice[]>(
+    () => brandingNotices([...resolvida.motivos, ...serializacao.motivos], distancia),
     [resolvida.motivos, serializacao.motivos, distancia],
   );
 
-  const legenda = useMemo<ItemDaLegenda[]>(() => {
+  const legenda = useMemo<LegendItem[]>(() => {
     if (!derivada || !derivadaEscura || !degraus) return [];
     return [
       {
@@ -264,7 +264,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
 
     // Os campos vazios = "volte ao que vem do sistema". A action traduz esse
     // par de `null` em apagar a chave inteira, e não em gravar um envelope vazio.
-    const lido = marcaDaOrganizacaoSchema.safeParse({
+    const lido = organizationBrandingSchema.safeParse({
       app_name: nomeLimpo.length > 0 ? nomeLimpo : null,
       accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
       accent_dark_hex: hexEscuroLimpo.length > 0 ? hexEscuroLimpo : null,
@@ -279,7 +279,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     }
 
     startTransition(async () => {
-      const resultado = await updateMarcaDaOrganizacao(lido.data);
+      const resultado = await updateOrganizationBranding(lido.data);
       if (resultado.ok) {
         toast.success(t("Brand saved."));
         // O bloco de cor e o nome no menu são emitidos pelo LAYOUT de `/app`, e a
@@ -301,7 +301,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     setErroConta(null);
     setSalvandoConta(true);
     try {
-      const resultado = await conectarContaResendDaOrganizacao({
+      const resultado = await connectOrganizationResendAccount({
         api_key: chaveResend.trim(),
         from_email: emailRemetenteResend.trim(),
       });
@@ -331,7 +331,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     setErroConta(null);
     setSalvandoConta(true);
     try {
-      const resultado = await desconectarContaResendDaOrganizacao();
+      const resultado = await disconnectOrganizationResendAccount();
       if (resultado.ok) {
         setContaConectada(null);
         setEmailRemetenteResend("");
@@ -379,15 +379,15 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             <label
               className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border"
               style={{
-                backgroundColor: ehHexValido(hexLimpo)
-                  ? normalizarHex(hexLimpo)
+                backgroundColor: isValidHex(hexLimpo)
+                  ? normalizeHex(hexLimpo)
                   : COR_NEUTRA_DO_SELETOR,
               }}
             >
               <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
-                value={ehHexValido(hexLimpo) ? normalizarHex(hexLimpo) : COR_NEUTRA_DO_SELETOR}
+                value={isValidHex(hexLimpo) ? normalizeHex(hexLimpo) : COR_NEUTRA_DO_SELETOR}
                 onChange={(e) => setHex(e.target.value)}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
@@ -426,8 +426,8 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             <label
               className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border"
               style={{
-                backgroundColor: ehHexValido(hexEscuroLimpo)
-                  ? normalizarHex(hexEscuroLimpo)
+                backgroundColor: isValidHex(hexEscuroLimpo)
+                  ? normalizeHex(hexEscuroLimpo)
                   : COR_NEUTRA_DO_SELETOR,
               }}
             >
@@ -435,8 +435,8 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
               <input
                 type="color"
                 value={
-                  ehHexValido(hexEscuroLimpo)
-                    ? normalizarHex(hexEscuroLimpo)
+                  isValidHex(hexEscuroLimpo)
+                    ? normalizeHex(hexEscuroLimpo)
                     : COR_NEUTRA_DO_SELETOR
                 }
                 onChange={(e) => setHexEscuro(e.target.value)}
@@ -472,7 +472,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
                 "From your color, the system builds this scale and picks, from it, the shade that goes on the buttons:",
               )}
             </p>
-            <TiraDeTons tons={derivada.rampa} legenda={legenda} />
+            <ShadeStrip tons={derivada.rampa} legenda={legenda} />
             {/* Fato de desenho do produto, não diagnóstico desta cor: o modo
                 escuro parte de um tom mais claro da escala por construção. Sem
                 esta linha, ver dois tons marcados na escala parece incoerência. */}
@@ -490,7 +490,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           aparece"). O que o separa é o mecanismo — ele sobe na hora, sem passar
           pelo Salvar —, e isso a própria caixa explica.
         */}
-        <CampoDeLogo
+        <LogoField
           escopo="organizacao"
           // Literal, nunca memoizado: a identidade deste objeto é o que diz ao
           // campo que houve render NOVO do servidor. Ver os Props de CampoDeLogo.
@@ -744,7 +744,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
               RGPD — o mesmo vocabulário que Configurações → Organização mostra
               desde o #2502. Ver `dicaDoRelatorio`.
             */}
-            {dicaDoRelatorio(t, vocabulario)}
+            {reportTip(t, vocabulario)}
           </li>
           <li>
             {t(

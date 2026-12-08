@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { HistoricoDaAgenda, type AbaDoHistorico } from "@/components/agenda/HistoricoDaAgenda";
-import { PESSOAS } from "@/components/agenda/dados-de-mentira";
+import { CalendarHistory, type HistoryTab } from "@/components/agenda/HistoricoDaAgenda";
+import { PEOPLE } from "@/components/agenda/dados-de-mentira";
 
-import type { Agendamento, SituacaoDoAgendamento } from "@/components/agenda/tipos";
+import type { Appointment, AppointmentState } from "@/components/agenda/tipos";
 
 afterEach(cleanup);
 
@@ -17,7 +17,7 @@ function instante(minutes: number): string {
   return new Date(NOW.getTime() + minutes * 60_000).toISOString();
 }
 
-function ag(id: string, status: SituacaoDoAgendamento, startsInMinutes = 120): Agendamento {
+function ag(id: string, status: AppointmentState, startsInMinutes = 120): Appointment {
   return {
     id,
     titulo: "Consultation",
@@ -31,11 +31,11 @@ function ag(id: string, status: SituacaoDoAgendamento, startsInMinutes = 120): A
   };
 }
 
-function build(appointments: Agendamento[], onConfirm?: (id: string) => void) {
+function build(appointments: Appointment[], onConfirm?: (id: string) => void) {
   return render(
-    <HistoricoDaAgenda
+    <CalendarHistory
       agendamentos={appointments}
-      pessoas={PESSOAS}
+      pessoas={PEOPLE}
       agora={NOW}
       fuso="America/Sao_Paulo"
       {...(onConfirm ? { onConfirmar: onConfirm } : {})}
@@ -44,7 +44,7 @@ function build(appointments: Agendamento[], onConfirm?: (id: string) => void) {
 }
 
 
-function open(tab: AbaDoHistorico) {
+function open(tab: HistoryTab) {
   fireEvent.click(screen.getByTestId(`aba-${tab}`));
 }
 

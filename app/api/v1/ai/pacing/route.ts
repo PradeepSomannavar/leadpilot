@@ -7,17 +7,17 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { translate } from "@/lib/i18n/dicionario";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { soltarAdiadosDaSessao } from "@/lib/agent-engine/pacing/adiados-da-janela";
+import { releaseSessionDeferredJobs } from "@/lib/agent-engine/pacing/adiados-da-janela";
 import { logger } from "@/lib/logger";
 import {
   pacingKnobsUpdateSchema,
   knobsView,
   effectiveKnobs,
   windowIsValid,
-  WARMUP_PULADO,
+  WARMUP_SKIPPED,
   type ChannelKnobsRow,
 } from "@/lib/ai/pacing-knobs";
 
@@ -44,7 +44,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "channel_knobs" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
@@ -57,7 +57,7 @@ export async function GET(): Promise<Response> {
       .is("archived_at", null)
       // Sending pace is a MESSAGE channel rule. The voice call row
       // (spec 18) doesn't fire anything and has no interval to calibrate.
-      .in("provider", [...PROVIDERS_DE_MENSAGEM])
+      .in("provider", [...MESSAGE_PROVIDERS])
       .order("created_at", { ascending: true }),
     admin
       .from("channel_knobs")
@@ -86,7 +86,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "channel_knobs" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   let raw: unknown;
@@ -116,7 +116,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     // `null` on the date means "I'm not declaring it", NEVER "write null":
     ...(number_activated_at != null ? { number_activated_at } : {}),
     ...(skip_warmup !== undefined
-      ? { warmup_daily_caps: skip_warmup ? [...WARMUP_PULADO] : null }
+      ? { warmup_daily_caps: skip_warmup ? [...WARMUP_SKIPPED] : null }
       : {}),
   };
 
@@ -213,7 +213,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
     // #3383 — THE WINDOW CHANGES NOW, NOT ON THE NEXT CONTACT.
     try {
-      const soltos = await soltarAdiadosDaSessao(getRequestPool(), {
+      const soltos = await releaseSessionDeferredJobs(getRequestPool(), {
         organizationId: org.orgId,
         channelSessionId: channel_session_id,
       });

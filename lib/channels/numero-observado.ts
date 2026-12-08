@@ -1,7 +1,7 @@
 
 const VALID_NUMBER_STATUSES = "WORKING";
 
-export function numeroObservadoDaSessao(input: {
+export function observedSessionNumber(input: {
   jid: string | null | undefined;
   statusAoVivo: string | null | undefined;
   gravado: string | null;

@@ -1,19 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { anunciarDestino, credenciaisSupabaseDeTeste, destinoEhLocal } from "./lib/env-de-teste";
-import { NOMES_DE_SESSAO_E2E } from "../lib/channels/sessoes-e2e";
+import { announceTarget, testSupabaseCredentials, isLocalTarget } from "./lib/env-de-teste";
+import { E2E_SESSION_NAMES } from "../lib/channels/sessoes-e2e";
 
 interface CleanupOptions {
   allowRemote?: boolean;
 }
 
-export async function limparSessoesDeCanalE2E(
+export async function clearE2EChannelSessions(
   options: CleanupOptions = {},
 ): Promise<{ removidas: number }> {
-  const credenciais = credenciaisSupabaseDeTeste();
-  anunciarDestino("cleanup-e2e-channel-sessions", credenciais);
+  const credenciais = testSupabaseCredentials();
+  announceTarget("cleanup-e2e-channel-sessions", credenciais);
 
-  if (!destinoEhLocal(credenciais.url) && !options.allowRemote) {
+  if (!isLocalTarget(credenciais.url) && !options.allowRemote) {
     throw new Error(
       `cleanup-e2e-channel-sessions recusou Supabase remoto (${credenciais.url}). ` +
         "O teardown automático só limpa o E2E local. Para remover resíduo antigo de uma instalação, rode de propósito com --allow-remote.",
@@ -27,7 +27,7 @@ export async function limparSessoesDeCanalE2E(
   const { data: sessions, error: searchError } = await admin
     .from("channel_sessions")
     .select("id, organization_id, waha_session_name")
-    .in("waha_session_name", [...NOMES_DE_SESSAO_E2E]);
+    .in("waha_session_name", [...E2E_SESSION_NAMES]);
 
   if (searchError) throw new Error(`listar channel_sessions E2E: ${searchError.message}`);
   const ids = (sessions ?? []).map((s) => s.id as string);
@@ -53,7 +53,7 @@ export async function limparSessoesDeCanalE2E(
 
 async function main(): Promise<void> {
   const allowRemote = process.argv.includes("--allow-remote");
-  const result = await limparSessoesDeCanalE2E({ allowRemote });
+  const result = await clearE2EChannelSessions({ allowRemote });
   console.info(`✅ Sessões de canal E2E removidas: ${result.removidas}`);
 }
 

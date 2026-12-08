@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { conferirMidias, midiaPertenceAoTemplate, type MidiaDeTemplate } from "@/lib/templates/midias";
+import { checkMedia, doesMediaBelongToTemplate, type TemplateMedia } from "@/lib/templates/midias";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
@@ -11,8 +11,8 @@ const own = `${ORG}/templates/${TPL}/${ARQ}.jpg`;
 
 describe("midiaPertenceAoTemplate", () => {
   it("accepts the path that the route generates (jpg and png)", () => {
-    expect(midiaPertenceAoTemplate(own, ORG, TPL)).toBe(true);
-    expect(midiaPertenceAoTemplate(own.replace(".jpg", ".png"), ORG, TPL)).toBe(true);
+    expect(doesMediaBelongToTemplate(own, ORG, TPL)).toBe(true);
+    expect(doesMediaBelongToTemplate(own.replace(".jpg", ".png"), ORG, TPL)).toBe(true);
   });
 
   it.each([
@@ -24,12 +24,12 @@ describe("midiaPertenceAoTemplate", () => {
     ["uuid malformado", `${ORG}/templates/${TPL}/nao-e-uuid.jpg`],
     ["prefixo de conversa", `${ORG}/conv/${ARQ}.jpg`],
   ])("recusa %s", (caseValue, path) => {
-    expect(midiaPertenceAoTemplate(path, ORG, TPL)).toBe(false);
+    expect(doesMediaBelongToTemplate(path, ORG, TPL)).toBe(false);
   });
 });
 
 describe("conferirMidias", () => {
-  const m = (n: number, mime = "image/jpeg"): MidiaDeTemplate => ({
+  const m = (n: number, mime = "image/jpeg"): TemplateMedia => ({
     storage_path: `${ORG}/templates/${TPL}/0a0b0c0d-0000-4000-8000-00000000000${n}.jpg`,
     media_mime: mime,
     media_size_bytes: n,
@@ -38,25 +38,25 @@ describe("conferirMidias", () => {
 
   it("calculates those removed and returns those kept from the LINE", () => {
     const forjada = { ...m(3), media_mime: "text/html", media_size_bytes: 999 };
-    const r = conferirMidias(current, [forjada, m(1)]);
+    const r = checkMedia(current, [forjada, m(1)]);
     expect(r).toEqual({ ok: true, mantidas: [m(3), m(1)], removidas: [m(2).storage_path] });
   });
 
   it("rejects path that is not in the line (only removes, never adds)", () => {
-    expect(conferirMidias(current, [m(1), m(4)])).toEqual({ ok: false });
+    expect(checkMedia(current, [m(1), m(4)])).toEqual({ ok: false });
   });
 
   it("duplicate refusal", () => {
-    expect(conferirMidias(current, [m(1), m(1)])).toEqual({ ok: false });
+    expect(checkMedia(current, [m(1), m(1)])).toEqual({ ok: false });
   });
 
   it("refuse more than 5", () => {
     const six = [1, 2, 3, 4, 5, 6].map((n) => m(n));
-    expect(conferirMidias(six, six)).toEqual({ ok: false });
+    expect(checkMedia(six, six)).toEqual({ ok: false });
   });
 
   it("empty list removes everything", () => {
-    expect(conferirMidias(current, [])).toEqual({
+    expect(checkMedia(current, [])).toEqual({
       ok: true,
       mantidas: [],
       removidas: current.map((a) => a.storage_path),

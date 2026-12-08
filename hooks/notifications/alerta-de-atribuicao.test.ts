@@ -7,7 +7,7 @@ const { entregarAvisoFalso: deliverFakeNotice, canais: channels, eventosDoBancoF
   eventosDoBancoFalso: vi.fn(async (_leadId: string): Promise<unknown[]> => []),
 }));
 
-vi.mock("@/lib/notifications/deliver", () => ({ entregarAviso: deliverFakeNotice }));
+vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliverFakeNotice }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ orgId: "org-1" }),
   useUser: () => ({ id: "vendedor-1", email: "vendedor@empresa.test", full_name: "Vendedor" }),
@@ -19,17 +19,17 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   },
 }));
 vi.mock("./eventos-do-negocio", () => ({
-  buscaEventosDoNegocio: (leadId: string) => fakeDatabaseEvents(leadId),
+  fetchDealEvents: (leadId: string) => fakeDatabaseEvents(leadId),
 }));
 
 import {
-  avisosDoBanco,
-  avisosDoNegocio,
-  carimboDaTransacao,
-  estadoDoAntigo,
-  estadoDoNovo,
-  type EstadoVisto,
-  type EventoDeNegocio,
+  databaseNotices,
+  dealNotices,
+  transactionStamp,
+  previousState,
+  nextState,
+  type SeenState,
+  type DealEvent,
 } from "./aviso-de-negocio";
 import { useCrmAlerts } from "./useCrmAlerts";
 
@@ -47,7 +47,7 @@ function deal(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { id: "lead-1", title: "Ana Lima", pipeline_id: "pipe-1", status: "open", ...extra };
 }
 
-function databaseEvent(extra: Partial<EventoDeNegocio> = {}): EventoDeNegocio {
+function databaseEvent(extra: Partial<DealEvent> = {}): DealEvent {
   return {
     organization_id: "org-1",
     event_type: "lead.assigned",
@@ -62,28 +62,28 @@ const drainQueue = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("the function deciding notifications (#3040)", () => {
   it("(1) UPDATE without an assignee change does NOT notify — the defect", () => {
-    const previous: EstadoVisto = { owner_user_id: SALESPERSON, status: "open" };
-    expect(avisosDoNegocio(previous, estadoDoNovo(deal({ owner_user_id: SALESPERSON })), SALESPERSON)).toEqual([]);
-    expect(avisosDoNegocio(previous, { owner_user_id: SALESPERSON, status: "open" }, SALESPERSON)).toEqual([]);
+    const previous: SeenState = { owner_user_id: SALESPERSON, status: "open" };
+    expect(dealNotices(previous, nextState(deal({ owner_user_id: SALESPERSON })), SALESPERSON)).toEqual([]);
+    expect(dealNotices(previous, { owner_user_id: SALESPERSON, status: "open" }, SALESPERSON)).toEqual([]);
   });
 
   it("(2) a real assignment notifies — from A to B and from nobody to A", () => {
     expect(
-      avisosDoNegocio(
+      dealNotices(
         { owner_user_id: OTHER, status: "open" },
         { owner_user_id: SALESPERSON, status: "open" },
         SALESPERSON,
       ),
     ).toEqual(["lead_assigned"]);
     expect(
-      avisosDoNegocio(
+      dealNotices(
         { owner_user_id: null, status: "open" },
         { owner_user_id: SALESPERSON, status: "open" },
         SALESPERSON,
       ),
     ).toEqual(["lead_assigned"]);
     expect(
-      avisosDoNegocio(
+      dealNotices(
         { owner_user_id: null, status: "open" },
         { owner_user_id: OTHER, status: "open" },
         SALESPERSON,
@@ -92,26 +92,26 @@ describe("the function deciding notifications (#3040)", () => {
   });
 
   it("(3) lead_won/lead_lost follow the same criterion — a status change, not any UPDATE", () => {
-    const mine: EstadoVisto = { owner_user_id: SALESPERSON, status: "open" };
-    expect(avisosDoNegocio(mine, { owner_user_id: SALESPERSON, status: "won" }, SALESPERSON)).toEqual(["lead_won"]);
-    expect(avisosDoNegocio(mine, { owner_user_id: SALESPERSON, status: "lost" }, SALESPERSON)).toEqual(["lead_lost"]);
-    const won: EstadoVisto = { owner_user_id: SALESPERSON, status: "won" };
-    expect(avisosDoNegocio(won, { owner_user_id: SALESPERSON, status: "won" }, SALESPERSON)).toEqual([]);
-    const lost: EstadoVisto = { owner_user_id: SALESPERSON, status: "lost" };
-    expect(avisosDoNegocio(lost, { owner_user_id: SALESPERSON, status: "lost" }, SALESPERSON)).toEqual([]);
+    const mine: SeenState = { owner_user_id: SALESPERSON, status: "open" };
+    expect(dealNotices(mine, { owner_user_id: SALESPERSON, status: "won" }, SALESPERSON)).toEqual(["lead_won"]);
+    expect(dealNotices(mine, { owner_user_id: SALESPERSON, status: "lost" }, SALESPERSON)).toEqual(["lead_lost"]);
+    const won: SeenState = { owner_user_id: SALESPERSON, status: "won" };
+    expect(dealNotices(won, { owner_user_id: SALESPERSON, status: "won" }, SALESPERSON)).toEqual([]);
+    const lost: SeenState = { owner_user_id: SALESPERSON, status: "lost" };
+    expect(dealNotices(lost, { owner_user_id: SALESPERSON, status: "lost" }, SALESPERSON)).toEqual([]);
   });
 
   it("(4) the first event for a deal without known history does not notify", () => {
-    expect(avisosDoNegocio(null, { owner_user_id: SALESPERSON, status: "won" }, SALESPERSON)).toEqual([]);
-    expect(avisosDoNegocio(null, { owner_user_id: SALESPERSON, status: "lost" }, SALESPERSON)).toEqual([]);
-    expect(avisosDoNegocio(null, { owner_user_id: SALESPERSON, status: "open" }, SALESPERSON)).toEqual([]);
+    expect(dealNotices(null, { owner_user_id: SALESPERSON, status: "won" }, SALESPERSON)).toEqual([]);
+    expect(dealNotices(null, { owner_user_id: SALESPERSON, status: "lost" }, SALESPERSON)).toEqual([]);
+    expect(dealNotices(null, { owner_user_id: SALESPERSON, status: "open" }, SALESPERSON)).toEqual([]);
   });
 
   it("`old` without fields is UNKNOWN, not 'unassigned'", () => {
-    expect(estadoDoAntigo({ id: "lead-1" })).toBeNull();
-    expect(estadoDoAntigo(null)).toBeNull();
-    expect(estadoDoAntigo({})).toBeNull();
-    expect(estadoDoAntigo({ owner_user_id: null, status: "open" })).toEqual({
+    expect(previousState({ id: "lead-1" })).toBeNull();
+    expect(previousState(null)).toBeNull();
+    expect(previousState({})).toBeNull();
+    expect(previousState({ owner_user_id: null, status: "open" })).toEqual({
       owner_user_id: null,
       status: "open",
     });
@@ -119,10 +119,10 @@ describe("the function deciding notifications (#3040)", () => {
 });
 
 describe("the database-backed rule when the session has no history (#3224)", () => {
-  const timestamp = carimboDaTransacao(TIMESTAMP) as string;
+  const timestamp = transactionStamp(TIMESTAMP) as string;
 
-  const decide = (entry: Partial<Parameters<typeof avisosDoBanco>[0]> = {}): ReturnType<typeof avisosDoBanco> =>
-    avisosDoBanco({
+  const decide = (entry: Partial<Parameters<typeof databaseNotices>[0]> = {}): ReturnType<typeof databaseNotices> =>
+    databaseNotices({
       organizationId: "org-1",
       leadId: "lead-1",
       carimboDoUpdate: timestamp,

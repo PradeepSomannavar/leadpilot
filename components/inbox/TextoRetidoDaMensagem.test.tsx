@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TextoRetidoDaMensagem } from "./TextoRetidoDaMensagem";
+import { RetainedMessageText } from "./TextoRetidoDaMensagem";
 
 const TEXT_FICTITIOUS = "combinado fictício de teste, 3 caixas";
 
@@ -34,7 +34,7 @@ describe("Verifying", () => {
     );
 
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
 
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
     expect(screen.getByRole("status")).toHaveTextContent("Checking permission…");
@@ -48,7 +48,7 @@ describe("Verifying", () => {
   it("Requests text through a per-message route without a body", async () => {
     fetchMock.mockResolvedValue(response(200, { data: { texto: TEXT_FICTITIOUS } }));
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
 
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
@@ -66,7 +66,7 @@ describe("Without permission", () => {
     );
 
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() =>
@@ -84,7 +84,7 @@ describe("Text unavailable", () => {
     );
 
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));
@@ -94,7 +94,7 @@ describe("Text unavailable", () => {
     fetchMock.mockRejectedValue(new Error("rede caiu"));
 
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));
@@ -107,7 +107,7 @@ describe("Revealed", () => {
     fetchMock.mockResolvedValue(response(200, { data: { texto: TEXT_FICTITIOUS } }));
 
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() => expect(screen.getByTestId("texto-retido")).toBeInTheDocument());
@@ -118,7 +118,7 @@ describe("Revealed", () => {
     fetchMock.mockResolvedValue(response(200, { data: { texto: "" } }));
 
     const user = userEvent.setup();
-    render(<TextoRetidoDaMensagem mensagemId="m1" />);
+    render(<RetainedMessageText mensagemId="m1" />);
     await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));

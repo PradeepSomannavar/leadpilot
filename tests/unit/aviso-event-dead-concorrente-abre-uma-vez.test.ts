@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
 import { insertInboxItem } from "@/lib/agent-engine/db/repository";
-import { avisarEventoMorto } from "@/lib/event-log/drain";
+import { notifyDeadEvent } from "@/lib/event-log/drain";
 import { logger } from "@/lib/logger";
 
 const ORG = "ed000000-0000-4000-8000-000000000880";
@@ -255,8 +255,8 @@ describe("the guarantee of the dedupe of `event_dead` lives in the bank", () => 
     const { admin, linhas: rows } = adminWithIndexesOfRepository();
 
     await Promise.all([
-      avisarEventoMorto(admin, EVENT, "derivação não voltou em 10 min"),
-      avisarEventoMorto(admin, EVENT, "derivação não voltou em 10 min"),
+      notifyDeadEvent(admin, EVENT, "derivação não voltou em 10 min"),
+      notifyDeadEvent(admin, EVENT, "derivação não voltou em 10 min"),
     ]);
 
     expect(rows, "dois drenos leram 'não existe' juntos e os dois inseriram").toHaveLength(1);
@@ -313,7 +313,7 @@ describe("what the new index CANNOT take with it", () => {
       status: "open",
     });
 
-    await avisarEventoMorto(admin, EVENT, "derivação não voltou em 10 min");
+    await notifyDeadEvent(admin, EVENT, "derivação não voltou em 10 min");
 
     expect(rows).toHaveLength(2);
     expect(rows.filter((l) => l.status === "open")).toHaveLength(2);

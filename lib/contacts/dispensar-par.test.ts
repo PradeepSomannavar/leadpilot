@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dispensarParDeContatos } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dispensar-par";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -59,7 +59,7 @@ describe("Dismiss a contact pair: CPF is strong evidence", () => {
   it("The same CPF → par_forte, rollback and NO dismissal row", async () => {
     const { pool, inseridos: insertedItemsLocal } = poolFake([row(A, { cpf_hash: HASH }), row(B, { cpf_hash: HASH })]);
 
-    const r = await dispensarParDeContatos(pool, {
+    const r = await dismissContactPair(pool, {
       organizationId: ORG,
       contactIds: [A, B],
       userId: USER,
@@ -72,7 +72,7 @@ describe("Dismiss a contact pair: CPF is strong evidence", () => {
   it("Pair reading REQUIRES `cpf_hash` because without the column the rule cannot see it", async () => {
     const { pool, consultas: queriesLocal } = poolFake([row(A), row(B)]);
 
-    await dispensarParDeContatos(pool, { organizationId: ORG, contactIds: [A, B], userId: USER });
+    await dismissContactPair(pool, { organizationId: ORG, contactIds: [A, B], userId: USER });
 
     const read = queriesLocal.find((sql) => /from public\.contacts/.test(sql))!;
     expect(read).toContain("cpf_hash");
@@ -84,7 +84,7 @@ describe("Dismiss a contact pair: CPF is strong evidence", () => {
       row(B, { cpf_hash: "" }),
     ]);
 
-    const r = await dispensarParDeContatos(pool, {
+    const r = await dismissContactPair(pool, {
       organizationId: ORG,
       contactIds: [A, B],
       userId: USER,
@@ -100,7 +100,7 @@ describe("Dismiss a contact pair: CPF is strong evidence", () => {
       row(B, { cpf_hash: `${HASH.slice(0, -1)}f` }),
     ]);
 
-    const r = await dispensarParDeContatos(pool, {
+    const r = await dismissContactPair(pool, {
       organizationId: ORG,
       contactIds: [A, B],
       userId: USER,
@@ -120,7 +120,7 @@ describe("Dismiss a contact pair: WhatsApp account is strong evidence", () => {
       row(B, { wa_identity: `lid:${LID}`, wa_lid: LID }),
     ]);
 
-    const r = await dispensarParDeContatos(pool, {
+    const r = await dismissContactPair(pool, {
       organizationId: ORG,
       contactIds: [A, B],
       userId: USER,
@@ -133,7 +133,7 @@ describe("Dismiss a contact pair: WhatsApp account is strong evidence", () => {
   it("Pair reading REQUIRES `wa_identity` and `wa_lid`", async () => {
     const { pool, consultas: queriesLocal2 } = poolFake([row(A), row(B)]);
 
-    await dispensarParDeContatos(pool, { organizationId: ORG, contactIds: [A, B], userId: USER });
+    await dismissContactPair(pool, { organizationId: ORG, contactIds: [A, B], userId: USER });
 
     const readLocal = queriesLocal2.find((sql) => /from public\.contacts/.test(sql))!;
     expect(readLocal).toContain("wa_identity");
@@ -146,7 +146,7 @@ describe("Dismiss a contact pair: WhatsApp account is strong evidence", () => {
       row(B, { wa_identity: "lid:70192801579999", wa_lid: "70192801579999" }),
     ]);
 
-    const r = await dispensarParDeContatos(pool, {
+    const r = await dismissContactPair(pool, {
       organizationId: ORG,
       contactIds: [A, B],
       userId: USER,

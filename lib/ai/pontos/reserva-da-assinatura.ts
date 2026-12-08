@@ -3,24 +3,24 @@
 
 
 
-import { PROVEDOR_POR_ASSINATURA } from "./provedores";
+import { SUBSCRIPTION_PROVIDER } from "./provedores";
 
-export { PROVEDOR_POR_ASSINATURA };
+export { SUBSCRIPTION_PROVIDER };
 
 
-export const PROVEDOR_DE_RESERVA_DA_ASSINATURA = "openai";
+export const SUBSCRIPTION_FALLBACK_PROVIDER = "openai";
 
 const SUBSCRIPTION_FALLBACK: Readonly<Record<string, string>> = {
-  [PROVEDOR_POR_ASSINATURA]: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+  [SUBSCRIPTION_PROVIDER]: SUBSCRIPTION_FALLBACK_PROVIDER,
 };
 
 
-export function provedorDeReserva(provider: string): string | null {
+export function fallbackProvider(provider: string): string | null {
   return SUBSCRIPTION_FALLBACK[provider] ?? null;
 }
 
 
-export type MotivoDaQueda =
+export type FailureReason =
 
   | "limite_de_uso"
   /** O token do login venceu e precisa ser renovado (401/403 com sinal de expiração). */
@@ -48,10 +48,10 @@ const USAGE_LIMIT_SIGNALS: readonly RegExp[] = [
 ];
 
 
-export function classificarFalhaDaAssinatura(
+export function classifySubscriptionFailure(
   status: number | null,
   detail?: string | null,
-): MotivoDaQueda | null {
+): FailureReason | null {
   if (status === null) return "rede";
   if (status === 429 || status === 402) return "limite_de_uso";
   if (status === 401 || status === 403) {
@@ -73,33 +73,33 @@ export function classificarFalhaDaAssinatura(
 }
 
 
-export interface QuedaParaAReserva {
+export interface FailoverToFallback {
   acao: "tentar_reserva";
 
   provedorDeReserva: string;
-  motivo: MotivoDaQueda;
+  motivo: FailureReason;
 }
 
 
-export interface PassarParaHumano {
+export interface HandoffToHuman {
   acao: "passar_para_humano";
-  motivo: MotivoDaQueda;
+  motivo: FailureReason;
 }
 
-export type DecisaoDaQueda = QuedaParaAReserva | PassarParaHumano;
+export type FailoverDecision = FailoverToFallback | HandoffToHuman;
 
 
-export function decidirQuedaDaAssinatura(input: {
-  motivo: MotivoDaQueda | null;
+export function decideSubscriptionFailover(input: {
+  motivo: FailureReason | null;
   temChaveDeReserva: boolean;
-}): DecisaoDaQueda | null {
+}): FailoverDecision | null {
   const { motivo: reason } = input;
   if (reason === null) return null;
   if (input.temChaveDeReserva) {
     if (reason === "erro_de_pedido") return null;
     return {
       acao: "tentar_reserva",
-      provedorDeReserva: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      provedorDeReserva: SUBSCRIPTION_FALLBACK_PROVIDER,
       motivo: reason,
     };
   }
@@ -107,15 +107,15 @@ export function decidirQuedaDaAssinatura(input: {
 }
 
 
-export function decidirQuedaDoProvedor(input: {
+export function decideProviderFailover(input: {
   provider: string;
   status: number | null;
   detalhe?: string | null;
   temChaveDeReserva: boolean;
-}): DecisaoDaQueda | null {
-  if (provedorDeReserva(input.provider) === null) return null;
-  return decidirQuedaDaAssinatura({
-    motivo: classificarFalhaDaAssinatura(input.status, input.detalhe),
+}): FailoverDecision | null {
+  if (fallbackProvider(input.provider) === null) return null;
+  return decideSubscriptionFailover({
+    motivo: classifySubscriptionFailure(input.status, input.detalhe),
     temChaveDeReserva: input.temChaveDeReserva,
   });
 }
@@ -123,20 +123,20 @@ export function decidirQuedaDoProvedor(input: {
 
 
 
-export interface ReservaDeModeloConfigurada {
+export interface ConfiguredModelFallback {
   provider: string;
   model: string;
 }
 
 
-export type MotivoDaQuedaDoModelo = "cota" | "falha_do_provedor" | "tempo_esgotado";
+export type ModelFailureReason = "cota" | "falha_do_provedor" | "tempo_esgotado";
 
 
-export interface QuedaParaAReservaDoModelo {
+export interface ModelFallbackFailover {
   acao: "tentar_reserva_do_modelo";
   provedorDeReserva: string;
   modeloDeReserva: string;
-  motivo: MotivoDaQuedaDoModelo;
+  motivo: ModelFailureReason;
 }
 
 
@@ -148,20 +148,20 @@ const TIMEOUT_SIGNALS: readonly RegExp[] = [
 ];
 
 
-export function estourouOTempo(detail?: string | null): boolean {
+export function hasTimedOut(detail?: string | null): boolean {
   const text = (detail ?? "").toLowerCase();
   return TIMEOUT_SIGNALS.some((signal) => signal.test(text));
 }
 
 
-export function classificarFalhaDaReservaDoModelo(input: {
+export function classifyModelFallbackFailure(input: {
   status: number | null;
   detalhe?: string | null;
-}): MotivoDaQuedaDoModelo | null {
+}): ModelFailureReason | null {
   const { status } = input;
 
 
-  if (status === null) return estourouOTempo(input.detalhe) ? "tempo_esgotado" : null;
+  if (status === null) return hasTimedOut(input.detalhe) ? "tempo_esgotado" : null;
   if (status === 429) return "cota";
   if (status >= 500) return "falha_do_provedor";
 
@@ -169,19 +169,19 @@ export function classificarFalhaDaReservaDoModelo(input: {
 }
 
 
-export function decidirQuedaDoModeloDeReserva(input: {
-  reserva: ReservaDeModeloConfigurada | null | undefined;
+export function decideModelFallbackFailover(input: {
+  reserva: ConfiguredModelFallback | null | undefined;
   status: number | null;
   detalhe?: string | null;
   jaCaiuParaAReserva: boolean;
-}): QuedaParaAReservaDoModelo | null {
+}): ModelFallbackFailover | null {
   const fallback = input.reserva;
 
   if (fallback === null || fallback === undefined) return null;
   if (fallback.provider.trim() === "" || fallback.model.trim() === "") return null;
 
   if (input.jaCaiuParaAReserva) return null;
-  const reason = classificarFalhaDaReservaDoModelo({
+  const reason = classifyModelFallbackFailure({
     status: input.status,
     detalhe: input.detalhe,
   });

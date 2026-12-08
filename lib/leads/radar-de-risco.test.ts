@@ -1,6 +1,6 @@
 // lib/leads/radar-de-risco.test.ts
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { carregaRadarDeRisco } from "./radar-de-risco";
+import { loadRiskRadar } from "./radar-de-risco";
 
 interface ProposalRow {
   id: string;
@@ -101,7 +101,7 @@ describe("carregaRadarDeRisco — expired proposals without resumption (N3)", ()
     const { admin } = buildAdmin([
       { id: "prop-1", lead_id: "lead-1", status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" },
     ]);
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada.map((p) => p.lead_id)).toContain("lead-1");
     expect(radar.propostas_vencidas_sem_retomada[0]).toMatchObject({ proposal_id: "prop-1", numero: 1, ano: 2026 });
   });
@@ -111,7 +111,7 @@ describe("carregaRadarDeRisco — expired proposals without resumption (N3)", ()
       { id: "prop-v1", lead_id: "lead-1", status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" },
       { id: "prop-v2", lead_id: "lead-1", status: "enviada", numero: 1, ano: 2026, valid_until: "2026-06-01", versao: 2, created_at: "2026-02-01T00:00:00Z" },
     ]);
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada.map((p) => p.lead_id)).not.toContain("lead-1");
   });
 
@@ -119,7 +119,7 @@ describe("carregaRadarDeRisco — expired proposals without resumption (N3)", ()
     const { admin } = buildAdmin([
       { id: "prop-orfa", lead_id: null, status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" },
     ]);
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada).toEqual([]);
   });
 
@@ -130,7 +130,7 @@ describe("carregaRadarDeRisco — expired proposals without resumption (N3)", ()
 
       { id: "prop-cadeia-nova-v1", lead_id: "lead-1", status: "enviada", numero: 9, ano: 2026, valid_until: "2026-06-01", versao: 1, created_at: "2026-03-01T00:00:00Z" },
     ]);
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada.map((p) => p.lead_id)).not.toContain("lead-1");
   });
 
@@ -139,13 +139,13 @@ describe("carregaRadarDeRisco — expired proposals without resumption (N3)", ()
       [{ id: "prop-1", lead_id: "lead-fechado", status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" }],
       [], // nenhum lead aberto — lead-fechado não está na lista
     );
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada).toEqual([]);
   });
 
   it("all queries filter organization_id (isolation)", async () => {
     const { admin, chamadas: calls } = buildAdmin([]);
-    await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    await loadRiskRadar(admin, { organizationId: ORG_ID });
     const ofProposals = calls.filter((c) => c.tabela === "crm_proposals");
     expect(ofProposals.length).toBeGreaterThan(0);
     for (const c of ofProposals) {
@@ -175,7 +175,7 @@ describe("carregaRadarDeRisco — proposals awaiting review (C6)", () => {
       avisos: [{ ref_id: "prop-1" }],
       contatos: [{ id: "c-1", name: "Maria", display_name: null }],
     });
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([
       {
         proposal_id: "prop-1",
@@ -189,13 +189,13 @@ describe("carregaRadarDeRisco — proposals awaiting review (C6)", () => {
 
   it("draft notice does not retain closed deal in general radar", async () => {
     const { admin } = buildAdmin([DRAFT], [], { avisos: [{ ref_id: "prop-1" }] });
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
   it("draft WITHOUT open notice stays out", async () => {
     const { admin } = buildAdmin([DRAFT], undefined, { avisos: [] });
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
@@ -205,7 +205,7 @@ describe("carregaRadarDeRisco — proposals awaiting review (C6)", () => {
       undefined,
       { avisos: [{ ref_id: "prop-1" }] },
     );
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
@@ -215,7 +215,7 @@ describe("carregaRadarDeRisco — proposals awaiting review (C6)", () => {
       [],
       { avisos: [{ ref_id: "prop-1" }] },
     );
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
@@ -223,7 +223,7 @@ describe("carregaRadarDeRisco — proposals awaiting review (C6)", () => {
     const { admin, chamadas: calls } = buildAdmin([DRAFT], undefined, {
       avisos: [{ ref_id: "prop-1" }],
     });
-    await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    await loadRiskRadar(admin, { organizationId: ORG_ID });
     const ofNotices = calls.filter((c) => c.tabela === "agent_inbox_items");
     expect(ofNotices.length).toBeGreaterThan(0);
     for (const c of ofNotices) {
@@ -284,7 +284,7 @@ describe("carregaRadarDeRisco — review with over 500 open deals (C6)", () => {
       { id: "lead-ativo", status: "open", last_activity_at: "2026-11-04T00:00:00Z" },
       { id: "lead-fechado", status: "won", last_activity_at: "2026-11-04T00:00:00Z" },
     ]);
-    const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
+    const radar = await loadRiskRadar(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao.map((p) => p.lead_id)).toEqual(["lead-ativo"]);
   });
 });

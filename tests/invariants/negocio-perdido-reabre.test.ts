@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -15,7 +15,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 3,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 
 const ORG_REOPENS = "4076a000-0000-4000-8000-000000000001";
@@ -165,7 +165,7 @@ async function cardById(id: string): Promise<rowOfCard> {
 
 
 async function messageArrived(org: string, contact: string, name: string) {
-  return garantirLeadDaConversa(db, {
+  return ensureConversationLead(db, {
     organizationId: org,
     contactId: contact,
     conversationId: CONVERSATION,
@@ -503,7 +503,7 @@ describe("#4076 · the one lost a few minutes ago is once again the SAME card", 
     const conversation = conversations[0]!.id;
     const beforeOfCard = await cardById(lostId);
 
-    await garantirLeadDaConversa(db, {
+    await ensureConversationLead(db, {
       organizationId: ORG_REOPENS,
       contactId: contact,
       conversationId: conversation,

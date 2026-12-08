@@ -11,11 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  MAX_CARACTERES_DA_CATEGORIA_DE_PERDA,
-  MAX_CATEGORIAS_DE_PERDA,
+  MAX_LOSS_CATEGORY_CHARACTERS,
+  MAX_LOSS_CATEGORIES,
 } from "@/lib/schemas/leads";
 
-export interface CategoriasDePerdaProps {
+export interface LossCategoriesProps {
   /** As categorias declaradas, na ordem da tela. */
   categorias: string[];
   /** Quantos motivos usam cada categoria — a consequência de esconder. */
@@ -25,12 +25,12 @@ export interface CategoriasDePerdaProps {
   aoRenomear: (de: string, para: string) => void;
 }
 
-export function CategoriasDePerda({
+export function LossCategories({
   categorias,
   emUso,
   aoMudar,
   aoRenomear,
-}: CategoriasDePerdaProps) {
+}: LossCategoriesProps) {
   const t = useT();
   const [nova, setNova] = useState("");
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
@@ -41,7 +41,7 @@ export function CategoriasDePerda({
   const acrescentar = () => {
     const nome = nomeLimpo(nova);
     if (!nome) return;
-    if (nome.length > MAX_CARACTERES_DA_CATEGORIA_DE_PERDA) {
+    if (nome.length > MAX_LOSS_CATEGORY_CHARACTERS) {
       setErro(t("Category too long."));
       return;
     }
@@ -49,7 +49,7 @@ export function CategoriasDePerda({
       setErro(t("This category already exists in this pipeline."));
       return;
     }
-    if (categorias.length >= MAX_CATEGORIAS_DE_PERDA) {
+    if (categorias.length >= MAX_LOSS_CATEGORIES) {
       setErro(t("This pipeline's category limit has been reached."));
       return;
     }
@@ -73,7 +73,7 @@ export function CategoriasDePerda({
       limpar();
       return;
     }
-    if (!para || para.length > MAX_CARACTERES_DA_CATEGORIA_DE_PERDA) {
+    if (!para || para.length > MAX_LOSS_CATEGORY_CHARACTERS) {
       setErro(t("Category empty or too long."));
       limpar();
       return;

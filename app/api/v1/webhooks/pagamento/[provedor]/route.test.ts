@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/banco-falso-da-cobranca";
 
-import { novoTokenDoAviso } from "@/lib/pagamentos/assinatura";
-import type { Recebimento } from "@/lib/pagamentos/registrar";
+import { newNoticeToken } from "@/lib/pagamentos/assinatura";
+import type { Receipt } from "@/lib/pagamentos/registrar";
 
 const h = vi.hoisted(() => ({
   ligado: true,
@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   baldes: [] as string[],
   aviso: vi.fn(),
   erro: vi.fn(),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
   auditorias: [] as Array<Record<string, unknown>>,
 }));
 vi.mock("@/lib/audit", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/lib/audit", () => ({
     h.auditorias.push(entrada);
   },
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligado }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligado }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string) => {
     h.baldes.push(bucket);
@@ -41,9 +41,9 @@ const CURRENT_STAGE = "cccccccc-0000-4000-8000-000000000008";
 const PIPELINE = "cccccccc-0000-4000-8000-000000000009";
 
 /** The secret of THIS receipt, as the record delivered it. */
-const { token: TOKEN, hash: HASH } = novoTokenDoAviso();
+const { token: TOKEN, hash: HASH } = newNoticeToken();
 
-type Row = Recebimento & { aviso_token_hash: string };
+type Row = Receipt & { aviso_token_hash: string };
 
 /** A freshly registered receipt: NO provider id — the notification is what brings it. */
 const pending = (over: Partial<Row> = {}): Row => ({
@@ -63,15 +63,15 @@ const pending = (over: Partial<Row> = {}): Row => ({
 
 interface World {
   linha: Row | null;
-  cas: Resposta;
-  moveu: Resposta;
+  cas: Answer;
+  moveu: Answer;
   lead: { id: string; stage_id: string | null; pipeline_id: string | null; status: string; contact_id: string | null } | null;
 }
 
 let m: World;
 
-function responder(c: Cadeia): Resposta {
-  const op = operacao(c);
+function responder(c: Chain): Answer {
+  const op = operation(c);
   if (c.tabela === "pagamento_recebimentos") return op === "update" ? m.cas : { data: m.linha };
   if (c.tabela === "crm_stages") return { data: { id: WON_STAGE, name: "Pago" } };
   if (c.tabela === "crm_leads") return op === "update" ? m.moveu : { data: m.lead };
@@ -120,7 +120,7 @@ const deliver = (options: { provedor?: string; corpo?: string; headers?: Record<
 };
 
 /** Every write observed on the fake database — the measure of "NOTHING changed". */
-const writes = () => h.banco.cadeias.filter((c) => operacao(c) !== "select");
+const writes = () => h.banco.cadeias.filter((c) => operation(c) !== "select");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -134,7 +134,7 @@ beforeEach(() => {
     moveu: { data: [{ id: LEAD }] },
     lead: { id: LEAD, stage_id: CURRENT_STAGE, pipeline_id: PIPELINE, status: "open", contact_id: null },
   };
-  h.banco = bancoFalso(responder);
+  h.banco = fakeDb(responder);
 });
 
 describe("end-customer payment webhook", () => {
@@ -157,12 +157,12 @@ describe("end-customer payment webhook", () => {
     expect(((await r.json()) as { data: unknown }).data).toMatchObject({ recebido: true, status: "paga", negocio: "movido" });
 
     // The row was found by the URL's id, not by a provider id.
-    const leitura = h.banco.cadeias.find((c) => c.tabela === "pagamento_recebimentos" && operacao(c) === "select")!;
+    const leitura = h.banco.cadeias.find((c) => c.tabela === "pagamento_recebimentos" && operation(c) === "select")!;
     expect(leitura.passos.filter((p) => p.metodo === "eq").map((p) => p.args)).toContainEqual(["id", REC]);
 
-    const cas = h.banco.cadeias.filter((c) => c.tabela === "pagamento_recebimentos" && operacao(c) === "update");
+    const cas = h.banco.cadeias.filter((c) => c.tabela === "pagamento_recebimentos" && operation(c) === "update");
     expect(cas).toHaveLength(1);
-    expect(argumentos(cas[0]!, "update")?.[0]).toMatchObject({ status: "paga", external_id: "slug-da-cobranca" });
+    expect(args(cas[0]!, "update")?.[0]).toMatchObject({ status: "paga", external_id: "slug-da-cobranca" });
     expect(h.auditorias.filter((a) => a.action === "pagamento.confirmado")).toHaveLength(1);
   });
 
@@ -204,7 +204,7 @@ describe("end-customer payment webhook", () => {
     });
 
     it("⭐ secret from ANOTHER receipt: 401 and nothing changes", async () => {
-      const r = await deliver({ query: `?r=${REC}&t=${novoTokenDoAviso().token}` });
+      const r = await deliver({ query: `?r=${REC}&t=${newNoticeToken().token}` });
       expect(r.status).toBe(401);
       expect(writes()).toEqual([]);
     });
@@ -250,7 +250,7 @@ describe("end-customer payment webhook", () => {
   });
 
   it("database down while reading the receipt: 500 (the provider redelivers) and nothing changes", async () => {
-    h.banco = bancoFalso((c) => (c.tabela === "pagamento_recebimentos" ? { error: { code: "XX000", message: "queda" } } : {}));
+    h.banco = fakeDb((c) => (c.tabela === "pagamento_recebimentos" ? { error: { code: "XX000", message: "queda" } } : {}));
     const r = await deliver();
     expect(r.status).toBe(500);
     expect(writes()).toEqual([]);

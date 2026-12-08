@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
-import { requestIdJaLogado } from "@/lib/log/request-id-logado";
+import { requestIdAlreadyLogged } from "@/lib/log/request-id-logado";
 import { logger } from "@/lib/logger";
 import type { ApiErrorCode } from "@/lib/api/errors";
 
@@ -76,7 +76,7 @@ export function fail(
 
 
 
-  if (status >= 500 && !requestIdJaLogado(requestId)) {
+  if (status >= 500 && !requestIdAlreadyLogged(requestId)) {
     logger.error("api: resposta de erro sem log da rota", { requestId, code, status });
   }
 
@@ -86,7 +86,7 @@ export function fail(
 
 
 
-export function comIdDaRequisicao<T extends Response>(res: T, requestOrId: Request | string | null | undefined): T {
+export function withRequestId<T extends Response>(res: T, requestOrId: Request | string | null | undefined): T {
 
 
   const headers =

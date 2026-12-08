@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { ORIGEM_DA_PLANILHA } from "@/lib/leads/planilha";
+import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
 import type { EnabledFollowupAgent, FollowupGateDb } from "./agent-followup-gate";
 import { triggerConfigSchema } from "./api-schemas";
 import {
-  EVENTO_DE_LEAD_CRIADO,
-  aplicaGatilhoDeLead,
-  type GatilhoLeadDb,
+  LEAD_CREATED_EVENT,
+  applyLeadTrigger,
+  type LeadTriggerDb,
   type PointerDeLead,
 } from "./gatilho-lead";
 
@@ -39,7 +39,7 @@ function fakeDb(opts: {
   jaVivo?: boolean;
   stale?: boolean;
   registro: RecordRow;
-}): GatilhoLeadDb {
+}): LeadTriggerDb {
   return {
     async carregaPointersDeLead() {
       return opts.pointers ?? [];
@@ -88,7 +88,7 @@ function eventLocal(over: Partial<EventRow> = {}): EventRow {
   return {
     id: EVENT,
     organization_id: ORG,
-    event_type: EVENTO_DE_LEAD_CRIADO,
+    event_type: LEAD_CREATED_EVENT,
     entity_kind: "crm_lead",
     entity_id: DEAL,
     payload: {},
@@ -110,7 +110,7 @@ const CLOCK = () => new Date("2026-09-22T15:00:00.000Z");
 describe("aplicaGatilhoDeLead — nontriggering cases", () => {
   it("unrelated events are unrecognized", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [pointerArmed], registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal({ event_type: "lead.stage_changed" }),
     );
@@ -121,7 +121,7 @@ describe("aplicaGatilhoDeLead — nontriggering cases", () => {
 
   it("legacy entity_kind lead.created does not arm; automation requires crm_lead", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [pointerArmed], registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal({ entity_kind: "lead" }),
     );
@@ -131,13 +131,13 @@ describe("aplicaGatilhoDeLead — nontriggering cases", () => {
 
   it("spreadsheet imports do not enroll or trigger mass outreach", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }),
         gateDb: fakeGate([]),
         clock: CLOCK,
       },
-      eventLocal({ metadata: { via: ORIGEM_DA_PLANILHA } }),
+      eventLocal({ metadata: { via: SPREADSHEET_SOURCE } }),
     );
     expect(s.vindos_de_planilha).toBe(1);
     expect(s.enrolled).toBe(0);
@@ -147,7 +147,7 @@ describe("aplicaGatilhoDeLead — nontriggering cases", () => {
 
   it("unarmed flows avoid deal queries", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [], registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal(),
     );
@@ -160,7 +160,7 @@ describe("aplicaGatilhoDeLead — nontriggering cases", () => {
 describe("aplicaGatilhoDeLead — enrollment", () => {
   it("AI graphs without published agents cannot enroll", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [pointerArmed], registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal(),
     );
@@ -170,7 +170,7 @@ describe("aplicaGatilhoDeLead — enrollment", () => {
 
   it("fixed-text graphs enroll agentless", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }),
         gateDb: fakeGate([]),
@@ -185,7 +185,7 @@ describe("aplicaGatilhoDeLead — enrollment", () => {
 
   it("records event_log provenance", async () => {
     const reg = record();
-    await aplicaGatilhoDeLead(
+    await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
@@ -204,7 +204,7 @@ describe("aplicaGatilhoDeLead — enrollment", () => {
 
   it("already-live contacts skip without provenance", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], jaVivo: true, registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
@@ -218,7 +218,7 @@ describe("aplicaGatilhoDeLead — enrollment", () => {
 
   it("stale origins count separately from already-live contacts", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], stale: true, registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
@@ -232,7 +232,7 @@ describe("aplicaGatilhoDeLead — enrollment", () => {
 
   it("contactless deals are counted", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], contato: null, registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
@@ -250,7 +250,7 @@ describe("aplicaGatilhoDeLead — assisted AI mode (doc 301 = B)", () => {
 
   it("assisted new-deal marker prevents enrollment and counts held flows", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal({ metadata: MARK }),
     );
@@ -261,7 +261,7 @@ describe("aplicaGatilhoDeLead — assisted AI mode (doc 301 = B)", () => {
 
   it("INHERITED assisted markers also hold execution", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal({ metadata: { actor_type: "webhook_source", actor_id: "rule-1", actor_operation_mode: "assisted" } }),
     );
@@ -271,7 +271,7 @@ describe("aplicaGatilhoDeLead — assisted AI mode (doc 301 = B)", () => {
 
   it("CONTROL: identical unmarked rows enroll", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       { db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }), gateDb: fakeGate([]), clock: CLOCK },
       eventLocal({ metadata: { actor_type: "ai_agent", actor_id: "ag-1" } }),
     );
@@ -288,7 +288,7 @@ describe("aplicaGatilhoDeLead — pipeline and tag filters (#4587)", () => {
 
   it("PIPELINE filter excludes cards created elsewhere", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({
           pointers: [withFilter({ pipelineId: PIPELINE_OF_FLOW })],
@@ -308,7 +308,7 @@ describe("aplicaGatilhoDeLead — pipeline and tag filters (#4587)", () => {
 
   it("TAG filter excludes untagged cards", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({
           pointers: [withFilter({ tag: "vip" })],
@@ -328,7 +328,7 @@ describe("aplicaGatilhoDeLead — pipeline and tag filters (#4587)", () => {
 
   it("matching pipeline and case-insensitive tag enrolls", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({
           pointers: [withFilter({ pipelineId: PIPELINE_OF_CARD, tag: "VIP" })],
@@ -349,7 +349,7 @@ describe("aplicaGatilhoDeLead — pipeline and tag filters (#4587)", () => {
 
   it("absent filters preserve enrollment for every card", async () => {
     const reg = record();
-    const s = await aplicaGatilhoDeLead(
+    const s = await applyLeadTrigger(
       {
         db: fakeDb({ pointers: [pointerArmed], pipelineId: PIPELINE_OF_CARD, tags: [], pedeAgente: false, registro: reg }),
         gateDb: fakeGate([]),

@@ -1,7 +1,7 @@
 
 
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type AgentInboxSeverity = "info" | "warn" | "critical";
@@ -110,24 +110,24 @@ export function kindLabel(kind: string, t: (text: string) => string = (text) => 
 }
 
 
-export type PromessaSemDono =
+export type UnownedPromise =
   | "operador_sem_ferramentas"
   | "operador_nao_agiu"
   | "operador_nao_rodou";
 
 
-export function copyDaPromessaSemDono(
+export function unownedPromiseCopy(
   howMany: number,
-  because: PromessaSemDono,
+  because: UnownedPromise,
 
   language: Idioma = "en",
 ): { title: string; body: string } {
   const title =
     howMany === 1
-      ? traduzir("The assistant promised something to the client and no one was left in charge", language)
-      : `${howMany} ${traduzir("promises to the client with no one in charge", language)}`;
+      ? translate("The assistant promised something to the client and no one was left in charge", language)
+      : `${howMany} ${translate("promises to the client with no one in charge", language)}`;
 
-  const BODY: Record<PromessaSemDono, string> = {
+  const BODY: Record<UnownedPromise, string> = {
     operador_sem_ferramentas:
       "In this conversation the assistant agreed on something with the client. It doesn't have any capability marked yet to record this in the system, so nothing was scheduled or noted. Open the conversation to see what was agreed — and, on the assistant's screen, mark what it can do.",
     operador_nao_agiu:
@@ -136,18 +136,18 @@ export function copyDaPromessaSemDono(
       "In this conversation the assistant agreed on something with the client, and the part that organizes the system didn't run in this conversation. Nothing was scheduled. Open the conversation to see what was agreed and decide who'll do it.",
   };
 
-  return { title, body: traduzir(BODY[because], language) };
+  return { title, body: translate(BODY[because], language) };
 }
 
 
-export type MotivoDoResumoDaRecuperacao =
+export type RecoverySummaryReason =
   | "concluida"
   | "erro"
   | "numero_mudou"
   | "numero_nao_confirmado"
   | "acervo_desligado";
 
-export interface DadosDoResumoDaRecuperacao {
+export interface RecoverySummaryData {
   mensagens?: number;
   conversas?: number;
 
@@ -158,7 +158,7 @@ export interface DadosDoResumoDaRecuperacao {
   erro?: string;
 }
 
-const SUMMARY_TITLE: Record<MotivoDoResumoDaRecuperacao, string> = {
+const SUMMARY_TITLE: Record<RecoverySummaryReason, string> = {
   concluida: "Conversations from the outage recovered",
   erro: "The recovery of conversations from the outage stopped",
 
@@ -169,11 +169,11 @@ const SUMMARY_TITLE: Record<MotivoDoResumoDaRecuperacao, string> = {
 };
 
 
-export function copyDoResumoDaRecuperacao(
-  reason: MotivoDoResumoDaRecuperacao,
-  data: DadosDoResumoDaRecuperacao,
+export function recoverySummaryCopy(
+  reason: RecoverySummaryReason,
+  data: RecoverySummaryData,
 ): { title: string; body: string } {
-  const BODY: Record<MotivoDoResumoDaRecuperacao, string> = {
+  const BODY: Record<RecoverySummaryReason, string> = {
     concluida:
       `We recovered ${data.mensagens ?? 0} messages from ${data.conversas ?? 0} conversations from the period the number was down (${data.desde ?? ""} to ${data.ate ?? ""}).`,
     erro:
@@ -189,9 +189,9 @@ export function copyDoResumoDaRecuperacao(
 }
 
 /** O título do aviso por cliente sem resposta: a conversa é a referência, e o nome do cliente não entra (sem PII). */
-export const TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA =
+export const UNANSWERED_CUSTOMER_ON_FAILURE_TITLE =
   "Customer wrote during the outage and hasn't had a reply yet";
 
 
-export const CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA =
+export const UNANSWERED_CUSTOMER_ON_FAILURE_BODY =
   "This customer wrote while the number was down and hasn't had a reply yet.";

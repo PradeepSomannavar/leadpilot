@@ -20,9 +20,9 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { UploadSimple } from "@/lib/ui/icons";
 
-import type { FunilDaLista } from "../_client";
+import type { PipelineListItem } from "../_client";
 
-export interface ResumoDaImportacao {
+export interface ImportSummary {
   total_linhas: number;
   criados: number;
   contatos_criados: number;
@@ -31,11 +31,11 @@ export interface ResumoDaImportacao {
 }
 
 /** IMPORTAR LEADS — a lista que a empresa já tem, para dentro do funil. */
-export function ImportarLeads({
+export function ImportLeads({
   funis,
   onImportado,
 }: {
-  funis: FunilDaLista[];
+  funis: PipelineListItem[];
   /** Depois de uma importação aceita. O quadro não precisa (ele mesmo recarrega); a fila do Cold Call sim. */
   onImportado?: () => void;
 }) {
@@ -43,7 +43,7 @@ export function ImportarLeads({
   const [aberto, setAberto] = useState(false);
   const [funilId, setFunilId] = useState(funis[0]?.id ?? "");
   const [enviando, setEnviando] = useState(false);
-  const [resumo, setResumo] = useState<ResumoDaImportacao | null>(null);
+  const [resumo, setResumo] = useState<ImportSummary | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
 
@@ -57,7 +57,7 @@ export function ImportarLeads({
       form.append("pipeline_id", funilId);
       const res = await fetch("/api/v1/leads/import", { method: "POST", body: form });
       const json = (await res.json()) as
-        | { data: ResumoDaImportacao }
+        | { data: ImportSummary }
         | { error?: { message?: string } };
       if (!res.ok || !("data" in json)) {
         setErro(

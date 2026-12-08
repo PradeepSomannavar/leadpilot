@@ -2,12 +2,12 @@ import { describe, it, expect, vi } from "vitest";
 
 import {
   processNode,
-  ultimoDesfechoDe,
+  lastOutcomeOf,
   type EnrollmentEventRef,
   type EnrollmentRow,
   type LeadFacts,
 } from "../../lib/followup/node-handlers";
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "../../lib/followup/engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "../../lib/followup/engine";
 import type { FlowEdge, FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
 const NOW = new Date("2026-09-17T12:00:00.000Z");
@@ -97,8 +97,8 @@ const NOT_WAS_HOT = condition([{ field: "last_outcome", op: "neq", value: "quent
 
 describe("lastOutcomeOf — the outcome of the previous step is read from the events", () => {
   it("without any classification the outcome is null, not 'not X'", () => {
-    expect(ultimoDesfechoDe([])).toBeNull();
-    expect(ultimoDesfechoDe([event("wait_elapsed"), event("turn_enqueued", { job_id: "j1" })])).toBeNull();
+    expect(lastOutcomeOf([])).toBeNull();
+    expect(lastOutcomeOf([event("wait_elapsed"), event("turn_enqueued", { job_id: "j1" })])).toBeNull();
   });
 
   it("The MOST RECENT ai_classified class is valid, not the first one in the registration", () => {
@@ -107,12 +107,12 @@ describe("lastOutcomeOf — the outcome of the previous step is read from the ev
       event("turn_enqueued", { job_id: "j2" }),
       event("ai_classified", { class: "quente" }),
     ];
-    expect(ultimoDesfechoDe(events)).toBe("quente");
+    expect(lastOutcomeOf(events)).toBe("quente");
   });
 
   it("classless classification on payload does not erase the previous outcome", () => {
     const events = [event("ai_classified", { class: "quente" }), event("ai_classified", {})];
-    expect(ultimoDesfechoDe(events)).toBe("quente");
+    expect(lastOutcomeOf(events)).toBe("quente");
   });
 
   it("leaving for 'no response' with the grace period expired is ALSO an outcome — the engine records the class in advance", () => {
@@ -121,12 +121,12 @@ describe("lastOutcomeOf — the outcome of the previous step is read from the ev
       event("classify_enqueued", { purpose: "classify" }),
       event("node_advanced", { next_node_id: "k1", class: "no_reply" }),
     ];
-    expect(ultimoDesfechoDe(events)).toBe("no_reply");
+    expect(lastOutcomeOf(events)).toBe("no_reply");
   });
 
   it("common advance (no class) does not erase the outcome", () => {
     const events = [event("ai_classified", { class: "quente" }), event("node_advanced", { next_node_id: "w1" })];
-    expect(ultimoDesfechoDe(events)).toBe("quente");
+    expect(lastOutcomeOf(events)).toBe("quente");
   });
 });
 
@@ -200,7 +200,7 @@ describe("engine: the previous step feeds the outcome read in the next tick (#52
   async function runTick(events: EnrollmentEventRef[]) {
     const { db, passos: steps } = databaseFalse(events);
     const deps: TickDeps = { db, clock, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollment());
+    await advanceActiveEnrollment(deps, enrollment());
     const destination = steps.map((p) => p.current_node_id).filter((n): n is string => typeof n === "string");
     return { destino: destination, eventosLidos: (db.loadEnrollmentEvents as unknown as { mock: { calls: unknown[] } }).mock.calls.length };
   }

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { CHAVE_DO_PULO } from "@/lib/inbox/pulo-da-agenda";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { JUMP_KEY } from "@/lib/inbox/pulo-da-agenda";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
@@ -17,10 +17,10 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 let checks = 0;
 vi.mock("@/lib/agenda/efeito", async (original) => ({
   ...(await original<object>()),
-  assertAgendaEffectSupabase: vi.fn(async () => {
+  assertCalendarEffectSupabase: vi.fn(async () => {
     checks += 1;
     if (checks >= 2) {
-      throw new AgendaPuladoError({ adiar: true, motivo: "agendado", appointment_id: "ap-1", reavaliar_em: null });
+      throw new CalendarSkipError({ adiar: true, motivo: "agendado", appointment_id: "ap-1", reavaliar_em: null });
     }
   }),
 }));
@@ -49,7 +49,7 @@ describe("jump for commitment in the cut recheck", () => {
         return new Response(JSON.stringify({ id: { id: "3EB0X" } }), { status: 200 });
       }),
     );
-    const { supabase, mensagens: messages } = criarDubleDoHandler({
+    const { supabase, mensagens: messages } = createHandlerDouble({
       agenda: calendar,
       conversation: {
         id: CONV,
@@ -77,7 +77,7 @@ describe("jump for commitment in the cut recheck", () => {
 
     await expect(
       sendMessageHandler(supabase, ctx, { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput),
-    ).rejects.toBeInstanceOf(AgendaPuladoError);
+    ).rejects.toBeInstanceOf(CalendarSkipError);
 
     expect(checks, "o recheck do corte não rodou — o caso não mede o que diz").toBeGreaterThanOrEqual(2);
     expect(postsToChannel).toBe(0);
@@ -96,7 +96,7 @@ describe("jump for commitment in the cut recheck", () => {
       { id: "ap-1", organization_id: ORG, contact_id: CONTACT, title: "Avaliação inicial" },
     ]);
     expect(row.metadata).toMatchObject({
-      [CHAVE_DO_PULO]: {
+      [JUMP_KEY]: {
         appointment_id: "ap-1",
         motivo: "agendado",
         titulo: "Avaliação inicial",

@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ConversationListItem } from "@/components/inbox/ConversationListItem";
-import { conversaDeExemplo } from "@/components/inbox/__fixtures__/conversa";
+import { exampleConversation } from "@/components/inbox/__fixtures__/conversa";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 
@@ -60,14 +60,14 @@ const PAINT_ACCENT_SOFT = /(?:^|\s)bg-accent-soft(?=\s|$)/;
 
 describe("selected conversation is readable in dark theme", () => {
   it("the background of the selected one is the token that changes with the theme, not a fixed step on the ramp", () => {
-    render(<ConversationListItem {...conversaDeExemplo.props} conversation={conversaDeExemplo.conversation} isSelected />);
+    render(<ConversationListItem {...exampleConversation.props} conversation={exampleConversation.conversation} isSelected />);
     const row = screen.getByRole("button", { current: true });
     expect(row.className).toContain("bg-accent-soft");
     expect(row.className).not.toMatch(/\bbg-accent-(50|100|200|300|400|500|600|700|800|900|950)\b/);
   });
 
   it("the one not selected does not win the fund", () => {
-    render(<ConversationListItem {...conversaDeExemplo.props} conversation={conversaDeExemplo.conversation} isSelected={false} />);
+    render(<ConversationListItem {...exampleConversation.props} conversation={exampleConversation.conversation} isSelected={false} />);
     const row = screen.getByRole("button");
     expect(row.getAttribute("aria-current")).toBeNull();
     expect(row.className).not.toContain("bg-accent-soft");
@@ -76,8 +76,8 @@ describe("selected conversation is readable in dark theme", () => {
   it("opened AND marked on the lot: the accent-soft is painted only once (in the dark it is translucent and added)", () => {
     render(
       <ConversationListItem
-        {...conversaDeExemplo.props}
-        conversation={conversaDeExemplo.conversation}
+        {...exampleConversation.props}
+        conversation={exampleConversation.conversation}
         isSelected
         selecionado
         onAlternarSelecao={() => {}}
@@ -93,8 +93,8 @@ describe("selected conversation is readable in dark theme", () => {
   it("open AND checked: hover and focus do not paint the button (otherwise the line becomes two tones) and the focus becomes a ring", () => {
     render(
       <ConversationListItem
-        {...conversaDeExemplo.props}
-        conversation={conversaDeExemplo.conversation}
+        {...exampleConversation.props}
+        conversation={exampleConversation.conversation}
         isSelected
         selecionado
         onAlternarSelecao={() => {}}
@@ -106,7 +106,7 @@ describe("selected conversation is readable in dark theme", () => {
   });
 
   it.each(["dark", "light"] as const)("in the open, the preview has contrast ≥ 4.5 over the accent-soft (%s)", (theme) => {
-    render(<ConversationListItem {...conversaDeExemplo.props} conversation={conversaDeExemplo.conversation} isSelected />);
+    render(<ConversationListItem {...exampleConversation.props} conversation={exampleConversation.conversation} isSelected />);
     const classValue = screen.getByText("bom dia").closest("p")?.getAttribute("class") ?? "";
     const m = classValue.match(/(?:^|\s)text-(text(?:-muted|-subtle)?)(?=\s|$)/);
     expect(m?.[1], `classe de cor da prévia: ${classValue}`).toBeTruthy();

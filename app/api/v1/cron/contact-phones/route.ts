@@ -14,8 +14,8 @@ import {
 import { logger } from "@/lib/logger";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emitirTelefoneGanho } from "@/lib/contacts/telefone-ganho";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { emitPhoneAcquired } from "@/lib/contacts/telefone-ganho";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ interface ContactRow {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -140,7 +140,7 @@ async function handle(req: NextRequest): Promise<Response> {
       resolved++;
       // (#3315) The cron just pulled the record out of the void: `gravou` is the UPDATE having
       // matched ONE row with `.is("phone_number", null)` in the filter — the SAME …
-      await emitirTelefoneGanho(admin, {
+      await emitPhoneAcquired(admin, {
         organizationId: c.organization_id,
         contactId: c.id,
         telefone: canonicalPhoneBR(phone),

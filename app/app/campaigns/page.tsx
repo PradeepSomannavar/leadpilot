@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-import { ListaDeCampanhas } from "./_client";
+import { CampaignList } from "./_client";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campaigns" };
 
-export default function CampanhasPage() {
+export default function CampaignsPage() {
   // Auth and organization are already guaranteed by the /app layout; the list loads
   // through the API, which independently checks the `manager` role.
-  return <ListaDeCampanhas />;
+  return <CampaignList />;
 }

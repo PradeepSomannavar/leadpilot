@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { venceReativacoes } from "@/lib/leads/reactivation";
-import { observaTravessias } from "@/lib/leads/risk-worker";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { expireReactivations } from "@/lib/leads/reactivation";
+import { observeCrossings } from "@/lib/leads/risk-worker";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const e = carregarEnvLocal();
+const e = loadEnvLocal();
 const admin = createClient(e.NEXT_PUBLIC_SUPABASE_URL!, e.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   };
 
 
-  const r1 = await observaTravessias(admin, ORG);
+  const r1 = await observeCrossings(admin, ORG);
   const p1 = await proposal();
   const deadlineHours = p1 ? (new Date(p1.expires_at).getTime() - Date.now()) / 3_600_000 : 0;
   console.info(`1. esfriou · propostas nesta passada: ${r1.propostas}`);
@@ -61,7 +61,7 @@ async function main(): Promise<void> {
   console.info(`   timeline: ${JSON.stringify(await rows())}`);
 
 
-  const r2 = await observaTravessias(admin, ORG);
+  const r2 = await observeCrossings(admin, ORG);
   const { count } = await admin
     .from("crm_lead_reactivations")
     .select("*", { count: "exact", head: true })
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       .eq("status", "open")
   ).count;
 
-  const v = await venceReativacoes(admin, ORG);
+  const v = await expireReactivations(admin, ORG);
   const p3 = await proposal();
   const { data: item } = await admin
     .from("agent_inbox_items")
@@ -101,7 +101,7 @@ async function main(): Promise<void> {
   console.info(`   item de caixa (${beforeItem} → ${v.itensDeCaixa ? "criado" : "reusado/existente"}): ${item?.title ?? "NENHUM ← defeito"}`);
 
 
-  const v2 = await venceReativacoes(admin, ORG);
+  const v2 = await expireReactivations(admin, ORG);
   console.info(`4. segunda passada de vencimento: ${v2.vencidas} (tem que ser 0)`);
 
   await admin.from("crm_leads").delete().eq("id", leadId);

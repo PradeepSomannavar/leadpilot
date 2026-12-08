@@ -18,7 +18,7 @@ interface ValueOfLeadgen {
   field_data?: unknown;
 }
 
-export interface RespostaDoFormulario {
+export interface FormAnswer {
 
   campo: string;
   valor: string;
@@ -40,22 +40,22 @@ export interface LeadDoFormulario {
   telefone: string | null;
   email: string | null;
 
-  respostas: RespostaDoFormulario[];
+  respostas: FormAnswer[];
 
   campos: Record<string, string>;
 }
 
 
-export type MotivoDoDescarte = "sem_leadgen_id";
+export type DiscardReason = "sem_leadgen_id";
 
-export interface LeadDescartado {
+export interface DiscardedLead {
   leadgenId: string | null;
-  motivo: MotivoDoDescarte;
+  motivo: DiscardReason;
 }
 
 export type LeituraDoLeadAds =
   | { ok: false; motivo: "json_invalido" }
-  | { ok: true; leads: LeadDoFormulario[]; descartados: LeadDescartado[] };
+  | { ok: true; leads: LeadDoFormulario[]; descartados: DiscardedLead[] };
 
 
 const FIELDS_OF_NAME = ["full_name", "nome_completo", "nome", "name"] as const;
@@ -111,9 +111,9 @@ function fieldOfForm(raw: unknown): FormField | null {
 
 
 function firstField(
-  responses: RespostaDoFormulario[],
+  responses: FormAnswer[],
   aliases: readonly string[],
-): RespostaDoFormulario | null {
+): FormAnswer | null {
   for (const alias of aliases) {
     const found = responses.find((r) => r.campo === alias);
     if (found) return found;
@@ -122,7 +122,7 @@ function firstField(
 }
 
 
-function twoPartName(responses: RespostaDoFormulario[]): string | null {
+function twoPartName(responses: FormAnswer[]): string | null {
   const first = firstField(responses, ["first_name", "nome"]);
   const last = firstField(responses, ["last_name", "sobrenome"]);
   const parts = [first?.valor, last?.valor].filter((p): p is string => Boolean(p));
@@ -131,9 +131,9 @@ function twoPartName(responses: RespostaDoFormulario[]): string | null {
 
 
 
-export function respostasDoFieldData(raw: unknown): RespostaDoFormulario[] {
+export function answersFromFieldData(raw: unknown): FormAnswer[] {
   const list = Array.isArray(raw) ? raw : [];
-  const responses: RespostaDoFormulario[] = [];
+  const responses: FormAnswer[] = [];
   for (const item of list) {
     const field = fieldOfForm(item);
     if (!field) continue;
@@ -147,9 +147,9 @@ export function respostasDoFieldData(raw: unknown): RespostaDoFormulario[] {
 }
 
 
-export function leadComRespostas(
+export function leadWithAnswers(
   base: LeadDoFormulario,
-  responses: RespostaDoFormulario[],
+  responses: FormAnswer[],
 ): LeadDoFormulario {
   const ofName = firstField(responses, FIELDS_OF_NAME);
   const ofPhone = firstField(responses, FIELDS_OF_PHONE);
@@ -186,7 +186,7 @@ function leadOfValue(
   value: ValueOfLeadgen,
   entryTime: number | null,
   pageIdOfEntry: string | null,
-): LeadDoFormulario | LeadDescartado {
+): LeadDoFormulario | DiscardedLead {
   const leadgenId = text(value.leadgen_id);
   if (leadgenId === null) return { leadgenId: null, motivo: "sem_leadgen_id" };
 
@@ -204,11 +204,11 @@ function leadOfValue(
     respostas: [],
     campos: {},
   };
-  return leadComRespostas(base, respostasDoFieldData(value.field_data));
+  return leadWithAnswers(base, answersFromFieldData(value.field_data));
 }
 
 
-export function lerLeadsDoFormularioMeta(body: string): LeituraDoLeadAds {
+export function readMetaFormLeads(body: string): LeituraDoLeadAds {
   let raw: unknown;
   try {
     raw = JSON.parse(body) as unknown;
@@ -223,7 +223,7 @@ export function lerLeadsDoFormularioMeta(body: string): LeituraDoLeadAds {
   if (!Array.isArray(entries)) return { ok: true, leads: [], descartados: [] };
 
   const leads: LeadDoFormulario[] = [];
-  const discarded: LeadDescartado[] = [];
+  const discarded: DiscardedLead[] = [];
 
   for (const entry of entries) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;

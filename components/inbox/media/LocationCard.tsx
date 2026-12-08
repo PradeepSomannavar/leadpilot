@@ -2,18 +2,18 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { MapPin } from "@/lib/ui/icons";
-import { textoDoEnderecoAproximado } from "@/lib/mapas/geocodificacao";
-import { linkDoMapa, type Localizacao } from "@/lib/messaging/localizacao";
+import { approximateAddressText } from "@/lib/mapas/geocodificacao";
+import { mapLink, type Location } from "@/lib/messaging/localizacao";
 
-export function LocationCard({ localizacao: location }: { localizacao: Localizacao }) {
+export function LocationCard({ localizacao: location }: { localizacao: Location }) {
   const t = useT();
-  const approximate = location.aproximado ? textoDoEnderecoAproximado(location.aproximado) : "";
+  const approximate = location.aproximado ? approximateAddressText(location.aproximado) : "";
   const detail =
     [location.nome, location.endereco].filter(Boolean).join(" — ") ||
     (approximate ? `${approximate} (${t("approx.")})` : "");
   return (
     <a
-      href={linkDoMapa(location)}
+      href={mapLink(location)}
       target="_blank"
       rel="noopener noreferrer"
       className="flex max-w-[260px] items-center gap-2 rounded-lg border border-current/20 bg-background/10 px-2 py-2 text-left transition-colors hover:bg-background/20"

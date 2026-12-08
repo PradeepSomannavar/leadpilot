@@ -27,15 +27,15 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
-  atualizarConexao,
-  conexoesExternasQueryKey,
-  criarConexao,
-  type ConexaoExternaRow,
+  updateConnection,
+  externalConnectionsQueryKey,
+  createConnection,
+  type ExternalConnectionRow,
 } from "@/hooks/external-db/useConexoesExternas";
 import { useT } from "@/hooks/i18n/useT";
-import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_RESPOSTA_BYTES } from "@/lib/external-db/limites";
+import { FILTER_LIMIT, ROW_LIMIT, RESPONSE_BYTE_LIMIT } from "@/lib/external-db/limites";
 
-import { ComoCriarAcesso } from "./ComoCriarAcesso";
+import { HowToCreateAccess } from "./ComoCriarAcesso";
 
 const MODOS_TLS = [
   { valor: "require", rotulo: "Required (default)" },
@@ -62,8 +62,8 @@ type Motor = (typeof MOTORES)[number]["valor"];
 
 /** O tamanho da resposta é gravado em bytes, mas a tela fala em KB. */
 const KB = 1024;
-const KB_MIN = Math.ceil(LIMITE_RESPOSTA_BYTES.minimo / KB);
-const KB_MAX = Math.floor(LIMITE_RESPOSTA_BYTES.maximo / KB);
+const KB_MIN = Math.ceil(RESPONSE_BYTE_LIMIT.minimo / KB);
+const KB_MAX = Math.floor(RESPONSE_BYTE_LIMIT.maximo / KB);
 
 const schema = z.object({
   label: z.string().trim().min(1, "Required").max(80),
@@ -75,13 +75,13 @@ const schema = z.object({
   max_rows: z.coerce
     .number()
     .int()
-    .min(LIMITE_LINHAS.minimo, "Outside the allowed limit")
-    .max(LIMITE_LINHAS.maximo, "Outside the allowed limit"),
+    .min(ROW_LIMIT.minimo, "Outside the allowed limit")
+    .max(ROW_LIMIT.maximo, "Outside the allowed limit"),
   max_filters: z.coerce
     .number()
     .int()
-    .min(LIMITE_FILTROS.minimo, "Outside the allowed limit")
-    .max(LIMITE_FILTROS.maximo, "Outside the allowed limit"),
+    .min(FILTER_LIMIT.minimo, "Outside the allowed limit")
+    .max(FILTER_LIMIT.maximo, "Outside the allowed limit"),
   max_response_kb: z.coerce
     .number()
     .int()
@@ -94,14 +94,14 @@ interface Props {
   open: boolean;
   onOpenChange: (aberto: boolean) => void;
   /** Presente = editar; ausente = criar. */
-  conexao?: ConexaoExternaRow | null;
+  conexao?: ExternalConnectionRow | null;
 }
 
 /**
  * O componente é MONTADO a cada abertura (o pai o renderiza condicionalmente),
  * então os `useState` abaixo já nascem com os valores certos — sem `useEffect` …
  */
-export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
+export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
   const t = useT();
   const qc = useQueryClient();
   const router = useRouter();
@@ -118,10 +118,10 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
   const [password, setPassword] = useState("");
   const [sslMode, setSslMode] = useState<string>(conexao?.ssl_mode ?? "require");
   const [enabled, setEnabled] = useState(conexao?.enabled ?? true);
-  const [maxRows, setMaxRows] = useState(String(conexao?.max_rows ?? LIMITE_LINHAS.padrao));
-  const [maxFilters, setMaxFilters] = useState(String(conexao?.max_filters ?? LIMITE_FILTROS.padrao));
+  const [maxRows, setMaxRows] = useState(String(conexao?.max_rows ?? ROW_LIMIT.padrao));
+  const [maxFilters, setMaxFilters] = useState(String(conexao?.max_filters ?? FILTER_LIMIT.padrao));
   const [maxResponseKb, setMaxResponseKb] = useState(
-    String(Math.round((conexao?.max_response_bytes ?? LIMITE_RESPOSTA_BYTES.padrao) / KB)),
+    String(Math.round((conexao?.max_response_bytes ?? RESPONSE_BYTE_LIMIT.padrao) / KB)),
   );
   const [identificador, setIdentificador] = useState<Identificador>(
     conexao?.customer_key_kind ?? "nenhum",
@@ -192,7 +192,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
     let destino: string | null = null;
     try {
       if (editando && conexao) {
-        await atualizarConexao(conexao.id, {
+        await updateConnection(conexao.id, {
           label: parsed.data.label,
           host: parsed.data.host,
           port: parsed.data.port,
@@ -208,7 +208,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
         });
         toast.success(t("Connection updated."));
       } else {
-        const criada = await criarConexao({
+        const criada = await createConnection({
           db_type: dbType,
           label: parsed.data.label,
           host: parsed.data.host,
@@ -226,7 +226,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
         toast.success(t("Connection created. Now choose what the assistant can read."));
         destino = `/app/integracao-dados/${criada.id}?fontes=1`;
       }
-      await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
+      await qc.invalidateQueries({ queryKey: externalConnectionsQueryKey });
       onOpenChange(false);
       if (destino) router.push(destino);
     } catch (err) {
@@ -276,7 +276,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                 {t("In MySQL, connect with a read-only user (SELECT only). If it's WordPress, create a view with the data the assistant should see.")}
               </p>
             )}
-            <ComoCriarAcesso motor={dbType} />
+            <HowToCreateAccess motor={dbType} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="ext-label">{t("Connection name")}</Label>
@@ -439,7 +439,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                   inputMode="numeric"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  {LIMITE_LINHAS.minimo}–{LIMITE_LINHAS.maximo}
+                  {ROW_LIMIT.minimo}–{ROW_LIMIT.maximo}
                 </p>
                 {erros.max_rows && <p className="text-xs text-destructive">{erros.max_rows}</p>}
               </div>
@@ -452,7 +452,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                   inputMode="numeric"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  {LIMITE_FILTROS.minimo}–{LIMITE_FILTROS.maximo}
+                  {FILTER_LIMIT.minimo}–{FILTER_LIMIT.maximo}
                 </p>
                 {erros.max_filters && <p className="text-xs text-destructive">{erros.max_filters}</p>}
               </div>

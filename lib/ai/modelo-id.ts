@@ -1,7 +1,7 @@
 
 
 
-export function normalizarModeloId(model: string): string[] {
+export function normalizeModelId(model: string): string[] {
 
   const withPrefix = (model.split(":")[0] ?? "").trim();
   const name = withPrefix.includes("/")

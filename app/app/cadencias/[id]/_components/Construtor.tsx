@@ -7,39 +7,39 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCadencia } from "@/hooks/cadencias/useCadencias";
+import { useCadence } from "@/hooks/cadencias/useCadencias";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  atualizarPasso,
-  duplicarPasso,
-  encontrarPasso,
-  haEmailAntes,
-  inserirPasso,
-  numerarPassos,
-  passoVazio,
-  removerPasso,
-  validarPassos,
+  updateStep,
+  duplicateStep,
+  findStep,
+  hasEarlierEmail,
+  insertStep,
+  numberSteps,
+  emptyStep,
+  removeStep,
+  validateSteps,
 } from "@/lib/cadencias/arvore";
-import { problemasParaAtivar } from "@/lib/cadencias/ativacao";
-import { Atividade } from "./Atividade";
-import type { Cadencia } from "@/lib/cadencias/tipos";
+import { activationIssues } from "@/lib/cadencias/ativacao";
+import { Activity } from "./Atividade";
+import type { Cadence } from "@/lib/cadencias/tipos";
 import { ArrowLeft, Pause, Play } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { AbaConfiguracoes } from "./AbaConfiguracoes";
-import { CanvasDoFluxo } from "./CanvasDoFluxo";
-import { PainelDoPasso } from "./PainelDoPasso";
+import { SettingsTab } from "./AbaConfiguracoes";
+import { FlowCanvas } from "./CanvasDoFluxo";
+import { StepPanel } from "./PainelDoPasso";
 
 type Tab = "fluxo" | "configuracoes" | "atividade";
 
-export function Construtor({ id }: { id: string }) {
+export function Builder({ id }: { id: string }) {
   const t = useT();
-  const { cadencia: cadence, salvar: save, carregando: loading, mudandoStatus: changingStatus } = useCadencia(id);
+  const { cadencia: cadence, salvar: save, carregando: loading, mudandoStatus: changingStatus } = useCadence(id);
   const [tab, setTab] = useState<Tab>("fluxo");
   const [selected, setSelected] = useState<string | null>(null);
 
-  const stepNumbers = useMemo(() => numerarPassos(cadence?.passos ?? []), [cadence?.passos]);
+  const stepNumbers = useMemo(() => numberSteps(cadence?.passos ?? []), [cadence?.passos]);
   const errors = useMemo(
-    () => validarPassos(cadence?.passos ?? []) as Map<string, string[]>,
+    () => validateSteps(cadence?.passos ?? []) as Map<string, string[]>,
     [cadence?.passos],
   );
 
@@ -61,11 +61,11 @@ export function Construtor({ id }: { id: string }) {
   // Pause a live cadence before editing it on the canvas. Changing a step while a
   // lead is partway through requires backend handling (a new version).
   const readOnly = active || changingStatus;
-  const openStep = selected ? encontrarPasso(cadence.passos, selected) : null;
-  const change = (patch: Partial<Cadencia>) => save({ ...cadence, ...patch });
+  const openStep = selected ? findStep(cadence.passos, selected) : null;
+  const change = (patch: Partial<Cadence>) => save({ ...cadence, ...patch });
 
   const activate = async () => {
-    const generalIssues = problemasParaAtivar(cadence, t);
+    const generalIssues = activationIssues(cadence, t);
     if (generalIssues.length > 0 || errors.size > 0) {
       const firstIssue = generalIssues[0] ?? t("Some steps have problems — they are marked in red.");
       toast.error(firstIssue);
@@ -163,7 +163,7 @@ export function Construtor({ id }: { id: string }) {
       <div className="flex min-h-0 flex-1">
         {tab === "fluxo" && (
           <>
-            <CanvasDoFluxo
+            <FlowCanvas
               passos={cadence.passos}
               configuracao={cadence.configuracao}
               numeros={stepNumbers}
@@ -173,27 +173,27 @@ export function Construtor({ id }: { id: string }) {
               onSelecionar={setSelected}
               onAbrirConfiguracoes={() => setTab("configuracoes")}
               onInserir={(insertionPoint, stepType) => {
-                const newStep = passoVazio(stepType);
-                change({ passos: inserirPasso(cadence.passos, insertionPoint, newStep) });
+                const newStep = emptyStep(stepType);
+                change({ passos: insertStep(cadence.passos, insertionPoint, newStep) });
                 setSelected(newStep.id);
               }}
-              onDuplicar={(pid) => change({ passos: duplicarPasso(cadence.passos, pid) })}
+              onDuplicar={(pid) => change({ passos: duplicateStep(cadence.passos, pid) })}
               onExcluir={(pid) => {
-                change({ passos: removerPasso(cadence.passos, pid) });
+                change({ passos: removeStep(cadence.passos, pid) });
                 if (selected === pid) setSelected(null);
               }}
             />
             {openStep && (
-              <PainelDoPasso
+              <StepPanel
                 key={openStep.id}
                 passo={openStep}
                 numero={stepNumbers.get(openStep.id) ?? 0}
                 erros={errors.get(openStep.id) ?? []}
-                podeResponderNaMesmaConversa={haEmailAntes(cadence.passos, openStep.id)}
+                podeResponderNaMesmaConversa={hasEarlierEmail(cadence.passos, openStep.id)}
                 somenteLeitura={readOnly}
-                onMudar={(p) => change({ passos: atualizarPasso(cadence.passos, p.id, p) })}
+                onMudar={(p) => change({ passos: updateStep(cadence.passos, p.id, p) })}
                 onExcluir={() => {
-                  change({ passos: removerPasso(cadence.passos, openStep.id) });
+                  change({ passos: removeStep(cadence.passos, openStep.id) });
                   setSelected(null);
                 }}
                 onFechar={() => setSelected(null)}
@@ -203,14 +203,14 @@ export function Construtor({ id }: { id: string }) {
         )}
         {tab === "configuracoes" && (
           <div className="flex-1">
-            <AbaConfiguracoes
+            <SettingsTab
               configuracao={cadence.configuracao}
               somenteLeitura={readOnly}
               onMudar={(settings) => change({ configuracao: settings })}
             />
           </div>
         )}
-        {tab === "atividade" && <Atividade id={id} ativa={active} />}
+        {tab === "atividade" && <Activity id={id} ativa={active} />}
       </div>
     </div>
   );

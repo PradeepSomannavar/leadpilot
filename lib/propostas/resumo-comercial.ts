@@ -1,7 +1,7 @@
 // lib/propostas/resumo-comercial.ts
-import { formatarMoeda } from "./moeda";
+import { formatCurrency } from "./moeda";
 
-export interface ResumoComercialEntrada {
+export interface CommercialSummaryInput {
   tituloProjeto: string;
   totalCents: number;
   moeda: string;
@@ -18,9 +18,9 @@ function formatDate(iso: string): string {
 }
 
 
-export function gerarResumoComercial(entry: ResumoComercialEntrada): string {
+export function generateCommercialSummary(entry: CommercialSummaryInput): string {
   const investment =
-    entry.pricingStatus === "missing" ? "To be defined" : formatarMoeda(entry.totalCents, entry.moeda);
+    entry.pricingStatus === "missing" ? "To be defined" : formatCurrency(entry.totalCents, entry.moeda);
   const deadline =
     entry.prazoDiasUteis !== null && entry.prazoDiasUteis > 0
       ? `${entry.prazoDiasUteis} business days`

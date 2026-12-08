@@ -6,16 +6,16 @@ vi.mock("@/lib/api/auth-dual", () => ({ resolveAuthDual: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
-  depsDoRitmo: vi.fn(async () => ({})),
-  segurarEnvioPorToken: vi.fn(async () => null),
-  registrarEnvioPorToken: vi.fn(async () => {}),
+  paceDeps: vi.fn(async () => ({})),
+  holdSendByToken: vi.fn(async () => null),
+  recordSendByToken: vi.fn(async () => {}),
 }));
 vi.mock("./_handler", () => ({ sendMessageHandler: vi.fn() }));
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
 import { ApiError } from "@/lib/api/types";
-import { registrarEnvioPorToken, segurarEnvioPorToken } from "@/lib/messaging/ritmo-do-envio-por-token";
+import { recordSendByToken, holdSendByToken } from "@/lib/messaging/ritmo-do-envio-por-token";
 
 import { sendMessageHandler } from "./_handler";
 import { POST } from "./route";
@@ -26,8 +26,8 @@ const SESSION_ID = "22222222-2222-4222-8222-222222222222";
 
 const mockedAuth = vi.mocked(resolveAuthDual);
 const mockedCap = vi.mocked(checkRateLimit);
-const mockedHold = vi.mocked(segurarEnvioPorToken);
-const mockedRegister = vi.mocked(registrarEnvioPorToken);
+const mockedHold = vi.mocked(holdSendByToken);
+const mockedRegister = vi.mocked(recordSendByToken);
 const mockedSend = vi.mocked(sendMessageHandler);
 
 type Row = Record<string, unknown>;

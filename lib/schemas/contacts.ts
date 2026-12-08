@@ -1,19 +1,19 @@
 /** Zod schemas for `/api/v1/contacts/*` endpoints (EPIC-05 waves 1, 2, 8). */
 import { z } from "zod";
 
-import { normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  MAXIMO_DE_ETIQUETAS_NO_FILTRO,
-  MODOS_DE_ETIQUETA,
+  MAX_FILTER_LABELS,
+  LABEL_MODES,
 } from "@/lib/inbox/marcador-da-conversa";
-import { isValidCpf, PAIS_PADRAO, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { isValidCpf, DEFAULT_COUNTRY, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 export const PHONE_REGEX = /^\+\d{8,15}$/;
 
-export const CONTACT_TIPOS = ["cliente", "fornecedor"] as const;
-export const contactTypeSchema = z.enum(CONTACT_TIPOS);
+export const CONTACT_TYPES = ["cliente", "fornecedor"] as const;
+export const contactTypeSchema = z.enum(CONTACT_TYPES);
 export type ContactType = z.infer<typeof contactTypeSchema>;
 
 const CUSTOM_FIELDS_MAX_BYTES = 32_768;
@@ -47,7 +47,7 @@ export const contactCreateSchema = z.object({
   city: z.string().max(120).optional().nullable(),
   state: z.string().max(2, "State with 2 letters (e.g.: SP)").optional().nullable(),
   contact_type: contactTypeSchema.optional(),
-  tags: z.array(z.string()).transform(normalizarTags).optional(),
+  tags: z.array(z.string()).transform(normalizeTags).optional(),
   source: z.string().min(1).default("manual"),
   source_metadata: z.record(z.string(), z.unknown()).optional(),
   consent: z.record(z.string(), z.unknown()).optional(),
@@ -55,40 +55,40 @@ export const contactCreateSchema = z.object({
 });
 export type ContactCreate = z.infer<typeof contactCreateSchema>;
 
-export const TIPOS_DE_TELEFONE = ["fixo", "celular", "outro"] as const;
-export const WHATSAPP_DO_TELEFONE = ["sim", "nao", "nao_sei"] as const;
-export const telefoneTipoSchema = z.enum(TIPOS_DE_TELEFONE);
-export const telefoneWhatsappSchema = z.enum(WHATSAPP_DO_TELEFONE);
-export type TelefoneTipo = z.infer<typeof telefoneTipoSchema>;
-export type TelefoneWhatsapp = z.infer<typeof telefoneWhatsappSchema>;
+export const PHONE_TYPES = ["fixo", "celular", "outro"] as const;
+export const PHONE_WHATSAPP_OPTIONS = ["sim", "nao", "nao_sei"] as const;
+export const phoneTypeSchema = z.enum(PHONE_TYPES);
+export const phoneWhatsAppSchema = z.enum(PHONE_WHATSAPP_OPTIONS);
+export type PhoneType = z.infer<typeof phoneTypeSchema>;
+export type PhoneWhatsApp = z.infer<typeof phoneWhatsAppSchema>;
 
 export const contactPatchSchema = contactCreateSchema.partial().extend({
   source: z.string().min(1).optional(),
-  phone_type: telefoneTipoSchema.optional(),
-  phone_whatsapp: telefoneWhatsappSchema.optional(),
+  phone_type: phoneTypeSchema.optional(),
+  phone_whatsapp: phoneWhatsAppSchema.optional(),
 });
 export type ContactPatch = z.infer<typeof contactPatchSchema>;
 
-export const telefoneExtraCreateSchema = z.object({
+export const extraPhoneCreateSchema = z.object({
   phone_number: z.string().trim().min(1).max(40),
-  type: telefoneTipoSchema.optional(),
-  whatsapp: telefoneWhatsappSchema.optional(),
+  type: phoneTypeSchema.optional(),
+  whatsapp: phoneWhatsAppSchema.optional(),
   label: z.string().trim().max(60).optional(),
 });
-export type TelefoneExtraCreate = z.infer<typeof telefoneExtraCreateSchema>;
+export type ExtraPhoneCreate = z.infer<typeof extraPhoneCreateSchema>;
 
-export const telefoneExtraPatchSchema = z
+export const extraPhonePatchSchema = z
   .object({
-    type: telefoneTipoSchema.optional(),
-    whatsapp: telefoneWhatsappSchema.optional(),
+    type: phoneTypeSchema.optional(),
+    whatsapp: phoneWhatsAppSchema.optional(),
     label: z.string().trim().max(60).nullable().optional(),
   })
   .refine((valueLocal) => Object.values(valueLocal).some((v) => v !== undefined), {
     message: "Enter at least one field to update.",
   });
-export type TelefoneExtraPatch = z.infer<typeof telefoneExtraPatchSchema>;
+export type ExtraPhonePatch = z.infer<typeof extraPhonePatchSchema>;
 
-export function contactCreateSchemaDoPais(profile: PerfilDoPais) {
+export function contactCreateSchemaForCountry(profile: CountryProfile) {
   return contactCreateSchema.extend({
     cpf: z
       .string()
@@ -111,12 +111,12 @@ function phoneNationalE164(valueLocal2: string): string | null {
   return `+55${national}`;
 }
 
-function phoneOfCountry(profileLocal: PerfilDoPais) {
-  const brazilian = profileLocal.codigo === PAIS_PADRAO;
+function phoneOfCountry(profileLocal: CountryProfile) {
+  const brazilian = profileLocal.codigo === DEFAULT_COUNTRY;
   return z
     .string()
     .transform((valueLocal3) => (brazilian ? normalizePhoneBR(valueLocal3) : valueLocal3))
-    .refine((valueLocal4) => PHONE_REGEX.test(valueLocal4), { message: mensagemDoTelefone(profileLocal) })
+    .refine((valueLocal4) => PHONE_REGEX.test(valueLocal4), { message: phoneMessage(profileLocal) })
     .optional();
 }
 
@@ -126,15 +126,15 @@ function normalizePhoneBR(valueLocal5: string): string {
   return phoneNationalE164(valueLocal5) ?? valueLocal5;
 }
 
-export function mensagemDoTelefone(profileLocal2: PerfilDoPais, language: Idioma = "en"): string {
-  if (profileLocal2.codigo !== PAIS_PADRAO) {
-    return traduzir("Phone must be in E.164 format ({exemplo})", language).replace(
+export function phoneMessage(profileLocal2: CountryProfile, language: Idioma = "en"): string {
+  if (profileLocal2.codigo !== DEFAULT_COUNTRY) {
+    return translate("Phone must be in E.164 format ({exemplo})", language).replace(
       "{exemplo}",
       profileLocal2.telefoneExemplo,
     );
   }
   const exampleNational = profileLocal2.telefoneExemplo.replace(/^\+55/, "");
-  return traduzir(
+  return translate(
     "Phone must have area code + number (e.g.: {exemplo}) or the E.164 format ({exemploE164})",
     language,
   )
@@ -142,7 +142,7 @@ export function mensagemDoTelefone(profileLocal2: PerfilDoPais, language: Idioma
     .replace("{exemploE164}", profileLocal2.telefoneExemplo);
 }
 
-export function contactPatchSchemaDoPais(profileLocal3: PerfilDoPais) {
+export function contactPatchSchemaForCountry(profileLocal3: CountryProfile) {
   return contactPatchSchema.extend({
     cpf: z
       .string()
@@ -164,8 +164,8 @@ export const contactListQuerySchema = z.object({
   search: z.string().optional(),
   tag: z
     .union([
-      z.string().transform(normalizarTag),
-      z.array(z.string().transform(normalizarTag)).max(MAXIMO_DE_ETIQUETAS_NO_FILTRO),
+      z.string().transform(normalizeTag),
+      z.array(z.string().transform(normalizeTag)).max(MAX_FILTER_LABELS),
     ])
     .optional()
     .transform((v) => {
@@ -173,7 +173,7 @@ export const contactListQuerySchema = z.object({
       const list = Array.isArray(v) ? v : [v];
       return list.length > 0 ? list : undefined;
     }),
-  modo: z.enum(MODOS_DE_ETIQUETA).optional(),
+  modo: z.enum(LABEL_MODES).optional(),
   source: z.string().optional(),
   pessoais: z
     .union([z.boolean(), z.enum(["true", "false"])])

@@ -1,10 +1,10 @@
 
 import type { McpToolCatalogEntry } from "./catalogo";
 import type { ToolBundle, ToolRisk } from "./pacotes";
-import { IDS_DO_HARNESS, motivoDoHarness } from "./ferramentas-do-harness";
+import { HARNESS_IDS, harnessReason } from "./ferramentas-do-harness";
 
 
-export interface HandlerDeclarado {
+export interface DeclaredHandler {
   name: string;
   description: string;
   category: string;
@@ -13,7 +13,7 @@ export interface HandlerDeclarado {
 }
 
 
-export interface CapacidadeServida {
+export interface ServedCapability {
   id: string;
   description: string;
   category: string;
@@ -30,10 +30,10 @@ export interface CapacidadeServida {
   motivo_nao_marcavel: string | null;
 }
 
-export function juntarCatalogoComHandlers(
-  handlers: ReadonlyArray<HandlerDeclarado>,
+export function joinCatalogWithHandlers(
+  handlers: ReadonlyArray<DeclaredHandler>,
   catalog: ReadonlyArray<McpToolCatalogEntry>,
-): CapacidadeServida[] {
+): ServedCapability[] {
   const byName = new Map(catalog.map((entry) => [entry.name, entry]));
 
   return handlers.map((handler) => {
@@ -54,8 +54,8 @@ export function juntarCatalogoComHandlers(
       o_que_toca: entry.oQueToca,
       risco: entry.risco,
       pacotes: entry.pacotes,
-      marcavel: !IDS_DO_HARNESS.has(handler.name),
-      motivo_nao_marcavel: motivoDoHarness(handler.name),
+      marcavel: !HARNESS_IDS.has(handler.name),
+      motivo_nao_marcavel: harnessReason(handler.name),
     };
   });
 }

@@ -11,16 +11,16 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  ETAPAS_INICIAIS,
+  INITIAL_STAGES,
   posicaoEntre,
-  slugDeFunil,
-  validarNomeDeFunil,
-  type FunilEditavel,
+  pipelineSlug,
+  validatePipelineName,
+  type EditablePipeline,
 } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { conflitoDoBanco, corpo, lerFunis } from "./_funis";
+import { databaseConflict, body, readPipelines } from "./_funis";
 import { listPipelinesHandler } from "./_handler";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   try {
@@ -54,7 +54,7 @@ const bodySchema = z
 
 /** The stages created with a pipeline, using the board's position scale. */
 function initialStages(orgId: string, pipelineId: string) {
-  return ETAPAS_INICIAIS.map((stage, i) => ({
+  return INITIAL_STAGES.map((stage, i) => ({
     organization_id: orgId,
     pipeline_id: pipelineId,
     name: stage.name,
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   let json: unknown;
@@ -94,16 +94,16 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
   // ⚠️ VALIDATE BEFORE TOUCHING THE DATABASE. The unique index is the safety net, not
   // the first line of defense: a raw 23505 does not say WHICH pipeline already has this name.
-  const validation = validarNomeDeFunil(name, pipelines, null);
+  const validation = validatePipelineName(name, pipelines, null);
   if (!validation.ok) return fail("unprocessable_entity", validation.erro, 422, { requestId });
 
   const row = {
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     name,
     description,
     // Archived pipelines count toward the slug: `uniq_crm_pipelines_org_slug` is not partial.
-    slug: slugDeFunil(name, pipelines.map((f) => f.slug)),
+    slug: pipelineSlug(name, pipelines.map((f) => f.slug)),
     // At the end of the list: placing a new pipeline in the middle would make the UI decide
     // on behalf of whoever created it. `lerFunis` returns them in order.
     position: posicaoEntre(pipelines[pipelines.length - 1]?.position ?? null, null),
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (error) {
-    const conflict = conflitoDoBanco(error as { code?: string }, name, requestId);
+    const conflict = databaseConflict(error as { code?: string }, name, requestId);
     if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -165,8 +165,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Read back instead of echoing the request: the UI shows what is in the database.
   try {
-    const refreshedPipelines = await lerFunis(supabase, orgId);
-    return ok(corpo(refreshedPipelines), { status: 201, requestId });
+    const refreshedPipelines = await readPipelines(supabase, orgId);
+    return ok(body(refreshedPipelines), { status: 201, requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }

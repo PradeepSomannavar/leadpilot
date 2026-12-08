@@ -1,7 +1,7 @@
-import { esperarARevelacaoNasCargas, expect, test, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
-import { partesNoFuso } from "../../lib/agenda/fuso";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
+import { partsInTimeZone } from "../../lib/agenda/fuso";
 
 const wait = 60_000;
 const FUSODAORG = "America/Sao_Paulo";
@@ -13,8 +13,8 @@ test.describe("the Agenda as the product owner uses it", () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(240_000);
     page = await browser.newPage();
-    esperarARevelacaoNasCargas(page);
-    await loginComoAdmin(page, lerCreds());
+    waitForRevealOnLoads(page);
+    await loginAsAdmin(page, readCredentials());
   });
 
   test.afterAll(async () => {
@@ -113,7 +113,7 @@ test.describe("the Agenda as the product owner uses it", () => {
     }
 
     const now = new Date();
-    const parede = partesNoFuso(now, FUSODAORG);
+    const parede = partsInTimeZone(now, FUSODAORG);
     const minutesSinceTop = (parede.hora - 7) * 60 + parede.minuto;
     const insideOfRange = minutesSinceTop >= 0 && minutesSinceTop <= (21 - 7 + 1) * 60;
     const hourRead = `${parede.hora}h${String(parede.minuto).padStart(2, "0")} em ${FUSODAORG}`;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { agenteAceitaComandoDeCelular, lerComandoDeControle } from "./comando-de-canal";
+import { agentAcceptsMobileCommand, readControlCommand } from "./comando-de-canal";
 
 describe("lerComandoDeControle — recognizes #on/#off only as the ENTIRE message", () => {
   it.each([
@@ -13,7 +13,7 @@ describe("lerComandoDeControle — recognizes #on/#off only as the ENTIRE messag
     ["#On", "on"],
     ["#oFf", "off"],
   ])("%j → %s", (input, expected) => {
-    expect(lerComandoDeControle(input)).toBe(expected);
+    expect(readControlCommand(input)).toBe(expected);
   });
 
   it.each([
@@ -30,12 +30,12 @@ describe("lerComandoDeControle — recognizes #on/#off only as the ENTIRE messag
     ["", "vazio"],
     ["   ", "só espaços"],
   ])("%j → null (%s)", (inputLocal) => {
-    expect(lerComandoDeControle(inputLocal)).toBeNull();
+    expect(readControlCommand(inputLocal)).toBeNull();
   });
 
   it("null/undefined → null without throwing", () => {
-    expect(lerComandoDeControle(null)).toBeNull();
-    expect(lerComandoDeControle(undefined)).toBeNull();
+    expect(readControlCommand(null)).toBeNull();
+    expect(readControlCommand(undefined)).toBeNull();
   });
 });
 
@@ -69,30 +69,30 @@ describe("agenteAceitaComandoDeCelular — UI enable/disable", () => {
 
   it("explicit true → accepts", async () => {
     await expect(
-      agenteAceitaComandoDeCelular(admin({ config: { aceita_comandos_celular: true } }), ORG, CONV),
+      agentAcceptsMobileCommand(admin({ config: { aceita_comandos_celular: true } }), ORG, CONV),
     ).resolves.toBe(true);
   });
 
   it("false → rejects", async () => {
     await expect(
-      agenteAceitaComandoDeCelular(admin({ config: { aceita_comandos_celular: false } }), ORG, CONV),
+      agentAcceptsMobileCommand(admin({ config: { aceita_comandos_celular: false } }), ORG, CONV),
     ).resolves.toBe(false);
   });
 
   it("missing key → rejects, closed default", async () => {
-    await expect(agenteAceitaComandoDeCelular(admin({ config: {} }), ORG, CONV)).resolves.toBe(false);
+    await expect(agentAcceptsMobileCommand(admin({ config: {} }), ORG, CONV)).resolves.toBe(false);
   });
 
   it("no conversation → rejects", async () => {
     await expect(
-      agenteAceitaComandoDeCelular(admin({ config: { aceita_comandos_celular: true }, conversa: null }), ORG, CONV),
+      agentAcceptsMobileCommand(admin({ config: { aceita_comandos_celular: true }, conversa: null }), ORG, CONV),
     ).resolves.toBe(false);
   });
 
   it("two agents unrelated to conversation → no decision, rejects", async () => {
     const enabled = { kind: "mcp_agent", is_active: true, paused_at: null, archived_at: null, config: { aceita_comandos_celular: true } };
     await expect(
-      agenteAceitaComandoDeCelular(
+      agentAcceptsMobileCommand(
         admin({ agentes: [{ id: "a", published_version_id: "va", ...enabled }, { id: "b", published_version_id: "vb", ...enabled }] }),
         ORG,
         CONV,
@@ -102,7 +102,7 @@ describe("agenteAceitaComandoDeCelular — UI enable/disable", () => {
 
   it("read error → rejects, fail-closed", async () => {
     await expect(
-      agenteAceitaComandoDeCelular(
+      agentAcceptsMobileCommand(
         admin({ config: { aceita_comandos_celular: true }, error: { message: "boom" } }),
         ORG,
         CONV,

@@ -1,5 +1,5 @@
 
-export interface DadosDaFicha {
+export interface RecordData {
   rating?: number | null;
   reviews?: number | null;
   socials?: string[] | null;
@@ -15,7 +15,7 @@ function evaluationsInText(total: number): string {
   return `${total} ${total === 1 ? "review" : "reviews"}`;
 }
 
-export function fichaDoGoogle(data: DadosDaFicha): string | null {
+export function googleRecord(data: RecordData): string | null {
   const noteLocal = typeof data.rating === "number" ? noteInText(data.rating) : null;
   const total =
     typeof data.reviews === "number" && Number.isFinite(data.reviews)
@@ -27,7 +27,7 @@ export function fichaDoGoogle(data: DadosDaFicha): string | null {
   return null;
 }
 
-export function nomeDaRede(url: string): string | null {
+export function socialNetworkName(url: string): string | null {
   let host: string;
   try {
     host = new URL(url).hostname.toLowerCase();
@@ -42,17 +42,17 @@ export function nomeDaRede(url: string): string | null {
   return null;
 }
 
-export function redesComNome(dataLocal: DadosDaFicha): string | null {
+export function namedSocialNetworks(dataLocal: RecordData): string | null {
   const networks = (dataLocal.socials ?? [])
     .map((url) => {
-      const name = nomeDaRede(url);
+      const name = socialNetworkName(url);
       return name ? `${name}: ${url}` : url;
     })
     .filter((row) => row.trim() !== "");
   return networks.length > 0 ? networks.join("; ") : null;
 }
 
-export function tipoDeTelefone(phone: string | null | undefined): "celular" | "fixo" | null {
+export function phoneType(phone: string | null | undefined): "celular" | "fixo" | null {
   const digits = (phone ?? "").replace(/\D/g, "");
   if (!digits.startsWith("55")) return null;
   if (digits.length === 13) return "celular";
@@ -64,8 +64,8 @@ function dataReadable(iso: string): string {
   return iso.slice(0, 10).split("-").reverse().join("/");
 }
 
-export function linhaDoTelefone(dataLocal2: DadosDaFicha): string | null {
-  const type = tipoDeTelefone(dataLocal2.phone);
+export function phoneRow(dataLocal2: RecordData): string | null {
+  const type = phoneType(dataLocal2.phone);
   if (!type) return null;
   const verdict = dataLocal2.whatsapp;
   const label = type === "celular" ? "mobile" : "landline";
@@ -74,13 +74,13 @@ export function linhaDoTelefone(dataLocal2: DadosDaFicha): string | null {
   return `${label} — ${verdict.existe ? "with WhatsApp" : "without WhatsApp"} (checked on ${when})`;
 }
 
-export function sinaisDaEmpresa(dataLocal3: DadosDaFicha): Record<string, string> {
+export function companySignals(dataLocal3: RecordData): Record<string, string> {
   const signals: Record<string, string> = {};
-  const record = fichaDoGoogle(dataLocal3);
+  const record = googleRecord(dataLocal3);
   if (record) signals["Google listing"] = record;
-  const networksLocal = redesComNome(dataLocal3);
+  const networksLocal = namedSocialNetworks(dataLocal3);
   if (networksLocal) signals["Social profiles"] = networksLocal;
-  const phoneLocal = linhaDoTelefone(dataLocal3);
+  const phoneLocal = phoneRow(dataLocal3);
   if (phoneLocal) signals["Phone"] = phoneLocal;
   return signals;
 }

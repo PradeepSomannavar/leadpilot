@@ -41,7 +41,7 @@ globalThis.ResizeObserver = class {
 };
 
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
-import { CapturaDetail } from "./CapturaDetail";
+import { LeadCaptureDetail } from "./CapturaDetail";
 
 function captura(fields: Record<string, unknown>): LeadCaptureRow {
   return {
@@ -67,7 +67,7 @@ function captura(fields: Record<string, unknown>): LeadCaptureRow {
 function abrir(c: LeadCaptureRow) {
   return render(
     <IdiomaProvider locale="pt-BR">
-      <CapturaDetail captura={c} onOpenChange={() => {}} />
+      <LeadCaptureDetail captura={c} onOpenChange={() => {}} />
     </IdiomaProvider>,
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";
+import { MOOD_LEVELS } from "@/lib/ai/decisao/clima";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 
 
@@ -16,32 +16,32 @@ const SERVICE = ["dissatisfied with the service", "complaining about delays", "c
 
 const REPORT = ["describing the problem", "exchanging information", "I got blocked on Uber"];
 
-const CEILING = NIVEIS_DE_CLIMA.length - 1;
+const CEILING = MOOD_LEVELS.length - 1;
 
 const noteDo = (level: number) => level / CEILING;
 
-const thatAcionam = () => NIVEIS_DE_CLIMA.map((text, level) => ({ texto: text, nota: noteDo(level) })).filter((n) => n.nota < DEFAULT_SENTIMENT_THRESHOLD);
+const thatAcionam = () => MOOD_LEVELS.map((text, level) => ({ texto: text, nota: noteDo(level) })).filter((n) => n.nota < DEFAULT_SENTIMENT_THRESHOLD);
 
 describe("instrument guards — without this any assertion would pass without looking at anything", () => {
   it("the scale exists, it has five levels and the normalization matches the worker", () => {
-    expect(NIVEIS_DE_CLIMA).toHaveLength(5);
+    expect(MOOD_LEVELS).toHaveLength(5);
     expect(noteDo(0)).toBe(0);
     expect(noteDo(CEILING)).toBe(1);
 
 
-    expect(CEILING).toBe(NIVEIS_DE_CLIMA.length - 1);
+    expect(CEILING).toBe(MOOD_LEVELS.length - 1);
   });
 
   it("the measured anchors are on the scale, each at its own level", () => {
     for (const phrase of ANCHORS_OF_REPORT) {
       expect(
-        NIVEIS_DE_CLIMA.some((n) => n.includes(phrase)),
+        MOOD_LEVELS.some((n) => n.includes(phrase)),
         `a âncora de relato não está em nenhum nível: ${phrase}`,
       ).toBe(true);
     }
     for (const phrase of ANCHORS_DISSATISFACTION) {
       expect(
-        NIVEIS_DE_CLIMA.some((n) => n.toLowerCase().includes(phrase)),
+        MOOD_LEVELS.some((n) => n.toLowerCase().includes(phrase)),
         `a âncora de insatisfação não está em nenhum nível: ${phrase}`,
       ).toBe(true);
     }
@@ -55,7 +55,7 @@ describe("instrument guards — without this any assertion would pass without lo
 
 describe("the Jev scale separates the report of the problem from dissatisfaction with the service", () => {
   it("the problem REPORT level is ABOVE the cutoff — no note from it triggers", () => {
-    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.includes(ANCHORS_OF_REPORT[0] as string));
+    const level = MOOD_LEVELS.findIndex((text) => text.includes(ANCHORS_OF_REPORT[0] as string));
     expect(level, "a âncora de relato sumiu da escala").toBeGreaterThanOrEqual(0);
     expect(
       noteDo(level),
@@ -66,7 +66,7 @@ describe("the Jev scale separates the report of the problem from dissatisfaction
   it("the level of DISSATISFACTION with the service is BELOW the cutoff — every rating from it triggers", () => {
 
 
-    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.toLowerCase().includes(ANCHORS_DISSATISFACTION[0] as string));
+    const level = MOOD_LEVELS.findIndex((text) => text.toLowerCase().includes(ANCHORS_DISSATISFACTION[0] as string));
     expect(level, "a âncora de insatisfação sumiu da escala").toBeGreaterThanOrEqual(0);
     expect(
       noteDo(level),
@@ -92,7 +92,7 @@ describe("the Jev scale separates the report of the problem from dissatisfaction
   });
 
   it("no level above the cutoff indicates hostility towards the responder", () => {
-    const above = NIVEIS_DE_CLIMA.map((text, level) => ({ texto: text, nota: noteDo(level) })).filter(
+    const above = MOOD_LEVELS.map((text, level) => ({ texto: text, nota: noteDo(level) })).filter(
       (n) => n.nota >= DEFAULT_SENTIMENT_THRESHOLD,
     );
     expect(above.length, "a escala não tem nível neutro nem positivo").toBeGreaterThan(0);

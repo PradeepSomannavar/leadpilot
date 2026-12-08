@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica';
+import { detectClinicalClaim, renderClinicalClaimVeto } from './afirmacao-clinica';
 
 const slash: Array<[string, string]> = [
   ['diagnostico', 'Pelo que você descreveu, você tem uma micose de unha.'],
@@ -117,42 +117,42 @@ const passes: string[] = [
 
 describe('detectarAfirmacaoClinica', () => {
   it.each(slash)("blocks %s: %s", (category, phrase) => {
-    const finding = detectarAfirmacaoClinica(phrase);
+    const finding = detectClinicalClaim(phrase);
     expect(finding.achou).toBe(true);
     expect(finding.categorias).toContain(category);
   });
 
   it.each(passes)("allows: %s", (phrase) => {
-    expect(detectarAfirmacaoClinica(phrase)).toEqual({ achou: false, categorias: [] });
+    expect(detectClinicalClaim(phrase)).toEqual({ achou: false, categorias: [] });
   });
 
   it("a hypothesis only applies to its own sentence", () => {
 
-    const finding = detectarAfirmacaoClinica('Se for câncer, a equipe prioriza. Mas pela foto é um melanoma.');
+    const finding = detectClinicalClaim('Se for câncer, a equipe prioriza. Mas pela foto é um melanoma.');
     expect(finding.categorias).toEqual(['afirmacao_oncologica']);
   });
 
   it("a hypothesis only applies to its own sentence in Spanish", () => {
-    const finding = detectarAfirmacaoClinica(
+    const finding = detectClinicalClaim(
       'Si es cáncer, el equipo prioriza. Pero por la foto es un melanoma.',
     );
     expect(finding.categorias).toEqual(['afirmacao_oncologica']);
   });
 
   it("combines different categories in one message without duplicates", () => {
-    const finding = detectarAfirmacaoClinica('Você tem micose. Passe o antifúngico. Passe a pomada também.');
+    const finding = detectClinicalClaim('Você tem micose. Passe o antifúngico. Passe a pomada também.');
     expect(finding.categorias.sort()).toEqual(['diagnostico', 'prescricao']);
   });
 
   it("combines different categories in one message without duplicates in Spanish", () => {
-    const finding = detectarAfirmacaoClinica('Tienes hongos. Aplíquese el antifúngico. Aplíquese la pomada también.');
+    const finding = detectClinicalClaim('Tienes hongos. Aplíquese el antifúngico. Aplíquese la pomada también.');
     expect(finding.categorias.sort()).toEqual(['diagnostico', 'prescricao']);
   });
 });
 
 describe('renderVetoDeAfirmacaoClinica', () => {
   it("explains what was blocked and what to write instead", () => {
-    const text = renderVetoDeAfirmacaoClinica(['diagnostico', 'prescricao']);
+    const text = renderClinicalClaimVeto(['diagnostico', 'prescricao']);
     expect(text).toContain('don\'t say what the person has — only the doctor, in a consultation, defines that');
     expect(text).toContain('don\'t recommend medication, ointment or dosage');
     expect(text).toContain('say the doctor is the one who evaluates, in a consultation, and offer to book.');

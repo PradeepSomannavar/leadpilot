@@ -33,11 +33,11 @@ vi.mock("@/lib/lgpd/email-delivery", () => ({
   EmailSendFailed: class EmailSendFailed extends Error {},
 }));
 vi.mock("@/lib/audit", () => ({ audit: d.audit }));
-vi.mock("@/lib/legal/perfil-do-pais", () => ({ perfilDaOrganizacao: d.perfilDaOrganizacao }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: d.marcaDaSaida }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: d.valorDaInstalacao }));
+vi.mock("@/lib/legal/perfil-do-pais", () => ({ organizationProfile: d.perfilDaOrganizacao }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: d.marcaDaSaida }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: d.valorDaInstalacao }));
 vi.mock("@/lib/lgpd/copia-do-titular", () => ({
-  partesDoArquivoDoTitular: d.partesDoArquivoDoTitular,
+  dataSubjectFileParts: d.partesDoArquivoDoTitular,
 }));
 
 import { processLgpdExport } from "@/workers/lgpd-export-worker";

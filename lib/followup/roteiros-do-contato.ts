@@ -1,33 +1,33 @@
 
-import { flowGraphSchema, type DestinoDaResposta } from "./graph-schema";
-import { destinoDaResposta, mapearChecklist, valoresDoChecklist } from "./atendimento";
+import { flowGraphSchema, type ResponseDestination } from "./graph-schema";
+import { responseDestination, mapChecklist, checklistValues } from "./atendimento";
 import {
-  resumoDoNegocio,
-  type CandidatoAoNegocio,
-  type NegocioNaTela,
+  dealSummary,
+  type DealCandidate,
+  type ScreenDeal,
 } from "./negocio-do-roteiro";
 
-export interface CampoDoRoteiro {
+export interface ScriptField {
   key: string;
   label: string;
 
   valor: string | null;
 
-  onde?: Extract<DestinoDaResposta, "negocio">;
+  onde?: Extract<ResponseDestination, "negocio">;
 }
 
-export interface RoteiroDoContato {
+export interface ContactScript {
   enrollment_id: string;
   nome: string;
   status: string;
   iniciado_em: string;
   concluido_em: string | null;
-  campos: CampoDoRoteiro[];
+  campos: ScriptField[];
 
-  negocio?: NegocioNaTela;
+  negocio?: ScreenDeal;
 }
 
-export interface LinhaDoRoteiro {
+export interface ScriptLine {
   id: string;
   status: string;
   started_at: string;
@@ -35,31 +35,31 @@ export interface LinhaDoRoteiro {
   nome: string;
   graph: unknown;
 
-  negocio?: { vinculoId: string | null; candidatos: readonly CandidatoAoNegocio[] };
+  negocio?: { vinculoId: string | null; candidatos: readonly DealCandidate[] };
 
   camposDoNegocio?: unknown;
 }
 
 
-export function montarRoteirosDoContato(
-  rows: readonly LinhaDoRoteiro[],
+export function buildContactScripts(
+  rows: readonly ScriptLine[],
   customFields: unknown,
-): RoteiroDoContato[] {
-  const output: RoteiroDoContato[] = [];
+): ContactScript[] {
+  const output: ContactScript[] = [];
   for (const row of rows) {
     const graphLocal = flowGraphSchema.safeParse(row.graph);
     if (!graphLocal.success) continue;
-    const checklist = mapearChecklist(graphLocal.data);
+    const checklist = mapChecklist(graphLocal.data);
     if (!checklist.ok) continue;
 
 
-    const values = valoresDoChecklist(
+    const values = checklistValues(
       checklist.checklist,
       customFields,
       row.camposDoNegocio ?? {},
     );
     const questionToCard = checklist.checklist.passos.some(
-      (p) => p.kind === "collect" && destinoDaResposta(p.node.config) === "negocio",
+      (p) => p.kind === "collect" && responseDestination(p.node.config) === "negocio",
     );
     output.push({
       enrollment_id: row.id,
@@ -76,7 +76,7 @@ export function montarRoteirosDoContato(
                 valor: values[p.node.config.key] ?? null,
 
 
-                ...(destinoDaResposta(p.node.config) === "negocio"
+                ...(responseDestination(p.node.config) === "negocio"
                   ? { onde: "negocio" as const }
                   : {}),
               },
@@ -86,7 +86,7 @@ export function montarRoteirosDoContato(
 
 
       ...(questionToCard && row.negocio !== undefined
-        ? { negocio: resumoDoNegocio(row.negocio.candidatos, row.negocio.vinculoId) }
+        ? { negocio: dealSummary(row.negocio.candidatos, row.negocio.vinculoId) }
         : {}),
     });
   }

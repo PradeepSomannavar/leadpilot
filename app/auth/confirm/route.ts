@@ -3,10 +3,10 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { applyInvitation } from "@/lib/auth/aplicar-convite";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 
@@ -104,7 +104,7 @@ async function confirmar({
 
   // Entrar de novo é o jeito que a pessoa tem de "atualizar" o que vê. O cache
   // curto de autorização só é derrubado por quem escreve PELO APP;
-  invalidarUsuario(usuario.id);
+  invalidateUser(usuario.id);
 
   if (sessaoPreservada) {
     // O link falhou — isso continua sendo fato e continua auditado. O que muda
@@ -128,7 +128,7 @@ async function confirmar({
 
   // Foi convidado? Então NÃO ganha organização própria. Sem esta bifurcação,
   // quem clica no link do convite sem ter conta cria uma, cai aqui sem vínculo …
-  const decisao = decidirConviteDoSignup(usuario);
+  const decisao = decideSignupInvitation(usuario);
 
   if (decisao.tipo === "recusar") {
     // Falha FECHADA: havia convite e ele não vale (expirado ou de outra pessoa).
@@ -145,7 +145,7 @@ async function confirmar({
   if (decisao.tipo === "convite") {
     // TERMINAR O SERVIÇO. Aqui já se sabe tudo o que o botão "Aceitar convite"
     // exigia — e com garantia mais forte:
-    const aceite = await aplicarConvite({
+    const aceite = await applyInvitation({
       userId: usuario.id,
       payload: decisao.payload,
       requestId,
@@ -159,7 +159,7 @@ async function confirmar({
 
   // A TRAVA QUE MAIS IMPORTA. Aqui é onde a organização nasce, e este ponto
   // pega inclusive a conta que nasceu FORA da tela de cadastro — por uma chamada …
-  const modo = await modoDeCadastro();
+  const modo = await signupMode();
   if (modo === "so_convite") {
     await audit({
       action: "auth.signup_provision_recusado",

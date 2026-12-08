@@ -110,11 +110,11 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
 
 
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
-  cabecalhosDeAtribuicaoOpenRouter: () => undefined,
+  openRouterAttributionHeaders: () => undefined,
 }));
 
 vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
-  visaoEmVigor: vi.fn(async () => ({ enxerga: true, sabemos: true })),
+  effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
 vi.mock("ai", () => ({
@@ -153,9 +153,9 @@ vi.mock("@/lib/env", async (importOriginal) => {
   };
 });
 
-import { deriveMessageMedia, MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
-import { esquecerDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
-import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
+import { deriveMessageMedia, UNREAD_MARKER as MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
+import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { generateText } from "ai";
 import type { Env } from "@/lib/env";
@@ -200,7 +200,7 @@ function statementsDoGate(excerpt: string): Array<{ sql: string; params: unknown
 
 beforeEach(() => {
   vi.clearAllMocks();
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
   credential.origemDaChave = "credencial_da_organizacao";
   credential.conversaGoogle = null;
@@ -251,7 +251,7 @@ describe("the image vision respects the spending ceiling", () => {
     const [refusal] = statementsDoGate("insert into llm_calls");
     expect(refusal).toBeDefined();
     expect(refusal!.params).toEqual(
-      expect.arrayContaining(["org1", PONTO_VISAO_DE_IMAGEM, "anthropic", "claude-haiku-4-5", "orcamento_esgotado"]),
+      expect.arrayContaining(["org1", IMAGE_VISION_POINT, "anthropic", "claude-haiku-4-5", "orcamento_esgotado"]),
     );
   });
 
@@ -281,7 +281,7 @@ describe("the image vision respects the spending ceiling", () => {
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
     const [refusal] = statementsDoGate("insert into llm_calls");
     expect(refusal!.params).toEqual(
-      expect.arrayContaining(["org1", PONTO_TRANSCRICAO_DE_AUDIO, "google", "gemini-2.5-flash", "orcamento_esgotado"]),
+      expect.arrayContaining(["org1", AUDIO_TRANSCRIPTION_POINT, "google", "gemini-2.5-flash", "orcamento_esgotado"]),
     );
     expect(noticeInsertMock).toHaveBeenCalledTimes(1);
     const notice = noticeInsertMock.mock.calls[0]![0] as Record<string, string>;

@@ -1,12 +1,12 @@
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 
-export const CONFIG_NO_FUNIL = "revisao_por_km";
+export const PIPELINE_CONFIG = "revisao_por_km";
 
-export const INTERVALO_PADRAO_KM = 10000;
-export const PRAZO_PADRAO_MESES = 12;
-export const AVISO_PADRAO_DIAS = 30;
+export const DEFAULT_INTERVAL_KM = 10000;
+export const DEFAULT_DEADLINE_MONTHS = 12;
+export const DEFAULT_NOTICE_DAYS = 30;
 
-export interface ConfigDeRevisaoPorKm {
+export interface MileageReviewConfig {
   campo_retirada: string;
   campo_km: string;
   campo_saida: string;
@@ -17,7 +17,7 @@ export interface ConfigDeRevisaoPorKm {
   dias_de_aviso: number;
 }
 
-export type MotivoDeConfiguracaoInvalida =
+export type InvalidConfigurationReason =
   | "ausente"
   | "nao_e_objeto"
   | "campo_obrigatorio"
@@ -29,9 +29,9 @@ export type MotivoDeConfiguracaoInvalida =
   | "prazo_invalido"
   | "aviso_invalido";
 
-export type LeituraDaConfiguracao =
-  | { ok: true; config: ConfigDeRevisaoPorKm }
-  | { ok: false; motivo: MotivoDeConfiguracaoInvalida; detalhe?: string };
+export type ConfigurationRead =
+  | { ok: true; config: MileageReviewConfig }
+  | { ok: false; motivo: InvalidConfigurationReason; detalhe?: string };
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -43,10 +43,10 @@ function whole(valueLocal: unknown): number | null {
   return null;
 }
 
-export function configuracaoDeRevisaoPorKm(
+export function mileageReviewConfiguration(
   settings: Record<string, unknown> | null | undefined,
-): LeituraDaConfiguracao {
-  const raw = settings ? settings[CONFIG_NO_FUNIL] : undefined;
+): ConfigurationRead {
+  const raw = settings ? settings[PIPELINE_CONFIG] : undefined;
   if (raw === undefined || raw === null) return { ok: false, motivo: "ausente" };
   if (typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, motivo: "nao_e_objeto" };
@@ -81,7 +81,7 @@ export function configuracaoDeRevisaoPorKm(
     return { ok: false, motivo: "chaves_repetidas" };
   }
 
-  const defs = camposDoFunil(settings);
+  const defs = pipelineFields(settings);
   const byKey = new Map(defs.map((definition) => [definition.key, definition]));
   const expectedItems: Array<[string, string, "date" | "number"]> = [
     ["campo_retirada", fieldPickup, "date"],
@@ -97,7 +97,7 @@ export function configuracaoDeRevisaoPorKm(
     if (!definitionLocal) {
       return { ok: false, motivo: "campo_desconhecido_no_funil", detalhe: `${nameLocal}=${keyLocal2}` };
     }
-    if (escopoDoCampo(definitionLocal) !== "negocio") {
+    if (fieldScope(definitionLocal) !== "negocio") {
       return { ok: false, motivo: "campo_do_contato", detalhe: `${nameLocal}=${keyLocal2}` };
     }
     if (definitionLocal.type !== typeLocal) {
@@ -129,14 +129,14 @@ export function configuracaoDeRevisaoPorKm(
   };
 }
 
-export function configuracaoComPadroes(config: ConfigDeRevisaoPorKm): Required<ConfigDeRevisaoPorKm> {
+export function configurationWithDefaults(config: MileageReviewConfig): Required<MileageReviewConfig> {
   return {
     ...config,
     campo_km_da_ultima_revisao: config.campo_km_da_ultima_revisao ?? "",
     campo_da_ultima_revisao: config.campo_da_ultima_revisao ?? "",
-    intervalo_km: config.intervalo_km || INTERVALO_PADRAO_KM,
-    prazo_meses: config.prazo_meses || PRAZO_PADRAO_MESES,
-    dias_de_aviso: config.dias_de_aviso === 0 ? AVISO_PADRAO_DIAS : config.dias_de_aviso,
+    intervalo_km: config.intervalo_km || DEFAULT_INTERVAL_KM,
+    prazo_meses: config.prazo_meses || DEFAULT_DEADLINE_MONTHS,
+    dias_de_aviso: config.dias_de_aviso === 0 ? DEFAULT_NOTICE_DAYS : config.dias_de_aviso,
   };
 }
 
@@ -159,7 +159,7 @@ function parts(day: string): { ano: number; mes: number; dia: number } | null {
   return { ano: year, mes: month, dia: d };
 }
 
-export function diaValido(valueLocal3: unknown): string | null {
+export function validDay(valueLocal3: unknown): string | null {
   if (typeof valueLocal3 !== "string") return null;
   const p = parts(valueLocal3);
   if (!p) return null;
@@ -177,23 +177,23 @@ function ofUtc(data: Date): string {
   return `${data.getUTCFullYear()}-${twoLocal(data.getUTCMonth() + 1)}-${twoLocal(data.getUTCDate())}`;
 }
 
-export function diasEntre(of: string, until: string): number | null {
-  const a = diaValido(of);
-  const b = diaValido(until);
+export function daysBetween(of: string, until: string): number | null {
+  const a = validDay(of);
+  const b = validDay(until);
   if (!a || !b) return null;
   return Math.round((inUtc(b).getTime() - inUtc(a).getTime()) / 86_400_000);
 }
 
-export function somarDias(dayLocal2: string, n: number): string | null {
-  const base = diaValido(dayLocal2);
+export function addDays(dayLocal2: string, n: number): string | null {
+  const base = validDay(dayLocal2);
   if (!base || !Number.isInteger(n)) return null;
   const data = inUtc(base);
   data.setUTCDate(data.getUTCDate() + n);
   return ofUtc(data);
 }
 
-export function somarMeses(dayLocal3: string, n: number): string | null {
-  const base = diaValido(dayLocal3);
+export function addMonths(dayLocal3: string, n: number): string | null {
+  const base = validDay(dayLocal3);
   if (!base || !Number.isInteger(n)) return null;
   const p = parts(base)!;
   const target = new Date(Date.UTC(p.ano, p.mes - 1 + n, 1));
@@ -203,7 +203,7 @@ export function somarMeses(dayLocal3: string, n: number): string | null {
 }
 
 
-export function kmDoCampo(valueLocal4: unknown): number | null {
+export function fieldMileage(valueLocal4: unknown): number | null {
   if (typeof valueLocal4 === "number") return Number.isFinite(valueLocal4) && valueLocal4 >= 0 ? valueLocal4 : null;
   if (typeof valueLocal4 !== "string") return null;
   const clean = valueLocal4.trim();
@@ -215,9 +215,9 @@ export function kmDoCampo(valueLocal4: unknown): number | null {
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
-export type ResultadoDaProjecao =
+export type ProjectionResult =
   | { status: "sem_configuracao" }
-  | { status: "configuracao_invalida"; motivo: MotivoDeConfiguracaoInvalida; detalhe?: string }
+  | { status: "configuracao_invalida"; motivo: InvalidConfigurationReason; detalhe?: string }
   | { status: "sem_km" }
   | { status: "sem_data_de_retirada" }
   | { status: "sem_ritmo"; motivo: "leitura_no_mesmo_dia" | "data_base_no_futuro" }
@@ -242,36 +242,36 @@ export type ResultadoDaProjecao =
       ja_gravada: boolean;
     };
 
-export interface EntradaDaProjecao {
-  config: ConfigDeRevisaoPorKm;
+export interface ProjectionInput {
+  config: MileageReviewConfig;
   campos: Record<string, unknown>;
   hoje: string;
 }
 
-export function projetarProximaRevisao(entry: EntradaDaProjecao): ResultadoDaProjecao {
+export function projectNextReview(entry: ProjectionInput): ProjectionResult {
   const { config, campos: fields } = entry;
-  const today = diaValido(entry.hoje);
+  const today = validDay(entry.hoje);
   if (!today) return { status: "sem_ritmo", motivo: "leitura_no_mesmo_dia" };
 
-  const kmCurrent = kmDoCampo(fields[config.campo_km]);
+  const kmCurrent = fieldMileage(fields[config.campo_km]);
   if (kmCurrent === null) return { status: "sem_km" };
 
   const dataLast = config.campo_da_ultima_revisao
-    ? diaValido(fields[config.campo_da_ultima_revisao])
+    ? validDay(fields[config.campo_da_ultima_revisao])
     : null;
   const kmLast = config.campo_km_da_ultima_revisao
-    ? kmDoCampo(fields[config.campo_km_da_ultima_revisao])
+    ? fieldMileage(fields[config.campo_km_da_ultima_revisao])
     : null;
   const revisionPrevious =
-    dataLast !== null && kmLast !== null && diasEntre(dataLast, today)! >= 0
+    dataLast !== null && kmLast !== null && daysBetween(dataLast, today)! >= 0
       ? { data: dataLast, km: kmLast }
       : null;
 
-  const dataPickup = diaValido(fields[config.campo_retirada]);
+  const dataPickup = validDay(fields[config.campo_retirada]);
   const base = revisionPrevious ?? (dataPickup ? { data: dataPickup, km: 0 } : null);
   if (!base) return { status: "sem_data_de_retirada" };
 
-  const days = diasEntre(base.data, today);
+  const days = daysBetween(base.data, today);
   if (days === null || days < 0) return { status: "sem_ritmo", motivo: "data_base_no_futuro" };
   if (days === 0) return { status: "sem_ritmo", motivo: "leitura_no_mesmo_dia" };
 
@@ -280,29 +280,29 @@ export function projetarProximaRevisao(entry: EntradaDaProjecao): ResultadoDaPro
       status: "km_sem_avanco",
       km_atual: kmCurrent,
       km_base: base.km,
-      data_mantida: diaValido(fields[config.campo_saida]),
+      data_mantida: validDay(fields[config.campo_saida]),
     };
   }
 
-  const dataOfDeadline = somarMeses(base.data, config.prazo_meses)!;
+  const dataOfDeadline = addMonths(base.data, config.prazo_meses)!;
   const pace = (kmCurrent - base.km) / days;
 
   const milestone = (Math.floor(kmCurrent / config.intervalo_km) + 1) * config.intervalo_km;
   const daysUntilMilestone = pace > 0 ? Math.ceil((milestone - kmCurrent) / pace) : null;
-  const dataOfMilestone = daysUntilMilestone === null ? null : somarDias(today, daysUntilMilestone);
+  const dataOfMilestone = daysUntilMilestone === null ? null : addDays(today, daysUntilMilestone);
 
   const limitedByDeadline = dataOfMilestone === null || dataOfDeadline < dataOfMilestone;
   let data = limitedByDeadline ? dataOfDeadline : dataOfMilestone!;
 
-  const thresholdOfNotice = somarDias(today, config.dias_de_aviso)!;
+  const thresholdOfNotice = addDays(today, config.dias_de_aviso)!;
   const adjustedByNotice = data < thresholdOfNotice;
   if (adjustedByNotice) data = thresholdOfNotice;
 
-  const daysUntilARevision = diasEntre(today, data)!;
+  const daysUntilARevision = daysBetween(today, data)!;
   return {
     status: "projetada",
     data,
-    dia_do_aviso: somarDias(data, -config.dias_de_aviso)!,
+    dia_do_aviso: addDays(data, -config.dias_de_aviso)!,
     marco_km: milestone,
     km_atual: kmCurrent,
     km_base: base.km,
@@ -311,6 +311,6 @@ export function projetarProximaRevisao(entry: EntradaDaProjecao): ResultadoDaPro
     dias_ate_a_revisao: daysUntilARevision,
     limitada_pelo_prazo: limitedByDeadline,
     ajustada_pelo_aviso: adjustedByNotice,
-    ja_gravada: diaValido(fields[config.campo_saida]) === data,
+    ja_gravada: validDay(fields[config.campo_saida]) === data,
   };
 }

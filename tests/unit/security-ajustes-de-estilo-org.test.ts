@@ -26,7 +26,7 @@ describe("security of style adjustments by organization", () => {
   });
 
   it("does not support arbitrary find/replace in payload", () => {
-    expect(route).toContain("z.enum(AJUSTES_DE_ESTILO)");
+    expect(route).toContain("z.enum(STYLE_ADJUSTMENTS)");
     expect(route).toContain(".strict()");
     expect(route).not.toMatch(/find|replace|regex|pattern/i);
   });

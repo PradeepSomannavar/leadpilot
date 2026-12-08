@@ -3,22 +3,22 @@ import type pg from "pg";
 
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
 import {
-  escolherFluxoDoTurno,
-  escolherFluxoPelaEtapa,
-  escolherFluxoPeloGatilho,
-  finalizarFluxoDeAtendimento,
-  iniciarFluxoDeAtendimento,
-  podeComecarParaOContato,
-  mapearChecklist,
-  melhorFluxoPorGatilho,
-  montarResumoDoRoteiro,
-  processarInboundDoFluxo,
-  encerrarRoteirosVencidos,
-  renderBlocoDeAtendimento,
-  situacaoDoChecklist,
-  valoresDoChecklist,
-  type ChecklistDeAtendimento,
-  type EstadoDeAtendimento,
+  chooseTurnFlow,
+  chooseFlowByStage,
+  chooseFlowByTrigger,
+  finalizeCustomerServiceFlow,
+  startCustomerServiceFlow,
+  canStartForContact,
+  mapChecklist,
+  bestFlowByTrigger,
+  buildScriptSummary,
+  processFlowInbound,
+  closeExpiredScripts,
+  renderCustomerServiceBlock,
+  checklistStatus,
+  checklistValues,
+  type CustomerServiceChecklist,
+  type CustomerServiceState,
 } from "./atendimento";
 
 function inValue(node: Partial<FlowNode> & Pick<FlowNode, "id" | "type" | "config">): FlowNode {
@@ -41,7 +41,7 @@ const end = (id: string) => inValue({ id, type: "end", config: { outcome: "conve
 
 describe("mapearChecklist", () => {
   it("reads trigger → question → skill → end", () => {
-    const r = mapearChecklist(
+    const r = mapChecklist(
       graphLocal(
         [trigger("t"), collect("c1", "cidade"), skill("s1", "catalogo-apresentacao"), end("e")],
         [edge("t", "c1"), edge("c1", "s1"), edge("s1", "e")],
@@ -55,7 +55,7 @@ describe("mapearChecklist", () => {
   });
 
   it("rejects multiple-output branching", () => {
-    const r = mapearChecklist(
+    const r = mapChecklist(
       graphLocal(
         [trigger("t"), collect("c1", "cidade"), collect("c2", "cnh"), end("e")],
         [edge("t", "c1"), edge("t", "c2"), edge("c1", "e"), edge("c2", "e")],
@@ -66,25 +66,25 @@ describe("mapearChecklist", () => {
 
   it("rejects non-service nodes", () => {
     const wait = inValue({ id: "w", type: "wait", config: { mode: "fixed", duration_ms: 300_000 } });
-    const r = mapearChecklist(graphLocal([trigger("t"), wait, end("e")], [edge("t", "w"), edge("w", "e")]));
+    const r = mapChecklist(graphLocal([trigger("t"), wait, end("e")], [edge("t", "w"), edge("w", "e")]));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erro).toContain("wait");
   });
 
   it("rejects cycles", () => {
-    const r = mapearChecklist(
+    const r = mapChecklist(
       graphLocal([trigger("t"), collect("c1", "cidade"), end("e")], [edge("t", "c1"), edge("c1", "t")]),
     );
     expect(r.ok).toBe(false);
   });
 
   it("rejects missing unique triggers", () => {
-    const r = mapearChecklist(graphLocal([collect("c1", "cidade"), end("e")], [edge("c1", "e")]));
+    const r = mapChecklist(graphLocal([collect("c1", "cidade"), end("e")], [edge("c1", "e")]));
     expect(r.ok).toBe(false);
   });
 
   it("rejects paths not reaching End", () => {
-    const r = mapearChecklist(graphLocal([trigger("t"), collect("c1", "cidade")], [edge("t", "c1")]));
+    const r = mapChecklist(graphLocal([trigger("t"), collect("c1", "cidade")], [edge("t", "c1")]));
     expect(r.ok).toBe(false);
   });
 });
@@ -97,24 +97,24 @@ describe("melhorFluxoPorGatilho — engine entry", () => {
   ];
 
   it("chooses highest matched-trigger count", () => {
-    expect(melhorFluxoPorGatilho(flows, "quero financiar, qual a parcela?")?.id).toBe("f");
+    expect(bestFlowByTrigger(flows, "quero financiar, qual a parcela?")?.id).toBe("f");
   });
 
   it("ignores accents and case", () => {
-    expect(melhorFluxoPorGatilho(flows, "QUERO DAR MINHA MOTO NA TROCA")?.id).toBe("t");
+    expect(bestFlowByTrigger(flows, "QUERO DAR MINHA MOTO NA TROCA")?.id).toBe("t");
   });
 
   it("no match returns null", () => {
-    expect(melhorFluxoPorGatilho(flows, "bom dia, tudo bem?")).toBeNull();
+    expect(bestFlowByTrigger(flows, "bom dia, tudo bem?")).toBeNull();
   });
 
   it("more triggers in one message win", () => {
-    expect(melhorFluxoPorGatilho(flows, "tenho interesse, quero comprar")?.id).toBe("q");
+    expect(bestFlowByTrigger(flows, "tenho interesse, quero comprar")?.id).toBe("q");
   });
 });
 
 describe("situacaoDoChecklist", () => {
-  const checklist: ChecklistDeAtendimento = {
+  const checklist: CustomerServiceChecklist = {
     passos: [
       { kind: "collect", node: collect("c1", "cidade") as Extract<FlowNode, { type: "collect" }> },
       { kind: "skill", node: skill("s1", "catalogo-apresentacao") as Extract<FlowNode, { type: "skill" }> },
@@ -125,7 +125,7 @@ describe("situacaoDoChecklist", () => {
   };
 
   it("no values means all pending and incomplete", () => {
-    const s = situacaoDoChecklist(checklist, new Set());
+    const s = checklistStatus(checklist, new Set());
     expect(s.pendentes.map((n) => n.config.key)).toEqual(["cidade", "cnh", "obs"]);
     expect(s.obrigatoriosPendentes.map((n) => n.config.key)).toEqual(["cidade", "cnh"]);
     expect(s.skills).toEqual(["catalogo-apresentacao"]);
@@ -133,19 +133,19 @@ describe("situacaoDoChecklist", () => {
   });
 
   it("required fields filled: OPTIONAL remains pending through End", () => {
-    const s = situacaoDoChecklist(checklist, new Set(["cidade", "cnh"]));
+    const s = checklistStatus(checklist, new Set(["cidade", "cnh"]));
     expect(s.pendentes.map((n) => n.config.key)).toEqual(["obs"]);
     expect(s.completo).toBe(false);
   });
 
   it("all filled means no pending fields", () => {
-    const s = situacaoDoChecklist(checklist, new Set(["cidade", "cnh", "obs"]));
+    const s = checklistStatus(checklist, new Set(["cidade", "cnh", "obs"]));
     expect(s.pendentes).toHaveLength(0);
     expect(s.completo).toBe(true);
   });
 
   it("unanswered questions reaching cap become exhausted and nonblocking", () => {
-    const s = situacaoDoChecklist(checklist, new Set(), {
+    const s = checklistStatus(checklist, new Set(), {
       tentativas: { cidade: 3, cnh: 3 },
       maxTentativas: 3,
     });
@@ -157,7 +157,7 @@ describe("situacaoDoChecklist", () => {
   });
 
   it("all filled OR exhausted means complete, including optional exhaustion", () => {
-    const s = situacaoDoChecklist(checklist, new Set(["cidade", "cnh"]), {
+    const s = checklistStatus(checklist, new Set(["cidade", "cnh"]), {
       tentativas: { obs: 3 },
       maxTentativas: 3,
     });
@@ -166,7 +166,7 @@ describe("situacaoDoChecklist", () => {
   });
 
   it("below-cap questions remain pending", () => {
-    const s = situacaoDoChecklist(checklist, new Set(), {
+    const s = checklistStatus(checklist, new Set(), {
       tentativas: { cidade: 2 },
       maxTentativas: 3,
     });
@@ -178,21 +178,21 @@ describe("situacaoDoChecklist", () => {
 
 const ORG = "org-A";
 
-function list(nodes: FlowNode[], edges: FlowEdge[]): ChecklistDeAtendimento {
-  const r = mapearChecklist(graphLocal(nodes, edges));
+function list(nodes: FlowNode[], edges: FlowEdge[]): CustomerServiceChecklist {
+  const r = mapChecklist(graphLocal(nodes, edges));
   if (!r.ok) throw new Error(r.erro);
   return r.checklist;
 }
 
 function stateWith(
-  checklist: ChecklistDeAtendimento,
+  checklist: CustomerServiceChecklist,
   valuesLocal: Record<string, string> = {},
   attempts: Record<string, number> = {},
 
   questionsAsked: ReadonlySet<string> = new Set(
     checklist.passos.flatMap((p) => (p.kind === "collect" ? [p.node.config.key] : [])),
   ),
-): EstadoDeAtendimento {
+): CustomerServiceState {
   return {
     enrollment: {
       id: "enr-A",
@@ -208,7 +208,7 @@ function stateWith(
     tentativas: attempts,
     perguntasFeitas: questionsAsked,
     maxTentativas: 3,
-    situacao: situacaoDoChecklist(checklist, new Set(Object.keys(valuesLocal)), { tentativas: attempts, maxTentativas: 3 }),
+    situacao: checklistStatus(checklist, new Set(Object.keys(valuesLocal)), { tentativas: attempts, maxTentativas: 3 }),
   };
 }
 
@@ -252,27 +252,27 @@ const cityAndDriverLicense = () =>
 describe("valoresDoChecklist — answers live in custom_fields", () => {
   it("reads only script keys as text", () => {
     expect(
-      valoresDoChecklist(cityAndDriverLicense(), { cidade: "Campinas", cnh: true, link_site: "x", vazio: "" }),
+      checklistValues(cityAndDriverLicense(), { cidade: "Campinas", cnh: true, link_site: "x", vazio: "" }),
     ).toEqual({ cidade: "Campinas", cnh: "true" });
   });
 
   it("existing contact fields prevent repeated questions", () => {
     const c = cityAndDriverLicense();
-    const valuesLocal2 = valoresDoChecklist(c, { cidade: "Campinas" });
-    const s = situacaoDoChecklist(c, new Set(Object.keys(valuesLocal2)));
+    const valuesLocal2 = checklistValues(c, { cidade: "Campinas" });
+    const s = checklistStatus(c, new Set(Object.keys(valuesLocal2)));
     expect(s.pendentes.map((n) => n.config.key)).toEqual(["cnh"]);
   });
 
   it("invalid custom_fields, including null/arrays, never crash", () => {
-    expect(valoresDoChecklist(cityAndDriverLicense(), null)).toEqual({});
-    expect(valoresDoChecklist(cityAndDriverLicense(), [1, 2])).toEqual({});
+    expect(checklistValues(cityAndDriverLicense(), null)).toEqual({});
+    expect(checklistValues(cityAndDriverLicense(), [1, 2])).toEqual({});
   });
 });
 
 describe("processarInboundDoFluxo — writing and trail", () => {
   it("validator answers update organization-filtered contact custom_fields", async () => {
     const { pool, sqls, params } = poolFake();
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(cityAndDriverLicense()),
       texto: "moro em Campinas",
@@ -288,7 +288,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
 
   it("TRAIL never includes answer values", async () => {
     const { pool, eventos: eventsLocal } = poolFake();
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(cityAndDriverLicense()),
       texto: "Campinas, e tenho CNH sim",
@@ -317,9 +317,9 @@ describe("processarInboundDoFluxo — writing and trail", () => {
       texto: "ok",
       messageId: "m-repetida",
     };
-    await processarInboundDoFluxo(pool, args);
+    await processFlowInbound(pool, args);
     const afterOfFirst = sqls.length;
-    const r = await processarInboundDoFluxo(pool, args);
+    const r = await processFlowInbound(pool, args);
     expect(r.concluiu).toBe(false);
 
     expect(sqls.length - afterOfFirst).toBe(1);
@@ -327,7 +327,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
 
   it("acknowledgments count FIRST pending attempts; detours do not", async () => {
     const wave = poolFake();
-    await processarInboundDoFluxo(wave.pool, {
+    await processFlowInbound(wave.pool, {
       organizationId: ORG,
       estado: stateWith(cityAndDriverLicense()),
       texto: "ok",
@@ -337,7 +337,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
     expect(wave.eventos()[1]!.payload).toEqual({ campo: "cidade" });
 
     const detour = poolFake();
-    await processarInboundDoFluxo(detour.pool, {
+    await processFlowInbound(detour.pool, {
       organizationId: ORG,
       estado: stateWith(cityAndDriverLicense()),
       texto: "vocês abrem no sábado?",
@@ -348,7 +348,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
 
   it("anonymized contacts receive no writes or answered markers", async () => {
     const { pool, eventos: eventsLocal2 } = poolFake({ contatoAnonimizado: true });
-    const r = await processarInboundDoFluxo(pool, {
+    const r = await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(cityAndDriverLicense()),
       texto: "Campinas",
@@ -362,7 +362,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
   it("final attempt exhausts question and closes as exhausted", async () => {
     const c = list([trigger("t"), collect("c1", "cidade"), end("e")], [edge("t", "c1"), edge("c1", "e")]);
     const { pool, sqls, params } = poolFake();
-    const r = await processarInboundDoFluxo(pool, {
+    const r = await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(c, {}, { cidade: 2 }),
       texto: "ok",
@@ -381,7 +381,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
     const state = stateWith(cityAndDriverLicense(), {}, { cidade: 3 });
     expect(state.situacao.esgotadas.map((n) => n.config.key)).toEqual(["cidade"]);
 
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: state,
       texto: "ah, eu moro em Campinas",
@@ -397,7 +397,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
 
   it("control: fields outside script remain discarded", async () => {
     const { pool, sqls } = poolFake();
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(cityAndDriverLicense(), {}, { cidade: 3 }),
       texto: "meu cpf é 529.982.247-25",
@@ -410,7 +410,7 @@ describe("processarInboundDoFluxo — writing and trail", () => {
   it("all answered closes as converted, not exhausted", async () => {
     const c = list([trigger("t"), collect("c1", "cidade"), end("e")], [edge("t", "c1"), edge("c1", "e")]);
     const { pool, sqls, params } = poolFake();
-    await processarInboundDoFluxo(pool, {
+    await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(c),
       texto: "Campinas",
@@ -438,7 +438,7 @@ describe("finalizarFluxoDeAtendimento — chaining", () => {
 
   it("chains next script in coletando without clock, recording encadeou", async () => {
     const { pool, sqls, eventos: eventsLocal4 } = poolFake({ proximoGrafo: graphB });
-    const r = await finalizarFluxoDeAtendimento(pool, {
+    const r = await finalizeCustomerServiceFlow(pool, {
       organizationId: ORG,
       estado: stateEnd({ tipo: "proximo_fluxo", fluxo: "ptr-B" }),
     });
@@ -450,7 +450,7 @@ describe("finalizarFluxoDeAtendimento — chaining", () => {
 
   it("NEVER self-chains into infinite loops", async () => {
     const { pool, sqls } = poolFake({ proximoGrafo: graphB });
-    const r = await finalizarFluxoDeAtendimento(pool, {
+    const r = await finalizeCustomerServiceFlow(pool, {
       organizationId: ORG,
       estado: stateEnd({ tipo: "proximo_fluxo", fluxo: "ptr-A" }),
     });
@@ -461,29 +461,29 @@ describe("finalizarFluxoDeAtendimento — chaining", () => {
 
 describe("montarResumoDoRoteiro — deterministic handoff/UI summary without model", () => {
   it("label/value pairs follow question order and mark missing fields", () => {
-    const summary = montarResumoDoRoteiro({ nomeDoFluxo: "Sign-up", checklist: cityAndDriverLicense(), valores: { cidade: "Campinas" } });
+    const summary = buildScriptSummary({ nomeDoFluxo: "Sign-up", checklist: cityAndDriverLicense(), valores: { cidade: "Campinas" } });
     expect(summary).toBe('Roteiro "Sign-up" — cidade: Campinas; cnh: (not answered)');
   });
 
   it("turn block includes prior summary without nonexistent-tool instructions", () => {
     const e = { ...stateWith(cityAndDriverLicense()), notaAnterior: 'Roteiro "Cadastro" — cidade: Campinas' };
-    const block = renderBlocoDeAtendimento(e);
+    const block = renderCustomerServiceBlock(e);
     expect(block).toContain('Context from the previous conversation: Roteiro "Cadastro" — cidade: Campinas');
     expect(block).not.toContain("flow_collect");
-    expect(renderBlocoDeAtendimento(stateWith(cityAndDriverLicense()))).not.toContain("Contexto do atendimento anterior");
+    expect(renderCustomerServiceBlock(stateWith(cityAndDriverLicense()))).not.toContain("Contexto do atendimento anterior");
   });
 });
 
 describe("encerrarRoteirosVencidos — deadline, 0397", () => {
   it("calls database function with batch and returns closed count", async () => {
     const rpc = vi.fn(async () => ({ data: 3, error: null }));
-    expect(await encerrarRoteirosVencidos({ rpc }, 50)).toBe(3);
+    expect(await closeExpiredScripts({ rpc }, 50)).toBe(3);
     expect(rpc).toHaveBeenCalledWith("fn_encerrar_roteiros_vencidos", { p_limite: 50 });
   });
 
   it("database errors propagate for caller logging", async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: "permission denied" } }));
-    await expect(encerrarRoteirosVencidos({ rpc })).rejects.toThrow("permission denied");
+    await expect(closeExpiredScripts({ rpc })).rejects.toThrow("permission denied");
   });
 });
 
@@ -496,7 +496,7 @@ describe("unasked questions — adversarial PR review 2", () => {
 
   it('yes without prior question is neither answer nor attempt', async () => {
     const { pool, sqls, eventos: eventsLocal5 } = poolFake();
-    const r = await processarInboundDoFluxo(pool, {
+    const r = await processFlowInbound(pool, {
       organizationId: ORG,
       estado: stateWith(cnh(), {}, {}, new Set()),
       texto: "sim",
@@ -509,7 +509,7 @@ describe("unasked questions — adversarial PR review 2", () => {
 
   it('identical yes answers an asked question', async () => {
     const { pool, sqls } = poolFake();
-    await processarInboundDoFluxo(pool, { organizationId: ORG, estado: stateWith(cnh()), texto: "sim", messageId: "m1" });
+    await processFlowInbound(pool, { organizationId: ORG, estado: stateWith(cnh()), texto: "sim", messageId: "m1" });
     expect(sqls.some((q) => /update contacts/.test(q))).toBe(true);
   });
 });
@@ -526,10 +526,10 @@ describe("completed scripts restart only when permitted", () => {
     }) as FlowGraph;
 
   it("default prevents restarts; pode_recomecar allows; never-completed always starts", () => {
-    expect(podeComecarParaOContato(undefined, false)).toBe(true);
-    expect(podeComecarParaOContato(undefined, true)).toBe(false);
-    expect(podeComecarParaOContato({ max_tentativas_pergunta: 3 }, true)).toBe(false);
-    expect(podeComecarParaOContato({ max_tentativas_pergunta: 3, pode_recomecar: true }, true)).toBe(true);
+    expect(canStartForContact(undefined, false)).toBe(true);
+    expect(canStartForContact(undefined, true)).toBe(false);
+    expect(canStartForContact({ max_tentativas_pergunta: 3 }, true)).toBe(false);
+    expect(canStartForContact({ max_tentativas_pergunta: 3, pode_recomecar: true }, true)).toBe(true);
   });
 
   function databaseOfTrigger(rowsLocal: Array<{ id: string; nome: string; graph: FlowGraph; ja_concluiu: boolean }>) {
@@ -548,7 +548,7 @@ describe("completed scripts restart only when permitted", () => {
       { id: "cadastro", nome: "Sign-up", graph: { ...graphWith(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"] } } as FlowGraph, ja_concluiu: true },
       { id: "agenda", nome: "Calendar", graph: { ...graphWith(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"] } } as FlowGraph, ja_concluiu: false },
     ]);
-    const r = await escolherFluxoPeloGatilho(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero" });
+    const r = await chooseFlowByTrigger(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero" });
     expect(r?.id).toBe("agenda");
 
     expect(callsLocal[0]!.params).toEqual([ORG, "ct-1"]);
@@ -562,7 +562,7 @@ describe("completed scripts restart only when permitted", () => {
     const { pool } = databaseOfTrigger([
       { id: "agenda", nome: "Calendar", graph: { ...graphWith(), settings: { max_tentativas_pergunta: 3, gatilhos: ["agendar"], pode_recomecar: true } } as FlowGraph, ja_concluiu: true },
     ]);
-    const r = await escolherFluxoPeloGatilho(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero agendar" });
+    const r = await chooseFlowByTrigger(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero agendar" });
     expect(r?.id).toBe("agenda");
   });
 
@@ -633,7 +633,7 @@ describe("completed scripts restart only when permitted", () => {
     const { pool, chamadas: callsLocal3 } = databaseFromStage(STAGE_X, [
       { id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
     ]);
-    const r = await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" });
+    const r = await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" });
     expect(r).toEqual({ id: "proposta", nome: "Proposal" });
 
     expect(callsLocal3[0]!.params).toEqual([ORG, "ct-1"]);
@@ -647,14 +647,14 @@ describe("completed scripts restart only when permitted", () => {
     const { pool } = databaseFromStage(STAGE_Y, [
       { id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
     ]);
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
   });
 
   it("no card starts nothing and avoids script queries", async () => {
     const { pool, chamadas: callsLocal4 } = databaseFromStage(null, [
       { id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
     ]);
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
     expect(callsLocal4).toHaveLength(1);
   });
 
@@ -662,12 +662,12 @@ describe("completed scripts restart only when permitted", () => {
     const completed = { id: "antigo", nome: "Antigo", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: true };
 
     const withoutRestart = databaseFromStage(STAGE_X, [completed]);
-    expect(await escolherFluxoPelaEtapa(withoutRestart.pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(withoutRestart.pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
 
     const withRestart = databaseFromStage(STAGE_X, [
       { ...completed, graph: { ...graphWith(), settings: { ...byStage(STAGE_X), pode_recomecar: true } } as FlowGraph },
     ]);
-    expect((await escolherFluxoPelaEtapa(withRestart.pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("antigo");
+    expect((await chooseFlowByStage(withRestart.pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("antigo");
   });
 
   it("same-stage ties resolve by name, not database order", async () => {
@@ -675,7 +675,7 @@ describe("completed scripts restart only when permitted", () => {
       { id: "z", nome: "Zebra", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
       { id: "a", nome: "Alfa", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
     ]);
-    expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("a");
+    expect((await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("a");
   });
 
   it("⭐ consumed ENTRY: enrollment newer than stage entry excludes script", async () => {
@@ -684,7 +684,7 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { enrollments: [{ pointer_id: "proposta", started_at: AFTER_FROM_INPUT }] },
     );
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
     expect(callsLocal5[0]!.sql).toMatch(/stage_changed_at/);
     expect(callsLocal5[0]!.sql).toMatch(/created_at/);
     expect(callsLocal5[1]!.sql).toMatch(/max\(e\.started_at\)/);
@@ -698,7 +698,7 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { enrollments: [{ pointer_id: "proposta", started_at: BEFORE_FROM_INPUT }] },
     );
-    expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
+    expect((await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
   });
 
   it("⭐ pode_recomecar cannot rearm a stationary card every turn", async () => {
@@ -714,7 +714,7 @@ describe("completed scripts restart only when permitted", () => {
       ],
       { enrollments: [{ pointer_id: "agenda", started_at: AFTER_FROM_INPUT }] },
     );
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
   });
 
   it("⭐ directly created cards without stage_changed_at use created_at", async () => {
@@ -730,14 +730,14 @@ describe("completed scripts restart only when permitted", () => {
       createdAt: INPUT,
       enrollments: [{ pointer_id: "proposta", started_at: AFTER_FROM_INPUT }],
     });
-    expect(await escolherFluxoPelaEtapa(after.pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(after.pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
 
     const before = databaseFromStage(STAGE_X, [script], {
       stageChangedAt: null,
       createdAt: INPUT,
       enrollments: [{ pointer_id: "proposta", started_at: BEFORE_FROM_INPUT }],
     });
-    expect((await escolherFluxoPelaEtapa(before.pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
+    expect((await chooseFlowByStage(before.pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
   });
 
   it("migration 0071 timestamp overrides created_at with LATEST movement", async () => {
@@ -752,7 +752,7 @@ describe("completed scripts restart only when permitted", () => {
         enrollments: [{ pointer_id: "proposta", started_at: "2026-09-15T10:00:00.000Z" }],
       },
     );
-    expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
+    expect((await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
   });
 
   it("⭐ pg timestamptz Date: enrollment 500 ms later in SAME second consumes entry", async () => {
@@ -771,7 +771,7 @@ describe("completed scripts restart only when permitted", () => {
         enrollments: [{ pointer_id: "agenda", started_at: new Date("2026-10-22T12:00:00.800Z") }],
       },
     );
-    expect(await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" })).toBeNull();
+    expect(await chooseTurnFlow(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" })).toBeNull();
   });
 
   it("declared behavior: cards already at stage activate next message after enabling", async () => {
@@ -780,7 +780,7 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { stageChangedAt: new Date("2026-01-01T00:00:00Z") },
     );
-    expect(await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi" })).toEqual({
+    expect(await chooseTurnFlow(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi" })).toEqual({
       id: "proposta",
       nome: "Proposal",
       origem: "etapa",
@@ -793,7 +793,7 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { stageChangedAt: null, createdAt: null },
     );
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
     expect(callsLocal6).toHaveLength(1);
   });
 
@@ -803,8 +803,8 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { status: "won" },
     );
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
-    expect(await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseTurnFlow(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" })).toBeNull();
 
 
     expect(callsLocal7[0]!.sql).toMatch(/status = 'open'/);
@@ -816,7 +816,7 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { status: "lost" },
     );
-    expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
+    expect(await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
   });
 
   it("OPEN cards at the same stage still activate", async () => {
@@ -825,14 +825,14 @@ describe("completed scripts restart only when permitted", () => {
       [{ id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false }],
       { status: "open" },
     );
-    expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
+    expect((await chooseFlowByStage(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
   });
 
   it("⭐ unmatched trigger reads active scripts ONCE for stage reuse", async () => {
     const { pool, chamadas: callsLocal8 } = databaseFromStage(STAGE_X, [
       { id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
     ]);
-    const r = await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" });
+    const r = await chooseTurnFlow(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" });
 
     expect(r).toEqual({ id: "proposta", nome: "Proposal", origem: "etapa" });
     expect(callsLocal8.filter((c) => /from followup_flow_pointers p/.test(c.sql))).toHaveLength(1);
@@ -850,7 +850,7 @@ describe("completed scripts restart only when permitted", () => {
         ja_concluiu: false,
       },
     ]);
-    const r = await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero" });
+    const r = await chooseTurnFlow(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero" });
     expect(r).toEqual({ id: "cadastro", nome: "Sign-up", origem: "gatilho" });
     expect(callsLocal9.some((c) => /from crm_leads/.test(c.sql))).toBe(false);
   });
@@ -859,7 +859,7 @@ describe("completed scripts restart only when permitted", () => {
     const { pool, chamadas: callsLocal10 } = databaseFromStage(null, [
       { id: "proposta", nome: "Proposal", graph: { ...graphWith(), settings: byStage(STAGE_X) } as FlowGraph, ja_concluiu: false },
     ]);
-    const r = await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" });
+    const r = await chooseTurnFlow(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" });
     expect(r).toBeNull();
 
     expect(callsLocal10.filter((c) => /from followup_flow_pointers p/.test(c.sql))).toHaveLength(1);
@@ -885,7 +885,7 @@ describe("completed scripts restart only when permitted", () => {
   for (const origin of ["gatilho", "roteador", "encadeamento"] as const) {
     it(`início por ${origin}: contato que já concluiu NÃO recomeça no padrão`, async () => {
       const { pool, sqls, params } = databaseOfStart({ graph: graphWith(), ja_concluiu: true });
-      const r = await iniciarFluxoDeAtendimento(pool, {
+      const r = await startCustomerServiceFlow(pool, {
         organizationId: ORG,
         contactId: "ct-1",
         flowPointerId: "ptr-1",
@@ -900,7 +900,7 @@ describe("completed scripts restart only when permitted", () => {
 
   it("start: pode_recomecar permits restart", async () => {
     const { pool } = databaseOfStart({ graph: graphWith({ pode_recomecar: true }), ja_concluiu: true });
-    const r = await iniciarFluxoDeAtendimento(pool, {
+    const r = await startCustomerServiceFlow(pool, {
       organizationId: ORG,
       contactId: "ct-1",
       flowPointerId: "ptr-1",
@@ -911,7 +911,7 @@ describe("completed scripts restart only when permitted", () => {
 
   it("start: never-completed scripts start by default", async () => {
     const { pool } = databaseOfStart({ graph: graphWith(), ja_concluiu: false });
-    const r = await iniciarFluxoDeAtendimento(pool, {
+    const r = await startCustomerServiceFlow(pool, {
       organizationId: ORG,
       contactId: "ct-1",
       flowPointerId: "ptr-1",
@@ -951,7 +951,7 @@ describe("completed scripts restart only when permitted", () => {
         ao_finalizar: { tipo: "proximo_fluxo", fluxo: "ptr-B" },
       } as Extract<FlowNode, { type: "end" }>["config"],
     });
-    const r = await finalizarFluxoDeAtendimento({ query } as unknown as pg.Pool, {
+    const r = await finalizeCustomerServiceFlow({ query } as unknown as pg.Pool, {
       organizationId: ORG,
       estado: stateWith(list([trigger("t"), collect("c1", "cidade"), endForB], [edge("t", "c1"), edge("c1", "e")]), {
         cidade: "Campinas",

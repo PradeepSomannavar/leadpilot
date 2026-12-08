@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ config: vi.fn(), renovar: vi.fn() }));
 vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
-  configuracaoDoGoogleAds: mocks.config,
+  googleAdsConfig: mocks.config,
 }));
-vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({ renovarToken: mocks.renovar }));
+vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({ refreshToken: mocks.renovar }));
 
 const {
-  classificarRecusa: sortRefusal,
-  criarAcaoDeConversao: createActionOfConversion,
-  listarAcoesDeConversao: listActionsOfConversion,
-  lerCampanhas: readCampaigns,
-  listarRecursosDeMensagem: listResourcesOfMessage,
+  classifyRejection: sortRefusal,
+  createConversionAction: createActionOfConversion,
+  listConversionActions: listActionsOfConversion,
+  readCampaigns: readCampaigns,
+  listMessageAssets: listResourcesOfMessage,
 } = await import("@/lib/plataformas-de-anuncio/google/api-google-ads");
 
 const connection = { refreshToken: "r", customerId: "1234567890", loginCustomerId: "9998887776" };

@@ -2,11 +2,11 @@
 
 
 
-import { divergencias, espelhar, listarSkills, orfasNoEspelho } from "./skills-embutidas/espelho";
+import { discrepancies, mirror, listSkills, orphanedMirrorSkills } from "./skills-embutidas/espelho";
 
 const root = process.cwd();
 const onlyCheck = process.argv.includes("--check");
-const skills = listarSkills(root);
+const skills = listSkills(root);
 
 if (skills.length === 0) {
   console.error("nenhuma skill encontrada em .agents/skills — rodou na raiz do repositório?");
@@ -15,7 +15,7 @@ if (skills.length === 0) {
 
 let issues = 0;
 for (const name of skills) {
-  const before = divergencias(root, name);
+  const before = discrepancies(root, name);
   if (before.length === 0) {
     console.info(`= ${name}: espelho fiel`);
     continue;
@@ -25,11 +25,11 @@ for (const name of skills) {
     console.info(`≠ ${name}:\n   ${before.join("\n   ")}`);
     continue;
   }
-  espelhar(root, name);
+  mirror(root, name);
   console.info(`✎ ${name}: espelho regravado (${before.length} diferença(s))`);
 }
 
-const orphaned = orfasNoEspelho(root);
+const orphaned = orphanedMirrorSkills(root);
 if (orphaned.length > 0) {
   issues += orphaned.length;
   console.info(

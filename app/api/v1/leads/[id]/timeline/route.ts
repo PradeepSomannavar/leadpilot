@@ -4,15 +4,15 @@ import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import {
   TIMELINE_COLS,
-  comNomeDoAtor,
+  withActorName,
   decodeCursor,
   encodeCursor,
-  filtroDaPagina,
-  filtroDoCursor,
+  pageFilter,
+  cursorFilter,
 } from "@/lib/leads/timeline-query";
 import type { TimelineItem } from "@/lib/types/contacts";
 
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);
@@ -69,13 +69,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // The clause lives in `timeline-query` — not here — because that's what the tests
   // pin. It carries the owning ORGANIZATION alongside the dossier axis:
-  q = q.or(filtroDaPagina(orgId, leadId, contactId));
+  q = q.or(pageFilter(orgId, leadId, contactId));
 
   if (types.length > 0) q = q.in("type", types);
   if (cursor) {
     // The cursor is the second `or(...)` in the same query and carries the same
     // organization — without it, page two scans the whole table again.
-    q = q.or(filtroDoCursor(orgId, cursor));
+    q = q.or(cursorFilter(orgId, cursor));
   }
 
   const { data, error } = await q;
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const rows = (data ?? []) as unknown as TimelineItem[];
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
-  const page = await comNomeDoAtor(supabase, (lead as { organization_id: string }).organization_id, pageRows);
+  const page = await withActorName(supabase, (lead as { organization_id: string }).organization_id, pageRows);
   const last = pageRows[pageRows.length - 1];
 
   return ok(page, {

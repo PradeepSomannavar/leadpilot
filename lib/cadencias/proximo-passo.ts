@@ -1,13 +1,13 @@
 
-import type { Passo } from "./tipos";
+import type { Step } from "./tipos";
 
 
-export function passoParaExecutar(steps: Passo[], currentStepId: string | null): Passo | null {
+export function stepToExecute(steps: Step[], currentStepId: string | null): Step | null {
   if (currentStepId === null) return steps[0] ?? null;
   return findStepLocal(steps, currentStepId);
 }
 
-function findStepLocal(steps: Passo[], id: string): Passo | null {
+function findStepLocal(steps: Step[], id: string): Step | null {
   for (const p of steps) {
     if (p.id === id) return p;
     if (p.tipo === "ramo") {
@@ -19,13 +19,13 @@ function findStepLocal(steps: Passo[], id: string): Passo | null {
 }
 
 
-export function proximoIrmao(steps: Passo[], idCurrent: string): Passo | null {
+export function nextSibling(steps: Step[], idCurrent: string): Step | null {
   const found = searchAtList(steps, idCurrent);
   return found ?? null;
 }
 
 
-function searchAtList(list: Passo[], idCurrent: string): Passo | null | undefined {
+function searchAtList(list: Step[], idCurrent: string): Step | null | undefined {
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
     if (!p) continue;
@@ -41,6 +41,6 @@ function searchAtList(list: Passo[], idCurrent: string): Passo | null | undefine
 }
 
 
-export function primeiroDoLado(branch: Extract<Passo, { tipo: "ramo" }>, side: "sim" | "nao"): Passo | null {
+export function firstOnSide(branch: Extract<Step, { tipo: "ramo" }>, side: "sim" | "nao"): Step | null {
   return branch[side][0] ?? null;
 }

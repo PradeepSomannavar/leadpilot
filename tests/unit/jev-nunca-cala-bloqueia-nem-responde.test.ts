@@ -4,7 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const COLUMNS_THAT_CALAM = /^(is_blocked|force_human|bot_silenced_until)$/;
 
@@ -222,8 +222,8 @@ function columnsThatCalam(text: string): string[] {
   return [...new Set([...inCode, ...inTexts])];
 }
 
-const modulesJev: Module[] = arquivosDeCodigo(["lib/ai/decisao"]).map((abs) => ({
-  arquivo: caminhoRelativo(abs),
+const modulesJev: Module[] = sourceFiles(["lib/ai/decisao"]).map((abs) => ({
+  arquivo: relativePath(abs),
   texto: readFileSync(abs, "utf8"),
 }));
 const rangeJev = achieved(modulesJev);
@@ -232,11 +232,11 @@ const PASTE_OF_ORDERS = "workers/ai-sentiment-worker.pedidos.ts";
 const LEITORES_OF_RULE_OF_TODAY = new Set([
 
 
-  "corpoDaMensagem",
+  "messageBody",
   "detectHumanHandoffRequest",
   "isLeadInHandoff",
   "matchesHandoffKeyword",
-  "palavrasDePassagem",
+  "handoffKeywords",
 ]);
 
 function importsOfPaste(file: string, text: string): { proibidos: string[]; semOsLeitores: string } {

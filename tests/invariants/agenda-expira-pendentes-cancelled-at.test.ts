@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { patchDeExpiracao } from "@/lib/agenda/patch-de-expiracao";
+import { expirationPatch } from "@/lib/agenda/patch-de-expiracao";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("rode via pnpm test:db");
 const pool = new pg.Pool({
@@ -43,7 +43,7 @@ describe("expiração de pendentes × constraint calendar_appointments_cancelame
   });
 
   it("o patch que a rota grava passa na constraint e expira TODOS os pendentes de uma vez", async () => {
-    const p = patchDeExpiracao(new Date());
+    const p = expirationPatch(new Date());
     const r = await pool.query(
       `update calendar_appointments
           set status=$1, cancelled_at=$2, cancellation_reason=$3
@@ -56,7 +56,7 @@ describe("expiração de pendentes × constraint calendar_appointments_cancelame
   });
 
   it("o patch cobre exatamente as colunas que a rota deve gravar", () => {
-    expect(Object.keys(patchDeExpiracao(new Date())).sort()).toEqual([
+    expect(Object.keys(expirationPatch(new Date())).sort()).toEqual([
       "cancellation_reason",
       "cancelled_at",
       "status",

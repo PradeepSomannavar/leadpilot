@@ -2,13 +2,13 @@
 import { lookup } from "node:dns/promises";
 import { isIP, isIPv4, isIPv6 } from "node:net";
 
-export type MotivoHostBloqueado =
+export type BlockedHostReason =
   | "host_invalido"
   | "ip_especial"
   | "dns_falhou"
   | "dns_vazio";
 
-export type ResultadoDeHost = { ok: true; enderecos: string[] } | { ok: false; motivo: MotivoHostBloqueado };
+export type HostResult = { ok: true; enderecos: string[] } | { ok: false; motivo: BlockedHostReason };
 
 function ipv4ForInt(ip: string): number | null {
   const parts = ip.split(".");
@@ -112,19 +112,19 @@ function ipv6Forbidden(bytes: ReadonlyArray<number>): boolean {
 
   const tenZeros = bytes.slice(0, 10).every((b) => b === 0);
   if (tenZeros && byte(bytes, 10) === 0xff && byte(bytes, 11) === 0xff) {
-    return ipDeBancoProibido(
+    return isDatabaseIpForbidden(
       `${byte(bytes, 12)}.${byte(bytes, 13)}.${byte(bytes, 14)}.${byte(bytes, 15)}`,
     );
   }
   if (tenZeros && byte(bytes, 10) === 0 && byte(bytes, 11) === 0) {
     const embedded = `${byte(bytes, 12)}.${byte(bytes, 13)}.${byte(bytes, 14)}.${byte(bytes, 15)}`;
-    if (embedded !== "0.0.0.0") return ipDeBancoProibido(embedded);
+    if (embedded !== "0.0.0.0") return isDatabaseIpForbidden(embedded);
   }
   return false;
 }
 
 
-export function ipDeBancoProibido(ip: string): boolean {
+export function isDatabaseIpForbidden(ip: string): boolean {
   if (isIPv4(ip)) {
     const target = ipv4ForInt(ip);
     if (target === null) return true;
@@ -158,12 +158,12 @@ function normalizeHost(host: string): string | null {
  * Valida o destino: literal de IP é julgado direto; hostname é resolvido e
  * recusado se QUALQUER endereço cair em faixa proibida (rebinding devolve um …
  */
-export async function validarHostDeBanco(host: string): Promise<ResultadoDeHost> {
+export async function validateDatabaseHost(host: string): Promise<HostResult> {
   const h = normalizeHost(host);
   if (h === null) return { ok: false, motivo: "host_invalido" };
 
   if (isIP(h) !== 0) {
-    if (ipDeBancoProibido(h)) return { ok: false, motivo: "ip_especial" };
+    if (isDatabaseIpForbidden(h)) return { ok: false, motivo: "ip_especial" };
     return { ok: true, enderecos: [h] };
   }
 
@@ -177,7 +177,7 @@ export async function validarHostDeBanco(host: string): Promise<ResultadoDeHost>
   if (addresses.length === 0) return { ok: false, motivo: "dns_vazio" };
 
   for (const { address } of addresses) {
-    if (ipDeBancoProibido(address)) return { ok: false, motivo: "ip_especial" };
+    if (isDatabaseIpForbidden(address)) return { ok: false, motivo: "ip_especial" };
   }
   return { ok: true, enderecos: addresses.map((e) => e.address) };
 }

@@ -12,18 +12,18 @@ import { createClient } from "@/lib/supabase/server";
 
 import { assertCatalogOrigin, downloadArtifact } from "./download";
 import { SQL_ERRORS } from "./erros-do-banco";
-import { causaSegura, ExtensionError } from "./errors";
+import { safeCause, ExtensionError } from "./errors";
 import {
-  lerManifestoAdmitido,
-  montarAnterior,
-  montarInstalada,
-  MOTIVO_PACOTE_ILEGIVEL,
+  readAcceptedManifest,
+  buildPrevious,
+  buildInstalled,
+  UNREADABLE_PACKAGE_REASON,
 } from "./instalada";
 import {
   EXTENSION_OPERATION_KINDS,
   EXTENSION_OPERATION_STATUSES,
-  ehEstadoDeOperacao,
-  ehTipoDeOperacao,
+  isOperationStatus,
+  isOperationType,
 } from "./vocabulario";
 import { ExtensionServiceError, requireExtensionPlatformFor } from "./http";
 import {
@@ -192,7 +192,7 @@ function operationView(value: unknown): ExtensionOperationView {
 function readableOperations(rows: unknown[]): ExtensionOperationView[] {
   return rows.flatMap((value) => {
     const identity = z.object({ id: uuid, kind: z.unknown(), status: z.unknown() }).parse(value);
-    if (!ehTipoDeOperacao(identity.kind) || !ehEstadoDeOperacao(identity.status)) {
+    if (!isOperationType(identity.kind) || !isOperationStatus(identity.status)) {
       logger.warn("[extensions] recibo de versão mais nova", { operation_id: identity.id });
       return [];
     }
@@ -231,7 +231,7 @@ async function readInBatches(
 }
 
 function admittedManifest(value: z.infer<typeof artifactRowSchema>): ExtensionManifest {
-  const readLocal = lerManifestoAdmitido(value);
+  const readLocal = readAcceptedManifest(value);
   if (readLocal.ok) return readLocal.manifest;
   if (readLocal.code === "extension_storage_failed") {
     throw new ExtensionServiceError(
@@ -440,14 +440,14 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   ];
 
   const views: InstalledExtensionView[] = rows.map((item) => {
-    const view = montarInstalada({
+    const view = buildInstalled({
       item,
       artifact: artifacts.get(item.artifact_id),
       catalog: catalogs.find((source) => source.id === item.catalog_id),
       binding: bindings.get(item.id),
       previous:
         canInstall && item.previous_artifact_id
-          ? montarAnterior(
+          ? buildPrevious(
               artifacts.get(item.previous_artifact_id),
               item,
               catalogEntries.get(item.catalog_id) ?? [],
@@ -455,7 +455,7 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
           : null,
       activeOrganizations: canInstall ? (counts.get(item.id)?.active_organizations ?? 0) : null,
     });
-    if (view.compatibility_reason === MOTIVO_PACOTE_ILEGIVEL) {
+    if (view.compatibility_reason === UNREADABLE_PACKAGE_REASON) {
 
       logger.warn("[extensions] pacote instalado ilegível nesta versão", {
         installation_id: item.id,
@@ -739,7 +739,7 @@ export async function installExtension(
     if (!(error instanceof ExtensionError)) throw error;
 
 
-    const cause = causaSegura(error);
+    const cause = safeCause(error);
     logger.warn("[extensions] instalação falhou", {
       operation_id: operationId,
       catalog_id: input.catalog_id,

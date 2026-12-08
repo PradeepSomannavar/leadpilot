@@ -9,7 +9,7 @@ const H = vi.hoisted(() => ({ transcricao: "" }));
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => createAdmin() }));
-vi.mock("@/lib/escalacao/handoff-tecnico", () => ({ reagirAConclusaoDeDerivacao: reactMock }));
+vi.mock("@/lib/escalacao/handoff-tecnico", () => ({ reactToReferralCompletion: reactMock }));
 vi.mock("@/lib/messaging/media/derive", () => ({ deriveMediaText: vi.fn(async () => H.transcricao) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: vi.fn(async () => ({
@@ -33,11 +33,11 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (orig) => ({
 }));
 vi.mock("@/lib/ai/agents/quem-atende-a-sessao", async (orig) => ({
   ...(await orig()),
-  haQuemAtendaASessao: vi.fn(async () => true),
-  palavrasDeQuemPodeAtender: vi.fn(async () => []),
+  hasSessionCoverage: vi.fn(async () => true),
+  coverageLabels: vi.fn(async () => []),
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: vi.fn(async () => ({
+  decideConversationEligibilityViaSupabase: vi.fn(async () => ({
     permite: true,
     motivo: "autorizado",
     bloqueioPorAllowlist: false,
@@ -45,11 +45,11 @@ vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
 }));
 vi.mock("@/lib/ai/decisao/ponto", async (orig) => ({
   ...(await orig()),
-  decidirNoPonto: decideInPointMock,
+  decideAtPoint: decideInPointMock,
 }));
 
 import { logger } from "@/lib/logger";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
 
@@ -326,7 +326,7 @@ describe("the order dictated in audio (#2233)", () => {
 
   it("message already anonymized: the transcription is not even recorded and nothing opens (the lesson from #2191)", async () => {
     H.transcricao = "não quero mais receber mensagem nenhuma de vocês";
-    message.body = MENSAGEM_REDIGIDA;
+    message.body = REDACTED_MESSAGE;
     organization.settings = jevWarning({ opt_out: { estado: "decidindo" } });
     jevResponde(0.95);
 

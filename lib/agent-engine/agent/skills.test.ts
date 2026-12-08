@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  gatilhoDaAtivacao,
+  activationTrigger,
   loadSkills,
   matchSkills,
   recentInboundSignal,
   renderMatchedSkillBodies,
   skillMatcherSchema,
-  skillsDoAgente,
-  skillsPuxadasPeloRoteiro,
+  agentSkills,
+  skillsLoadedByScript,
   type LoadedSkill,
 } from './skills';
 
@@ -143,9 +143,9 @@ describe('matchSkills — reason for each match (spec 27, slice 4)', () => {
   });
 
   it('recorded trigger: `tag` for tag entry, `hard` for keyword or absent reason', () => {
-    expect(gatilhoDaAtivacao('etiqueta')).toBe('tag');
-    expect(gatilhoDaAtivacao('palavra')).toBe('hard');
-    expect(gatilhoDaAtivacao(undefined)).toBe('hard');
+    expect(activationTrigger('etiqueta')).toBe('tag');
+    expect(activationTrigger('palavra')).toBe('hard');
+    expect(activationTrigger(undefined)).toBe('hard');
   });
 });
 
@@ -188,7 +188,7 @@ describe('skills without matcher — explicit use only, never automatic routing 
   });
 
   it('enters when the customer service script pulls the skill by name (explicit use)', () => {
-    const pulled = skillsPuxadasPeloRoteiro([withoutMatcher], ['humanizer'], []);
+    const pulled = skillsLoadedByScript([withoutMatcher], ['humanizer'], []);
     expect(pulled.map((s) => s.name)).toEqual(['humanizer']);
     expect(renderMatchedSkillBodies(pulled)).toContain('corpo de humanizer');
   });
@@ -202,7 +202,7 @@ describe('skillsDoAgente (per-agent skills, 9107)', () => {
   ];
 
   it('null means all in the same order, matching previous behavior', () => {
-    expect(skillsDoAgente(all, null).map((s) => s.name)).toEqual([
+    expect(agentSkills(all, null).map((s) => s.name)).toEqual([
       'agendamento',
       'objecao-preco',
       'visita',
@@ -210,46 +210,46 @@ describe('skillsDoAgente (per-agent skills, 9107)', () => {
   });
 
   it('a list means selected skills only, without reordering', () => {
-    expect(skillsDoAgente(all, ['visita', 'agendamento']).map((s) => s.name)).toEqual([
+    expect(agentSkills(all, ['visita', 'agendamento']).map((s) => s.name)).toEqual([
       'agendamento',
       'visita',
     ]);
   });
 
   it('[] = none', () => {
-    expect(skillsDoAgente(all, [])).toEqual([]);
+    expect(agentSkills(all, [])).toEqual([]);
   });
 
   it('nonexistent names neither throw nor return anything', () => {
-    expect(skillsDoAgente(all, ['nao-existe'])).toEqual([]);
+    expect(agentSkills(all, ['nao-existe'])).toEqual([]);
   });
 
   it('matching the filtered list does not inject skills outside it', () => {
-    const ofAgent = skillsDoAgente(all, ['visita']);
+    const ofAgent = agentSkills(all, ['visita']);
     expect(matchSkills(ofAgent, 'achei caro, mas quero uma visita').matched.map((s) => s.name)).toEqual([
       'visita',
     ]);
   });
 
   it('script pulls a skill OUTSIDE the agent list', () => {
-    const ofAgentLocal = skillsDoAgente(all, ['visita']);
+    const ofAgentLocal = agentSkills(all, ['visita']);
     const matchedLocal = matchSkills(ofAgentLocal, 'quero uma visita').matched;
-    expect(skillsPuxadasPeloRoteiro(all, ['objecao-preco'], matchedLocal).map((s) => s.name)).toEqual([
+    expect(skillsLoadedByScript(all, ['objecao-preco'], matchedLocal).map((s) => s.name)).toEqual([
       'objecao-preco',
     ]);
   });
 
   it('script with an empty agent list still pulls its named skill', () => {
-    expect(skillsPuxadasPeloRoteiro(all, ['agendamento'], []).map((s) => s.name)).toEqual(['agendamento']);
+    expect(skillsLoadedByScript(all, ['agendamento'], []).map((s) => s.name)).toEqual(['agendamento']);
   });
 
   it('script: nonexistent names disappear and already-matched skills do not repeat', () => {
     const matchedLocal2 = matchSkills(all, 'quero uma visita').matched;
-    expect(skillsPuxadasPeloRoteiro(all, ['visita', 'nao-existe'], matchedLocal2)).toEqual([]);
+    expect(skillsLoadedByScript(all, ['visita', 'nao-existe'], matchedLocal2)).toEqual([]);
   });
 
   it('turn resolves script against organization skills, not agent skills', () => {
     const source = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-    expect(source).toMatch(/skillsPuxadasPeloRoteiro\(skills, roteiro\?\.skills \?\? \[\], skillMatch\.matched\)/);
+    expect(source).toMatch(/skillsLoadedByScript\(skills, roteiro\?\.skills \?\? \[\], skillMatch\.matched\)/);
   });
 });

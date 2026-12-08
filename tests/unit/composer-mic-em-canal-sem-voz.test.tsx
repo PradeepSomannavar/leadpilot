@@ -10,8 +10,8 @@ import {
   CHANNEL_CAPABILITIES,
   CHANNEL_PROVIDER_SOCIAL,
   CHANNEL_PROVIDER_WAHA,
-  PROVIDERS_DE_MENSAGEM,
-  recusaNotaDeVoz,
+  MESSAGE_PROVIDERS,
+  rejectsVoiceNote,
 } from "@/lib/channels/capabilities";
 
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
@@ -24,7 +24,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -42,19 +42,19 @@ function renderComposer(props: { recusaNotaDeVoz?: boolean } = {}) {
 }
 
 describe("refusalNotaDeVoz — the head office decides, channel by channel", () => {
-  it.each([...PROVIDERS_DE_MENSAGEM])("%s: refuses only when declaring voiceNote none", (provider) => {
-    expect(recusaNotaDeVoz(provider)).toBe(CHANNEL_CAPABILITIES[provider].voiceNote === "none");
+  it.each([...MESSAGE_PROVIDERS])("%s: refuses only when declaring voiceNote none", (provider) => {
+    expect(rejectsVoiceNote(provider)).toBe(CHANNEL_CAPABILITIES[provider].voiceNote === "none");
   });
 
   it("the social network refuses; WhatsApp via QR does not", () => {
-    expect(recusaNotaDeVoz(CHANNEL_PROVIDER_SOCIAL)).toBe(true);
-    expect(recusaNotaDeVoz(CHANNEL_PROVIDER_WAHA)).toBe(false);
+    expect(rejectsVoiceNote(CHANNEL_PROVIDER_SOCIAL)).toBe(true);
+    expect(rejectsVoiceNote(CHANNEL_PROVIDER_WAHA)).toBe(false);
   });
 
   it("channel missing or newer than this build gets the microphone", () => {
-    expect(recusaNotaDeVoz(null)).toBe(false);
-    expect(recusaNotaDeVoz(undefined)).toBe(false);
-    expect(recusaNotaDeVoz("rede_que_ainda_nao_existe")).toBe(false);
+    expect(rejectsVoiceNote(null)).toBe(false);
+    expect(rejectsVoiceNote(undefined)).toBe(false);
+    expect(rejectsVoiceNote("rede_que_ainda_nao_existe")).toBe(false);
   });
 });
 
@@ -82,7 +82,7 @@ describe("Inbox — the prop comes from the open conversation capability", () =>
   it("InboxLayout passes VoiceNote (conversation provider) to Composer", () => {
     const source = readFileSync(join(process.cwd(), "components/inbox/InboxLayout.tsx"), "utf8");
     expect(source).toMatch(
-      /recusaNotaDeVoz=\{recusaNotaDeVoz\(selectedConversation\.channel_sessions\?\.provider\)\}/,
+      /recusaNotaDeVoz=\{rejectsVoiceNote\(selectedConversation\.channel_sessions\?\.provider\)\}/,
     );
   });
 });

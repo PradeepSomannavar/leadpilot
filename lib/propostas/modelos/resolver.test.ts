@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolverModelo } from "./resolver";
+import { resolveTemplate } from "./resolver";
 
 function dbFake(row: Record<string, unknown> | null) {
   return {
@@ -26,13 +26,13 @@ describe("resolverModelo — cópia of the organizaçãthe vence; without cópia
       sections: [{ id: "s1", title: "Summary", title_es: null, body: "...", body_es: null, required: true, conditional: false }],
       section_order: ["s1"],
     });
-    const template = await resolverModelo(db, "org-1", "institucional");
+    const template = await resolveTemplate(db, "org-1", "institucional");
     expect(template).toMatchObject({ slug: "institucional", version: 3, origem: "organizacao" });
   });
 
   it("organizaçãthe without cópia and slug fora of the MODELOS_BASE (vazio hoje): returns null, nãthe lançthe", async () => {
     const db = dbFake(null);
-    const template = await resolverModelo(db, "org-1", "institucional");
+    const template = await resolveTemplate(db, "org-1", "institucional");
     expect(template).toBeNull();
   });
 
@@ -40,7 +40,7 @@ describe("resolverModelo — cópia of the organizaçãthe vence; without cópia
     "slug '%s' (propriedade herdada de Object.prototype): devolve null, não um modelo fantasma (achado Important da revisão final da M0)",
     async (slugDangerous) => {
       const db = dbFake(null);
-      const template = await resolverModelo(db, "org-1", slugDangerous);
+      const template = await resolveTemplate(db, "org-1", slugDangerous);
       expect(template).toBeNull();
     },
   );

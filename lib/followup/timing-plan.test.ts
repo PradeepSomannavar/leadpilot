@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 
 import {
-  clampEspera,
-  coletarEsperasAdaptativas,
-  esperaPlanejadaDe,
-  montarTimingPlan,
+  clampWait,
+  collectAdaptiveWaits,
+  plannedWaitFor,
+  buildTimingPlan,
 } from "./timing-plan";
 import type { FlowNode } from "./graph-schema";
 
@@ -32,7 +32,7 @@ const TRIGGER: FlowNode = { id: "t1", type: "trigger", label: "Start", position:
 
 describe("coletarEsperasAdaptativas", () => {
   it("collects adaptive waits in graph order with individual guidance", () => {
-    const waits = coletarEsperasAdaptativas([
+    const waits = collectAdaptiveWaits([
       TRIGGER,
       waitSmart("w1", 600_000, 1_800_000, "não insistir de madrugada"),
       WAIT_FIXED,
@@ -45,26 +45,26 @@ describe("coletarEsperasAdaptativas", () => {
   });
 
   it("no adaptive waits returns empty and avoids model calls", () => {
-    expect(coletarEsperasAdaptativas([TRIGGER, WAIT_FIXED])).toEqual([]);
+    expect(collectAdaptiveWaits([TRIGGER, WAIT_FIXED])).toEqual([]);
   });
 });
 
 describe("clampEspera", () => {
   it("retains in-range values", () => {
-    expect(clampEspera(900_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 900_000, clampado: false });
+    expect(clampWait(900_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 900_000, clampado: false });
   });
 
   it("clamps above maximum", () => {
-    expect(clampEspera(10_000_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 1_800_000, clampado: true });
+    expect(clampWait(10_000_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 1_800_000, clampado: true });
   });
 
   it("clamps below minimum", () => {
-    expect(clampEspera(1_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: true });
+    expect(clampWait(1_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: true });
   });
 
   it("nonfinite numbers safely use minimum without overlong waits", () => {
-    expect(clampEspera(Number.NaN, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: false });
-    expect(clampEspera(Number.POSITIVE_INFINITY, 600_000, 1_800_000)).toEqual({
+    expect(clampWait(Number.NaN, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: false });
+    expect(clampWait(Number.POSITIVE_INFINITY, 600_000, 1_800_000)).toEqual({
       escolhido_ms: 600_000,
       clampado: false,
     });
@@ -78,7 +78,7 @@ describe("montarTimingPlan", () => {
   ];
 
   it("clamps against GRAPH and records preclamp AI request", () => {
-    const plan = montarTimingPlan({
+    const plan = buildTimingPlan({
       esperas: waitsLocal,
       propostas: [{ node_id: "w1", aguardar_ms: 3 * 86_400_000, motivo: "esperar 3 dias" }],
       modelo: "anthropic/claude-sonnet-4-6",
@@ -97,7 +97,7 @@ describe("montarTimingPlan", () => {
   });
 
   it("unproposed waits remain OUTSIDE plan for later maximum fallback", () => {
-    const planLocal = montarTimingPlan({
+    const planLocal = buildTimingPlan({
       esperas: waitsLocal,
       propostas: [{ node_id: "w1", aguardar_ms: 900_000, motivo: "ok" }],
       modelo: "m",
@@ -107,7 +107,7 @@ describe("montarTimingPlan", () => {
   });
 
   it("ignores proposals for nonadaptive nodes", () => {
-    const planLocal2 = montarTimingPlan({
+    const planLocal2 = buildTimingPlan({
       esperas: waitsLocal,
       propostas: [{ node_id: "fantasma", aguardar_ms: 900_000, motivo: "x" }],
       modelo: "m",
@@ -118,7 +118,7 @@ describe("montarTimingPlan", () => {
 });
 
 describe("esperaPlanejadaDe", () => {
-  const planLocal3 = montarTimingPlan({
+  const planLocal3 = buildTimingPlan({
     esperas: [{ node_id: "w1", label: "A", min_ms: 600_000, max_ms: 1_800_000 }],
     propostas: [{ node_id: "w1", aguardar_ms: 900_000, motivo: "ok" }],
     modelo: "m",
@@ -126,24 +126,24 @@ describe("esperaPlanejadaDe", () => {
   });
 
   it("returns requested node wait", () => {
-    expect(esperaPlanejadaDe(planLocal3, "w1")?.escolhido_ms).toBe(900_000);
+    expect(plannedWaitFor(planLocal3, "w1")?.escolhido_ms).toBe(900_000);
   });
 
   it("absent plan nodes return null", () => {
-    expect(esperaPlanejadaDe(planLocal3, "w9")).toBeNull();
+    expect(plannedWaitFor(planLocal3, "w9")).toBeNull();
   });
 
   it("null/undefined return null for legacy enrollments", () => {
-    expect(esperaPlanejadaDe(null, "w1")).toBeNull();
-    expect(esperaPlanejadaDe(undefined, "w1")).toBeNull();
+    expect(plannedWaitFor(null, "w1")).toBeNull();
+    expect(plannedWaitFor(undefined, "w1")).toBeNull();
   });
 
 
 
   it("corrupt JSONB returns null without throwing", () => {
-    expect(esperaPlanejadaDe({ esperas: "isto não é objeto" }, "w1")).toBeNull();
-    expect(esperaPlanejadaDe("nem é objeto", "w1")).toBeNull();
-    expect(esperaPlanejadaDe({ esperas: { w1: { escolhido_ms: "muito tempo" } } }, "w1")).toBeNull();
-    expect(esperaPlanejadaDe(42, "w1")).toBeNull();
+    expect(plannedWaitFor({ esperas: "isto não é objeto" }, "w1")).toBeNull();
+    expect(plannedWaitFor("nem é objeto", "w1")).toBeNull();
+    expect(plannedWaitFor({ esperas: { w1: { escolhido_ms: "muito tempo" } } }, "w1")).toBeNull();
+    expect(plannedWaitFor(42, "w1")).toBeNull();
   });
 });

@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { traduzir } from "../lib/i18n/dicionario";
-import type { Alvo } from "./licao";
+import { translate } from "../lib/i18n/dicionario";
+import type { Target } from "./licao";
 
-import { idiomaDaCaptura } from "./configuracao";
-export { idiomaDaCaptura, pastaDaSaida, commitDaFoto, type IdiomaDaCaptura } from "./configuracao";
+import { captureLanguage } from "./configuracao";
+export { captureLanguage, outputDirectory, screenshotCommit, type CaptureLanguage } from "./configuracao";
 const root = path.dirname(new URL(import.meta.url).pathname);
 
 function catalog(name: string): Record<string, string> {
@@ -16,30 +16,30 @@ function catalog(name: string): Record<string, string> {
 const targetsEs = catalog("espanhol-alvos.json");
 const dataEs = catalog("espanhol-demonstracao.json");
 
-export function textoDaInterface(text: string): string {
-  if (idiomaDaCaptura() === "pt-BR") return text;
-  const fromScreen = traduzir(text);
+export function interfaceText(text: string): string {
+  if (captureLanguage() === "pt-BR") return text;
+  const fromScreen = translate(text);
   return fromScreen === text ? (dataEs[text] ?? text) : fromScreen;
 }
 
-export function textoDoAlvo(text: string, regex = false): string {
-  if (idiomaDaCaptura() === "pt-BR") return text;
+export function targetText(text: string, regex = false): string {
+  if (captureLanguage() === "pt-BR") return text;
   if (targetsEs[text]) return targetsEs[text];
-  if (!regex) return textoDaInterface(text);
+  if (!regex) return interfaceText(text);
   const start = text.startsWith("^") ? "^" : "";
   const end = text.endsWith("$") ? "$" : "";
   const middle = text.slice(start.length, end ? -1 : undefined);
-  const translated = textoDaInterface(middle);
+  const translated = interfaceText(middle);
   return translated === middle
     ? text
     : start + translated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + end;
 }
 
 function demoSegment(text: string): string {
-  const direct = textoDoAlvo(text);
+  const direct = targetText(text);
   if (
     direct !== text ||
-    idiomaDaCaptura() === "pt-BR" ||
+    captureLanguage() === "pt-BR" ||
     Object.hasOwn(dataEs, text) ||
     text.length < 8
   )
@@ -54,13 +54,13 @@ function demoSegment(text: string): string {
   return found.length === 1 ? found[0]! : direct;
 }
 
-export function seletorNoIdioma(css: string): string {
-  if (idiomaDaCaptura() === "pt-BR") return css;
+export function localizedSelector(css: string): string {
+  if (captureLanguage() === "pt-BR") return css;
   return css
     .replace(
       /(:text-matches\(\s*)(["'])(.*?)\2/g,
       (_, before: string, quotes: string, text: string) =>
-        before + quotes + textoDoAlvo(text, true) + quotes,
+        before + quotes + targetText(text, true) + quotes,
     )
     .replace(
       /(:(?:has-text|text-is|text)\(\s*)(["'])(.*?)\2(\s*\))/g,
@@ -70,21 +70,21 @@ export function seletorNoIdioma(css: string): string {
     .replace(
       /(\[(?:aria-label|title|placeholder)(?:[~|^$*])?=)(["'])(.*?)\2\]/g,
       (_, before: string, quotes: string, text: string) =>
-        before + quotes + textoDoAlvo(text) + quotes + "]",
+        before + quotes + targetText(text) + quotes + "]",
     );
 }
 
-export function alvoNoIdioma<T extends Alvo>(target: T): T {
+export function localizedTarget<T extends Target>(target: T): T {
   if (target.literal) {
-    return { ...target, ...(target.dentro ? { dentro: alvoNoIdioma(target.dentro) } : {}) };
+    return { ...target, ...(target.dentro ? { dentro: localizedTarget(target.dentro) } : {}) };
   }
   return {
     ...target,
-    ...(target.nome !== undefined ? { nome: textoDoAlvo(target.nome, target.regex) } : {}),
-    ...(target.texto !== undefined ? { texto: textoDoAlvo(target.texto, target.regex) } : {}),
-    ...(target.rotulo !== undefined ? { rotulo: textoDoAlvo(target.rotulo) } : {}),
-    ...(target.placeholder !== undefined ? { placeholder: textoDoAlvo(target.placeholder) } : {}),
-    ...(target.css !== undefined ? { css: seletorNoIdioma(target.css) } : {}),
-    ...(target.dentro ? { dentro: alvoNoIdioma(target.dentro) } : {}),
+    ...(target.nome !== undefined ? { nome: targetText(target.nome, target.regex) } : {}),
+    ...(target.texto !== undefined ? { texto: targetText(target.texto, target.regex) } : {}),
+    ...(target.rotulo !== undefined ? { rotulo: targetText(target.rotulo) } : {}),
+    ...(target.placeholder !== undefined ? { placeholder: targetText(target.placeholder) } : {}),
+    ...(target.css !== undefined ? { css: localizedSelector(target.css) } : {}),
+    ...(target.dentro ? { dentro: localizedTarget(target.dentro) } : {}),
   };
 }

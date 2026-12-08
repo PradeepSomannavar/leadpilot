@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { parseZernioEdicao } from "@/lib/channels/zernio/webhook";
-import { aplicarEdicaoZernio } from "@/lib/channels/zernio/ingest";
+import { parseZernioEdit } from "@/lib/channels/zernio/webhook";
+import { applyZernioEdit } from "@/lib/channels/zernio/ingest";
 
 const zEvent = (event: string, extra: Record<string, unknown> = {}) => ({
   event,
@@ -12,25 +12,25 @@ const zEvent = (event: string, extra: Record<string, unknown> = {}) => ({
 
 describe("event reading (Zernio)", () => {
   it("recognizes edition and brings the new body", () => {
-    const e = parseZernioEdicao(zEvent("message.edited", { content: "preço novo: 300" }));
+    const e = parseZernioEdit(zEvent("message.edited", { content: "preço novo: 300" }));
     expect(e).toMatchObject({ externalId: "wamid.ABC", tipo: "edited", body: "preço novo: 300" });
   });
 
   it("recognizes erasure — that there is no body to bring", () => {
-    const e = parseZernioEdicao(zEvent("message.deleted"));
+    const e = parseZernioEdit(zEvent("message.deleted"));
     expect(e).toMatchObject({ externalId: "wamid.ABC", tipo: "deleted" });
   });
 
   it("new message DOES NOT enter here — there is another way", () => {
 
-    expect(parseZernioEdicao(zEvent("message.received"))).toBeNull();
-    expect(parseZernioEdicao(null)).toBeNull();
+    expect(parseZernioEdit(zEvent("message.received"))).toBeNull();
+    expect(parseZernioEdit(null)).toBeNull();
   });
 
   it("editing from another platform is ignored", () => {
 
     expect(
-      parseZernioEdicao({
+      parseZernioEdit({
         event: "message.edited",
         message: { platform: "instagram", platformMessageId: "x" },
       }),
@@ -38,7 +38,7 @@ describe("event reading (Zernio)", () => {
   });
 
   it("without message id there is nothing to fix", () => {
-    expect(parseZernioEdicao({ event: "message.edited", message: { platform: "whatsapp" } })).toBeNull();
+    expect(parseZernioEdit({ event: "message.edited", message: { platform: "whatsapp" } })).toBeNull();
   });
 });
 
@@ -79,7 +79,7 @@ beforeEach(() => {
 
 describe("apply to the line that already exists", () => {
   it("edition overwrites the body and stamps when", async () => {
-    const r = await aplicarEdicaoZernio(admin, "org", {
+    const r = await applyZernioEdit(admin, "org", {
       externalId: "wamid.ABC",
       tipo: "edited",
       body: "preço novo: 300",
@@ -93,7 +93,7 @@ describe("apply to the line that already exists", () => {
   it("erase DOES NOT erase the line — stamp `revoked_at`", async () => {
 
 
-    await aplicarEdicaoZernio(admin, "org", { externalId: "wamid.ABC", tipo: "deleted", body: null });
+    await applyZernioEdit(admin, "org", { externalId: "wamid.ABC", tipo: "deleted", body: null });
     expect(ops.some((o) => o.op === "delete")).toBe(false);
     const up = ops.find((o) => o.op === "update");
     expect(up?.payload).toHaveProperty("revoked_at");
@@ -104,7 +104,7 @@ describe("apply to the line that already exists", () => {
 
   it("edition without new body does not RESET the text", async () => {
 
-    await aplicarEdicaoZernio(admin, "org", { externalId: "wamid.ABC", tipo: "edited", body: null });
+    await applyZernioEdit(admin, "org", { externalId: "wamid.ABC", tipo: "edited", body: null });
     const up = ops.find((o) => o.op === "update");
     expect(up?.payload).not.toHaveProperty("body");
     expect(up?.payload).toHaveProperty("edited_at");
@@ -113,7 +113,7 @@ describe("apply to the line that already exists", () => {
   it("house by organization AND by external id — never just by id", async () => {
 
 
-    await aplicarEdicaoZernio(admin, "org", { externalId: "wamid.ABC", tipo: "deleted", body: null });
+    await applyZernioEdit(admin, "org", { externalId: "wamid.ABC", tipo: "deleted", body: null });
     const f = Object.fromEntries(ops.find((o) => o.op === "update")!.filtros);
     expect(f).toMatchObject({ organization_id: "org", external_id: "wamid.ABC" });
   });
@@ -121,7 +121,7 @@ describe("apply to the line that already exists", () => {
   it("unknown message returns `sem_alvo`, without inventing line", async () => {
     affected = [];
     expect(
-      await aplicarEdicaoZernio(admin, "org", { externalId: "nao-existe", tipo: "edited", body: "x" }),
+      await applyZernioEdit(admin, "org", { externalId: "nao-existe", tipo: "edited", body: "x" }),
     ).toBe("sem_alvo");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
@@ -132,8 +132,8 @@ describe("the links that disappear without noise", () => {
 
 
     const source = readFileSync("lib/channels/inbound.ts", "utf8");
-    expect(source).toMatch(/await aplicarEdicaoZernio\(/);
-    expect(source.indexOf("parseZernioEdicao")).toBeLessThan(source.indexOf("ingestZernioInbound(admin"));
+    expect(source).toMatch(/await applyZernioEdit\(/);
+    expect(source.indexOf("parseZernioEdit")).toBeLessThan(source.indexOf("ingestZernioInbound(admin"));
   });
 
   it("WAHA matches by ORIGINAL message, not by event ID", () => {
@@ -166,7 +166,7 @@ describe("the links that disappear without noise", () => {
     expect(source).toMatch(/edited/);
 
 
-    expect(source).toMatch(/textoDaApagadaApareceNaInbox/);
+    expect(source).toMatch(/deletedMessageTextAppearsInInbox/);
     const rule = readFileSync("lib/messaging/apagada.ts", "utf8");
     expect(rule).toMatch(/This message was deleted by the contact/);
   });

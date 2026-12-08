@@ -5,18 +5,18 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE } from "@/lib/schemas/settings";
+import { AUTOMATIC_PIPELINE_ENTRY_KEY } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const entradaSchema = z.object({ ativa: z.boolean() });
 
-export type EntradaAutomaticaNoFunilInput = z.infer<typeof entradaSchema>;
+export type AutomaticPipelineEntryInput = z.infer<typeof entradaSchema>;
 
-export type ResultadoDaEntradaAutomatica =
+export type AutomaticEntryResult =
   | { ok: true }
   | {
       ok: false;
@@ -29,9 +29,9 @@ export type ResultadoDaEntradaAutomatica =
         | "erro_ao_gravar";
     };
 
-export async function definirEntradaAutomaticaNoFunil(
-  entrada: EntradaAutomaticaNoFunilInput,
-): Promise<ResultadoDaEntradaAutomatica> {
+export async function setAutomaticPipelineEntry(
+  entrada: AutomaticPipelineEntryInput,
+): Promise<AutomaticEntryResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = entradaSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
@@ -44,7 +44,7 @@ export async function definirEntradaAutomaticaNoFunil(
   // Managers and above configure the pipeline entry rule, as they do for the
   // company's other sales preferences.
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, error: "forbidden_role" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
@@ -61,7 +61,7 @@ export async function definirEntradaAutomaticaNoFunil(
   >;
   const next = {
     ...settings,
-    [ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE]: { ativa: parsed.data.ativa },
+    [AUTOMATIC_PIPELINE_ENTRY_KEY]: { ativa: parsed.data.ativa },
   };
 
   const { error } = await admin

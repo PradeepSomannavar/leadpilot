@@ -27,10 +27,10 @@ import "@/lib/automation/actions/register-all";
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import {
   GATILHO_DE_DATA_DO_FUNIL,
-  chaveDeDisparo,
+  triggerKey,
 } from "@/lib/automation/gatilho-de-data-do-funil";
 import { env } from "@/lib/env";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 
 import { GET } from "@/app/api/v1/cron/lead-date-field-due/route";
 
@@ -328,7 +328,7 @@ describe("the funnel date scan", () => {
     expect(
       emitted!.p_entity_kind,
       "o motor compara a entidade do evento com ENTIDADE_ESPERADA_POR_GATILHO e descarta o evento calado quando divergem",
-    ).toBe(ENTIDADE_ESPERADA_POR_GATILHO[GATILHO_DE_DATA_DO_FUNIL]);
+    ).toBe(EXPECTED_ENTITY_BY_TRIGGER[GATILHO_DE_DATA_DO_FUNIL]);
     expect(emitted!.p_entity_kind).toBe("crm_lead");
     expect(
       (emitted!.p_payload as Row).rule_id,
@@ -513,6 +513,6 @@ describe("the engine respects the driven event", () => {
   });
 
   it("the key to the lock is rule+lead, not just the lead", () => {
-    expect(chaveDeDisparo(RULE_240, LEAD_ATELIE)).toBe(`${RULE_240}:${LEAD_ATELIE}`);
+    expect(triggerKey(RULE_240, LEAD_ATELIE)).toBe(`${RULE_240}:${LEAD_ATELIE}`);
   });
 });

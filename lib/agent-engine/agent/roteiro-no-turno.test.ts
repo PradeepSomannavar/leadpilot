@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FlowGraph } from '@/lib/followup/graph-schema';
-import { garantirPerguntaDoRoteiro, perguntaDoRoteiroPodeSair, prepararRoteiroDoTurno, type RoteiroDoTurno, type ValidarResposta } from './roteiro-no-turno';
+import { ensureScriptQuestion, canSendScriptQuestion, prepareTurnScript, type TurnScript, type ValidateReply } from './roteiro-no-turno';
 
 const GRAPH: FlowGraph = {
   nodes: [
@@ -180,12 +180,12 @@ const turn = {
   mensagens: [{ de: 'cliente' as const, texto: 'quero financiar, meu nome é Lia Mendes' }],
 };
 
-const withoutRead: ValidarResposta = async () => ({ resultado: 'nao_respondeu' });
+const withoutRead: ValidateReply = async () => ({ resultado: 'nao_respondeu' });
 
 describe('prepararRoteiroDoTurno', () => {
   it('disabled switch: null without any query, even with an ongoing script', async () => {
     const b = database({ roteiroJaExiste: true });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => false, validar: withoutRead, log: log() as never },
       turn,
     );
@@ -195,7 +195,7 @@ describe('prepararRoteiroDoTurno', () => {
 
   it('no script or trigger word: null, creates nothing', async () => {
     const b = database({ mensagem: { body: 'oi, tudo bem?' } });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -205,7 +205,7 @@ describe('prepararRoteiroDoTurno', () => {
 
   it('trigger word starts script; without validator reading, trigger text is NOT an answer', async () => {
     const b = database();
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       turn,
     );
@@ -217,7 +217,7 @@ describe('prepararRoteiroDoTurno', () => {
 
   it('deterministic capture does not run in the starting turn: "sim, quero financiar" does not answer CNH', async () => {
     const b = database({ grafo: GRAPH_YES_NOT, mensagem: { body: 'sim, quero financiar' } });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'sim, quero financiar' },
     );
@@ -228,7 +228,7 @@ describe('prepararRoteiroDoTurno', () => {
 
   it('starting turn immediately records what the validator read from the message', async () => {
     const b = database();
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       {
         pool: b.pool,
         moduloLigado: async () => true,
@@ -243,7 +243,7 @@ describe('prepararRoteiroDoTurno', () => {
 
   it('router starts the intent\'s script without checking trigger words', async () => {
     const b = database({ mensagem: { body: 'oi' } });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi', flowPointerDoRoteador: 'ptr-1' },
     );
@@ -254,7 +254,7 @@ describe('prepararRoteiroDoTurno', () => {
   it('turn logs never include customer text or read values', async () => {
     const b = database({ roteiroJaExiste: true, mensagem: { body: 'meu CPF é 529.982.247-25 e sou Lia Mendes' } });
     const l = log();
-    await prepararRoteiroDoTurno(
+    await prepareTurnScript(
       {
         pool: b.pool,
         moduloLigado: async () => true,
@@ -271,7 +271,7 @@ describe('prepararRoteiroDoTurno', () => {
 
   it('failed database: turn continues without script (null), with a warning', async () => {
     const l = log();
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       {
         pool: { query: async () => { throw new Error('conexão caiu'); } } as unknown as pg.Pool,
         moduloLigado: async () => true,
@@ -299,7 +299,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
 
   it('⭐ card at the stage and no trigger word: script starts with stage origin in the trace', async () => {
     const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger, etapaDoContato: STAGE });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -317,7 +317,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
       mensagem: withoutTrigger,
       etapaDoContato: '22222222-2222-4222-8222-222222222222',
     });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -327,7 +327,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
 
   it('contact without card: no stage enables it and script search is not repeated unnecessarily', async () => {
     const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -339,7 +339,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
 
   it('⭐ ROUTER overrides stage: selected script means no stage read', async () => {
     const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger, etapaDoContato: STAGE });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi', flowPointerDoRoteador: 'ptr-1' },
     );
@@ -354,7 +354,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
       settings: { max_tentativas_pergunta: 3, gatilhos: ['financiar'], etapas_do_funil: [STAGE] },
     };
     const b = database({ grafo: graphLocal, mensagem: { body: 'quero financiar' }, etapaDoContato: STAGE });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'quero financiar' },
     );
@@ -373,8 +373,8 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
       enrollments: [{ pointer_id: 'ptr-1', started_at: AFTER_FROM_INPUT }],
     });
     const deps = { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never };
-    const first = await prepararRoteiroDoTurno(deps, { ...turn, texto: 'oi, tudo bem?' });
-    const second = await prepararRoteiroDoTurno(deps, { ...turn, texto: 'oi de novo' });
+    const first = await prepareTurnScript(deps, { ...turn, texto: 'oi, tudo bem?' });
+    const second = await prepareTurnScript(deps, { ...turn, texto: 'oi de novo' });
     expect(first).toBeNull();
     expect(second).toBeNull();
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(false);
@@ -387,7 +387,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
       etapaDoContato: STAGE,
       enrollments: [{ pointer_id: 'ptr-1', started_at: BEFORE_FROM_INPUT }],
     });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -406,7 +406,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
       cardCriadoEm: INPUT_OF_CARD,
       enrollments: [{ pointer_id: 'ptr-1', started_at: AFTER_FROM_INPUT }],
     });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -423,7 +423,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
       etapaDoContato: STAGE,
       statusDoCard: 'won',
     });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -437,7 +437,7 @@ describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
 
 
     const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger, etapaDoContato: STAGE });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, texto: 'oi, tudo bem?' },
     );
@@ -451,7 +451,7 @@ describe('media and retry (proof finding 8; PR review 1)', () => {
   it('sticker or untranscribed audio: neither attempt nor validator', async () => {
     const b = database({ roteiroJaExiste: true, mensagem: { body: null, media_derived_text: null } });
     const validate = vi.fn(withoutRead);
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: validate, log: log() as never },
       { ...turn, texto: '[sticker]' },
     );
@@ -467,7 +467,7 @@ describe('media and retry (proof finding 8; PR review 1)', () => {
   it('TRANSCRIBED audio: script reads transcription without history framing', async () => {
     const b = database({ roteiroJaExiste: true, mensagem: { body: null, media_derived_text: 'meu nome é Lia Mendes' } });
     const validateLocal = vi.fn(withoutRead);
-    await prepararRoteiroDoTurno(
+    await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: validateLocal, log: log() as never },
       { ...turn, texto: '[Mídia do cliente: ele enviou um áudio…]\nConteúdo: meu nome é Lia Mendes' },
     );
@@ -478,8 +478,8 @@ describe('media and retry (proof finding 8; PR review 1)', () => {
     const b = database({ roteiroJaExiste: true });
     const validateLocal2 = vi.fn(withoutRead);
     const deps = { pool: b.pool, moduloLigado: async () => true, validar: validateLocal2, log: log() as never };
-    await prepararRoteiroDoTurno(deps, turn);
-    await prepararRoteiroDoTurno(deps, turn);
+    await prepareTurnScript(deps, turn);
+    await prepareTurnScript(deps, turn);
     expect(validateLocal2).toHaveBeenCalledTimes(1);
   });
 });
@@ -487,8 +487,8 @@ describe('media and retry (proof finding 8; PR review 1)', () => {
 describe('adversarial PR review 2 — invented data', () => {
   it('⭐ script STARTING turn: "sim, quero financiar" does not become tem_cnh = true', async () => {
     const b = database({ grafo: GRAPH_YES_NOT, mensagem: { body: 'sim, quero financiar' } });
-    const validateLocal3 = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
-    const r = await prepararRoteiroDoTurno(
+    const validateLocal3 = vi.fn<ValidateReply>(async () => ({ resultado: 'nao_respondeu' }));
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: validateLocal3, log: log() as never },
       { ...turn, texto: 'sim, quero financiar' },
     );
@@ -505,8 +505,8 @@ describe('adversarial PR review 2 — invented data', () => {
       mensagem: { body: 'sim' },
       perguntasFeitas: ['tem_cnh'],
     });
-    const validateLocal4 = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
-    await prepararRoteiroDoTurno(
+    const validateLocal4 = vi.fn<ValidateReply>(async () => ({ resultado: 'nao_respondeu' }));
+    await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: validateLocal4, log: log() as never },
       { ...turn, texto: 'sim' },
     );
@@ -549,11 +549,11 @@ describe('adversarial PR review 2 — invented data', () => {
       perguntasFeitas: ['cidade', 'tem_cnh'],
       tentativas: { cidade: 3 },
     });
-    const validateLocal5 = vi.fn<ValidarResposta>(async () => ({
+    const validateLocal5 = vi.fn<ValidateReply>(async () => ({
       resultado: 'respondeu',
       respostas: [{ campo: 'cidade', valor: 'Campinas' }],
     }));
-    await prepararRoteiroDoTurno(
+    await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: validateLocal5, log: log() as never },
       { ...turn, texto: 'ah, eu moro em Campinas' },
     );
@@ -574,13 +574,13 @@ describe('adversarial PR review 2 — invented data', () => {
         { id: 'm2', body: 'meu cpf é 529.982.247-25' },
       ],
     });
-    const validateLocal6 = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
+    const validateLocal6 = vi.fn<ValidateReply>(async () => ({ resultado: 'nao_respondeu' }));
     const deps = { pool: b.pool, moduloLigado: async () => true, validar: validateLocal6, log: log() as never };
-    await prepararRoteiroDoTurno(deps, { ...turn, messageId: 'm1', texto: 'oi' });
+    await prepareTurnScript(deps, { ...turn, messageId: 'm1', texto: 'oi' });
     expect(validateLocal6).toHaveBeenCalledWith(
       expect.objectContaining({ textoAtual: 'oi\nmeu cpf é 529.982.247-25' }),
     );
-    await prepararRoteiroDoTurno(deps, { ...turn, messageId: 'm1', texto: 'oi' });
+    await prepareTurnScript(deps, { ...turn, messageId: 'm1', texto: 'oi' });
     expect(validateLocal6).toHaveBeenCalledTimes(1);
   });
 });
@@ -588,7 +588,7 @@ describe('adversarial PR review 2 — invented data', () => {
 describe('garantirPerguntaDoRoteiro', () => {
   async function scriptActive() {
     const b = database({ roteiroJaExiste: true });
-    const r = await prepararRoteiroDoTurno(
+    const r = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, messageId: null },
     );
@@ -598,7 +598,7 @@ describe('garantirPerguntaDoRoteiro', () => {
   it('model already asked: engine does not ask again', async () => {
     const { roteiro: script, b } = await scriptActive();
     const send = vi.fn(async () => true);
-    await garantirPerguntaDoRoteiro(
+    await ensureScriptQuestion(
       { pool: b.pool, log: log() as never },
       { organizationId: 'org', roteiro: script, corposEnviados: ['Great! What is your full name?'], enviar: send },
     );
@@ -608,7 +608,7 @@ describe('garantirPerguntaDoRoteiro', () => {
   it('model did not ask: engine sends the question through the chain', async () => {
     const { roteiro: scriptLocal, b } = await scriptActive();
     const sendLocal = vi.fn(async () => true);
-    await garantirPerguntaDoRoteiro(
+    await ensureScriptQuestion(
       { pool: b.pool, log: log() as never },
       { organizationId: 'org', roteiro: scriptLocal, corposEnviados: ['Temos várias opções de financiamento.'], enviar: sendLocal },
     );
@@ -617,9 +617,9 @@ describe('garantirPerguntaDoRoteiro', () => {
 });
 
 describe('#1943 — turn discarded as stale does not emit the script question', () => {
-  async function scriptActiveWithDiscard(): Promise<{ roteiro: RoteiroDoTurno; b: ReturnType<typeof database> }> {
+  async function scriptActiveWithDiscard(): Promise<{ roteiro: TurnScript; b: ReturnType<typeof database> }> {
     const b = database({ roteiroJaExiste: true });
-    const scriptLocal2 = await prepararRoteiroDoTurno(
+    const scriptLocal2 = await prepareTurnScript(
       { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
       { ...turn, messageId: null },
     );
@@ -627,19 +627,19 @@ describe('#1943 — turn discarded as stale does not emit the script question', 
   }
 
   it('perguntaDoRoteiroPodeSair: discarded turn vetoes; send cap still applies', () => {
-    expect(perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 })).toBe(false);
-    expect(perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 4, maxSendsPerTurn: 5 })).toBe(false);
+    expect(canSendScriptQuestion({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 })).toBe(false);
+    expect(canSendScriptQuestion({ turnoDescartado: true, seq: 4, maxSendsPerTurn: 5 })).toBe(false);
 
-    expect(perguntaDoRoteiroPodeSair({ turnoDescartado: false, seq: 0, maxSendsPerTurn: 5 })).toBe(true);
-    expect(perguntaDoRoteiroPodeSair({ turnoDescartado: false, seq: 5, maxSendsPerTurn: 5 })).toBe(false);
+    expect(canSendScriptQuestion({ turnoDescartado: false, seq: 0, maxSendsPerTurn: 5 })).toBe(true);
+    expect(canSendScriptQuestion({ turnoDescartado: false, seq: 5, maxSendsPerTurn: 5 })).toBe(false);
   });
 
   it('⭐ discarded turn: garantirPerguntaDoRoteiro neither sends nor records roteiro_pergunta_feita', async () => {
     const { roteiro: scriptLocal3, b } = await scriptActiveWithDiscard();
     const sendLocal2 = vi.fn(async () =>
-      perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 }),
+      canSendScriptQuestion({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 }),
     );
-    await garantirPerguntaDoRoteiro(
+    await ensureScriptQuestion(
       { pool: b.pool, log: log() as never },
       { organizationId: 'org', roteiro: scriptLocal3, corposEnviados: [], enviar: sendLocal2 },
     );
@@ -658,12 +658,12 @@ describe('#1943 — turn discarded as stale does not emit the script question', 
     const guard = src.indexOf("code: 'resposta_obsoleta'");
 
 
-    const sendsScript = src.indexOf('!perguntaDoRoteiroPodeSair(');
+    const sendsScript = src.indexOf('!canSendScriptQuestion(');
     const markDiscard = src.indexOf('turnoDescartado = true');
     expect(markDiscard).toBeGreaterThan(0);
 
     expect(src.split('turnoDescartado = true').length - 1).toBe(1);
-    expect(markDiscard).toBeGreaterThan(src.indexOf('await respostaFicouObsoleta('));
+    expect(markDiscard).toBeGreaterThan(src.indexOf('await hasReplyBecomeStale('));
     expect(markDiscard).toBeLessThan(guard);
     expect(sendsScript).toBeGreaterThan(guard);
     const aroundOfSend = src.slice(sendsScript, sendsScript + 200);
@@ -673,7 +673,7 @@ describe('#1943 — turn discarded as stale does not emit the script question', 
 
 describe('turn order (finding 5 of #1130 proof)', () => {
   const src = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-  const call = src.indexOf('await prepararRoteiroDoTurno(');
+  const call = src.indexOf('await prepareTurnScript(');
 
   it('script enters AFTER pause, human request and ambiguous opt-out', () => {
     expect(call).toBeGreaterThan(0);

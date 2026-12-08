@@ -6,8 +6,8 @@ import { type ApiError } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { seAvisosDesligado } from "@/lib/avisos/modulo";
-import { enviarPushDaOrg } from "@/lib/notifications/web_push";
+import { ifNoticesDisabled } from "@/lib/avisos/modulo";
+import { sendOrgPush } from "@/lib/notifications/web_push";
 
 import { POST } from "./route";
 
@@ -15,9 +15,9 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/avisos/modulo", () => ({ seAvisosDesligado: vi.fn(async () => null) }));
+vi.mock("@/lib/avisos/modulo", () => ({ ifNoticesDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushDaOrg: vi.fn(async () => undefined),
+  sendOrgPush: vi.fn(async () => undefined),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   vi.clearAllMocks();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(seAvisosDesligado).mockResolvedValue(null);
+  vi.mocked(ifNoticesDisabled).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG },
@@ -90,8 +90,8 @@ describe("POST /api/v1/avisos", () => {
       // `not null default now()`, and explicit `null` does not trigger the default (23502).
       expect.objectContaining({ organization_id: ORG, autor_id: AUTHOR, publicar_em: NOW.toISOString() }),
     );
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
-    expect(enviarPushDaOrg).toHaveBeenCalledWith(
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
+    expect(sendOrgPush).toHaveBeenCalledWith(
       ORG,
       expect.objectContaining({ title: "Manutenção às 22h" }),
     );
@@ -111,7 +111,7 @@ describe("POST /api/v1/avisos", () => {
     // The key assertion: the scheduled announcement is neither stored nor pushed.
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(database.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("rejects a time one second beyond the clock tolerance", async () => {
@@ -123,7 +123,7 @@ describe("POST /api/v1/avisos", () => {
 
     expect(response.status).toBe(400);
     expect(database.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("absorbs a client clock that is a few seconds ahead and stores it as now", async () => {
@@ -137,7 +137,7 @@ describe("POST /api/v1/avisos", () => {
     expect(database.insert).toHaveBeenCalledWith(
       expect.objectContaining({ publicar_em: NOW.toISOString() }),
     );
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
   });
 
   it("accepts and publishes `publicar_em` in the past", async () => {
@@ -149,7 +149,7 @@ describe("POST /api/v1/avisos", () => {
 
     expect(response.status).toBe(201);
     expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ publicar_em: past }));
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
   });
 
   it("stores but does NOT publish an already-expired announcement", async () => {
@@ -160,7 +160,7 @@ describe("POST /api/v1/avisos", () => {
     const response = await POST(makeRequest({ ...VALID_BODY, expira_em: past }));
 
     expect(response.status).toBe(201);
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("no accepted announcement is created with `publicar_em` in the future", async () => {
@@ -214,7 +214,7 @@ describe("POST /api/v1/avisos", () => {
 
     expect(response.status).toBe(403);
     expect(database.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("rejects read-only support impersonation before storing or pushing", async () => {
@@ -232,11 +232,11 @@ describe("POST /api/v1/avisos", () => {
     expect(response.status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
     expect(database.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("disabled module (the default): 404 before authorization, storage, or push", async () => {
-    vi.mocked(seAvisosDesligado).mockResolvedValue(
+    vi.mocked(ifNoticesDisabled).mockResolvedValue(
       NextResponse.json<ApiError>({ error: { code: "not_found", message: "Not found." } }, { status: 404 }),
     );
     const database = databaseWithInsertedAnnouncement(savedAnnouncement());
@@ -248,7 +248,7 @@ describe("POST /api/v1/avisos", () => {
     expect(requireSupportWrite).not.toHaveBeenCalled();
     expect(requireRole).not.toHaveBeenCalled();
     expect(database.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -284,7 +284,7 @@ describe("POST /api/v1/avisos", () => {
       expect(response.status).toBe(400);
     }
     expect(database.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
   it("the push body is truncated while the stored announcement remains intact", async () => {
@@ -296,7 +296,7 @@ describe("POST /api/v1/avisos", () => {
 
     expect(response.status).toBe(201);
     expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ corpo: longBody }));
-    const pushPayload = vi.mocked(enviarPushDaOrg).mock.calls[0]![1];
+    const pushPayload = vi.mocked(sendOrgPush).mock.calls[0]![1];
     expect(pushPayload.body.length).toBeLessThan(longBody.length);
     expect(pushPayload.body.endsWith("…")).toBe(true);
   });

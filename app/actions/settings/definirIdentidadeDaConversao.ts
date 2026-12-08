@@ -8,13 +8,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { FORMA_DO_ID_META } from "@/lib/plataformas-de-anuncio/meta/identidade";
+import { META_ID_PATTERN } from "@/lib/plataformas-de-anuncio/meta/identidade";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoIdentidadeDaConversao =
+export type ConversionIdentityResult =
   | { ok: true }
   | {
       ok: false;
@@ -31,18 +31,18 @@ export type ResultadoIdentidadeDaConversao =
 const idMeta = z
   .string()
   .trim()
-  .refine((v) => v === "" || FORMA_DO_ID_META.test(v), "digits only, 5 to 64");
+  .refine((v) => v === "" || META_ID_PATTERN.test(v), "digits only, 5 to 64");
 
 const entradaSchema = z.object({
   page_id: idMeta,
   whatsapp_business_account_id: idMeta,
 });
 
-export type IdentidadeDaConversaoInput = z.infer<typeof entradaSchema>;
+export type ConversionIdentityInput = z.infer<typeof entradaSchema>;
 
-export async function definirIdentidadeDaConversao(
-  input: IdentidadeDaConversaoInput,
-): Promise<ResultadoIdentidadeDaConversao> {
+export async function setConversionIdentity(
+  input: ConversionIdentityInput,
+): Promise<ConversionIdentityResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
@@ -52,8 +52,8 @@ export async function definirIdentidadeDaConversao(
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(user, org)) return { ok: false, error: "forbidden_role" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (!canManageCompany(user, org)) return { ok: false, error: "forbidden_role" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin

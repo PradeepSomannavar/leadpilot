@@ -6,8 +6,8 @@ import {
   RETORNO_MIN_AHEAD_MS_PADRAO,
   RETORNO_STAGGER_WINDOW_MS_PADRAO,
 } from '@/lib/followup/janela';
-import { esforcoDeRaciocinioOpenAI } from '@/lib/agent-engine/edge/llm/providers';
-import { intervaloDoPollingDoEnv, tetoDoRecuoDoEnv } from '@/lib/agent-engine/queue/recuo';
+import { openAIReasoningEffort } from '@/lib/agent-engine/edge/llm/providers';
+import { pollingIntervalFromEnv, backoffCapFromEnv } from '@/lib/agent-engine/queue/recuo';
 
 
 const envWarning = (message: string): void => {
@@ -50,7 +50,7 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((raw) =>
-      intervaloDoPollingDoEnv(raw, {
+      pollingIntervalFromEnv(raw, {
         nome: 'QUEUE_POLL_INTERVAL_MS',
         padraoMs: 2_000,
         avisar: envWarning,
@@ -61,7 +61,7 @@ const envSchema = z.object({
   QUEUE_IDLE_MAX_INTERVAL_MS: z
     .string()
     .optional()
-    .transform((raw) => tetoDoRecuoDoEnv(raw, { nome: 'QUEUE_IDLE_MAX_INTERVAL_MS', avisar: envWarning })),
+    .transform((raw) => backoffCapFromEnv(raw, { nome: 'QUEUE_IDLE_MAX_INTERVAL_MS', avisar: envWarning })),
 
 
   QUEUE_CLAIM_RETRY_INTERVAL_MS: z.coerce.number().int().positive().default(250),
@@ -149,7 +149,7 @@ const envSchema = z.object({
 
         if (v === undefined) return true;
         try {
-          esforcoDeRaciocinioOpenAI(v);
+          openAIReasoningEffort(v);
           return true;
         } catch {
           return false;

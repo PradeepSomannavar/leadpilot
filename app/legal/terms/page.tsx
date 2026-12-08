@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { nomeDoOperador, resolverOperador } from "@/lib/legal/operador";
+import { operatorName, resolverOperador } from "@/lib/legal/operador";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Terms of Use" };
 
 export default async function TermsPage() {
   const op = await resolverOperador();
-  const operador = nomeDoOperador(op);
+  const operador = operatorName(op);
 
   // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
   // resolve o idioma direto, como `admin/forbidden/page.tsx`.
@@ -19,10 +19,10 @@ export default async function TermsPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const idioma = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <>

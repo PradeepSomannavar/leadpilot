@@ -1,42 +1,42 @@
 
 import type pg from 'pg';
 
-import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, contextoDoClassificador } from '@/lib/ai/classifier-context';
+import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, classifierContext } from '@/lib/ai/classifier-context';
 
-import { consultarJevNoRoteador } from '@/lib/ai/decisao/roteador';
-import type { DependenciasDoPonto } from '@/lib/ai/decisao/ponto';
+import { consultJevInRouter } from '@/lib/ai/decisao/roteador';
+import type { PointDependencies } from '@/lib/ai/decisao/ponto';
 
 import type { Logger } from '../obs/logger';
 import type { LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { temIaDeSempre } from '../edge/llm/credentials';
-import { agenteDaCampanhaDaConversa } from './agente-da-campanha';
-import { agentePorRemetente } from './sender-routing';
-import { registrarDecisaoDoRoteador } from './router-decision-log';
+import { hasUsualAi } from '../edge/llm/credentials';
+import { conversationCampaignAgent } from './agente-da-campanha';
+import { agentBySender } from './sender-routing';
+import { recordRouterDecision } from './router-decision-log';
 import { loadActiveRouter, type LoadedRouter, type RouterMember } from './router-config';
-import { roteadorPorRemetente } from './transferir-agente';
-import type { PassagemRecebida } from './passagem-do-roteador';
+import { routerBySender } from './transferir-agente';
+import type { ReceivedHandoff } from './passagem-do-roteador';
 import {
-  escolherAgenteDoNumero,
+  chooseAgentForNumber,
   loadPublishedAgentConfig,
   loadPublishedAgentConfigById,
-  type CandidatoNoRastroDoPublico,
-  type EscolhaDoNumero,
+  type AudienceTraceCandidate,
+  type NumberChoice,
   type PublishedAgentConfig,
-  type RastroDoPublico,
+  type AudienceTrace,
 } from './agent-config';
 import { classifyIntent, type ClassifierContextMessage, type IntentVerdict } from './intent-classifier';
 import {
-  avaliarAgentePeloPublico,
-  ErroDeLeituraDoPublico,
-  filtrarMembrosPeloPublico,
+  evaluateAgentByAudience,
+  AudienceReadError,
+  filterMembersByAudience,
 } from './publico-no-roteador';
-import { carregarFatosDoContato, type FatosDoContato } from './publico-do-gatilho';
+import { loadContactFacts, type ContactFacts } from './publico-do-gatilho';
 import {
-  carregarFatosDoCrmDoContato,
-  temFatosDoCrm,
-  type LeituraDosFatosDoCrm,
+  loadContactCrmFacts,
+  hasCrmFacts,
+  type CrmFactsRead,
 } from './fatos-do-crm-do-contato';
-import { corpoDaMensagem, type CorpoDaMensagemRow } from '../edge/crm/get-lead-context';
+import { messageBody, type MessageBodyRow } from '../edge/crm/get-lead-context';
 
 
 export interface TurnAgentResolution {
@@ -62,9 +62,9 @@ export interface TurnAgentResolution {
 
   silencioPeloPublico?: boolean;
 
-  rastroDoPublico?: RastroDoPublico;
+  rastroDoPublico?: AudienceTrace;
 
-  passagemRecebida?: PassagemRecebida;
+  passagemRecebida?: ReceivedHandoff;
 
   passagemAoClienteDoRouter?: string;
 }
@@ -72,28 +72,28 @@ export interface TurnAgentResolution {
 export interface ResolveTurnAgentDeps {
   log: Logger;
 
-  agenteDaCampanha?: typeof agenteDaCampanhaDaConversa;
+  agenteDaCampanha?: typeof conversationCampaignAgent;
   loadActiveRouter?: typeof loadActiveRouter;
   loadPublishedAgentConfigById?: typeof loadPublishedAgentConfigById;
   loadPublishedAgentConfig?: typeof loadPublishedAgentConfig;
 
-  escolherAgenteDoNumero?: typeof escolherAgenteDoNumero;
+  escolherAgenteDoNumero?: typeof chooseAgentForNumber;
   classifyIntent?: typeof classifyIntent;
 
-  carregarFatosDoCrmDoContato?: typeof carregarFatosDoCrmDoContato;
+  carregarFatosDoCrmDoContato?: typeof loadContactCrmFacts;
 
-  carregarFatosDoPublico?: typeof carregarFatosDoContato;
+  carregarFatosDoPublico?: typeof loadContactFacts;
 
-  consultarJev?: typeof consultarJevNoRoteador;
+  consultarJev?: typeof consultJevInRouter;
 
-  jev?: DependenciasDoPonto;
-  registrarDecisao?: typeof registrarDecisaoDoRoteador;
+  jev?: PointDependencies;
+  registrarDecisao?: typeof recordRouterDecision;
 
-  temIaDeSempre?: typeof temIaDeSempre;
+  temIaDeSempre?: typeof hasUsualAi;
 }
 
 
-export type DestinoDoVeredito =
+export type VerdictDestination =
   | {
       membro: RouterMember;
       outcome: 'sticky' | 'classified' | 'reclassified';
@@ -103,14 +103,14 @@ export type DestinoDoVeredito =
   | { membro: null; outcome: 'no_match' | 'classifier_failed'; confidence: number | null };
 
 
-export function vereditoConfiavelDoRoteador(router: LoadedRouter, verdict: IntentVerdict | null): boolean {
+export function trustedRouterVerdict(router: LoadedRouter, verdict: IntentVerdict | null): boolean {
   return verdict !== null && verdict.falhou !== true && verdict.intentName !== null &&
     verdict.confidence >= router.minConfidence &&
     router.members.some((m) => m.intentName === verdict.intentName);
 }
 
 
-export function passagemExplicitaPendente(
+export function pendingExplicitHandoff(
   activeAgentSetAt: string | Date | null,
   activeAgentTransferAt: string | Date | null,
 ): boolean {
@@ -120,13 +120,13 @@ export function passagemExplicitaPendente(
   return handoff === new Date(activeAgentSetAt).getTime();
 }
 
-export function destinoDoVeredito(
+export function verdictDestination(
   router: LoadedRouter,
   stickyMember: RouterMember | undefined,
   stickyIntent: string | null,
   verdict: IntentVerdict | null,
   handoffExplicit = false,
-): DestinoDoVeredito {
+): VerdictDestination {
 
 
   if (verdict === null) {
@@ -161,7 +161,7 @@ export function destinoDoVeredito(
 }
 
 
-export function agenteDoDestino(router: LoadedRouter, destino: DestinoDoVeredito): string {
+export function destinationAgent(router: LoadedRouter, destino: VerdictDestination): string {
   return destino.membro?.agentId ?? router.fallbackAgentId ?? 'fallback';
 }
 
@@ -193,19 +193,19 @@ export async function resolveTurnAgent(
   const _loadAgentById = deps.loadPublishedAgentConfigById ?? loadPublishedAgentConfigById;
 
 
-  const _selectOfNumber: typeof escolherAgenteDoNumero =
+  const _selectOfNumber: typeof chooseAgentForNumber =
     deps.escolherAgenteDoNumero ??
     (deps.loadPublishedAgentConfig !== undefined
       ? async (db, org, session, contact) => ({
           config: await deps.loadPublishedAgentConfig!(db, org, session, contact),
           motivo: 'primeiro_da_fila' as const,
         })
-      : escolherAgenteDoNumero);
+      : chooseAgentForNumber);
 
-  const agentOfNumber = (): Promise<EscolhaDoNumero> =>
+  const agentOfNumber = (): Promise<NumberChoice> =>
     _selectOfNumber(db, input.tenantId, input.channelSessionId, input.leadId);
 
-  const traceOfAudience = (selection: EscolhaDoNumero): Pick<TurnAgentResolution, 'rastroDoPublico'> => {
+  const traceOfAudience = (selection: NumberChoice): Pick<TurnAgentResolution, 'rastroDoPublico'> => {
     const trace = selection.rastro;
     if (trace === undefined) return {};
     deps.log.info('público do agente: quem foi considerado no número (#3722)', {
@@ -226,8 +226,8 @@ export async function resolveTurnAgent(
     return { rastroDoPublico: trace };
   };
   const _classifyIntent = deps.classifyIntent ?? classifyIntent;
-  const _loadFactsOfCrm = deps.carregarFatosDoCrmDoContato ?? carregarFatosDoCrmDoContato;
-  const _queryJev = deps.consultarJev ?? consultarJevNoRoteador;
+  const _loadFactsOfCrm = deps.carregarFatosDoCrmDoContato ?? loadContactCrmFacts;
+  const _queryJev = deps.consultarJev ?? consultJevInRouter;
 
 
 
@@ -236,9 +236,9 @@ export async function resolveTurnAgent(
   try {
     const routerOfNumber = await _loadActiveRouter(db, input.tenantId, input.channelSessionId);
     routerLoaded = true;
-    hasRulesOfSender = routerOfNumber !== null && roteadorPorRemetente(routerOfNumber);
+    hasRulesOfSender = routerOfNumber !== null && routerBySender(routerOfNumber);
     if (routerOfNumber && hasRulesOfSender) {
-      const { agentId, reserved } = await agentePorRemetente(db, input, routerOfNumber);
+      const { agentId, reserved } = await agentBySender(db, input, routerOfNumber);
 
 
       const destino = agentId ?? routerOfNumber.fallbackAgentId;
@@ -252,7 +252,7 @@ export async function resolveTurnAgent(
     }
 
 
-    const _agentFromCampaign = deps.agenteDaCampanha ?? agenteDaCampanhaDaConversa;
+    const _agentFromCampaign = deps.agenteDaCampanha ?? conversationCampaignAgent;
     const idFromCampaign = await _agentFromCampaign(db, input.tenantId, input.conversationId);
     if (idFromCampaign !== null) {
       const config = await _loadAgentById(db, input.tenantId, idFromCampaign);
@@ -286,24 +286,24 @@ export async function resolveTurnAgent(
 
 
 
-    const _loadFactsOfAudience = deps.carregarFatosDoPublico ?? carregarFatosDoContato;
-    let factsOfAudiencePromise: Promise<FatosDoContato> | null = null;
-    const readFactsOfAudience = (): Promise<FatosDoContato> => {
+    const _loadFactsOfAudience = deps.carregarFatosDoPublico ?? loadContactFacts;
+    let factsOfAudiencePromise: Promise<ContactFacts> | null = null;
+    const readFactsOfAudience = (): Promise<ContactFacts> => {
       if (factsOfAudiencePromise === null) {
         factsOfAudiencePromise = _loadFactsOfAudience(db, input.tenantId, input.leadId).catch((cause) => {
 
 
-          throw new ErroDeLeituraDoPublico(cause);
+          throw new AudienceReadError(cause);
         });
       }
       return factsOfAudiencePromise;
     };
-    const filterOfAudience = await filtrarMembrosPeloPublico(routerOfNumber, readFactsOfAudience);
+    const filterOfAudience = await filterMembersByAudience(routerOfNumber, readFactsOfAudience);
     const router = filterOfAudience.router;
 
 
 
-    let candidateOfFallback: CandidatoNoRastroDoPublico | null = null;
+    let candidateOfFallback: AudienceTraceCandidate | null = null;
     let traceRecorded = false;
 
 
@@ -314,7 +314,7 @@ export async function resolveTurnAgent(
           ? filterOfAudience.rastro.candidatos
           : [...filterOfAudience.rastro.candidatos, candidateOfFallback];
       const blocked = filterOfAudience.barrados + (candidateOfFallback?.decisao?.passa === false ? 1 : 0);
-      const traceLocal: RastroDoPublico = {
+      const traceLocal: AudienceTrace = {
         ...filterOfAudience.rastro,
         candidatos: candidates,
         barrados: blocked,
@@ -391,7 +391,7 @@ export async function resolveTurnAgent(
 
 
       if (agentConfig !== null) {
-        const evaluated = await avaliarAgentePeloPublico(
+        const evaluated = await evaluateAgentByAudience(
           agentConfig.agentId,
           agentConfig.agentName,
           agentConfig.publico,
@@ -454,7 +454,7 @@ export async function resolveTurnAgent(
       }
 
 
-      const handoffLocal: PassagemRecebida | null =
+      const handoffLocal: ReceivedHandoff | null =
         outcome !== 'reclassified' || input.stickyAgentId === null
           ? null
           : {
@@ -515,8 +515,8 @@ export async function resolveTurnAgent(
     }
 
 
-    let readOfFacts: Promise<LeituraDosFatosDoCrm> | null = null;
-    const factsOfTurn = (): Promise<LeituraDosFatosDoCrm> => {
+    let readOfFacts: Promise<CrmFactsRead> | null = null;
+    const factsOfTurn = (): Promise<CrmFactsRead> => {
       readOfFacts ??= (async () => {
         const read = await _loadFactsOfCrm(db, input.tenantId, input.leadId);
         if (read.motivo !== null) {
@@ -526,7 +526,7 @@ export async function resolveTurnAgent(
             contactId: input.leadId,
             motivo: read.motivo,
           });
-        } else if (temFatosDoCrm(read.fatos)) {
+        } else if (hasCrmFacts(read.fatos)) {
           deps.log.info('classificador: fatos do CRM do contato no contexto (#3917)', {
             tenantId: input.tenantId,
             conversationId: input.conversationId,
@@ -543,7 +543,7 @@ export async function resolveTurnAgent(
 
 
 
-    const recentMessages = contextoDoClassificador(input.recentMessages ?? [], router.contextMessageCount ?? CLASSIFIER_CONTEXT_MESSAGES);
+    const recentMessages = classifierContext(input.recentMessages ?? [], router.contextMessageCount ?? CLASSIFIER_CONTEXT_MESSAGES);
     const jev = _queryJev(
       db,
       {
@@ -573,10 +573,10 @@ export async function resolveTurnAgent(
 
 
     const independent = mode === 'sob_demanda' && stateRead === 'decidindo' &&
-      await (deps.temIaDeSempre ?? temIaDeSempre)(db, llmCfg, input.tenantId, router.classifierProvider);
+      await (deps.temIaDeSempre ?? hasUsualAi)(db, llmCfg, input.tenantId, router.classifierProvider);
     const comparison = independent ? null : classify();
     const selectionIndependent = independent ? await jev.escolha : null;
-    const jevTrusted = vereditoConfiavelDoRoteador(router, selectionIndependent?.veredito ?? null);
+    const jevTrusted = trustedRouterVerdict(router, selectionIndependent?.veredito ?? null);
     const verdict = comparison !== null ? await comparison : jevTrusted ? null : await classify();
 
 
@@ -588,8 +588,8 @@ export async function resolveTurnAgent(
     const verdictOfTurn = ofJev?.veredito ?? verdict;
 
 
-    const withoutHandoff = destinoDoVeredito(router, stickyMember, input.stickyIntent, verdictOfTurn);
-    let destino = destinoDoVeredito(
+    const withoutHandoff = verdictDestination(router, stickyMember, input.stickyIntent, verdictOfTurn);
+    let destino = verdictDestination(
       router, stickyMember, input.stickyIntent, verdictOfTurn, input.passagemExplicita === true,
     );
     if (input.passagemExplicita === true && destino.outcome === 'sticky' && withoutHandoff.outcome === 'reclassified' && stickyMember !== undefined) {
@@ -616,7 +616,7 @@ export async function resolveTurnAgent(
     jev.observar({
       conversationId: input.conversationId,
       messageId: input.signalMessageId ?? null,
-      rotuloDe: (v) => agenteDoDestino(router, destinoDoVeredito(router, stickyMember, input.stickyIntent, v)),
+      rotuloDe: (v) => destinationAgent(router, verdictDestination(router, stickyMember, input.stickyIntent, v)),
 
       vereditoDaIa: !independent && aiReplied ? verdict : null,
       decidiu: ofJev !== null,
@@ -632,7 +632,7 @@ export async function resolveTurnAgent(
       : selectionIndependent.veredito.intentName === null ? 'sem_intencao'
       : selectionIndependent.veredito.confidence < router.minConfidence ? 'baixa_confianca'
       : 'intencao_invalida';
-    await (deps.registrarDecisao ?? registrarDecisaoDoRoteador)(db, {
+    await (deps.registrarDecisao ?? recordRouterDecision)(db, {
       organizationId: input.tenantId, routerId: router.id, conversationId: input.conversationId,
       messageId: input.signalMessageId ?? null, jobId: input.jobId,
       modo: independent ? 'jev_sob_demanda' : stateRead === 'decidindo' ? 'jev_comparacao' : 'tradicional_comparacao',
@@ -651,7 +651,7 @@ export async function resolveTurnAgent(
   } catch (err) {
 
 
-    if (err instanceof ErroDeLeituraDoPublico) throw err;
+    if (err instanceof AudienceReadError) throw err;
     deps.log.warn('resolve-turn-agent: erro inesperado no router — turno cai no fluxo sem router', {
       error: err instanceof Error ? err.message : String(err),
     });
@@ -693,7 +693,7 @@ export async function resolveConversationTurn(
     [input.tenantId, input.conversationId],
   );
   const signalRow = input.inbound
-    ? (await db.query<{ id: string } & CorpoDaMensagemRow>(
+    ? (await db.query<{ id: string } & MessageBodyRow>(
         "select id,body,type,media_url,media_storage_path,media_derived_text from messages where organization_id=$1 and conversation_id=$2 and direction='inbound' order by sent_at desc,created_at desc,id desc limit 1",
         [input.tenantId, input.conversationId],
       )).rows[0] ?? null
@@ -702,7 +702,7 @@ export async function resolveConversationTurn(
   // (#617):
   const signal =
     signalRow !== null && (signalRow.body !== null || (signalRow.media_derived_text ?? '').trim() !== '')
-      ? corpoDaMensagem(signalRow)
+      ? messageBody(signalRow)
       : null;
 
   const signalBody = signalRow?.body ?? null;
@@ -711,14 +711,14 @@ export async function resolveConversationTurn(
 
   let recentMessages: ClassifierContextMessage[] = [];
   if (signalRow !== null && signal !== null) {
-    const { rows: contextRows } = await db.query<{ direction: 'inbound' | 'outbound' } & CorpoDaMensagemRow>(
+    const { rows: contextRows } = await db.query<{ direction: 'inbound' | 'outbound' } & MessageBodyRow>(
       `select direction,body,type,media_url,media_storage_path,media_derived_text from messages
        where organization_id=$1 and conversation_id=$2 and (body is not null or media_derived_text is not null) and id<>$3
        order by sent_at desc,created_at desc,id desc limit $4`,
       [input.tenantId, input.conversationId, signalRow.id, MAX_CLASSIFIER_CONTEXT_MESSAGES],
     );
     recentMessages = contextRows
-      .map((r) => ({ direction: r.direction, body: corpoDaMensagem(r) }))
+      .map((r) => ({ direction: r.direction, body: messageBody(r) }))
       .reverse();
   }
 
@@ -730,7 +730,7 @@ export async function resolveConversationTurn(
     recentMessages,
     stickyAgentId: rows[0]?.active_ai_agent_id ?? null,
     stickyIntent: rows[0]?.active_intent ?? null,
-    passagemExplicita: passagemExplicitaPendente(
+    passagemExplicita: pendingExplicitHandoff(
       rows[0]?.active_agent_set_at ?? null,
       rows[0]?.active_agent_transfer_at ?? null,
     ),

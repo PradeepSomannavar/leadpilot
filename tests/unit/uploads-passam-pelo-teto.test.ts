@@ -27,7 +27,7 @@ describe("upload routes read the body through the ceiling", () => {
   it.each(ROUTES)("%s", (route) => {
     const source = readFileSync(join(process.cwd(), "app/api/v1", route, "route.ts"), "utf8");
     const post = source.slice(source.indexOf("export async function POST"));
-    const ceiling = post.search(/lerCorpoComTeto\((req|request),/);
+    const ceiling = post.search(/readSizeLimitedBody\((req|request),/);
     const reading = post.search(/\.(formData|text)\(\)/);
     expect(ceiling).toBeGreaterThan(-1);
     expect(reading).toBeGreaterThan(ceiling);

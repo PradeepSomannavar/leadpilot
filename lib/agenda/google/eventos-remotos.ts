@@ -1,29 +1,29 @@
 
-import type { EventoDoGoogle } from "./evento";
+import type { GoogleEvent } from "./evento";
 
 const EVENTS_ADDRESS = "https://www.googleapis.com/calendar/v3/calendars";
 const DEADLINE_MS = 15_000;
 
 const PAGE_LIMIT = 20;
 
-export const JANELA_INICIAL_DIAS = 90;
+export const INITIAL_WINDOW_DAYS = 90;
 
-export interface PaginaDeEventos {
-  eventos: EventoDoGoogle[];
+export interface EventPage {
+  eventos: GoogleEvent[];
   syncToken: string | null;
   truncada: boolean;
 }
 
-export type LeituraDeEventos =
-  | { ok: true; pagina: PaginaDeEventos }
+export type EventsRead =
+  | { ok: true; pagina: EventPage }
   | { ok: false; erro: unknown; detalhe: string };
 
-export async function listarEventos(
+export async function listEvents(
   accessToken: string,
   calendarId: string,
   options: { syncToken?: string | null; agora: Date },
-): Promise<LeituraDeEventos> {
-  const events: EventoDoGoogle[] = [];
+): Promise<EventsRead> {
+  const events: GoogleEvent[] = [];
   let syncToken: string | null = options.syncToken?.trim() || null;
   let pageToken: string | null = null;
   let pages = 0;
@@ -33,7 +33,7 @@ export async function listarEventos(
     if (options.syncToken) {
       parameters.set("syncToken", options.syncToken);
     } else if (!options.syncToken) {
-      const end = new Date(options.agora.getTime() + JANELA_INICIAL_DIAS * 24 * 60 * 60 * 1000);
+      const end = new Date(options.agora.getTime() + INITIAL_WINDOW_DAYS * 24 * 60 * 60 * 1000);
       parameters.set("timeMin", options.agora.toISOString());
       parameters.set("timeMax", end.toISOString());
     }
@@ -65,7 +65,7 @@ export async function listarEventos(
     }
 
     const body = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
-    const items = Array.isArray(body.items) ? (body.items as EventoDoGoogle[]) : [];
+    const items = Array.isArray(body.items) ? (body.items as GoogleEvent[]) : [];
     events.push(...items);
 
     pageToken = typeof body.nextPageToken === "string" ? body.nextPageToken : null;

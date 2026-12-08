@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 
-export interface ComparativoSkill {
+export interface SkillComparison {
   descricao_mudou: boolean;
   matcher_mudou: boolean;
   any_adicionadas: string[];
@@ -24,7 +24,7 @@ export interface InstalledSkill {
   version_id: string;
   source: "manual" | "catalog";
   versao_nova_catalogo: boolean;
-  comparativo: ComparativoSkill | null;
+  comparativo: SkillComparison | null;
   updated_at: string;
 }
 export interface CatalogSkill {
@@ -43,7 +43,7 @@ export interface SkillMatcher {
   any_tags?: string[];
 }
 
-export interface SkillComCorpo {
+export interface SkillWithBody {
   name: string;
   description: string;
   body: string;
@@ -54,7 +54,7 @@ export interface SkillComCorpo {
   arquivos_do_pacote?: string[];
 }
 
-export interface SalvarSkillBody {
+export interface SaveSkillBody {
   description: string;
   body: string;
   matcher: SkillMatcher;
@@ -76,12 +76,12 @@ export function useSkill(name: string | null) {
     enabled: name !== null,
     queryFn: () =>
       apiClient
-        .get<{ data: SkillComCorpo }>(`/api/v1/ai/skills/${encodeURIComponent(name ?? "")}`)
+        .get<{ data: SkillWithBody }>(`/api/v1/ai/skills/${encodeURIComponent(name ?? "")}`)
         .then((r) => r.data),
   });
 }
 
-export interface SkillVersionResumo {
+export interface SkillVersionSummary {
   id: string;
   created_at: string;
   forked_from_version_id: string | null;
@@ -94,14 +94,14 @@ export function useSkillVersions(name: string | null) {
     enabled: name !== null,
     queryFn: () =>
       apiClient
-        .get<{ data: { versions: SkillVersionResumo[] } }>(
+        .get<{ data: { versions: SkillVersionSummary[] } }>(
           `/api/v1/ai/skills/${encodeURIComponent(name ?? "")}/versions`,
         )
         .then((r) => r.data.versions),
   });
 }
 
-export function useRestaurarSkill() {
+export function useRestoreSkill() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ name, versionId }: { name: string; versionId: string }) =>
@@ -117,10 +117,10 @@ export function useRestaurarSkill() {
   });
 }
 
-export function useSalvarSkill() {
+export function useSaveSkill() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, body }: { name: string; body: SalvarSkillBody }) =>
+    mutationFn: ({ name, body }: { name: string; body: SaveSkillBody }) =>
       apiClient.put<{ data: { name: string; version_id: string } }>(
         `/api/v1/ai/skills/${encodeURIComponent(name)}`,
         body,

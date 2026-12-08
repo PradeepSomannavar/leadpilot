@@ -5,26 +5,26 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import {
-  MODOS_DE_CADASTRO,
-  gravarModoDeCadastro,
-  modoDeCadastro,
-  type ModoDeCadastro,
+  SIGNUP_MODES,
+  saveSignupMode,
+  signupMode,
+  type SignupMode,
 } from "@/lib/auth/politica-de-cadastro";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 
 export type UpdateSignupModeResult = { ok: true } | { ok: false; error: string };
 
 /** Closes (or reopens) sign-up for this INSTALLATION. */
 const entradaSchema = z.object({
-  signup_mode: z.enum(MODOS_DE_CADASTRO as unknown as [ModoDeCadastro, ...ModoDeCadastro[]]),
+  signup_mode: z.enum(SIGNUP_MODES as unknown as [SignupMode, ...SignupMode[]]),
 });
 
 export async function updateSignupMode(
   input: z.infer<typeof entradaSchema>,
 ): Promise<UpdateSignupModeResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;
 
@@ -33,9 +33,9 @@ export async function updateSignupMode(
 
   // Include the PREVIOUS value in the audit trail. Without it, the entry answers
   // "who changed it" but not "what changed", and identical consecutive saves become …
-  const previous = await modoDeCadastro();
+  const previous = await signupMode();
 
-  if (!(await gravarModoDeCadastro(parsed.data.signup_mode, user.id))) {
+  if (!(await saveSignupMode(parsed.data.signup_mode, user.id))) {
     return { ok: false, error: "write_failed" };
   }
 
@@ -46,7 +46,7 @@ export async function updateSignupMode(
     resourceType: "platform_settings",
     metadata: { de: previous, para: parsed.data.signup_mode },
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   });
 

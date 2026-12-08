@@ -3,27 +3,27 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { permanentAccessError } from "@/lib/impersonate/support";
-import { organizacoesComSenhaProvisoria } from "@/lib/auth/senha-provisoria";
+import { organizationsWithTemporaryPassword } from "@/lib/auth/senha-provisoria";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
-export type TrocaSenhaProvisoriaResult = {
+export type ChangeTemporaryPasswordResult = {
   ok: false;
   error: "validation_error" | "session_expired" | "not_required" | "same_password" | "update_failed";
   details?: Record<string, unknown>;
 };
 
 /** The MANDATORY password change on first access (#3876). */
-export async function trocarSenhaProvisoria(
+export async function changeTemporaryPassword(
   input: ResetPasswordInput,
-): Promise<TrocaSenhaProvisoriaResult> {
+): Promise<ChangeTemporaryPasswordResult> {
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -41,14 +41,14 @@ export async function trocarSenhaProvisoria(
   // shared rule); support users have no temporary password in this organization.
   if (permanentAccessError(user.support)) return { ok: false, error: "not_required" };
 
-  const orgs = organizacoesComSenhaProvisoria(user);
+  const orgs = organizationsWithTemporaryPassword(user);
   // Already changed (double click or stale tab): not an error, and do not
   // write the password again — a second write with the same value would fail in GoTrue.
   if (orgs.length === 0) return { ok: false, error: "not_required" };
 
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const supabase = await createClient();
@@ -103,7 +103,7 @@ export async function trocarSenhaProvisoria(
 
   // The snapshot lasts 30 s; without this, the user returns to the password
   // change screen on the next navigation.
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
 
   redirect("/app");
 }

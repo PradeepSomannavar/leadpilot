@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { motivoParaNaoRotear } from "./caso-da-conversa";
+import { reasonNotToRoute } from "./caso-da-conversa";
 import { decideRouting, type RoutingCandidate } from "./decide";
-import { motivoDoCasoParaRoteamento } from "./worker";
+import { routingCaseReason } from "./worker";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 
 const NOW = new Date("2026-10-30T12:00:00Z");
@@ -15,29 +15,29 @@ const config = routingConfigSchema.parse({ mode: "round_robin" });
 
 describe("Routing exclusion reason — who owns the next action", () => {
   it("Without a case, the queue behaves as before", () => {
-    expect(motivoParaNaoRotear(null, null)).toBeNull();
-    expect(motivoParaNaoRotear(undefined, "2026-10-30T11:00:00Z")).toBeNull();
+    expect(reasonNotToRoute(null, null)).toBeNull();
+    expect(reasonNotToRoute(undefined, "2026-10-30T11:00:00Z")).toBeNull();
   });
 
   it("awaiting_human REQUESTS a person and remains routable", () => {
-    expect(motivoParaNaoRotear({ status: "awaiting_human", encerradoEm: null }, null)).toBeNull();
+    expect(reasonNotToRoute({ status: "awaiting_human", encerradoEm: null }, null)).toBeNull();
   });
 
   it("An escalated case also requests a person", () => {
     expect(
-      motivoParaNaoRotear({ status: "escalated", encerradoEm: "2026-10-30T10:00:00Z" }, null),
+      reasonNotToRoute({ status: "escalated", encerradoEm: "2026-10-30T10:00:00Z" }, null),
     ).toBeNull();
   });
 
   it("awaiting_lead means the CUSTOMER owns the next action; do not distribute", () => {
-    expect(motivoParaNaoRotear({ status: "awaiting_lead", encerradoEm: null }, null)).toBe(
+    expect(reasonNotToRoute({ status: "awaiting_lead", encerradoEm: null }, null)).toBe(
       "caso_aguardando_cliente",
     );
   });
 
   it("A customer reply AFTER the request restores routing", () => {
     expect(
-      motivoParaNaoRotear(
+      reasonNotToRoute(
         { status: "awaiting_lead", encerradoEm: null, atualizadoEm: "2026-10-30T11:00:00Z" },
         "2026-10-30T11:59:00Z",
       ),
@@ -46,7 +46,7 @@ describe("Routing exclusion reason — who owns the next action", () => {
 
   it("A customer message BEFORE the request remains blocked", () => {
     expect(
-      motivoParaNaoRotear(
+      reasonNotToRoute(
         { status: "awaiting_lead", encerradoEm: null, atualizadoEm: "2026-10-30T11:00:00Z" },
         "2026-10-30T10:30:00Z",
       ),
@@ -55,7 +55,7 @@ describe("Routing exclusion reason — who owns the next action", () => {
 
   it("A resolved case without new customer input does not distribute", () => {
     expect(
-      motivoParaNaoRotear(
+      reasonNotToRoute(
         { status: "resolved", encerradoEm: "2026-10-30T10:00:00Z" },
         "2026-10-30T09:00:00Z",
       ),
@@ -64,13 +64,13 @@ describe("Routing exclusion reason — who owns the next action", () => {
 
   it("A canceled case without new customer input does not distribute", () => {
     expect(
-      motivoParaNaoRotear({ status: "cancelled", encerradoEm: "2026-10-30T10:00:00Z" }, null),
+      reasonNotToRoute({ status: "cancelled", encerradoEm: "2026-10-30T10:00:00Z" }, null),
     ).toBe("caso_encerrado");
   });
 
   it("Customer input AFTER closure means a new issue and restores routing", () => {
     expect(
-      motivoParaNaoRotear(
+      reasonNotToRoute(
         { status: "resolved", encerradoEm: "2026-10-28T10:00:00Z" },
         "2026-10-30T09:00:00Z",
       ),
@@ -79,7 +79,7 @@ describe("Routing exclusion reason — who owns the next action", () => {
 
   it("Unknown status fails OPEN and distributes", () => {
     expect(
-      motivoParaNaoRotear({ status: "estado_novo_do_futuro", encerradoEm: null }, null),
+      reasonNotToRoute({ status: "estado_novo_do_futuro", encerradoEm: null }, null),
     ).toBeNull();
   });
 });
@@ -187,7 +187,7 @@ describe("Routing case reason — reads the latest case", () => {
       error: null,
     });
 
-    const reasonLocal = await motivoDoCasoParaRoteamento(client as never, ORG, {
+    const reasonLocal = await routingCaseReason(client as never, ORG, {
       id: CONVERSATION,
       last_inbound_at: null,
     });
@@ -208,7 +208,7 @@ describe("Routing case reason — reads the latest case", () => {
       error: null,
     });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, {
+      routingCaseReason(client as never, ORG, {
         id: CONVERSATION,
         last_inbound_at: "2026-10-30T11:59:00Z",
       }),
@@ -221,21 +221,21 @@ describe("Routing case reason — reads the latest case", () => {
       error: null,
     });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
+      routingCaseReason(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
     ).resolves.toBeNull();
   });
 
   it("A conversation without a case returns null", async () => {
     const { client } = clientDouble({ data: null, error: null });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
+      routingCaseReason(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
     ).resolves.toBeNull();
   });
 
   it("Database failure does NOT crash the event; routing fails open", async () => {
     const { client } = clientDouble({ data: null, error: { message: "boom" } });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
+      routingCaseReason(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
     ).resolves.toBeNull();
   });
 });

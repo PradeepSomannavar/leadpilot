@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GradeDaAgenda, type InteracaoDaGrade } from "@/components/agenda/GradeDaAgenda";
-import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
+import { CalendarGrid, type GridInteraction } from "@/components/agenda/GradeDaAgenda";
+import type { Appointment, Person } from "@/components/agenda/tipos";
 
 afterEach(cleanup);
 
@@ -10,13 +10,13 @@ afterEach(cleanup);
 const NOW = new Date("2026-08-26T08:00:00");
 const DAY = "2026-08-26";
 
-const PEOPLE: Pessoa[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
+const PEOPLE: Person[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
 
 function published(hhmm: string) {
   return { instante: `${DAY}T${hhmm}:00.000`, rotulo: hhmm };
 }
 
-function interacao(about: Partial<InteracaoDaGrade> = {}): InteracaoDaGrade {
+function interacao(about: Partial<GridInteraction> = {}): GridInteraction {
   return {
     horariosPorDia: { [DAY]: [published("09:20"), published("14:00")] },
     motivo: null,
@@ -26,9 +26,9 @@ function interacao(about: Partial<InteracaoDaGrade> = {}): InteracaoDaGrade {
   };
 }
 
-function build(about: { interacao?: InteracaoDaGrade; agendamentos?: Agendamento[] } = {}) {
+function build(about: { interacao?: GridInteraction; agendamentos?: Appointment[] } = {}) {
   render(
-    <GradeDaAgenda
+    <CalendarGrid
       visao="dia"
       ancora={new Date(`${DAY}T12:00:00`)}
       agora={NOW}
@@ -78,7 +78,7 @@ describe("click on an empty block", () => {
 });
 
 describe("canceled appointment does not lock the time he released", () => {
-  const cancelado: Agendamento = {
+  const cancelado: Appointment = {
     id: "c1",
     titulo: "Consultation",
     responsavelId: "p1",
@@ -133,7 +133,7 @@ describe("the rejected block SAYS why — the reason comes from the same account
   });
 
   it("time taken for an appointment says this, not 'outside times'", () => {
-    const commitment: Agendamento = {
+    const commitment: Appointment = {
       id: "a1",
       titulo: "Consultation",
       responsavelId: "p1",
@@ -170,7 +170,7 @@ describe("geometry is the ruler of the grid, and the test measures against it", 
 });
 
 describe("redial using the KEYBOARD — the same mechanism as dragging", () => {
-  const commitment: Agendamento = {
+  const commitment: Appointment = {
     id: "a1",
     titulo: "Consultation",
     responsavelId: "p1",

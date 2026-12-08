@@ -1,11 +1,11 @@
 
 import pg from "pg";
 
-import { CREDS, carimbar } from "./qa-helpers";
+import { CREDS, stamp } from "./qa-helpers";
 import { resolveBand, type ScoreBand } from "@/lib/kanban/score-band";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const envVars = carregarEnvLocal();
+const envVars = loadEnvLocal();
 const pool = new pg.Pool({ connectionString: envVars.SUPABASE_DB_URL });
 const ORG = CREDS.org_id as string;
 
@@ -533,7 +533,7 @@ function autoTestOfFence(): void {
 
 
 async function main(): Promise<void> {
-  carimbar([
+  stamp([
     "tests/capture-wave-5-cenarios.ts",
     "supabase/migrations/20260725040000_0074_lead_score_com_evidencia.sql",
     "supabase/migrations/20260725050000_0075_score_sai_do_lead_para_tabela_propria.sql",

@@ -5,28 +5,28 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mcpAgentDraftRecords } from "@/lib/ai/agents/create-draft";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-  ehNomeDeAgenteRepetido,
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+  isDuplicateAgentName,
 } from "@/lib/ai/agents/nome-repetido";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { agentCreateSchema } from "@/lib/ai/guardrails-schema";
-import { corpoLegadoComoCorpoDeCriacao } from "@/lib/ai/agents/legado-para-versao";
-import { escolherModeloNoCatalogo } from "@/lib/ai/agents/escolher-modelo";
+import { legacyBodyAsCreateBody } from "@/lib/ai/agents/legado-para-versao";
+import { chooseModelFromCatalog } from "@/lib/ai/agents/escolher-modelo";
 import { agentMcpCreateSchema } from "@/lib/ai/agents/validation";
 import {
-  logarResolucaoDeModelo,
-  resolverParEfetivo,
-  type LlmDaOrganizacao,
+  logModelResolution,
+  resolveEffectivePair,
+  type OrganizationLlm,
 } from "@/lib/ai/par-provedor-modelo";
 import { logger } from "@/lib/logger";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,7 @@ export const dynamic = "force-dynamic";
 async function readOrganizationLlm(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
-): Promise<LlmDaOrganizacao | null> {
+): Promise<OrganizationLlm | null> {
   try {
     const { data, error } = await admin
       .from("organizations")
@@ -51,8 +51,8 @@ async function readOrganizationLlm(
       });
       return null;
     }
-    return ((data?.settings as { llm?: LlmDaOrganizacao } | null)?.llm ?? null) as
-      | LlmDaOrganizacao
+    return ((data?.settings as { llm?: OrganizationLlm } | null)?.llm ?? null) as
+      | OrganizationLlm
       | null;
   } catch (error) {
     logger.warn("[ai/agents] falha ao ler o provedor da organização", {
@@ -120,10 +120,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
   if (writeLimit) return writeLimit;
 
   const authUserId = actor.type === "user" ? actor.id : null;
@@ -154,17 +154,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     }
     // ═══ THIS AGENT'S PROVIDER/MODEL PAIR — issue #2377 ═══
-    const providerModelPair = await resolverParEfetivo({
+    const providerModelPair = await resolveEffectivePair({
       modeloInformado: legacyParsed.data.model,
       llmDaOrganizacao: await readOrganizationLlm(admin, organizationId),
       lerModeloDoCatalogo: async (provider) => {
-        const escolha = await escolherModeloNoCatalogo(admin, provider);
+        const escolha = await chooseModelFromCatalog(admin, provider);
         return escolha !== null && escolha.escolhido ? escolha.modelId : null;
       },
     });
     // Structured resolution log: provider, model, purpose, and configuration
     // source — never a key, prompt, phone number, or conversation content.
-    logarResolucaoDeModelo(logger, {
+    logModelResolution(logger, {
       organization_id: organizationId,
       purpose: "agent_turn",
       provider: providerModelPair.provider,
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    bodyValue = corpoLegadoComoCorpoDeCriacao({
+    bodyValue = legacyBodyAsCreateBody({
       ...legacyParsed.data,
       // Keep the pair INTACT (`provider/model`): the legacy bridge splits at
       // the first slash, so a model from another provider no longer falls into …
@@ -200,9 +200,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const input = parsed.data;
 
   // Validate scope before the first write; a rejected form leaves no orphan.
-  const scopeResult = await validarEscopoDaVersao(admin, organizationId, input.version);
+  const scopeResult = await validateVersionScope(admin, organizationId, input.version);
   if (!scopeResult.ok)
-    return fail(codigoDoEscopo(scopeResult), mensagemDoEscopo(scopeResult), 422, { requestId });
+    return fail(scopeCode(scopeResult), scopeMessage(scopeResult), 422, { requestId });
   const records = mcpAgentDraftRecords({ orgId: organizationId, userId: authUserId ?? "" }, input);
   const { data: agentRow, error: agentError } = await admin
     .from("ai_agents")
@@ -212,8 +212,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (agentError || !agentRow) {
     // Duplicate name in the organization (#3952): the `ai_agents_name_unique` index is
     // `(organization_id, name)`, and its `23505` used to return 500.
-    if (ehNomeDeAgenteRepetido(agentError)) {
-      return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
+    if (isDuplicateAgentName(agentError)) {
+      return fail(AGENT_NAME_IN_USE_CODE, t(AGENT_NAME_IN_USE), 409, { requestId });
     }
     return fail("internal_error", "Error creating agent.", 500, { requestId });
   }

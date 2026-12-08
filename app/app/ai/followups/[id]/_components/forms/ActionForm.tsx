@@ -15,17 +15,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
-import type { FonteDeVariavel, VariaveisDoModelo } from "@/lib/channels/meta/variaveis-do-fluxo";
-import { actionConfigSchema, MAX_VARIACOES_DO_PASSO } from "@/lib/followup/graph-schema";
-import type { VariavelDoModelo } from "@/lib/followup/modelos-aprovados";
-import { MODOS_DA_ACAO, opcoes, type ModoDaAcao } from "@/lib/followup/vocabulario";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { FieldWithVariables } from "@/components/variaveis/CampoComVariaveis";
+import type { VariableSource, TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
+import { actionConfigSchema, MAX_STEP_VARIATIONS } from "@/lib/followup/graph-schema";
+import type { TemplateVariable } from "@/lib/followup/modelos-aprovados";
+import { ACTION_MODES, options, type ActionMode } from "@/lib/followup/vocabulario";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { Plus, Trash } from "@/lib/ui/icons";
-import { eCuringa, variavelDoCatalogo, variaveisDe } from "@/lib/variaveis/catalogo";
+import { isWildcard, catalogVariable, variablesFor } from "@/lib/variaveis/catalogo";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
-import { useModelosAprovadosDoFluxo } from "@/hooks/followup/useModelosAprovadosDoFluxo";
+import { useApprovedFlowTemplates } from "@/hooks/followup/useModelosAprovadosDoFluxo";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
@@ -49,7 +49,7 @@ function ModelSelector({
 }) {
   const t = useT();
   const approvedTexts = useMessageTemplates();
-  const approved = useModelosAprovadosDoFluxo();
+  const approved = useApprovedFlowTemplates();
   const ready = approvedOnly ? [] : (approvedTexts.data ?? []);
 // The AI fallback has no variable map: only a model without variables works for it.
   const fromChannel = (approved.data ?? []).filter((m) => !approvedOnly || m.variaveis.length === 0);
@@ -146,7 +146,7 @@ const SOURCE_VARIABLE = "__variavel__";
  * The CLOSED set of variables the flow can fill (`nome`, `primeiro_nome`).
  * `lead.*` is intentionally excluded:
  */
-const SYSTEM_VARIABLES = variaveisDe("fluxo").filter((name) => !eCuringa(name));
+const SYSTEM_VARIABLES = variablesFor("fluxo").filter((name) => !isWildcard(name));
 
 /** Belongs to this ACTION, not the CRM: the follow-up loop counts attempts. */
 const FOLLOWUP_SHORTCUTS = [
@@ -163,21 +163,21 @@ function VariableMap({
   valor: value,
   onChange,
 }: {
-  variaveis: VariavelDoModelo[];
-  valor: VariaveisDoModelo;
-  onChange: (next: VariaveisDoModelo) => void;
+  variaveis: TemplateVariable[];
+  valor: TemplateVariables;
+  onChange: (next: TemplateVariables) => void;
 }) {
   const t = useT();
   const pipelines = usePipelines();
 // Deal fields only: sending reads `crm_leads.custom_fields`, while contact
 // fields live in `contacts.custom_fields` — selecting one would skip the …
   const fields = (pipelines.data?.data ?? []).flatMap((p) =>
-    camposPorEscopo(camposDoFunil(p.settings), "negocio"),
+    fieldsByScope(pipelineFields(p.settings), "negocio"),
   );
   const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
   const missing = variables.filter((v) => !value[v.chave]);
 
-  const define = (key: string, source: FonteDeVariavel) => onChange({ ...value, [key]: source });
+  const define = (key: string, source: VariableSource) => onChange({ ...value, [key]: source });
 
   return (
     <div className="space-y-3 rounded-md border border-border p-3">
@@ -247,7 +247,7 @@ function VariableMap({
                 <SelectContent>
                   {SYSTEM_VARIABLES.map((name) => (
                     <SelectItem key={name} value={name}>
-                      {`{{${name}}}`} — {t(variavelDoCatalogo(name)?.descricao ?? name)}
+                      {`{{${name}}}`} — {t(catalogVariable(name)?.descricao ?? name)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -292,10 +292,10 @@ export function ActionForm({
     config.mode === "ai_message" ? (config.fallback_template_id ?? "") : "",
   );
   const [templateId, setTemplateId] = useState(config.mode === "template" ? config.template_id : "");
-  const [templateValues, setTemplateValues] = useState<VariaveisDoModelo>(
+  const [templateValues, setTemplateValues] = useState<TemplateVariables>(
     config.mode === "template" ? (config.template_values ?? {}) : {},
   );
-  const approved = useModelosAprovadosDoFluxo();
+  const approved = useApprovedFlowTemplates();
   const variablesFrom = (id: string) => approved.data?.find((m) => m.id === id)?.variaveis ?? [];
 // #2734 — OPTIONAL step media: with an image, video, audio, or document (#2972),
 // the text above becomes the CAPTION.
@@ -305,14 +305,14 @@ export function ActionForm({
   const [error, setError] = useState<string | null>(null);
 
   const commit = (next: {
-    mode: ModoDaAcao;
+    mode: ActionMode;
     body: string;
     variacoes: string[];
     mediaUrl: string;
     promptHint: string;
     fallbackTemplateId: string;
     templateId: string;
-    templateValues: VariaveisDoModelo;
+    templateValues: TemplateVariables;
   }) => {
 // Only variables from the selected model: switching models does not carry over the
     // previous map.
@@ -362,7 +362,7 @@ export function ActionForm({
         <Select
           value={mode}
           onValueChange={(v) => {
-            const next = v as ModoDaAcao;
+            const next = v as ActionMode;
             setMode(next);
             commit({ mode: next, ...fields });
           }}
@@ -371,7 +371,7 @@ export function ActionForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(MODOS_DA_ACAO).map(({ valor: value, rotulo: label }) => (
+            {options(ACTION_MODES).map(({ valor: value, rotulo: label }) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>
@@ -387,7 +387,7 @@ export function ActionForm({
             quick replies. Previously follow-up offered no variables:
             authors had to guess `{{primeiro_nome}}`.
           */}
-          <CampoComVariaveis
+          <FieldWithVariables
             id="action-body"
             rotulo={t("Text sent to the contact")}
             fonte="automacao"
@@ -422,7 +422,7 @@ export function ActionForm({
                 {/* Each variation uses the SAME variable-aware field as the main text
                     (#3687): same selector, preview and return shortcuts. */}
                 <div className="min-w-0 flex-1">
-                  <CampoComVariaveis
+                  <FieldWithVariables
                     id={`action-variacao-${idx}`}
                     rotulo={`${t("Wording")} ${idx + 2}`}
                     fonte="automacao"
@@ -457,7 +457,7 @@ export function ActionForm({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={variacoes.length >= MAX_VARIACOES_DO_PASSO}
+              disabled={variacoes.length >= MAX_STEP_VARIATIONS}
               onClick={() => setVariacoes([...variacoes, ""])}
             >
               <Plus size={14} aria-hidden className="mr-1" /> {t("Wording")}

@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
-import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
+import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 
@@ -68,16 +68,16 @@ function wrap(ui: ReactNode) {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <ProvedorDeCoresDasEtiquetas>{ui}</ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>{ui}</TagColorsProvider>
     </QueryClientProvider>,
   );
 }
 
-function renderField(props: Partial<Parameters<typeof EtiquetasDoContato>[0]> = {}) {
+function renderField(props: Partial<Parameters<typeof ContactTags>[0]> = {}) {
   const onChange = vi.fn();
   const onSetColor = vi.fn();
   wrap(
-    <EtiquetasDoContato
+    <ContactTags
       value={[]}
       onChange={onChange}
       onDefinirCor={onSetColor}
@@ -317,9 +317,9 @@ describe("NewContactDialog — a new contact also starts with a colored tag", ()
     const remount = (open: boolean) =>
       rerender(
         <QueryClientProvider client={qc}>
-          <ProvedorDeCoresDasEtiquetas>
+          <TagColorsProvider>
             <NewContactDialog open={open} onOpenChange={vi.fn()} />
-          </ProvedorDeCoresDasEtiquetas>
+          </TagColorsProvider>
         </QueryClientProvider>,
       );
 

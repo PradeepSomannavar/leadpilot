@@ -1,25 +1,25 @@
-import { fusoValido } from "@/lib/reports/atividades";
+import { validTimeZone } from "@/lib/reports/atividades";
 
-export const TZ_PADRAO = "UTC";
+export const DEFAULT_TZ = "UTC";
 
-export const JANELA_MAXIMA_DIAS = 400;
+export const MAX_WINDOW_DAYS = 400;
 
-export function periodoPassaDoTeto(of: string, until: string): boolean {
+export function periodExceedsCap(of: string, until: string): boolean {
   const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${of}T00:00:00Z`)) / 86_400_000;
-  return days > JANELA_MAXIMA_DIAS;
+  return days > MAX_WINDOW_DAYS;
 }
 
-export function fusoDoRelatorio(tz: string | null | undefined): string {
+export function reportTimeZone(tz: string | null | undefined): string {
   const clean = (tz ?? "").trim();
-  return clean !== "" && fusoValido(clean) ? clean : TZ_PADRAO;
+  return clean !== "" && validTimeZone(clean) ? clean : DEFAULT_TZ;
 }
 
-export function proximoDia(data: string): string {
+export function nextDay(data: string): string {
   const [yearLocal, monthLocal, dayLocal] = data.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(yearLocal, monthLocal - 1, dayLocal + 1)).toISOString().slice(0, 10);
 }
 
-export function partesLocais(
+export function localParts(
   instant: Date,
   tz: string,
 ): { ano: number; mes: number; dia: number; hora: number; minuto: number; segundo: number } {
@@ -45,13 +45,13 @@ export function partesLocais(
   };
 }
 
-export function dataNoFuso(instantLocal: Date, tz: string): string {
-  const p = partesLocais(instantLocal, tz);
+export function dateInTimeZone(instantLocal: Date, tz: string): string {
+  const p = localParts(instantLocal, tz);
   const two = (n: number) => String(n).padStart(2, "0");
   return `${p.ano}-${two(p.mes)}-${two(p.dia)}`;
 }
 
-export function inicioDoDia(data: string, tz: string): Date {
+export function startOfDay(data: string, tz: string): Date {
   const desired = Date.parse(`${data}T00:00:00Z`);
   const first = offsetOf(desired, tz);
   const attempt = desired - first;
@@ -60,12 +60,12 @@ export function inicioDoDia(data: string, tz: string): Date {
 }
 
 function offsetOf(instantUtcMs: number, tz: string): number {
-  const p = partesLocais(new Date(instantUtcMs), tz);
+  const p = localParts(new Date(instantUtcMs), tz);
   const localAsUtc = Date.UTC(p.ano, p.mes - 1, p.dia, p.hora, p.minuto, p.segundo);
   return localAsUtc - instantUtcMs;
 }
 
-export interface JanelaDoRelatorio {
+export interface ReportWindow {
   de: string;
   ate: string;
   tz: string;
@@ -73,19 +73,19 @@ export interface JanelaDoRelatorio {
   to: string;
 }
 
-export function janelaDoRelatorio(ofLocal: string, untilLocal: string, tz: string): JanelaDoRelatorio {
-  const timezone = fusoDoRelatorio(tz);
+export function reportWindow(ofLocal: string, untilLocal: string, tz: string): ReportWindow {
+  const timezone = reportTimeZone(tz);
   return {
     de: ofLocal,
     ate: untilLocal,
     tz: timezone,
-    from: inicioDoDia(ofLocal, timezone).toISOString(),
-    to: inicioDoDia(proximoDia(untilLocal), timezone).toISOString(),
+    from: startOfDay(ofLocal, timezone).toISOString(),
+    to: startOfDay(nextDay(untilLocal), timezone).toISOString(),
   };
 }
 
-export function periodoPadrao(now: Date, tz: string): { de: string; ate: string } {
-  const timezoneLocal = fusoDoRelatorio(tz);
-  const today = dataNoFuso(now, timezoneLocal);
+export function defaultPeriod(now: Date, tz: string): { de: string; ate: string } {
+  const timezoneLocal = reportTimeZone(tz);
+  const today = dateInTimeZone(now, timezoneLocal);
   return { de: `${today.slice(0, 7)}-01`, ate: today };
 }

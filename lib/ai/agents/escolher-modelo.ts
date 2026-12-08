@@ -2,9 +2,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ehVarianteEmLote } from "@/lib/ai/catalogo/variante-em-lote";
+import { isBatchVariant } from "@/lib/ai/catalogo/variante-em-lote";
 
-export interface ModeloDoCatalogo {
+export interface CatalogModel {
   model_id: string;
   is_default_for_provider?: boolean | null;
   supports_tools?: boolean | null;
@@ -12,17 +12,17 @@ export interface ModeloDoCatalogo {
   output_price_per_million_cents?: number | null;
 }
 
-export type EscolhaDeModelo =
+export type ModelChoice =
   | { escolhido: true; modelId: string; origem: "curado" | "automatico" }
   | { escolhido: false; motivo: "catalogo_vazio" | "nenhum_com_ferramentas" };
 
 
-function serve(m: ModeloDoCatalogo): boolean {
-  return m.supports_tools === true && !ehVarianteEmLote(m.model_id);
+function serve(m: CatalogModel): boolean {
+  return m.supports_tools === true && !isBatchVariant(m.model_id);
 }
 
 
-function cost(m: ModeloDoCatalogo): number {
+function cost(m: CatalogModel): number {
   const input = m.input_price_per_million_cents;
   const output = m.output_price_per_million_cents;
   if (typeof input !== "number" || typeof output !== "number") return Number.MAX_SAFE_INTEGER;
@@ -30,13 +30,13 @@ function cost(m: ModeloDoCatalogo): number {
 }
 
 
-function isFree(m: ModeloDoCatalogo): boolean {
+function isFree(m: CatalogModel): boolean {
   return cost(m) === 0;
 }
 
-export function escolherModeloDoProvedor(
-  models: ReadonlyArray<ModeloDoCatalogo>,
-): EscolhaDeModelo {
+export function chooseProviderModel(
+  models: ReadonlyArray<CatalogModel>,
+): ModelChoice {
   if (models.length === 0) return { escolhido: false, motivo: "catalogo_vazio" };
 
 
@@ -65,10 +65,10 @@ export function escolherModeloDoProvedor(
 }
 
 
-export async function escolherModeloNoCatalogo(
+export async function chooseModelFromCatalog(
   admin: SupabaseClient,
   provider: string,
-): Promise<EscolhaDeModelo | null> {
+): Promise<ModelChoice | null> {
   try {
     const { data, error } = await admin
       .from("ai_models")
@@ -78,7 +78,7 @@ export async function escolherModeloNoCatalogo(
       .eq("provider", provider)
       .is("deprecated_at", null);
     if (error) return null;
-    return escolherModeloDoProvedor((data ?? []) as ModeloDoCatalogo[]);
+    return chooseProviderModel((data ?? []) as CatalogModel[]);
   } catch {
 
     return null;

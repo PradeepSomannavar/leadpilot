@@ -19,7 +19,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/components/theme/theme-toggle", () => ({ ThemeToggle: () => null }));
-vi.mock("@/components/shell/SeletorDeIdioma", () => ({ SeletorDeIdioma: () => null }));
+vi.mock("@/components/shell/SeletorDeIdioma", () => ({ LanguagePicker: () => null }));
 
 import { UserMenu } from "@/components/shell/UserMenu";
 

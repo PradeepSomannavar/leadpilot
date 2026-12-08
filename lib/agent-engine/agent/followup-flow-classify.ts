@@ -5,9 +5,9 @@ import type { Logger } from '../obs/logger';
 import type { ProviderRegistry } from '../edge/llm/providers';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { LeadContext } from '../edge/crm/get-lead-context';
-import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
-import { fusoDaOrganizacao } from './fuso-da-org';
-import { renderAgora } from '@/lib/tempo/agora';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { organizationTimeZone } from './fuso-da-org';
+import { renderNow } from '@/lib/tempo/agora';
 
 const CLASSIFY_INSTRUCTION =
   "You're an auxiliary follow-up classifier (you DON'T reply to the lead). Classify the lead's LAST message below into ONE of the listed classes. Reply ONLY with JSON, without explanation: {\"class\": \"<one of the classes, exactly as listed>\"}.";
@@ -27,7 +27,7 @@ function buildClassifyMessage(candidate: string, classes: string[], hint?: strin
 
 
 export function parseFollowupClassification(text: string, classes: string[]): string | null {
-  const raw = extrairObjetoJsonDoTexto(text);
+  const raw = extractJsonObjectFromText(text);
   if (raw === null || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const value = typeof obj.class === 'string' ? obj.class : null;
@@ -68,7 +68,7 @@ const PLAN_INSTRUCTION =
   "You're an auxiliary follow-up planner (you DON'T reply to the lead). Below are the adaptive WAITS of a follow-up flow, in the order they'll happen. Choose how long to wait in EACH one, thinking about the whole sequence — the pace between waits matters as much as each one on its own. Respect each wait's range (minimum/maximum). Reply ONLY with JSON, without explanation: {\"esperas\": [{\"node_id\": \"<wait id>\", \"aguardar_ms\": <integer in milliseconds>, \"motivo\": \"<short sentence in English explaining the choice for a human to read>\"}]}.";
 
 
-export interface EsperaParaPlanejar {
+export interface WaitToPlan {
   node_id: string;
   label: string;
   min_ms: number;
@@ -77,7 +77,7 @@ export interface EsperaParaPlanejar {
 }
 
 
-export interface PropostaDeEsperaBruta {
+export interface RawWaitProposal {
   node_id: string;
   aguardar_ms: number;
   motivo: string;
@@ -86,7 +86,7 @@ export interface PropostaDeEsperaBruta {
 function buildPlanMessage(
   context: LeadContext,
   now: Date,
-  waits: EsperaParaPlanejar[],
+  waits: WaitToPlan[],
   timeZone: string,
 ): string {
   return [
@@ -94,7 +94,7 @@ function buildPlanMessage(
     '',
 
 
-    renderAgora(now, timeZone),
+    renderNow(now, timeZone),
     '',
     '## Flow waits, in order',
     ...waits.map((e, i) =>
@@ -111,15 +111,15 @@ function buildPlanMessage(
 }
 
 
-export function parsePlanoDeEsperas(text: string, nodeIdsOfFlow: string[]): PropostaDeEsperaBruta[] {
-  const rawLocal = extrairObjetoJsonDoTexto(text);
+export function parseWaitPlan(text: string, nodeIdsOfFlow: string[]): RawWaitProposal[] {
+  const rawLocal = extractJsonObjectFromText(text);
   if (rawLocal === null || typeof rawLocal !== 'object') return [];
   const obj = rawLocal as Record<string, unknown>;
   if (!Array.isArray(obj.esperas)) return [];
 
   const known = new Set(nodeIdsOfFlow);
   const seen = new Set<string>();
-  const proposals: PropostaDeEsperaBruta[] = [];
+  const proposals: RawWaitProposal[] = [];
   for (const item of obj.esperas) {
     if (typeof item !== 'object' || item === null) continue;
     const row = item as Record<string, unknown>;
@@ -144,9 +144,9 @@ export async function planFollowupTiming(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
   ids: { tenantId: string; leadId: string; jobId: string },
-  args: { context: LeadContext; esperas: EsperaParaPlanejar[]; model?: string },
+  args: { context: LeadContext; esperas: WaitToPlan[]; model?: string },
   deps: { registry?: ProviderRegistry; log: Logger; clock?: () => Date },
-): Promise<{ propostas: PropostaDeEsperaBruta[]; modelo: string }> {
+): Promise<{ propostas: RawWaitProposal[]; modelo: string }> {
   const now = (deps.clock ?? ((): Date => new Date()))();
   const call = await runModelCall(
     db,
@@ -164,14 +164,14 @@ export async function planFollowupTiming(
             args.context,
             now,
             args.esperas,
-            await fusoDaOrganizacao(db, ids.tenantId, deps.log),
+            await organizationTimeZone(db, ids.tenantId, deps.log),
           ),
         },
       ],
     },
     { registry: deps.registry, log: deps.log },
   );
-  const proposalsLocal = parsePlanoDeEsperas(call.result.text, args.esperas.map((e) => e.node_id));
+  const proposalsLocal = parseWaitPlan(call.result.text, args.esperas.map((e) => e.node_id));
   if (proposalsLocal.length === 0) {
     throw new Error(
       'follow-up timing planner: model output with no recognizable wait — turn retried by the queue',

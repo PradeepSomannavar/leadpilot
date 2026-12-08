@@ -16,7 +16,7 @@ vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
 }));
 vi.mock("@/lib/agent-engine/agent/aviso-de-escalacao", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  avisarLeadDaEscalacao: mocks.aviso,
+  notifyLeadOfEscalation: mocks.aviso,
 }));
 vi.mock("@/lib/agent-engine/cron/scheduler", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

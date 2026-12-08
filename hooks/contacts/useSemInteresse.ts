@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-export function useMarcarSemInteresse(id: string) {
+export function useMarkNotInterested(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () =>
@@ -21,7 +21,7 @@ export function useMarcarSemInteresse(id: string) {
   });
 }
 
-export function useDesfazerSemInteresse(id: string) {
+export function useUndoNotInterested(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () =>

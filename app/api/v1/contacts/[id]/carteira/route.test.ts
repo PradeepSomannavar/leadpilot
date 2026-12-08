@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: mocks.atividade,
+  recordControlChange: mocks.atividade,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ from: () => mocks.contato() }),

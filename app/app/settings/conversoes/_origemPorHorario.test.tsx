@@ -9,12 +9,12 @@ const deps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/actions/settings/definirOrigemPorHorario", () => ({
-  definirOrigemPorHorario: deps.definir,
+  setSourceByTime: deps.definir,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: deps.refresh }) }));
 vi.mock("sonner", () => ({ toast: { success: deps.success, error: deps.error } }));
 
-import { OrigemPorHorario } from "./_origemPorHorario";
+import { SourceByTime } from "./_origemPorHorario";
 
 const ROTULO = "Infer the website origin from the click time";
 
@@ -27,7 +27,7 @@ afterEach(cleanup);
 describe("time-based source switch on the Conversões screen (doc 259)", () => {
 
   it("starts disabled and sends the administrator's decision", async () => {
-    render(<OrigemPorHorario ligada={false} idioma="en" />);
+    render(<SourceByTime ligada={false} idioma="en" />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     expect(chave.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(chave);
@@ -38,7 +38,7 @@ describe("time-based source switch on the Conversões screen (doc 259)", () => {
 
   it("reverts the switch if saving fails", async () => {
     deps.definir.mockResolvedValue({ ok: false, error: "erro_ao_gravar" });
-    render(<OrigemPorHorario ligada={false} idioma="en" />);
+    render(<SourceByTime ligada={false} idioma="en" />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     fireEvent.click(chave);
     await waitFor(() => expect(deps.error).toHaveBeenCalledOnce());

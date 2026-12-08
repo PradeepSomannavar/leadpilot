@@ -10,7 +10,7 @@ describe("present_catalog_items in turn", () => {
     const record = shift.indexOf("rawTools.present_catalog_items = tool({");
     expect(record).toBeGreaterThan(-1);
     const stores = shift.slice(shift.lastIndexOf("if (", record), record);
-    expect(stores).toContain("await apresentacaoOferecidaNoTurno(deps.crmCfg.supabase, pool, tenantId, runLog)");
+    expect(stores).toContain("await presentationOfferedInTurn(deps.crmCfg.supabase, pool, tenantId, runLog)");
   });
 
   it("the presentation made in the correction of the silent shift ends before the silent shift outcome", () => {
@@ -29,7 +29,7 @@ describe("present_catalog_items in turn", () => {
     const branch = shift.slice(veto, layout);
     expect(branch).toContain("seq = Math.max(seq, resumed.nextSeq - 1);");
     expect(branch).toContain("vetoDaApresentacao = { code: resumed.code, message: resumed.message };");
-    expect(branch).toContain("return respostaAoVetoDaApresentacao(resumed.sent, vetoDaApresentacao);");
+    expect(branch).toContain("return presentationVetoResponse(resumed.sent, vetoDaApresentacao);");
     expect(branch).not.toContain("throw");
   });
 

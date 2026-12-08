@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
-import { decidirElegibilidadeDaConversa } from "../../lib/ai/elegibilidade/consulta-pg";
+import { decideConversationEligibility } from "../../lib/ai/elegibilidade/consulta-pg";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode via pnpm test:db");
 const pool = new pg.Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres` });
@@ -10,7 +10,7 @@ const contact = randomUUID(), conversation = randomUUID();
 const phone = "+5511987654321";
 const configure = async (modo: string | null, numbers: (string | null)[] | null, tenant = org) =>
   pool.query("select fn_configurar_pre_go_live_canal($1,$2,$3,$4) as n", [tenant, channel, modo, numbers]);
-const decide = () => decidirElegibilidadeDaConversa(pool, {
+const decide = () => decideConversationEligibility(pool, {
   organizationId: org, conversationId: conversation, agora: new Date(), ttlMs: 86400000,
 });
 
@@ -39,7 +39,7 @@ describe("pre-go-live on the bank that the self-host installs", () => {
   });
   it("does not change another organization's channel", async () => {
     expect((await configure("pre_go_live", [], otherOrg)).rows[0].n).toBe(0);
-    expect(await decidirElegibilidadeDaConversa(pool, { organizationId: otherOrg, conversationId: conversation, agora: new Date(), ttlMs: 1 })).toBeNull();
+    expect(await decideConversationEligibility(pool, { organizationId: otherOrg, conversationId: conversation, agora: new Date(), ttlMs: 1 })).toBeNull();
   });
   it("does not expose the PRC to anon or members; service_role only", async () => {
     const { rows } = await pool.query(`select

@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkpoint,
-  comConviteDaFicha,
+  withContactRecordInvitation,
   compare,
   localProjection,
   remoteProjection,
 } from "@/lib/agenda/google/sync-model";
-import type { AgendamentoParaGoogle } from "@/lib/agenda/google/evento";
+import type { AppointmentForGoogle } from "@/lib/agenda/google/evento";
 
-const old: AgendamentoParaGoogle & { guest_email: string | null } = {
+const old: AppointmentForGoogle & { guest_email: string | null } = {
   id: "a",
   organization_id: "o",
   title: "Consultation",
@@ -38,7 +38,7 @@ const RECORD_WITHOUT_INVITATION = { temEmail: true, eventoJaTemOEmail: false, ca
 
 describe("form invitation only comes with changes (doc 36 = b)", () => {
   it("old commitment that no one touched: remains converged, without guest group", () => {
-    const decisao = comConviteDaFicha(compare(base, local, remoto), RECORD_WITHOUT_INVITATION);
+    const decisao = withContactRecordInvitation(compare(base, local, remoto), RECORD_WITHOUT_INVITATION);
     expect(decisao.kind).toBe("converged");
     expect(decisao.groups).not.toContain("guest");
   });
@@ -46,7 +46,7 @@ describe("form invitation only comes with changes (doc 36 = b)", () => {
   it("appointment changed after update: the invitation goes with the change", () => {
     const remarcado = { ...old, starts_at: "2026-10-10T14:00:00Z", ends_at: "2026-10-10T15:00:00Z" };
     const l = localProjection(remarcado);
-    const decisao = comConviteDaFicha(compare(base, l, remoteProjection(event, l, base)), RECORD_WITHOUT_INVITATION);
+    const decisao = withContactRecordInvitation(compare(base, l, remoteProjection(event, l, base)), RECORD_WITHOUT_INVITATION);
     expect(decisao.kind).toBe("publish");
     expect(decisao.groups).toContain("guest");
   });
@@ -54,7 +54,7 @@ describe("form invitation only comes with changes (doc 36 = b)", () => {
   it("changed, but the event already has the email: nothing to add", () => {
     const remarcado = { ...old, starts_at: "2026-10-10T14:00:00Z", ends_at: "2026-10-10T15:00:00Z" };
     const l = localProjection(remarcado);
-    const decisao = comConviteDaFicha(compare(base, l, remoteProjection(event, l, base)), {
+    const decisao = withContactRecordInvitation(compare(base, l, remoteProjection(event, l, base)), {
       ...RECORD_WITHOUT_INVITATION,
       eventoJaTemOEmail: true,
     });
@@ -63,8 +63,8 @@ describe("form invitation only comes with changes (doc 36 = b)", () => {
 
   it("canceled or form without email: never invites", () => {
     const publish = { kind: "publish" as const, shared: true, groups: [] };
-    expect(comConviteDaFicha(publish, { ...RECORD_WITHOUT_INVITATION, cancelado: true }).groups).toEqual([]);
-    expect(comConviteDaFicha(publish, { ...RECORD_WITHOUT_INVITATION, temEmail: false }).groups).toEqual([]);
+    expect(withContactRecordInvitation(publish, { ...RECORD_WITHOUT_INVITATION, cancelado: true }).groups).toEqual([]);
+    expect(withContactRecordInvitation(publish, { ...RECORD_WITHOUT_INVITATION, temEmail: false }).groups).toEqual([]);
   });
 
   it("the executor decides by the rule — not by a specific condition", () => {
@@ -72,7 +72,7 @@ describe("form invitation only comes with changes (doc 36 = b)", () => {
       path.join(__dirname, "..", "..", "lib", "agenda", "google", "sync-executor.ts"),
       "utf8",
     );
-    expect(source).toMatch(/const decision = comConviteDaFicha\(compare\(base, local, remote\)/);
+    expect(source).toMatch(/const decision = withContactRecordInvitation\(compare\(base, local, remote\)/);
     expect(source).not.toMatch(/decision\.kind === "converged" \|\| decision\.kind === "publish"/);
   });
 });

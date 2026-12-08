@@ -1,4 +1,4 @@
-export function acaoDaFixtureVermelha(): { type: string; status: string; detail: unknown } {
+export function failingFixtureAction(): { type: string; status: string; detail: unknown } {
   const motivoNewInDetalhe = {
     type: "fixture",
     status: "skipped",

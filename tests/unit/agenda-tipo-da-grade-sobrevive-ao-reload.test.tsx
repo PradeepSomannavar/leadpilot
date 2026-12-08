@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AgendaClient } from "@/app/app/agenda/_client";
+import { CalendarClient } from "@/app/app/agenda/_client";
 
 
 
@@ -45,14 +45,14 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
-  return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
+  return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
 const orders = vi.hoisted(
   () => [] as Array<{ event_type_id: string } | null>,
 );
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: (argument: { event_type_id: string } | null) => {
+  useAvailableSlots: (argument: { event_type_id: string } | null) => {
     orders.push(argument);
     return {
       data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
@@ -65,21 +65,21 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 
 const appointmentsOfGrid = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
-  useAgendamentos: () => ({ data: appointmentsOfGrid, isError: false, isLoading: false }),
+  useAppointments: () => ({ data: appointmentsOfGrid, isError: false, isLoading: false }),
 }));
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
-  useMarcarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBookAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
-  useRemarcarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCancelarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRegistrarDesfecho: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
-  usePessoasDaAgenda: () => ({ data: [], isError: false, isLoading: false }),
+  useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
-  useVinculoDaMarcacao: () => ({
+  useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),
     reiniciar: vi.fn(),
@@ -89,7 +89,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
 }));
 
 vi.mock("@/components/agenda/DetalheDoCompromisso", () => ({
-  DetalheDoCompromisso: ({ id, onClose }: { id: string | null; onClose: () => void }) =>
+  AppointmentDetail: ({ id, onClose }: { id: string | null; onClose: () => void }) =>
     id ? (
       <button data-testid="fechar-detalhe" onClick={onClose}>
         fechar
@@ -124,7 +124,7 @@ function build() {
   });
   const screenLocal = () => (
     <QueryClientProvider client={customer}>
-      <AgendaClient
+      <CalendarClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
         hojeNaOrganizacao="2026-09-16"

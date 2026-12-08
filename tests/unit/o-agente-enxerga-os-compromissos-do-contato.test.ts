@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MAXIMO_DE_COMPROMISSOS_NO_BLOCO,
-  compromissosDoContato,
-  renderCompromissos,
+  MAX_APPOINTMENTS_IN_BLOCK,
+  contactAppointments,
+  renderAppointments,
 } from "@/lib/agent-engine/agent/compromissos-do-contato";
 import { ritualBlocks } from "@/lib/agent-engine/agent/inbound-turn";
 
@@ -28,7 +28,7 @@ function db(rows: unknown[] = []) {
 describe("consultation of commitments", () => {
   it("⭐ filter by contact_id — NOT by lead_id", async () => {
     const { q, chamadas: calls } = db();
-    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    await contactAppointments(q, ORG, CONTACT, NOW);
 
     expect(calls[0]!.sql).toContain("contact_id");
     expect(calls[0]!.sql).not.toMatch(/\blead_id\b/);
@@ -38,27 +38,27 @@ describe("consultation of commitments", () => {
 
   it("⭐ isolates by organization — service role does not have RLS", async () => {
     const { q, chamadas: calls } = db();
-    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    await contactAppointments(q, ORG, CONTACT, NOW);
     expect(calls[0]!.sql).toContain("organization_id = $1");
   });
 
   it("⭐ deletes canceled and past", async () => {
     const { q, chamadas: calls } = db();
-    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    await contactAppointments(q, ORG, CONTACT, NOW);
     expect(calls[0]!.sql).toContain("status <> 'cancelled'");
     expect(calls[0]!.sql).toContain("ends_at >= $3");
   });
 
   it("reads the reservation location", async () => {
     const { q, chamadas: calls } = db();
-    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    await contactAppointments(q, ORG, CONTACT, NOW);
     expect(calls[0]!.sql).toContain("location_kind, location_details");
   });
 
   it("asks for one more line than the ceiling — that's how you know you've truncated", async () => {
     const { q, chamadas: calls } = db();
-    await compromissosDoContato(q, ORG, CONTACT, NOW);
-    expect(calls[0]!.params[3]).toBe(MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1);
+    await contactAppointments(q, ORG, CONTACT, NOW);
+    expect(calls[0]!.params[3]).toBe(MAX_APPOINTMENTS_IN_BLOCK + 1);
   });
 });
 
@@ -72,13 +72,13 @@ describe("the block in text", () => {
   });
 
   it("⭐ brings appointment time and title", () => {
-    const t = renderCompromissos([row(4)]);
+    const t = renderAppointments([row(4)]);
     expect(t).toContain("2026-09-04T11:00:00-03:00");
     expect(t).toContain("Consulta 4");
   });
 
   it("⭐ shows the location that the pledge reviewer checks", () => {
-    const t = renderCompromissos([
+    const t = renderAppointments([
       { ...row(4), location_kind: "in_person", location_details: "Unidade Centro" },
       { ...row(5), location_kind: "whatsapp" },
     ]);
@@ -87,18 +87,18 @@ describe("the block in text", () => {
   });
 
   it("without commitment, the block is EMPTY — it costs no tokens to say 'none'", () => {
-    expect(renderCompromissos([])).toBe("");
+    expect(renderAppointments([])).toBe("");
   });
 
   it("⭐ when it truncates, it SAYS it truncated", () => {
 
 
-    const many = Array.from({ length: MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1 }, (_, i) => row(i + 1));
-    const t = renderCompromissos(many);
+    const many = Array.from({ length: MAX_APPOINTMENTS_IN_BLOCK + 1 }, (_, i) => row(i + 1));
+    const t = renderAppointments(many);
 
     expect(/NÃO diga que esta é a lista completa/i.test(t)).toBe(true);
     expect(t.split("\n").filter((l) => l.includes("Consultation")).length).toBe(
-      MAXIMO_DE_COMPROMISSOS_NO_BLOCO,
+      MAX_APPOINTMENTS_IN_BLOCK,
     );
   });
 });

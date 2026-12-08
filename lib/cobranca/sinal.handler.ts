@@ -1,10 +1,10 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { sincronizar } from "./sincronizar";
+import { synchronize } from "./sincronizar";
 
 const CONSUMER_KEY = "cobranca.sinal";
-export const JANELA_DO_COALESCER_MS = 30_000;
+export const COALESCER_WINDOW_MS = 30_000;
 
 const result = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
   consumer_key: CONSUMER_KEY,
@@ -23,10 +23,10 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   if (!data) return result("skipped", "org_isenta");
   const reread = (data as { relida_em: string | null }).relida_em;
   const since = reread === null ? null : Date.parse(reread);
-  if (since !== null && Date.now() - since < JANELA_DO_COALESCER_MS) {
-    return { consumer_key: CONSUMER_KEY, status: "retry", retry_at: new Date(since + JANELA_DO_COALESCER_MS).toISOString(), detail: "coalescer" };
+  if (since !== null && Date.now() - since < COALESCER_WINDOW_MS) {
+    return { consumer_key: CONSUMER_KEY, status: "retry", retry_at: new Date(since + COALESCER_WINDOW_MS).toISOString(), detail: "coalescer" };
   }
-  const r = await sincronizar(admin, row.organization_id);
+  const r = await synchronize(admin, row.organization_id);
   if (r.tipo === "falhou") {
     return r.transitorio
       ? result("error", `reading the provider failed: ${r.erro}`)
@@ -35,7 +35,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   return result("ok", r.tipo);
 }
 
-export const cobrancaSinalHandler: EventHandler = {
+export const billingSignalHandler: EventHandler = {
   key: CONSUMER_KEY,
   naOrgParada: "roda",
   events: ["cobranca.sinal"],

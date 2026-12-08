@@ -1,15 +1,15 @@
 import catalogo from "./espanhol-demonstracao.json";
-import { idiomaDaCaptura } from "./configuracao";
+import { captureLanguage } from "./configuracao";
 
-export function traducaoDaDemonstracao(text: string): string | undefined {
+export function demoTranslation(text: string): string | undefined {
   return Object.prototype.hasOwnProperty.call(catalogo, text)
     ? (catalogo as Readonly<Record<string, string>>)[text]
     : undefined;
 }
 
-export function textoDaDemonstracao(text: string): string {
-  if (idiomaDaCaptura() === "pt-BR") return text;
-  const translated = traducaoDaDemonstracao(text);
+export function demoText(text: string): string {
+  if (captureLanguage() === "pt-BR") return text;
+  const translated = demoTranslation(text);
   if (translated !== undefined) return translated;
   if (
     !text.trim() ||

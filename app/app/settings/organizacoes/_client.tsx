@@ -20,7 +20,7 @@ interface Lista {
   limite_clientes: number;
   tem_mais: boolean;
 }
-export function ClientesDaAgencia() {
+export function AgencyClients() {
   const t = useT();
   const [pagina, setPagina] = useState(1);
   const [nome, setNome] = useState("");

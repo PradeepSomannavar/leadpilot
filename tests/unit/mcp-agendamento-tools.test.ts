@@ -3,21 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type * as AgendaConsulta from "@/lib/agenda/consulta";
-import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
-  marcarAgendamentoHandler: vi.fn(),
-  alterarAgendamentoHandler: vi.fn(),
-  cancelarAgendamentoHandler: vi.fn(),
+  bookAppointmentHandler: vi.fn(),
+  updateAppointmentHandler: vi.fn(),
+  cancelAppointmentHandler: vi.fn(),
 }));
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof AgendaConsulta>();
-  return { ...real, horariosLivresDaOrg: vi.fn(), listaAgendamentos: vi.fn(), idDoTipoPorSlug: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn(), listAppointments: vi.fn(), typeIdBySlug: vi.fn() };
 });
 
-const { horariosLivresDaOrg: timesFreeOfOrg, listaAgendamentos: listAppointments, idDoTipoPorSlug: idDoTypeBySlug } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg, listAppointments: listAppointments, typeIdBySlug: idDoTypeBySlug } = await import("@/lib/agenda/consulta");
 const {
   crmFindFreeSlots,
   crmListAppointments,
@@ -40,11 +40,11 @@ const ctx: McpContext = {
   supabase: {} as unknown as SupabaseClient,
 };
 
-function respondeWith(r: ResultadoDaConsulta) {
+function respondeWith(r: AvailabilityQueryResult) {
   vi.mocked(timesFreeOfOrg).mockResolvedValue(r);
 }
 
-const SUCCESS: ResultadoDaConsulta = {
+const SUCCESS: AvailabilityQueryResult = {
   ok: true,
   slots: [{ inicio: new Date("2026-09-01T14:00:00Z"), fim: new Date("2026-09-01T14:30:00Z") }],
   fusoDaRegra: "America/Sao_Paulo",
@@ -285,7 +285,7 @@ describe("as escritas de agenda", () => {
 
   it("⚠️ ApiError from the handler becomes a RESPONSE — exception would kill the turn", async () => {
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
+    vi.mocked(handlers.bookAppointmentHandler).mockRejectedValue(
       new ApiError(409, "agenda_horario_indisponivel", undefined, "req-1", "slot tomado"),
     );
 
@@ -303,7 +303,7 @@ describe("as escritas de agenda", () => {
   it("each code brings HIS teaching, not a generic phrase", async () => {
 
 
-    vi.mocked(handlers.cancelarAgendamentoHandler).mockRejectedValue(
+    vi.mocked(handlers.cancelAppointmentHandler).mockRejectedValue(
       new ApiError(409, "agenda_ja_cancelado", undefined, "req-1"),
     );
     const r = (await crmCancelAppointment.handler(
@@ -315,7 +315,7 @@ describe("as escritas de agenda", () => {
   });
 
   it("CONTROL: INFRA error rises — distinction is the point", async () => {
-    vi.mocked(handlers.alterarAgendamentoHandler).mockRejectedValue(new Error("conexão caiu"));
+    vi.mocked(handlers.updateAppointmentHandler).mockRejectedValue(new Error("conexão caiu"));
     await expect(
       crmRescheduleAppointment.handler(
         { appointment_id: "22222222-2222-4222-8222-222222222222", new_starts_at: "2026-09-02T10:00:00Z" },
@@ -332,25 +332,25 @@ describe("as escritas de agenda", () => {
     )) as { marcado: boolean; motivo: string; mensagem: string };
     expect(r.motivo).toBe("tipo_desconhecido");
     expect(r.mensagem).toMatch(/nao-existe|não existe atendimento/);
-    expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("reschedule calls CHANGE, never cancel+schedule", async () => {
 
 
-    vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a-1" });
+    vi.mocked(handlers.updateAppointmentHandler).mockResolvedValue({ id: "a-1" });
     await crmRescheduleAppointment.handler(
       { appointment_id: "33333333-3333-4333-8333-333333333333", new_starts_at: "2026-09-02T10:00:00Z" },
       ctx,
     );
-    expect(handlers.alterarAgendamentoHandler).toHaveBeenCalledTimes(1);
-    expect(handlers.cancelarAgendamentoHandler).not.toHaveBeenCalled();
-    expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.updateAppointmentHandler).toHaveBeenCalledTimes(1);
+    expect(handlers.cancelAppointmentHandler).not.toHaveBeenCalled();
+    expect(handlers.bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("address and observation passed to the handler; notes remains internal", async () => {
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: null,
@@ -367,7 +367,7 @@ describe("as escritas de agenda", () => {
       },
       ctx,
     );
-    expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledWith(
+    expect(handlers.bookAppointmentHandler).toHaveBeenCalledWith(
       ctx.supabase,
       expect.anything(),
       expect.objectContaining({
@@ -379,22 +379,22 @@ describe("as escritas de agenda", () => {
   });
 
   it("the organization comes from the CONTEXT of the agent, never from the argument", async () => {
-    vi.mocked(handlers.cancelarAgendamentoHandler).mockResolvedValue({ id: "a-1" });
+    vi.mocked(handlers.cancelAppointmentHandler).mockResolvedValue({ id: "a-1" });
     await crmCancelAppointment.handler(
       { appointment_id: "44444444-4444-4444-8444-444444444444", reason: "cliente pediu" },
       ctx,
     );
-    expect(vi.mocked(handlers.cancelarAgendamentoHandler).mock.calls[0]![1].organization_id).toBe("org-1");
+    expect(vi.mocked(handlers.cancelAppointmentHandler).mock.calls[0]![1].organization_id).toBe("org-1");
   });
 });
 
 describe('Meet in the service contract',()=>{
  it('pending booking carries internal context and does not promise ready/sent link',async()=>{
   vi.mocked(idDoTypeBySlug).mockResolvedValue({id:'tipo'} as never);
-  vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({id:'appointment',meeting_state:'pending',meeting_url:null});
+  vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({id:'appointment',meeting_state:'pending',meeting_url:null});
   const meetingBooking={sourceJobId:'job',claim:{worker_id:'worker',acquired_at:'2026-09-06 10:00:00.123456+00'},boundary:{organization_id:ctx.organizationId,contact_id:'contact',conversation_id:'conversation',service_revision:1,demanda_id:null,demanda_revision:null}};
   const result=await crmBookAppointment.handler({event_type_slug:'meet',starts_at:'2030-01-01T12:00:00Z',contact_id:'contact'},{...ctx,meetingBooking});
-  expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledWith(ctx.supabase,expect.objectContaining({meetingBooking}),expect.anything());
+  expect(handlers.bookAppointmentHandler).toHaveBeenCalledWith(ctx.supabase,expect.objectContaining({meetingBooking}),expect.anything());
   expect(result).toMatchObject({ marcado: true, compromisso: { meeting_state: "pending", meeting_url: null }, mensagem: expect.stringContaining("still being created") });
   expect(crmBookAppointment.inputSchema).not.toHaveProperty('meetingBooking');expect(crmBookAppointment.inputSchema).not.toHaveProperty('authorized');
  });
@@ -453,7 +453,7 @@ describe("guest_email in markup tools (#2062)", () => {
 
   function brandConfirmed() {
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: null,
@@ -469,7 +469,7 @@ describe("guest_email in markup tools (#2062)", () => {
       ctxOfTeam,
     )) as { marcado: boolean };
     expect(r.marcado).toBe(true);
-    expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledTimes(1);
+    expect(handlers.bookAppointmentHandler).toHaveBeenCalledTimes(1);
   });
 
   it("Email from outside the team is declined and NOTHING is marked", async () => {
@@ -479,7 +479,7 @@ describe("guest_email in markup tools (#2062)", () => {
       ctxOfTeam,
     )) as { marcado: boolean; motivo: string };
     expect(r).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
-    expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("member of ANOTHER company refuses like stranger — the conference belongs to the shift org", async () => {
@@ -495,7 +495,7 @@ describe("guest_email in markup tools (#2062)", () => {
     expect(ofOther).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
 
     expect(ofOther).toEqual(unknown);
-    expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.bookAppointmentHandler).not.toHaveBeenCalled();
   });
 
   it("REVOKED member is no longer on the team", async () => {
@@ -521,7 +521,7 @@ describe("guest_email in markup tools (#2062)", () => {
       ctxOfTeam,
     );
     expect(r).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
-    expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
+    expect(handlers.bookAppointmentHandler).not.toHaveBeenCalled();
 
 
     expect((r as { horarios: Array<{ inicio: string }> }).horarios.map((h) => h.inicio)).toContain(
@@ -531,7 +531,7 @@ describe("guest_email in markup tools (#2062)", () => {
 
   it("crm_book_appointment WITHOUT guest_email does not ask the handler for the field — and it is not an error", async () => {
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: null,
@@ -541,8 +541,8 @@ describe("guest_email in markup tools (#2062)", () => {
       { event_type_slug: "consulta", starts_at: "2026-09-01T14:00:00Z", contact_id: "c-1" },
       ctx,
     );
-    expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledTimes(1);
-    const input = vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2];
+    expect(handlers.bookAppointmentHandler).toHaveBeenCalledTimes(1);
+    const input = vi.mocked(handlers.bookAppointmentHandler).mock.calls[0]![2];
     expect(input).not.toHaveProperty("guest_email");
 
     expect(crmBookAppointment.inputSchema).not.toHaveProperty("guest_email_obrigatorio");
@@ -550,7 +550,7 @@ describe("guest_email in markup tools (#2062)", () => {
 
   it("crm_book_appointment passes valid guest_email to the handler, which already records it", async () => {
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: null,
@@ -565,7 +565,7 @@ describe("guest_email in markup tools (#2062)", () => {
       },
       ctxOfTeam,
     );
-    expect(vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2]).toMatchObject({
+    expect(vi.mocked(handlers.bookAppointmentHandler).mock.calls[0]![2]).toMatchObject({
       guest_email: "consultora@empresa.com",
     });
   });
@@ -582,7 +582,7 @@ describe("guest_email in markup tools (#2062)", () => {
 
     vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, fusoDaRegra: "UTC" });
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: null,
@@ -599,7 +599,7 @@ describe("guest_email in markup tools (#2062)", () => {
       ctxOfTeam,
     )) as { marcado: boolean };
     expect(r.marcado).toBe(true);
-    expect(vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2]).toMatchObject({
+    expect(vi.mocked(handlers.bookAppointmentHandler).mock.calls[0]![2]).toMatchObject({
       guest_email: "consultora@empresa.com",
     });
   });
@@ -607,7 +607,7 @@ describe("guest_email in markup tools (#2062)", () => {
   it("crm_find_and_book_appointment WITHOUT guest_email: for marked without the field in the handler input", async () => {
     vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, fusoDaRegra: "UTC" });
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: null,
@@ -618,7 +618,7 @@ describe("guest_email in markup tools (#2062)", () => {
       ctx,
     )) as { marcado: boolean };
     expect(r.marcado).toBe(true);
-    expect(vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2]).not.toHaveProperty(
+    expect(vi.mocked(handlers.bookAppointmentHandler).mock.calls[0]![2]).not.toHaveProperty(
       "guest_email",
     );
   });
@@ -637,7 +637,7 @@ describe("marking idempotence", () => {
   it("forwards the foreign key and stable job to the shared handler", async () => {
     vi.clearAllMocks();
     vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
+    vi.mocked(handlers.bookAppointmentHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
       meeting_state: "none",
@@ -657,7 +657,7 @@ describe("marking idempotence", () => {
       },
     );
 
-    expect(vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]?.[1]).toMatchObject({
+    expect(vi.mocked(handlers.bookAppointmentHandler).mock.calls[0]?.[1]).toMatchObject({
       idempotencyKey: "00000000-0000-4000-8000-0000000000cc",
       sourceJobId: "00000000-0000-4000-8000-0000000000bb",
     });

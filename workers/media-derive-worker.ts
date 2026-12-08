@@ -6,20 +6,20 @@ import { generateText } from "ai";
 import type pg from "pg";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
-import { provedorDaChamada } from "@/lib/ai/log-invocation";
-import { visaoEmVigor } from "@/lib/ai/pontos/capacidade-em-vigor";
-import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
+import { callProvider } from "@/lib/ai/log-invocation";
+import { effectiveVision } from "@/lib/ai/pontos/capacidade-em-vigor";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
-import { custoDoModeloForaDoMotor } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 import {
-  aplicarOrcamento,
+  applyBudget,
   LlmBudgetExceededError,
-  normalizarErro,
-  tetoDeSaida,
-  tetoDeSaidaDaOrganizacao,
+  normalizeError,
+  outputCap,
+  organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
-import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/orcamento";
+import { installationBudgetKey } from "@/lib/instalacao/comportamento";
 import {
   resolveOrgLlmConfig,
   type LlmEdgeConfig,
@@ -31,23 +31,23 @@ import { env } from "@/lib/env";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
-import { MARCADOR_NAO_LIDA, TIPOS_DERIVAVEIS } from "@/lib/messaging/media/derivable";
+import { UNREAD_MARKER, DERIVABLE_TYPES } from "@/lib/messaging/media/derivable";
 import { deriveVideoText } from "@/lib/messaging/media/video-derive";
 import {
-  decidirTranscricao,
-  type DecisaoDeTranscricao,
-  type OrigemDaTranscricao,
+  decideTranscription,
+  type TranscriptionDecision,
+  type TranscriptionOrigin,
 } from "@/lib/messaging/media/escada-de-transcricao";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
-import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
+import { validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
+import { reactToReferralCompletion } from "@/lib/escalacao/handoff-tecnico";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
-import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
-import { lerPessoalDaConversa } from "@/lib/contacts/contato-pessoal";
-import { avaliarPedidosFalados } from "@/workers/media-derive-worker.pedidos";
+import { destinationRejectionReason } from "@/lib/automation/destinos-internos-autorizados";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/aviso-de-evento-morto";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
+import { readConversationPersonalStatus } from "@/lib/contacts/contato-pessoal";
+import { evaluateSpokenRequests } from "@/workers/media-derive-worker.pedidos";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
 const DRAIN_MAX_ATTEMPTS = 5;
@@ -136,7 +136,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   if (msg.media_derived_status === "ready") return { consumer_key, status: "skipped", detail: "already derived" };
 
 
-  const ownerOfMedia = await lerPessoalDaConversa(admin, {
+  const ownerOfMedia = await readConversationPersonalStatus(admin, {
     organizationId: msg.organization_id,
     conversationId: msg.conversation_id,
   });
@@ -152,7 +152,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   }
   if (ownerOfMedia.pessoal) return markSkipped("contato pessoal");
 
-  if (!TIPOS_DERIVAVEIS.has(msg.type)) return { consumer_key, status: "skipped", detail: `type ${msg.type}` };
+  if (!DERIVABLE_TYPES.has(msg.type)) return { consumer_key, status: "skipped", detail: `type ${msg.type}` };
 
 
   if (msg.type === "video") {
@@ -179,7 +179,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   const markFailed = async (reason: string) => {
     return admin.from("messages")
       .update({
-        media_derived_text: MARCADOR_NAO_LIDA,
+        media_derived_text: UNREAD_MARKER,
         media_derived_status: "failed",
         metadata: { ...(msg.metadata ?? {}), media_derived_motivo: reason },
       })
@@ -187,7 +187,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
 
 
 
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
+      .filter("body", "isdistinct", REDACTED_MESSAGE);
   };
 
   try {
@@ -271,7 +271,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
 
 
 
-    const decision: DecisaoDeTranscricao = await decidirTranscricao({
+    const decision: TranscriptionDecision = await decideTranscription({
       conversa:
         needsTranscription && conversation
           ? { provider: conversation.provider, apiKey: conversation.apiKey, modelId: conversation.defaultModel }
@@ -348,7 +348,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       .update({ media_derived_text: text, media_derived_status: "ready" })
       .eq("id", msg.id)
       .eq("organization_id", msg.organization_id)
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA)
+      .filter("body", "isdistinct", REDACTED_MESSAGE)
       .select("id");
     if (errorOfRecording) return { consumer_key, status: "error", detail: errorOfRecording.message };
     if (!recorded || recorded.length === 0) {
@@ -356,7 +356,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     }
 
 
-    await reagirAConclusaoDeDerivacao(admin, {
+    await reactToReferralCompletion(admin, {
       organizationId: msg.organization_id,
       conversationId: msg.conversation_id,
       messageId: msg.id,
@@ -370,7 +370,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       !SENT_BY_PERSON.has(msg.sent_via ?? "") &&
       text.trim() !== ""
     ) {
-      await avaliarPedidosFalados(admin, {
+      await evaluateSpokenRequests(admin, {
         organizationId: msg.organization_id,
         messageId: msg.id,
         conversationId: msg.conversation_id,
@@ -452,7 +452,7 @@ async function lerBindingDoPonto(
 
 function buildDeriveDeps(
   llm: Pick<OrgLlmConfig, "provider" | "apiKey" | "defaultModel" | "orcamento" | "orcamentoIndisponivelPorque" | "origemDaChave" | "params">,
-  decision: DecisaoDeTranscricao,
+  decision: TranscriptionDecision,
   orgId: string,
   admin: ReturnType<typeof createAdminClient>,
 
@@ -487,13 +487,13 @@ function buildDeriveDeps(
     origem: string;
   }): Promise<boolean> => {
     try {
-      await aplicarOrcamento({
+      await applyBudget({
         db: derivePool(),
         organizationId: orgId,
         orcamentoDaConfig: llm.orcamento,
         orcamentoIndisponivelPorque: llm.orcamentoIndisponivelPorque,
 
-        chave: chaveDeOrcamentoDaInstalacao(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)),
+        chave: installationBudgetKey(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)),
 
         origemDaChave: llm.origemDaChave,
         purpose: d.purpose,
@@ -520,7 +520,7 @@ function buildDeriveDeps(
   const describeImage: DeriveDeps["describeImage"] = async (buffer, mime) => {
 
 
-    const view = await visaoEmVigor({
+    const view = await effectiveVision({
       provider: llm.provider,
       modelId: llm.defaultModel ?? "",
       catalogo: catalog,
@@ -535,7 +535,7 @@ function buildDeriveDeps(
         ? `the model ${llm.defaultModel ?? "configurado"} doesn't see images`
         : `I don't know whether the model ${llm.defaultModel ?? "configurado"} sees images, so I didn't risk sending the photo — choose a model from the catalog in AI Agent → Providers`;
       await warnMediaNotRead(orgId, "imagem", reason);
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
 
 
@@ -545,10 +545,10 @@ function buildDeriveDeps(
         "imagem",
         "the AI address set for this company is only used with its own credential: add the company's key in AI Agent and Providers, or remove the custom address to go back to the installation's default provider",
       );
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
     if (baseUrlOfView) {
-      const refusal = await motivoDaRecusaDeDestino(baseUrlOfView, "organizacao");
+      const refusal = await destinationRejectionReason(baseUrlOfView, "organizacao");
       if (refusal) {
         await warnMediaNotRead(
           orgId,
@@ -557,17 +557,17 @@ function buildDeriveDeps(
           undefined,
           refusal,
         );
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
     }
     const factory = registry[llm.provider];
     if (!factory) {
       await warnMediaNotRead(orgId, "imagem", `the provider ${llm.provider} isn't available on this installation`);
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
 
 
-    const pairOfView = validarParProvedorModelo(llm.provider, llm.defaultModel ?? "");
+    const pairOfView = validateProviderModelPair(llm.provider, llm.defaultModel ?? "");
     if (!pairOfView.valido) {
       logger.warn("ia: par provedor+modelo recusado antes da chamada", {
         organization_id: orgId,
@@ -578,7 +578,7 @@ function buildDeriveDeps(
         motivo: pairOfView.motivo,
       });
       await warnMediaNotRead(orgId, "imagem", pairOfView.motivo);
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
     const template = llm.defaultModel ?? "";
 
@@ -587,13 +587,13 @@ function buildDeriveDeps(
       await blockedByCeiling({
         tipo: "imagem",
         oQueNaoSaiu: "the photo wasn't sent",
-        purpose: PONTO_VISAO_DE_IMAGEM,
+        purpose: IMAGE_VISION_POINT,
         provider: llm.provider,
         model: template,
         origem: originTemplate,
       })
     ) {
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
     const start = Date.now();
     let response: Awaited<ReturnType<typeof generateText>>;
@@ -612,11 +612,11 @@ function buildDeriveDeps(
         ],
 
 
-        maxOutputTokens: tetoDeSaida(tetoDeSaidaDaOrganizacao(llm.params), undefined),
+        maxOutputTokens: outputCap(organizationOutputCap(llm.params), undefined),
       });
     } catch (err) {
       recordCallOfMedia(admin, orgId, () =>
-        rowOfFailure(err, { purpose: PONTO_VISAO_DE_IMAGEM, provider: llm.provider, model: template, inicio: start }),
+        rowOfFailure(err, { purpose: IMAGE_VISION_POINT, provider: llm.provider, model: template, inicio: start }),
       );
       throw err;
     }
@@ -629,7 +629,7 @@ function buildDeriveDeps(
         cacheWriteTokens: response.usage.inputTokenDetails.cacheWriteTokens ?? 0,
       };
       const rowWith = (cost_cents: number | null): CallOfMedia => ({
-        purpose: PONTO_VISAO_DE_IMAGEM,
+        purpose: IMAGE_VISION_POINT,
         provider: llm.provider,
         model: template,
         input_tokens: use.inputTokens,
@@ -652,7 +652,7 @@ function buildDeriveDeps(
 
 
       await warnMediaNotRead(orgId, "áudio", "an OpenAI key is missing to transcribe");
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     },
   };
 
@@ -663,7 +663,7 @@ function buildDeriveDeps(
     transcribe: async (audio, mime) => {
       const addressDoService = env.TRANSCRIPTION_BASE_URL;
       const refusal = addressDoService
-        ? await motivoDaRecusaDeDestino(addressDoService, "instalacao")
+        ? await destinationRejectionReason(addressDoService, "instalacao")
         : null;
       if (refusal) {
         await warnMediaNotRead(
@@ -673,7 +673,7 @@ function buildDeriveDeps(
           undefined,
           refusal,
         );
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
       return service.transcribe(audio, mime);
     },
@@ -699,13 +699,13 @@ function buildDeriveDeps(
         await blockedByCeiling({
           tipo: "áudio",
           oQueNaoSaiu: "the audio wasn't sent",
-          purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+          purpose: AUDIO_TRANSCRIPTION_POINT,
           provider: decision.anuncio.provider,
           model: decision.anuncio.modelId ?? "",
           origem: decision.origem,
         })
       ) {
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
       return service.transcribe(audio, mime);
     },
@@ -728,7 +728,7 @@ function buildDeriveDeps(
 
 
 interface CallOfMedia {
-  purpose: typeof PONTO_VISAO_DE_IMAGEM | typeof PONTO_TRANSCRICAO_DE_AUDIO;
+  purpose: typeof IMAGE_VISION_POINT | typeof AUDIO_TRANSCRIPTION_POINT;
   provider: string;
   model: string;
   input_tokens: number;
@@ -742,7 +742,7 @@ interface CallOfMedia {
 
 
 
-  origem_da_escolha?: OrigemDaTranscricao;
+  origem_da_escolha?: TranscriptionOrigin;
 
   status?: "erro";
   error_code?: string;
@@ -761,7 +761,7 @@ function rowOfFailure(
     provider: string;
     model: string;
     inicio: number;
-    origem?: OrigemDaTranscricao;
+    origem?: TranscriptionOrigin;
   },
 ): CallOfMedia {
   return {
@@ -776,7 +776,7 @@ function rowOfFailure(
     cost_cents: null,
     latency_ms: Date.now() - d.inicio,
     status: "erro",
-    ...normalizarErro(err),
+    ...normalizeError(err),
   };
 }
 
@@ -802,7 +802,7 @@ function recordCallOfMedia(
           organization_id: orgId,
           status: "ok",
           ...rowLocal,
-          provider: provedorDaChamada(rowLocal.provider, rowLocal.model),
+          provider: callProvider(rowLocal.provider, rowLocal.model),
         }),
       ).then(
         ({ error }) => {
@@ -851,7 +851,7 @@ function costWithCatalog(
 ): CallOfMedia | Promise<CallOfMedia> {
   const doEngine = costCents(model, use);
   if (doEngine !== null) return rowWith(doEngine);
-  return custoDoModeloForaDoMotor(derivePool(), { model, provider, usage: use, log: logger }).then(rowWith);
+  return modelCostOutsideEngine(derivePool(), { model, provider, usage: use, log: logger }).then(rowWith);
 }
 
 
@@ -865,7 +865,7 @@ function withCostRegistered(
     orgId: string;
     provider: string;
     model: string;
-    origem: OrigemDaTranscricao;
+    origem: TranscriptionOrigin;
   },
 ): TranscriptionProvider {
   return {
@@ -885,7 +885,7 @@ function withCostRegistered(
         if (err instanceof TranscriptionTooLargeError) throw err;
         recordCallOfMedia(ctx.admin, ctx.orgId, () =>
           rowOfFailure(err, {
-            purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+            purpose: AUDIO_TRANSCRIPTION_POINT,
             provider: ctx.provider,
             model: ctx.model,
             inicio: start,
@@ -897,7 +897,7 @@ function withCostRegistered(
       recordCallOfMedia(ctx.admin, ctx.orgId, () => {
         const latency_ms = Date.now() - start;
         const rowWith = (cost_cents: number | null): CallOfMedia => ({
-          purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+          purpose: AUDIO_TRANSCRIPTION_POINT,
           provider: ctx.provider,
           model: ctx.model,
           origem_da_escolha: ctx.origem,
@@ -920,14 +920,14 @@ function withCostRegistered(
 
 
 
-export { MARCADOR_NAO_LIDA };
+export { UNREAD_MARKER };
 
 
 
 
 
 
-export function textoDoAvisoDeMidiaNaoLida(notice: {
+export function unreadMediaNoticeText(notice: {
   tipo: string;
   motivo: string;
   consequencia: string;
@@ -941,7 +941,7 @@ export function textoDoAvisoDeMidiaNaoLida(notice: {
       `Motivo: ${notice.motivo}. ${notice.consequencia} ` +
       (notice.paraResolver ??
         `To fix it, adjust that point's model in AI Agent → Providers, or add the needed key in Credentials.`) +
-      (notice.detalheTecnico ? ` ${DETALHE_TECNICO} ${notice.detalheTecnico}` : ""),
+      (notice.detalheTecnico ? ` ${TECHNICAL_DETAIL} ${notice.detalheTecnico}` : ""),
   };
 }
 
@@ -976,7 +976,7 @@ async function warnMediaNotRead(
       organization_id: organizationId,
       kind: "midia_nao_lida",
       severity: "warn",
-      ...textoDoAvisoDeMidiaNaoLida({ tipo: type, motivo: reason, consequencia, detalheTecnico: detailTechnical, paraResolver: toResolve }),
+      ...unreadMediaNoticeText({ tipo: type, motivo: reason, consequencia, detalheTecnico: detailTechnical, paraResolver: toResolve }),
     });
 
 

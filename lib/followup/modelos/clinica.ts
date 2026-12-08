@@ -1,6 +1,6 @@
 
-import type { ModeloDeFollowup } from "./tipos";
-import { montarEscada } from "./escada";
+import type { FollowupTemplate } from "./tipos";
+import { buildLadder } from "./escada";
 
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -8,7 +8,7 @@ const DAY_MS = 86_400_000;
 
 const O_CUSTOMER_SERVICE_TAKES_OVER = "The patient replied — the conversation is now with the support team.";
 
-export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
+export const CLINIC_TEMPLATES: readonly FollowupTemplate[] = [
   {
     id: "clinica-consulta-retomada",
     nicho: "clinica",
@@ -26,7 +26,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       params: { threshold_minutes: 24 * 60 },
       cancel_on_reply: true,
     }),
-    grafo: montarEscada({
+    grafo: buildLadder({
       prazoDeRespostaMs: 2 * DAY_MS,
       sim: { rotulo: "Wants to book", padrao: "quero" },
       notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
@@ -67,7 +67,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       params: { stage_id: stageId! },
       cancel_on_reply: true,
     }),
-    grafo: montarEscada({
+    grafo: buildLadder({
       prazoDeRespostaMs: 3 * DAY_MS,
       sim: { rotulo: "Wants to book", padrao: "quero" },
       notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
@@ -113,7 +113,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       params: { stage_id: stageId! },
       cancel_on_reply: true,
     }),
-    grafo: montarEscada({
+    grafo: buildLadder({
       prazoDeRespostaMs: 5 * DAY_MS,
       sim: { rotulo: "Quer retomar", padrao: "quero" },
       notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
@@ -157,7 +157,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     pedeEtapa: false,
     handoffPolicy: "pause",
     gatilho: () => ({ kind: "appointment_no_show", cancel_on_reply: true }),
-    grafo: montarEscada({
+    grafo: buildLadder({
       prazoDeRespostaMs: 2 * DAY_MS,
       sim: { rotulo: "Wants to reschedule", padrao: "remarcar" },
       notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,

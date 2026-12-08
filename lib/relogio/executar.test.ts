@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TickDeps } from "@/lib/followup/engine";
 
-import { aplicarRespostasQueChegaram } from "./executar";
+import { applyArrivedReplies } from "./executar";
 
 type Row = Record<string, unknown>;
 
@@ -57,7 +57,7 @@ const enrollment = (id: string, org: string, orgStatus: string): Row => ({
 describe("Clock — received replies", () => {
   it("Inactive organizations are excluded from waiting_reply scans without URL ID lists", async () => {
     const { admin, chamadas: callsLocal } = databaseInMemory([enrollment("e-parada", "org-parada", "suspended")]);
-    await aplicarRespostasQueChegaram(admin, {} as TickDeps);
+    await applyArrivedReplies(admin, {} as TickDeps);
     expect(callsLocal.some((c) => c.startsWith("organizations."))).toBe(false);
     expect(callsLocal.some((c) => c.includes(".not("))).toBe(false);
     expect(callsLocal.some((c) => c.startsWith("messages."))).toBe(false);
@@ -66,7 +66,7 @@ describe("Clock — received replies", () => {
   it("⭐ 40 inactive-organization enrollments do not block operational organizations; filtering precedes limit", async () => {
     const inactiveItems = Array.from({ length: 40 }, (_, i) => enrollment(`e-parada-${i}`, "org-parada", "suspended"));
     const { admin, chamadas: callsLocal2 } = databaseInMemory([...inactiveItems, enrollment("e-ativa", "org-operante", "active")]);
-    await aplicarRespostasQueChegaram(admin, {} as TickDeps);
+    await applyArrivedReplies(admin, {} as TickDeps);
     expect(callsLocal2).toContain(`messages.eq("organization_id","org-operante")`);
     expect(callsLocal2).not.toContain(`messages.eq("organization_id","org-parada")`);
   });

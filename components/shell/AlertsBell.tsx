@@ -1,18 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useAuth } from "@/hooks/auth/AuthProvider";
-import { destinosDaInterface } from "@/lib/navigation/interface";
+import { interfaceDestinations } from "@/lib/navigation/interface";
 
 import { useAgentInbox } from "@/hooks/ai/useAgentInbox";
-import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
-import { useSonsDaCentral } from "@/hooks/notifications/useSonsDaCentral";
+import { usePrefetchOnIntent } from "@/hooks/navigation/prefetchPorIntencao";
+import { useCentralSounds } from "@/hooks/notifications/useSonsDaCentral";
 import { useT } from "@/hooks/i18n/useT";
 import { Bell } from "@/lib/ui/icons";
 
 export function AlertsBell() {
   const { user, activeOrg } = useAuth();
   if (
-    !destinosDaInterface(
+    !interfaceDestinations(
       activeOrg?.interface_settings,
       user.is_platform_admin && !user.support,
       activeOrg?.role ?? null,
@@ -24,9 +24,9 @@ export function AlertsBell() {
 function VisibleAlertsBell() {
   const t = useT();
   const { data } = useAgentInbox("open");
-  useSonsDaCentral(data?.items);
+  useCentralSounds(data?.items);
   const count = data?.open_count ?? 0;
-  const intent = usePrefetchPorIntencao();
+  const intent = usePrefetchOnIntent();
 
   return (
     <Link

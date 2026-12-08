@@ -97,14 +97,14 @@
       "lane": "humano",
       "col": 5,
       "type": "ui",
-      "label": "Campainha do topo: aviso NOVO que pede gente toca o som (useSonsDaCentral, leitura de 30 s)"
+      "label": "Campainha do topo: aviso NOVO que pede gente toca o som (useCentralSounds, leitura de 30 s)"
     },
     {
       "id": "sons",
       "lane": "app",
       "col": 5,
       "type": "service",
-      "label": "/api/v1/settings/sons + bucket privado org-sounds (0441); regra única somDoAviso"
+      "label": "/api/v1/settings/sons + bucket privado org-sounds (0441); regra única noticeSound"
     },
     {
       "id": "barramento",
@@ -118,7 +118,7 @@
       "lane": "app",
       "col": 2,
       "type": "service",
-      "label": "push.handler: somDoAviso decide o que vai ao celular (idioma da organização)"
+      "label": "push.handler: noticeSound decide o que vai ao celular (idioma da organização)"
     },
     {
       "id": "celular",

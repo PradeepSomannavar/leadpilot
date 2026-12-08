@@ -1,7 +1,7 @@
 import { deflateSync } from "node:zlib";
 
-import { type Contexto, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const productId = (n: number) => `d1070000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const photoId = (n: number) => `d1070100-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -147,17 +147,17 @@ const WHEY_PHOTOS = [
 
 const cents = (reais: number) => Math.round(reais * 100);
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org } = c;
 
   const { data: organization } = await db.from("organizations").select("currency").eq("id", org).maybeSingle();
   const currency = (organization as { currency?: string | null } | null)?.currency || "BRL";
 
-  semErro(
+  assertNoError(
     await db.from("catalog_products").delete().eq("organization_id", org).in("id", CATALOG.map((p) => productId(p.n))),
     "limpar produtos do módulo",
   );
-  semErro(
+  assertNoError(
     await db.from("catalog_products").delete().eq("organization_id", org).in("codigo", CREATED_IN_LESSONS),
     "limpar produtos criados nas lições",
   );
@@ -165,7 +165,7 @@ export async function semear(c: Contexto) {
   const whey = productId(7);
   const photoPath = (file: string) => `${org}/${whey}/${file}`;
   for (const { arquivo: file, frente: front } of WHEY_PHOTOS) {
-    semErro(
+    assertNoError(
       await db.storage
         .from("catalog-photos")
         .upload(photoPath(file), wheyJarPng(front), { contentType: "image/png", upsert: true }),
@@ -173,7 +173,7 @@ export async function semear(c: Contexto) {
     );
   }
 
-  semErro(
+  assertNoError(
     await db.from("catalog_products").insert(
       CATALOG.map((p) => ({
         id: productId(p.n),

@@ -6,14 +6,14 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { instalarModeloSchema, triggerConfigSchema } from "@/lib/followup/api-schemas";
+import { installTemplateSchema, triggerConfigSchema } from "@/lib/followup/api-schemas";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
-import { modeloPorId } from "@/lib/followup/modelos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { templateById } from "@/lib/followup/modelos";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +29,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
+  const cap = await tokenWriteLimit(authz, "followup_flows", requestId);
   if (cap) return cap;
 
   let raw: unknown;
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = instalarModeloSchema.safeParse(raw);
+  const parsed = installTemplateSchema.safeParse(raw);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  const template = modeloPorId(parsed.data.model_id);
+  const template = templateById(parsed.data.model_id);
   if (!template) {
     return fail("not_found", t("This template no longer exists."), 404, { requestId });
   }

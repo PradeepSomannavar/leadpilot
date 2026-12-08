@@ -8,12 +8,12 @@ const MIME_BY_EXTENSION_OF_IMAGE = new Map<string, string>([
   ['webp', 'image/webp'],
 ]);
 
-export type FormatoDeImagemPorUrl =
+export type UrlImageFormat =
   | { ok: true; mime: string; extensao: string }
   | { ok: false; motivo: string };
 
 
-export function formatoDeImagemPorUrl(raw: string): FormatoDeImagemPorUrl {
+export function urlImageFormat(raw: string): UrlImageFormat {
   let url: URL;
   try {
     url = new URL(raw);
@@ -32,7 +32,7 @@ export function formatoDeImagemPorUrl(raw: string): FormatoDeImagemPorUrl {
  * Host + caminho, sem query nem fragmento: é o que pode ir ao log. A query de
  * uma URL assinada leva token, e não entra em log.
  */
-export function descreverSemQuery(rawLocal: string): string {
+export function describeWithoutQuery(rawLocal: string): string {
   try {
     const url = new URL(rawLocal);
     return `${url.host}${url.pathname}`;
@@ -42,7 +42,7 @@ export function descreverSemQuery(rawLocal: string): string {
 }
 
 
-export const FERRAMENTAS_QUE_TRAZEM_IMAGEM: ReadonlySet<string> = new Set([
+export const IMAGE_FETCHING_TOOLS: ReadonlySet<string> = new Set([
   'crm_consultar_receita',
   'crm_query_external_data',
 ]);
@@ -60,7 +60,7 @@ function addressesIn(value: unknown): string[] {
 }
 
 
-export function criarProcedenciaDeImagens() {
+export function createImageProvenance() {
   const seen = new Set<string>();
   return {
     registrar(result: unknown, args: unknown) {

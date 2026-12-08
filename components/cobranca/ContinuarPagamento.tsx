@@ -8,24 +8,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { documentoDoPagador, exigeDocumento } from "@/lib/cobranca/documento";
-import { linkDePagamentoSeguro } from "@/lib/cobranca/link";
-import { abrirNoNavegador } from "@/lib/cobranca/navegar";
-import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
+import { payerDocument, requiresDocument } from "@/lib/cobranca/documento";
+import { safePaymentLink } from "@/lib/cobranca/link";
+import { openInBrowser } from "@/lib/cobranca/navegar";
+import type { BillingProvider } from "@/lib/cobranca/vocabulario";
 import { useT } from "@/lib/i18n/IdiomaProvider";
 
 const BASE = "/api/v1/cobranca/assinatura";
 type Props = {
   temIntencao: boolean;
   automatico: boolean;
-  provedor: ProvedorDeCobranca | null;
+  provedor: BillingProvider | null;
   clienteExiste: boolean;
   documentoInicial: string | null;
   voltou: boolean;
   cancelada?: boolean;
 };
 
-export function ContinuarPagamento(p: Props) {
+export function ContinuePayment(p: Props) {
   const t = useT();
   const router = useRouter();
   const [document, setDocument] = useState(p.documentoInicial ?? "");
@@ -36,16 +36,16 @@ export function ContinuarPagamento(p: Props) {
   const inFlight = useRef(false);
   const started = useRef(false);
   const mounted = useRef(true);
-  const requestsDocument = exigeDocumento(p.provedor, p.clienteExiste);
-  const normalized = documentoDoPagador(document);
+  const requestsDocument = requiresDocument(p.provedor, p.clienteExiste);
+  const normalized = payerDocument(document);
   const errorDocument = document.trim() !== "" && normalized === null;
 
   const openPayment = useCallback((url: string) => {
-    const safe = linkDePagamentoSeguro(url);
+    const safe = safePaymentLink(url);
     if (!safe) throw new Error("link_invalido");
     window.history.replaceState(window.history.state, "", "/cobranca/contratar?retomar=1");
     setLink(safe);
-    abrirNoNavegador(safe);
+    openInBrowser(safe);
   }, []);
 
   const prepare = useCallback(async (byIntent: boolean) => {
@@ -62,7 +62,7 @@ export function ContinuarPagamento(p: Props) {
     } catch (e) {
       if (!mounted.current) return;
       if (e instanceof ApiError && e.code === "pagamento_em_andamento") {
-        const existing = linkDePagamentoSeguro(e.details?.link_de_pagamento as string | undefined);
+        const existing = safePaymentLink(e.details?.link_de_pagamento as string | undefined);
         if (existing) { openPayment(existing); return; }
       }
       if (e instanceof ApiError && e.code === "state_conflict") router.refresh();
@@ -110,7 +110,7 @@ export function ContinuarPagamento(p: Props) {
       if (canceled || started.current) return;
       started.current = true;
       if (p.voltou) void check();
-      else if (p.automatico && (!requestsDocument || documentoDoPagador(p.documentoInicial ?? "") !== null)) void prepare(true);
+      else if (p.automatico && (!requestsDocument || payerDocument(p.documentoInicial ?? "") !== null)) void prepare(true);
     });
     return () => { canceled = true; mounted.current = false; };
   }, [check, p.automatico, p.documentoInicial, p.voltou, requestsDocument, prepare]);

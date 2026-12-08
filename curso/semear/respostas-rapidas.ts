@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
 
-import { type Contexto, semErro } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
 
 const id = (n: number) => `a1a1e000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const FILE_IMAGE = "a1a1e100-0000-4000-8000-000000000001.png";
@@ -79,18 +79,18 @@ function silenceWav() {
   return Buffer.concat([h, Buffer.alloc(n, 0x80)]);
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   const ids = [1, 2, 3, 4].map(id);
-  semErro(await db.from("message_templates").delete().eq("organization_id", org).in("id", ids), "limpar respostas do módulo");
+  assertNoError(await db.from("message_templates").delete().eq("organization_id", org).in("id", ids), "limpar respostas do módulo");
 
   const image = cardPng(), audio = silenceWav();
   const path = (file: string, n: number) => `${org}/templates/${id(n)}/${file}`;
   for (const [file, n, bytes, type] of [[FILE_IMAGE, 3, image, "image/png"], [FILE_AUDIO, 4, audio, "audio/wav"]] as const) {
-    semErro(await db.storage.from("whatsapp-media").upload(path(file, n), bytes, { contentType: type, upsert: true }), `subir ${file}`);
+    assertNoError(await db.storage.from("whatsapp-media").upload(path(file, n), bytes, { contentType: type, upsert: true }), `subir ${file}`);
   }
 
-  semErro(await db.from("message_templates").insert([
+  assertNoError(await db.from("message_templates").insert([
     {
       id: id(1), owner_user_id: person.helena, ordem: 1000, title: "Confirmação de consulta", shortcut: "confirma",
       body: "Oi, {{primeiro_nome}}! Passando para confirmar sua consulta de amanhã. Posso manter o horário?",

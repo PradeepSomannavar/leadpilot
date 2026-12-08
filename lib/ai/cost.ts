@@ -1,8 +1,8 @@
 /** Cost computation for AI invocations. */
 
-import { costCentsComVirada } from "@/lib/agent-engine/edge/llm/pricing";
+import { promotionalCostCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { multiplicadorDoDegrau } from "@/lib/ai/custo-escalonado";
+import { tierMultiplier } from "@/lib/ai/custo-escalonado";
 
 interface PricingRow {
   model: string;
@@ -97,11 +97,11 @@ export async function computeCost(input: ComputeCostInput): Promise<number | nul
 
 
   const withTier = (cents: number) =>
-    cents * multiplicadorDoDegrau(input.model, input.promptTokens);
+    cents * tierMultiplier(input.model, input.promptTokens);
 
 
 
-  const byRollover = costCentsComVirada(
+  const byRollover = promotionalCostCents(
     input.model,
     {
       inputTokens: input.promptTokens ?? 0,

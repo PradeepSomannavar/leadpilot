@@ -1,15 +1,15 @@
 import type pg from "pg";
-import { senderRoutesSchema, telefoneDoRemetente } from "@/lib/ai/agents/sender-routes";
-import { telefoneDoChatDaMensagem } from "@/lib/channels/telefone-da-mensagem";
+import { senderRoutesSchema, senderPhone } from "@/lib/ai/agents/sender-routes";
+import { messageChatPhone } from "@/lib/channels/telefone-da-mensagem";
 import type { LoadedRouter } from "./router-config";
 
 
-export function telefoneDoCanal(externalId: string | null | undefined): string | null {
-  return telefoneDoRemetente(telefoneDoChatDaMensagem(externalId));
+export function channelPhoneNumber(externalId: string | null | undefined): string | null {
+  return senderPhone(messageChatPhone(externalId));
 }
 
 
-export async function agentePorRemetente(
+export async function agentBySender(
   db: Pick<pg.Pool, "query">,
   input: {
     tenantId: string;
@@ -36,6 +36,6 @@ export async function agentePorRemetente(
      order by m.sent_at desc, m.created_at desc, m.id desc limit 1`,
     [input.tenantId, input.conversationId, input.channelSessionId],
   );
-  const phone = telefoneDoCanal(rows[0]?.external_id);
+  const phone = channelPhoneNumber(rows[0]?.external_id);
   return { agentId: phone ? (routes.find((r) => r.phone === phone)?.agent_id ?? null) : null, reserved };
 }

@@ -2,48 +2,48 @@ import { lookup as lookupDns } from "node:dns/promises";
 import { isIP } from "node:net";
 
 import {
-  assertDestinoResolvidoSeguro,
-  ipEhEspecial,
+  assertSafeResolvedDestination,
+  isSpecialIp,
 } from "@/lib/automation/outbound-ip";
 import {
-  derivarClasse,
-  detectarConstrutor,
-  hostDeSite,
-  MINIMO_CHARS_PAGINA_REAL,
-  montarChecklist,
-  statusBloqueiaMedicao,
-  vereditoPuro,
-  type ErroDeRede,
+  deriveClass,
+  detectSiteBuilder,
+  siteHost,
+  MIN_REAL_PAGE_CHARS,
+  buildChecklist,
+  statusBlocksMeasurement,
+  pureVerdict,
+  type NetworkError,
   type SiteEnrichment,
 } from "@/lib/prospecting/site-classify";
 import {
-  conteudoDoTitulo,
-  conteudosDeH1H2,
-  descricaoComConteudoAntes,
-  descricaoComNomeAntes,
-  semBlocosDeScript,
-  semTags,
-  temLinkComHrefHttp,
+  titleContent,
+  h1h2Contents,
+  descriptionWithContentFirst,
+  descriptionWithNameFirst,
+  withoutScriptBlocks,
+  withoutTags,
+  hasLinkWithHttpHref,
 } from "@/lib/prospecting/leitura-do-html";
-import { LIMITE_TENTATIVAS } from "@/lib/prospecting/site-efetivo";
+import { ATTEMPT_LIMIT } from "@/lib/prospecting/site-efetivo";
 
 const TIMEOUT_MS = 8000;
 const MAX_REDIRECTS = 5;
 const MAX_BODY_BYTES = 200_000;
 const LIMIT_SLOW_MS = 5000;
 const MAX_CHARS_SUMMARY = 1200;
-export const PRAZO_DO_LOTE_MS = 60_000;
+export const BATCH_DEADLINE_MS = 60_000;
 const UA_BROWSER =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
-export function enderecoInterno(ip: string): boolean {
+export function isInternalAddress(ip: string): boolean {
   const target = ip.replace(/^\[(.*)\]$/, "$1");
   if (isIP(target) === 0) return false;
-  return ipEhEspecial(target);
+  return isSpecialIp(target);
 }
 
 /** Guarda SSRF — parte pura (sem DNS): sintaxe, protocolo e credencial. */
-export function recusarSSRF(url: string | null | undefined): string | null {
+export function rejectSsrf(url: string | null | undefined): string | null {
   if (!url || url.trim() === "") return "url-invalida";
   let parsed: URL;
   try {
@@ -55,7 +55,7 @@ export function recusarSSRF(url: string | null | undefined): string | null {
   if (parsed.username !== "" || parsed.password !== "") return "credencial-na-url";
   const host = parsed.hostname.replace(/^\[(.*)\]$/, "$1");
   if (host.toLowerCase() === "localhost") return "rede-interna";
-  if (isIP(host) !== 0) return ipEhEspecial(host) ? "rede-interna" : null;
+  if (isIP(host) !== 0) return isSpecialIp(host) ? "rede-interna" : null;
   return null;
 }
 
@@ -82,17 +82,17 @@ function codeSsl(errorLocal: unknown): string | null {
   return m?.[1] ?? null;
 }
 
-export type VerificadorDeHost = (hostname: string) => Promise<void>;
+export type HostVerifier = (hostname: string) => Promise<void>;
 
-export type FuncaoLookup = (
+export type LookupFunction = (
   hostname: string,
   options: { all: true },
 ) => Promise<Array<{ address: string }>>;
 
-export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): VerificadorDeHost {
+export function createDefaultVerifier(lookupFn: LookupFunction = lookupDns): HostVerifier {
   return async (hostname: string) => {
     const literal = hostname.replace(/^\[(.*)\]$/, "$1");
-    if (isIP(literal) !== 0) return assertDestinoResolvidoSeguro(hostname);
+    if (isIP(literal) !== 0) return assertSafeResolvedDestination(hostname);
     try {
       await lookupFn(hostname, { all: true });
     } catch (errorLocal2) {
@@ -101,17 +101,17 @@ export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): Veri
       }
       throw new Error("unsafe_url:dns_failed");
     }
-    return assertDestinoResolvidoSeguro(hostname);
+    return assertSafeResolvedDestination(hostname);
   };
 }
 
-const verifierDefault: VerificadorDeHost = criarVerificadorPadrao();
+const verifierDefault: HostVerifier = createDefaultVerifier();
 
 async function hostReleased(
   url: string,
-  verify: VerificadorDeHost = verifierDefault,
+  verify: HostVerifier = verifierDefault,
 ): Promise<string | null> {
-  const lockPure = recusarSSRF(url);
+  const lockPure = rejectSsrf(url);
   if (lockPure) return lockPure === "url-invalida" ? "url-invalida" : "rede-interna";
   try {
     await verify(new URL(url).hostname);
@@ -151,13 +151,13 @@ interface Search {
 }
 
 function measurementBlocked(b: Pick<Search, "status" | "desafioAntiRobo">): boolean {
-  return statusBloqueiaMedicao(b.status) || b.desafioAntiRobo === true;
+  return statusBlocksMeasurement(b.status) || b.desafioAntiRobo === true;
 }
 
 async function search(
   urlInitial: string,
   fetchFn: typeof fetch = fetch,
-  verifyLocal: VerificadorDeHost = verifierDefault,
+  verifyLocal: HostVerifier = verifierDefault,
 ): Promise<Search> {
   let current = urlInitial.startsWith("http://") || urlInitial.startsWith("https://")
     ? urlInitial
@@ -192,7 +192,7 @@ async function search(
 async function httpsOpens(
   urlHttp: string,
   fetchFn: typeof fetch,
-  verifyLocal2: VerificadorDeHost,
+  verifyLocal2: HostVerifier,
 ): Promise<boolean> {
   try {
     const targetLocal = new URL(urlHttp);
@@ -210,24 +210,24 @@ function normalize(textLocal2: string | null): string | null {
 
 function mountSummary(html: string): string | null {
   const parts: string[] = [];
-  const title = normalize(conteudoDoTitulo(html));
+  const title = normalize(titleContent(html));
   if (title) parts.push(`Title: ${title}`);
   const description =
-    normalize(descricaoComNomeAntes(html)) ?? normalize(descricaoComConteudoAntes(html));
+    normalize(descriptionWithNameFirst(html)) ?? normalize(descriptionWithContentFirst(html));
   if (description) parts.push(`Description: ${description}`);
-  const headersLocal = conteudosDeH1H2(html)
-    .map((c) => semTags(c).replace(/\s+/g, " ").trim())
+  const headersLocal = h1h2Contents(html)
+    .map((c) => withoutTags(c).replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, 6);
   if (headersLocal.length > 0) parts.push(`Headers: ${headersLocal.join(" | ")}`);
-  const bodyLocal = textoVisivel(html).slice(0, MAX_CHARS_SUMMARY);
+  const bodyLocal = visibleText(html).slice(0, MAX_CHARS_SUMMARY);
   if (bodyLocal) parts.push(`Trecho: ${bodyLocal}`);
   if (parts.length === 0) return null;
   return parts.join("\n").slice(0, MAX_CHARS_SUMMARY);
 }
 
-export function textoVisivel(html: string): string {
-  return semTags(semBlocosDeScript(html || ""))
+export function visibleText(html: string): string {
+  return withoutTags(withoutScriptBlocks(html || ""))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -242,14 +242,14 @@ function yearOutdated(html: string): string | null {
   return recent <= currentLocal - 2 ? `sem-atualizacao-desde-${recent}` : null;
 }
 
-export async function auditarSite(
+export async function auditSite(
   url: string,
   nowIso: string,
   fetchFn: typeof fetch = fetch,
-  verifyLocal3: VerificadorDeHost = verifierDefault,
+  verifyLocal3: HostVerifier = verifierDefault,
   attemptsPreviousItems = 0,
 ): Promise<SiteEnrichment> {
-  const pure = vereditoPuro(url, nowIso);
+  const pure = pureVerdict(url, nowIso);
   if (pure) return { ...pure, tentativas: attemptsPreviousItems };
   const failure = (
     classLocal: SiteEnrichment["classe"],
@@ -266,7 +266,7 @@ export async function auditarSite(
     attemptsLocal: number,
     problem: "medicao-bloqueada" | "medicao-instavel",
   ): SiteEnrichment =>
-    failure("nao-medido", [problem], attemptsLocal + 1 < LIMITE_TENTATIVAS, attemptsLocal + 1);
+    failure("nao-medido", [problem], attemptsLocal + 1 < ATTEMPT_LIMIT, attemptsLocal + 1);
 
   const retry = async (): Promise<SiteEnrichment> => {
     let searchLocal: Search;
@@ -300,7 +300,7 @@ export async function auditarSite(
       if (measurementBlocked(searchLocal)) return notMeasured(attemptsPreviousItems, "medicao-bloqueada");
       return {
         ver: 1, classe: "site-ruim", problemas: [`http-${searchLocal.status}`],
-        checklist: montarChecklist(html), final_url: searchLocal.finalUrl.slice(0, 500),
+        checklist: buildChecklist(html), final_url: searchLocal.finalUrl.slice(0, 500),
         http_status: searchLocal.status, tempo_ms: searchLocal.ms,
         conteudo_resumo: mountSummary(html), pagespeed: null, verificado_em: nowIso,
         provisorio: false, tentativas: attemptsPreviousItems,
@@ -310,20 +310,20 @@ export async function auditarSite(
     if (searchLocal.finalUrl.toLowerCase().startsWith("http://")) {
       problemsLocal.push((await httpsOpens(searchLocal.finalUrl, fetchFn, verifyLocal3)) ? "http-sem-redirecionar" : "sem-https");
     }
-    else if (/\ssrc=["']http:\/\//i.test(html) || temLinkComHrefHttp(html)) problemsLocal.push("conteudo-misto");
+    else if (/\ssrc=["']http:\/\//i.test(html) || hasLinkWithHttpHref(html)) problemsLocal.push("conteudo-misto");
     if (!lowercase.includes("viewport")) problemsLocal.push("nao-mobile");
-    if (html.trim().length < MINIMO_CHARS_PAGINA_REAL) problemsLocal.push("quase-vazia");
-    const builder = detectarConstrutor(searchLocal.finalUrl, html);
+    if (html.trim().length < MIN_REAL_PAGE_CHARS) problemsLocal.push("quase-vazia");
+    const builder = detectSiteBuilder(searchLocal.finalUrl, html);
     if (builder) problemsLocal.push(`construtor-${builder}`);
     const stopped = yearOutdated(html);
     if (stopped) problemsLocal.push(stopped);
 
-    const checklist = montarChecklist(html, {
-      inconclusivo: builder !== null && textoVisivel(html).length < MINIMO_CHARS_PAGINA_REAL,
+    const checklist = buildChecklist(html, {
+      inconclusivo: builder !== null && visibleText(html).length < MIN_REAL_PAGE_CHARS,
     });
 
-    const errorLocal5: ErroDeRede | undefined = undefined;
-    const classLocal2 = derivarClasse({
+    const errorLocal5: NetworkError | undefined = undefined;
+    const classLocal2 = deriveClass({
       agregador: false,
       semSite: false,
       erro: errorLocal5,
@@ -348,19 +348,19 @@ export async function auditarSite(
 }
 
 export {
-  deveReverificar,
-  INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN,
-  LIMITE_TENTATIVAS,
+  shouldRecheck,
+  MIN_INTERVAL_BETWEEN_ATTEMPTS_MIN,
+  ATTEMPT_LIMIT,
 } from "@/lib/prospecting/site-efetivo";
 
-export async function auditarSites(
+export async function auditSites(
   urls: string[],
   nowIsoLocal: string,
   parallelism = 6,
   fetchFn: typeof fetch = fetch,
-  verifyLocal4: VerificadorDeHost = verifierDefault,
+  verifyLocal4: HostVerifier = verifierDefault,
   attemptsPreviousItemsLocal: number[] | number = 0,
-  deadlineMs = PRAZO_DO_LOTE_MS,
+  deadlineMs = BATCH_DEADLINE_MS,
 ): Promise<SiteEnrichment[]> {
   const outputs: SiteEnrichment[] = new Array(urls.length);
   const abortControllerOfBatch = new AbortController();
@@ -388,7 +388,7 @@ export async function auditarSites(
       const previousLocal = previousOf(i);
       try {
         outputs[i] = await Promise.race([
-          auditarSite(urls[i]!, nowIsoLocal, fetchFn, verifyLocal4, previousLocal),
+          auditSite(urls[i]!, nowIsoLocal, fetchFn, verifyLocal4, previousLocal),
           new Promise<SiteEnrichment>((resolve) => {
             abortControllerOfBatch.signal.addEventListener(
               "abort",
@@ -415,4 +415,4 @@ export async function auditarSites(
   return outputs;
 }
 
-export { hostDeSite };
+export { siteHost };

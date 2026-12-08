@@ -4,10 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { expect, test, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });

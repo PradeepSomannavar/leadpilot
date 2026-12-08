@@ -21,12 +21,12 @@ vi.mock("@/lib/atendimento/fronteira-server", () => ({
 }));
 vi.mock("@/lib/contacts/telefone-aplicado", async (original) => ({
   ...(await original<typeof TelefoneAplicado>()),
-  registrarNomeAplicadoNaTimeline: recordNameAplicadoInTimeline,
+  recordAppliedNameOnTimeline: recordNameAplicadoInTimeline,
 }));
 vi.mock("@/lib/contacts/nome-informado", async (original) => ({
   ...(await original<typeof NomeInformado>()),
-  registrarNomeInformado: recordNameInformed,
-  origemConfiavelDoNome: originTrustworthyName,
+  recordStatedName: recordNameInformed,
+  trustedNameSource: originTrustworthyName,
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -94,7 +94,7 @@ describe("registrarNomeAplicadoNaTimeline", () => {
   beforeEach(() => emitLeadActivity.mockClear());
 
   it("hangs on the open business, with name field and without the message text", async () => {
-    const { registrarNomeAplicadoNaTimeline: real } =
+    const { recordAppliedNameOnTimeline: real } =
       await vi.importActual<typeof TelefoneAplicado>("@/lib/contacts/telefone-aplicado");
     expect(await real(db([open]), { organizationId: ORG, contactId: CONTACT, nome: "Maria Silva", agentId: AGENT })).toBe(true);
     const a = emitLeadActivity.mock.calls[0]?.[1] as Record<string, unknown>;
@@ -106,7 +106,7 @@ describe("registrarNomeAplicadoNaTimeline", () => {
   });
 
   it("Without an open business, you can't invent a line or launch it", async () => {
-    const { registrarNomeAplicadoNaTimeline: real } =
+    const { recordAppliedNameOnTimeline: real } =
       await vi.importActual<typeof TelefoneAplicado>("@/lib/contacts/telefone-aplicado");
     expect(await real(db([]), { organizationId: ORG, contactId: CONTACT, nome: "Maria Silva" })).toBe(false);
     expect(emitLeadActivity).not.toHaveBeenCalled();

@@ -19,7 +19,7 @@ describe("seam: finishReason arrives in both branches", () => {
 
     expect(seam).toMatch(/\[text, usage, response, steps, responseMessages, toolCalls, finishReason\] = await Promise\.all\(\[/);
     expect(seam).toMatch(/streamed\.finishReason,/);
-    expect(seam).toMatch(/toolCalls,\s*\n\s*finishReason,\s*\n\s*\} satisfies ResultadoDoModeloDoSeam/);
+    expect(seam).toMatch(/toolCalls,\s*\n\s*finishReason,\s*\n\s*\} satisfies SeamModelResult/);
   });
 });
 

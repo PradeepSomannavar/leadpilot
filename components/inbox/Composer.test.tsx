@@ -56,7 +56,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
-  useRascunhoAssistido: () => ({ sugestao: undefined, invalidar: () => {} }),
+  useAssistedDraft: () => ({ sugestao: undefined, invalidar: () => {} }),
 }));
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
@@ -65,7 +65,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
 }));
 
 vi.mock("sonner", () => ({
@@ -73,13 +73,13 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/inbox/clipboard-image", () => ({
-  imagemDoClipboard: vi.fn(() => null),
+  clipboardImage: vi.fn(() => null),
 }));
 
 vi.mock("@/lib/notifications/mentions", () => ({
-  embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
-  podarMencoes: vi.fn((_text: string, m: unknown) => m),
+  embedMentions: vi.fn((body: string) => body),
+  pruneMentionsAfterEdit: vi.fn((_before: string, _after: string, m: unknown) => m),
+  pruneMentions: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 
@@ -103,8 +103,8 @@ vi.mock("@/components/inbox/composer/TemplateMenu", () => ({
   TemplateMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/MentionMenu", () => ({
-  resolverMencao: () => null,
-  opcoesDeMencao: () => [],
+  resolveMention: () => null,
+  mentionOptions: () => [],
   MentionMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/AttachMenu", () => ({

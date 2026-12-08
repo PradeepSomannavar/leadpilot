@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
@@ -15,8 +15,8 @@ afterEach(() => {
 function row(
   campaignId: string,
   createdIn: string | null,
-  adjustments: Partial<LinhaDeCampanha> = {},
-): LinhaDeCampanha {
+  adjustments: Partial<CampaignRow> = {},
+): CampaignRow {
   return {
     campanhaId: campaignId,
     nome: campaignId,
@@ -73,7 +73,7 @@ const MISTURADAS = [
 
 describe('the "Only active" box in the campaign table', () => {
   it("exists, unchecked, and the table shows everything as before", () => {
-    render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
+    render(<CampaignsTable linhas={MISTURADAS} moeda="BRL" />);
 
     expect(box().checked).toBe(false);
     expect(namesInScreen()).toEqual([
@@ -86,7 +86,7 @@ describe('the "Only active" box in the campaign table', () => {
   });
 
   it("checked, leaves only the ACTIVE ones, in the order of the selector", () => {
-    render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
+    render(<CampaignsTable linhas={MISTURADAS} moeda="BRL" />);
 
     fireEvent.click(box());
 
@@ -95,7 +95,7 @@ describe('the "Only active" box in the campaign table', () => {
   });
 
   it("changing the order with the box checked reorders only the active ones", () => {
-    render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
+    render(<CampaignsTable linhas={MISTURADAS} moeda="BRL" />);
 
     fireEvent.click(box());
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "mais_antigas" } });
@@ -104,7 +104,7 @@ describe('the "Only active" box in the campaign table', () => {
   });
 
   it("uncheck returns all lines", () => {
-    render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
+    render(<CampaignsTable linhas={MISTURADAS} moeda="BRL" />);
 
     fireEvent.click(box());
     fireEvent.click(box());
@@ -115,7 +115,7 @@ describe('the "Only active" box in the campaign table', () => {
 
   it("checked and none active, shows the filter phrase and keeps the box at hand", () => {
     const withoutActive = MISTURADAS.filter((l) => l.status !== "ACTIVE");
-    render(<TabelaDeCampanhas linhas={withoutActive} moeda="BRL" />);
+    render(<CampaignsTable linhas={withoutActive} moeda="BRL" />);
 
     expect(screen.queryByText(PHRASE_FILTER)).toBeNull();
     fireEvent.click(box());
@@ -130,7 +130,7 @@ describe('the "Only active" box in the campaign table', () => {
   });
 
   it("account without any campaign continues with the empty account phrase, not the one in the filter", () => {
-    render(<TabelaDeCampanhas linhas={[]} moeda="BRL" />);
+    render(<CampaignsTable linhas={[]} moeda="BRL" />);
 
     expect(screen.getByText(/No campaigns in this period\./)).toBeTruthy();
     expect(screen.queryByText(PHRASE_FILTER)).toBeNull();

@@ -1,20 +1,20 @@
 import { z } from "zod";
 
-import { MAXIMO_DE_MIDIAS } from "@/lib/templates/midias";
+import { MAX_MEDIA } from "@/lib/templates/midias";
 
-export const midiaDoTemplateSchema = z.object({
+export const templateMediaSchema = z.object({
   storage_path: z.string().min(1).max(300),
   media_mime: z.string().min(1).max(100),
   media_size_bytes: z.number().int().min(0),
 });
 
-export const snapshotDeMidiasSchema = z
-  .array(midiaDoTemplateSchema.passthrough())
-  .max(MAXIMO_DE_MIDIAS);
+export const mediaSnapshotSchema = z
+  .array(templateMediaSchema.passthrough())
+  .max(MAX_MEDIA);
 
-export const camposDoUploadDeTemplateSchema = z.object({
+export const templateUploadFieldsSchema = z.object({
   substituir_audio: z.string().min(1).max(300).optional(),
-  midias_esperadas: snapshotDeMidiasSchema.optional(),
+  midias_esperadas: mediaSnapshotSchema.optional(),
 });
 
 export const createTemplateSchema = z.object({
@@ -32,8 +32,8 @@ export const updateTemplateSchema = z
     title: z.string().trim().min(1).max(80),
     body: z.string().trim().max(4096),
     shortcut: z.string().trim().min(1).max(40).nullable(),
-    midias: z.array(midiaDoTemplateSchema).max(MAXIMO_DE_MIDIAS).optional(),
-    midias_esperadas: snapshotDeMidiasSchema.optional(),
+    midias: z.array(templateMediaSchema).max(MAX_MEDIA).optional(),
+    midias_esperadas: mediaSnapshotSchema.optional(),
     mostrar_na_barra: z.boolean().optional(),
     grupo_id: z.string().trim().min(1).max(64).nullable().optional(),
   })
@@ -43,20 +43,20 @@ export const updateTemplateSchema = z
   });
 export type UpdateTemplateInput = z.infer<typeof updateTemplateSchema>;
 
-export const moverTemplateSchema = z.object({
+export const moveTemplateSchema = z.object({
   depois_de: z.string().trim().min(1).max(64).nullable(),
 });
-export type MoverTemplateInput = z.infer<typeof moverTemplateSchema>;
+export type MoveTemplateInput = z.infer<typeof moveTemplateSchema>;
 
-export const createGrupoSchema = z.object({
+export const createGroupSchema = z.object({
   name: z.string().trim().min(1).max(60),
 });
-export type CreateGrupoInput = z.infer<typeof createGrupoSchema>;
+export type CreateGroupInput = z.infer<typeof createGroupSchema>;
 
-export const updateGrupoSchema = createGrupoSchema;
-export type UpdateGrupoInput = z.infer<typeof updateGrupoSchema>;
+export const updateGroupSchema = createGroupSchema;
+export type UpdateGroupInput = z.infer<typeof updateGroupSchema>;
 
-export const moverGrupoSchema = z.object({
+export const moveGroupSchema = z.object({
   depois_de: z.string().trim().min(1).max(64).nullable(),
 });
-export type MoverGrupoInput = z.infer<typeof moverGrupoSchema>;
+export type MoveGroupInput = z.infer<typeof moveGroupSchema>;

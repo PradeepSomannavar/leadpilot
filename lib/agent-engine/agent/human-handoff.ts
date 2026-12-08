@@ -3,40 +3,40 @@ import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { z } from 'zod';
 import type pg from 'pg';
 
-import { expectativaDeAtendimento } from '@/lib/escalacao/disponibilidade';
-import { camposDoCardDoContatoNoBanco } from '@/lib/leads/campos-do-resumo-da-passagem';
-import { EVENTO_AVISO_HANDOFF, MARCA_EPISODIO_HANDOFF, MARCA_SOLICITACAO_HANDOFF } from '@/lib/escalacao/aviso-de-handoff';
+import { customerServiceExpectation } from '@/lib/escalacao/disponibilidade';
+import { contactCardFieldsInDatabase } from '@/lib/leads/campos-do-resumo-da-passagem';
+import { HANDOFF_NOTICE_EVENT, HANDOFF_EPISODE_MARKER, HANDOFF_REQUEST_MARKER } from '@/lib/escalacao/aviso-de-handoff';
 import {
-  CHAVE_DO_HANDOFF_TECNICO,
-  derivacaoPendenteDoGatilho,
-  turnoSemPalavraDoCliente,
+  TECHNICAL_HANDOFF_KEY,
+  pendingTriggerReferral,
+  turnWithoutCustomerInput,
 } from '@/lib/escalacao/handoff-tecnico';
 import {
-  montarBriefingDaPassagem,
-  type BriefingDaPassagem,
-  type CheckpointParaBriefing,
+  buildHandoffBriefing,
+  type HandoffBriefing,
+  type BriefingCheckpoint,
 } from '@/lib/escalacao/briefing-da-passagem';
 import {
-  corpoCurtoDoAviso,
-  linhaDoAvisoAoCliente,
-  registrarPassagem,
-  type DesfechoDoAvisoDaPassagem,
-  type MotivoDaPassagem,
-  type OrigemDaPassagem,
+  shortNoticeBody,
+  customerNoticeLine,
+  recordHandoff,
+  type HandoffNoticeOutcome,
+  type RecordedHandoffReason,
+  type HandoffSource,
 } from '@/lib/escalacao/passagem';
-import { traduzir } from '@/lib/i18n/dicionario';
-import { normalizarIdioma, type Idioma } from '@/lib/i18n/idiomas';
-import { sqlContatoInterno } from '@/lib/contacts/tags-internas';
+import { translate } from '@/lib/i18n/dicionario';
+import { normalizeLanguage, type Idioma } from '@/lib/i18n/idiomas';
+import { internalContactSql } from '@/lib/contacts/tags-internas';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas';
-import { ehOptOutProvavel } from '@/lib/opt-out/deteccao';
+import { isLikelyOptOut } from '@/lib/opt-out/deteccao';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
 
-import type { DesfechoDoAviso } from './aviso-de-escalacao';
+import type { NoticeOutcome } from './aviso-de-escalacao';
 
 import type { Logger } from '../obs/logger';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
 import { findForbiddenKey, zodIssuesSummary } from './lead-state';
-import type { DeclaracaoDoTurno } from './declaracao';
+import type { TurnDeclaration } from './declaracao';
 
 
 const SILENCE_INFINITY = 'infinity';
@@ -67,7 +67,7 @@ export function detectHumanHandoffRequest(message: string): boolean {
 
 
 
-export interface MensagemDoHistorico {
+export interface HistoryMessage {
   direction: 'inbound' | 'outbound';
   body: string;
   sent_at?: string;
@@ -101,7 +101,7 @@ const MARKERS_OF_ROBOT: readonly RegExp[] = [
 ];
 
 
-export function ehMenuDeOpcoesNumeradas(mensagem: string): boolean {
+export function isNumberedOptionsMenu(mensagem: string): boolean {
   if (mensagem.trim() === '') return false;
   const normalizedLocal = normalize(mensagem);
   if (INSTRUCTIONS_OF_MENU.some((re) => re.test(normalizedLocal))) return true;
@@ -110,8 +110,8 @@ export function ehMenuDeOpcoesNumeradas(mensagem: string): boolean {
 }
 
 
-export function pedidoEhOpcaoDoMenu(mensagem: string): boolean {
-  if (!ehMenuDeOpcoesNumeradas(mensagem)) return false;
+export function isRequestForMenuOption(mensagem: string): boolean {
+  if (!isNumberedOptionsMenu(mensagem)) return false;
   const normalizedLocal2 = normalize(mensagem);
   const numbered = normalizedLocal2.split(SEPARATOR_OF_ITEM).filter((item) => ITEM_NUMBERED.test(item));
   if (numbered.some((item) => HUMAN_HANDOFF_PATTERNS.some((re) => re.test(item)))) return true;
@@ -119,22 +119,22 @@ export function pedidoEhOpcaoDoMenu(mensagem: string): boolean {
 }
 
 
-export function ehMensagemDeRobo(mensagem: string): boolean {
+export function isBotMessage(mensagem: string): boolean {
   if (mensagem.trim() === '') return false;
   const normalizedLocal3 = normalize(mensagem);
   return MARKERS_OF_ROBOT.some((re) => re.test(normalizedLocal3));
 }
 
 
-export function chegouNaJanelaDaSaudacaoAutomatica(
+export function arrivedInAutoGreetingWindow(
   mensagem: string,
-  history: readonly MensagemDoHistorico[],
+  history: readonly HistoryMessage[],
 ): boolean {
   const opening = history[0];
   if (opening === undefined || opening.direction !== 'outbound') return false;
 
   const bodyLocal = mensagem.trim();
-  let evaluated: MensagemDoHistorico | null = null;
+  let evaluated: HistoryMessage | null = null;
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const m = history[i];
     if (m !== undefined && m.direction === 'inbound' && m.body.trim() === bodyLocal) {
@@ -153,14 +153,14 @@ export function chegouNaJanelaDaSaudacaoAutomatica(
 }
 
 
-export function ehRespostaDeRobo(
+export function isBotReply(
   mensagem: string,
-  historyLocal: readonly MensagemDoHistorico[] = [],
+  historyLocal: readonly HistoryMessage[] = [],
 ): boolean {
   if (mensagem.trim() === '') return false;
-  if (pedidoEhOpcaoDoMenu(mensagem)) return true;
-  if (ehMensagemDeRobo(mensagem)) return true;
-  return chegouNaJanelaDaSaudacaoAutomatica(mensagem, historyLocal);
+  if (isRequestForMenuOption(mensagem)) return true;
+  if (isBotMessage(mensagem)) return true;
+  return arrivedInAutoGreetingWindow(mensagem, historyLocal);
 }
 
 
@@ -169,7 +169,7 @@ export function ehRespostaDeRobo(
  * `lib/opt-out/deteccao.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
  */
 export function detectAmbiguousOptOut(message: string): boolean {
-  return ehOptOutProvavel(message);
+  return isLikelyOptOut(message);
 }
 
 /**
@@ -184,7 +184,7 @@ export function detectAmbiguousOptOut(message: string): boolean {
 const STATUS_TERMINAL_IN_SQL = CONVERSATION_TERMINAL_STATUSES.map((s) => `'${s}'`).join(', ');
 
 
-export interface OpcoesDaGuardaDeHandoff {
+export interface HandoffGuardOptions {
 
   conversationId?: string | null;
 }
@@ -193,7 +193,7 @@ export async function isLeadInHandoff(
   db: pg.Pool,
   tenantId: string,
   leadId: string,
-  optionsLocal: OpcoesDaGuardaDeHandoff = {},
+  optionsLocal: HandoffGuardOptions = {},
 ): Promise<boolean> {
   const conversationId = optionsLocal.conversationId ?? null;
 
@@ -206,7 +206,7 @@ export async function isLeadInHandoff(
        -- leitura, mesmo efeito — o turno nem começa. force_human é a trava de
        -- handoff, que a devolução limpa; esta é a que ela não alcança.
        or c.ai_opt_out
-       or ${sqlContatoInterno('c')}
+       or ${internalContactSql('c')}
        or exists (
          select 1 from conversations v
          where v.organization_id = $1 and v.contact_id = c.id
@@ -242,16 +242,16 @@ export async function performHumanHandoff(
     inboxTitle?: string;
 
     passagem?: {
-      origem: OrigemDaPassagem;
-      motivoCodigo: MotivoDaPassagem;
+      origem: HandoffSource;
+      motivoCodigo: RecordedHandoffReason;
 
-      briefing: BriefingDaPassagem;
+      briefing: HandoffBriefing;
       casoId?: string | null;
 
       idioma?: Idioma;
     };
 
-    avisoAoLead?: DesfechoDoAviso;
+    avisoAoLead?: NoticeOutcome;
 
     derivacaoPendente?: { messageId: string };
 
@@ -270,7 +270,7 @@ export async function performHumanHandoff(
 
   const markFromDerivation = opts.derivacaoPendente
     ? JSON.stringify({
-        [CHAVE_DO_HANDOFF_TECNICO]: {
+        [TECHNICAL_HANDOFF_KEY]: {
           causa: "derivacao_ausente",
           message_id: opts.derivacaoPendente.messageId,
           motivo_gravado: opts.reason,
@@ -302,7 +302,7 @@ export async function performHumanHandoff(
             active_agent_transfer_at = null
       where organization_id = $1 and id = $2
       returning metadata->>$7::text as aviso_episodio`,
-    [ids.tenantId, ids.conversationId, SILENCE_INFINITY, opts.reason, CHAVE_DO_HANDOFF_TECNICO, markFromDerivation, MARCA_EPISODIO_HANDOFF],
+    [ids.tenantId, ids.conversationId, SILENCE_INFINITY, opts.reason, TECHNICAL_HANDOFF_KEY, markFromDerivation, HANDOFF_EPISODE_MARKER],
   );
 
 
@@ -316,7 +316,7 @@ export async function performHumanHandoff(
 
   if (opts.passagem !== undefined) {
     await guardServiceEffect();
-    const recorded = await registrarPassagem(db, {
+    const recorded = await recordHandoff(db, {
       organizationId: ids.tenantId,
       contactId: ids.leadId,
       conversationId: ids.conversationId,
@@ -338,12 +338,12 @@ export async function performHumanHandoff(
 
   if (opts.passagem === undefined && hasFieldsCollected(opts.camposColetados)) {
     await guardServiceEffect();
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: null,
       camposColetados: opts.camposColetados,
       motivo: { codigo: 'verificacao_manual' },
     });
-    const recordedLocal = await registrarPassagem(db, {
+    const recordedLocal = await recordHandoff(db, {
       organizationId: ids.tenantId,
       contactId: ids.leadId,
       conversationId: ids.conversationId,
@@ -406,16 +406,16 @@ export async function performHumanHandoff(
 
 
       opts.inboxTitle ??
-        traduzir(
+        translate(
           'Human handoff requested — take over the conversation',
           opts.passagem?.idioma ?? (await languageFromOrganization(db, ids.tenantId, opts.log)),
         ),
       await bodyFromCentral(db, ids.tenantId, opts),
       ids.conversationId,
       episodeOfNotice,
-      EVENTO_AVISO_HANDOFF,
-      MARCA_SOLICITACAO_HANDOFF,
-      MARCA_EPISODIO_HANDOFF,
+      HANDOFF_NOTICE_EVENT,
+      HANDOFF_REQUEST_MARKER,
+      HANDOFF_EPISODE_MARKER,
     ],
   );
 
@@ -456,7 +456,7 @@ function hasFieldsCollected(fields: Readonly<Record<string, string>> | undefined
 }
 
 
-function outcomeFromHandoff(aviso: DesfechoDoAviso): DesfechoDoAvisoDaPassagem {
+function outcomeFromHandoff(aviso: NoticeOutcome): HandoffNoticeOutcome {
   if (aviso.avisado) return { avisado: true };
   return {
     avisado: false,
@@ -471,7 +471,7 @@ async function languageFromOrganization(db: pg.Pool, tenantId: string, log: Logg
       'select locale from organizations where id = $1',
       [tenantId],
     );
-    return normalizarIdioma(rows[0]?.locale ?? null);
+    return normalizeLanguage(rows[0]?.locale ?? null);
   } catch (err) {
     log.warn('idioma da organização não lido — aviso da Central em português', {
       error: err instanceof Error ? err.message.slice(0, 120) : 'erro desconhecido',
@@ -486,19 +486,19 @@ async function bodyFromCentral(
   tenantId: string,
   opts: {
     reason: string;
-    avisoAoLead?: DesfechoDoAviso;
-    passagem?: { motivoCodigo: MotivoDaPassagem; idioma?: Idioma };
+    avisoAoLead?: NoticeOutcome;
+    passagem?: { motivoCodigo: RecordedHandoffReason; idioma?: Idioma };
     log: Logger;
   },
 ): Promise<string> {
   const language = opts.passagem?.idioma ?? (await languageFromOrganization(db, tenantId, opts.log));
-  const t = (texto: string): string => traduzir(texto, language);
+  const t = (texto: string): string => translate(texto, language);
   const aviso = opts.avisoAoLead === undefined ? null : outcomeFromHandoff(opts.avisoAoLead);
   if (opts.passagem === undefined) {
-    const row = linhaDoAvisoAoCliente(aviso, t);
+    const row = customerNoticeLine(aviso, t);
     return [`${t('Reason')}: ${opts.reason}.`, ...(row === null ? [] : [row])].join(' · ');
   }
-  return corpoCurtoDoAviso({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
+  return shortNoticeBody({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
 }
 
 /** Whitelist EXATA do payload da tool (mesmo padrão .strict() da F2-10/F3-02). */
@@ -535,12 +535,12 @@ export async function applyRequestHumanHandoff(
   opts: {
     conversationSummary: string;
 
-    avisoAoLead?: DesfechoDoAviso;
+    avisoAoLead?: NoticeOutcome;
 
     contextoDoTurno?: {
-      checkpoint?: CheckpointParaBriefing | null;
+      checkpoint?: BriefingCheckpoint | null;
       pendentesDoCliente?: readonly string[];
-      declaracaoDoTurno?: DeclaracaoDoTurno | null;
+      declaracaoDoTurno?: TurnDeclaration | null;
     };
 
     gatilho?: { inboundMessageId?: string };
@@ -566,8 +566,8 @@ export async function applyRequestHumanHandoff(
   const reasonCode = declared.motivo_codigo ?? 'low_confidence';
 
 
-  const fieldsOfCard = await camposDoCardDoContatoNoBanco(db, ids.tenantId, ids.leadId);
-  const briefing = montarBriefingDaPassagem({
+  const fieldsOfCard = await contactCardFieldsInDatabase(db, ids.tenantId, ids.leadId);
+  const briefing = buildHandoffBriefing({
     checkpoint: opts.contextoDoTurno?.checkpoint ?? null,
     declaradoPeloModelo: {
       ...(declared.o_que_tentei !== undefined ? { tentativas: declared.o_que_tentei } : {}),
@@ -585,8 +585,8 @@ export async function applyRequestHumanHandoff(
 
 
 
-  const derivationPending = turnoSemPalavraDoCliente(opts.contextoDoTurno?.pendentesDoCliente)
-    ? await derivacaoPendenteDoGatilho(db, ids.tenantId, opts.gatilho?.inboundMessageId)
+  const derivationPending = turnWithoutCustomerInput(opts.contextoDoTurno?.pendentesDoCliente)
+    ? await pendingTriggerReferral(db, ids.tenantId, opts.gatilho?.inboundMessageId)
     : null;
 
   await performHumanHandoff(db, ids, {
@@ -600,7 +600,7 @@ export async function applyRequestHumanHandoff(
 
 
 
-  const { frase: phrase } = await expectativaDeAtendimento(db, ids.tenantId, new Date());
+  const { frase: phrase } = await customerServiceExpectation(db, ids.tenantId, new Date());
 
 
 
@@ -625,8 +625,8 @@ export function buildHandoffSummary(
     next_action: string | null;
     rolling_summary: string;
 
-    declaracao?: DeclaracaoDoTurno | null;
+    declaracao?: TurnDeclaration | null;
   } | null,
 ): string {
-  return montarBriefingDaPassagem({ checkpoint: previous }).body;
+  return buildHandoffBriefing({ checkpoint: previous }).body;
 }

@@ -6,21 +6,21 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { idiomaDaOrganizacao } from "@/lib/prospecting/idioma";
+import { organizationLanguage } from "@/lib/prospecting/idioma";
 import {
-  LISTAS,
-  csvDaLista,
-  entraNaLista,
-  nomeDoArquivoDaLista,
-  resumoDaLista,
-  type QualLista,
+  LISTS,
+  listCsv,
+  qualifiesForList,
+  listFilename,
+  listSummary,
+  type ListChoice,
 } from "@/lib/prospecting/exportar";
-import { TETO_DA_LEITURA, lerListaDaCampanha } from "@/lib/prospecting/exportar-leitura";
+import { READ_CAP, readCampaignList } from "@/lib/prospecting/exportar-leitura";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ const headers = { "Cache-Control": "no-store" };
 type RouteCtx = { params: Promise<{ id: string }> };
 
 /** Rejection by list: each message explains what the requested file contains. */
-const NO_COMPANIES: Record<QualLista, string> = {
+const NO_COMPANIES: Record<ListChoice, string> = {
   nao_abordadas:
     "No company in this campaign can be approached yet — there's no list to download. Those who already received a message are left out of the file.",
   todas:
@@ -50,19 +50,19 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // TOKEN LIMIT (#1999). Export is read-only and the limit is called "write",
   // but it counts calls made with Bearer; the guard applies before the query.
-  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);
   if (limitResponse) return limitResponse;
 
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) return fail("invalid_request", "Invalid campaign.", 400, { requestId, headers });
 
   const requestedList = req.nextUrl.searchParams.get("quem") ?? "nao_abordadas";
-  if (!(LISTAS as readonly string[]).includes(requestedList))
+  if (!(LISTS as readonly string[]).includes(requestedList))
     return fail("validation_failed", "Invalid list: use 'nao_abordadas' or 'todas'.", 422, {
       requestId,
       headers,
     });
-  const actor = requestedList as QualLista;
+  const actor = requestedList as ListChoice;
   const summaryOnly = req.nextUrl.searchParams.get("resumo") === "1";
 
   const org = auth.organizationId;
@@ -81,13 +81,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Read the rows and their CRM contacts (by link and phone), filtering the
   // organization at each step: this pool bypasses RLS.
-  const candidates = await lerListaDaCampanha(db, org, campaign.id, TETO_DA_LEITURA);
-  const summary = resumoDaLista(candidates);
-  const truncated = summary.total >= TETO_DA_LEITURA;
+  const candidates = await readCampaignList(db, org, campaign.id, READ_CAP);
+  const summary = listSummary(candidates);
+  const truncated = summary.total >= READ_CAP;
 
   if (summaryOnly) return ok({ ...summary, truncada: truncated }, { requestId, headers });
 
-  const exportedRows = candidates.filter((c) => entraNaLista(c, actor));
+  const exportedRows = candidates.filter((c) => qualifiesForList(c, actor));
   if (exportedRows.length === 0)
     // A header-only file explains nothing to the person opening the spreadsheet;
     // the UI also does not offer an empty list.
@@ -113,20 +113,20 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Render status in the ORGANIZATION'S language, matching outbound prospecting
   // (`lib/prospecting/idioma.ts`).
-  const idioma: Idioma = actor === "todas" ? await idiomaDaOrganizacao(db, org) : "en";
-  const csv = csvDaLista(exportedRows, {
+  const idioma: Idioma = actor === "todas" ? await organizationLanguage(db, org) : "en";
+  const csv = listCsv(exportedRows, {
     comSituacao: actor === "todas",
-    rotuloDaSituacao: (s) => traduzir(s, idioma),
+    rotuloDaSituacao: (s) => translate(s, idioma),
   });
 
-  return comIdDaRequisicao(
+  return withRequestId(
     new Response(csv, {
       status: 200,
       headers: {
         // `;` + BOM + CRLF: Portuguese Excel opens this in columns, and the
         // spreadsheet importer reads it back (same format as "Download template").
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${nomeDoArquivoDaLista(campaign.name, new Date(), actor)}"`,
+        "Content-Disposition": `attachment; filename="${listFilename(campaign.name, new Date(), actor)}"`,
         "Cache-Control": "no-store",
         "X-Request-Id": requestId,
         ...(truncated ? { "X-Lista-Truncada": "true" } : {}),

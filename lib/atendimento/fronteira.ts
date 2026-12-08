@@ -18,7 +18,7 @@ export class StaleServiceBoundaryError extends Error {
   }
 }
 
-export function isFollowupCasRecusado(error: { code?: string; message?: string } | null | undefined): boolean {
+export function isFollowupCasRejected(error: { code?: string; message?: string } | null | undefined): boolean {
   return error?.code === "PT409" || error?.code === "40001" || error?.message === "followup_stale";
 }
 
@@ -50,7 +50,7 @@ export function assertCurrentServiceBoundary(
   }
 }
 
-export function mesmaFronteira(a: ServiceBoundary | null, b: ServiceBoundary | null): boolean {
+export function hasSameBoundary(a: ServiceBoundary | null, b: ServiceBoundary | null): boolean {
   return (
     !!a &&
     !!b &&

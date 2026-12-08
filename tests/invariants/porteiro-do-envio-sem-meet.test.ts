@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
 
 const pool = new pg.Pool({
@@ -30,7 +30,7 @@ async function commitment(local: string, meetingState: string, url: string | nul
     "insert into contacts(id,organization_id,name,display_name) values($1,$2,'Cliente','Cliente')",
     [contact, org],
   );
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createFollowUpOrigin(pool, org, contact);
   await pool.query(
     `insert into calendar_appointments(id,organization_id,contact_id,conversation_id,owner_user_id,title,
        starts_at,ends_at,status,location_kind,meeting_state,meeting_url,meeting_request_id)

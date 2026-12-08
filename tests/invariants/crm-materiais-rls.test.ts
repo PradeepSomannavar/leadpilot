@@ -2,12 +2,12 @@ import pg from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
-  listarMateriaisDoAgente,
-  prepararMaterialDaEmpresa,
+  listAgentMaterials,
+  prepareCompanyMaterial,
 } from "@/lib/agent-engine/agent/materiais-da-empresa";
 
 import { DOCUMENT_MIMES } from "@/lib/messaging/media/upload-validation";
-import { BUCKET_DOS_MATERIAIS, TAMANHO_MAXIMO_DO_MATERIAL } from "@/lib/materiais/materiais";
+import { MATERIALS_BUCKET, MAX_MATERIAL_SIZE } from "@/lib/materiais/materiais";
 
 import { countAs, lastLine, sql } from "./gov-helpers";
 
@@ -34,7 +34,7 @@ function objectsVisible(userId: string): number | "negado" {
   try {
     return countAs(
       userId,
-      `select count(*) from storage.objects where bucket_id = '${BUCKET_DOS_MATERIAIS}';`,
+      `select count(*) from storage.objects where bucket_id = '${MATERIALS_BUCKET}';`,
     );
   } catch (err) {
     const stderr = (err as { stderr?: string }).stderr ?? "";
@@ -87,8 +87,8 @@ sql(`
   on conflict do nothing;
 
   insert into storage.objects (bucket_id, name) values
-    ('${BUCKET_DOS_MATERIAIS}', '${FILE}'),
-    ('${BUCKET_DOS_MATERIAIS}', '${FILE_B}')
+    ('${MATERIALS_BUCKET}', '${FILE}'),
+    ('${MATERIALS_BUCKET}', '${FILE_B}')
   on conflict do nothing;
 `);
 
@@ -135,17 +135,17 @@ describe("crm_materiais — the organization line, in both directions", () => {
 });
 
 describe("storage — the file only goes out through the server port", () => {
-  it(`bucket ${BUCKET_DOS_MATERIAIS} exists PRIVATE, with the upload ceiling and allowlist`, () => {
+  it(`bucket ${MATERIALS_BUCKET} exists PRIVATE, with the upload ceiling and allowlist`, () => {
     const row = lastLine(
       sql(`select public::text || '|' || file_size_limit::text
-             from storage.buckets where id = '${BUCKET_DOS_MATERIAIS}';`),
+             from storage.buckets where id = '${MATERIALS_BUCKET}';`),
     );
-    expect(row).toBe(`false|${TAMANHO_MAXIMO_DO_MATERIAL}`);
+    expect(row).toBe(`false|${MAX_MATERIAL_SIZE}`);
 
     const types = new Set(
       lastLine(
         sql(`select coalesce(array_to_string(allowed_mime_types, ','), 'NULO')
-               from storage.buckets where id = '${BUCKET_DOS_MATERIAIS}';`),
+               from storage.buckets where id = '${MATERIALS_BUCKET}';`),
       ).split(","),
     );
 
@@ -159,7 +159,7 @@ describe("storage — the file only goes out through the server port", () => {
       sql(`select coalesce(string_agg(policyname, ',' order by policyname), 'NENHUMA')
              from pg_policies
             where schemaname = 'storage' and tablename = 'objects'
-              and (coalesce(qual, '') || coalesce(with_check, '')) like '%${BUCKET_DOS_MATERIAIS}%';`),
+              and (coalesce(qual, '') || coalesce(with_check, '')) like '%${MATERIALS_BUCKET}%';`),
     );
     expect(policies).toBe("NENHUMA");
   });
@@ -173,7 +173,7 @@ describe("storage — the file only goes out through the server port", () => {
 
   it("both files exist (positive instrument control)", () => {
     const total = lastLine(
-      sql(`select count(*) from storage.objects where bucket_id = '${BUCKET_DOS_MATERIAIS}'
+      sql(`select count(*) from storage.objects where bucket_id = '${MATERIALS_BUCKET}'
              and name in ('${FILE}', '${FILE_B}');`),
     );
     expect(Number(total)).toBe(2);
@@ -228,7 +228,7 @@ describe("the preparation of the shipment only finds material from the organizat
   const CONVERSATION = "c4a7e012-3333-4000-8000-00000000000a";
 
   it("the list offered to agent A does not contain material from org B", async () => {
-    const list = await listarMateriaisDoAgente(pool, { tenantId: ORG, agentId: AGENT, canal: "whatsapp" });
+    const list = await listAgentMaterials(pool, { tenantId: ORG, agentId: AGENT, canal: "whatsapp" });
     expect(list.map((m) => m.id)).toEqual([MATERIAL]);
   });
 
@@ -237,7 +237,7 @@ describe("the preparation of the shipment only finds material from the organizat
     ["por token, sem agente", null],
   ])("id of org B requested on behalf of org A (%s): not found, nothing copied", async (caseValue, agentId) => {
     const copy = vi.fn(async () => true);
-    const r = await prepararMaterialDaEmpresa(pool, copy, {
+    const r = await prepareCompanyMaterial(pool, copy, {
       tenantId: ORG,
       agentId,
       conversationId: CONVERSATION,
@@ -251,7 +251,7 @@ describe("the preparation of the shipment only finds material from the organizat
 
   it("positive control: the org's own material goes to its conversation folder", async () => {
     const copy = vi.fn(async () => true);
-    const r = await prepararMaterialDaEmpresa(pool, copy, {
+    const r = await prepareCompanyMaterial(pool, copy, {
       tenantId: ORG,
       agentId: AGENT,
       conversationId: CONVERSATION,

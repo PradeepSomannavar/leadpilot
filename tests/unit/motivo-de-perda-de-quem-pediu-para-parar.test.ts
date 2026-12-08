@@ -3,10 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CANONICAL_LOST_REASONS,
-  categoriaPadraoDoMotivo,
-  rotuloDoMotivoDePerda,
+  defaultCategoryForReason,
+  lossReasonLabel,
 } from "@/lib/schemas/leads";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const REASON = "opted_out_of_messages";
 const root = path.resolve(__dirname, "../..");

@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolverAgenteDaConversa, type CandidatoDeAgente } from "@/lib/ai/agents/agente-da-conversa";
+import { resolveConversationAgent, type AgentCandidate } from "@/lib/ai/agents/agente-da-conversa";
 import { logger } from "@/lib/logger";
 
-export interface FatosDaQualificacao {
+export interface QualificationFacts {
   iaAtendeOCanal: boolean;
   passouParaHumano: boolean;
   agenteCalado: boolean;
   comHumano: boolean;
 }
 
-export function qualificacaoEmCurso(f: FatosDaQualificacao): boolean {
+export function qualificationInProgress(f: QualificationFacts): boolean {
   if (!f.iaAtendeOCanal) return false;
   if (f.passouParaHumano) return false;
   if (f.agenteCalado) return false;
@@ -18,12 +18,12 @@ export function qualificacaoEmCurso(f: FatosDaQualificacao): boolean {
   return true;
 }
 
-export interface EsperaPelaIA {
+export interface AiWait {
   desde: string;
   avisada?: boolean;
 }
 
-export function lerEsperaPelaIA(metadata: Record<string, unknown> | null): EsperaPelaIA | null {
+export function readAiWait(metadata: Record<string, unknown> | null): AiWait | null {
   const raw = metadata?.espera_pela_ia;
   if (!raw || typeof raw !== "object") return null;
   const { desde: since, avisada: notified } = raw as { desde?: unknown; avisada?: unknown };
@@ -31,8 +31,8 @@ export function lerEsperaPelaIA(metadata: Record<string, unknown> | null): Esper
   return { desde: since, avisada: notified === true };
 }
 
-export function prazoDaEspera(
-  wait: EsperaPelaIA | null,
+export function waitDeadline(
+  wait: AiWait | null,
   now: Date,
   minutes: number,
 ): { desde: string; ate: string; vencida: boolean; avisada: boolean } {
@@ -46,14 +46,14 @@ export function prazoDaEspera(
   };
 }
 
-export function silenciadoAgora(untilLocal: string | null, nowLocal: Date): boolean {
+export function mutedNow(untilLocal: string | null, nowLocal: Date): boolean {
   if (untilLocal === null) return false;
   const t = Date.parse(untilLocal);
   if (Number.isNaN(t)) return false;
   return t > nowLocal.getTime();
 }
 
-export interface ConversaParaQualificar {
+export interface ConversationToQualify {
   channel_session_id: string | null;
   active_ai_agent_id: string | null;
   bot_silenced_until: string | null;
@@ -61,10 +61,10 @@ export interface ConversaParaQualificar {
   assigned_to_user_id: string | null;
 }
 
-export async function lerQualificacaoDaIA(
+export async function readAiQualification(
   supabase: Pick<SupabaseClient, "from">,
   organizationId: string,
-  conversation: ConversaParaQualificar,
+  conversation: ConversationToQualify,
   nowLocal2: Date,
 ): Promise<boolean> {
   try {
@@ -87,18 +87,18 @@ export async function lerQualificacaoDaIA(
       .is("archived_at", null);
     if (agentsErr) throw new Error(agentsErr.message);
 
-    const { agente: agent } = resolverAgenteDaConversa(
-      (candidates ?? []) as CandidatoDeAgente[],
+    const { agente: agent } = resolveConversationAgent(
+      (candidates ?? []) as AgentCandidate[],
       {
         active_ai_agent_id: conversation.active_ai_agent_id,
         versoesPublicadasNaSessao: versionsPublishedItemsInSession,
       },
     );
 
-    return qualificacaoEmCurso({
+    return qualificationInProgress({
       iaAtendeOCanal: agent !== null,
       passouParaHumano: conversation.last_handoff_at !== null,
-      agenteCalado: silenciadoAgora(conversation.bot_silenced_until, nowLocal2),
+      agenteCalado: mutedNow(conversation.bot_silenced_until, nowLocal2),
       comHumano: conversation.assigned_to_user_id !== null,
     });
   } catch (err) {

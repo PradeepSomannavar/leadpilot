@@ -3,12 +3,12 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
+import { boardKey } from "@/hooks/kanban/useBoard";
 import type { BoardData } from "@/lib/kanban/types";
-import { motivosDoFunil } from "@/lib/leads/motivos-de-perda-do-funil";
+import { pipelineReasons } from "@/lib/leads/motivos-de-perda-do-funil";
 
-export function useMotivosDePerdaDoFunil(pipelineId: string): string[] {
+export function usePipelineLossReasons(pipelineId: string): string[] {
   const qc = useQueryClient();
-  const settings = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.pipeline?.settings ?? null;
-  return useMemo(() => motivosDoFunil(settings), [settings]);
+  const settings = qc.getQueryData<BoardData>(boardKey(pipelineId))?.pipeline?.settings ?? null;
+  return useMemo(() => pipelineReasons(settings), [settings]);
 }

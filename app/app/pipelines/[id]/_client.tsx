@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useT } from "@/hooks/i18n/useT";
 import { useBoard } from "@/hooks/kanban/useBoard";
-import { useDensidadeDoQuadro } from "@/hooks/kanban/useDensidadeDoQuadro";
+import { useBoardDensity } from "@/hooks/kanban/useDensidadeDoQuadro";
 
 function formatError(err: unknown, t: (texto: string) => string): string {
   if (err instanceof Error) return err.message;
@@ -23,8 +23,8 @@ function formatError(err: unknown, t: (texto: string) => string): string {
   return String(err);
 }
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
-import { CalendarioDoFunil } from "@/components/kanban/CalendarioDoFunil";
-import { ListaDoFunil } from "@/components/kanban/ListaDoFunil";
+import { PipelineCalendar } from "@/components/kanban/CalendarioDoFunil";
+import { PipelineList } from "@/components/kanban/ListaDoFunil";
 import { FilterBar } from "@/components/kanban/FilterBar";
 import { BulkActionBar } from "@/components/kanban/BulkActionBar";
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
@@ -40,8 +40,8 @@ import { Plus } from "@/lib/ui/icons";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import { applyFilters, filtersFromParams, filtersToParams } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import { categoriaDoMotivo } from "@/lib/leads/motivos-de-perda-do-funil";
-import { hrefDaPaginaDoNegocio } from "@/lib/leads/pagina-do-negocio";
+import { reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
+import { dealPageHref } from "@/lib/leads/pagina-do-negocio";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +103,7 @@ export function PipelinePageClient({
   const pathname = usePathname();
   /** O ENDEREÇO DA PÁGINA INTEIRA DO NEGÓCIO (#4151). */
   const hrefDoNegocio = useCallback(
-    (leadId: string) => hrefDaPaginaDoNegocio(leadId, pathname, searchParams),
+    (leadId: string) => dealPageHref(leadId, pathname, searchParams),
     [pathname, searchParams],
   );
   /** ⚠️ O FILTRO PEDIDO VALE ANTES DE A URL CHEGAR NELE. */
@@ -154,7 +154,7 @@ export function PipelinePageClient({
    * A densidade dos cards do quadro (issue #3461, item 2). Preferência de quem
    * olha, gravada no navegador — ver `useDensidadeDoQuadro` para por que não é …
    */
-  const { compacta: cardsCompactos, alternar: alternarDensidade } = useDensidadeDoQuadro();
+  const { compacta: cardsCompactos, alternar: alternarDensidade } = useBoardDensity();
 
   /**
    * Motivo e categoria da perda (#1537): a categoria NÃO vem no lead — ela é
@@ -162,7 +162,7 @@ export function PipelinePageClient({
    */
   const categoriaDo = useMemo(() => {
     const settings = data?.pipeline.settings;
-    return (motivo: string) => categoriaDoMotivo(motivo, settings);
+    return (motivo: string) => reasonCategory(motivo, settings);
   }, [data?.pipeline.settings]);
   const filteredLeads = data ? applyFilters(data.leads, filters, { categoriaDo }) : [];
   // NÃO é a conta do FilterBar: o seletor de filtro lista as três caixas
@@ -369,7 +369,7 @@ export function PipelinePageClient({
          * ⭐ A LISTA NÃO ESPERA O QUADRO (#3172, item 4 do CR) — e é por isso
          * que este ramo vem ANTES dos do quadro.
          */
-        <ListaDoFunil
+        <PipelineList
           pipelineId={pipelineId}
           pipeline={funilInicial}
           stages={etapasIniciais}
@@ -386,7 +386,7 @@ export function PipelinePageClient({
       ) : visaoEfetiva === "calendario" ? (
         // A MESMA lista filtrada do quadro: as duas abas olham o mesmo funil,
         // e discordar sobre quem está nele seria pior do que não ter filtro.
-        <CalendarioDoFunil
+        <PipelineCalendar
           pipelineId={pipelineId}
           pipeline={data.pipeline}
           stages={data.stages}

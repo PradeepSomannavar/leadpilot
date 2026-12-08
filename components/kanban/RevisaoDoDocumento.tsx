@@ -24,10 +24,10 @@ interface Proposal {
 interface Props {
   leadId: string;
   podeDecidir: boolean;
-  aoDecidir?: (confirmed: CampoConfirmadoDoDocumento) => void;
+  aoDecidir?: (confirmed: ConfirmedDocumentField) => void;
 }
 
-export interface CampoConfirmadoDoDocumento {
+export interface ConfirmedDocumentField {
   leadId: string;
   campo: string;
   valor: unknown;
@@ -48,7 +48,7 @@ function valueEditable(valueLocal2: unknown): string {
   return String(valueLocal2);
 }
 
-export function RevisaoDoDocumento({ leadId, podeDecidir: canDecide, aoDecidir: onDecide }: Props) {
+export function DocumentReview({ leadId, podeDecidir: canDecide, aoDecidir: onDecide }: Props) {
   const t = useT();
   const [items, setItems] = useState<Proposal[] | null>(null);
   const [errorLocal, setError] = useState<string | null>(null);

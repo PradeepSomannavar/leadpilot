@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { RECEITA_WOOCOMMERCE_PRODUTOS } from "./woocommerce";
-import { validarConsultaDeReceita } from "./validador";
+import { WOOCOMMERCE_PRODUCTS_RECIPE } from "./woocommerce";
+import { validateRecipeQuery } from "./validador";
 
 describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   const fixed = { prefixo: "wp_" };
 
   it("post_status = publish excludes drafts", () => {
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(fixed, {}, 5);
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(fixed, {}, 5);
     expect(sql).toContain("post_status = ?");
     expect(values).toContain("publish");
     expect(sql).toContain("post_type = ?");
     expect(values).toContain("product");
-    const tables = RECEITA_WOOCOMMERCE_PRODUTOS.tabelas({ prefixo: "wp_" });
-    expect(() => validarConsultaDeReceita(sql, tables)).not.toThrow();
+    const tables = WOOCOMMERCE_PRODUCTS_RECIPE.tabelas({ prefixo: "wp_" });
+    expect(() => validateRecipeQuery(sql, tables)).not.toThrow();
   });
 
   it("preco_max compares using DECIMAL(10,2) casts", () => {
-    const { sql, valores: valuesLocal } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       fixed,
       { preco_max: 60 },
       5,
@@ -28,7 +28,7 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   });
 
   it("raw values never concatenate into SQL; always ?", () => {
-    const { sql, valores: valuesLocal2 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal2 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       fixed,
       { termos: ["camisa"], preco_max: 60, so_em_estoque: true, limite: 3 },
       3,
@@ -59,7 +59,7 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   });
 
   it("placeholders align with values in textual order (R-A)", () => {
-    const { sql, valores: valuesLocal3 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal3 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       fixed,
       { termos: ["camisa"], preco_max: 60, so_em_estoque: true, limite: 3 },
       3,
@@ -96,38 +96,38 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
 
   it("Zod rejects invalid prefixes", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosFixos.parse({ prefixo: "wp; drop table" }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosFixos.parse({ prefixo: "wp; drop table" }),
     ).toThrow();
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosFixos.parse({ prefixo: "a".repeat(21) }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosFixos.parse({ prefixo: "a".repeat(21) }),
     ).toThrow();
   });
 
   it("default ordering ends with order by ID and limit without desc", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(fixed, {}, 5);
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(fixed, {}, 5);
     expect(sql).toContain("order by `wp_posts`.ID ");
     expect(sql).toContain(" limit ");
     expect(sql).not.toContain("desc");
   });
 
   it("recentes adds desc to order by", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(fixed, { ordem: "recentes" }, 5);
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(fixed, { ordem: "recentes" }, 5);
     expect(sql).toContain("order by `wp_posts`.ID desc ");
     expect(sql).toContain(" limit ");
   });
 
   it("Zod rejects invalid ordering", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({ ordem: "qualquer" }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({ ordem: "qualquer" }),
     ).toThrow();
   });
 
   it("description explains recentes ordering", () => {
-    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain("ordem: \"recentes\"");
+    expect(WOOCOMMERCE_PRODUCTS_RECIPE.descricao).toContain("ordem: \"recentes\"");
   });
 
   it("['camisetas', 'sorvetes'] creates two union all blocks", () => {
-    const { sql, valores: valuesLocal4 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal4 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       fixed,
       { termos: ["camisetas", "sorvetes"], limite: 3 },
       3,
@@ -141,7 +141,7 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   });
 
   it("two-word terms require both words in the same AND block", () => {
-    const { sql, valores: valuesLocal5 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal5 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       fixed,
       { termos: ["camiseta preta"], limite: 3 },
       3,
@@ -154,22 +154,22 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   });
 
   it("includes post_excerpt in comparisons", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(fixed, { termos: ["cueca"], limite: 3 }, 3);
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(fixed, { termos: ["cueca"], limite: 3 }, 3);
     expect(sql).toContain("post_excerpt");
   });
 
   it("validation rejects empty term arrays", () => {
-    expect(() => RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({ termos: [] })).toThrow();
+    expect(() => WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({ termos: [] })).toThrow();
   });
 
   it("validation rejects 5 terms; maximum is 4", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({ termos: ["a", "b", "c", "d", "e"] }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({ termos: ["a", "b", "c", "d", "e"] }),
     ).toThrow();
   });
 
   it("malicious terms appear only in values, never SQL", () => {
-    const { sql, valores: valuesLocal6 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal6 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       fixed,
       { termos: ["x' or 1=1 --"], limite: 3 },
       3,
@@ -180,7 +180,7 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   });
 
   it("absent terms retain a single block", () => {
-    const { sql, valores: valuesLocal7 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(fixed, {}, 5);
+    const { sql, valores: valuesLocal7 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(fixed, {}, 5);
     expect(sql).toMatch(/^select /i);
     expect(sql).not.toContain("union all");
     expect(valuesLocal7).toContain("product");
@@ -188,12 +188,12 @@ describe("woocommerce-produtos recipe unit coverage without MySQL", () => {
   });
 
   it("recentes ordering retains desc without terms", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(fixed, { ordem: "recentes" }, 5);
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(fixed, { ordem: "recentes" }, 5);
     expect(sql).toContain("order by `wp_posts`.ID desc ");
   });
 
   it("description cites terms and [\"camiseta\", \"sorvete\"] examples", () => {
-    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain("termos");
-    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain('["t-shirt", "ice cream"]).');
+    expect(WOOCOMMERCE_PRODUCTS_RECIPE.descricao).toContain("termos");
+    expect(WOOCOMMERCE_PRODUCTS_RECIPE.descricao).toContain('["t-shirt", "ice cream"]).');
   });
 });

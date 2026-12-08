@@ -4,13 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import { logger } from "@/lib/logger";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/encerramento";
 import { formatCents } from "@/lib/money";
 
-import { COLUNAS_DO_RECEBIMENTO, type Recebimento } from "./registrar";
-import { NOME_DO_PROVEDOR, ehProvedorDeRecebimento, type SituacaoDoRecebimento } from "./vocabulario";
+import { RECEIPT_COLUMNS, type Receipt } from "./registrar";
+import { PROVIDER_NAME, isReceiptProvider, type ReceiptStatus } from "./vocabulario";
 
-export type MotivoDoNaoMovimento =
+export type NoTransitionReason =
   | "sem_negocio"
   | "negocio_encerrado"
   | "sem_etapa_de_ganho"
@@ -19,35 +19,35 @@ export type MotivoDoNaoMovimento =
   | "conflito_humano"
   | "falha_de_escrita";
 
-export type VereditoDoMovimento =
+export type TransitionVerdict =
   | { moveu: true }
   /** `detalhe` só em `campos_obrigatorios`: a frase do que falta, a mesma do 422 das rotas. */
-  | { moveu: false; motivo: MotivoDoNaoMovimento; detalhe?: string };
+  | { moveu: false; motivo: NoTransitionReason; detalhe?: string };
 
-export type ResultadoDaConfirmacao =
-  | { ok: true; efeito: "pago"; recebimento: Recebimento; movido: VereditoDoMovimento }
+export type ConfirmationResult =
+  | { ok: true; efeito: "pago"; recebimento: Receipt; movido: TransitionVerdict }
 
-  | { ok: true; efeito: "duplicado"; status: SituacaoDoRecebimento }
+  | { ok: true; efeito: "duplicado"; status: ReceiptStatus }
 
   | { ok: true; efeito: "valor_divergente" }
 
   | { ok: true; efeito: "id_ja_usado" }
   | { ok: false; code: "internal_error"; message: string; status: 500 };
 
-export type RecebimentoDoAviso = Recebimento & { aviso_token_hash: string };
+export type NoticeReceipt = Receipt & { aviso_token_hash: string };
 
 /**
  * A linha que o aviso diz ser dele — pelo id que veio NA URL, nunca por um dado
  * que outra empresa consiga escrever.
  */
-export async function lerRecebimentoDoAviso(
+export async function readNoticeReceipt(
   admin: SupabaseClient,
   provider: string,
   receiptId: string,
-): Promise<{ ok: true; recebimento: RecebimentoDoAviso | null } | { ok: false }> {
+): Promise<{ ok: true; recebimento: NoticeReceipt | null } | { ok: false }> {
   const { data, error } = await admin
     .from("pagamento_recebimentos")
-    .select(`${COLUNAS_DO_RECEBIMENTO}, aviso_token_hash`)
+    .select(`${RECEIPT_COLUMNS}, aviso_token_hash`)
     .eq("id", receiptId)
     .eq("provedor", provider)
     .maybeSingle();
@@ -55,20 +55,20 @@ export async function lerRecebimentoDoAviso(
     logger.error("[pagamentos.confirmar] recebimento ilegível", { provedor: provider, codigo: error.code ?? null });
     return { ok: false };
   }
-  return { ok: true, recebimento: (data as unknown as RecebimentoDoAviso | null) ?? null };
+  return { ok: true, recebimento: (data as unknown as NoticeReceipt | null) ?? null };
 }
 
-export async function confirmarPagamento(
+export async function confirmPayment(
   admin: SupabaseClient,
   entry: {
-    recebimento: Recebimento;
+    recebimento: Receipt;
 
     idNoProvedor: string;
 
     valorAvisadoCents: number | null;
     quando: Date;
   },
-): Promise<ResultadoDaConfirmacao> {
+): Promise<ConfirmationResult> {
   const { recebimento: receipt, quando: when } = entry;
 
 
@@ -117,7 +117,7 @@ export async function confirmarPagamento(
     return { ok: true, efeito: "duplicado", status: "paga" };
   }
 
-  const paid: Recebimento = { ...receipt, status: "paga", pago_em: paidAt, external_id: entry.idNoProvedor };
+  const paid: Receipt = { ...receipt, status: "paga", pago_em: paidAt, external_id: entry.idNoProvedor };
   const moved = await moveToWon(admin, paid);
   await registerInTimeline(admin, paid, moved);
 
@@ -127,7 +127,7 @@ export async function confirmarPagamento(
 
 const ACTOR_OF_NOTICE = { type: "webhook_source", id: "pagamentos" } as const;
 
-async function moveToWon(admin: SupabaseClient, receipt: Recebimento): Promise<VereditoDoMovimento> {
+async function moveToWon(admin: SupabaseClient, receipt: Receipt): Promise<TransitionVerdict> {
   if (!receipt.lead_id) return { moveu: false, motivo: "sem_negocio" };
 
   const { data: leadRaw, error: errorOfLead } = await admin
@@ -148,7 +148,7 @@ async function moveToWon(admin: SupabaseClient, receipt: Recebimento): Promise<V
   if (lead.status !== "open") return { moveu: false, motivo: "negocio_encerrado" };
 
   try {
-    const { jaEstava: alreadyWas } = await encerraDemanda(
+    const { jaEstava: alreadyWas } = await closeRequest(
       admin,
       { organization_id: receipt.organization_id, actor: ACTOR_OF_NOTICE, requestId: `pagamento:${receipt.id}` },
       { leadId: lead.id, desfecho: "won", travaOtimista: true, payloadNaTimeline: { recebimento_id: receipt.id } },
@@ -180,13 +180,13 @@ async function moveToWon(admin: SupabaseClient, receipt: Recebimento): Promise<V
 
 async function registerInTimeline(
   admin: SupabaseClient,
-  receipt: Recebimento,
-  moved: VereditoDoMovimento,
+  receipt: Receipt,
+  moved: TransitionVerdict,
 ): Promise<void> {
   if (!receipt.lead_id) return;
   const value = formatCents(receipt.valor_cents, receipt.moeda);
-  const nameOfProvider = ehProvedorDeRecebimento(receipt.provedor)
-    ? NOME_DO_PROVEDOR[receipt.provedor]
+  const nameOfProvider = isReceiptProvider(receipt.provedor)
+    ? PROVIDER_NAME[receipt.provedor]
     : receipt.provedor;
   const suffix = moved.moveu
     ? " · deal marked as won"

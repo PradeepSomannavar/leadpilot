@@ -7,9 +7,9 @@ import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { MAX_ACTION_RECHECKS } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -27,7 +27,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
 });
 
 const ORG_SUSPENDED = "c0de0496-f011-4000-8000-00000000000a";
@@ -100,7 +100,7 @@ async function seedEnrollment(org: string, graph: FlowGraph, inCurrent: string):
 function deps(): TickDeps {
   return {
     db: createPgAdminClient(pool),
-    clock: relogioAncoradoNoBanco(),
+    clock: dbAnchoredClock(),
     enqueueJob: async (job: FollowupJobRequest) => {
       await pool.query(
         `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, $2, 'followup_turn', $3)`,

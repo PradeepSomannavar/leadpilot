@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { indexarFonte } from "@/workers/rag-indexer";
+import { indexSource } from "@/workers/rag-indexer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { embedTexts } from "@/lib/ai/embed";
 import {
@@ -12,17 +12,17 @@ import {
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
+  MissingEmbeddingKeyError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
-  resolverChaveDeEmbedding: vi.fn(),
-  modeloDeEmbedding: () => "openai/text-embedding-3-small",
+  resolveEmbeddingKey: vi.fn(),
+  embeddingModel: () => "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
 
 vi.mock("@/lib/ai/rag/ingest/documento", () => ({
-  extrairTextoDoArquivo: vi.fn(),
-  ErroDeExtracao: class ErrorExtraction extends Error {},
+  extractFileText: vi.fn(),
+  ExtractionError: class ErrorExtraction extends Error {},
 }));
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: vi.fn(),
@@ -131,7 +131,7 @@ beforeEach(() => {
 
 describe("indexFonte — partial failure does not activate version", () => {
   it("writes the 2 excerpts: ok + markVersionReady + activateVersion", async () => {
-    const result = await indexarFonte(SOURCE as never, KEY as never);
+    const result = await indexSource(SOURCE as never, KEY as never);
 
     expect(result).toEqual({ tipo: "ok", versionId: "v-2", chunks: 2, contentHash: expect.any(String) });
     expect(markVersionReady).toHaveBeenCalledWith("v-2", "org-1", 2);
@@ -146,7 +146,7 @@ describe("indexFonte — partial failure does not activate version", () => {
   it("1 section of the batch does not record: the batch is atomic, nothing enters and the version is not active", async () => {
     failureOfUpsert = (position) => (position === 1 ? "deadlock detected" : null);
 
-    const result = await indexarFonte(SOURCE as never, KEY as never);
+    const result = await indexSource(SOURCE as never, KEY as never);
 
     expect(result).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
     expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "no excerpt saved");
@@ -157,7 +157,7 @@ describe("indexFonte — partial failure does not activate version", () => {
   it("2 of 2 excerpts do not record: error with detail no_excerpt_recorded", async () => {
     failureOfUpsert = () => "permission denied";
 
-    const result = await indexarFonte(SOURCE as never, KEY as never);
+    const result = await indexSource(SOURCE as never, KEY as never);
 
     expect(result).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
     expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "no excerpt saved");
@@ -168,7 +168,7 @@ describe("indexFonte — partial failure does not activate version", () => {
   it("embedding fails in the 1st part: error, failed version and NO ready/activate", async () => {
     failureOfEmbed = new Set([0]);
 
-    const result = await indexarFonte(SOURCE as never, KEY as never);
+    const result = await indexSource(SOURCE as never, KEY as never);
 
 
 
@@ -186,7 +186,7 @@ describe("indexFonte — partial failure does not activate version", () => {
   it("⭐ 150 sections are output in 2 embedding calls, 100 and 50", async () => {
     faq = many(150);
 
-    const result = await indexarFonte(SOURCE as never, KEY as never);
+    const result = await indexSource(SOURCE as never, KEY as never);
 
     expect(result).toEqual({
       tipo: "ok",
@@ -201,7 +201,7 @@ describe("indexFonte — partial failure does not activate version", () => {
   it("⭐ each line takes the vector OF YOUR section, including the 2nd batch", async () => {
     faq = many(150);
 
-    await indexarFonte(SOURCE as never, KEY as never);
+    await indexSource(SOURCE as never, KEY as never);
 
     expect(gravadas).toHaveLength(150);
     for (const row of gravadas) {
@@ -216,7 +216,7 @@ describe("indexFonte — partial failure does not activate version", () => {
     faq = many(150);
     failureOfUpsert = (position) => (position === 120 ? "deadlock detected" : null);
 
-    const result = await indexarFonte(SOURCE as never, KEY as never);
+    const result = await indexSource(SOURCE as never, KEY as never);
 
 
 

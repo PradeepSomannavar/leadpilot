@@ -2,15 +2,15 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/roteador";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
-import { citacaoDaLei, PAIS_PADRAO, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { diaDoPrazo, diasAtePrazo, diasDeAtraso, prazoEmBr } from "./sla";
+import { installationValue } from "@/lib/instalacao/config";
+import { lawCitation, DEFAULT_COUNTRY, countryProfile, type CountryProfile } from "@/lib/legal/perfil-do-pais";
+import { translate } from "@/lib/i18n/dicionario";
+import { deadlineDay, daysUntilDeadline, daysOverdue as calculateDaysOverdue, deadlineInBrazil } from "./sla";
 import type { LgpdRequest } from "./types";
 
 export type AlarmThreshold = "data_request_d5" | "redact_d10";
@@ -22,7 +22,7 @@ export interface TriggerSlaAlarmArgs {
 
   organizationName?: string | null;
 
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
 
   country: string | null;
 }
@@ -40,8 +40,8 @@ export async function triggerSlaAlarm(
   args: TriggerSlaAlarmArgs,
 ): Promise<TriggerSlaAlarmResult> {
   const { request, threshold, organizationDpoEmail, organizationName, marca: brand } = args;
-  const profile = perfilDoPais(args.country);
-  const inBrazil = profile.codigo === PAIS_PADRAO;
+  const profile = countryProfile(args.country);
+  const inBrazil = profile.codigo === DEFAULT_COUNTRY;
 
   // 1. 24-hour dedup guard
   const lastAlarmRaw = request.request_payload?.last_alarm_at;
@@ -55,9 +55,9 @@ export async function triggerSlaAlarm(
 
 
   const now = new Date();
-  const daysOverdue = diasDeAtraso(request.due_at, now);
+  const daysOverdue = calculateDaysOverdue(request.due_at, now);
 
-  const daysToDue = diasAtePrazo(request.due_at, now);
+  const daysToDue = daysUntilDeadline(request.due_at, now);
 
   // 3. Sentry warning — zero PII in payload
   let sentryOk = false;
@@ -85,7 +85,7 @@ export async function triggerSlaAlarm(
 
   // 4. Email DPO
   const recipientEmail =
-    organizationDpoEmail || (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor;
+    organizationDpoEmail || (await installationValue("LGPD_DPO_EMAIL")).valor;
   let emailOk = false;
 
   if (!recipientEmail) {
@@ -102,7 +102,7 @@ export async function triggerSlaAlarm(
 
 
       const language = "en";
-      const t = (textLocal: string) => traduzir(textLocal, "en");
+      const t = (textLocal: string) => translate(textLocal, "en");
 
 
       const ofStore = !inBrazil && request.request_type === "store_redact";
@@ -138,7 +138,7 @@ export async function triggerSlaAlarm(
 
 
 
-      const dueFmt = prazoEmBr(request.due_at) ?? new Date(request.due_at).toISOString().slice(0, 10);
+      const dueFmt = deadlineInBrazil(request.due_at) ?? new Date(request.due_at).toISOString().slice(0, 10);
 
 
 
@@ -172,7 +172,7 @@ export async function triggerSlaAlarm(
 
       const html = `<!doctype html>
 <html lang="${language}">
-<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
+<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${OUTPUT_NEUTRALS.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
   <h2 style="margin:0 0 12px;font-size:18px;">${tag} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}</h2>
   <p>${t("Hello,")}</p>
   <p>${phraseHtml}</p>
@@ -181,7 +181,7 @@ export async function triggerSlaAlarm(
   <p style="margin:24px 0;">
     <a href="${requestUrl}" style="background:${brand.accent};color:${brand.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">${t("View request in the dashboard")}</a>
   </p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${footerHtml}</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">${footerHtml}</p>
 </body>
 </html>`;
 
@@ -269,11 +269,11 @@ ${footerText}`;
 
 
 function outsideBrazilInternalDeadline(
-  profile: PerfilDoPais,
+  profile: CountryProfile,
   monthLegalExpired: boolean,
   t: (text: string) => string,
 ): string {
-  const rgpd = profile.lei?.nome === "RGPD" && citacaoDaLei(profile) !== null;
+  const rgpd = profile.lei?.nome === "RGPD" && lawCitation(profile) !== null;
   if (!rgpd) return t("System internal deadline, shorter than the legal deadline.");
   if (monthLegalExpired) return t("The GDPR Art. 12(3) deadline (one month) has passed.");
   return t("System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).");
@@ -285,7 +285,7 @@ function monthLegalOfRequestExpired(receivedAt: string | null | undefined, now: 
   if (lastDay === null) return false;
 
 
-  return diasDeAtraso(lastDay, now) > 0;
+  return calculateDaysOverdue(lastDay, now) > 0;
 }
 
 
@@ -301,7 +301,7 @@ function lastDayOfMonthLegal(receivedAt: string | null | undefined): string | nu
 
     last.setUTCDate(0);
   }
-  return diaDoPrazo(last);
+  return deadlineDay(last);
 }
 
 

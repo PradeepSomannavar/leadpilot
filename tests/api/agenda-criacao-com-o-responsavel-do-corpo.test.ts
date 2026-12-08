@@ -19,11 +19,11 @@ const query = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/agenda/consulta", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  horariosLivresDaOrg: query.horarios,
-  coletaOQueOcupa: query.ocupacao,
+  organizationAvailableSlots: query.horarios,
+  collectBusyTimes: query.ocupacao,
 }));
 
-import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
+import { bookAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -131,7 +131,7 @@ it("attendant with ANOTHER assignee in body and option disabled: rejects WITHOUT
   const sb = sbOfTest(typeOf(null), false, callsLocal, insertedLocal);
 
   await expect(
-    marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OTHER }),
+    bookAppointmentHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OTHER }),
   ).rejects.toMatchObject({ status: 403, code: "appointment_do_colega" });
 
 
@@ -145,7 +145,7 @@ it("attendant with a colleague INHERITED from the type and option disabled: reje
   const insertedLocal2: Record<string, unknown>[] = [];
   const sb = sbOfTest(typeOf(OTHER), false, callsLocal2, insertedLocal2);
 
-  await expect(marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), request)).rejects.toMatchObject({
+  await expect(bookAppointmentHandler(sb, ctxOf("agent", OWNER), request)).rejects.toMatchObject({
     status: 403,
     code: "appointment_do_colega",
   });
@@ -160,7 +160,7 @@ it("attendant scheduling for SELF with option disabled: passes", async () => {
   const insertedLocal3: Record<string, unknown>[] = [];
   const sb = sbOfTest(typeOf(null), false, callsLocal3, insertedLocal3);
 
-  await marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OWNER });
+  await bookAppointmentHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OWNER });
 
   expect(insertedLocal3).toHaveLength(1);
   expect(insertedLocal3[0]).toMatchObject({ owner_user_id: OWNER });
@@ -171,7 +171,7 @@ it("attendant with ANOTHER assignee in body and option ENABLED: passes as before
   const insertedLocal4: Record<string, unknown>[] = [];
   const sb = sbOfTest(typeOf(null), true, callsLocal4, insertedLocal4);
 
-  await marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OTHER });
+  await bookAppointmentHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OTHER });
 
   expect(insertedLocal4).toHaveLength(1);
   expect(insertedLocal4[0]).toMatchObject({ owner_user_id: OTHER });
@@ -182,7 +182,7 @@ it("manager with a colleague as assignee in body and option disabled: passes", a
   const insertedLocal5: Record<string, unknown>[] = [];
   const sb = sbOfTest(typeOf(null), false, callsLocal5, insertedLocal5);
 
-  await marcarAgendamentoHandler(sb, ctxOf("manager", OWNER), { ...request, owner_user_id: OTHER });
+  await bookAppointmentHandler(sb, ctxOf("manager", OWNER), { ...request, owner_user_id: OTHER });
 
   expect(insertedLocal5).toHaveLength(1);
   expect(insertedLocal5[0]).toMatchObject({ owner_user_id: OTHER });
@@ -193,7 +193,7 @@ it("AI scheduling for a colleague with option disabled: passes (not an attendant
   const insertedLocal6: Record<string, unknown>[] = [];
   const sb = sbOfTest(typeOf(null), false, callsLocal6, insertedLocal6);
 
-  await marcarAgendamentoHandler(sb, ctxFromAi(), { ...request, owner_user_id: OTHER });
+  await bookAppointmentHandler(sb, ctxFromAi(), { ...request, owner_user_id: OTHER });
 
   expect(insertedLocal6).toHaveLength(1);
   expect(insertedLocal6[0]).toMatchObject({ owner_user_id: OTHER });
@@ -204,7 +204,7 @@ it("type without assignee and no body assignee: 422 (missing value precedes coll
   const insertedLocal7: Record<string, unknown>[] = [];
   const sb = sbOfTest(typeOf(null), false, callsLocal7, insertedLocal7);
 
-  await expect(marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), request)).rejects.toMatchObject({
+  await expect(bookAppointmentHandler(sb, ctxOf("agent", OWNER), request)).rejects.toMatchObject({
     status: 422,
     code: "agenda_sem_responsavel",
   });

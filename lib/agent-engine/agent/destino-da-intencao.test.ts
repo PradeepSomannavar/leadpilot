@@ -4,20 +4,20 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 
 vi.mock("@/lib/leads/transfere-para-o-funil", () => ({
-  COLUNAS_DA_ORIGEM: "id, pipeline_id, status, contact_id",
-  transfereParaOFunil: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
+  SOURCE_COLUMNS: "id, pipeline_id, status, contact_id",
+  transferToPipeline: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
 }));
 
 vi.mock("@/lib/leads/abre-card-adicional", () => ({
-  abreCardAdicionalNoFunil: vi.fn(),
+  openAdditionalPipelineCard: vi.fn(),
 }));
 
-import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
+import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
-import { TITULO_AVISO_DE_DESTINO_RECUSADO, tituloDoAvisoDeDestinoRecusado } from "./aviso-de-destino-recusado";
-import { aplicaDestinoDaIntencao } from "./destino-da-intencao";
+import { DESTINATION_REJECTED_NOTICE_TITLE, destinationRejectedNoticeTitle } from "./aviso-de-destino-recusado";
+import { applyIntentDestination } from "./destino-da-intencao";
 
-const transfer = vi.mocked(transfereParaOFunil);
+const transfer = vi.mocked(transferToPipeline);
 
 const handlerCtx: HandlerCtx = {
   organization_id: "org-1",
@@ -75,7 +75,7 @@ describe("aplicaDestinoDaIntencao (#2155 — the card goes to the intent pipelin
   beforeEach(() => transfer.mockClear());
 
   it("card in ENTRY pipeline with declared destination → transfers to destination pipeline", async () => {
-    const r = await aplicaDestinoDaIntencao(deps(adminWith([deal("lead-1", "pipe-entrada")])));
+    const r = await applyIntentDestination(deps(adminWith([deal("lead-1", "pipe-entrada")])));
 
     expect(r.status).toBe("transferido");
     expect(r.origemId).toBe("lead-1");
@@ -90,14 +90,14 @@ describe("aplicaDestinoDaIntencao (#2155 — the card goes to the intent pipelin
   });
 
   it("card ALREADY in destination pipeline → no action; idempotent on subsequent messages", async () => {
-    const r = await aplicaDestinoDaIntencao(deps(adminWith([deal("lead-1", "pipe-b")])));
+    const r = await applyIntentDestination(deps(adminWith([deal("lead-1", "pipe-b")])));
 
     expect(r.status).toBe("ja_no_destino");
     expect(transfer).not.toHaveBeenCalled();
   });
 
   it("destination already has ANOTHER open deal → does not duplicate the customer card", async () => {
-    const r = await aplicaDestinoDaIntencao(
+    const r = await applyIntentDestination(
       deps(adminWith([deal("lead-1", "pipe-entrada"), deal("lead-2", "pipe-b")])),
     );
 
@@ -106,7 +106,7 @@ describe("aplicaDestinoDaIntencao (#2155 — the card goes to the intent pipelin
   });
 
   it("no open deal → no card to move, never throws", async () => {
-    const r = await aplicaDestinoDaIntencao(deps(adminWith([])));
+    const r = await applyIntentDestination(deps(adminWith([])));
 
     expect(r.status).toBe("sem_negocio");
     expect(transfer).not.toHaveBeenCalled();
@@ -115,14 +115,14 @@ describe("aplicaDestinoDaIntencao (#2155 — the card goes to the intent pipelin
   it("transfer rejected (stage in another pipeline) → rejection with code, no exception", async () => {
     transfer.mockResolvedValueOnce({ ok: false, error: "stage_pipeline_mismatch" });
 
-    const r = await aplicaDestinoDaIntencao(deps(adminWith([deal("lead-1", "pipe-entrada")])));
+    const r = await applyIntentDestination(deps(adminWith([deal("lead-1", "pipe-entrada")])));
 
     expect(r.status).toBe("recusado");
     expect(r.error).toBe("stage_pipeline_mismatch");
   });
 
   it("no declared stage → sends null so the transfer selects the first open stage", async () => {
-    await aplicaDestinoDaIntencao(
+    await applyIntentDestination(
       deps(adminWith([deal("lead-1", "pipe-entrada")]), "pipe-b", null),
     );
 
@@ -169,7 +169,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
     );
     const { cliente: customer, inseridos: insertedLocal } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    const r = await aplicaDestinoDaIntencao(deps(customer));
+    const r = await applyIntentDestination(deps(customer));
 
     expect(r.status).toBe("recusado");
     expect(r.error).toBe("required_fields_missing");
@@ -181,7 +181,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
       severity: "warn",
       ref_kind: "lead",
       ref_id: "lead-1",
-      title: TITULO_AVISO_DE_DESTINO_RECUSADO,
+      title: DESTINATION_REJECTED_NOTICE_TITLE,
     });
     expect(String(insertedLocal[0]!.body)).toContain("required fields");
   });
@@ -190,7 +190,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
     transfer.mockResolvedValueOnce({ ok: false, error: "origem_sem_etapa_de_perda" });
     const { cliente: customerLocal, inseridos: insertedLocal2 } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal));
+    const r = await applyIntentDestination(deps(customerLocal));
 
     expect(r.status).toBe("recusado");
     expect(insertedLocal2).toHaveLength(1);
@@ -203,7 +203,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
       jaAberto: true,
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal2));
+    const r = await applyIntentDestination(deps(customerLocal2));
 
     expect(r.status).toBe("recusado");
     expect(insertedLocal3).toHaveLength(0);
@@ -212,7 +212,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
   it("SUCCESSFUL transfer → no warning (control)", async () => {
     const { cliente: customerLocal3, inseridos: insertedLocal4 } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    const r = await aplicaDestinoDaIntencao(deps(customerLocal3));
+    const r = await applyIntentDestination(deps(customerLocal3));
 
     expect(r.status).toBe("transferido");
     expect(insertedLocal4).toHaveLength(0);
@@ -227,7 +227,7 @@ describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
     );
     const { cliente: customerLocal4, inseridos: insertedLocal5 } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    await expect(aplicaDestinoDaIntencao(deps(customerLocal4))).rejects.toMatchObject({ code: "lost_reason_invalid" });
+    await expect(applyIntentDestination(deps(customerLocal4))).rejects.toMatchObject({ code: "lost_reason_invalid" });
     expect(insertedLocal5).toHaveLength(0);
   });
 });

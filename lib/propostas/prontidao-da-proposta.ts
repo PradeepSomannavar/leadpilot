@@ -1,7 +1,7 @@
 // lib/propostas/prontidao-da-proposta.ts
-import { calcularProntidao, type Prontidao } from "./prontidao";
+import { calculateReadiness, type Readiness } from "./prontidao";
 
-export interface PropostaParaProntidao {
+export interface ProposalForReadiness {
   contact_id: string | null;
   titulo: string | null;
   pricing_status: "missing" | "catalog" | "manual" | "custom" | "approved";
@@ -19,8 +19,8 @@ function hasScope(briefingJson: unknown): boolean {
 }
 
 
-export function montarEntradaDeProntidao(proposal: PropostaParaProntidao, hasItemsWithPrice: boolean): Prontidao {
-  return calcularProntidao({
+export function buildReadinessInput(proposal: ProposalForReadiness, hasItemsWithPrice: boolean): Readiness {
+  return calculateReadiness({
     temContato: proposal.contact_id !== null,
     temEscopo: hasScope(proposal.briefing_json),
     temPrazo: proposal.prazo_dias_uteis !== null && proposal.prazo_dias_uteis > 0,

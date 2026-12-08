@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 
 import { CREDS, EVIDENCE, cardLocator, gotoBoard, login, shotCard, shotPage } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 
 const LEAD = "Marina Costa — clareamento";
@@ -22,7 +22,7 @@ function record(n: number, name: string, ok: boolean, detail: string): void {
 
 
 async function pickAgent(): Promise<{ id: string; name: string; version: number | null }> {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ALFABETO_DO_NOME_NO_STORAGE } from "@/lib/ai/skills/package";
-import { TETO_NOME_DE_SESSAO_WAHA, nomeCurtoDaSessao, nomeDaSessaoNovo } from "@/lib/channels/nome-da-sessao";
+import { STORAGE_NAME_ALPHABET } from "@/lib/ai/skills/package";
+import { WAHA_SESSION_NAME_LIMIT, shortSessionName, newSessionName } from "@/lib/channels/nome-da-sessao";
 import { randomId } from "@/lib/random-id";
-import { nomeDaSessaoDeVoz } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
 
 const ROOT = process.cwd();
 const ORG = "20000000-0000-4000-8000-000000000001";
@@ -35,11 +35,11 @@ const FRONTEIRAS: Boundary[] = [
   {
     id: "waha.nome-da-sessao",
     terceiro: "WAHA (devlikeapro/waha)",
-    teto: TETO_NOME_DE_SESSAO_WAHA,
+    teto: WAHA_SESSION_NAME_LIMIT,
     forma: /^[a-zA-Z0-9_-]+$/,
     fonte:
       "lib/channels/nome-da-sessao.ts:27-34 — o @MaxLength(54) e o @Matches do DTO do WAHA; o mesmo 54 é o do teste de banco",
-    medir: () => [nomeCurtoDaSessao(ORG), nomeDaSessaoNovo(ORG, VERSION)],
+    medir: () => [shortSessionName(ORG), newSessionName(ORG, VERSION)],
   },
   {
     id: "wacalls.nome-da-sessao",
@@ -49,13 +49,13 @@ const FRONTEIRAS: Boundary[] = [
     fonte: "lib/wacalls/nome-da-sessao.ts — o upstream não publica limite de `name` nesta página",
     lacuna:
       "é o segundo gerador de nome de sessão do produto e vai para um terceiro diferente do WAHA. O que sai hoje é `org_` + uuid (40). Sem documento do WaCalls dizendo o teto, o teto não é inventado: fica medido aqui, pendente de número.",
-    medir: () => [nomeDaSessaoDeVoz(ORG)],
+    medir: () => [voiceSessionName(ORG)],
   },
   {
     id: "storage.chave-de-objeto",
     terceiro: "Supabase Storage",
     teto: null,
-    forma: ALFABETO_DO_NOME_NO_STORAGE,
+    forma: STORAGE_NAME_ALPHABET,
     fonte:
       "https://supabase.com/docs/guides/storage/uploads/file-limits — seção «File name restrictions»",
     lacuna:
@@ -201,19 +201,19 @@ describe("every identifier that crosses the border fits what the third party acc
   it("the WAHA ceiling is the SAME constant that the code uses, and is worth 54", () => {
 
 
-    expect(TETO_NOME_DE_SESSAO_WAHA).toBe(54);
-    expect(nomeDaSessaoNovo(ORG, VERSION)).toHaveLength(45);
-    expect(nomeCurtoDaSessao(ORG)).toHaveLength(12);
+    expect(WAHA_SESSION_NAME_LIMIT).toBe(54);
+    expect(newSessionName(ORG, VERSION)).toHaveLength(45);
+    expect(shortSessionName(ORG)).toHaveLength(12);
   });
 
   it("bench test and screen test check the shape, by the same source", () => {
 
 
     const invariante = readFileSync(join(ROOT, "tests", "invariants", "pre-go-live-reservation.test.ts"), "utf8");
-    expect(invariante).toContain("TETO_NOME_DE_SESSAO_WAHA");
+    expect(invariante).toContain("WAHA_SESSION_NAME_LIMIT");
     expect(invariante).toMatch(/waha_session_name\.length\)\.toBeLessThanOrEqual/);
     const and2And = readFileSync(join(ROOT, "tests", "e2e", "pre-go-live-whatsapp.spec.ts"), "utf8");
-    expect(and2And).toContain("nomeDaSessaoCabeNoWaha");
+    expect(and2And).toContain("sessionNameFitsWaha");
   });
 
   it("the form of Storage comes from the third party's page, not from our slug", () => {
@@ -221,12 +221,12 @@ describe("every identifier that crosses the border fits what the third party acc
     expect(source).toContain("https://supabase.com/docs/guides/storage/uploads/file-limits");
 
 
-    expect(ALFABETO_DO_NOME_NO_STORAGE.test("minha skill v2")).toBe(true);
-    expect(ALFABETO_DO_NOME_NO_STORAGE.test("skill/fora")).toBe(false);
+    expect(STORAGE_NAME_ALPHABET.test("minha skill v2")).toBe(true);
+    expect(STORAGE_NAME_ALPHABET.test("skill/fora")).toBe(false);
 
 
-    expect(ALFABETO_DO_NOME_NO_STORAGE.test("skill sem acento")).toBe(true);
-    expect(ALFABETO_DO_NOME_NO_STORAGE.test("skill acentuada çã")).toBe(false);
+    expect(STORAGE_NAME_ALPHABET.test("skill sem acento")).toBe(true);
+    expect(STORAGE_NAME_ALPHABET.test("skill acentuada çã")).toBe(false);
   });
 
   it("the idempotence key we generate is the way we validate", () => {
@@ -241,7 +241,7 @@ describe("every identifier that crosses the border fits what the third party acc
     expect(names.filter((n) => !TOKEN_OF_HEADER.test(n))).toEqual([]);
 
 
-    expect(SOURCE_DO_WEBHOOK).toMatch(/const entrega = idDaEntrega\(/);
+    expect(SOURCE_DO_WEBHOOK).toMatch(/const entrega = deliveryId\(/);
     expect(SOURCE_DO_WEBHOOK).toContain('const NAMESPACE_DA_ENTREGA = "ce410f0a-ca5e-4a06-89a0-bfe57222d74f"');
     expect("ce410f0a-ca5e-4a06-89a0-bfe57222d74f").toHaveLength(36);
   });

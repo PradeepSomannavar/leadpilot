@@ -10,25 +10,25 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
+  findContactByPhone: async () => null,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehNumeroInternoDeAviso: async () => false,
-  registrarMensagemIgnorada: async () => undefined,
+  isInternalNoticeNumber: async () => false,
+  recordIgnoredMessage: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: async (_a: unknown, args: Record<string, unknown>) => {
+  markConversationWithMessage: async (_a: unknown, args: Record<string, unknown>) => {
     state.marcacoes.push(args);
   },
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
-  pausarIaPorAtendimentoManual: async (_a: unknown, input: Record<string, unknown>) => {
+  pauseAiForManualCustomerService: async (_a: unknown, input: Record<string, unknown>) => {
     state.pausas.push(input);
     return true;
   },
 }));
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async () => undefined,
+  applyPostInboundEffects: async () => undefined,
 }));
 vi.mock("@/lib/audit", () => ({
   audit: async (entry: Record<string, unknown>) => {
@@ -41,13 +41,13 @@ import type {
   InboundMessageEvent,
   OutboundEchoEvent,
 } from "@/lib/channels/meta/webhook";
-import { previaDaMensagem, ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
+import { messagePreview, TYPE_LABEL } from "@/lib/messaging/previa-da-mensagem";
 
 
 const TYPES = ["image", "audio", "document", "video", "sticker"] as const;
 
 const previewThatRouteReconstroi = (body: string | null | undefined, type: string) =>
-  previaDaMensagem(body, type);
+  messagePreview(body, type);
 
 function adminFalse(): SupabaseClient {
   const from = (table: string) => {
@@ -135,7 +135,7 @@ describe("official channel — media received by the same ruler as other channel
 
     const { preview } = lastMarking();
     expect(preview).toBe(legenda);
-    expect(preview).toBe(previaDaMensagem(legenda, type));
+    expect(preview).toBe(messagePreview(legenda, type));
 
     expect(preview).not.toMatch(/📷|🎵|🎤|🎬|📎|👤/);
   });
@@ -144,8 +144,8 @@ describe("official channel — media received by the same ruler as other channel
     await ingestMetaInbound(adminFalse(), eventReceived(type, null), { organizationId: "org-1" });
 
     const { preview } = lastMarking();
-    expect(preview).toBe(ROTULO_DO_TIPO[type]);
-    expect(preview).toBe(previaDaMensagem(null, type));
+    expect(preview).toBe(TYPE_LABEL[type]);
+    expect(preview).toBe(messagePreview(null, type));
 
 
     expect(preview).toBe(
@@ -171,7 +171,7 @@ describe("official channel — company echo (WhatsApp Business app) by the same 
 
     const { preview } = lastMarking();
     expect(preview).toBe(legenda);
-    expect(preview).toBe(previaDaMensagem(legenda, type));
+    expect(preview).toBe(messagePreview(legenda, type));
     expect(preview).not.toMatch(/📷|🎵|🎤|🎬|📎|👤/);
   });
 
@@ -179,8 +179,8 @@ describe("official channel — company echo (WhatsApp Business app) by the same 
     await ingestMetaEcho(adminFalse(), eventEcho(type, null), { organizationId: "org-1" });
 
     const { preview } = lastMarking();
-    expect(preview).toBe(ROTULO_DO_TIPO[type]);
-    expect(preview).toBe(previaDaMensagem(null, type));
+    expect(preview).toBe(TYPE_LABEL[type]);
+    expect(preview).toBe(messagePreview(null, type));
     expect(preview).toBe(
       previewThatRouteReconstroi(state.insert?.body as string | null, state.insert?.type as string),
     );
@@ -196,6 +196,6 @@ describe("official channel — text follows the same rule (ceiling 280, not 120)
 
     const { preview } = lastMarking();
     expect(preview).toBe("x".repeat(280));
-    expect(preview).toBe(previaDaMensagem(long, "text"));
+    expect(preview).toBe(messagePreview(long, "text"));
   });
 });

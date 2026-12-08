@@ -2,14 +2,14 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { EditorDeAtalhos } from "./_atalhos-do-card";
+import { ShortcutsEditor } from "./_atalhos-do-card";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 
 describe("EditorDeAtalhos — dialing format", () => {
   it("a `tel:` shortcut offers the choice with `completo` as default", () => {
     render(
-      <EditorDeAtalhos
+      <ShortcutsEditor
         valor={[{ rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" }]}
         onChange={() => {}}
       />,
@@ -20,7 +20,7 @@ describe("EditorDeAtalhos — dialing format", () => {
 
   it("an existing `tel:` shortcut shows the saved format", () => {
     render(
-      <EditorDeAtalhos
+      <ShortcutsEditor
         valor={[
           { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" },
         ]}
@@ -34,7 +34,7 @@ describe("EditorDeAtalhos — dialing format", () => {
 
   it("an `https://` shortcut hides the choice — the phone is data, not a dialing target", () => {
     render(
-      <EditorDeAtalhos
+      <ShortcutsEditor
         valor={[
           { rotulo: "Tirar pedido", icone: "carrinho", url: "https://p.exemplo.com/?c={{telefone}}" },
         ]}

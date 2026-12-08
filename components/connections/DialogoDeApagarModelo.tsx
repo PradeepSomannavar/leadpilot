@@ -12,19 +12,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface AlvoDoApagamento {
+export interface DeletionTarget {
   name: string;
   language: string;
   usos: string[] | null;
 }
 
-export function DialogoDeApagarModelo({
+export function DeleteTemplateDialog({
   alvo: target,
   apagando: deleting = false,
   onCancelar: onCancel,
   onConfirmar: onConfirm,
 }: {
-  alvo: AlvoDoApagamento | null;
+  alvo: DeletionTarget | null;
   apagando?: boolean;
   onCancelar: () => void;
   onConfirmar: (confirmed: boolean) => void;

@@ -1,6 +1,6 @@
 /** Structured JSON logger (zero-deps, pino-style API). */
 
-import { registrarRequestIdLogado } from "@/lib/log/request-id-logado";
+import { recordLoggedRequestId } from "@/lib/log/request-id-logado";
 
 export type LogContext = Record<string, unknown>;
 
@@ -15,17 +15,17 @@ function fmt(level: string, msg: string, ctx?: LogContext): string {
 
 export const logger = {
   info(msg: string, ctx?: LogContext): void {
-    registrarRequestIdLogado(ctx);
+    recordLoggedRequestId(ctx);
     // eslint-disable-next-line no-console
     console.log(fmt("info", msg, ctx));
   },
   warn(msg: string, ctx?: LogContext): void {
-    registrarRequestIdLogado(ctx);
+    recordLoggedRequestId(ctx);
     // eslint-disable-next-line no-console
     console.warn(fmt("warn", msg, ctx));
   },
   error(msg: string, ctx?: LogContext): void {
-    registrarRequestIdLogado(ctx);
+    recordLoggedRequestId(ctx);
     // eslint-disable-next-line no-console
     console.error(fmt("error", msg, ctx));
   },

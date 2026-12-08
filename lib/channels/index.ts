@@ -4,9 +4,9 @@ import { telegramAdapter } from "./adapters/telegram";
 import { wahaAdapter } from "./adapters/waha";
 import { socialAdapter } from "./social/adapter";
 import { zernioAdapter } from "./adapters/zernio";
-import type { ChannelAdapter, ChannelProvider, ProviderDeMensagem } from "./types";
+import type { ChannelAdapter, ChannelProvider, MessageProvider } from "./types";
 
-const ADAPTERS: Record<ProviderDeMensagem, ChannelAdapter | null> = {
+const ADAPTERS: Record<MessageProvider, ChannelAdapter | null> = {
   waha: wahaAdapter,
   meta_cloud: metaCloudAdapter,
   zernio: zernioAdapter,
@@ -20,13 +20,13 @@ const ADAPTERS: Record<ProviderDeMensagem, ChannelAdapter | null> = {
  * WAHA por default. Enviar pelo canal errado é pior que não enviar.
  */
 export function getAdapter(provider: ChannelProvider): ChannelAdapter {
-  const adapter = ADAPTERS[provider as ProviderDeMensagem];
+  const adapter = ADAPTERS[provider as MessageProvider];
   if (!adapter) throw new Error(`unknown_channel_provider: ${provider}`);
   return adapter;
 }
 
-export function provedoresQueConferemNumero(): ProviderDeMensagem[] {
-  return (Object.keys(ADAPTERS) as ProviderDeMensagem[]).filter(
+export function providersThatVerifyNumber(): MessageProvider[] {
+  return (Object.keys(ADAPTERS) as MessageProvider[]).filter(
     (p) => typeof ADAPTERS[p]?.numeroTemConta === "function",
   );
 }
@@ -35,10 +35,10 @@ export {
   capabilitiesOf,
   CHANNEL_CAPABILITIES,
   DEFAULT_CHANNEL_PROVIDER,
-  PROVIDERS_DE_MENSAGEM,
-  PROVIDERS_SEM_MENSAGEM,
-  canalConhecidoSemMensagem,
-  transportaMensagem,
+  MESSAGE_PROVIDERS,
+  NON_MESSAGING_PROVIDERS,
+  isKnownNonMessagingChannel,
+  carriesMessages,
 } from "./capabilities";
 export { CHANNEL_SESSION_REF_COLUMNS, resolveSessionRef } from "./session-ref";
 export type { ChannelSessionRef } from "./session-ref";
@@ -46,8 +46,8 @@ export type {
   ChannelAdapter,
   ChannelCapabilities,
   ChannelProvider,
-  ContatoDoAparelho,
-  ProviderDeMensagem,
+  DeviceContact,
+  MessageProvider,
   OutboundEnvelope,
   OutboundKind,
   OutboundMedia,

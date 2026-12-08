@@ -11,13 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { createDefaultAgent, skipAi } from "@/app/actions/onboarding/createDefaultAgent";
 import type { PromptTemplate } from "@/lib/schemas/onboarding";
 import { cn } from "@/lib/utils";
-import { PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
+import { PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
 
 /** O jeito de falar, não o "estilo de prompt". */
 /** "openrouter" no meio de uma frase é identificador vazando para a tela. */
 function provedorLegivel(id: string | null, t: (texto: string) => string): string {
   if (!id) return t("from the AI chosen for the installation");
-  return `${t("from")} ${PROVEDOR_POR_ID.get(id)?.rotulo ?? id}`;
+  return `${t("from")} ${PROVIDER_BY_ID.get(id)?.rotulo ?? id}`;
 }
 
 const JEITOS: { id: PromptTemplate; titulo: string; desc: string }[] = [

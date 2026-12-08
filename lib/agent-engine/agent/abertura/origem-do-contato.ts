@@ -1,11 +1,11 @@
 
-import { lerAnuncioDaMensagem, mesmoAnuncio, type AnuncioDaMensagem } from "@/lib/leads/atribuicao-de-anuncio";
+import { readMessageAd, sameAd, type MessageAd } from "@/lib/leads/atribuicao-de-anuncio";
 import { logger } from "@/lib/logger";
 
 import type { Queryable } from "../../queue/queue";
 
 
-export const ORIGEM_VALE_DIAS = 14;
+export const SOURCE_VALIDITY_DAYS = 14;
 
 const CAP_TITLE = 200;
 const CAP_TEXT = 700;
@@ -15,7 +15,7 @@ const PLATFORMS: Record<string, string> = {
   google_ads: "Google Ads",
 };
 
-export interface OrigemDoAnuncio {
+export interface AdSource {
   source: string | null;
   title: string | null;
   body: string | null;
@@ -25,7 +25,7 @@ export interface OrigemDoAnuncio {
 }
 
 
-export interface AnuncioMaisRecente extends AnuncioDaMensagem {
+export interface MostRecentAd extends MessageAd {
   recebido_em: string | Date;
 }
 
@@ -37,7 +37,7 @@ function trimLocal(value: string | null, cap: number): string {
 function insideFromWindow(when: string | Date, now: Date): boolean {
   const t = new Date(when).getTime();
   if (Number.isNaN(t)) return false;
-  return (now.getTime() - t) / 86_400_000 <= ORIGEM_VALE_DIAS;
+  return (now.getTime() - t) / 86_400_000 <= SOURCE_VALIDITY_DAYS;
 }
 
 
@@ -55,10 +55,10 @@ const RULES_OF_BLOCK = [
 ];
 
 
-export function montarBlocoDeOrigem(
-  origin: OrigemDoAnuncio | null,
+export function buildSourceBlock(
+  origin: AdSource | null,
   nowLocal: Date,
-  recent: AnuncioMaisRecente | null = null,
+  recent: MostRecentAd | null = null,
 ): string {
   const platform = origin ? PLATFORMS[origin.source ?? ""] : undefined;
   const fromOrigin =
@@ -69,7 +69,7 @@ export function montarBlocoDeOrigem(
     fromOrigin !== null &&
     origin !== null &&
     recent !== null &&
-    mesmoAnuncio({ titulo: origin.title, texto: origin.body, ad_id: origin.ad_id ?? null }, recent);
+    sameAd({ titulo: origin.title, texto: origin.body, ad_id: origin.ad_id ?? null }, recent);
   const ofRecent =
     recent && !repeatsOrigin && insideFromWindow(recent.recebido_em, nowLocal)
       ? forModel(recent.titulo, recent.texto)
@@ -107,7 +107,7 @@ export function montarBlocoDeOrigem(
 }
 
 
-export async function buildOrigemBlock(
+export async function buildContactSourceBlock(
   db: Queryable,
   organizationId: string,
   contactId: string,
@@ -115,7 +115,7 @@ export async function buildOrigemBlock(
 ): Promise<string> {
   try {
     const { rows } = await db.query<
-      OrigemDoAnuncio & { recente_anuncio?: unknown; recente_recebido_em?: string | Date | null }
+      AdSource & { recente_anuncio?: unknown; recente_recebido_em?: string | Date | null }
     >(
       `select source,
               source_metadata->>'ad_title' as title,
@@ -142,10 +142,10 @@ export async function buildOrigemBlock(
     );
     const row = rows[0] ?? null;
 
-    const ad = lerAnuncioDaMensagem(row?.recente_anuncio);
+    const ad = readMessageAd(row?.recente_anuncio);
     const recentLocal =
       ad && row?.recente_recebido_em ? { ...ad, recebido_em: row.recente_recebido_em } : null;
-    return montarBlocoDeOrigem(row, nowLocal2, recentLocal);
+    return buildSourceBlock(row, nowLocal2, recentLocal);
   } catch (error) {
 
 

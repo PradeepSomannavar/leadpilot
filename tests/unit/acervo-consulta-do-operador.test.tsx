@@ -23,7 +23,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { AcervoSearch } from "@/components/inbox/AcervoSearch";
+import { KnowledgeCollectionSearch } from "@/components/inbox/AcervoSearch";
 
 const EXCERPT = {
   chunk_id: "chunk-1",
@@ -66,7 +66,7 @@ describe("consultation of the collection by the operator", () => {
   it("asks for the route that already exists and returns the section with the source", async () => {
     h.post.mockResolvedValue(ANSWER);
 
-    render(<AcervoSearch podeAbrirFonte />);
+    render(<KnowledgeCollectionSearch podeAbrirFonte />);
     perguntar();
 
     await waitFor(() => expect(screen.getByTestId("acervo-trechos")).toBeInTheDocument());
@@ -80,7 +80,7 @@ describe("consultation of the collection by the operator", () => {
   it("whoever can open the library reaches the material through the section", async () => {
     h.post.mockResolvedValue(ANSWER);
 
-    render(<AcervoSearch podeAbrirFonte />);
+    render(<KnowledgeCollectionSearch podeAbrirFonte />);
     perguntar();
 
     const link = await screen.findByTestId("acervo-fonte-link");
@@ -90,7 +90,7 @@ describe("consultation of the collection by the operator", () => {
   it("those who only consult see the name of the source and NOT a link that gives 403", async () => {
     h.post.mockResolvedValue(ANSWER);
 
-    render(<AcervoSearch />);
+    render(<KnowledgeCollectionSearch />);
     perguntar();
 
     await screen.findByTestId("acervo-trechos");
@@ -101,7 +101,7 @@ describe("consultation of the collection by the operator", () => {
   it("empty says that the base does not have it — it does not say that there was an error", async () => {
     h.post.mockResolvedValue(EMPTY);
 
-    render(<AcervoSearch podeAbrirFonte />);
+    render(<KnowledgeCollectionSearch podeAbrirFonte />);
     perguntar();
 
     expect(await screen.findByTestId("acervo-motivo")).toHaveTextContent(
@@ -115,7 +115,7 @@ describe("consultation of the collection by the operator", () => {
       new ApiError(500, "internal_error", undefined, "req-1", "Could not read the library."),
     );
 
-    render(<AcervoSearch podeAbrirFonte />);
+    render(<KnowledgeCollectionSearch podeAbrirFonte />);
     perguntar();
 
     const error = await screen.findByTestId("acervo-erro");
@@ -127,7 +127,7 @@ describe("consultation of the collection by the operator", () => {
   it("envelope without phrase (just the code) does not leak raw code to the screen", async () => {
     h.post.mockRejectedValue(new ApiError(503, "unavailable", undefined, "req-2"));
 
-    render(<AcervoSearch podeAbrirFonte />);
+    render(<KnowledgeCollectionSearch podeAbrirFonte />);
     perguntar();
 
     const error = await screen.findByTestId("acervo-erro");
@@ -142,7 +142,7 @@ describe("consultation of the collection by the operator", () => {
       new ApiError(502, "internal_error", undefined, "req-3", "HTTP 502", true),
     );
 
-    render(<AcervoSearch podeAbrirFonte />);
+    render(<KnowledgeCollectionSearch podeAbrirFonte />);
     perguntar();
 
     const error = await screen.findByTestId("acervo-erro");

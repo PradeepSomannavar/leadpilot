@@ -7,13 +7,13 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import {
-  fusoValido,
-  janelaDoPeriodo,
-  montarRelatorio,
-  type NomesConhecidos,
-  type RelatorioBruto,
+  validTimeZone,
+  periodWindow,
+  buildReport,
+  type KnownNames,
+  type RawReport,
 } from "@/lib/reports/atividades";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ const querySchema = z.object({
    * IANA time zone from the reader's browser. Grouping by UTC would move 9 p.m.
    * activity in Brasília to the next day, making the report attribute work to the wrong date.
    */
-  tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
+  tz: z.string().min(1).max(64).default("UTC").refine(validTimeZone, {
     message: "Unknown time zone.",
   }),
 });
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  const { de, ate: until } = janelaDoPeriodo(parsed.data.days, new Date());
+  const { de, ate: until } = periodWindow(parsed.data.days, new Date());
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_activity_report", {
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     daily: [],
     items: [],
     items_truncated: false,
-  }) as unknown as RelatorioBruto;
+  }) as unknown as RawReport;
 
   const names = await resolveNames(supabase, activeOrg.orgId, bruto);
 
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("is_default", true)
     .maybeSingle();
 
-  const report = montarRelatorio(bruto, {
+  const report = buildReport(bruto, {
     nomes: names,
     vocabulary: (pipeline?.vocabulary ?? null) as PipelineVocabulary | null,
   });
@@ -109,8 +109,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 async function resolveNames(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
-  bruto: RelatorioBruto,
-): Promise<NomesConhecidos> {
+  bruto: RawReport,
+): Promise<KnownNames> {
   const users: Record<string, string | null> = {};
   const agents: Record<string, string | null> = {};
 
@@ -118,7 +118,7 @@ async function resolveNames(
   const agentIds = [...new Set(bruto.by_actor.map((a) => a.agent_id).filter(ehId))];
 
   // Only organization members get a name, and only the name: no fallback email.
-  const userNames = await nomesDosAtendentes(orgId, userIds);
+  const userNames = await agentNames(orgId, userIds);
   for (const id of userIds) users[id] = userNames.get(id) ?? null;
 
   if (agentIds.length > 0) {

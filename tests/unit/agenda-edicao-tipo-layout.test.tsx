@@ -3,21 +3,21 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  TiposDeAgendamentoClient,
-  type TipoRow,
+  AppointmentTypesClient,
+  type AppointmentTypeRow,
 } from "@/app/app/settings/tenant/agenda/_client";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
-vi.mock("@/components/agenda/AgendasConectadas", () => ({ AgendasConectadas: () => null }));
-vi.mock("@/components/agenda/PrazosDePresenca", () => ({ PrazosDePresenca: () => null }));
-vi.mock("@/components/agenda/ClientePelaAgenda", () => ({ ClientePelaAgenda: () => null }));
-vi.mock("@/components/agenda/DiasBloqueados", () => ({ DiasBloqueados: () => null }));
+vi.mock("@/components/agenda/AgendasConectadas", () => ({ ConnectedCalendars: () => null }));
+vi.mock("@/components/agenda/PrazosDePresenca", () => ({ AttendanceConfirmationTiming: () => null }));
+vi.mock("@/components/agenda/ClientePelaAgenda", () => ({ CustomerFromAppointment: () => null }));
+vi.mock("@/components/agenda/DiasBloqueados", () => ({ BlockedDays: () => null }));
 
 const ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-const TYPE: TipoRow = {
+const TYPE: AppointmentTypeRow = {
   id: ID,
   name: "Support",
   slug: "atendimento",
@@ -44,7 +44,7 @@ afterEach(() => {
 describe("type editing — dynamic reminders", () => {
   it("warning cards do not share grid with type name", async () => {
     render(
-      <TiposDeAgendamentoClient
+      <AppointmentTypesClient
         tiposIniciais={[TYPE]}
         pessoas={[{ id: "user-1", papel: "admin", nome: "Secretária" }]}
         podeEditar
@@ -72,7 +72,7 @@ describe("type editing — dynamic reminders", () => {
 
   it("each warning already recorded comes with its own text, and you can add another", async () => {
     render(
-      <TiposDeAgendamentoClient
+      <AppointmentTypesClient
         tiposIniciais={[TYPE]}
         pessoas={[{ id: "user-1", papel: "admin", nome: "Secretária" }]}
         podeEditar

@@ -10,28 +10,28 @@ import { ok, fail, noContent } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  MENSAGEM_CAMPO_DE_DATA_DO_CONTATO,
-  campoDoGatilhoDeDataEhDoContato,
+  CONTACT_DATE_FIELD_MESSAGE,
+  isDateTriggerFieldOnContact,
 } from "@/lib/automation/campo-do-gatilho-de-data";
 import {
-  CAMPO_DO_MOTIVO_DA_PERDA,
-  acoesDePerdaSemMotivo,
-  lerEtapasDasAcoes,
-  mensagemDaEtapaDePerdaSemMotivo,
+  LOSS_REASON_FIELD,
+  lossActionsWithoutReason,
+  readActionStages,
+  lostStageWithoutReasonMessage,
 } from "@/lib/automation/motivo-da-perda-na-acao";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
+import { changeAuthorship } from "@/lib/operacao/autoria";
 import type { Conditions } from "@/lib/automation/conditions";
 import { updateAutomationRuleSchema } from "@/lib/schemas";
 import {
-  acoesQueFechamLaco,
-  condicoesQueSoExistemNoNegocioAlterado,
-  MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO,
-  MENSAGEM_DO_LACO_DE_LEAD,
+  actionsThatCloseLoop,
+  conditionsExclusiveToDealUpdated,
+  CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE,
+  LEAD_LOOP_MESSAGE,
 } from "@/lib/schemas/webhooks";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptRuleActionSecrets } from "@/lib/webhooks/secrets";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown = {};
@@ -93,26 +93,26 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const existingRule = existing as { trigger_event: string; actions: { type: string }[] | null };
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.actions !== undefined) &&
-    acoesQueFechamLaco(
+    actionsThatCloseLoop(
       parsed.data.trigger_event ?? existingRule.trigger_event,
       parsed.data.actions ?? existingRule.actions ?? [],
     ).length
   ) {
-    return fail("invalid_request", t(MENSAGEM_DO_LACO_DE_LEAD), 400, { requestId });
+    return fail("invalid_request", t(LEAD_LOOP_MESSAGE), 400, { requestId });
   }
 
   // Same check as POST, and only when the PATCH INCLUDES actions: a legacy rule pointing
   // to a loss stage without a reason continues to be saved when what …
   if (parsed.data.actions !== undefined) {
-    const stagesByRuleAction = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
+    const stagesByRuleAction = await readActionStages(supabase, activeOrg.orgId, parsed.data.actions);
     if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });
-    const missingLossReason = acoesDePerdaSemMotivo(parsed.data.actions, stagesByRuleAction.etapas);
+    const missingLossReason = lossActionsWithoutReason(parsed.data.actions, stagesByRuleAction.etapas);
     if (missingLossReason.length > 0) {
       return fail(
         "invalid_request",
-        t(mensagemDaEtapaDePerdaSemMotivo(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
+        t(lostStageWithoutReasonMessage(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
         422,
-        { requestId, details: { campo: CAMPO_DO_MOTIVO_DA_PERDA } },
+        { requestId, details: { campo: LOSS_REASON_FIELD } },
       );
     }
   }
@@ -122,12 +122,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const savedConditions = (existing as { conditions?: Conditions | null }).conditions ?? undefined;
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.conditions !== undefined) &&
-    condicoesQueSoExistemNoNegocioAlterado(
+    conditionsExclusiveToDealUpdated(
       parsed.data.trigger_event ?? existingRule.trigger_event,
       parsed.data.conditions ?? savedConditions,
     ).length
   ) {
-    return fail("invalid_request", t(MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO), 400, { requestId });
+    return fail("invalid_request", t(CHANGED_FIELD_OUTSIDE_TRIGGER_MESSAGE), 400, { requestId });
   }
 
   // A date trigger on a contact field (#2791) never fires: a rule arriving this way —
@@ -137,7 +137,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     parsed.data.trigger_config !== undefined ||
     parsed.data.is_active === true
   ) {
-    const dateField = await campoDoGatilhoDeDataEhDoContato(
+    const dateField = await isDateTriggerFieldOnContact(
       supabase,
       activeOrg.orgId,
       parsed.data.trigger_event ?? existingRule.trigger_event,
@@ -145,7 +145,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
     if ("erro" in dateField) return fail("internal_error", dateField.erro, 500, { requestId });
     if (dateField.doContato) {
-      return fail("invalid_request", t(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO), 422, { requestId });
+      return fail("invalid_request", t(CONTACT_DATE_FIELD_MESSAGE), 422, { requestId });
     }
   }
 
@@ -153,7 +153,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const patch: Record<string, unknown> = {
     ...parsed.data,
     updated_at: new Date().toISOString(),
-    ...autoriaDaMudanca({ type: "user", id: user.id, role: activeOrg.role }),
+    ...changeAuthorship({ type: "user", id: user.id, role: activeOrg.role }),
   };
   if (parsed.data.actions !== undefined) {
     const safeActions = await encryptRuleActionSecrets(createAdminClient(), parsed.data.actions);
@@ -199,7 +199,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();

@@ -2,28 +2,28 @@
 
 import type pg from 'pg';
 
-import type { RecursoDoPlano } from '@/lib/cobranca/vocabulario';
+import type { PlanResource } from '@/lib/cobranca/vocabulario';
 
-import type { OrigemDaChaveLlm } from './credentials';
-
-
-export const PISO_DE_TETO_CENTS = 100;
+import type { LlmKeySource } from './credentials';
 
 
-export const PURPOSES_ISENTOS = [
+export const MIN_CAP_CENTS = 100;
+
+
+export const EXEMPT_PURPOSES = [
   'connection_test',
   'jailbreak_detect',
   'promise_semantic',
 ] as const;
 
 
-export type ModoDeOrcamento = 'off' | 'avisar' | 'bloquear';
+export type BudgetMode = 'off' | 'avisar' | 'bloquear';
 
 
-export const AVISO_TITULO = 'AI spending went over the alert threshold you set';
-export const AVISO_CORPO =
+export const NOTICE_TITLE = 'AI spending went over the alert threshold you set';
+export const NOTICE_BODY =
   "The AI keeps replying normally — this is the warning, not the stop. See how much has been spent and adjust the limit in AI Usage › Budget.";
-export const BLOQUEIO_TITULO = 'The AI spending limit was reached';
+export const BLOCK_TITLE = 'The AI spending limit was reached';
 
 
 export const HANDOFF_REASON_ORCAMENTO = 'orcamento_de_ia';
@@ -34,7 +34,7 @@ function inDollars(cents: number): string {
 }
 
 
-export function corpoDoBloqueio(spentCents: number, capCents: number): string {
+export function blockBody(spentCents: number, capCents: number): string {
   const pct = capCents > 0 ? Math.round((spentCents / capCents) * 100) : 0;
   return (
     `This month's AI spending reached ${inDollars(spentCents)} out of a limit of ${inDollars(capCents)} (${pct}%), and you chose for the AI to stop when it got there. The conversations being handled went to the HUMAN SUPPORT QUEUE — nobody was left without a next step, but someone needs to reply. Raising the limit or turning off the stop in AI Usage › Budget prevents NEW stops; each conversation already stopped goes back to automation through the "Return to automatic" button in its header.`
@@ -42,13 +42,13 @@ export function corpoDoBloqueio(spentCents: number, capCents: number): string {
 }
 
 
-export const LIMIAR_PADRAO_PCT = 80;
+export const DEFAULT_THRESHOLD_PCT = 80;
 
 
-export type ChaveDeOrcamento = 'on' | 'avisar' | 'off';
+export type BudgetKey = 'on' | 'avisar' | 'off';
 
 
-export type RazaoDeSeguir =
+export type ReasonToProceed =
   /** `enforcement_mode = 'off'`: a organização nunca ligou a proteção. */
   | 'modo_desligado'
   /** `AI_BUDGET_ENFORCEMENT=off`: kill switch do operador da instalação. */
@@ -62,9 +62,9 @@ export type RazaoDeSeguir =
   /** Gasto ainda abaixo do limiar de alarme. O caminho normal. */
   | 'abaixo_do_limiar';
 
-export interface EntradaDeOrcamento {
+export interface BudgetInput {
 
-  modo: ModoDeOrcamento;
+  modo: BudgetMode;
 
   tetoCents: number;
 
@@ -76,24 +76,24 @@ export interface EntradaDeOrcamento {
 
   purpose: string;
 
-  chave: ChaveDeOrcamento;
+  chave: BudgetKey;
 
   limiarPct: number;
 
   avisadoNesteMes: boolean;
 }
 
-export type Veredito =
-  | { acao: 'seguir'; porque: RazaoDeSeguir }
+export type Verdict =
+  | { acao: 'seguir'; porque: ReasonToProceed }
   | { acao: 'avisar_e_seguir'; porque: 'primeiro_cruzamento' | 'limiar' }
   | { acao: 'bloquear'; porque: 'teto_atingido' };
 
 function isExemptPurpose(purpose: string): boolean {
-  return (PURPOSES_ISENTOS as readonly string[]).includes(purpose);
+  return (EXEMPT_PURPOSES as readonly string[]).includes(purpose);
 }
 
 
-export function decidirOrcamento(input: EntradaDeOrcamento): Veredito {
+export function decideBudget(input: BudgetInput): Verdict {
 
 
   if (input.modo === 'off') {
@@ -115,7 +115,7 @@ export function decidirOrcamento(input: EntradaDeOrcamento): Veredito {
   if (input.tetoCents <= 0) {
     return { acao: 'seguir', porque: 'sem_teto' };
   }
-  if (input.tetoCents < PISO_DE_TETO_CENTS) {
+  if (input.tetoCents < MIN_CAP_CENTS) {
     return { acao: 'seguir', porque: 'teto_abaixo_do_piso' };
   }
 
@@ -166,7 +166,7 @@ const OFF_SPELLINGS = new Set([
 ]);
 
 
-export function normalizarChaveDeOrcamento(v: string | undefined): ChaveDeOrcamento {
+export function normalizeBudgetKey(v: string | undefined): BudgetKey {
   const raw = (v ?? '').trim().toLowerCase();
   if (OFF_SPELLINGS.has(raw)) return 'off';
   if (raw === 'avisar' || raw === 'warn') return 'avisar';
@@ -174,13 +174,13 @@ export function normalizarChaveDeOrcamento(v: string | undefined): ChaveDeOrcame
 }
 
 
-export function normalizarModoDeOrcamento(v: string | null | undefined): ModoDeOrcamento {
+export function normalizeBudgetMode(v: string | null | undefined): BudgetMode {
   if (v === 'avisar' || v === 'bloquear') return v;
   return 'off';
 }
 
 
-export const SQL_ORCAMENTO = `
+export const BUDGET_SQL = `
 with orc as (
   select b.monthly_limit_cents            as teto,
          b.enforcement_mode               as modo,
@@ -222,7 +222,7 @@ retrata as (
      and (ref_kind is null or ref_kind = 'ai_budget')
      and (
        (select teto from orc) is null
-       or (select teto from orc) < ${PISO_DE_TETO_CENTS}
+       or (select teto from orc) < ${MIN_CAP_CENTS}
        or (select spent from gasto) < (select teto * limiar_pct / 100.0 from orc)
      )
   returning 1
@@ -241,7 +241,7 @@ avisa as (
   insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
   select $1, 'budget_warning', 'warn', $2, $3, 'ai_budget', $1
    where (select modo from orc) in ('avisar','bloquear')
-     and (select teto from orc) >= ${PISO_DE_TETO_CENTS}
+     and (select teto from orc) >= ${MIN_CAP_CENTS}
      and (select spent from gasto) >= (select teto * limiar_pct / 100.0 from orc)
      and not exists (
        select 1 from agent_inbox_items
@@ -267,14 +267,14 @@ select (select teto from orc)         as teto,
 
 
 
-export const TITULO_TETO_DO_PLANO = 'The plan\'s AI usage has run out';
-export const CORPO_TETO_DO_PLANO =
+export const PLAN_CAP_TITLE = 'The plan\'s AI usage has run out';
+export const PLAN_CAP_BODY =
   'The AI usage included in the plan has run out this month. Conversations went to the team. Change plans in Settings › Plan and billing, add your own AI key or wait for next month.';
 
-export const MOTIVO_TETO_DO_PLANO =
+export const PLAN_CAP_REASON =
   'AI usage included in the company\'s plan used up this month — call refused before a single byte went to the provider; change plans in Settings › Plan and billing, add your own AI key or wait for the month to turn (agent_inbox_items kind=budget_exceeded ref_kind=plano)';
 
-export type VereditoDoPlano =
+export type PlanVerdict =
   | {
       acao: 'seguir';
       porque: 'chave_de_emergencia' | 'chave_da_organizacao' | 'purpose_isento' | 'sem_teto' | 'abaixo_do_teto';
@@ -282,13 +282,13 @@ export type VereditoDoPlano =
   | { acao: 'bloquear'; porque: 'teto_do_plano' };
 
 
-export function decidirTetoDoPlano(e: {
+export function decidePlanCap(e: {
   tetoUsdCents: number | null;
   gastoUsdCents: number;
-  origemDaChave: OrigemDaChaveLlm;
+  origemDaChave: LlmKeySource;
   purpose: string;
-  chave: ChaveDeOrcamento;
-}): VereditoDoPlano {
+  chave: BudgetKey;
+}): PlanVerdict {
   if (e.chave === 'off') return { acao: 'seguir', porque: 'chave_de_emergencia' };
   if (e.origemDaChave !== 'chave_da_instalacao') return { acao: 'seguir', porque: 'chave_da_organizacao' };
   if (isExemptPurpose(e.purpose)) return { acao: 'seguir', porque: 'purpose_isento' };
@@ -297,10 +297,10 @@ export function decidirTetoDoPlano(e: {
   return { acao: 'bloquear', porque: 'teto_do_plano' };
 }
 
-const AI_CAP_RESOURCE: RecursoDoPlano = 'ia_usd_cents';
+const AI_CAP_RESOURCE: PlanResource = 'ia_usd_cents';
 
 
-export const SQL_TETO_DO_PLANO = `
+export const PLAN_CAP_SQL = `
 with plano as (
   select public.fn_limite_do_plano($1, $2) as teto
 ),
@@ -321,18 +321,18 @@ retrata as (
 select teto, gasto from leitura;
 `;
 
-export type LeituraDoTetoDoPlano =
+export type PlanCapReading =
   | { tetoUsdCents: number | null; gastoUsdCents: number }
   | { indisponivel: string };
 
 
-export async function lerTetoDoPlano(
+export async function readPlanCap(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,
-): Promise<LeituraDoTetoDoPlano> {
+): Promise<PlanCapReading> {
   try {
     const { rows } = await db.query<{ teto: number | string | null; gasto: number | string | null }>(
-      SQL_TETO_DO_PLANO,
+      PLAN_CAP_SQL,
       [organizationId, AI_CAP_RESOURCE],
     );
     const row = rows[0];

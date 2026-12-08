@@ -23,7 +23,7 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
@@ -62,7 +62,7 @@ const text = (): SendMessageInput =>
 
 
 function euWithMyNumber() {
-  return criarDubleDoHandler({
+  return createHandlerDouble({
     conversation: conversation,
     politicasDeNumero: [
       { id: POLICY, organization_id: ORG, channel_session_id: SESSION_DO_COLLEAGUE },

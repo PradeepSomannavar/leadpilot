@@ -15,10 +15,10 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { useMetaAdAccounts, useMetaCampaigns } from "@/hooks/ads/useMetaAds";
 import { ApiError } from "@/lib/api/types";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { TabelaDeCampanhas } from "./TabelaDeCampanhas";
+import { CampaignsTable } from "./TabelaDeCampanhas";
 
 /** Main screen: choose an account, choose a period, refresh, and read. */
 
@@ -76,7 +76,7 @@ export function MetaAdsClient({ contaPadrao: defaultAccount }: Props) {
   const t = useT();
   // The "read at" timestamp is a DATE and follows the reader's locale. Hardcoding
   // "pt-BR" would leave a Spanish screen with a Portuguese timestamp.
-  const languageTag = useTagDeIdioma();
+  const languageTag = useLanguageTag();
 
   const [account, setAccount] = useState<string | null>(defaultAccount);
   const [preset, setPreset] = useState<string>("7");
@@ -220,7 +220,7 @@ export function MetaAdsClient({ contaPadrao: defaultAccount }: Props) {
 
       {campaigns.data && !viewError && (
         <>
-          <TabelaDeCampanhas
+          <CampaignsTable
             linhas={campaigns.data.data.campanhas}
             moeda={currency}
             avisos={campaigns.data.data.avisos}

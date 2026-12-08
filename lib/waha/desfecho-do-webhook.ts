@@ -1,16 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { FalhaTransitoriaDeIngestao, PREFIXO_TRANSITORIA } from "@/lib/waha/falha-transitoria";
+import { TransientIngestionFailure, TRANSIENT_PREFIX } from "@/lib/waha/falha-transitoria";
 import type { WahaEnvelope } from "@/lib/waha/envelope";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
 type Admin = Parameters<typeof dispatchWahaEvent>[0];
 type Session = Parameters<typeof dispatchWahaEvent>[1];
 
-export type DesfechoDoEvento = "processado" | "tentar_de_novo" | "desistiu";
+export type EventOutcome = "processado" | "tentar_de_novo" | "desistiu";
 
-export const REENTREGA_EM_SEGUNDOS = 5;
+export const REDELIVERY_SECONDS = 5;
 
 async function saveOutcome(
   admin: Admin,
@@ -34,17 +34,17 @@ async function saveOutcome(
   }
 }
 
-export async function processarEventoWaha(
+export async function processWahaEvent(
   admin: Admin,
   session: Session,
   envelope: WahaEnvelope,
   requestId: string,
   logId: string | null,
-): Promise<DesfechoDoEvento> {
+): Promise<EventOutcome> {
   try {
     await dispatchWahaEvent(admin, session, envelope, requestId);
   } catch (err) {
-    if (err instanceof FalhaTransitoriaDeIngestao) {
+    if (err instanceof TransientIngestionFailure) {
       logger.warn("[waha.webhook] banco indisponível na ingestão — pedindo nova tentativa", {
         request_id: requestId,
         log_id: logId,
@@ -53,7 +53,7 @@ export async function processarEventoWaha(
       });
       await saveOutcome(admin, logId, {
         status: "error",
-        error_message: `${PREFIXO_TRANSITORIA} ${err.message}`.slice(0, 500),
+        error_message: `${TRANSIENT_PREFIX} ${err.message}`.slice(0, 500),
       });
       return "tentar_de_novo";
     }

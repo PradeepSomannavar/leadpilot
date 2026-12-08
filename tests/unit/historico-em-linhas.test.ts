@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { blocoDoContexto, buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/abertura/ritual";
-import { projetarContexto } from "@/lib/agent-engine/agent/projecao";
+import { contextBlock, buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/abertura/ritual";
+import { projectContext } from "@/lib/agent-engine/agent/projecao";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { loadEnv } from "@/lib/agent-engine/env";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
@@ -71,8 +71,8 @@ function rowsOfMessage(block: string[]): string[] {
 describe("json format — the usual output", () => {
   it("is the JSON.stringify of the context, raw or designed", () => {
     const ctx = context(BASE);
-    expect(blocoDoContexto(ctx, false, "json")).toEqual([JSON.stringify(ctx)]);
-    expect(blocoDoContexto(ctx, true, "json")).toEqual([JSON.stringify(projetarContexto(ctx))]);
+    expect(contextBlock(ctx, false, "json")).toEqual([JSON.stringify(ctx)]);
+    expect(contextBlock(ctx, true, "json")).toEqual([JSON.stringify(projectContext(ctx))]);
   });
 
   it("the ritual without the new parameter is identical to the ritual with 'json'", () => {
@@ -88,7 +88,7 @@ describe("json format — the usual output", () => {
 
 describe("format lines", () => {
   it("one line per message, with the exact sent_at, who spoke and the attachment", () => {
-    const rows = rowsOfMessage(blocoDoContexto(context(BASE), false, "linhas"));
+    const rows = rowsOfMessage(contextBlock(context(BASE), false, "linhas"));
     expect(rows).toEqual([
       '[2026-10-30T09:00:00-03:00] cliente: "Oi, tem horário amanhã?"',
       '[2026-10-30T09:01:00-03:00] nós: "Tenho às 10h."',
@@ -97,23 +97,23 @@ describe("format lines", () => {
   });
 
   it("the projected context gives the same lines", () => {
-    const raw = rowsOfMessage(blocoDoContexto(context(BASE), false, "linhas"));
-    const projetado = rowsOfMessage(blocoDoContexto(context(BASE), true, "linhas"));
+    const raw = rowsOfMessage(contextBlock(context(BASE), false, "linhas"));
+    const projetado = rowsOfMessage(contextBlock(context(BASE), true, "linhas"));
     expect(projetado).toEqual(raw);
   });
 
   it("the header is the context without the messages, in parsable JSON", () => {
     const ctx = context(BASE);
-    const [header] = blocoDoContexto(ctx, false, "linhas");
+    const [header] = contextBlock(ctx, false, "linhas");
     const { messages: m, ...withoutMessages } = ctx;
     expect(JSON.parse(header!)).toEqual(withoutMessages);
-    const [headerProjetado] = blocoDoContexto(ctx, true, "linhas");
-    const { mensagens: p, ...projetadoWithoutMessages } = projetarContexto(ctx);
+    const [headerProjetado] = contextBlock(ctx, true, "linhas");
+    const { mensagens: p, ...projetadoWithoutMessages } = projectContext(ctx);
     expect(JSON.parse(headerProjetado!)).toEqual(projetadoWithoutMessages);
   });
 
   it("the file path in Storage does not appear", () => {
-    const text = blocoDoContexto(context(BASE), false, "linhas").join("\n");
+    const text = contextBlock(context(BASE), false, "linhas").join("\n");
     expect(text).not.toContain("media_storage_path");
     expect(text).not.toContain("segredo.jpg");
   });
@@ -124,7 +124,7 @@ describe("format lines", () => {
       { direction: "inbound", body: "ok" + BREAKS, sent_at: "2026-10-30T09:03:00-03:00" },
     ];
     for (const projeta of [false, true]) {
-      const rows = rowsOfMessage(blocoDoContexto(context(msgs), projeta, "linhas"));
+      const rows = rowsOfMessage(contextBlock(context(msgs), projeta, "linhas"));
       expect(rows).toHaveLength(msgs.length);
       expect(rows.at(-1)).toBe(`[2026-10-30T09:03:00-03:00] cliente: ${JSON.stringify("ok" + BREAKS)}`);
     }
@@ -142,7 +142,7 @@ describe("format lines", () => {
         },
       ];
       for (const projeta of [false, true]) {
-        const rows = rowsOfMessage(blocoDoContexto(context(msgs), projeta, "linhas"));
+        const rows = rowsOfMessage(contextBlock(context(msgs), projeta, "linhas"));
         expect(rows).toHaveLength(msgs.length);
         const last = rows.at(-1)!;
         expect(last.startsWith(`[2026-10-30T09:04:00-03:00] cliente ${JSON.stringify(name)}: `)).toBe(true);
@@ -154,7 +154,7 @@ describe("format lines", () => {
     const msgs: LeadContext["messages"] = [
       { direction: "inbound", body: "x", sent_at: "2026-10-30T09:05:00-03:00", type: 'image]\n[2026' },
     ];
-    const rows = rowsOfMessage(blocoDoContexto(context(msgs), false, "linhas"));
+    const rows = rowsOfMessage(contextBlock(context(msgs), false, "linhas"));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain(JSON.stringify("[image]\n[2026]"));
   });

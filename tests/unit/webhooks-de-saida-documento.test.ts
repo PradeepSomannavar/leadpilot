@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { assinaturaComCarimbo } from "@/lib/automation/actions/call-webhook";
+import { timestampedSignature } from "@/lib/automation/actions/call-webhook";
 
 const GUIDE = readFileSync(
   join(process.cwd(), "docs", "integracao", "webhooks-de-saida.md"),
@@ -159,7 +159,7 @@ describe("Output webhooks guide: examples check reference vector", () => {
       `t=${VECTOR.t},v1=${VECTOR.v1}`,
       VECTOR.legada,
     ]);
-    expect(assinaturaComCarimbo(VECTOR.segredo, VECTOR.t, VECTOR.entrega, VECTOR.corpo)).toBe(
+    expect(timestampedSignature(VECTOR.segredo, VECTOR.t, VECTOR.entrega, VECTOR.corpo)).toBe(
       `t=${VECTOR.t},v1=${VECTOR.v1}`,
     );
     expect(createHmac("sha256", VECTOR.segredo).update(VECTOR.corpo).digest("hex")).toBe(

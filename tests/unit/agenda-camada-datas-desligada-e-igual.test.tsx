@@ -3,8 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AgendaClient } from "@/app/app/agenda/_client";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import { CalendarClient } from "@/app/app/agenda/_client";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 
 
@@ -47,11 +47,11 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
-  return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
+  return { useDateLocale: () => ptBR, useLanguageTag: () => "pt-BR" };
 });
 
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: () => ({
+  useAvailableSlots: () => ({
     data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
     isError: false,
     isLoading: false,
@@ -59,25 +59,25 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
-  useAgendamentos: () => ({ data: [], isError: false, isLoading: false }),
+  useAppointments: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
-  useMarcarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBookAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
-  useRemarcarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCancelarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRegistrarDesfecho: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRescheduleAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelAppointment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
-  usePessoasDaAgenda: () => ({ data: [], isError: false, isLoading: false }),
+  useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
-  useVinculoDaMarcacao: () => ({
+  useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),
     reiniciar: vi.fn(),
@@ -97,7 +97,7 @@ const TYPES = [
   },
 ];
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -108,13 +108,13 @@ const PIPELINES: FunilComDatas[] = [
   },
 ];
 
-function build(pipelinesWithDates?: FunilComDatas[]) {
+function build(pipelinesWithDates?: PipelineWithDates[]) {
   const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={customer}>
-      <AgendaClient
+      <CalendarClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
 

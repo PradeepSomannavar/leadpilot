@@ -1,7 +1,7 @@
-import { resolverVariaveis, type ContextoDeVariaveis } from "./resolvedor";
-import type { Resolvedor } from "./catalogo";
+import { resolveVariables, type VariableContext } from "./resolvedor";
+import type { Resolver } from "./catalogo";
 
-export const CONTEXTO_DE_EXEMPLO: ContextoDeVariaveis = {
+export const EXAMPLE_CONTEXT: VariableContext = {
   nome: "Ana Souza",
   saudacao: "Good afternoon",
   telefone: "+5511999998888",
@@ -15,8 +15,8 @@ export const CONTEXTO_DE_EXEMPLO: ContextoDeVariaveis = {
   camposDoContato: { link_previa: "https://loja.exemplo/previa/ana" },
 };
 
-export function previaDoTexto(text: string, source: Resolvedor): string {
-  return resolverVariaveis(text, CONTEXTO_DE_EXEMPLO, {
+export function textPreview(text: string, source: Resolver): string {
+  return resolveVariables(text, EXAMPLE_CONTEXT, {
     fonte: source,
     quandoVazio: "literal",
   }).texto;

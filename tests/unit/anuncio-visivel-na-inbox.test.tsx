@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import {
-  lerAnuncioDaMensagem,
-  lerAnuncioDoContato,
-  metadataDoAnuncio,
-  urlSegura,
-  type AtribuicaoDeAnuncio,
+  readMessageAd,
+  readContactAd,
+  adMetadata,
+  safeUrl,
+  type AdAttribution,
 } from "@/lib/leads/atribuicao-de-anuncio";
 import type { Message } from "@/lib/types/messaging";
 
-const assignment = (over: Partial<AtribuicaoDeAnuncio> = {}): AtribuicaoDeAnuncio => ({
+const assignment = (over: Partial<AdAttribution> = {}): AdAttribution => ({
   plataforma: "meta_ads",
   sourceId: "clique-1",
   adId: "120200000000000001",
@@ -33,13 +33,13 @@ describe("Secure url — only https reaches the href/src in the inbox", () => {
     ["", null],
     [42, null],
   ])("%s → %s", (entry, expected) => {
-    expect(urlSegura(entry)).toBe(expected);
+    expect(safeUrl(entry)).toBe(expected);
   });
 });
 
 describe("metadataDoAnuncio — the message stores the link and image, not the click", () => {
   it("title, text, id, link and thumbnail", () => {
-    expect(metadataDoAnuncio(assignment())).toEqual({
+    expect(adMetadata(assignment())).toEqual({
       anuncio: {
         titulo: "FRETE GRÁTIS",
         texto: "Lavadora de alta pressão. Pague na entrega.",
@@ -51,7 +51,7 @@ describe("metadataDoAnuncio — the message stores the link and image, not the c
   });
 
   it("address that is not https is not recorded", () => {
-    const { anuncio: ad } = metadataDoAnuncio(assignment({ sourceUrl: "javascript:alert(1)", miniatura: "http://x/y.jpg" }));
+    const { anuncio: ad } = adMetadata(assignment({ sourceUrl: "javascript:alert(1)", miniatura: "http://x/y.jpg" }));
     expect(ad).toEqual({
       titulo: "FRETE GRÁTIS",
       texto: "Lavadora de alta pressão. Pague na entrega.",
@@ -60,7 +60,7 @@ describe("metadataDoAnuncio — the message stores the link and image, not the c
   });
 
   it("lerAnuncioDaMensagem returns addresses only if they are https", () => {
-    expect(lerAnuncioDaMensagem({ titulo: "T", url: "javascript:x", miniatura: "https://a/b.jpg" })).toEqual({
+    expect(readMessageAd({ titulo: "T", url: "javascript:x", miniatura: "https://a/b.jpg" })).toEqual({
       titulo: "T",
       texto: null,
       ad_id: null,
@@ -81,7 +81,7 @@ describe("readAnuncioDoContato — the first touch, as the inbox shows it", () =
   };
 
   it("contact stamped from this version: thumbnail comes from ad_thumbnail_url", () => {
-    expect(lerAnuncioDoContato({ ...carimbado, ad_thumbnail_url: "https://cdn.example/nova.jpg" })).toEqual({
+    expect(readContactAd({ ...carimbado, ad_thumbnail_url: "https://cdn.example/nova.jpg" })).toEqual({
       titulo: "FRETE GRÁTIS",
       texto: "Lavadora de alta pressão.",
       ad_id: "120200000000000001",
@@ -92,25 +92,25 @@ describe("readAnuncioDoContato — the first touch, as the inbox shows it", () =
   });
 
   it("contact stamped before: the thumbnail comes out of the raw payload, in both forms", () => {
-    expect(lerAnuncioDoContato({ ...carimbado, ad_raw: { thumbnail_url: "https://cdn.example/oficial.jpg" } })?.miniatura).toBe(
+    expect(readContactAd({ ...carimbado, ad_raw: { thumbnail_url: "https://cdn.example/oficial.jpg" } })?.miniatura).toBe(
       "https://cdn.example/oficial.jpg",
     );
-    expect(lerAnuncioDoContato({ ...carimbado, ad_raw: { thumbnailUrl: "https://cdn.example/qr.jpg" } })?.miniatura).toBe(
+    expect(readContactAd({ ...carimbado, ad_raw: { thumbnailUrl: "https://cdn.example/qr.jpg" } })?.miniatura).toBe(
       "https://cdn.example/qr.jpg",
     );
   });
 
   it("without a platform there is no ad (contact that did not come from a click)", () => {
-    expect(lerAnuncioDoContato({ waha_chat_id: "x", notify_name: "y" })).toBeNull();
-    expect(lerAnuncioDoContato(null)).toBeNull();
-    expect(lerAnuncioDoContato("lixo")).toBeNull();
+    expect(readContactAd({ waha_chat_id: "x", notify_name: "y" })).toBeNull();
+    expect(readContactAd(null)).toBeNull();
+    expect(readContactAd("lixo")).toBeNull();
   });
 
   it("click from Google (gclid only, no creative): no card — card label is from Meta", () => {
 
 
     expect(
-      lerAnuncioDoContato({
+      readContactAd({
         ad_platform: "google_ads",
         ad_source_id: "gclid-1",
         ad_id: null,
@@ -125,7 +125,7 @@ describe("readAnuncioDoContato — the first touch, as the inbox shows it", () =
   });
 
   it("dangerous link disappears, the rest stays", () => {
-    const a = lerAnuncioDoContato({ ...carimbado, ad_source_url: "javascript:alert(1)" });
+    const a = readContactAd({ ...carimbado, ad_source_url: "javascript:alert(1)" });
     expect(a?.url).toBeNull();
     expect(a?.titulo).toBe("FRETE GRÁTIS");
   });
@@ -164,7 +164,7 @@ function message(over: Partial<Message> = {}): Message {
 
 describe("click born message bubble shows ad", () => {
   it("title, text, image and link at the top of the bubble, above the customer text", () => {
-    render(<MessageBubble message={message({ metadata: metadataDoAnuncio(assignment()) })} />);
+    render(<MessageBubble message={message({ metadata: adMetadata(assignment()) })} />);
     const card = screen.getByTestId("anuncio-card");
     expect(card).toHaveTextContent("FRETE GRÁTIS");
     expect(card).toHaveTextContent("Lavadora de alta pressão. Pague na entrega.");
@@ -192,7 +192,7 @@ describe("click born message bubble shows ad", () => {
     unmount();
     render(
       <MessageBubble
-        message={message({ direction: "outbound", sent_via: "ai", metadata: metadataDoAnuncio(assignment()) })}
+        message={message({ direction: "outbound", sent_via: "ai", metadata: adMetadata(assignment()) })}
       />,
     );
     expect(screen.queryByTestId("anuncio-card")).toBeNull();

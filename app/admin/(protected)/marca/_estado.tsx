@@ -2,13 +2,13 @@
 
 /** The STATUS block — satisfying Sistema Vivo invariant 6. */
 
-import type { Marca, TokensDoTema } from "@/lib/branding/contraste";
+import type { DerivedBranding, ThemeTokens } from "@/lib/branding/contraste";
 import { Card } from "@/components/ui/card";
 
-import { motivosDoFallback, type Aviso, type Tom } from "@/lib/branding/linguagem";
+import { fallbackReasons, type Notice, type Tone } from "@/lib/branding/linguagem";
 import { useT } from "@/hooks/i18n/useT";
 
-const TONE_CLASS: Record<Tom, string> = {
+const TONE_CLASS: Record<Tone, string> = {
   informativo: "text-text-muted",
   atencao: "text-warning-fg",
   problema: "text-error-fg",
@@ -23,23 +23,23 @@ interface Props {
   readonly fallbackEm: string | null;
   readonly fallbackMotivo: string | null;
   /** Derived color currently IN THE FIELD. `null` = empty field or invalid color. */
-  readonly derivada: Marca | null;
+  readonly derivada: DerivedBranding | null;
   /**
    * Derived color for the DARK THEME: the second color when present
    * (#2482), otherwise the same `derivada`.
    */
-  readonly derivadaEscura: Marca | null;
-  readonly avisos: readonly Aviso[];
+  readonly derivadaEscura: DerivedBranding | null;
+  readonly avisos: readonly Notice[];
   /** `false` when serialization would reject this color — it would not reach the screen. */
   readonly seriaAplicada: boolean;
 }
 
 /** The pair that matters to readers: text displayed ON TOP of the button color. */
-function textContrast(tokens: TokensDoTema) {
+function textContrast(tokens: ThemeTokens) {
   return tokens.pares.find((p) => p.papel === "--color-accent-fg") ?? null;
 }
 
-function ContrastRow({ rotulo: label, tokens }: { rotulo: string; tokens: TokensDoTema }) {
+function ContrastRow({ rotulo: label, tokens }: { rotulo: string; tokens: ThemeTokens }) {
   const t = useT();
   const pair = textContrast(tokens);
   if (!pair) return null;
@@ -79,7 +79,7 @@ function OriginRow({ campo: fieldLabel, valor: value }: { campo: string; valor: 
   );
 }
 
-export function EstadoDaMarca({
+export function BrandingState({
   origens,
   definidoNestaTela: definedOnThisScreen,
   fallbackEm,
@@ -115,7 +115,7 @@ export function EstadoDaMarca({
             {t("Since")} {fallbackEm} {t("the system went back to using its default colors.")}
           </p>
           <ul className="mt-2 space-y-1">
-            {motivosDoFallback(fallbackMotivo).map((warning) => (
+            {fallbackReasons(fallbackMotivo).map((warning) => (
               <li key={warning.texto} className="text-sm text-text-muted">
                 {t(warning.texto)}
               </li>

@@ -7,11 +7,11 @@ import { BudgetCard } from "@/components/ai/BudgetCard";
 import { Card } from "@/components/ui/card";
 import { getBudgetStatus } from "@/lib/ai/budget/check";
 import {
-  avaliarContextoCaro,
-  LIMITE_DE_TOKENS_DE_ENTRADA,
-  PROPOSITOS_DE_TURNO,
+  evaluateExpensiveContext,
+  INPUT_TOKEN_LIMIT,
+  TURN_PURPOSES,
 } from "@/lib/ai/usage/agente-caro";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { UsageDashboardClient } from "./_client";
 
@@ -48,10 +48,10 @@ async function countTurns(
     .select("id", { count: "exact", head: true })
     .eq("organization_id", orgId)
     .eq("agent_id", agentId)
-    .in("purpose", [...PROPOSITOS_DE_TURNO])
+    .in("purpose", [...TURN_PURPOSES])
     .gte("created_at", sinceIso)
     .lte("created_at", untilIso);
-  if (overLimit) query = query.gt("input_tokens", LIMITE_DE_TOKENS_DE_ENTRADA);
+  if (overLimit) query = query.gt("input_tokens", INPUT_TOKEN_LIMIT);
   const { count, error } = await query;
   if (error) {
     logger.warn("ai_usage.contexto_caro_nao_medido", { agentId, error: error.message });
@@ -111,7 +111,7 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
           modelCalls === null || overLimit === null
             ? null
             : { chamadas: modelCalls, acima_do_limite: overLimit };
-        return { agente: agent, aviso: avaliarContextoCaro(measurement) };
+        return { agente: agent, aviso: evaluateExpensiveContext(measurement) };
       }),
     )
   ).filter(({ aviso: notice }) => notice.avisa);
@@ -119,9 +119,9 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI usage", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI usage", language)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "How much artificial intelligence cost, how many times it was called, how many turns the agent made, how long a call takes and how many times it needed to call a person — over the last 30 days.",
             language,
           )}
@@ -132,13 +132,13 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
           className="border-amber-500/40 bg-amber-500/5 p-4"
           data-testid="aviso-contexto-caro"
         >
-          <p className="text-sm font-medium">{traduzir("Agent with expensive context", language)}</p>
+          <p className="text-sm font-medium">{translate("Agent with expensive context", language)}</p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
             {notices.map(({ agente: agent, aviso: notice }) => (
               <li key={agent.id}>
                 <span className="font-medium text-foreground">{agent.name}</span>
                 {` — ${notice.percentual}% `}
-                {traduzir(
+                {translate(
                   "of the turn calls went over 100 thousand input tokens in the last 30 days",
                   language,
                 )}
@@ -147,7 +147,7 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">
-            {traduzir(
+            {translate(
               "Above 100 thousand input tokens, Claude Haiku 5.5 charges 5× for the whole call (input, output and cache). An oversized knowledge base, tools or history is usually the cause — reduce what goes into this agent's prompt.",
               language,
             )}

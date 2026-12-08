@@ -1,12 +1,12 @@
 import type { Db } from "@/lib/db";
 
-export type VereditoDoResponsavel = "aceito" | "fora_da_equipe" | "falha_na_consulta";
+export type AssigneeVerdict = "aceito" | "fora_da_equipe" | "falha_na_consulta";
 
-export async function conferirResponsavel(
+export async function checkAssignee(
   db: Db,
   organizationId: string,
   userId: string,
-): Promise<VereditoDoResponsavel> {
+): Promise<AssigneeVerdict> {
   try {
     const row = await db.queryOne<{ user_id: string }>(
       `select user_id

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const ALLOWED: Record<string, string> = {
   "lib/database.types.ts": "tipos gerados do schema; a tabela ainda existe como histórico",
@@ -17,9 +17,9 @@ const ALLOWED: Record<string, string> = {
 const QUERY = /\.from\(\s*["'`]ai_invocations["'`]\s*\)/;
 
 describe("AI telemetry has just one table", () => {
-  const files = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks", "scripts"]).map(
+  const files = sourceFiles(["app", "lib", "workers", "components", "hooks", "scripts"]).map(
     (absoluto) => ({
-      caminho: caminhoRelativo(absoluto),
+      caminho: relativePath(absoluto),
       conteudo: readFileSync(absoluto, "utf8"),
     }),
   );

@@ -4,17 +4,17 @@ import { logger } from "@/lib/logger";
 
 import { CHANNEL_PROVIDER_ZERNIO } from "./capabilities";
 import {
-  contaDoEventoZernio,
+  zernioEventAccount,
   verifyInboundWebhookSignature,
   type InboundWebhookInput,
 } from "./inbound";
 import { samePhone } from "./phone-variants";
-import { segredoDoWebhookDaInstalacao } from "./zernio/webhook-da-instalacao";
+import { installationWebhookSecret } from "./zernio/webhook-da-instalacao";
 
-export type SessaoDaEntrada = InboundWebhookInput["session"] & { archived_at?: string | null };
+export type InboundSession = InboundWebhookInput["session"] & { archived_at?: string | null };
 
-export type EntradaDaInstalacao =
-  | { tipo: "sessao"; sessao: SessaoDaEntrada; secret: string }
+export type InstallationInbound =
+  | { tipo: "sessao"; sessao: InboundSession; secret: string }
   | { tipo: "recusa"; status: 401 | 404; motivo: string }
   | { tipo: "ignorar"; motivo: string };
 
@@ -32,12 +32,12 @@ function numberOfEvent(rawBody: string): string | null {
   }
 }
 
-export async function resolverEntradaDaInstalacao(
+export async function resolveInstallationInbound(
   admin: SupabaseClient,
   rawBody: string,
   headers: Headers,
-): Promise<EntradaDaInstalacao> {
-  const secret = await segredoDoWebhookDaInstalacao();
+): Promise<InstallationInbound> {
+  const secret = await installationWebhookSecret();
   if (!secret) return { tipo: "recusa", status: 404, motivo: "sem_webhook_da_instalacao" };
   if (!verifyInboundWebhookSignature(CHANNEL_PROVIDER_ZERNIO, rawBody, headers, secret)) {
     return { tipo: "recusa", status: 401, motivo: "bad_signature" };
@@ -51,11 +51,11 @@ export async function resolverEntradaDaInstalacao(
       .eq("zernio_credencial_da_instalacao", true)
       .is("archived_at", null);
 
-  const account = contaDoEventoZernio(rawBody);
+  const account = zernioEventAccount(rawBody);
   if (account) {
     const { data, error } = await ofInstallation().eq("zernio_account_id", account).limit(2);
     if (error) throw new Error(`account session not read: ${error.message}`);
-    const sessions = (data ?? []) as SessaoDaEntrada[];
+    const sessions = (data ?? []) as InboundSession[];
     if (sessions.length > 1) {
       logger.warn("[entrada-da-instalacao] conta em mais de uma sessão ativa; evento descartado", {
         sessoes: sessions.map((s) => s.id),
@@ -72,7 +72,7 @@ export async function resolverEntradaDaInstalacao(
   if (numberLocal) {
     const { data, error } = await ofInstallation();
     if (error) throw new Error(`installation sessions not read: ${error.message}`);
-    const ofNumber = ((data ?? []) as SessaoDaEntrada[]).filter(
+    const ofNumber = ((data ?? []) as InboundSession[]).filter(
       (s) => !!s.phone_number && samePhone(s.phone_number, numberLocal),
     );
     const [sessionLocal] = ofNumber;

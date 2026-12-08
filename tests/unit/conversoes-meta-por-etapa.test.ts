@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
-import { conversaoDeEtapaMetaHandler } from "@/lib/conversoes/etapa-meta.handler";
-import { conversaoDeQualificacaoHandler } from "@/lib/conversoes/qualificacao.handler";
-import { eventoRecomendadoParaMeta } from "@/lib/conversoes/regras-meta";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
+import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
+import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
+import { recommendedMetaEvent } from "@/lib/conversoes/regras-meta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import { metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -145,7 +145,7 @@ describe("Meta's advertising business enters a stage with rules", () => {
     base(ofPageWithUtmGoal);
     const spy = accepted();
 
-    const r = await conversaoDeEtapaMetaHandler.handle(changedOfStage());
+    const r = await metaStageConversionHandler.handle(changedOfStage());
 
     expect(r).toMatchObject({ consumer_key: "conversoes.etapa_meta", status: "ok" });
     const [event] = sent(spy);
@@ -170,7 +170,7 @@ describe("Meta's advertising business enters a stage with rules", () => {
     tables.meta_ads_conversion_rules = rule({ meta_event: "LeadSubmitted" });
     const spy = accepted();
 
-    await conversaoDeEtapaMetaHandler.handle(changedOfStage());
+    await metaStageConversionHandler.handle(changedOfStage());
 
     const [event] = sent(spy);
     expect(event?.event_name).toBe("LeadSubmitted");
@@ -182,8 +182,8 @@ describe("Meta's advertising business enters a stage with rules", () => {
     base(ofPageWithUtmGoal);
     const spy = accepted();
 
-    await conversaoDeEtapaMetaHandler.handle(changedOfStage());
-    const r = await conversaoDeEtapaMetaHandler.handle(changedOfStage());
+    await metaStageConversionHandler.handle(changedOfStage());
+    const r = await metaStageConversionHandler.handle(changedOfStage());
 
     expect(r.detail).toBe("ja_enviada");
     expect(spy).toHaveBeenCalledTimes(1);
@@ -195,7 +195,7 @@ describe("what can't come out", () => {
     base(doGoogle);
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeEtapaMetaHandler.handle(changedOfStage());
+    const r = await metaStageConversionHandler.handle(changedOfStage());
 
     expect(r.detail).toBe("etapa_sem_origem_meta");
     expect(spy).not.toHaveBeenCalled();
@@ -207,7 +207,7 @@ describe("what can't come out", () => {
     tables.meta_ads_conversion_rules = rule({ configured_at: new Date().toISOString() });
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeEtapaMetaHandler.handle(
+    const r = await metaStageConversionHandler.handle(
       changedOfStage({ created_at: "2026-01-02T00:00:00Z" }),
     );
 
@@ -218,11 +218,11 @@ describe("what can't come out", () => {
   it("rule off, or step without rule, stays quiet", async () => {
     base(ofPageWithUtmGoal);
     tables.meta_ads_conversion_rules = rule({ enabled: false });
-    expect((await conversaoDeEtapaMetaHandler.handle(changedOfStage())).detail).toBe(
+    expect((await metaStageConversionHandler.handle(changedOfStage())).detail).toBe(
       "etapa_sem_regra_meta",
     );
     tables.meta_ads_conversion_rules = null;
-    expect((await conversaoDeEtapaMetaHandler.handle(changedOfStage())).detail).toBe(
+    expect((await metaStageConversionHandler.handle(changedOfStage())).detail).toBe(
       "etapa_sem_regra_meta",
     );
   });
@@ -232,7 +232,7 @@ describe("what can't come out", () => {
     tables.crm_stages = null;
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeEtapaMetaHandler.handle(changedOfStage());
+    const r = await metaStageConversionHandler.handle(changedOfStage());
 
     expect(r.detail).toBe("etapa_invalida");
     expect(spy).not.toHaveBeenCalled();
@@ -252,7 +252,7 @@ describe("the resubmission uses the portrait, not the now rule", () => {
     };
     const spy = accepted();
 
-    const r = await conversaoDeEtapaMetaHandler.handle(resend());
+    const r = await metaStageConversionHandler.handle(resend());
 
     expect(r.status).toBe("ok");
     expect(sent(spy)[0]?.event_name).toBe("LeadSubmitted");
@@ -262,10 +262,10 @@ describe("the resubmission uses the portrait, not the now rule", () => {
     base(ofPageWithUtmGoal);
     const spy = vi.spyOn(globalThis, "fetch");
 
-    expect((await conversaoDeVendaHandler.handle(resend())).detail).toBe("outro_evento");
-    expect((await conversaoDeQualificacaoHandler.handle(resend())).detail).toBe("outro_evento");
+    expect((await saleConversionHandler.handle(resend())).detail).toBe("outro_evento");
+    expect((await qualificationConversionHandler.handle(resend())).detail).toBe("outro_evento");
 
-    expect((await conversaoDeVendaHandler.handle(changedOfStage())).detail).toBe("nao_e_ganho");
+    expect((await saleConversionHandler.handle(changedOfStage())).detail).toBe("nao_e_ganho");
     expect(spy).not.toHaveBeenCalled();
   });
 });
@@ -284,7 +284,7 @@ describe("o transporte", () => {
 
   it("step event without Goal name is declined without going to the network", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credential, {
+    const r = await metaTransport.enviar(credential, {
       ...conversion,
       evento: KEY,
       valorCentavos: null,
@@ -295,7 +295,7 @@ describe("o transporte", () => {
 
   it("the purchase continues to require value", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credential, {
+    const r = await metaTransport.enviar(credential, {
       ...conversion,
       evento: "Purchase",
       eventoId: `${LEAD}:Purchase`,
@@ -318,6 +318,6 @@ describe("the recommended screen", () => {
     ["COMPROU", null],
     ["New contact", null],
   ])("%s → %s", (name, expected) => {
-    expect(eventoRecomendadoParaMeta(name, true)).toBe(expected);
+    expect(recommendedMetaEvent(name, true)).toBe(expected);
   });
 });

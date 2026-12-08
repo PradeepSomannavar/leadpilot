@@ -3,17 +3,17 @@
 import WebSocket from "ws";
 import type { Socket } from "node:net";
 import { pcm16ToUlaw, ulawToPcm16 } from "@/lib/voip/ulaw";
-import { somarUsoDaResposta, usoVazio, type UsoDaSessao } from "./uso-da-sessao";
-import { esperaDaVez } from "./espera-da-vez";
+import { addResponseUsage, emptyUsage, type SessionUsage } from "./uso-da-sessao";
+import { turnWait } from "./espera-da-vez";
 
-import type { AgendaDaVoz, PreparoDaVoz } from "./agenda-da-voz";
+import type { VoiceCalendar, VoicePreparation } from "./agenda-da-voz";
 
 
 
 const REALTIME_MODEL_FALLBACK = process.env.OPENAI_REALTIME_MODEL?.trim() || "gpt-realtime";
 
 
-const WAIT_OF_TIME = esperaDaVez(process.env.VOICE_VAD_EAGERNESS);
+const WAIT_OF_TIME = turnWait(process.env.VOICE_VAD_EAGERNESS);
 
 const FRAME_TYPE = { HANGUP: 0x00, UUID: 0x01, DTMF: 0x03, AUDIO: 0x10 } as const;
 
@@ -192,7 +192,7 @@ export interface AudioSocketCallContext {
 
 
 
-  agenda?: AgendaDaVoz;
+  agenda?: VoiceCalendar;
 }
 
 
@@ -236,7 +236,7 @@ export class AudioSocketCallBridge {
   private agendaPendente = new Map<
     string,
     {
-      operacao: PreparoDaVoz["operacao"];
+      operacao: VoicePreparation["operacao"];
       args: Record<string, unknown>;
 
       falasNoPreparo: number;
@@ -268,12 +268,12 @@ export class AudioSocketCallBridge {
 
 
 
-  private uso: UsoDaSessao = usoVazio();
+  private uso: SessionUsage = emptyUsage();
 
   private erroDeAbertura: { message: string; status?: number } | null = null;
 
 
-  usoDaSessao(): { modelo: string; uso: UsoDaSessao; erro: { message: string; status?: number } | null } {
+  usoDaSessao(): { modelo: string; uso: SessionUsage; erro: { message: string; status?: number } | null } {
     return { modelo: this.realtimeModel, uso: this.uso, erro: this.erroDeAbertura };
   }
 
@@ -503,7 +503,7 @@ export class AudioSocketCallBridge {
           break;
         }
         case "response.done": {
-          this.uso = somarUsoDaResposta(this.uso, event.response?.usage);
+          this.uso = addResponseUsage(this.uso, event.response?.usage);
           const output = (event.response?.output ?? []) as Array<{ type?: string; name?: string }>;
           const pediuClose = output.some(
             (item) => item.type === "function_call" && item.name === CLOSE_CALL_TOOL_NAME,
@@ -620,7 +620,7 @@ export class AudioSocketCallBridge {
 
 
   private async executarAgenda(
-    calendar: AgendaDaVoz,
+    calendar: VoiceCalendar,
     name: string,
     args: Record<string, unknown>,
   ): Promise<string> {

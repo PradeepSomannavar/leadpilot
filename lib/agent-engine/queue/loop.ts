@@ -1,9 +1,9 @@
 
 import type { Logger } from '../obs/logger';
-import { proximoIntervaloOcioso } from './recuo';
-import type { SonecaDaFila } from './soneca';
+import { nextIdleInterval } from './recuo';
+import type { QueueSleep } from './soneca';
 
-export interface IntervalosDaFila {
+export interface QueueIntervals {
 
   ociosoMs: number;
 
@@ -13,15 +13,15 @@ export interface IntervalosDaFila {
 }
 
 
-export function intervaloDeEspera(
+export function waitInterval(
   remainingMs: number | null,
-  intervals: IntervalosDaFila,
+  intervals: QueueIntervals,
   idleRounds = 0,
 ): number {
   if (remainingMs === null) {
 
 
-    return proximoIntervaloOcioso({
+    return nextIdleInterval({
       passadasVazias: idleRounds,
       baseMs: intervals.ociosoMs,
       tetoMs: intervals.ociosoMaxMs,
@@ -31,21 +31,21 @@ export function intervaloDeEspera(
   return Math.min(remainingMs, intervals.ociosoMs);
 }
 
-export interface DepsDoLoopDaFila<J> {
+export interface QueueLoopDeps<J> {
 
   relogio: () => Promise<number | null>;
   claimar: () => Promise<J[]>;
 
   aoClaimar: (jobs: J[]) => void;
 
-  soneca: SonecaDaFila;
+  soneca: QueueSleep;
   deveParar: () => boolean;
-  intervalos: IntervalosDaFila;
+  intervalos: QueueIntervals;
   log: Logger;
 }
 
 
-export async function rodarLoopDaFila<J>(deps: DepsDoLoopDaFila<J>): Promise<void> {
+export async function runQueueLoop<J>(deps: QueueLoopDeps<J>): Promise<void> {
 
 
   let lastBrought = true;
@@ -91,7 +91,7 @@ export async function rodarLoopDaFila<J>(deps: DepsDoLoopDaFila<J>): Promise<voi
 
 
       if (deps.soneca.geracao() !== initialGeneration) continue;
-      const wait = intervaloDeEspera(remainingMs, deps.intervalos, idleRounds);
+      const wait = waitInterval(remainingMs, deps.intervalos, idleRounds);
 
 
       idleRounds = remainingMs === null ? idleRounds + 1 : 0;

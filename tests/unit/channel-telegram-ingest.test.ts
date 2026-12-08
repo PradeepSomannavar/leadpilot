@@ -8,16 +8,16 @@ let contactExisting: { id: string } | null = null;
 let errorInsert: { code?: string; message: string } | null = null;
 
 vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: vi.fn(async () => undefined),
+  applyPostInboundEffects: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
-  marcarConversaComMensagem: vi.fn(async () => undefined),
+  markConversationWithMessage: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 const { ingestTelegramInbound } = await import("@/lib/channels/bot/ingest");
-const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
-const { marcarConversaComMensagem: markConversationWithMessage } = await import("@/lib/channels/marcar-conversa");
+const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+const { markConversationWithMessage: markConversationWithMessage } = await import("@/lib/channels/marcar-conversa");
 
 function chain(table: string, op: string, payload?: unknown) {
   if (op === "insert" || op === "update") writes.push({ tabela: table, op, payload });

@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { Button } from "@/components/ui/button";
 import { connectNuvemshop } from "@/app/actions/integrations/connectNuvemshop";
@@ -11,14 +11,14 @@ import {
   skipNuvemshop,
   markNuvemshopConfigured,
 } from "@/app/actions/onboarding/skipWhatsapp";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 
 export function ConnectNuvemshopClient() {
   const t = useT();
   const [pending, startTransition] = useTransition();
   // Por PROP do servidor, nunca `branding()`: no navegador aquela função lê
   // `window.__PUBLIC_ENV__` (a marca do BANCO) e no SSR lê `process.env` (só o …
-  const marca = useMarcaDaInstalacao();
+  const marca = useInstallationBranding();
 
   return (
     <div className="space-y-4 rounded-lg border bg-background p-6">
@@ -36,7 +36,7 @@ export function ConnectNuvemshopClient() {
               const res = await connectNuvemshop();
               if (res && !res.ok) {
                 if (res.error === "mfa_required") {
-                  irAoDesafioDeMfa();
+                  goToMfaChallenge();
                 } else if (res.error === "not_configured") {
                   toast.message(t("Nuvemshop isn't set up in this environment yet."), {
                     description: t("Skip for now and set it up later in Integrations."),

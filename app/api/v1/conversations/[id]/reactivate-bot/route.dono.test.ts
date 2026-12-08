@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ import { POST } from "./route";
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/escalacao/retomada", () => ({ devolverAtendimentoAoAgente: vi.fn() }));
+vi.mock("@/lib/escalacao/retomada", () => ({ returnCustomerServiceToAgent: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CURRENT_USER = "22222222-2222-4222-8222-222222222222";
@@ -42,7 +42,7 @@ const callRoute = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
+  vi.mocked(returnCustomerServiceToAgent).mockResolvedValue({
     ok: true,
     conversationId: CONVERSATION,
     jaEstavaComOAgente: false,
@@ -54,7 +54,7 @@ beforeEach(() => {
       chamados: [],
       pendenciaComOCliente: null,
     },
-  } as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
+  } as Awaited<ReturnType<typeof returnCustomerServiceToAgent>>);
 });
 
 describe("reactivate-bot and conversation ownership (#3436)", () => {
@@ -67,7 +67,7 @@ describe("reactivate-bot and conversation ownership (#3436)", () => {
     expect(response.status).toBe(403);
     expect(body.error.code).toBe("forbidden");
     expect(body.error.message).toContain("another agent");
-    expect(devolverAtendimentoAoAgente).not.toHaveBeenCalled();
+    expect(returnCustomerServiceToAgent).not.toHaveBeenCalled();
   });
 
   it("the denial uses the requester's language (Spanish), not Portuguese", async () => {
@@ -88,7 +88,7 @@ describe("reactivate-bot and conversation ownership (#3436)", () => {
     const response = await callRoute();
 
     expect(response.status).toBe(200);
-    expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
+    expect(returnCustomerServiceToAgent).toHaveBeenCalledTimes(1);
   });
 
   it("CONTROL: agent on their OWN conversation hands it back (200)", async () => {
@@ -97,7 +97,7 @@ describe("reactivate-bot and conversation ownership (#3436)", () => {
     const response = await callRoute();
 
     expect(response.status).toBe(200);
-    expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
+    expect(returnCustomerServiceToAgent).toHaveBeenCalledTimes(1);
   });
 
   it("CONTROL: manager hands back a colleague's conversation (200)", async () => {
@@ -106,6 +106,6 @@ describe("reactivate-bot and conversation ownership (#3436)", () => {
     const response = await callRoute();
 
     expect(response.status).toBe(200);
-    expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
+    expect(returnCustomerServiceToAgent).toHaveBeenCalledTimes(1);
   });
 });

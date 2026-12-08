@@ -2,18 +2,18 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { createSupabaseAvisoDeAgendamentoDb } from "@/lib/agenda/aviso-de-agendamento";
-import { enviarTesteDoAvisoDeAgendamento } from "@/lib/agenda/teste-do-aviso-de-agendamento";
-import { montarTesteDoAvisoDeAgendamento } from "@/lib/agenda/texto-do-aviso-de-agendamento";
+import { createSupabaseAppointmentNoticeDb } from "@/lib/agenda/aviso-de-agendamento";
+import { sendAppointmentNoticeTest } from "@/lib/agenda/teste-do-aviso-de-agendamento";
+import { buildAppointmentNoticeTest } from "@/lib/agenda/texto-do-aviso-de-agendamento";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { env } from "@/lib/env";
-import { createSupabaseAvisoDb, mascara } from "@/lib/escalacao/aviso-ao-suporte";
-import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { createSupabaseNoticeDb, mask } from "@/lib/escalacao/aviso-ao-suporte";
+import { createNoticeTransport } from "@/lib/escalacao/aviso-ao-suporte.handler";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,7 +31,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: RESOURCE });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const bucket = await checkRateLimit(`aviso-agenda-teste:${orgId}`, TESTS_PER_HOUR, WINDOW_SECONDS);
@@ -54,10 +54,10 @@ export async function POST(_req: NextRequest): Promise<Response> {
   // Use the SAVED, active configuration — resolve "use the case-notification
   // number" the same way as the real send. ⚠️ Service role:
   const admin = createAdminClient();
-  const noticeDb = createSupabaseAvisoDb(admin);
-  let cfg: Awaited<ReturnType<ReturnType<typeof createSupabaseAvisoDeAgendamentoDb>["carregaConfig"]>>;
+  const noticeDb = createSupabaseNoticeDb(admin);
+  let cfg: Awaited<ReturnType<ReturnType<typeof createSupabaseAppointmentNoticeDb>["carregaConfig"]>>;
   try {
-    cfg = await createSupabaseAvisoDeAgendamentoDb(admin, noticeDb).carregaConfig(orgId);
+    cfg = await createSupabaseAppointmentNoticeDb(admin, noticeDb).carregaConfig(orgId);
   } catch {
     return fail("internal_error", t("We couldn't read the alert settings."), 500, { requestId });
   }
@@ -70,11 +70,11 @@ export async function POST(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const result = await enviarTesteDoAvisoDeAgendamento(
+  const result = await sendAppointmentNoticeTest(
     {
       db: noticeDb,
-      transporte: await criarTransporteDoAviso(admin),
-      pacing: await criarPacingDoCanal(admin),
+      transporte: await createNoticeTransport(admin),
+      pacing: await createChannelPacing(admin),
       clock: () => new Date(),
       urlPublica: env.NEXT_PUBLIC_APP_URL,
     },
@@ -83,7 +83,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
       channelSessionId: cfg.channel_session_id,
       telefone: cfg.telefone_destino,
       grupo: cfg.grupo_destino,
-      corpo: (branding) => montarTesteDoAvisoDeAgendamento({ marca: branding.nome, idioma: branding.idioma }),
+      corpo: (branding) => buildAppointmentNoticeTest({ marca: branding.nome, idioma: branding.idioma }),
     },
   );
 
@@ -95,7 +95,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
     resourceType: RESOURCE,
     resourceId: orgId,
     metadata: {
-      destino_mascarado: mascara(cfg.telefone_destino),
+      destino_mascarado: mask(cfg.telefone_destino),
       canal: cfg.channel_session_id,
       enviado: result.enviado,
       ...(result.enviado ? {} : { motivo: result.codigo }),

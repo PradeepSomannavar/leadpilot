@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 

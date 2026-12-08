@@ -7,10 +7,10 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
-import { idsCitados, montarArquivoDeFluxo, nomeDoArquivo } from "@/lib/followup/portabilidade";
-import { nomesDaOrigem } from "@/lib/followup/portabilidade-db";
-import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { referencedIds, buildFlowFile, fileName } from "@/lib/followup/portabilidade";
+import { sourceNames } from "@/lib/followup/portabilidade-db";
+import { flowDraft } from "@/lib/followup/rascunho";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -43,7 +43,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
   if (!source) return fail("not_found", t("Flow not found."), 404, { requestId });
 
-  const rawDraft = await rascunhoDoFluxo(
+  const rawDraft = await flowDraft(
     supabase,
     source as { draft_graph: unknown; active_version_id: string | null },
     activeOrg.orgId,
@@ -66,10 +66,10 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   let names;
   try {
-    names = await nomesDaOrigem(
+    names = await sourceNames(
       supabase,
       activeOrg.orgId,
-      idsCitados(graph.data, trigger.success ? trigger.data : null),
+      referencedIds(graph.data, trigger.success ? trigger.data : null),
     );
   } catch (err) {
     return fail("internal_error", err instanceof Error ? err.message : "export_names_failed", 500, {
@@ -77,7 +77,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  const file = montarArquivoDeFluxo(
+  const file = buildFlowFile(
     {
       name: String(source.name),
       surface: (source.surface as string | null) ?? null,
@@ -90,5 +90,5 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     new Date(),
   );
 
-  return ok({ file_name: nomeDoArquivo(String(source.name)), file: file }, { requestId });
+  return ok({ file_name: fileName(String(source.name)), file: file }, { requestId });
 }

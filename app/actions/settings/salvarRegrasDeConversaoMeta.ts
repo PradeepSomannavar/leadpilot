@@ -1,19 +1,19 @@
 "use server";
 
 /** Saves Meta conversion rules by stage (migration 0524). */
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { eventoDaEtapaMeta, VALORES_DE_EVENTO_DA_META } from "@/lib/conversoes/regras-meta";
+import { metaStageEvent, META_EVENT_VALUES } from "@/lib/conversoes/regras-meta";
 
-export type SalvarRegrasMetaResult =
+export type SaveMetaRulesResult =
   | { ok: true }
   | {
       ok: false;
@@ -31,7 +31,7 @@ export type SalvarRegrasMetaResult =
 const ruleSchema = z.object({
   stage_id: z.uuid(),
   enabled: z.boolean(),
-  meta_event: z.enum(VALORES_DE_EVENTO_DA_META),
+  meta_event: z.enum(META_EVENT_VALUES),
 });
 
 const entradaSchema = z
@@ -41,11 +41,11 @@ const entradaSchema = z
     message: "Repeated stage.",
   });
 
-export type RegraDeConversaoMetaInput = z.input<typeof ruleSchema>;
+export type MetaConversionRuleInput = z.input<typeof ruleSchema>;
 
-export async function salvarRegrasDeConversaoMeta(
-  input: RegraDeConversaoMetaInput[],
-): Promise<SalvarRegrasMetaResult> {
+export async function saveMetaConversionRules(
+  input: MetaConversionRuleInput[],
+): Promise<SaveMetaRulesResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
@@ -56,10 +56,10 @@ export async function salvarRegrasDeConversaoMeta(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const orgId = activeOrg.orgId;
@@ -99,7 +99,7 @@ export async function salvarRegrasDeConversaoMeta(
     .map((r) => ({
       organization_id: orgId,
       stage_id: r.stage_id,
-      event_name: existingByStage.get(r.stage_id)?.event_name ?? eventoDaEtapaMeta(r.stage_id),
+      event_name: existingByStage.get(r.stage_id)?.event_name ?? metaStageEvent(r.stage_id),
       meta_event: r.meta_event,
       enabled: r.enabled,
       updated_by: authUser.id,
@@ -132,7 +132,7 @@ export async function salvarRegrasDeConversaoMeta(
     resourceType: "meta_ads_conversion_rules",
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       ligadas: enabledRules.length,

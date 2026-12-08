@@ -1,10 +1,10 @@
 
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
-import { citacaoDaLei, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { lawCitation, type CountryProfile } from "@/lib/legal/perfil-do-pais";
 import { EmailNotConfigured, EmailSendFailed } from "@/lib/lgpd/email-delivery";
 
-export class MotivoObrigatorio extends Error {
+export class RequiredReason extends Error {
   constructor() {
     super("the refusal or extension notice under Art. 12 requires the written reason");
     this.name = "MotivoObrigatorio";
@@ -12,16 +12,16 @@ export class MotivoObrigatorio extends Error {
 }
 
 
-export type DesfechoDoPedido = "apagamento" | "recusa" | "prorrogacao";
+export type RequestOutcome = "apagamento" | "recusa" | "prorrogacao";
 
-export interface AvisoArt12 {
-  desfecho: DesfechoDoPedido;
+export interface Art12Notice {
+  desfecho: RequestOutcome;
 
   requestId: string;
 
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
 
-  perfil: PerfilDoPais;
+  perfil: CountryProfile;
 
   motivo?: string | null;
 
@@ -36,22 +36,22 @@ export interface AvisoArt12 {
   fuso?: string | undefined;
 }
 
-export interface TextoDoAviso {
+export interface NoticeText {
   subject: string;
   html: string;
   text: string;
 }
 
 
-export function prazoDeUmMes(receivedIn: Date): Date {
+export function oneMonthDeadline(receivedIn: Date): Date {
   const end = new Date(receivedIn.getTime());
   end.setUTCMonth(end.getUTCMonth() + 1);
   return end;
 }
 
 
-export function dentroDoPrazoDeUmMes(receivedIn: Date, now: Date = new Date()): boolean {
-  const end = prazoDeUmMes(receivedIn);
+export function withinOneMonthDeadline(receivedIn: Date, now: Date = new Date()): boolean {
+  const end = oneMonthDeadline(receivedIn);
   const endOfDay = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() + 1) - 1;
   return now.getTime() <= endOfDay;
 }
@@ -75,31 +75,31 @@ function dateWithTimezone(when: Date, timezone: string | undefined): string {
   }
 }
 
-const REASONS_REQUIRED: ReadonlySet<DesfechoDoPedido> = new Set(["recusa", "prorrogacao"]);
+const REASONS_REQUIRED: ReadonlySet<RequestOutcome> = new Set(["recusa", "prorrogacao"]);
 
 
-function reasonRead(notice: AvisoArt12): string | null {
+function reasonRead(notice: Art12Notice): string | null {
   const raw = (notice.motivo ?? "").trim();
   return raw === "" ? null : raw;
 }
 
 
-function labelOfBaseLegal(profile: PerfilDoPais): string {
+function labelOfBaseLegal(profile: CountryProfile): string {
   void profile;
   return "Right exercised";
 }
 
 
-function rowOfBaseLegal(profile: PerfilDoPais): string | null {
-  const citation = citacaoDaLei(profile);
+function rowOfBaseLegal(profile: CountryProfile): string | null {
+  const citation = lawCitation(profile);
   return citation ? `${labelOfBaseLegal(profile)}: ${citation}.` : null;
 }
 
 
-export function montarAvisoArt12(notice: AvisoArt12): TextoDoAviso {
+export function buildArt12Notice(notice: Art12Notice): NoticeText {
   const reason = reasonRead(notice);
   if (REASONS_REQUIRED.has(notice.desfecho) && reason === null) {
-    throw new MotivoObrigatorio();
+    throw new RequiredReason();
   }
 
   const shortId = notice.requestId.slice(0, 8);
@@ -108,18 +108,18 @@ export function montarAvisoArt12(notice: AvisoArt12): TextoDoAviso {
 
 
 function message(
-  notice: AvisoArt12,
+  notice: Art12Notice,
   shortId: string,
   orgName: string,
   reason: string | null,
-): TextoDoAviso {
+): NoticeText {
   const base = rowOfBaseLegal(notice.perfil);
   const deadlineFmt = dateWithTimezone(notice.prazoDeUmMes, notice.fuso);
   const receivedFmt = dateWithTimezone(notice.recebidoEm, notice.fuso);
 
-  const inside = dentroDoPrazoDeUmMes(notice.recebidoEm, notice.agora ?? new Date());
+  const inside = withinOneMonthDeadline(notice.recebidoEm, notice.agora ?? new Date());
 
-  const rows: Record<DesfechoDoPedido, { subject: string; bloco: string[] }> = {
+  const rows: Record<RequestOutcome, { subject: string; bloco: string[] }> = {
     apagamento: {
       subject: `Your personal data request was fulfilled #${shortId}`,
       bloco: [
@@ -150,17 +150,17 @@ function message(
 
   const chosen = rows[notice.desfecho];
   const extras: string[] = [];
-  if (base) extras.push(`  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(base)}</p>`);
+  if (base) extras.push(`  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">${escapeHtml(base)}</p>`);
   const body = `${chosen.bloco.join("\n")}
 ${extras.join("\n")}
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email — no action is needed.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">PEDIDO:${shortId}</p>`;
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">If you didn't make this request, ignore this email — no action is needed.</p>
+  <p style="font-size:12px;color:${OUTPUT_NEUTRALS.suave};">PEDIDO:${shortId}</p>`;
 
   return {
     subject: chosen.subject,
     html: `<!doctype html>
 <html lang="en">
-<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
+<body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${OUTPUT_NEUTRALS.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
   <p>Hello,</p>
 ${body}
 </body>
@@ -171,7 +171,7 @@ ${body}
 
 
 function textPlain(
-  notice: AvisoArt12,
+  notice: Art12Notice,
   shortId: string,
   brand: string,
   reason: string | null,
@@ -179,7 +179,7 @@ function textPlain(
 ): string {
   const deadlineFmt = dateWithTimezone(notice.prazoDeUmMes, notice.fuso);
   const header = `Personal data request #${shortId}, handled by ${brand}.`;
-  const body: Record<DesfechoDoPedido, string[]> = {
+  const body: Record<RequestOutcome, string[]> = {
     apagamento: [
       "Your request to erase personal data was fulfilled: your data was irreversibly deleted — the contact, the conversation and the support history.",
       inside
@@ -200,8 +200,8 @@ function textPlain(
 }
 
 
-export async function sendAvisoArt12(notice: AvisoArt12, to: string): Promise<{ messageId: string }> {
-  const { subject, html, text } = montarAvisoArt12(notice);
+export async function sendArt12Notice(notice: Art12Notice, to: string): Promise<{ messageId: string }> {
+  const { subject, html, text } = buildArt12Notice(notice);
   const shortId = notice.requestId.slice(0, 8);
 
   const result = await sendEmail({

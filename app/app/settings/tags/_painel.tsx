@@ -13,13 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { invalidarCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { invalidateTagColors } from "@/components/tags/CoresDasEtiquetas";
 import { cn } from "@/lib/utils";
-import { PALETA_DE_ETIQUETAS, NOME_DO_TOM, normalizarCorDeEtiqueta } from "@/lib/tags/cor-da-etiqueta";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { TAG_PALETTE, SHADE_NAME, normalizeTagColor } from "@/lib/tags/cor-da-etiqueta";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { AcaoDeVocabulario, LinhaDeVocabulario } from "@/lib/schemas/tags";
+import type { VocabularyAction, VocabularyRow } from "@/lib/schemas/tags";
 
 /** O TETO DA LISTA, e por que ele é declarado aqui. */
 const TETO_DA_LISTA = 500;
@@ -33,7 +33,7 @@ const TETO_DA_LISTA = 500;
  * ONDE O NOME DE UMA ETIQUETA ESTÁ EM CACHE no cliente — e por isso precisa ser
  * relido depois de renomear, juntar ou excluir. Prefixos:
  */
-export const CHAVES_COM_NOME_DE_ETIQUETA = [
+export const KEYS_WITH_TAG_NAMES = [
   ["conversations"],
   ["conversation"],
   ["conversation-tag-vocabulary"],
@@ -56,12 +56,12 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   destino_inexistente: DESTINO_INEXISTENTE,
 };
 
-export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDeVocabulario[]; idioma: Idioma; paginado?: boolean }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+export function TagsPanel({ tags, idioma, paginado = false }: { tags: VocabularyRow[]; idioma: Idioma; paginado?: boolean }) {
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [alvo, setAlvo] = useState<LinhaDeVocabulario | null>(null);
-  const [acao, setAcao] = useState<AcaoDeVocabulario>("renomear");
+  const [alvo, setAlvo] = useState<VocabularyRow | null>(null);
+  const [acao, setAcao] = useState<VocabularyAction>("renomear");
   const [destino, setDestino] = useState("");
   const [cor, setCor] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -79,16 +79,16 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
     queryKey: ["tags-vocabulario-busca", nomeDigitado],
     enabled: paginado && nomeDigitado.length > 0 && (acao === "renomear" || acao === "juntar"),
     staleTime: 30_000,
-    queryFn: async ({ signal }): Promise<LinhaDeVocabulario[]> => {
+    queryFn: async ({ signal }): Promise<VocabularyRow[]> => {
       const resposta = await fetch(
         "/api/v1/tags/vocabulario?busca=" + encodeURIComponent(destino.trim()),
         { signal },
       );
       if (!resposta.ok) throw new Error(`busca_do_destino_${resposta.status}`);
-      return ((await resposta.json()) as { data?: LinhaDeVocabulario[] }).data ?? [];
+      return ((await resposta.json()) as { data?: VocabularyRow[] }).data ?? [];
     },
   });
-  const outraEtiqueta = (linha: LinhaDeVocabulario) =>
+  const outraEtiqueta = (linha: VocabularyRow) =>
     linha.tag.toLowerCase() === nomeDigitado && linha.tag.toLowerCase() !== alvo?.tag.toLowerCase();
   const nomeJaExiste =
     nomeDigitado.length > 0 &&
@@ -99,13 +99,13 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
   const destinoDaJuncaoInexistente =
     paginado && acao === "juntar" && achadasNoServidor !== undefined && nomeDigitado.length > 0 && !nomeJaExiste;
 
-  function abrir(linha: LinhaDeVocabulario, qual: AcaoDeVocabulario) {
+  function abrir(linha: VocabularyRow, qual: VocabularyAction) {
     setAlvo(linha);
     setAcao(qual);
     setDestino("");
     // A cor já vem do servidor (`linha.cor`): a fileira abre com a escolha atual
     // marcada.
-    setCor(qual === "definir_cor" ? normalizarCorDeEtiqueta(linha.cor) : null);
+    setCor(qual === "definir_cor" ? normalizeTagColor(linha.cor) : null);
   }
 
   async function enviar() {
@@ -135,14 +135,14 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
       const dados = corpo?.data ?? {};
       // TODA ação mexe no verbete de cor, não só `definir_cor`. `renomear` move
       // o nome na MESMA escrita em que o verbete de cor vai junto (a 0336 faz o …
-      invalidarCoresDasEtiquetas(queryClient);
+      invalidateTagColors(queryClient);
       if (acao === "definir_cor") {
         toast.success(t("Tag color updated."));
         setAlvo(null);
         router.refresh();
         return;
       }
-      for (const queryKey of CHAVES_COM_NOME_DE_ETIQUETA) {
+      for (const queryKey of KEYS_WITH_TAG_NAMES) {
         void queryClient.invalidateQueries({ queryKey: [...queryKey] });
       }
       const alterados =
@@ -215,7 +215,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                         de ler o vocabulário, e mostrar o que a outra leitura
                         devolveu seria a tela discordando de si mesma por alguns
                         segundos. */}
-                    <ChipDeEtiqueta tag={linha.tag} cor={linha.cor} />
+                    <TagChip tag={linha.tag} cor={linha.cor} />
                     {!linha.no_vocabulario && (
                       // Em uso e fora do vocabulário curado: existe em algum
                       // registro sem passar por nenhuma tela de cadastro.
@@ -333,14 +333,14 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
             <div className="flex flex-col gap-3">
               <Label>{t("Tag color")}</Label>
               <div className="flex flex-wrap items-center gap-2">
-                {PALETA_DE_ETIQUETAS.map((tom) => (
+                {TAG_PALETTE.map((tom) => (
                   <button
                     key={tom}
                     type="button"
                     onClick={() => setCor(tom)}
                     aria-pressed={cor === tom}
                     // O nome do tom é o rótulo acessível; a cor é reforço.
-                    aria-label={t(NOME_DO_TOM[tom] ?? tom)}
+                    aria-label={t(SHADE_NAME[tom] ?? tom)}
                     title={tom}
                     className={cn(
                       "size-7 rounded-full border-2 transition-transform",
@@ -365,7 +365,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                 <span>{t("Preview:")}</span>
                 {/* A prévia usa o TOM SELECIONADO antes de salvar: escolher cor
                     por paleta sem ver o resultado no próprio chip é adivinhação. */}
-                <ChipDeEtiqueta tag={alvo.tag} cor={cor} />
+                <TagChip tag={alvo.tag} cor={cor} />
               </div>
             </div>
           ) : (

@@ -1,10 +1,10 @@
 
 import type pg from 'pg';
 
-import { DERIVACAO_TERMINADA, TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
-import { ANCORA_ISO_8601 } from '@/lib/messaging/media/leitura-adiada';
+import { DERIVATION_FINISHED, DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
+import { ISO_8601_ANCHOR } from '@/lib/messaging/media/leitura-adiada';
 
-export interface MidiaDerivavelPendente {
+export interface PendingDerivableMedia {
   type: string;
 
   status: string | null;
@@ -27,18 +27,18 @@ function arrivalInstant(when: unknown): number | null {
 
 
 function isPending(m: { type?: unknown; media_derived_status?: unknown; quando?: unknown }): boolean {
-  if (typeof m.type !== 'string' || !TIPOS_DERIVAVEIS.has(m.type)) return false;
-  if (DERIVACAO_TERMINADA.has(typeof m.media_derived_status === 'string' ? m.media_derived_status : '')) {
+  if (typeof m.type !== 'string' || !DERIVABLE_TYPES.has(m.type)) return false;
+  if (DERIVATION_FINISHED.has(typeof m.media_derived_status === 'string' ? m.media_derived_status : '')) {
     return false;
   }
   return arrivalInstant(m.quando) !== null;
 }
 
 
-export async function midiaDerivavelPendente(
+export async function pendingDerivableMedia(
   pool: pg.Pool,
   input: { organizationId: string; conversationId: string },
-): Promise<MidiaDerivavelPendente | null> {
+): Promise<PendingDerivableMedia | null> {
   const { rows } = await pool.query<{
     type: string;
     media_derived_status: string | null;
@@ -59,7 +59,7 @@ export async function midiaDerivavelPendente(
       limit 20`,
 
 
-    [input.organizationId, input.conversationId, [...TIPOS_DERIVAVEIS], ANCORA_ISO_8601],
+    [input.organizationId, input.conversationId, [...DERIVABLE_TYPES], ISO_8601_ANCHOR],
   );
   const pending = rows.find(isPending);
   if (pending === undefined) return null;

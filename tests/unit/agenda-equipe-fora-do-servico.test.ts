@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
+import { bookAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -46,7 +46,7 @@ const marking = {
 describe("#4006 · the team is left out of the type of service", () => {
   it("POST with guests is 422 named and reservation is not called", async () => {
     const calls: string[] = [];
-    await expect(marcarAgendamentoHandler(sbOfTeste(calls), ctx, marking)).rejects.toMatchObject({
+    await expect(bookAppointmentHandler(sbOfTeste(calls), ctx, marking)).rejects.toMatchObject({
       status: 422,
       code: "agenda_equipe_no_servico",
     });

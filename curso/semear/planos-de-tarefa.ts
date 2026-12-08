@@ -1,8 +1,8 @@
 import pg from "pg";
 
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
-import { exigirBancoLocal } from "../seguranca";
+import { demoText as demo } from "../espanhol-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
+import { requireLocalDatabase } from "../seguranca";
 
 const POST_ASSESSMENT = "d1050000-0000-4000-8000-000000000001";
 const WELCOME_MESSAGE = "d1050000-0000-4000-8000-000000000002";
@@ -18,7 +18,7 @@ const step = (
   assign_the: Assignment,
 ) => ({ ordem: order, titulo: demo(title), descricao: null, vence_em_dias: expires_in_days, prioridade: priority, atribuir_a: assign_the });
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   const ana = { usuario_id: person.ana };
 
@@ -47,7 +47,7 @@ export async function semear(c: Contexto) {
 
   const url = process.env.SUPABASE_DB_URL;
   if (url) {
-    const cli = new pg.Client({ connectionString: exigirBancoLocal(url) });
+    const cli = new pg.Client({ connectionString: requireLocalDatabase(url) });
     await cli.connect();
     try {
       const r = await cli.query(
@@ -63,10 +63,10 @@ export async function semear(c: Contexto) {
     return;
   }
 
-  const row = exigir(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as {
+  const row = requireValue(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as {
     settings: Record<string, unknown> | null;
   };
-  semErro(
+  assertNoError(
     await db.from("organizations").update({ settings: { ...(row.settings ?? {}), task_plans: plans } }).eq("id", org),
     "planos de tarefa da clínica",
   );

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "02930003-0000-4000-8000-000000000001";
 const SESSION = "02930003-2222-4000-8000-000000000001";
@@ -231,7 +231,7 @@ describe("0293 — fn_passagem_returnida", () => {
            select set_config('request.jwt.claims', '{"sub":"${ESPECTADOR}"}', false);
            select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "um viewer fechou a passagem — a guarda de papel não pegou").not.toBeNull();
     expect(error).toContain("caller_not_authorized_for_org");
@@ -244,7 +244,7 @@ describe("0293 — fn_passagem_returnida", () => {
       sql(`set role anon;
            select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "a função está exposta como RPC pela anon key").not.toBeNull();
     expect(error).toContain("permission denied");

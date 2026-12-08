@@ -1,15 +1,15 @@
 import {
-  MARCACAO_DE_VARIAVEL,
-  chaveDoCampoPersonalizado,
-  resolverVariaveis,
-  type InstanteDoEnvio,
+  VARIABLE_MARKUP,
+  customFieldKey,
+  resolveVariables,
+  type SendInstant,
 } from "@/lib/variaveis/resolvedor";
 
 
-export const MARCACAO = MARCACAO_DE_VARIAVEL;
+export const MARKER = VARIABLE_MARKUP;
 
 
-export { chaveDoCampoPersonalizado };
+export { customFieldKey };
 
 const ALIASES: Record<string, string> = {
   nome: "contact.name",
@@ -19,7 +19,7 @@ const ALIASES: Record<string, string> = {
 };
 
 
-export function marcacaoDoCrm(name: string): boolean {
+export function crmMarker(name: string): boolean {
   return ALIASES[name] !== undefined || name.startsWith("contact.") || name.startsWith("lead.");
 }
 
@@ -28,9 +28,9 @@ export function renderTemplate(
   template: string,
   context: Record<string, unknown>,
   formatValue: (value: string) => string = (value) => value,
-  now?: InstanteDoEnvio,
+  now?: SendInstant,
 ): string {
-  return resolverVariaveis(template, context, {
+  return resolveVariables(template, context, {
     fonte: "automacao",
     quandoVazio: "vazio",
     agora: now,

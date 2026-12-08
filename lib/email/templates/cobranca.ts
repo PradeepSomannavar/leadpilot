@@ -1,10 +1,10 @@
-import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
+import { OUTPUT_NEUTRALS, type OutputBranding } from "@/lib/branding/saida";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export interface EmailDaCobranca {
+export interface BillingEmail {
   titulo: string;
   corpo: string;
-  marca: MarcaDeSaida;
+  marca: OutputBranding;
   botao: { rotulo: string; href: string } | null;
   rodape: string;
   idioma: Idioma;
@@ -13,7 +13,7 @@ export interface EmailDaCobranca {
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 
-export function buildEmailDaCobranca(o: EmailDaCobranca): { subject: string; html: string; text: string } {
+export function buildBillingEmail(o: BillingEmail): { subject: string; html: string; text: string } {
   const logo = o.marca.logoUrl
     ? `<p style="margin:0 0 24px"><img src="${escape(o.marca.logoUrl)}" alt="${escape(o.marca.nome)}" height="40" style="height:40px;width:auto;max-width:200px;border:0;display:block"></p>`
     : "";
@@ -22,13 +22,13 @@ export function buildEmailDaCobranca(o: EmailDaCobranca): { subject: string; htm
     : "";
   const html = `<!doctype html>
 <html lang="${o.idioma}">
-<body style="margin:0;padding:0;background:${NEUTROS_DE_SAIDA.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${NEUTROS_DE_SAIDA.texto}">
+<body style="margin:0;padding:0;background:${OUTPUT_NEUTRALS.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${OUTPUT_NEUTRALS.texto}">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px">
     ${logo}
-    <h1 style="font-size:20px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">${escape(o.titulo)}</h1>
+    <h1 style="font-size:20px;line-height:1.3;margin:0 0 16px;color:${OUTPUT_NEUTRALS.texto}">${escape(o.titulo)}</h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">${escape(o.corpo)}</p>
     ${button}
-    <p style="margin:24px 0 0;font-size:12px;color:${NEUTROS_DE_SAIDA.suave}">${escape(o.rodape)} — ${escape(o.marca.nome)}</p>
+    <p style="margin:24px 0 0;font-size:12px;color:${OUTPUT_NEUTRALS.suave}">${escape(o.rodape)} — ${escape(o.marca.nome)}</p>
   </div>
 </body>
 </html>`;

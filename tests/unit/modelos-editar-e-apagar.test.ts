@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Canais from "@/lib/channels";
-import { executarGestao, usosDoModelo } from "@/lib/channels/gestao-de-modelos";
-import { lerConteudo, montarComponents, paraFormulario } from "@/lib/channels/template-conteudo";
+import { executeManagement, templateUsage } from "@/lib/channels/gestao-de-modelos";
+import { readContent, buildComponents, toForm } from "@/lib/channels/template-conteudo";
 
 
 function databaseFalse(tables: Record<string, unknown[]>) {
@@ -35,7 +35,7 @@ function databaseFalse(tables: Record<string, unknown[]>) {
 
 describe("back and forth of content", () => {
   it("⭐ the form filled from the template reassembles the same components", () => {
-    const original = montarComponents({
+    const original = buildComponents({
       body: "Hola {{1}}, sale ₲150.000. ¿Te lo reservamos?",
       footer: "Loja Exemplo",
       exemplos: ["María"],
@@ -46,8 +46,8 @@ describe("back and forth of content", () => {
         { tipo: "phone_number", texto: "Llamar", telefone: "+5511900000000" },
       ],
     });
-    const f = paraFormulario(lerConteudo(original));
-    const remontado = montarComponents({
+    const f = toForm(readContent(original));
+    const remontado = buildComponents({
       body: f.corpo,
       footer: f.rodape,
       exemplos: f.exemplos,
@@ -72,7 +72,7 @@ describe("where the model is in use", () => {
       ai_agents: [{ name: "Vendedor", published_version_id: "a1" }],
       ai_agent_versions: [{ id: "a1", system_prompt: "usá recordatorio_oferta si la ventana cerró" }],
     });
-    const usos = await usosDoModelo(customer, "org", { name: "recordatorio_oferta", ids: ["tpl-1"] });
+    const usos = await templateUsage(customer, "org", { name: "recordatorio_oferta", ids: ["tpl-1"] });
     expect(usos).toEqual([
       { tipo: "fluxo", nome: "Remarketing" },
       { tipo: "agente", nome: "Vendedor" },
@@ -91,7 +91,7 @@ describe("executarGestao", () => {
       ai_agents: [],
     });
     const o = ops();
-    const r = await executarGestao(o as never, customer, scope, { acao: "apagar", name: "x", language: "es", confirmado: false });
+    const r = await executeManagement(o as never, customer, scope, { acao: "apagar", name: "x", language: "es", confirmado: false });
     expect(r).toEqual({ ok: false, codigo: "em_uso", usos: [{ tipo: "fluxo", nome: "Remarketing" }] });
     expect(o.remove).not.toHaveBeenCalled();
     expect(deletes).toEqual([]);
@@ -100,7 +100,7 @@ describe("executarGestao", () => {
   it("with confirmation, erase it on the platform and remove it from the mirror", async () => {
     const { cliente: customer, deletes } = databaseFalse({ meta_templates: [{ id: "tpl-1" }] });
     const o = ops();
-    const r = await executarGestao(o as never, customer, scope, { acao: "apagar", name: "x", language: "es", confirmado: true });
+    const r = await executeManagement(o as never, customer, scope, { acao: "apagar", name: "x", language: "es", confirmado: true });
     expect(r).toEqual({ ok: true, acao: "apagar" });
     expect(o.remove).toHaveBeenCalledWith({ organizationId: "org", sessionRef: "ACC", name: "x", language: "es" });
     expect(deletes).toEqual(["meta_templates"]);
@@ -110,7 +110,7 @@ describe("executarGestao", () => {
     const { cliente: customer } = databaseFalse({});
     const o = ops();
     const components = [{ type: "BODY", text: "nuevo" }];
-    await executarGestao(o as never, customer, scope, { acao: "editar", name: "x", language: "es", components });
+    await executeManagement(o as never, customer, scope, { acao: "editar", name: "x", language: "es", components });
     expect(o.update).toHaveBeenCalledWith({ organizationId: "org", sessionRef: "ACC", name: "x", language: "es", patch: { components } });
   });
 });

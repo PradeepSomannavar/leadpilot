@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { STATUS_OPERANTE } from "@/lib/organizacao/operante";
-import { decidirElegibilidade, montarEstadoDeElegibilidade, ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
-import { CHAVE_DA_IA_COM_DONO } from "@/lib/ai/elegibilidade/ia-com-dono";
+import { OPERATING_STATUS } from "@/lib/organizacao/operante";
+import { decideEligibility, buildEligibilityState, authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
+import { AI_WITH_OWNER_KEY } from "@/lib/ai/elegibilidade/ia-com-dono";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
@@ -35,13 +35,13 @@ function requireCurrentPolicy(raw: unknown) {
 function requirePolicy(raw: unknown): { humanCommand: boolean; contactId: string; channelSessionId: string } {
   const p = requireCurrentPolicy(raw);
   if (p.human_command === true) return { humanCommand: true, contactId: p.contact_id, channelSessionId: p.channel_session_id };
-  const result = decidirElegibilidade(montarEstadoDeElegibilidade({
-    orgStatus: STATUS_OPERANTE,
+  const result = decideEligibility(buildEligibilityState({
+    orgStatus: OPERATING_STATUS,
     aiGate: p.ai_gate, forceHuman: p.force_human,
     aiOptOut: p.ai_opt_out, assigneeKind: p.assignee_kind ?? null,
-    metadataDaConversa: { [CHAVE_DA_IA_COM_DONO]: p.ai_com_dono === true },
+    metadataDaConversa: { [AI_WITH_OWNER_KEY]: p.ai_com_dono === true },
     botSilencedUntil: p.bot_silenced_until, aiAuthorizedAt: p.ai_authorized_at,
-    agora: new Date(), ttlMs: ttlDaAutorizacaoMs(process.env),
+    agora: new Date(), ttlMs: authorizationTtlMs(process.env),
   }));
   if (!result.permite) throw new MeetingDeliveryBlockedError(result.motivo);
   return { humanCommand: false, contactId: p.contact_id, channelSessionId: p.channel_session_id };

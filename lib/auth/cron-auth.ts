@@ -14,7 +14,7 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
  * Valida a autenticação de chamadas internas de cron. Suporta
  * header `Authorization: Bearer <secret>` e fallback para
  */
-export function autorizaCron(req: NextRequest): boolean {
+export function authorizeCron(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
   const headerSecret = req.headers.get("x-cron-secret")?.trim() ?? "";

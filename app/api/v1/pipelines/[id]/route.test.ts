@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { ORG_ID, OUTRA_ORG, PIPE, authOk, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, PIPE, authOk, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const OTHER_PIPELINE = "55555555-5555-4555-8555-555555555555";
 const THIRD_PIPELINE = "66666666-6666-4666-8666-666666666666";
@@ -30,8 +30,8 @@ function reqDelete(id = OTHER_PIPELINE, qs = "") {
 
 /** Two active pipelines, one default and one regular: the minimum needed to archive without hitting the last-pipeline rule. */
 const twoPipelines = () => [
-  funilRow({ id: PIPE, name: "Orders", slug: "pedidos", position: 1000, is_default: true }),
-  funilRow({ id: OTHER_PIPELINE, name: "Clínica", slug: "clinica", position: 2000 }),
+  pipelineRow({ id: PIPE, name: "Orders", slug: "pedidos", position: 1000, is_default: true }),
+  pipelineRow({ id: OTHER_PIPELINE, name: "Clínica", slug: "clinica", position: 2000 }),
 ];
 
 beforeEach(() => {
@@ -110,7 +110,7 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
   it("reordering recalculates position between neighbors", async () => {
     authOk();
     const db = makeDb({
-      pipelines: [...twoPipelines(), funilRow({ id: THIRD_PIPELINE, name: "Obras", slug: "obras", position: 3000 })],
+      pipelines: [...twoPipelines(), pipelineRow({ id: THIRD_PIPELINE, name: "Obras", slug: "obras", position: 3000 })],
     });
     const { PATCH } = await import("./route");
     // "Obras" moves after "Pedidos" (1000) and before "Clínica" (2000).
@@ -142,7 +142,7 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
   it("pipeline from another organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
-      pipelines: twoPipelines().map((f) => ({ ...f, organization_id: OUTRA_ORG })),
+      pipelines: twoPipelines().map((f) => ({ ...f, organization_id: OTHER_ORG })),
     });
     const { PATCH } = await import("./route");
     const res = await PATCH(reqPatch({ name: "X" }), ctx());
@@ -274,7 +274,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     authOk();
     const db = makeDb({
       pipelines: twoPipelines(),
-      leads: [negocio("l1", "e1", { pipeline_id: OTHER_PIPELINE })],
+      leads: [deal("l1", "e1", { pipeline_id: OTHER_PIPELINE })],
     });
     const { DELETE } = await import("./route");
     expect((await DELETE(reqDelete(), ctx())).status).toBe(200);
@@ -283,7 +283,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
 
   it("last active pipeline → 422 and no writes", async () => {
     authOk();
-    const db = makeDb({ pipelines: [funilRow({ id: OTHER_PIPELINE, name: "Clínica", is_default: true })] });
+    const db = makeDb({ pipelines: [pipelineRow({ id: OTHER_PIPELINE, name: "Clínica", is_default: true })] });
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(), ctx());
     expect(res.status).toBe(422);
@@ -361,7 +361,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     authOk();
     const db = makeDb({
       pipelines: twoPipelines(),
-      leads: [negocio("l1", "e1", { pipeline_id: OTHER_PIPELINE })],
+      leads: [deal("l1", "e1", { pipeline_id: OTHER_PIPELINE })],
     });
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(OTHER_PIPELINE, "?definitivo=1"), ctx());
@@ -385,7 +385,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
   it("pipeline from another organization → 404 and no writes", async () => {
     authOk();
     const db = makeDb({
-      pipelines: twoPipelines().map((f) => ({ ...f, organization_id: OUTRA_ORG })),
+      pipelines: twoPipelines().map((f) => ({ ...f, organization_id: OTHER_ORG })),
     });
     const { DELETE } = await import("./route");
     expect((await DELETE(reqDelete(), ctx())).status).toBe(404);
@@ -409,7 +409,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     authOk();
     const db = makeDb({
       pipelines: [twoPipelines()[0]!, { ...twoPipelines()[1]!, is_archived: true }],
-      leads: [negocio("l1", "e1", { pipeline_id: OTHER_PIPELINE })],
+      leads: [deal("l1", "e1", { pipeline_id: OTHER_PIPELINE })],
     });
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(OTHER_PIPELINE, "?definitivo=1"), ctx());

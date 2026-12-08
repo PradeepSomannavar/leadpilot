@@ -7,10 +7,10 @@ import type { McpContext } from "@/lib/mcp/types";
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof AgendaConsulta>();
-  return { ...real, listaAgendamentos: vi.fn() };
+  return { ...real, listAppointments: vi.fn() };
 });
 
-const { listaAgendamentos: listAppointments } = await import("@/lib/agenda/consulta");
+const { listAppointments: listAppointments } = await import("@/lib/agenda/consulta");
 const { crmListAppointments } = await import("@/lib/mcp/tools/agendamento");
 
 const OWNER = "11111111-1111-4111-8111-111111111111";

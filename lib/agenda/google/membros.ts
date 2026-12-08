@@ -1,6 +1,6 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export async function apenasDeMembrosAtivos<T extends { organization_id: string; user_id: string }>(
+export async function onlyFromActiveMembers<T extends { organization_id: string; user_id: string }>(
   admin: ReturnType<typeof createAdminClient>,
   rows: readonly T[],
 ): Promise<T[]> {

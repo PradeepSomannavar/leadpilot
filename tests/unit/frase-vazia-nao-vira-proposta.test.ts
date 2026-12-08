@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
-import { applyLeadStateUpdate, proximaAcaoGenerica } from "@/lib/agent-engine/agent/lead-state";
+import { applyLeadStateUpdate, genericNextAction } from "@/lib/agent-engine/agent/lead-state";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 const IDS = { tenantId: "org-1", leadId: "contato-1" };
@@ -78,13 +78,13 @@ describe("update_lead_state with a sentence that says nothing", () => {
   });
 });
 
-describe("proximaAcaoGenerica", () => {
+describe("genericNextAction", () => {
   it.each(GENERICAS)("%s is not next action", (phrase) => {
-    expect(proximaAcaoGenerica(phrase)).toBe(true);
+    expect(genericNextAction(phrase)).toBe(true);
   });
 
   it.each(WITH_CONTENT)("control: %s has content", (phrase) => {
-    expect(proximaAcaoGenerica(phrase)).toBe(false);
+    expect(genericNextAction(phrase)).toBe(false);
   });
 });
 

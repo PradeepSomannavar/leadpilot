@@ -18,11 +18,11 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
-vi.mock("@/lib/auth/convite-no-signup", () => ({ decidirConviteDoSignup: vi.fn() }));
+vi.mock("@/lib/auth/aplicar-convite", () => ({ applyInvitation: vi.fn() }));
+vi.mock("@/lib/auth/convite-no-signup", () => ({ decideSignupInvitation: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn(async () => undefined) }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: vi.fn(async () => "aberto") }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/politica-de-cadastro", () => ({ signupMode: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: vi.fn(async () => false) }));
 vi.mock("@/lib/auth/rate-limit", () => ({
   authRateLimited: vi.fn(async () => false),
   AUTH_LIMITS: { org_recovery: { tokens: 3, window: "1 h" } },
@@ -56,13 +56,13 @@ describe("port 2 — /auth/confirm does not turn revoked into tenant owner", () 
         getUser: vi.fn(async () => ({ data: { user: null } })),
       },
     } as never);
-    const { decidirConviteDoSignup: decideInvitationDoSignup } = await import("@/lib/auth/convite-no-signup");
+    const { decideSignupInvitation: decideInvitationDoSignup } = await import("@/lib/auth/convite-no-signup");
     vi.mocked(decideInvitationDoSignup).mockReturnValue({
       tipo: "convite",
       token: "tok-revogado",
       payload: PAYLOAD,
     } as never);
-    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    const { signupMode: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoOfRegistration).mockResolvedValue("aberto" as never);
   });
 
@@ -79,7 +79,7 @@ describe("port 2 — /auth/confirm does not turn revoked into tenant owner", () 
   }
 
   it("⭐ revoked invitation does NOT become its own organization — the silent exchange", async () => {
-    const { aplicarConvite: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    const { applyInvitation: applyInvitation } = await import("@/lib/auth/aplicar-convite");
     vi.mocked(applyInvitation).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
@@ -93,9 +93,9 @@ describe("port 2 — /auth/confirm does not turn revoked into tenant owner", () 
   });
 
   it("⭐ not even in a CLOSED installation does the revoked escape through another exit", async () => {
-    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    const { signupMode: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoOfRegistration).mockResolvedValue("so_convite" as never);
-    const { aplicarConvite: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    const { applyInvitation: applyInvitation } = await import("@/lib/auth/aplicar-convite");
     vi.mocked(applyInvitation).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
@@ -106,7 +106,7 @@ describe("port 2 — /auth/confirm does not turn revoked into tenant owner", () 
   });
 
   it("live invitation enters organization — port 2 void", async () => {
-    const { aplicarConvite: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    const { applyInvitation: applyInvitation } = await import("@/lib/auth/aplicar-convite");
     vi.mocked(applyInvitation).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
 
     expect(destination(await confirm())).toBe("/app");
@@ -121,18 +121,18 @@ describe("port 3 — recoverOrganization refuses anyone who has had access revok
     vi.mocked(createClient).mockResolvedValue({
       auth: { getUser: vi.fn(async () => ({ data: { user: USER } })) },
     } as never);
-    const { decidirConviteDoSignup: decideInvitationDoSignup } = await import("@/lib/auth/convite-no-signup");
+    const { decideSignupInvitation: decideInvitationDoSignup } = await import("@/lib/auth/convite-no-signup");
     vi.mocked(decideInvitationDoSignup).mockReturnValue({ tipo: "provisionar" } as never);
-    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    const { signupMode: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoOfRegistration).mockResolvedValue("aberto" as never);
-    const { acessoFoiRevogado: accessWasRepealed } = await import("@/lib/auth/vinculo-revogado");
+    const { wasAccessRevoked: accessWasRepealed } = await import("@/lib/auth/vinculo-revogado");
     vi.mocked(accessWasRepealed).mockResolvedValue(false);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
     vi.mocked(ensureTenantForUser).mockResolvedValue({ organizationId: ORG } as never);
   });
 
   it("⭐ revoked link does not become a new tenant via the recovery screen", async () => {
-    const { acessoFoiRevogado: accessWasRepealed } = await import("@/lib/auth/vinculo-revogado");
+    const { wasAccessRevoked: accessWasRepealed } = await import("@/lib/auth/vinculo-revogado");
     vi.mocked(accessWasRepealed).mockResolvedValue(true);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
@@ -147,7 +147,7 @@ describe("port 3 — recoverOrganization refuses anyone who has had access revok
   });
 
   it("⭐ closed installation also refuses recovery — the FOURTH door", async () => {
-    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    const { signupMode: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoOfRegistration).mockResolvedValue("so_convite" as never);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 

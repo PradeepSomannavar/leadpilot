@@ -48,8 +48,8 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 
 import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
-import { chegouPelaBorda } from "@/lib/http/ip-do-cliente";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { cameThroughEdge } from "@/lib/http/ip-do-cliente";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 
 const EVENT = {
   event: "message",
@@ -87,7 +87,7 @@ const BY_BORDER: Record<string, Record<string, string>> = {
 };
 
 beforeEach(() => {
-  limparMemoriaDeSessoes();
+  clearSessionCache();
   customersCreated = 0;
   archived.length = 0;
 });
@@ -133,9 +133,9 @@ describe("the token route is public on purpose and does not change", () => {
 describe("arrivedPelaBorda — the ruler alone", () => {
   it("all edge cases are edge and internal ones are not", () => {
     for (const headers of Object.values(BY_BORDER)) {
-      expect(chegouPelaBorda(new Headers(headers)), JSON.stringify(headers)).toBe(true);
+      expect(cameThroughEdge(new Headers(headers)), JSON.stringify(headers)).toBe(true);
     }
-    expect(chegouPelaBorda(new Headers(INTERNAL))).toBe(false);
-    expect(chegouPelaBorda(new Headers())).toBe(false);
+    expect(cameThroughEdge(new Headers(INTERNAL))).toBe(false);
+    expect(cameThroughEdge(new Headers())).toBe(false);
   });
 });

@@ -1,11 +1,11 @@
 
 import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import type { OpcaoDeDecisao } from "@/lib/automation/decider";
-import { aiDecideLigado } from "@/lib/automation/ai-decide-da-org";
-import { decidirAcao } from "@/lib/agent-engine/agent/decisao-de-acao";
+import type { DecisionOption } from "@/lib/automation/decider";
+import { isAiDecideEnabled } from "@/lib/automation/ai-decide-da-org";
+import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
 import { logger } from "@/lib/logger";
-import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
+import { errorMessage } from "@/lib/automation/actions/erro-legivel";
 
 const TYPE = "ai_decide";
 
@@ -16,10 +16,10 @@ interface RawOption {
 }
 
 
-function readOptions(config: Record<string, unknown>): OpcaoDeDecisao[] | null {
+function readOptions(config: Record<string, unknown>): DecisionOption[] | null {
   const raw = config.opcoes;
   if (!Array.isArray(raw) || raw.length < 2) return null;
-  const options: OpcaoDeDecisao[] = [];
+  const options: DecisionOption[] = [];
   for (const item of raw as RawOption[]) {
     const id = typeof item?.id === "string" ? item.id.trim() : "";
     const label = typeof item?.rotulo === "string" ? item.rotulo.trim() : "";
@@ -47,7 +47,7 @@ function contactOfContext(ctx: ActionCtx): string | null {
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
 
 
-  if ((await aiDecideLigado(ctx.admin, ctx.organizationId)) === false) return null;
+  if ((await isAiDecideEnabled(ctx.admin, ctx.organizationId)) === false) return null;
   const options = readOptions(config);
   if (!options) return null;
   for (const option of options) {
@@ -62,7 +62,7 @@ async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): P
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
 
 
-  const toggle = await aiDecideLigado(ctx.admin, ctx.organizationId);
+  const toggle = await isAiDecideEnabled(ctx.admin, ctx.organizationId);
   if (toggle !== true) {
     const reason = toggle === false ? "ai_decide_desligado_na_empresa" : "ai_decide_interruptor_ilegivel";
     return { type: TYPE, status: "skipped", detail: { reason } };
@@ -80,9 +80,9 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
 
-  let decisao: Awaited<ReturnType<typeof decidirAcao>>;
+  let decisao: Awaited<ReturnType<typeof decideAction>>;
   try {
-    decisao = await decidirAcao({
+    decisao = await decideAction({
       tenantId: ctx.organizationId,
       leadId: contactOfContext(ctx),
       instrucao: instruction,
@@ -90,7 +90,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       contexto: ctx.context,
     });
   } catch (err) {
-    const cause = mensagemDeErro(err);
+    const cause = errorMessage(err);
     logger.error("[automation.ai_decide] a IA não conseguiu decidir", {
       organizationId: ctx.organizationId,
       ruleId: ctx.ruleId,
@@ -129,7 +129,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return {
       type: TYPE,
       status: "failed",
-      error: mensagemDeErro(err),
+      error: errorMessage(err),
       detail: { escolha: option.id, acao_alvo: option.acao.type },
     };
   }

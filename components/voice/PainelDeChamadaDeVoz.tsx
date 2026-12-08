@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 
 type State = {
@@ -15,9 +15,9 @@ type State = {
   podeEditar: boolean;
 };
 
-export function PainelDeChamadaDeVoz() {
+export function VoiceCallPanel() {
   const t = useT();
-  const tagOfLanguage = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const [state, setState] = React.useState<State | null>(null);
   const [unreadable, setUnreadable] = React.useState(false);
   const [loading, setLoading] = React.useState(true);

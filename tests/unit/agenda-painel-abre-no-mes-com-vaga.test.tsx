@@ -3,18 +3,18 @@ import { startOfMonth } from "date-fns";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
-import type { HorarioLivre } from "@/components/agenda/tipos";
-import { janelaDoMesVisivel } from "@/lib/agenda/janela-do-mes-visivel";
-import { ancoraLocalDoDia } from "@/lib/agenda/semana-semente";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import type { AvailableSlot } from "@/components/agenda/tipos";
+import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
+import { localDayAnchor } from "@/lib/agenda/semana-semente";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, HorarioLivre[]> {
-  const map: Record<string, HorarioLivre[]> = {};
+function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, AvailableSlot[]> {
+  const map: Record<string, AvailableSlot[]> = {};
   const notice = now.getTime() + 60 * 60_000;
   const firstDay = new Date(Date.UTC(ofValue.getUTCFullYear(), ofValue.getUTCMonth(), ofValue.getUTCDate() - 1));
   for (let t = firstDay.getTime(); t < until.getTime() + 86_400_000; t += 86_400_000) {
@@ -35,16 +35,16 @@ function timesOfSeed(now: Date, ofValue: Date, until: Date): Record<string, Hora
 }
 
 function Calendar({ hoje: today, publicou = true, erro: error = false }: { hoje: string; publicou?: boolean; erro?: boolean }) {
-  const ancora = ancoraLocalDoDia(today);
+  const ancora = localDayAnchor(today);
   const [monthOfPanel, setMonthOfPanel] = React.useState(() => startOfMonth(ancora));
   const onMonthVisible = React.useCallback((month: Date) => {
     const next = startOfMonth(month);
     setMonthOfPanel((current) => (current.getTime() === next.getTime() ? current : next));
   }, []);
   const now = new Date();
-  const { de: ofValue, ate: until } = janelaDoMesVisivel(monthOfPanel, now);
+  const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, now);
   return (
-    <PainelDeMarcacao
+    <BookingPanel
       ancora={ancora}
       agora={now}
       responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
@@ -114,20 +114,20 @@ describe("at the end of the month, after the last time, the panel opens in the f
 describe("changing type redoes the opening decision", () => {
   function CalendarWithSwitch({ hoje: today }: { hoje: string }) {
     const [type, setType] = React.useState("Support");
-    const ancora = ancoraLocalDoDia(today);
+    const ancora = localDayAnchor(today);
     const [monthOfPanel, setMonthOfPanel] = React.useState(() => startOfMonth(ancora));
     const onMonthVisible = React.useCallback((month: Date) => {
       const next = startOfMonth(month);
       setMonthOfPanel((current) => (current.getTime() === next.getTime() ? current : next));
     }, []);
     const now = new Date();
-    const { de: ofValue, ate: until } = janelaDoMesVisivel(monthOfPanel, now);
+    const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, now);
 
     const publicou = type === "Consulta E2E";
     return (
       <>
         <button data-testid="escolher-tipo-do-seed" onClick={() => setType("Consulta E2E")} />
-        <PainelDeMarcacao
+        <BookingPanel
           ancora={ancora}
           agora={now}
           tipo={type}
@@ -187,8 +187,8 @@ describe("what does NOT change", () => {
   it("without knowing which month the data is from (the query did not arrive), the panel does not decide anything", () => {
     freeze("2026-09-30T20:00:00Z");
     render(
-      <PainelDeMarcacao
-        ancora={ancoraLocalDoDia("2026-09-30")}
+      <BookingPanel
+        ancora={localDayAnchor("2026-09-30")}
         agora={new Date()}
         responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
         fuso="America/Sao_Paulo"
@@ -206,19 +206,19 @@ describe("the days light up only with the times of the month on screen", () => {
   it("Changing the month does not light up the 1st day with the remainder of the old month's window", () => {
     freeze("2026-09-29T12:00:00Z");
     const now = new Date();
-    const { de: ofValue, ate: until } = janelaDoMesVisivel(startOfMonth(ancoraLocalDoDia("2026-09-29")), now);
+    const { de: ofValue, ate: until } = visibleMonthWindow(startOfMonth(localDayAnchor("2026-09-29")), now);
     const setembro = timesOfSeed(now, ofValue, until);
 
     expect(setembro["2026-10-01"]?.length).toBeGreaterThan(0);
 
     render(
-      <PainelDeMarcacao
-        ancora={ancoraLocalDoDia("2026-09-29")}
+      <BookingPanel
+        ancora={localDayAnchor("2026-09-29")}
         agora={now}
         responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}
         fuso="America/Sao_Paulo"
         horariosPorDia={setembro}
-        mesCarregado={startOfMonth(ancoraLocalDoDia("2026-09-29"))}
+        mesCarregado={startOfMonth(localDayAnchor("2026-09-29"))}
         onConfirmar={vi.fn(async () => undefined)}
       />,
     );
@@ -232,7 +232,7 @@ describe("the days light up only with the times of the month on screen", () => {
 });
 
 function CalendarWithQueryFrozen({ hoje: today }: { hoje: string }) {
-  const ancora = ancoraLocalDoDia(today);
+  const ancora = localDayAnchor(today);
   const [monthOfPanel, setMonthOfPanel] = React.useState(() => startOfMonth(ancora));
 
   const nowOfQuery = React.useMemo(() => new Date(), []);
@@ -244,7 +244,7 @@ function CalendarWithQueryFrozen({ hoje: today }: { hoje: string }) {
     setMonthOfPanel((current) => (current.getTime() === next.getTime() ? current : next));
   }, []);
   const timesByDay = React.useMemo(() => {
-    const { de: ofValue, ate: until } = janelaDoMesVisivel(monthOfPanel, nowOfQuery);
+    const { de: ofValue, ate: until } = visibleMonthWindow(monthOfPanel, nowOfQuery);
     return timesOfSeed(nowOfQuery, ofValue, until);
   }, [monthOfPanel, nowOfQuery]);
   return (
@@ -252,7 +252,7 @@ function CalendarWithQueryFrozen({ hoje: today }: { hoje: string }) {
       <button data-testid="o-cliente-redesenha" onClick={redesenhar}>
         {redesenhou}
       </button>
-      <PainelDeMarcacao
+      <BookingPanel
         ancora={ancora}
         agora={new Date()}
         responsavel={{ id: "p1", nome: "Ana", trilha: 1 }}

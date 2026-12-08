@@ -4,21 +4,21 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  BLOCO_DA_RESPOSTA_FALADA,
-  blocoDaRespostaFalada,
-  type VozResolvidaDoTurno,
+  VOICE_REPLY_BLOCK,
+  voiceReplyBlock,
+  type ResolvedTurnVoice,
 } from "@/lib/agent-engine/agent/voz-do-turno";
 
-const VOICE: VozResolvidaDoTurno = { apiKey: "sk", voiceId: "v1", formato: "ogg_opus" };
+const VOICE: ResolvedTurnVoice = { apiKey: "sk", voiceId: "v1", formato: "ogg_opus" };
 
 describe("the spoken response block", () => {
   it("only enters when the shift is about to speak", () => {
-    expect(blocoDaRespostaFalada(null)).toBeNull();
-    expect(blocoDaRespostaFalada(VOICE)).toBe(BLOCO_DA_RESPOSTA_FALADA);
+    expect(voiceReplyBlock(null)).toBeNull();
+    expect(voiceReplyBlock(VOICE)).toBe(VOICE_REPLY_BLOCK);
   });
 
   it("asks what makes a voice note good to listen to — short, an idea, without a list or acronym", () => {
-    const b = BLOCO_DA_RESPOSTA_FALADA;
+    const b = VOICE_REPLY_BLOCK;
     expect(b).toContain("NOTA DE VOZ");
     expect(b).toContain("20 segundos");
     expect(b).toMatch(/uma ideia por vez/i);
@@ -33,8 +33,8 @@ describe("in the turn, the voice is resolved before `system` — and the block e
   const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
 
   it("solve the voice → assemble the block → add the `system`, in that order", () => {
-    const resolve = source.indexOf("await resolverVozDoTurno({");
-    const block = source.indexOf("blocoDaRespostaFalada(vozParaEsteTurno)");
+    const resolve = source.indexOf("await resolveTurnVoice({");
+    const block = source.indexOf("voiceReplyBlock(vozParaEsteTurno)");
     const junta = source.indexOf("const system = blocosResidentes.join(");
     expect(resolve).toBeGreaterThan(-1);
     expect(block).toBeGreaterThan(resolve);
@@ -44,6 +44,6 @@ describe("in the turn, the voice is resolved before `system` — and the block e
   });
 
   it("the block goes to the `system` blocks, it is not only calculated", () => {
-    expect(source).toMatch(/const blocoDaVoz = blocoDaRespostaFalada\(vozParaEsteTurno\);\s*if \(blocoDaVoz\) blocosResidentes\.push\(blocoDaVoz\);/);
+    expect(source).toMatch(/const blocoDaVoz = voiceReplyBlock\(vozParaEsteTurno\);\s*if \(blocoDaVoz\) blocosResidentes\.push\(blocoDaVoz\);/);
   });
 });

@@ -1,20 +1,20 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-export const CHAVE_DA_DENSIDADE = "quadro:densidade";
+export const DENSITY_KEY = "quadro:densidade";
 
-export type DensidadeDoQuadro = "confortavel" | "compacta";
+export type BoardDensity = "confortavel" | "compacta";
 
-export function useDensidadeDoQuadro(): {
-  densidade: DensidadeDoQuadro;
+export function useBoardDensity(): {
+  densidade: BoardDensity;
   compacta: boolean;
   alternar: () => void;
 } {
-  const [density, setDensity] = useState<DensidadeDoQuadro>("confortavel");
+  const [density, setDensity] = useState<BoardDensity>("confortavel");
 
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(CHAVE_DA_DENSIDADE) === "compacta") {
+      if (window.localStorage.getItem(DENSITY_KEY) === "compacta") {
         setDensity("compacta");
       }
     } catch {
@@ -26,9 +26,9 @@ export function useDensidadeDoQuadro(): {
 
   const toggle = useCallback(() => {
     setDensity((current) => {
-      const next: DensidadeDoQuadro = current === "compacta" ? "confortavel" : "compacta";
+      const next: BoardDensity = current === "compacta" ? "confortavel" : "compacta";
       try {
-        window.localStorage.setItem(CHAVE_DA_DENSIDADE, next);
+        window.localStorage.setItem(DENSITY_KEY, next);
       } catch {
         // idem: gravar é o ideal, não o requisito.
       }

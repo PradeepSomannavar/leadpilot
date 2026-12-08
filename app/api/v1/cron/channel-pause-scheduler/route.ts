@@ -7,19 +7,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  acaoDaAgenda,
-  canalElegivelParaPausa,
-  canalElegivelParaRetomada,
-  janelaQueHerdaAPausa,
-  type AgendaDePausa,
+  scheduleAction,
+  channelEligibleForPause,
+  channelEligibleForResume,
+  windowInheritingPause,
+  type PauseSchedule,
 } from "@/lib/channels/agenda-de-pausa";
-import { sincronizarAvisoDoAgendador } from "@/lib/channels/aviso-do-agendador";
-import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { synchronizeSchedulerNotice } from "@/lib/channels/aviso-do-agendador";
+import { synchronizePauseNotice } from "@/lib/channels/central-de-pausa";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ const SCHEDULE_LIMIT = 200;
  */
 const CHANNEL_LIMIT = 1000;
 
-export type ResumoDaRodada = {
+export type RoundSummary = {
   avaliadas: number;
   pausadas: number;
   retomadas: number;
@@ -45,7 +45,7 @@ export type ResumoDaRodada = {
   falhas: number;
 };
 
-type ScheduleRow = AgendaDePausa & {
+type ScheduleRow = PauseSchedule & {
   id: string;
   organization_id: string;
   channel_session_id: string | null;
@@ -109,7 +109,7 @@ async function pauseSchedule(
   for (const channel of channels) {
         // Only channels that are ACTIVE: one already paused (manually or by another window)
         // doesn't change ownership — that's why the schedule doesn't take over a manual pause …
-    if (!canalElegivelParaPausa(channel.metadata)) continue;
+    if (!channelEligibleForPause(channel.metadata)) continue;
     const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
       p_org: schedule.organization_id,
       p_canal: channel.id,
@@ -129,7 +129,7 @@ async function pauseSchedule(
     paused++;
     affectedIds.push(channel.id);
         // Best effort and never throws: the pause has already been recorded by the RPC.
-    await sincronizarAvisoDePausa(
+    await synchronizePauseNotice(
       db,
       { id: channel.id, organization_id: schedule.organization_id },
       { autor: WINDOW_AUTHOR, agora: now },
@@ -176,10 +176,10 @@ async function resumeSchedule(
 
   for (const channel of channels) {
         // The rule: paused by THIS window, and still paused. Manual pauses stay.
-    if (!canalElegivelParaRetomada(channel.metadata, schedule.id)) continue;
+    if (!channelEligibleForResume(channel.metadata, schedule.id)) continue;
         // Another open window covers the channel: it stays paused and ownership passes to
         // that window — its end is what resumes it. Same write, only the schedule source changes.
-    const heir = janelaQueHerdaAPausa(schedule, channel.id, live, now);
+    const heir = windowInheritingPause(schedule, channel.id, live, now);
     const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
       p_org: schedule.organization_id,
       p_canal: channel.id,
@@ -201,7 +201,7 @@ async function resumeSchedule(
       continue;
     }
     resumed++;
-    await sincronizarAvisoDePausa(
+    await synchronizePauseNotice(
       db,
       { id: channel.id, organization_id: schedule.organization_id },
       { autor: WINDOW_AUTHOR, agora: now },
@@ -234,12 +234,12 @@ async function resumeSchedule(
   * One full tick. `agora` is INJECTED: the cron passes `new Date()`, the test
   * passes fixed instants — the window-end boundary is proven without sleeping. …
  */
-export async function aplicarAgendas(
+export async function applySchedules(
   db: SupabaseClient,
   now: Date,
   requestId: string = randomUUID(),
-): Promise<ResumoDaRodada> {
-  const summary: ResumoDaRodada = {
+): Promise<RoundSummary> {
+  const summary: RoundSummary = {
     avaliadas: 0,
     pausadas: 0,
     retomadas: 0,
@@ -251,7 +251,7 @@ export async function aplicarAgendas(
     falhas: 0,
   };
 
-  const suspended = new Set(await idsDeOrgsParadas(db));
+  const suspended = new Set(await inactiveOrgIds(db));
 
   const { data, error } = await db
     .from("channel_schedules")
@@ -273,7 +273,7 @@ export async function aplicarAgendas(
     }
 
     summary.avaliadas++;
-    const action = acaoDaAgenda(schedule, now);
+    const action = scheduleAction(schedule, now);
 
     if (action === "aguardando" || action === "nada") {
       summary.semMudanca++;
@@ -323,14 +323,14 @@ export async function aplicarAgendas(
 }
 
 /** The tick WITH the Central notice (criterion 6 of #2388). */
-export async function aplicarAgendasEavisar(
+export async function applySchedulesAndNotify(
   db: SupabaseClient,
   now: Date,
   requestId: string = randomUUID(),
-): Promise<ResumoDaRodada> {
+): Promise<RoundSummary> {
   try {
-    const summary = await aplicarAgendas(db, now, requestId);
-    await sincronizarAvisoDoAgendador(
+    const summary = await applySchedules(db, now, requestId);
+    await synchronizeSchedulerNotice(
       db,
       summary.falhas > 0
         ? {
@@ -343,7 +343,7 @@ export async function aplicarAgendasEavisar(
     return summary;
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
-    await sincronizarAvisoDoAgendador(db, { estado: "falhou", motivo: detail }, logger);
+    await synchronizeSchedulerNotice(db, { estado: "falhou", motivo: detail }, logger);
     throw e;
   }
 }
@@ -355,18 +355,18 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
     // #3694 (credit: @webtecnica): with no live window (nothing `scheduled`/`running`
     // that has started), the tick returned empty 120 out of 120 times.
-  if (await recursoOcioso("pausa_de_canal")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("pausa_de_canal")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const db = createAdminClient();
 
   try {
-    const summary = await aplicarAgendasEavisar(db, new Date(), requestId);
+    const summary = await applySchedulesAndNotify(db, new Date(), requestId);
     if (summary.falhas > 0) {
             // A cron failure is a visible error, not silence: log it with the number.
       logger.error("[channel-pause-scheduler] batida com falhas de escrita", {

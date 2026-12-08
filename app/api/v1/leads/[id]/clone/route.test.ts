@@ -41,7 +41,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => ({ source: "user", reason: "clone_cross_pipeline" }),
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";

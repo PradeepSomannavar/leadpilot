@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { PACING_DEFAULTS, type PacingKnobs } from './defaults';
 import {
   decidePacing,
-  janelaDeEnvioAberta,
-  janelaDeProspeccaoAberta,
-  proximaAberturaDaProspeccao,
+  isSendWindowOpen,
+  isProspectingWindowOpen,
+  nextProspectingOpening,
 } from './engine';
-import { parseDiasDaProspeccao } from './store';
+import { parseProspectingDays } from './store';
 
 
 const SAT_10H = new Date('2026-10-10T10:00:00-03:00');
@@ -33,41 +33,41 @@ const ALL_WEEK = [0, 1, 2, 3, 4, 5, 6];
 
 describe("prospecting days per connection (0642)", () => {
   it("parseDiasDaProspeccao filters, deduplicates and sorts; empty or strange means null", () => {
-    expect(parseDiasDaProspeccao([5, 1, 1, 0])).toEqual([0, 1, 5]);
-    expect(parseDiasDaProspeccao([])).toBeNull();
-    expect(parseDiasDaProspeccao(null)).toBeNull();
-    expect(parseDiasDaProspeccao(undefined)).toBeNull();
-    expect(parseDiasDaProspeccao('seg-sex')).toBeNull();
-    expect(parseDiasDaProspeccao([1, 7, -1, 2.5, '3'])).toEqual([1]);
-    expect(parseDiasDaProspeccao([9, 'x'])).toBeNull();
+    expect(parseProspectingDays([5, 1, 1, 0])).toEqual([0, 1, 5]);
+    expect(parseProspectingDays([])).toBeNull();
+    expect(parseProspectingDays(null)).toBeNull();
+    expect(parseProspectingDays(undefined)).toBeNull();
+    expect(parseProspectingDays('seg-sex')).toBeNull();
+    expect(parseProspectingDays([1, 7, -1, 2.5, '3'])).toEqual([1]);
+    expect(parseProspectingDays([9, 'x'])).toBeNull();
   });
 
   it("independent Sunday: replies without prospecting", () => {
     const k = knobs({ allowSunday: true, prospeccaoDias: MON_TO_FRI });
-    expect(janelaDeEnvioAberta(SUN_10H, k)).toBe(true);
-    expect(janelaDeProspeccaoAberta(SUN_10H, k)).toBe(false);
+    expect(isSendWindowOpen(SUN_10H, k)).toBe(true);
+    expect(isProspectingWindowOpen(SUN_10H, k)).toBe(false);
   });
 
   it("independent Sunday in reverse: prospects without replying", () => {
     const k = knobs({ allowSunday: false, prospeccaoDias: ALL_WEEK });
-    expect(janelaDeEnvioAberta(SUN_10H, k)).toBe(false);
-    expect(janelaDeProspeccaoAberta(SUN_10H, k)).toBe(true);
+    expect(isSendWindowOpen(SUN_10H, k)).toBe(false);
+    expect(isProspectingWindowOpen(SUN_10H, k)).toBe(true);
   });
 
   it("Saturday excluded, Monday included", () => {
     const k = knobs({ prospeccaoDias: MON_TO_FRI });
-    expect(janelaDeProspeccaoAberta(SAT_10H, k)).toBe(false);
-    expect(janelaDeProspeccaoAberta(MON_10H, k)).toBe(true);
+    expect(isProspectingWindowOpen(SAT_10H, k)).toBe(false);
+    expect(isProspectingWindowOpen(MON_10H, k)).toBe(true);
   });
 
   it("time still applies on an allowed day", () => {
     const k = knobs({ prospeccaoDias: MON_TO_FRI });
-    expect(janelaDeProspeccaoAberta(MON_23H, k)).toBe(false);
+    expect(isProspectingWindowOpen(MON_23H, k)).toBe(false);
   });
 
   it("deferral reaches the next ALLOWED DAY opening", () => {
     const k = knobs({ prospeccaoDias: MON_TO_FRI });
-    const nextValue = proximaAberturaDaProspeccao(SAT_10H, k, () => 0);
+    const nextValue = nextProspectingOpening(SAT_10H, k, () => 0);
     expect(dayInTimezone(nextValue)).toBe('Mon');
     expect(hourInTimezone(nextValue)).toBe(7);
   });
@@ -113,7 +113,7 @@ describe("prospecting days per connection (0642)", () => {
   it("an empty array falls back to the old rule instead of blocking the loop", () => {
     const k = knobs({ allowSunday: false, prospeccaoDias: [] });
 
-    expect(janelaDeProspeccaoAberta(SUN_10H, k)).toBe(false);
+    expect(isProspectingWindowOpen(SUN_10H, k)).toBe(false);
     const veto = decidePacing({
       now: SUN_10H,
       knobs: k,

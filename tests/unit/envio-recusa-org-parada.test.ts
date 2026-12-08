@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -40,9 +40,9 @@ describe("sendMessageHandler × stopped organization", () => {
     async (status) => {
       const fetchMock = vi.fn();
       vi.stubGlobal("fetch", fetchMock);
-      const { supabase, mensagens: messages } = criarDubleDoHandler({ conversation: conversation, organizacao: { settings: {}, status } });
+      const { supabase, mensagens: messages } = createHandlerDouble({ conversation: conversation, organizacao: { settings: {}, status } });
       const error = await sendMessageHandler(supabase, ctx, text).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(OrgNaoOperanteError);
+      expect(error).toBeInstanceOf(InactiveOrgError);
       expect(error).toMatchObject({ status: 403, code: "org_suspended", terminal: true });
       expect(messages).toHaveLength(0);
       expect(fetchMock).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ describe("sendMessageHandler × stopped organization", () => {
   it("org active follows the usual path (control)", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", "");
     vi.stubEnv("WAHA_API_KEY", "");
-    const { supabase } = criarDubleDoHandler({ conversation: conversation, organizacao: { settings: {}, status: "active" } });
+    const { supabase } = createHandlerDouble({ conversation: conversation, organizacao: { settings: {}, status: "active" } });
     const msg = await sendMessageHandler(supabase, ctx, text);
     expect(msg.status).toBe("queued");
   });

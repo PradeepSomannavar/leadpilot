@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { tabToFilter } from "@/components/inbox/InboxLayout";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const root = process.cwd();
 const source = (rel: string) => readFileSync(join(root, rel), "utf8");
@@ -80,8 +80,8 @@ describe("the archive button", () => {
   });
 
   it("the button strings exist in the dictionary (pt-BR and es)", () => {
-    expect(traduzir("Arquivar")).toBe("Archive");
-    expect(traduzir("Arquivadas")).toBe("Archived");
-    expect(traduzir("Arquivar esta conversa?")).toBe("Archive this conversation?");
+    expect(translate("Arquivar")).toBe("Archive");
+    expect(translate("Arquivadas")).toBe("Archived");
+    expect(translate("Arquivar esta conversa?")).toBe("Archive this conversation?");
   });
 });

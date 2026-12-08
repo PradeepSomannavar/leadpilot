@@ -3,12 +3,12 @@ import { test, expect, type Page } from "./helpers/test";
 
 test.describe.configure({ timeout: 60_000 });
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 import { createClient } from "@supabase/supabase-js";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
 const KEY_MODULE = "MODULO_BANCO_EXTERNO";
@@ -16,13 +16,13 @@ const WAIT = 30_000;
 
 const suffix = Date.now().toString(36).slice(-4);
 const NAME_OF_CONNECTION = `Conexão E2E receitas ${suffix}`;
-let creds: CredsE2E;
+let creds: E2eCredentials;
 let connectionId: string;
 let moduleBefore: string | null = null;
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
-async function loginHowAgent(page: Page, creds: CredsE2E): Promise<void> {
+async function loginHowAgent(page: Page, creds: E2eCredentials): Promise<void> {
   const user = creds.users.agent;
   expect(user?.email, "sem `users.agent` em .e2e-creds.json — rode seed-e2e-credentials.ts").toBeTruthy();
   await page.goto("/login");
@@ -43,7 +43,7 @@ async function readConnection(): Promise<{ db_type: string; receitas: unknown[] 
 }
 
 test.beforeAll(async () => {
-  creds = lerCreds();
+  creds = readCredentials();
 
   const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
   if (mod.error) throw mod.error;
@@ -92,7 +92,7 @@ test.afterAll(async () => {
 });
 
 test("admin adds woocommerce recipe, saves and persists after reload", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
   await page.goto(`/app/integracao-dados/${connectionId}`);
 
   await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });
@@ -119,7 +119,7 @@ test("admin adds woocommerce recipe, saves and persists after reload", async ({ 
 });
 
 test("user agent does not see the save button", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
   await page.goto(`/app/integracao-dados/${connectionId}`);
   await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });
   await page.getByRole("button", { name: /adicionar receita/i }).click();
@@ -140,7 +140,7 @@ test("user agent does not see the save button", async ({ page }) => {
 });
 
 test("preview with unreachable bank shows readable message", async ({ page }) => {
-  await loginComoAdmin(page, creds);
+  await loginAsAdmin(page, creds);
   await page.goto(`/app/integracao-dados/${connectionId}`);
 
   await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });

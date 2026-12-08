@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { estadoDosDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { internalDestinationsState } from "@/lib/automation/destinos-internos-autorizados";
+import { translate } from "@/lib/i18n/dicionario";
 
-import { FormularioDeDestinosInternos } from "./_form";
+import { InternalDestinationsForm } from "./_form";
 
 export const metadata = { title: "Internal destinations" };
 export const dynamic = "force-dynamic";
@@ -17,22 +17,22 @@ export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
 
-  const state = await estadoDosDestinosInternos();
+  const state = await internalDestinationsState();
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Internal destinations", user.idioma)}
+          {translate("Internal destinations", user.idioma)}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Addresses on this server's network that the installation can reach.",
             user.idioma,
           )}
         </p>
       </div>
-      <FormularioDeDestinosInternos
+      <InternalDestinationsForm
         listaInicial={[...state.lista]}
         vemDoPiso={state.vemDoPiso}
       />

@@ -1,9 +1,9 @@
 
 
-import { baseDoStorage, urlPublicaDoLogo } from "./logo";
+import { storageBase, publicLogoUrl } from "./logo";
 
 
-export function letraDoIcone(name: string): string | null {
+export function iconLetter(name: string): string | null {
   for (const character of name.trim()) {
     if (/\p{L}|\p{N}/u.test(character)) return character.toUpperCase();
   }
@@ -11,19 +11,19 @@ export function letraDoIcone(name: string): string | null {
 }
 
 
-export const ICONE_DESENHADO = "/icon";
+export const DRAWN_ICON = "/icon";
 
 
-export function iconeDaAba(
+export function tabIcon(
   faviconPath: string | null | undefined,
-  base: string = baseDoStorage(),
+  base: string = storageBase(),
 ): string {
   const path = (faviconPath ?? "").trim();
-  if (path.length === 0 || base.length === 0) return ICONE_DESENHADO;
-  return urlPublicaDoLogo(path, base);
+  if (path.length === 0 || base.length === 0) return DRAWN_ICON;
+  return publicLogoUrl(path, base);
 }
 
 
-export function sufixoDoIcone(faviconPath: string | null | undefined): string {
+export function iconSuffix(faviconPath: string | null | undefined): string {
   return faviconPath ? `?v=${encodeURIComponent(faviconPath)}` : "";
 }

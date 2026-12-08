@@ -1,11 +1,11 @@
 import type { MessageStatusEvent } from "./webhook";
 
-export type CarimbosAnteriores = { delivered_at?: string | null };
+export type PreviousTimestamps = { delivered_at?: string | null };
 
 export function statusUpdate(
   e: MessageStatusEvent,
   now: string,
-  previous: CarimbosAnteriores = {},
+  previous: PreviousTimestamps = {},
 ): Record<string, unknown> {
   const update: Record<string, unknown> = {
     status: e.status === "failed" ? "failed" : "sent",

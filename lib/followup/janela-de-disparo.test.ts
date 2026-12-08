@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { decidirAdiamentoPorJanela } from "./janela-de-disparo";
+import { decideWindowDeferral } from "./janela-de-disparo";
 
 
 type Tables = Record<string, Record<string, unknown> | null | undefined>;
@@ -57,7 +57,7 @@ function inputs(overrides: Partial<Tables> = {}): Tables {
 }
 
 function decide(tablesLocal: Tables, nowISO: string, failuresLocal: Record<string, string> = {}) {
-  return decidirAdiamentoPorJanela(admin(tablesLocal, failuresLocal), {
+  return decideWindowDeferral(admin(tablesLocal, failuresLocal), {
     organizationId: ORG,
     contactId: CONTACT,
     conversationId: CONVERSATION,

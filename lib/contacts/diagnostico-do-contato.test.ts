@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  aplicarDiagnostico,
-  autoriaDoAgente,
-  autoriaDoUsuario,
-  CHAVES_DO_DIAGNOSTICO,
-  cnpjInvalido,
-  diagnosticoVazio,
-  escritoPelaIA,
-  gravacaoDaAba,
-  lerDiagnostico,
-  podeEditarDiagnostico,
-  segmentoDoContatoNovo,
-  textosDoDiagnostico,
-  type TextosDoDiagnostico,
+  applyDiagnostic,
+  agentAuthorship,
+  userAuthorship,
+  DIAGNOSTIC_KEYS,
+  invalidCnpj,
+  emptyDiagnostic,
+  writtenByAI,
+  tabWrite,
+  readDiagnostic,
+  canEditDiagnostic,
+  newContactSegment,
+  diagnosticTexts,
+  type DiagnosticTexts,
 } from "./diagnostico-do-contato";
 
 const AGENT = "11111111-1111-4111-8111-111111111111";
@@ -21,7 +21,7 @@ const USER = "22222222-2222-4222-8222-222222222222";
 const CNPJ = "11222333000181";
 const NOW = new Date("2026-11-14T15:00:00.000Z");
 
-const EMPTY: TextosDoDiagnostico = {
+const EMPTY: DiagnosticTexts = {
   segmento: "",
   cnpj: "",
   resumo: "",
@@ -31,7 +31,7 @@ const EMPTY: TextosDoDiagnostico = {
 
 describe("Keys live in custom_fields with agreed names", () => {
   it("Freezes names because the agent tool and first message read the same keys", () => {
-    expect(CHAVES_DO_DIAGNOSTICO).toEqual({
+    expect(DIAGNOSTIC_KEYS).toEqual({
       segmento: "segmento",
       cnpj: "documento_cnpj",
       resumo: "diag_resumo",
@@ -45,13 +45,13 @@ describe("Keys live in custom_fields with agreed names", () => {
 
 describe("lerDiagnostico — tolerant reading", () => {
   it("Reads text, authorship and date", () => {
-    const read = lerDiagnostico({
+    const read = readDiagnostic({
       segmento: "  Clínica odontológica ",
       documento_cnpj: CNPJ,
       diag_resumo: "Agenda cheia de buracos.",
       diag_oferta: "Lembrete de consulta.",
       diag_observacoes: "Falar com a Bia.",
-      diag_por: autoriaDoAgente(AGENT),
+      diag_por: agentAuthorship(AGENT),
       diag_em: NOW.toISOString(),
     });
     expect(read).toEqual({
@@ -66,7 +66,7 @@ describe("lerDiagnostico — tolerant reading", () => {
   });
 
   it("⭐ An invalidly formatted value is omitted without crashing reading", () => {
-    const readLocal = lerDiagnostico({
+    const readLocal = readDiagnostic({
       segmento: ["varejo", "atacado"],
       documento_cnpj: "11.222.333/0001-00",
       diag_resumo: 42,
@@ -79,30 +79,30 @@ describe("lerDiagnostico — tolerant reading", () => {
   });
 
   it("Accepts missing custom_fields", () => {
-    expect(lerDiagnostico(null)).toEqual({});
-    expect(diagnosticoVazio(lerDiagnostico(undefined))).toBe(true);
+    expect(readDiagnostic(null)).toEqual({});
+    expect(emptyDiagnostic(readDiagnostic(undefined))).toBe(true);
   });
 
   it("Masked and alphanumeric CNPJ values are accepted and stored unmasked", () => {
-    expect(lerDiagnostico({ documento_cnpj: "11.222.333/0001-81" }).cnpj).toBe(CNPJ);
-    expect(lerDiagnostico({ documento_cnpj: "12.ABC.345/01DE-35" }).cnpj).toBe("12ABC34501DE35");
-    expect(textosDoDiagnostico({ cnpj: CNPJ }).cnpj).toBe("11.222.333/0001-81");
+    expect(readDiagnostic({ documento_cnpj: "11.222.333/0001-81" }).cnpj).toBe(CNPJ);
+    expect(readDiagnostic({ documento_cnpj: "12.ABC.345/01DE-35" }).cnpj).toBe("12ABC34501DE35");
+    expect(diagnosticTexts({ cnpj: CNPJ }).cnpj).toBe("11.222.333/0001-81");
   });
 
   it("cnpjInvalido: empty is not an error; an incorrect check digit is", () => {
-    expect(cnpjInvalido("")).toBe(false);
-    expect(cnpjInvalido("11.222.333/0001-81")).toBe(false);
-    expect(cnpjInvalido("11.222.333/0001-00")).toBe(true);
-    expect(cnpjInvalido("CNPJ: 11.222.333/0001-81")).toBe(true);
+    expect(invalidCnpj("")).toBe(false);
+    expect(invalidCnpj("11.222.333/0001-81")).toBe(false);
+    expect(invalidCnpj("11.222.333/0001-00")).toBe(true);
+    expect(invalidCnpj("CNPJ: 11.222.333/0001-81")).toBe(true);
   });
 });
 
 describe("AI authorship badge", () => {
   it("⭐ Only when diag_por belongs to an agent", () => {
-    expect(escritoPelaIA(lerDiagnostico({ diag_por: autoriaDoAgente(AGENT) }))).toBe(true);
-    expect(escritoPelaIA(lerDiagnostico({ diag_por: autoriaDoUsuario(USER) }))).toBe(false);
-    expect(escritoPelaIA(lerDiagnostico({}))).toBe(false);
-    expect(escritoPelaIA(lerDiagnostico({ diag_por: "agente:qualquer" }))).toBe(false);
+    expect(writtenByAI(readDiagnostic({ diag_por: agentAuthorship(AGENT) }))).toBe(true);
+    expect(writtenByAI(readDiagnostic({ diag_por: userAuthorship(USER) }))).toBe(false);
+    expect(writtenByAI(readDiagnostic({}))).toBe(false);
+    expect(writtenByAI(readDiagnostic({ diag_por: "agente:qualquer" }))).toBe(false);
   });
 });
 
@@ -114,11 +114,11 @@ describe("aplicarDiagnostico — complete replacement object for PATCH", () => {
       convenio: "Unimed",
       numero_de_filiais: 3,
     };
-    const newLocal = aplicarDiagnostico(
+    const newLocal = applyDiagnostic(
       before,
       EMPTY,
       { ...EMPTY, segmento: "Padaria", resumo: "Sem cardápio online." },
-      autoriaDoUsuario(USER),
+      userAuthorship(USER),
       NOW,
     );
     expect(newLocal).toEqual({
@@ -132,13 +132,13 @@ describe("aplicarDiagnostico — complete replacement object for PATCH", () => {
 
   it("⭐ Touches only the CHANGED key; an unreadable same-name organization field remains", () => {
     const beforeLocal = { segmento: ["varejo"], diag_observacoes: "antiga" };
-    const initial = textosDoDiagnostico(lerDiagnostico(beforeLocal));
+    const initial = diagnosticTexts(readDiagnostic(beforeLocal));
     expect(initial.segmento).toBe("");
-    const newLocal2 = aplicarDiagnostico(
+    const newLocal2 = applyDiagnostic(
       beforeLocal,
       initial,
       { ...initial, observacoes: "nova" },
-      autoriaDoUsuario(USER),
+      userAuthorship(USER),
       NOW,
     );
     expect(newLocal2).toEqual({ segmento: ["varejo"], diag_observacoes: "nova" });
@@ -147,69 +147,69 @@ describe("aplicarDiagnostico — complete replacement object for PATCH", () => {
   it("Empty removes the key; without diagnosis or offer, removes authorship and date too", () => {
     const beforeLocal2 = {
       diag_resumo: "x",
-      diag_por: autoriaDoAgente(AGENT),
+      diag_por: agentAuthorship(AGENT),
       diag_em: NOW.toISOString(),
       link_site: "exemplo.com.br",
     };
-    const initialLocal = textosDoDiagnostico(lerDiagnostico(beforeLocal2));
-    const newLocal3 = aplicarDiagnostico(beforeLocal2, initialLocal, { ...initialLocal, resumo: "  " }, autoriaDoUsuario(USER));
+    const initialLocal = diagnosticTexts(readDiagnostic(beforeLocal2));
+    const newLocal3 = applyDiagnostic(beforeLocal2, initialLocal, { ...initialLocal, resumo: "  " }, userAuthorship(USER));
     expect(newLocal3).toEqual({ link_site: "exemplo.com.br" });
   });
 
   it("Editing AI text removes its badge; adding only an observation does not", () => {
-    const beforeLocal3 = { diag_resumo: "da IA", diag_por: autoriaDoAgente(AGENT), diag_em: "2026-11-01T10:00:00.000Z" };
-    const initialLocal2 = textosDoDiagnostico(lerDiagnostico(beforeLocal3));
+    const beforeLocal3 = { diag_resumo: "da IA", diag_por: agentAuthorship(AGENT), diag_em: "2026-11-01T10:00:00.000Z" };
+    const initialLocal2 = diagnosticTexts(readDiagnostic(beforeLocal3));
 
-    const onlyObservation = aplicarDiagnostico(beforeLocal3, initialLocal2, { ...initialLocal2, observacoes: "ligar terça" }, autoriaDoUsuario(USER), NOW);
+    const onlyObservation = applyDiagnostic(beforeLocal3, initialLocal2, { ...initialLocal2, observacoes: "ligar terça" }, userAuthorship(USER), NOW);
     expect(onlyObservation.diag_por).toBe(`agente:${AGENT}`);
     expect(onlyObservation.diag_em).toBe("2026-11-01T10:00:00.000Z");
 
-    const edited = aplicarDiagnostico(beforeLocal3, initialLocal2, { ...initialLocal2, resumo: "revisado" }, autoriaDoUsuario(USER), NOW);
+    const edited = applyDiagnostic(beforeLocal3, initialLocal2, { ...initialLocal2, resumo: "revisado" }, userAuthorship(USER), NOW);
     expect(edited.diag_por).toBe(`usuario:${USER}`);
-    expect(escritoPelaIA(lerDiagnostico(edited))).toBe(false);
+    expect(writtenByAI(readDiagnostic(edited))).toBe(false);
   });
 
   it("Valid CNPJ is stored unmasked; invalid CNPJ is not saved", () => {
-    const valid = aplicarDiagnostico({}, EMPTY, { ...EMPTY, cnpj: "11.222.333/0001-81" }, autoriaDoUsuario(USER));
+    const valid = applyDiagnostic({}, EMPTY, { ...EMPTY, cnpj: "11.222.333/0001-81" }, userAuthorship(USER));
     expect(valid).toEqual({ documento_cnpj: CNPJ });
-    const invalid = aplicarDiagnostico(
+    const invalid = applyDiagnostic(
       { documento_cnpj: CNPJ },
-      textosDoDiagnostico({ cnpj: CNPJ }),
+      diagnosticTexts({ cnpj: CNPJ }),
       { ...EMPTY, cnpj: "11.222.333/0001-00" },
-      autoriaDoUsuario(USER),
+      userAuthorship(USER),
     );
     expect(invalid).toEqual({ documento_cnpj: CNPJ });
   });
 
   it("Nothing changed: returns identical content", () => {
     const beforeLocal4 = { diag_resumo: "x", link_site: "exemplo.com.br" };
-    const initialLocal3 = textosDoDiagnostico(lerDiagnostico(beforeLocal4));
-    expect(aplicarDiagnostico(beforeLocal4, initialLocal3, initialLocal3, autoriaDoUsuario(USER))).toEqual(beforeLocal4);
+    const initialLocal3 = diagnosticTexts(readDiagnostic(beforeLocal4));
+    expect(applyDiagnostic(beforeLocal4, initialLocal3, initialLocal3, userAuthorship(USER))).toEqual(beforeLocal4);
   });
 });
 
 describe("segmentoDoContatoNovo — prospecting category becomes segment", () => {
   it("Copies the category with trimmed edges", () => {
-    expect(segmentoDoContatoNovo(" Dentista ")).toEqual({ segmento: "Dentista" });
+    expect(newContactSegment(" Dentista ")).toEqual({ segmento: "Dentista" });
   });
 
   it("Without a category, nothing", () => {
-    expect(segmentoDoContatoNovo(null)).toEqual({});
-    expect(segmentoDoContatoNovo("   ")).toEqual({});
+    expect(newContactSegment(null)).toEqual({});
+    expect(newContactSegment("   ")).toEqual({});
   });
 
   it("A long category is truncated at the limit, not discarded", () => {
-    expect(segmentoDoContatoNovo("a".repeat(500)).segmento).toHaveLength(120);
+    expect(newContactSegment("a".repeat(500)).segmento).toHaveLength(120);
   });
 });
 
 describe("segmentoDoContatoNovo — the organization's own field takes precedence", () => {
   it("⭐ An organization contact field named `segmento` excludes the Maps category", () => {
-    expect(segmentoDoContatoNovo("Dentista", ["convenio", "segmento"])).toEqual({});
+    expect(newContactSegment("Dentista", ["convenio", "segmento"])).toEqual({});
   });
 
   it("Fields with other names change nothing", () => {
-    expect(segmentoDoContatoNovo("Dentista", ["convenio", "segmento_antigo"])).toEqual({
+    expect(newContactSegment("Dentista", ["convenio", "segmento_antigo"])).toEqual({
       segmento: "Dentista",
     });
   });
@@ -220,24 +220,24 @@ describe("podeEditarDiagnostico — who edits the tab", () => {
   const common = { support: null };
 
   it("⭐ Attendants and higher roles can edit", () => {
-    expect(podeEditarDiagnostico(live, common, "agent")).toBe(true);
-    expect(podeEditarDiagnostico(live, common, "manager")).toBe(true);
-    expect(podeEditarDiagnostico(live, common, "admin")).toBe(true);
+    expect(canEditDiagnostic(live, common, "agent")).toBe(true);
+    expect(canEditDiagnostic(live, common, "manager")).toBe(true);
+    expect(canEditDiagnostic(live, common, "admin")).toBe(true);
   });
 
   it("⭐ Read-only viewers, missing roles and unknown roles cannot edit", () => {
-    expect(podeEditarDiagnostico(live, common, "viewer")).toBe(false);
-    expect(podeEditarDiagnostico(live, common, undefined)).toBe(false);
-    expect(podeEditarDiagnostico(live, common, "dono")).toBe(false);
+    expect(canEditDiagnostic(live, common, "viewer")).toBe(false);
+    expect(canEditDiagnostic(live, common, undefined)).toBe(false);
+    expect(canEditDiagnostic(live, common, "dono")).toBe(false);
   });
 
   it("⭐ An anonymized contact cannot be edited even by administrators", () => {
-    expect(podeEditarDiagnostico({ is_anonymized: true }, common, "admin")).toBe(false);
+    expect(canEditDiagnostic({ is_anonymized: true }, common, "admin")).toBe(false);
   });
 
   it("⭐ Read-only support cannot edit even with an administrator role", () => {
     expect(
-      podeEditarDiagnostico(live, { support: { access_mode: "support_readonly" } }, "admin"),
+      canEditDiagnostic(live, { support: { access_mode: "support_readonly" } }, "admin"),
     ).toBe(false);
   });
 });
@@ -249,15 +249,15 @@ describe("gravacaoDaAba — changes applied to the REREAD record", () => {
     const reread = {
       link_site: "exemplo.com.br",
       diag_resumo: "Texto da IA.",
-      diag_por: autoriaDoAgente(AGENT),
+      diag_por: agentAuthorship(AGENT),
       convenio: "Unimed",
     };
-    const newLocal4 = gravacaoDaAba(reread, {
+    const newLocal4 = tabWrite(reread, {
       inicial: initialLocal4,
       editado: { ...initialLocal4, observacoes: "Ligar depois das 14h." },
       linksIniciais: {},
       linksEditados: {},
-      autor: autoriaDoUsuario(USER),
+      autor: userAuthorship(USER),
       agora: NOW,
     });
     expect(newLocal4).toEqual({ ...reread, diag_observacoes: "Ligar depois das 14h." });
@@ -265,32 +265,32 @@ describe("gravacaoDaAba — changes applied to the REREAD record", () => {
 
   it("⭐ Editing a link does not remove an unreadable existing link_*", () => {
     const rereadLocal = { link_site: 42, convenio: "Unimed" };
-    const newLocal5 = gravacaoDaAba(rereadLocal, {
+    const newLocal5 = tabWrite(rereadLocal, {
       inicial: initialLocal4,
       editado: initialLocal4,
       linksIniciais: {},
       linksEditados: { bio: "paginadelinks.exemplo.com/loja" },
-      autor: autoriaDoUsuario(USER),
+      autor: userAuthorship(USER),
       agora: NOW,
     });
     expect(newLocal5).toEqual({ ...rereadLocal, link_bio: "paginadelinks.exemplo.com/loja" });
   });
 
   it("For the same key, the current person's write wins", () => {
-    const newLocal6 = gravacaoDaAba(
-      { diag_resumo: "Texto da IA.", diag_por: autoriaDoAgente(AGENT) },
+    const newLocal6 = tabWrite(
+      { diag_resumo: "Texto da IA.", diag_por: agentAuthorship(AGENT) },
       {
         inicial: initialLocal4,
         editado: { ...initialLocal4, resumo: "Texto da equipe." },
         linksIniciais: {},
         linksEditados: {},
-        autor: autoriaDoUsuario(USER),
+        autor: userAuthorship(USER),
         agora: NOW,
       },
     );
     expect(newLocal6).toEqual({
       diag_resumo: "Texto da equipe.",
-      diag_por: autoriaDoUsuario(USER),
+      diag_por: userAuthorship(USER),
       diag_em: NOW.toISOString(),
     });
   });

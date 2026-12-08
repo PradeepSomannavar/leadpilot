@@ -7,21 +7,21 @@ import type { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
-  lerFeed,
-  type FormatoDoFeed,
-  planejarRodada,
-  type ProdutoDoCatalogo,
-  resumoDoPlano,
+  readFeed,
+  type FeedFormat,
+  planRound,
+  type CatalogProduct,
+  planSummary,
 } from "@/lib/catalogo/feed";
-import { aplicarPlano, type BancoDoFeed, type CamposDoUpdate, type LinhaDoProduto } from "@/lib/catalogo/feed-aplicacao";
-import { REF_DO_AVISO } from "@/lib/catalogo/fonte-do-feed";
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalogo/feed-aplicacao";
+import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
+import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { idleResource } from "@/lib/cron/piso-ocioso";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { inactiveOrgIds } from "@/lib/organizacao/operante";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 const MAXIMUM_SOURCES = 200;
 
 /** On the 3rd run in a row without being able to read the feed (6 h), it opens a notice in Central. */
-export const LIMITE_DE_FALHAS = 3;
+export const FAILURE_LIMIT = 3;
 
 
 /**
@@ -46,11 +46,11 @@ interface FeedSource {
   organization_id: string;
   falhas_seguidas: number;
   url: string;
-  formato: FormatoDoFeed;
+  formato: FeedFormat;
   mapeamento: Record<string, string>;
 }
 
-export interface ResultadoDaFonte {
+export interface SourceResult {
   organization_id: string;
   criados: number;
   atualizados: number;
@@ -64,11 +64,11 @@ export interface ResultadoDaFonte {
   * Split from the handler so the test can exercise the RULE without setting up auth — the same
   * pattern as `sync-model-catalog`/`recover-stuck-messages`.
  */
-export async function sincronizarFontes(
+export async function syncSources(
   admin: ReturnType<typeof createAdminClient>,
-): Promise<ResultadoDaFonte[] | null> {
+): Promise<SourceResult[] | null> {
   // The MODULE GATE, before reading any source. `null` = off.
-  if (!(await moduloLigado(admin, "catalogo_por_feed"))) return null;
+  if (!(await isModuleEnabled(admin, "catalogo_por_feed"))) return null;
 
   const { data: sources, error } = await admin
     .from("catalog_feed_sources")
@@ -77,12 +77,12 @@ export async function sincronizarFontes(
     .limit(MAXIMUM_SOURCES);
   if (error) throw new Error(`fonte_do_catalogo_leitura_falhou: ${error.message}`);
 
-  const resultados: ResultadoDaFonte[] = [];
+  const resultados: SourceResult[] = [];
   const sourceList = (sources ?? []) as unknown as FeedSource[];
 
   // A suspended organization (suspended, redacted or archived) doesn't spend or go out to
   // the internet:
-  const suspended = sourceList.length > 0 ? new Set(await idsDeOrgsParadas(admin)) : new Set<string>();
+  const suspended = sourceList.length > 0 ? new Set(await inactiveOrgIds(admin)) : new Set<string>();
 
   for (const source of sourceList) {
     if (suspended.has(source.organization_id)) {
@@ -97,7 +97,7 @@ export async function sincronizarFontes(
       });
       continue;
     }
-    const summary: ResultadoDaFonte = {
+    const summary: SourceResult = {
       organization_id: source.organization_id,
       criados: 0,
       atualizados: 0,
@@ -107,10 +107,10 @@ export async function sincronizarFontes(
     };
 
     try {
-      const remoto = await buscarFeedDaUrl(source.url);
+      const remoto = await fetchFeedFromUrl(source.url);
       if (!remoto.ok) throw new Error(remoto.motivo);
 
-      const leitura = lerFeed(remoto.texto, source.formato === "csv" ? "csv" : "json");
+      const leitura = readFeed(remoto.texto, source.formato === "csv" ? "csv" : "json");
       if (!leitura.ok) throw new Error(leitura.motivo);
 
       const { data: existingRows, error: readError } = await admin
@@ -119,30 +119,30 @@ export async function sincronizarFontes(
         .eq("organization_id", source.organization_id);
       if (readError) throw new Error(readError.message);
 
-      const existing = ((existingRows ?? []) as unknown as ProdutoDoCatalogo[]).filter(
+      const existing = ((existingRows ?? []) as unknown as CatalogProduct[]).filter(
         (product) => product.id_externo !== null,
       );
 
-      const plano = planejarRodada(leitura.registros, {
+      const plano = planRound(leitura.registros, {
         existentes: existing,
         mapeamento: source.mapeamento ?? {},
       });
       // The deactivation lock (a feed with no recognizable item, or more than half offline):
       // nothing is applied and the run is a FAILURE — it counts toward the notice.
       if (plano.recusa) throw new Error(plano.recusa);
-      const counts = resumoDoPlano(plano);
+      const counts = planSummary(plano);
 
-      const moeda = await moedaDaOrganizacao(admin, source.organization_id);
+      const moeda = await organizationCurrency(admin, source.organization_id);
 
-      const store: BancoDoFeed = {
-        criar: async (row: LinhaDoProduto) => {
+      const store: FeedDatabase = {
+        criar: async (row: ProductRow) => {
           // The tenant goes EXPLICITLY in the payload, resolved from the source (not from the plan):
           const { error: insertError } = await admin
             .from("catalog_products")
             .insert({ ...row, organization_id: source.organization_id });
           return insertError ? insertError.message : null;
         },
-        atualizar: async (id: string, fields: CamposDoUpdate) => {
+        atualizar: async (id: string, fields: UpdateFields) => {
           const { error: updateError } = await admin
             .from("catalog_products")
             .update(fields)
@@ -160,7 +160,7 @@ export async function sincronizarFontes(
         },
       };
 
-      const aplicado = await aplicarPlano(store, plano, {
+      const aplicado = await applyPlan(store, plano, {
         orgId: source.organization_id,
         moeda,
         t: (text) => text,
@@ -180,7 +180,7 @@ export async function sincronizarFontes(
         .from("catalog_feed_sources")
         .update({ ultima_leitura_em: new Date().toISOString(), ultimo_resumo: summary, falhas_seguidas: 0, ultimo_erro: null })
         .eq("organization_id", source.organization_id);
-      if ((source.falhas_seguidas ?? 0) >= LIMITE_DE_FALHAS) await resolveAlert(admin, source);
+      if ((source.falhas_seguidas ?? 0) >= FAILURE_LIMIT) await resolveAlert(admin, source);
       resultados.push(summary);
     } catch (caught) {
       // A faulty source doesn't undo the others: it records and moves on.
@@ -207,7 +207,7 @@ export async function sincronizarFontes(
         });
       }
       // At the exact crossing of the limit: one notice per sequence of failures, not one per tick.
-      if (failures === LIMITE_DE_FALHAS) await openAlert(admin, source, falhou.falhou);
+      if (failures === FAILURE_LIMIT) await openAlert(admin, source, falhou.falhou);
       resultados.push(falhou);
     }
   }
@@ -225,11 +225,11 @@ async function openAlert(
     kind: "other",
     severity: "warn",
     status: "open",
-    ref_kind: REF_DO_AVISO,
+    ref_kind: NOTICE_REF,
     ref_id: source.id,
     title: "The feed catalog isn't syncing",
     body:
-      `The last ${LIMITE_DE_FALHAS} attempts to read the reseller's feed failed, so prices and products may be out of date. Last reason: ${motivo}. Check the address in Products; nothing was deactivated because of the failure, and the warning goes away on its own on the first successful read.`,
+      `The last ${FAILURE_LIMIT} attempts to read the reseller's feed failed, so prices and products may be out of date. Last reason: ${motivo}. Check the address in Products; nothing was deactivated because of the failure, and the warning goes away on its own on the first successful read.`,
   });
   if (error) {
     logger.error("[catalog-feed-sync] aviso de falha repetida não abriu", {
@@ -244,7 +244,7 @@ async function resolveAlert(admin: ReturnType<typeof createAdminClient>, source:
     .from("agent_inbox_items")
     .update({ status: "resolved", resolved_at: new Date().toISOString() })
     .eq("organization_id", source.organization_id)
-    .eq("ref_kind", REF_DO_AVISO)
+    .eq("ref_kind", NOTICE_REF)
     .eq("ref_id", source.id)
     .eq("status", "open");
   if (error) {
@@ -257,19 +257,19 @@ async function resolveAlert(admin: ReturnType<typeof createAdminClient>, source:
 
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("unauthorized", "cron secret missing or invalid", 401, { requestId });
   }
 
   // ─── THE GATE, BEFORE ANY READ ────────────────────────────────────────────
   // With no active source, this tick makes no request at all to PostgREST.
-  if (await recursoOcioso("catalogo_do_feed")) {
+  if (await idleResource("catalogo_do_feed")) {
     return ok({ pulado: "recurso_ocioso" }, { requestId });
   }
 
   try {
     const admin = createAdminClient();
-    const sources = await sincronizarFontes(admin);
+    const sources = await syncSources(admin);
     if (sources === null) return ok({ pulado: "modulo_desligado" }, { requestId });
     const total = sources.reduce(
       (accumulator, source) => ({

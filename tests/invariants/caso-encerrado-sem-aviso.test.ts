@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { encerrarChamadoPelaPessoa } from "@/lib/agent-engine/agent/human-cases";
+import { closeTicketAsHuman } from "@/lib/agent-engine/agent/human-cases";
 
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
@@ -99,7 +99,7 @@ describe("close by person: cancelled, note, clear bell and NO job", () => {
     const caseId = await openCalledLimpo("Cliente comprou em outra loja");
     const NOTE = "o cliente comprou em outra loja e pediu para encerrar";
 
-    expect(await encerrarChamadoPelaPessoa(pool, GOV_ORG, caseId, GOV_AGENT_A, NOTE)).toBe(true);
+    expect(await closeTicketAsHuman(pool, GOV_ORG, caseId, GOV_AGENT_A, NOTE)).toBe(true);
 
     const { rows: caseItem } = await pool.query<{ status: string; closed_at: string | null }>(
       `select status, closed_at from agent_cases where id = $1`,
@@ -138,7 +138,7 @@ describe("close by person: cancelled, note, clear bell and NO job", () => {
     await openNotice(WITHOUTAVISOAVISO, caseId);
     await openNotice(WITHOUTAVISOAVISONEIGHBOR, WITHOUTAVISOCASONEIGHBOR, "case_stale");
 
-    expect(await encerrarChamadoPelaPessoa(pool, GOV_ORG, caseId, GOV_AGENT_A, "não precisa mais")).toBe(
+    expect(await closeTicketAsHuman(pool, GOV_ORG, caseId, GOV_AGENT_A, "não precisa mais")).toBe(
       true,
     );
 
@@ -165,7 +165,7 @@ describe("close by person: cancelled, note, clear bell and NO job", () => {
       caseId,
     ]);
 
-    expect(await encerrarChamadoPelaPessoa(pool, GOV_ORG, caseId, GOV_AGENT_A, "tarde demais")).toBe(
+    expect(await closeTicketAsHuman(pool, GOV_ORG, caseId, GOV_AGENT_A, "tarde demais")).toBe(
       false,
     );
     const { rows } = await pool.query<{ status: string }>(
@@ -189,7 +189,7 @@ describe("close by person: cancelled, note, clear bell and NO job", () => {
         on conflict do nothing;
     `);
 
-    expect(await encerrarChamadoPelaPessoa(pool, OTHER_ORG, caseId, GOV_AGENT_A, "vizinho")).toBe(
+    expect(await closeTicketAsHuman(pool, OTHER_ORG, caseId, GOV_AGENT_A, "vizinho")).toBe(
       false,
     );
     const { rows } = await pool.query<{ status: string }>(

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 import { readFileSync } from "node:fs";
 
 const SERVER = "lib/mcp/server.ts";
 
 function sourceDo(path: string): string {
-  const target = arquivosDeCodigo(["lib/mcp"]).find((a) => caminhoRelativo(a) === path);
+  const target = sourceFiles(["lib/mcp"]).find((a) => relativePath(a) === path);
   if (!target) throw new Error(`não achei ${path} — a varredura mudou de forma`);
   return readFileSync(target, "utf8");
 }
@@ -20,7 +20,7 @@ describe("MCP ceiling is charged before the effect", () => {
   });
 
   it("S7 — verifyTetoMcp comes BEFORE tool.handler", () => {
-    const ceiling = SOURCE.indexOf("verificarTetoMcp(");
+    const ceiling = SOURCE.indexOf("checkMcpCap(");
     const handler = SOURCE.indexOf("tool.handler(");
 
     expect(ceiling, "verificarTetoMcp não é chamado em server.ts").toBeGreaterThan(-1);
@@ -28,14 +28,14 @@ describe("MCP ceiling is charged before the effect", () => {
   });
 
   it("the ceiling is charged before also scope and paper", () => {
-    const ceiling = SOURCE.indexOf("verificarTetoMcp(");
+    const ceiling = SOURCE.indexOf("checkMcpCap(");
     expect(ceiling).toBeLessThan(SOURCE.indexOf("ensureScope("));
     expect(ceiling).toBeLessThan(SOURCE.indexOf("ensureRole("));
   });
 
   it("the refusal goes through the catch that audits — the ceiling is charged WITHIN the try", () => {
     const tryValue = SOURCE.indexOf("try {");
-    const ceiling = SOURCE.indexOf("verificarTetoMcp(");
+    const ceiling = SOURCE.indexOf("checkMcpCap(");
     const catchValue = SOURCE.indexOf("} catch (err)");
 
     expect(tryValue).toBeGreaterThan(-1);

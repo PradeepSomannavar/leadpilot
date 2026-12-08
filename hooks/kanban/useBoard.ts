@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ehEcoLocal } from "@/lib/kanban/local-echo";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
+import { useSafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
 import { apiClient } from "@/lib/api/client";
 import type { BoardData } from "@/lib/kanban/types";
 
@@ -30,7 +30,7 @@ function eventId(payload: unknown): string | null {
   return typeof id === "string" ? id : null;
 }
 
-export function chaveDoQuadro(pipelineId: string | null) {
+export function boardKey(pipelineId: string | null) {
   return ["board", pipelineId] as const;
 }
 
@@ -40,7 +40,7 @@ export function useBoard(
   options?: { enabled?: boolean },
 ) {
   const qc = useQueryClient();
-  const queryKey = useMemo(() => chaveDoQuadro(pipelineId), [pipelineId]);
+  const queryKey = useMemo(() => boardKey(pipelineId), [pipelineId]);
   const active = !!pipelineId && (options?.enabled ?? true);
 
   const [pulses, setPulses] = useState<Map<string, number>>(new Map());
@@ -108,7 +108,7 @@ export function useBoard(
     };
   }, []);
 
-  const security = useRefetchDeSeguranca<BoardData>({
+  const security = useSafetyRefetch<BoardData>({
     queryKey,
     assinatura: (d) => {
       const leads = d?.leads ?? [];

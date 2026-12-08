@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { embedText } from "@/lib/ai/embed";
 
 
-export const LIMIAR_PADRAO_BUSCA = 0.4;
+export const DEFAULT_SEARCH_THRESHOLD = 0.4;
 
 
 export const KNOWLEDGE_SEARCH_AUTHOR_KINDS = ["human", "ai"] as const;
 
-export interface TrechoEncontrado {
+export interface SearchHit {
   chunk_id: string;
   knowledge_source_id: string | null;
 
@@ -18,14 +18,14 @@ export interface TrechoEncontrado {
   similarity: number;
 }
 
-export interface ResultadoDaBusca {
+export interface SearchResult {
 
-  trechos: TrechoEncontrado[];
+  trechos: SearchHit[];
 
   melhorSimilaridade: number | null;
 }
 
-export interface ParametrosDaBusca {
+export interface SearchParams {
   organizationId: string;
 
   knowledgeSourceIds: string[];
@@ -42,11 +42,11 @@ interface RpcRow {
   similarity: number;
 }
 
-export async function buscarConhecimento(
+export async function searchKnowledge(
   supabase: SupabaseClient,
-  p: ParametrosDaBusca,
+  p: SearchParams,
   deps?: { embed?: typeof embedText },
-): Promise<ResultadoDaBusca> {
+): Promise<SearchResult> {
   if (p.knowledgeSourceIds.length === 0) {
     return { trechos: [], melhorSimilaridade: null };
   }
@@ -93,7 +93,7 @@ export async function buscarConhecimento(
 }
 
 
-export async function resolverAcervoDoAgente(
+export async function resolveAgentKnowledgeCollection(
   supabase: SupabaseClient,
   organizationId: string,
   agentId: string,

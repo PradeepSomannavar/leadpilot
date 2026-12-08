@@ -10,7 +10,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // editing the record, which is the responsibility of the person serving the customer.
   const guard = await requireRole("agent", { requestId });
   if (!guard.ok) return guard.response;
-  const t = (text: string) => traduzir(text, guard.user.idioma);
+  const t = (text: string) => translate(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 

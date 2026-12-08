@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 
-import { arquivosDeCodigo, caminhoRelativo, RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath, REPO_ROOT } from "./helpers/varrer-codigo";
 
 
 
@@ -15,14 +15,14 @@ const PROMISE_MORTA = "escala para humano";
 
 const RAIZES = ["lib", "components", "app", "workers", "scripts", "hooks"] as const;
 
-const EDITOR = path.join(RAIZ_DO_REPO, "components", "ai", "AgentEditor.tsx");
-const SCHEMA = path.join(RAIZ_DO_REPO, "lib", "ai", "guardrails-schema.ts");
-const WORKER = path.join(RAIZ_DO_REPO, "workers", "ai-response-worker.ts");
+const EDITOR = path.join(REPO_ROOT, "components", "ai", "AgentEditor.tsx");
+const SCHEMA = path.join(REPO_ROOT, "lib", "ai", "guardrails-schema.ts");
+const WORKER = path.join(REPO_ROOT, "workers", "ai-response-worker.ts");
 
 function whereAppears(needle: string): string[] {
-  return arquivosDeCodigo(RAIZES)
+  return sourceFiles(RAIZES)
     .filter((file) => readFileSync(file, "utf8").includes(needle))
-    .map(caminhoRelativo);
+    .map(relativePath);
 }
 
 function read(pathLocal: string): string {
@@ -31,12 +31,12 @@ function read(pathLocal: string): string {
 
 describe("scan sees code (instrument control)", () => {
   it("finds the editor, the schema and the worker — and finds the needle when it exists", () => {
-    const sources = arquivosDeCodigo(RAIZES);
+    const sources = sourceFiles(RAIZES);
     expect(
       sources.length,
       "varredura devolveu poucos arquivos — instrumento morto?",
     ).toBeGreaterThan(200);
-    const relativos = new Set(sources.map(caminhoRelativo));
+    const relativos = new Set(sources.map(relativePath));
     expect(relativos).toContain("components/ai/AgentEditor.tsx");
     expect(relativos).toContain("lib/ai/guardrails-schema.ts");
     expect(relativos).toContain("workers/ai-response-worker.ts");
@@ -83,7 +83,7 @@ describe("what had to continue, continues", () => {
 
   it("the legacy worker maintains the skip which prevents orphan submission", () => {
     const worker = read(WORKER);
-    expect(worker).toContain("if (!elegivelParaWorkerLegado(ctx.agent))");
+    expect(worker).toContain("if (!isEligibleForLegacyWorker(ctx.agent))");
     expect(worker).toContain("legacy_recovery_required");
 
     expect(worker).toContain("checkG3({");

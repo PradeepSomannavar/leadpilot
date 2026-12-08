@@ -3,10 +3,10 @@ import { NextRequest } from "next/server";
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import { requireRole } from "@/lib/auth/require-role";
-import { MOTIVOS_DE_PERDA_DO_COLD_CALL } from "@/lib/cold-call/regras";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { COLD_CALL_LOSS_REASONS } from "@/lib/cold-call/regras";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { encerraDemanda } from "@/lib/leads/encerramento";
+import { closeRequest } from "@/lib/leads/encerramento";
 import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
@@ -14,11 +14,11 @@ import { POST } from "./route";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn() }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ moveLeadHandler: vi.fn(async () => undefined) }));
-vi.mock("@/lib/leads/encerramento", () => ({ encerraDemanda: vi.fn(async () => undefined) }));
+vi.mock("@/lib/leads/encerramento", () => ({ closeRequest: vi.fn(async () => undefined) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -31,7 +31,7 @@ function database(contact: Record<string, boolean>) {
       pipeline_id: "funil",
       stage_id: "etapa-fila",
       contact_id: "contato",
-      crm_pipelines: { settings: { cold_call: { ativo: true, roteiro: "" }, lost_reasons: [...MOTIVOS_DE_PERDA_DO_COLD_CALL] } },
+      crm_pipelines: { settings: { cold_call: { ativo: true, roteiro: "" }, lost_reasons: [...COLD_CALL_LOSS_REASONS] } },
     },
     contacts: { is_blocked: false, is_personal: false, is_anonymized: false, ...contact },
     crm_stages: { id: "etapa-nao-atendeu" },
@@ -62,7 +62,7 @@ async function recordOutcome(outcome: string, contact: Record<string, boolean> =
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(moduloLigado).mockResolvedValue(true);
+  vi.mocked(isModuleEnabled).mockResolvedValue(true);
   vi.mocked(requireRole).mockResolvedValue({ ok: true, org: { orgId: ORG }, user: { id: "u", idioma: "pt-BR" } } as never);
 });
 
@@ -85,7 +85,7 @@ describe("a contact who cannot receive calls gets no call outcome", () => {
   it("removing the lead from the queue succeeds, even when blocked", async () => {
     const r = await recordOutcome("removido", { is_blocked: true });
     expect(r.status).toBe(200);
-    expect(encerraDemanda).toHaveBeenCalledTimes(1);
+    expect(closeRequest).toHaveBeenCalledTimes(1);
   });
 
   it("control: a regular contact gets an outcome and moves", async () => {
@@ -97,7 +97,7 @@ describe("a contact who cannot receive calls gets no call outcome", () => {
 
 describe("the module is disabled", () => {
   it("returns 404 and does not move anything", async () => {
-    vi.mocked(moduloLigado).mockResolvedValue(false);
+    vi.mocked(isModuleEnabled).mockResolvedValue(false);
     const r = await recordOutcome("nao_atendeu");
     expect(r.status).toBe(404);
     expect(moveLeadHandler).not.toHaveBeenCalled();

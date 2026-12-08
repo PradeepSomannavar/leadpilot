@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({
   moduloLigado: vi.fn(),
-  configDaEspera: vi.fn(),
-  inscreverNaEspera: vi.fn(),
+  waitlistConfig: vi.fn(),
+  joinWaitlist: vi.fn(),
   tabelas: [] as string[],
 }));
 
@@ -12,10 +12,10 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: mock.moduloLigado }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mock.moduloLigado }));
 vi.mock("@/lib/agenda/encaixe-supabase", () => ({
-  configDaEspera: mock.configDaEspera,
-  inscreverNaEspera: mock.inscreverNaEspera,
+  waitlistConfig: mock.waitlistConfig,
+  joinWaitlist: mock.joinWaitlist,
 }));
 const client = {
   from: (table: string) => {
@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mock.tabelas.length = 0;
   mock.moduloLigado.mockResolvedValue(true);
-  mock.configDaEspera.mockResolvedValue({ ativa: true });
+  mock.waitlistConfig.mockResolvedValue({ ativa: true });
 });
 
 describe("module disabled", () => {
@@ -63,14 +63,14 @@ describe("deadlines have no defaults", () => {
 
 describe("enrollment", () => {
   it("does not enroll when the organization has not enabled it", async () => {
-    mock.configDaEspera.mockResolvedValue(null);
+    mock.waitlistConfig.mockResolvedValue(null);
     expect((await POST(request({ ...ENROLLMENT, consentimento: true }))).status).toBe(409);
   });
 
   it("does not enroll without consent", async () => {
     expect((await POST(request(ENROLLMENT))).status).toBe(422);
     expect((await POST(request({ ...ENROLLMENT, consentimento: false }))).status).toBe(422);
-    expect(mock.inscreverNaEspera).not.toHaveBeenCalled();
+    expect(mock.joinWaitlist).not.toHaveBeenCalled();
   });
 
   it("an invalid window is rejected on write", async () => {

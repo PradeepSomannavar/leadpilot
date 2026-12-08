@@ -1,9 +1,9 @@
 
-import { escolherModeloNoCatalogo } from "@/lib/ai/agents/escolher-modelo";
+import { chooseModelFromCatalog } from "@/lib/ai/agents/escolher-modelo";
 import { audit } from "@/lib/audit";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoDoPadrao =
+export type SetDefaultResult =
   | {
       ok: true;
       provider: string;
@@ -17,7 +17,7 @@ export type ResultadoDoPadrao =
       motivo: "sem_modelo_no_catalogo" | "leitura_falhou" | "escrita_recusada";
     };
 
-export interface PedidoDePadrao {
+export interface SetDefaultRequest {
   admin: ReturnType<typeof createAdminClient>;
   /** Resolvido da sessão por quem chama — nunca do corpo da requisição. */
   orgId: string;
@@ -25,10 +25,10 @@ export interface PedidoDePadrao {
   provider: string;
 }
 
-export async function definirPadraoDeIaDaOrganizacao(
-  p: PedidoDePadrao,
-): Promise<ResultadoDoPadrao> {
-  const choice = await escolherModeloNoCatalogo(p.admin, p.provider);
+export async function setOrganizationAiDefault(
+  p: SetDefaultRequest,
+): Promise<SetDefaultResult> {
+  const choice = await chooseModelFromCatalog(p.admin, p.provider);
   if (choice === null) return { ok: false, motivo: "leitura_falhou" };
   if (!choice.escolhido) return { ok: false, motivo: "sem_modelo_no_catalogo" };
 

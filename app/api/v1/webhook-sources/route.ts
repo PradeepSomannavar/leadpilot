@@ -6,19 +6,19 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { respostaDeRecusa } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/recusa";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  criarEntradaAutomatica,
-  listarEntradasAutomaticas,
-  type DepsDaOperacao,
+  createAutomaticIntake,
+  listAutomaticIntakes,
+  type OperationsDeps,
 } from "@/lib/operacao/entradas-automaticas";
 import { createWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export async function GET(): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const entries = await listarEntradasAutomaticas({
+    const entries = await listAutomaticIntakes({
       supabase,
       organizationId: authz.org.orgId,
       actor: { type: "user", id: authz.user.id, role: authz.org.role },
@@ -37,7 +37,7 @@ export async function GET(): Promise<Response> {
     });
     return ok(entries, { requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let raw: unknown = {};
   try {
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const deps: DepsDaOperacao = {
+  const deps: OperationsDeps = {
     supabase,
     organizationId: authz.org.orgId,
     actor: { type: "user", id: authz.user.id, role: authz.org.role },
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   };
 
   try {
-    const createdRecord = await criarEntradaAutomatica(deps, {
+    const createdRecord = await createAutomaticIntake(deps, {
       name: parsed.data.name,
       default_pipeline_id: parsed.data.default_pipeline_id,
       default_stage_id: parsed.data.default_stage_id,
@@ -99,6 +99,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     return ok(createdRecord, { requestId, status: 201 });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }

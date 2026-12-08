@@ -3,11 +3,11 @@ import * as fs from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { BASE, CARD_ATTR, carimbar, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CARD_ATTR, stamp, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 const OUT = "evidence";
-const suffix = carimbar([
+const suffix = stamp([
   "tests/sonda-proxima-acao.ts",
   "lib/leads/next-action.ts",
   "components/kanban/NextActionSlot.tsx",
@@ -16,7 +16,7 @@ const suffix = carimbar([
   "app/api/v1/pipelines/[id]/board/route.ts",
 ]);
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });

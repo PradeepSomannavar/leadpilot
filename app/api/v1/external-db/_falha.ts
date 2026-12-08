@@ -2,26 +2,26 @@
 import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
-import type { MotivoAcesso } from "@/lib/external-db/acesso";
-import { traduzir } from "@/lib/i18n/dicionario";
+import type { AccessReason } from "@/lib/external-db/acesso";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * The external database is an OPTIONAL MODULE of the installation, off by default (doc 37,
  * `lib/instalacao/modulos.ts`). When off, none of its routes exist:
  */
-export async function seModuloDesligado(requestId: string): Promise<NextResponse<ApiError> | null> {
-  if (await moduloLigado(createAdminClient(), "banco_externo")) return null;
+export async function ifModuleDisabled(requestId: string): Promise<NextResponse<ApiError> | null> {
+  if (await isModuleEnabled(createAdminClient(), "banco_externo")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 
-export function respostaDeAcesso(
-  motivo: MotivoAcesso,
+export function accessResponse(
+  motivo: AccessReason,
   { requestId, idioma }: { requestId: string; idioma?: Idioma },
 ): NextResponse<ApiError> {
-  const t = (text: string) => (idioma ? traduzir(text, idioma) : text);
+  const t = (text: string) => (idioma ? translate(text, idioma) : text);
 
   switch (motivo) {
     case "modulo_desligado":

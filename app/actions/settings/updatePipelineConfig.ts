@@ -6,13 +6,13 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
+import { operatorResponse } from "@/lib/erros/para-operador";
 import { pipelineConfigPatchSchema, type PipelineConfigPatch } from "@/lib/schemas/settings";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import {
-  mensagemDasRegrasQuePerdemOCampo,
-  regrasDeDataQuePerdemOCampo,
+  rulesLosingFieldMessage,
+  dateRulesLosingField,
 } from "@/lib/automation/campo-do-gatilho-de-data";
 
 export type UpdatePipelineConfigResult =
@@ -35,10 +35,10 @@ export async function updatePipelineConfig(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const supabase = await createClient();
   const hdrs = await headers();
@@ -50,7 +50,7 @@ export async function updatePipelineConfig(
     .eq("id", pipelineId)
     .maybeSingle();
   if (readErr) {
-    return respostaParaOperador(readErr, {
+    return operatorResponse(readErr, {
       contexto: "[pipeline.config] failed to read the pipeline",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },
@@ -108,7 +108,7 @@ export async function updatePipelineConfig(
   // A field becoming a Contact field that an active date-trigger rule reads (#2791):
   // the rule would remain enabled and silently stop firing.
   if (parsed.data.fields !== undefined) {
-    const lose = await regrasDeDataQuePerdemOCampo(
+    const lose = await dateRulesLosingField(
       supabase,
       activeOrg.orgId,
       pipelineId,
@@ -117,7 +117,7 @@ export async function updatePipelineConfig(
     );
     if ("erro" in lose) return { ok: false, error: lose.erro };
     if (lose.nomes.length > 0) {
-      return { ok: false, error: mensagemDasRegrasQuePerdemOCampo(lose.nomes, authUser.idioma) };
+      return { ok: false, error: rulesLosingFieldMessage(lose.nomes, authUser.idioma) };
     }
   }
 
@@ -127,7 +127,7 @@ export async function updatePipelineConfig(
     .eq("id", pipelineId);
   // #3747: the screen message comes from the mapper; Postgres text stays in the log.
   if (error) {
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[pipeline.config] failed to save the pipeline settings",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },

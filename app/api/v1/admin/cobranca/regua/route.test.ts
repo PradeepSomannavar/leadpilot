@@ -4,19 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ escrita: vi.fn(), ligada: true, gravar: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
-  requirePlatformAdminEscrita: h.escrita,
+  requirePlatformAdminWrite: h.escrita,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
-vi.mock("@/lib/instalacao/config", () => ({ gravarPelaTela: h.gravar }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/instalacao/config", () => ({ saveFromScreen: h.gravar }));
 vi.mock("@/lib/cobranca/configuracao", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/cobranca/configuracao")>()),
-  toleranciaDias: async () => 7,
+  gracePeriodDays: async () => 7,
 }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
+import { PlatformAdminWriteDenied } from "@/lib/auth/requirePlatformAdmin";
 
 import { PATCH } from "./route";
 
@@ -49,7 +49,7 @@ describe("billing dunning schedule", () => {
   });
 
   it("read-only access: 403", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
+    h.escrita.mockRejectedValueOnce(new PlatformAdminWriteDenied("forbidden_scope", "read-only"));
     expect((await save({ tolerancia_dias: 10 })).status).toBe(403);
     expect(h.gravar).not.toHaveBeenCalled();
   });

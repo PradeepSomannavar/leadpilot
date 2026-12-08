@@ -19,8 +19,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { configureCredential, createSearch, synchronizeSearch } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { provedorDaOrganizacao } from "@/lib/prospecting/provedor";
-import { itemDaScavio, provedorScavio } from "@/lib/prospecting/provedor-scavio";
+import { organizationProvider } from "@/lib/prospecting/provedor";
+import { scavioItem, scavioProvider } from "@/lib/prospecting/provedor-scavio";
 import { normalizeProspect, searchSchema } from "@/lib/prospecting/schema";
 
 const ORG_SCAVIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -132,7 +132,7 @@ function observeRun(db: ReturnType<typeof fakeDb>) {
 
 
 async function campaignStarted(search = SEARCH): Promise<Campaign> {
-  const { id } = await provedorScavio.startSearch("", search);
+  const { id } = await scavioProvider.startSearch("", search);
   return {
     id: "22222222-2222-4222-8222-222222222222",
     organization_id: ORG_SCAVIO,
@@ -240,7 +240,7 @@ describe("#1758 scavio provider (Google Maps via Scavio API)", () => {
   });
 
   it("does not require a page beyond the limit, and a repeated place between pages is entered only once", async () => {
-    const provider = provedorScavio;
+    const provider = scavioProvider;
     const { id } = await provider.startSearch("", { ...SEARCH, limit: 25 });
 
     fetch
@@ -258,10 +258,10 @@ describe("#1758 scavio provider (Google Maps via Scavio API)", () => {
 
 
   it("FIRST page failure is ProspectingError; on the next page you will see what has already come", async () => {
-    const { id } = await provedorScavio.startSearch("", { ...SEARCH, limit: 60 });
+    const { id } = await scavioProvider.startSearch("", { ...SEARCH, limit: 60 });
 
     fetch.mockResolvedValueOnce(answer({ error: "Insufficient credits" }, 402));
-    const failure = await provedorScavio.readResults("sk_x", id, 60).catch((e: unknown) => e);
+    const failure = await scavioProvider.readResults("sk_x", id, 60).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(ProspectingError);
     expect((failure as ProspectingError).status).toBe(502);
     expect((failure as ProspectingError).escopo).toBe("campanha");
@@ -271,7 +271,7 @@ describe("#1758 scavio provider (Google Maps via Scavio API)", () => {
     fetch
       .mockResolvedValueOnce(answer(page(20, 0)))
       .mockRejectedValueOnce(new Error("ECONNRESET"));
-    const parcial = await provedorScavio.readResults("sk_x", id, 60);
+    const parcial = await scavioProvider.readResults("sk_x", id, 60);
     expect(parcial).toHaveLength(20);
   });
 
@@ -367,22 +367,22 @@ describe("#1758 scavio provider (Google Maps via Scavio API)", () => {
   it("is available in production (not environment provider, like 'test')", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const db = fakeDb({ [ORG_SCAVIO]: CHOICE });
-    const provider = await provedorDaOrganizacao(db.pool as never, ORG_SCAVIO);
-    expect(provider).toBe(provedorScavio);
+    const provider = await organizationProvider(db.pool as never, ORG_SCAVIO);
+    expect(provider).toBe(scavioProvider);
   });
 
   it("a closed place does not become a candidate; open place without website becomes", () => {
     const real = PAGE_REAL.local_results[0]!;
     expect(
-      normalizeProspect(itemDaScavio({ ...real, open_state: "Fechado permanentemente" })),
+      normalizeProspect(scavioItem({ ...real, open_state: "Fechado permanentemente" })),
     ).toBeNull();
     expect(
-      normalizeProspect(itemDaScavio({ ...real, open_state: "Temporarily closed" })),
+      normalizeProspect(scavioItem({ ...real, open_state: "Temporarily closed" })),
     ).toBeNull();
 
     const withoutSite = { ...real };
     delete withoutSite.website;
-    const candidate = normalizeProspect(itemDaScavio(withoutSite));
+    const candidate = normalizeProspect(scavioItem(withoutSite));
     expect(candidate?.website).toBeNull();
     expect(candidate?.phone).toBe("+551932031404");
   });

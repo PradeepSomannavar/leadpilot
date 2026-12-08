@@ -2,11 +2,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { REPO_ROOT } from "./helpers/varrer-codigo";
 
 
 function checksDoCnpjNormalizado(file: string): string[] {
-  const sql = readFileSync(path.join(RAIZ_DO_REPO, file), "utf8");
+  const sql = readFileSync(path.join(REPO_ROOT, file), "utf8");
   const achados: string[] = [];
   const re = /check\s*\(([^;]*?normalized_cnpj[^;]*?)\)\s*[,;]/g;
   for (const m of sql.matchAll(re)) achados.push(m[1]!);
@@ -25,7 +25,7 @@ describe("the scheme accepts the alphanumeric CNPJ of the Revenue (#3495)", () =
 
   it("the migration of the new ruler comes AFTER the 0448 that created the column", () => {
     const culpada = "20260928132000_0448_empresas_pessoas_importacao.sql";
-    const migration = readdirSync(path.join(RAIZ_DO_REPO, "supabase", "migrations")).find((n) =>
+    const migration = readdirSync(path.join(REPO_ROOT, "supabase", "migrations")).find((n) =>
       /^[0-9]{14}_9056_[a-z0-9_]+\.sql$/.test(n),
     );
     expect(migration).toBeTruthy();
@@ -39,11 +39,11 @@ describe("the scheme accepts the alphanumeric CNPJ of the Revenue (#3495)", () =
   });
 
   it("the migration that changes the ruler exists and is reappliable (drop before the add)", () => {
-    const file = readdirSync(path.join(RAIZ_DO_REPO, "supabase", "migrations")).find((n) =>
+    const file = readdirSync(path.join(REPO_ROOT, "supabase", "migrations")).find((n) =>
       /^[0-9]{14}_9056_[a-z0-9_]+\.sql$/.test(n),
     );
     expect(file, "migration 9056 do CNPJ alfanumérico não encontrada").toBeTruthy();
-    const sql = readFileSync(path.join(RAIZ_DO_REPO, "supabase", "migrations", file!), "utf8");
+    const sql = readFileSync(path.join(REPO_ROOT, "supabase", "migrations", file!), "utf8");
     expect(sql).toMatch(/drop constraint if exists companies_normalized_cnpj_digits/);
     expect(sql).toMatch(/add constraint companies_normalized_cnpj_digits/);
     expect(sql).toMatch(/\[0-9A-Z\]\{14\}/);

@@ -1,14 +1,14 @@
 
 import { z } from "zod";
 
-import type { DefinicaoDeReceita } from "./tipos";
-import { quotarIdentificadorMysql, escaparLikeMysql } from "./sql-mysql";
+import type { RecipeDefinition } from "./tipos";
+import { quoteMysqlIdentifier, escaparLikeMysql } from "./sql-mysql";
 
 const DEFAULT_PREFIX = "wp_";
 const PREFIX_REGEX = /^[A-Za-z0-9_]{1,20}$/;
 
 
-export const TETO_ITENS_WOOCOMMERCE = 5;
+export const WOOCOMMERCE_ITEM_CAP = 5;
 
 
 export const MAX_TERMOS_WOOCOMMERCE = 4;
@@ -21,7 +21,7 @@ const prefixSchema = z
   .default(DEFAULT_PREFIX);
 
 
-export const PARAMETROS_FIXOS_WOOCOMMERCE = z
+export const WOOCOMMERCE_FIXED_PARAMS = z
   .object({
     prefixo: prefixSchema,
   })
@@ -31,7 +31,7 @@ export const PARAMETROS_FIXOS_WOOCOMMERCE = z
 const wordSchema = z.string().trim().min(2).max(60);
 
 
-export const PARAMETROS_DA_BUSCA_WOOCOMMERCE = z
+export const WOOCOMMERCE_SEARCH_PARAMS = z
   .object({
 
     termos: z.array(wordSchema).min(1).max(MAX_TERMOS_WOOCOMMERCE).optional(),
@@ -40,7 +40,7 @@ export const PARAMETROS_DA_BUSCA_WOOCOMMERCE = z
 
     so_em_estoque: z.boolean().optional(),
     /** 1 .. tetoDeItens. */
-    limite: z.number().int().min(1).max(TETO_ITENS_WOOCOMMERCE).optional().default(TETO_ITENS_WOOCOMMERCE),
+    limite: z.number().int().min(1).max(WOOCOMMERCE_ITEM_CAP).optional().default(WOOCOMMERCE_ITEM_CAP),
 
     ordem: z.enum(["antigos", "recentes"]).optional().default("antigos"),
   })
@@ -50,9 +50,9 @@ export const PARAMETROS_DA_BUSCA_WOOCOMMERCE = z
 const PRICE_COLUMN =
   "COALESCE(NULLIF(CAST(mp.meta_value AS DECIMAL(10,2)), 0), CAST(mrp.meta_value AS DECIMAL(10,2)))";
 
-type WoocommerceSearch = z.output<typeof PARAMETROS_DA_BUSCA_WOOCOMMERCE>;
+type WoocommerceSearch = z.output<typeof WOOCOMMERCE_SEARCH_PARAMS>;
 
-export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
+export const WOOCOMMERCE_PRODUCTS_RECIPE: RecipeDefinition = {
   id: "woocommerce-produtos",
   familia: "woocommerce",
   motores: ["mysql"],
@@ -60,8 +60,8 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
   resumo: "The store's published products: title, price, SKU and stock.",
   descricao:
     "Reads the published WordPress/WooCommerce products: title, price, SKU and stock. The prefix is what appears before _posts in the WordPress database (default wp_). To bring the newest first (for example, 'the latest products'), use ordem: \"recentes\"; without an order, the oldest come first. Does the customer ask for several items? Split each one into a term, singular or plural, without \"and\" or a comma inside the term (e.g.: \"t-shirts and ice creams\" becomes termos: [\"t-shirt\", \"ice cream\"]). Each term matches its words (in any accepted form) in title, SKU or excerpt (post_excerpt). The cap is the limit times the number of terms (up to 20). No photo and no pipeline in this slice (R4/R5 come later). If a term brings nothing, try a synonym in a new call.",
-  parametrosFixos: PARAMETROS_FIXOS_WOOCOMMERCE,
-  parametrosDaBusca: PARAMETROS_DA_BUSCA_WOOCOMMERCE,
+  parametrosFixos: WOOCOMMERCE_FIXED_PARAMS,
+  parametrosDaBusca: WOOCOMMERCE_SEARCH_PARAMS,
   tabelas: (fixed) => {
     const p = ((fixed ?? {}) as { prefixo?: string }).prefixo ?? DEFAULT_PREFIX;
     return [`${p}posts`, `${p}postmeta`];
@@ -75,12 +75,12 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
   },
   montar: (fixedLocal2, search, limit) => {
     const p = ((fixedLocal2 ?? {}) as { prefixo?: string }).prefixo ?? DEFAULT_PREFIX;
-    const posts = quotarIdentificadorMysql(`${p}posts`);
-    const postmeta = quotarIdentificadorMysql(`${p}postmeta`);
-    const mp = quotarIdentificadorMysql("mp");
-    const mrp = quotarIdentificadorMysql("mrp");
-    const msku = quotarIdentificadorMysql("msku");
-    const mstock = quotarIdentificadorMysql("mstock");
+    const posts = quoteMysqlIdentifier(`${p}posts`);
+    const postmeta = quoteMysqlIdentifier(`${p}postmeta`);
+    const mp = quoteMysqlIdentifier("mp");
+    const mrp = quoteMysqlIdentifier("mrp");
+    const msku = quoteMysqlIdentifier("msku");
+    const mstock = quoteMysqlIdentifier("mstock");
 
     const values: unknown[] = [];
     const marker = (v: unknown): string => {
@@ -91,7 +91,7 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
     const b = search as WoocommerceSearch;
 
     const direction = b.ordem === "recentes" ? " desc" : "";
-    const effectiveLimit = Math.max(1, Math.floor(limit ?? TETO_ITENS_WOOCOMMERCE));
+    const effectiveLimit = Math.max(1, Math.floor(limit ?? WOOCOMMERCE_ITEM_CAP));
 
 
     function variantsFromWord(word: string): string[] {
@@ -204,5 +204,5 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
 
     return { sql, valores: values };
   },
-  tetoDeItens: TETO_ITENS_WOOCOMMERCE,
+  tetoDeItens: WOOCOMMERCE_ITEM_CAP,
 };

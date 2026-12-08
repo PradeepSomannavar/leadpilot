@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";
+import { createGroupIngestDb, recordGroupMessage } from "@/lib/grupos/ingest";
 import {
-  lerMencoesDeGrupo,
-  textoComMencoesResolvidas,
+  readGroupMentions,
+  textWithResolvedMentions,
 } from "@/lib/messaging/mencoes-de-grupo";
-import { mencoesDoGrupo } from "@/lib/waha/ingest";
+import { groupMentions } from "@/lib/waha/ingest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESS = "22222222-2222-4222-8222-222222222222";
@@ -85,7 +85,7 @@ function databaseFalse(contacts: Contact[]) {
 }
 
 
-function payloadWithMentions(lids: string[]): Parameters<typeof mencoesDoGrupo>[0] {
+function payloadWithMentions(lids: string[]): Parameters<typeof groupMentions>[0] {
   return {
     id: "false_5511999990000-1600000000@g.us_ABC",
     from: GROUP,
@@ -105,10 +105,10 @@ function payloadWithMentions(lids: string[]): Parameters<typeof mencoesDoGrupo>[
 
 async function ingerir(contacts: Contact[], body: string, jids: string[]) {
   const { admin, inseridos: inserted, previews } = databaseFalse(contacts);
-  const db = criarIngestDeGrupoDb(admin as never);
-  const mentions = mencoesDoGrupo(payloadWithMentions(jids));
+  const db = createGroupIngestDb(admin as never);
+  const mentions = groupMentions(payloadWithMentions(jids));
 
-  const outcome = await gravarMensagemDeGrupo(db, {
+  const outcome = await recordGroupMessage(db, {
     organizationId: ORG,
     channelSessionId: SESS,
     groupChatId: GROUP,
@@ -131,9 +131,9 @@ async function ingerir(contacts: Contact[], body: string, jids: string[]) {
     mencoes: mentions,
     inseridos: inserted,
     previews,
-    exibido: textoComMencoesResolvidas(
+    exibido: textWithResolvedMentions(
       row.body as string,
-      lerMencoesDeGrupo(row.metadata),
+      readGroupMentions(row.metadata),
     ),
   };
 }

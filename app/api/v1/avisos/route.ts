@@ -4,13 +4,13 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { seAvisosDesligado } from "@/lib/avisos/modulo";
+import { ifNoticesDisabled } from "@/lib/avisos/modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enviarPushDaOrg } from "@/lib/notifications/web_push";
-import { truncar } from "@/lib/notifications/push_payload";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { sendOrgPush } from "@/lib/notifications/web_push";
+import { truncate } from "@/lib/notifications/push_payload";
+import { translate } from "@/lib/i18n/dicionario";
 
 /**
  * An announcement is published when it is created — no cron/worker publishes it
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const requestId = randomUUID();
 
   // Module disabled (the default): the route does not exist, before any guard.
-  const disabledResponse = await seAvisosDesligado(requestId);
+  const disabledResponse = await ifNoticesDisabled(requestId);
   if (disabledResponse) return disabledResponse;
 
   // EFFECT guard for administrative support: in `support_readonly`, the
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireRole("admin", { requestId });
   if (!auth.ok) return auth.response;
 
-  const t = (text: string) => traduzir(text, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
 
   const parsedBody = schema.safeParse(await req.json().catch(() => null));
   if (!parsedBody.success) {
@@ -129,9 +129,9 @@ export async function POST(req: NextRequest) {
   const shouldPublish = start <= now && (!end || end > now);
 
   if (shouldPublish) {
-    await enviarPushDaOrg(auth.org.orgId, {
+    await sendOrgPush(auth.org.orgId, {
       title: title,
-      body: truncar(text),
+      body: truncate(text),
       tag: `aviso:${announcement.id}`,
       href: "/app/inbox",
     });

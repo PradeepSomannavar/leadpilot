@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 
 import { CHANNEL_PROVIDER_DATAFY } from "../capabilities";
 import { reactivateChannelSession } from "../reactivate";
@@ -102,7 +102,7 @@ export async function saveGraphPartnerSession(
     .insert({
       ...rowLocal,
       webhook_secret_encrypted: input.segredoProvisorioCifrado,
-      metadata: metadataInicialDoCanal(),
+      metadata: initialChannelMetadata(),
     })
     .select("id")
     .maybeSingle();
@@ -126,7 +126,7 @@ export async function saveGraphPartnerSigningSecret(
   return { error: error?.message ?? null };
 }
 
-export async function graphPartnerRefsDaSessao(
+export async function sessionGraphPartnerRefs(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,

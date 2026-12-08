@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 
-export async function sincronizarRecebimentoDeGrupos(
+export async function syncGroupReception(
   admin: SupabaseClient,
   applyFilter: ((sessionRef: string, receive: boolean) => Promise<boolean>) | undefined,
   e: { organizationId: string; channelSessionId: string; sessionRef: string },

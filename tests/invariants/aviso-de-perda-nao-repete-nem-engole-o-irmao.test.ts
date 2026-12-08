@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
 import { insertInboxItem } from "@/lib/agent-engine/db/repository";
-import { avisoDoEspelhoRecusado } from "@/lib/agent-engine/edge/crm/move-lead-stage";
+import { mirrorRejectedNotice } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -21,7 +21,7 @@ const LEAD_B = "aa910000-0000-4000-8000-0000000000b1";
 
 
 function notice(reason: "perda_sem_motivo" | "fora_do_escopo") {
-  const a = avisoDoEspelhoRecusado({
+  const a = mirrorRejectedNotice({
     motivo: reason,
     detalhe: "detalhe",
     etapaDeDestino: "Lost",

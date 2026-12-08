@@ -4,9 +4,9 @@
  */
 
 export const TTL_MS = 30_000;
-export const MAX_ENTRADAS = 500;
+export const MAX_ENTRIES = 500;
 
-export interface LinhaDaSessao {
+export interface SessionRow {
   id: string;
   organization_id: string;
   waha_session_name: string;
@@ -16,23 +16,23 @@ export interface LinhaDaSessao {
   warmup_started_at: string | null;
 }
 
-export interface SessaoComSegredo<T extends LinhaDaSessao = LinhaDaSessao> {
+export interface SessionWithSecret<T extends SessionRow = SessionRow> {
   session: T;
   /** Segredo decifrado; `null` quando não há credencial ou a decifragem falhou. */
   segredo: string | null;
 }
 
-type Result<T extends LinhaDaSessao> =
-  | { ok: true; valor: SessaoComSegredo<T> | null }
+type Result<T extends SessionRow> =
+  | { ok: true; valor: SessionWithSecret<T> | null }
   | { ok: false; erro: string };
 
-const memory = new Map<string, { valor: SessaoComSegredo; expiraEm: number }>();
+const memory = new Map<string, { valor: SessionWithSecret; expiraEm: number }>();
 
 /**
  * Devolve a conexão + segredo da chave (`nome:<sessão>` ou `token:<token>`),
  * da memória quando ainda vale, do banco quando não.
  */
-export async function sessaoDoWebhook<T extends LinhaDaSessao>(
+export async function webhookSession<T extends SessionRow>(
   key: string,
   load: () => Promise<{ data: T | null; error: { message: string } | null }>,
   decrypt: (encrypted: string | null) => Promise<string | null>,
@@ -40,7 +40,7 @@ export async function sessaoDoWebhook<T extends LinhaDaSessao>(
 ): Promise<Result<T>> {
   const stored = memory.get(key);
   if (stored && stored.expiraEm > nowLocal) {
-    return { ok: true, valor: stored.valor as SessaoComSegredo<T> };
+    return { ok: true, valor: stored.valor as SessionWithSecret<T> };
   }
   if (stored) memory.delete(key);
 
@@ -54,8 +54,8 @@ export async function sessaoDoWebhook<T extends LinhaDaSessao>(
   } catch {
     return { ok: true, valor: { session: data, segredo: null } };
   }
-  const valueLocal: SessaoComSegredo<T> = { session: data, segredo: secret };
-  if (memory.size >= MAX_ENTRADAS) {
+  const valueLocal: SessionWithSecret<T> = { session: data, segredo: secret };
+  if (memory.size >= MAX_ENTRIES) {
     const moreOld = memory.keys().next().value;
     if (moreOld !== undefined) memory.delete(moreOld);
   }
@@ -64,10 +64,10 @@ export async function sessaoDoWebhook<T extends LinhaDaSessao>(
 }
 
 /** Tira a chave da memória — chamado quando o HMAC falha com o segredo guardado. */
-export function esquecerSessaoDoWebhook(keyLocal: string): void {
+export function forgetWebhookSession(keyLocal: string): void {
   memory.delete(keyLocal);
 }
 
-export function limparMemoriaDeSessoes(): void {
+export function clearSessionCache(): void {
   memory.clear();
 }

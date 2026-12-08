@@ -1,18 +1,18 @@
 
-import { contatoRestringido } from "./guarda-do-contato";
+import { restrictedContact } from "./guarda-do-contato";
 import { audit } from "@/lib/audit";
-import { dentroDaJanela } from "./janela";
-import { avancarDiasUteis } from "./dias-uteis";
-import { passoParaExecutar, primeiroDoLado, proximoIrmao } from "./proximo-passo";
-import { renderizarComLead } from "./renderizar";
-import { signCadenciaLink } from "./token";
-import type { Cadencia, Passo } from "./tipos";
+import { withinWindow } from "./janela";
+import { advanceBusinessDays } from "./dias-uteis";
+import { stepToExecute, firstOnSide, nextSibling } from "./proximo-passo";
+import { renderWithLead } from "./renderizar";
+import { signCadenceLink } from "./token";
+import type { Cadence, Step } from "./tipos";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { sendEmail } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { cadencesOn } from "@/lib/cadencias/modulo";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { z } from "zod";
@@ -29,7 +29,7 @@ const DAILY_LIMIT_WINDOW_SECONDS = 24 * 60 * 60;
 
 const LIMIT_WAIT_MINUTES = 60;
 
-export interface InscricaoRow {
+export interface EnrollmentRow {
   id: string;
   organization_id: string;
   cadence_id: string;
@@ -48,7 +48,7 @@ export interface InscricaoRow {
   processamento_id?: string | null;
 }
 
-export interface ResultadoDoTick {
+export interface TickResult {
   processadas: number;
   emailsEnviados: number;
   concluidas: number;
@@ -63,13 +63,13 @@ async function loadCadence(admin: Admin, cadenceId: string, orgId: string) {
     .eq("id", cadenceId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  return data as { id: string; status: string; passos: Passo[]; configuracao: Cadencia["configuracao"] } | null;
+  return data as { id: string; status: string; passos: Step[]; configuracao: Cadence["configuracao"] } | null;
 }
 
 
-export function assuntoDaResposta(steps: Passo[], lastStepId: string | null): string {
+export function replySubject(steps: Step[], lastStepId: string | null): string {
   if (!lastStepId) return "Re:";
-  const target = passoParaExecutar(steps, lastStepId);
+  const target = stepToExecute(steps, lastStepId);
   const subject = target && target.tipo === "email" ? target.assunto.trim() : "";
   return subject ? `Re: ${subject}` : "Re:";
 }
@@ -84,9 +84,9 @@ function bodyAtHtml(text: string): string {
 
 async function executeStepEmail(
   admin: Admin,
-  step: Extract<Passo, { tipo: "email" }>,
+  step: Extract<Step, { tipo: "email" }>,
   ctx: {
-    inscricao: InscricaoRow;
+    inscricao: EnrollmentRow;
     cadencia: NonNullable<Awaited<ReturnType<typeof loadCadence>>>;
     contato: { name: string | null };
     nomeDoVendedor: string | null;
@@ -97,13 +97,13 @@ async function executeStepEmail(
   const { inscricao: enrollment, cadencia: cadence, contato: contact, nomeDoVendedor: nameOfSalesperson, emailDoVendedor: emailOfSalesperson } = ctx;
 
   const subject = step.mesmaConversa
-    ? renderizarComLead(assuntoDaResposta(cadence.passos, enrollment.ultimo_email_passo_id), { nomeDoContato: contact.name, nomeDoVendedor: nameOfSalesperson, segmento: cadence.configuracao.tagDoSegmento })
-    : renderizarComLead(step.assunto, {
+    ? renderWithLead(replySubject(cadence.passos, enrollment.ultimo_email_passo_id), { nomeDoContato: contact.name, nomeDoVendedor: nameOfSalesperson, segmento: cadence.configuracao.tagDoSegmento })
+    : renderWithLead(step.assunto, {
         nomeDoContato: contact.name,
         nomeDoVendedor: nameOfSalesperson,
         segmento: cadence.configuracao.tagDoSegmento,
       });
-  const bodyRendered = renderizarComLead(step.corpo, {
+  const bodyRendered = renderWithLead(step.corpo, {
     nomeDoContato: contact.name,
     nomeDoVendedor: nameOfSalesperson,
     segmento: cadence.configuracao.tagDoSegmento,
@@ -111,7 +111,7 @@ async function executeStepEmail(
 
   if (/\{\{\s*[a-z_]+\s*\}\}/.test(`${subject}\n${bodyRendered}`)) return { ok: false, erro: "cadencia_variable_missing" };
 
-  const linkPixel = signCadenciaLink({
+  const linkPixel = signCadenceLink({
     enrollment_id: enrollment.id,
     organization_id: enrollment.organization_id,
     cadence_id: enrollment.cadence_id,
@@ -119,7 +119,7 @@ async function executeStepEmail(
     passo_id: step.id,
   }, "abertura");
 
-  if (!(await cadenciasLigadas(admin, enrollment.organization_id))) return { ok: false, erro: "cadencia_desligada" };
+  if (!(await cadencesOn(admin, enrollment.organization_id))) return { ok: false, erro: "cadencia_desligada" };
 
   const { data: reservation, error: errorReservation } = await admin.rpc("fn_cadencia_reservar_destinatario", {
     p_organization_id: enrollment.organization_id, p_enrollment_id: enrollment.id,
@@ -131,7 +131,7 @@ async function executeStepEmail(
   const recipient = recipientReservedSchema.safeParse(reservation);
   if (errorReservation || !recipient.success) return { ok: false, erro: "cadencia_send_not_reserved" };
 
-  const linkUnsubscribe = signCadenciaLink({ destinatario_id: recipient.data.destinatario_id }, "descadastro");
+  const linkUnsubscribe = signCadenceLink({ destinatario_id: recipient.data.destinatario_id }, "descadastro");
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   const urlPixel = `${base}/api/v1/webhooks/cadencia-pixel/${linkPixel}`;
   const urlUnsubscribe = `${base}/api/v1/webhooks/cadencia-descadastro/${linkUnsubscribe}`;
@@ -182,9 +182,9 @@ Don't want to receive these emails anymore? ${urlUnsubscribe}`,
 }
 
 
-export function avaliarRamo(
-  step: Extract<Passo, { tipo: "ramo" }>,
-  enrollment: InscricaoRow,
+export function evaluateBranch(
+  step: Extract<Step, { tipo: "ramo" }>,
+  enrollment: EnrollmentRow,
   now: Date,
   openingsInDeadline?: number,
 ): boolean | null {
@@ -203,8 +203,8 @@ export function avaliarRamo(
 }
 
 
-async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Date, requestId: string) {
-  if (!(await cadenciasLigadas(admin, enrollment.organization_id))) {
+async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: Date, requestId: string) {
+  if (!(await cadencesOn(admin, enrollment.organization_id))) {
     await releaseWithoutAdvance(admin, enrollment, now, 60);
     return { desfecho: "adiada" as const };
   }
@@ -237,14 +237,14 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
     }
   }
 
-  const step = passoParaExecutar(cadence.passos, enrollment.passo_atual_id);
+  const step = stepToExecute(cadence.passos, enrollment.passo_atual_id);
   if (!step) {
     await completeEnrollment(admin, enrollment);
     return { desfecho: "concluida" as const };
   }
 
   if (step.tipo === "email") {
-    if (!dentroDaJanela(cadence.configuracao, now)) {
+    if (!withinWindow(cadence.configuracao, now)) {
       await releaseWithoutAdvance(admin, enrollment, now, 1);
       return { desfecho: "adiada" as const };
     }
@@ -286,7 +286,7 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
       return { desfecho: "parada" as const };
     }
 
-    if (contatoRestringido(contact)) {
+    if (restrictedContact(contact)) {
       await stopEnrollment(admin, enrollment, "falha", "cadencia_contact_restricted");
       return { desfecho: "parada" as const };
     }
@@ -313,7 +313,7 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
     const sending = await executeStepEmail(admin, step, {
       inscricao: enrollment,
       cadencia: cadence,
-      contato: { name: nomeDoContato(contact) },
+      contato: { name: contactName(contact) },
       nomeDoVendedor: nameOfSalesperson,
       emailDoVendedor: emailOfSalesperson,
       requestId,
@@ -328,7 +328,7 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
       return { desfecho: "falha" as const };
     }
 
-    const next = proximoIrmao(cadence.passos, step.id);
+    const next = nextSibling(cadence.passos, step.id);
     await advance(admin, enrollment, {
       passoAtualId: next?.id ?? null,
       proximoEm: now,
@@ -346,10 +346,10 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
   }
 
   if (step.tipo === "espera") {
-    const next = proximoIrmao(cadence.passos, step.id);
+    const next = nextSibling(cadence.passos, step.id);
     await advance(admin, enrollment, {
       passoAtualId: next?.id ?? null,
-      proximoEm: avancarDiasUteis(now, step.diasUteis, cadence.configuracao.fuso),
+      proximoEm: advanceBusinessDays(now, step.diasUteis, cadence.configuracao.fuso),
       concluirSeSemProximo: next === null,
     });
     return { desfecho: "avancou" as const };
@@ -357,7 +357,7 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
 
   if (step.tipo === "tarefa") {
     await createStepTask(admin, step, enrollment, cadence.configuracao, now, requestId);
-    const next = proximoIrmao(cadence.passos, step.id);
+    const next = nextSibling(cadence.passos, step.id);
     await advance(admin, enrollment, {
       passoAtualId: next?.id ?? null,
       proximoEm: now,
@@ -379,7 +379,7 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
       if (error || typeof count !== "number") throw new Error("cadencia_open_count_failed");
       inDeadline = count;
     }
-    const decision = avaliarRamo(step, enrollment, now, inDeadline);
+    const decision = evaluateBranch(step, enrollment, now, inDeadline);
     if (decision === null) {
 
 
@@ -387,7 +387,7 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
       return { desfecho: "adiada" as const };
     }
     const side = decision ? "sim" : "nao";
-    const next = primeiroDoLado(step, side);
+    const next = firstOnSide(step, side);
     await admin.from("email_cadence_events").insert({
       organization_id: enrollment.organization_id,
       cadence_id: enrollment.cadence_id,
@@ -410,8 +410,8 @@ async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Da
 }
 
 async function createStepTask(
-  admin: Admin, step: Extract<Passo, { tipo: "tarefa" }>, enrollment: InscricaoRow,
-  configuration: Cadencia["configuracao"], now: Date, requestId: string,
+  admin: Admin, step: Extract<Step, { tipo: "tarefa" }>, enrollment: EnrollmentRow,
+  configuration: Cadence["configuracao"], now: Date, requestId: string,
 ) {
   const { data: leadRow } = await admin.from("crm_leads").select("owner_user_id")
     .eq("id", enrollment.lead_id).eq("organization_id", enrollment.organization_id).maybeSingle();
@@ -423,23 +423,23 @@ async function createStepTask(
     const { data } = await admin.auth.admin.getUserById(ownerId);
     nameOfSalesperson = (data?.user?.user_metadata?.full_name as string | undefined) ?? null;
   }
-  const title = renderizarComLead(step.titulo, { nomeDoContato: nomeDoContato(contact), nomeDoVendedor: nameOfSalesperson, segmento: configuration.tagDoSegmento });
+  const title = renderWithLead(step.titulo, { nomeDoContato: contactName(contact), nomeDoVendedor: nameOfSalesperson, segmento: configuration.tagDoSegmento });
   if (/\{\{\s*[a-z_]+\s*\}\}/.test(title)) throw new Error("cadencia_variable_missing");
   const { data, error } = await admin.rpc("fn_cadencia_criar_tarefa", {
     p_organization_id: enrollment.organization_id, p_enrollment_id: enrollment.id,
     p_processamento_id: enrollment.processamento_id, p_passo_id: step.id, p_titulo: title,
-    p_due_date: avancarDiasUteis(now, step.prazoDias, configuration.fuso).toISOString(), p_assigned_to: ownerId,
+    p_due_date: advanceBusinessDays(now, step.prazoDias, configuration.fuso).toISOString(), p_assigned_to: ownerId,
   });
   if (error || !data) throw new Error(error?.message === "cadencia_claim_lost" ? "cadencia_claim_lost" : "cadencia_task_create_failed");
   if (!data.criada_agora || !data.tarefa) return;
   void audit({ action: "crm_task.created", organizationId: enrollment.organization_id, resourceType: "crm_task", resourceId: data.tarefa.id, bypassedRls: true, requestId, metadata: { origem: "cadencias", cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, passo_id: step.id } });
-  const [{ portaDaAplicacao: applicationPort }, { registraAtividadeDaTarefa: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
+  const [{ applicationPort: applicationPort }, { recordTaskActivity: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
   await recordActivityOfTask(applicationPort(), { organizationId: enrollment.organization_id, tarefa: data.tarefa, tipo: "task_created", actor: { type: "webhook_source", id: "cadencias" } });
 }
 
 async function advance(
   admin: Admin,
-  enrollment: InscricaoRow,
+  enrollment: EnrollmentRow,
   args: {
     passoAtualId: string | null;
     proximoEm: Date;
@@ -466,7 +466,7 @@ async function advance(
   if (finished) await admin.from("email_cadence_events").insert({ organization_id: enrollment.organization_id, cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, lead_id: enrollment.lead_id, tipo: "concluida" });
 }
 
-async function completeEnrollment(admin: Admin, enrollment: InscricaoRow) {
+async function completeEnrollment(admin: Admin, enrollment: EnrollmentRow) {
   const now = new Date().toISOString();
   const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
@@ -486,7 +486,7 @@ async function completeEnrollment(admin: Admin, enrollment: InscricaoRow) {
 
 async function stopEnrollment(
   admin: Admin,
-  enrollment: InscricaoRow,
+  enrollment: EnrollmentRow,
   reason: "sem_email" | "ganho_ou_perdido" | "falha",
   errorLocal?: string,
 ) {
@@ -516,7 +516,7 @@ async function stopEnrollment(
   });
 }
 
-async function registerAttemptFailure(admin: Admin, enrollment: InscricaoRow, errorLocal: string, now: Date) {
+async function registerAttemptFailure(admin: Admin, enrollment: EnrollmentRow, errorLocal: string, now: Date) {
   const attempts = enrollment.tentativas + 1;
 
 
@@ -548,7 +548,7 @@ async function registerAttemptFailure(admin: Admin, enrollment: InscricaoRow, er
   });
 }
 
-async function releaseWithoutAdvance(admin: Admin, enrollment: InscricaoRow, now: Date, minutes: number) {
+async function releaseWithoutAdvance(admin: Admin, enrollment: EnrollmentRow, now: Date, minutes: number) {
   await admin
     .from("email_cadence_enrollments")
     .update({
@@ -560,13 +560,13 @@ async function releaseWithoutAdvance(admin: Admin, enrollment: InscricaoRow, now
     .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000");
 }
 
-export async function processarCadencias(admin: Admin, now: Date, requestId: string): Promise<ResultadoDoTick> {
-  const empty: ResultadoDoTick = { processadas: 0, emailsEnviados: 0, concluidas: 0, paradas: 0, falhas: 0 };
-  if (!(await moduloLigado(admin, "cadencias"))) return empty;
+export async function processCadences(admin: Admin, now: Date, requestId: string): Promise<TickResult> {
+  const empty: TickResult = { processadas: 0, emailsEnviados: 0, concluidas: 0, paradas: 0, falhas: 0 };
+  if (!(await isModuleEnabled(admin, "cadencias"))) return empty;
   const { data: candidates, error: readError } = await admin.rpc("fn_cadencias_reivindicar", { p_agora: now.toISOString() });
   if (readError || !Array.isArray(candidates)) throw new Error("cadencia_queue_claim_failed");
-  const result: ResultadoDoTick = empty;
-  for (const row of candidates as InscricaoRow[]) {
+  const result: TickResult = empty;
+  for (const row of candidates as EnrollmentRow[]) {
     if (!row.processamento_id) throw new Error("cadencia_invalid_claim");
 
 

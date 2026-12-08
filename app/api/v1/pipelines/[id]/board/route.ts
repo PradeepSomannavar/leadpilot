@@ -4,29 +4,29 @@ import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  roteiaProximasAcoes,
-  type EstadoDoContato,
-  type PropostaAmbigua,
+  routeNextActions,
+  type ContactStatus,
+  type AmbiguousProposal,
 } from "@/lib/leads/next-action";
 import type { LeadCandidate } from "@/lib/leads/active-lead";
-import { anexarDadosDoContato, type LinhaDoContatoNoQuadro } from "@/lib/kanban/dados-do-contato";
+import { attachContactData, type BoardContactRow } from "@/lib/kanban/dados-do-contato";
 import {
-  anexarAnexosAosNegocios,
-  type LinhaDoAnexoNoQuadro,
+  attachFilesToDeals,
+  type BoardAttachmentRow,
 } from "@/lib/kanban/anexos-no-card";
-import { camposDeArquivoDoNegocio } from "@/lib/leads/campos-do-funil";
-import { diasDeRecorte, recortaEncerradosAntigos } from "@/lib/kanban/recorte-de-encerrados";
-import { anexarTarefasAosNegocios, type LinhaDaTarefaNoQuadro } from "@/lib/kanban/tarefas-no-quadro";
+import { dealFileFields } from "@/lib/leads/campos-do-funil";
+import { cutoffDays, filterOutOldClosedDeals } from "@/lib/kanban/recorte-de-encerrados";
+import { attachTasksToDeals, type BoardTaskRow } from "@/lib/kanban/tarefas-no-quadro";
 import { withOwnerUserNames } from "@/lib/kanban/nome-do-dono";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
-import { lerPaginado, lerPaginadoEmLotes } from "@/lib/supabase/pagina";
+import { fetchInBatches } from "@/lib/supabase/em-lotes";
+import { readPaginated, readPaginatedInBatches } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
-import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
+import { personalContactIds } from "@/app/api/v1/conversations/_handler";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
-import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
+import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 
 export const dynamic = "force-dynamic";
 
@@ -107,11 +107,11 @@ async function withOwnerAgents(
 async function notifyAmbiguousProposals(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
-  ambiguousProposals: PropostaAmbigua[],
+  ambiguousProposals: AmbiguousProposal[],
 ): Promise<void> {
   if (ambiguousProposals.length === 0) return;
 
-  const { data: alreadyOpen } = await buscaEmLotes(
+  const { data: alreadyOpen } = await fetchInBatches(
     ambiguousProposals.map((a) => a.contact_id),
     (batch) =>
       supabase
@@ -151,7 +151,7 @@ async function withScores(
 ): Promise<{ leads: Lead[]; error: string | null }> {
   if (leads.length === 0) return { leads, error: null };
 
-  const { data, error } = await buscaEmLotes(
+  const { data, error } = await fetchInBatches(
     leads.map((l) => l.id),
     (batch) =>
       supabase
@@ -208,7 +208,7 @@ async function withConversations(
 
   // Batch the reads; ordering still matters: every conversation for a contact
   // lands in the same batch, and "first seen wins" applies WITHIN each contact.
-  const { data, error } = await buscaEmLotes(contactIds, (batch) =>
+  const { data, error } = await fetchInBatches(contactIds, (batch) =>
     supabase
       .from("conversations")
       .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee, tags")
@@ -273,7 +273,7 @@ async function withContactMarkers(
   ];
   if (contactIds.length === 0) return { leads: boardDeals, error: null };
 
-  const { data, error } = await buscaEmLotes(contactIds, (batch) =>
+  const { data, error } = await fetchInBatches(contactIds, (batch) =>
     supabase
       .from("contacts")
       .select("id, tags, phone_number, email, custom_fields, is_anonymized")
@@ -282,8 +282,8 @@ async function withContactMarkers(
   );
   if (error) return { leads: boardDeals, error: error.message };
 
-  const rows = (data ?? []) as Array<{ id: string; tags: string[] | null } & LinhaDoContatoNoQuadro>;
-  const leads = anexarDadosDoContato(boardDeals, rows);
+  const rows = (data ?? []) as Array<{ id: string; tags: string[] | null } & BoardContactRow>;
+  const leads = attachContactData(boardDeals, rows);
 
   const byContact = new Map<string, string[]>();
   for (const row of rows) {
@@ -314,7 +314,7 @@ async function withNextActions(
 
   const [{ data: contactStates, error: contactStatesError }, { data: candidates, error: candErr }] =
     await Promise.all([
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         supabase
           .from("lead_state")
           .select("contact_id, next_action, next_action_seq, updated_at")
@@ -322,7 +322,7 @@ async function withNextActions(
           .in("contact_id", batch)
           .not("next_action", "is", null),
       ),
-      buscaEmLotes(contactIds, (batch) =>
+      fetchInBatches(contactIds, (batch) =>
         supabase
           .from("crm_leads")
           .select(
@@ -337,8 +337,8 @@ async function withNextActions(
   if (candErr) return { leads, error: candErr.message };
   if (!contactStates || contactStates.length === 0) return { leads, error: null };
 
-  const { porLead: byLead, ambiguas: ambiguousProposals } = roteiaProximasAcoes(
-    contactStates as EstadoDoContato[],
+  const { porLead: byLead, ambiguas: ambiguousProposals } = routeNextActions(
+    contactStates as ContactStatus[],
     (candidates ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
     { defaultPipelineId },
   );
@@ -369,7 +369,7 @@ async function withTasks(
 
   // PAGINATED (#4321): `buscaEmLotes` alone splits `.in()` into batches of 100
   // IDs, but each batch was ONE query without `.range()`, so PostgREST truncated it.
-  const { linhas: taskRows, truncado: truncated, erro: readError } = await lerPaginadoEmLotes<LinhaDaTarefaNoQuadro>(
+  const { linhas: taskRows, truncado: truncated, erro: readError } = await readPaginatedInBatches<BoardTaskRow>(
     leadIds,
     (batch, start, end, includeCount) =>
       supabase
@@ -384,7 +384,7 @@ async function withTasks(
   if (readError) return { leads, error: readError, truncado: false };
 
   return {
-    leads: anexarTarefasAosNegocios(leads, taskRows),
+    leads: attachTasksToDeals(leads, taskRows),
     error: null,
     truncado: truncated,
   };
@@ -395,7 +395,7 @@ async function withAttachments(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
-  fields: ReturnType<typeof camposDeArquivoDoNegocio>,
+  fields: ReturnType<typeof dealFileFields>,
 ): Promise<{ leads: Lead[]; error: string | null; truncado: boolean }> {
   if (leads.length === 0 || fields.length === 0) return { leads, error: null, truncado: false };
 
@@ -404,7 +404,7 @@ async function withAttachments(
 
   // Paginated for the same reason as tasks (#4321): 100 deals can have many
   // attachments, and these were also truncated at 1,000 per batch.
-  const { linhas: attachmentRows, truncado: truncated, erro: readError } = await lerPaginadoEmLotes<LinhaDoAnexoNoQuadro>(
+  const { linhas: attachmentRows, truncado: truncated, erro: readError } = await readPaginatedInBatches<BoardAttachmentRow>(
     leadIds,
     (batch, start, end, includeCount) =>
       supabase
@@ -420,7 +420,7 @@ async function withAttachments(
   if (readError) return { leads, error: readError, truncado: false };
 
   return {
-    leads: anexarAnexosAosNegocios(leads, attachmentRows, fields) as Lead[],
+    leads: attachFilesToDeals(leads, attachmentRows, fields) as Lead[],
     error: null,
     truncado: truncated,
   };
@@ -474,7 +474,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
   // Read the pipeline FIRST, on its own: the board's organization comes from
   // this row, the only one the caller's RLS allowed through (#4321).
@@ -497,7 +497,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .order("position"),
     // PostgREST truncates EVERY response at `max_rows` (1000, `supabase/config.toml`)
     // without an error:
-    lerPaginado<Lead>((start, end, includeCount) =>
+    readPaginated<Lead>((start, end, includeCount) =>
       supabase
         .from("crm_leads")
         // The explicit generic (`<string, Lead>`) is needed because the column list
@@ -521,7 +521,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Personal contacts disappear from the board, but their rows stay in the database
   // (spec 21, step 8, decision 2 — criterion 4):
-  const pessoais = await idsDeContatosPessoais(
+  const pessoais = await personalContactIds(
     supabase,
     (pipeline as Pipeline).organization_id,
   );
@@ -534,9 +534,9 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // This setting is PER PIPELINE (`crm_pipelines.settings.ocultar_encerrados_dias`,
   // read from the pipeline already loaded above) and is off by default:
-  const boardDeals = recortaEncerradosAntigos(
+  const boardDeals = filterOutOldClosedDeals(
     visibleDeals,
-    diasDeRecorte((pipeline as Pipeline).settings),
+    cutoffDays((pipeline as Pipeline).settings),
     new Date(),
     req.nextUrl.searchParams.get("lead"),
   );
@@ -600,7 +600,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     supabase,
     (pipeline as Pipeline).organization_id,
     leadsWithTasks.leads,
-    camposDeArquivoDoNegocio((pipeline as Pipeline).settings),
+    dealFileFields((pipeline as Pipeline).settings),
   );
   if (dealsWithAttachments.error) {
     return fail("internal_error", dealsWithAttachments.error, 500, { requestId });
@@ -633,7 +633,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     stages: (stages ?? []) as Stage[],
     leads: dealsWithMarkers.leads.map(
       (lead) =>
-        ocultarProvaMetaNaResposta(lead as unknown as Record<string, unknown>) as unknown as Lead,
+        hideMetaProofInResponse(lead as unknown as Record<string, unknown>) as unknown as Lead,
     ),
     // The WARNING travels with the body (#4321): when the read cannot prove
     // completeness, the board renderer needs to know it received a partial result.

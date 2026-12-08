@@ -14,14 +14,14 @@ describe("the webhook time, at the call points", () => {
   });
 
   it("the four places that record the time use `dataDoTimestamp`", () => {
-    const calls = INGEST.match(/dataDoTimestamp\(p\.timestamp, now\)/g) ?? [];
+    const calls = INGEST.match(/dateFromTimestamp\(p\.timestamp, now\)/g) ?? [];
     expect(calls.length, "faltou um ponto de chamada de dataDoTimestamp").toBe(4);
   });
 
   it("the instrument sees the file it says it sees (vacuity guard)", () => {
 
 
-    expect(INGEST).toContain("export function dataDoTimestamp");
+    expect(INGEST).toContain("export function dateFromTimestamp");
     expect(INGEST.length).toBeGreaterThan(10_000);
   });
 });

@@ -1,14 +1,14 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { recorrenciaNoGanhoLigada } from "@/lib/schemas/settings";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
+import { isRecurrenceOnWinEnabled } from "@/lib/schemas/settings";
 
 
-export const DIRECAO_DA_RECORRENCIA_DO_NEGOCIO = "in" as const;
+export const DEAL_RECURRENCE_DIRECTION = "in" as const;
 
-export interface EntradaDaRecorrenciaDoNegocio {
+export interface DealRecurrenceInput {
   organizationId: string;
   leadId: string;
 
@@ -23,7 +23,7 @@ export interface EntradaDaRecorrenciaDoNegocio {
   meses?: number | null;
 }
 
-export type DesfechoDaRecorrenciaDoNegocio =
+export type DealRecurrenceOutcome =
   | { estado: "criado"; recorrenciaId: string; valorCents: number; diaDoMes: number }
   | { estado: "ja_existia"; recorrenciaId: string | null }
   | { estado: "reativado"; recorrenciaId: string }
@@ -39,7 +39,7 @@ export type DesfechoDaRecorrenciaDoNegocio =
     }
   | { estado: "falhou"; erro: string };
 
-export type DesfechoDaDesativacao =
+export type DeactivationOutcome =
   | { estado: "desativado"; recorrenciaId: string }
   | { estado: "nada_a_desativar" }
   | { estado: "falhou"; erro: string };
@@ -57,7 +57,7 @@ function valuePostable(raw: unknown): number | null {
 }
 
 
-export function diaDoMesDoNegocio(createdIn: string | null): number {
+export function dealDayOfMonth(createdIn: string | null): number {
   if (!createdIn) return 1;
   const data = new Date(createdIn);
   const day = data.getUTCDate();
@@ -65,7 +65,7 @@ export function diaDoMesDoNegocio(createdIn: string | null): number {
 }
 
 
-export function fimDaRecorrencia(
+export function recurrenceEnd(
   months: number | null | undefined,
   dayOfMonth: number,
   now: Date = new Date(),
@@ -83,10 +83,10 @@ export function fimDaRecorrencia(
  * Cria o molde recorrente do negócio ganho. Idempotente; nunca lança exceção
  * para quem chamou.
  */
-export async function recorrenciaDoNegocio(
+export async function dealRecurrence(
   supabase: SupabaseClient,
-  input: EntradaDaRecorrenciaDoNegocio,
-): Promise<DesfechoDaRecorrenciaDoNegocio> {
+  input: DealRecurrenceInput,
+): Promise<DealRecurrenceOutcome> {
   const value = valuePostable(input.valorCents);
   if (value === null) return { estado: "ignorado", motivo: "sem_valor_valido" };
 
@@ -97,17 +97,17 @@ export async function recorrenciaDoNegocio(
     .select("settings")
     .eq("id", input.organizationId)
     .maybeSingle();
-  if (!recorrenciaNoGanhoLigada((org as { settings?: unknown } | null)?.settings)) {
+  if (!isRecurrenceOnWinEnabled((org as { settings?: unknown } | null)?.settings)) {
     return { estado: "ignorado", motivo: "opcao_desligada" };
   }
 
 
-  if (!(await moduloLigado(supabase, "financeiro"))) {
+  if (!(await isModuleEnabled(supabase, "financeiro"))) {
     return { estado: "ignorado", motivo: "modulo_financeiro_nao_instalado" };
   }
 
-  const dayOfMonthLocal = diaDoMesDoNegocio(input.criadoEm);
-  const end = fimDaRecorrencia(input.meses, dayOfMonthLocal);
+  const dayOfMonthLocal = dealDayOfMonth(input.criadoEm);
+  const end = recurrenceEnd(input.meses, dayOfMonthLocal);
 
 
 
@@ -176,9 +176,9 @@ export async function recorrenciaDoNegocio(
       crm_lead_id: input.leadId,
       name: description,
       account_id: (account as { id: string }).id,
-      direction: DIRECAO_DA_RECORRENCIA_DO_NEGOCIO,
+      direction: DEAL_RECURRENCE_DIRECTION,
       amount_cents: value,
-      currency: await moedaDaOrganizacao(supabase, input.organizationId),
+      currency: await organizationCurrency(supabase, input.organizationId),
       day_of_month: dayOfMonthLocal,
       ends_on: end,
       is_active: true,
@@ -204,10 +204,10 @@ export async function recorrenciaDoNegocio(
 }
 
 
-export async function desativaRecorrenciaDoNegocio(
+export async function deactivateDealRecurrence(
   supabase: SupabaseClient,
   inputLocal: { organizationId: string; leadId: string },
-): Promise<DesfechoDaDesativacao> {
+): Promise<DeactivationOutcome> {
   const { data: disabled, error } = await supabase
     .from("recurring_entries")
     // A marca diz ao re-ganho que foi a PERDA quem desligou (e não a equipe).

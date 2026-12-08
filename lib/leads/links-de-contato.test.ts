@@ -1,62 +1,62 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  aplicarLinks,
-  aplicarLinksAlterados,
-  chaveDoLink,
-  lerLinks,
-  linksParaExibir,
-  normalizarLink,
-  TAMANHO_MAXIMO_DO_LINK,
-  tiposInvalidos,
+  applyLinks,
+  applyChangedLinks,
+  linkKey,
+  readLinks,
+  linksToDisplay,
+  normalizeLink,
+  MAX_LINK_LENGTH,
+  invalidTypes,
 } from "./links-de-contato";
 
 describe("normalizarLink — what becomes href", () => {
   it("adds https to address without scheme", () => {
-    expect(normalizarLink("exemplo.com.br/loja")).toBe("https://exemplo.com.br/loja");
+    expect(normalizeLink("exemplo.com.br/loja")).toBe("https://exemplo.com.br/loja");
   });
 
   it("preserves full URL with query string", () => {
-    expect(normalizarLink("https://maps.app.goo.gl/abc?g_st=ic")).toBe(
+    expect(normalizeLink("https://maps.app.goo.gl/abc?g_st=ic")).toBe(
       "https://maps.app.goo.gl/abc?g_st=ic",
     );
   });
 
   it("also accepts http", () => {
-    expect(normalizarLink("http://exemplo.com.br")).toBe("http://exemplo.com.br/");
+    expect(normalizeLink("http://exemplo.com.br")).toBe("http://exemplo.com.br/");
   });
 
   it("⭐ rejects @usuario; @loja.exemplo does NOT become domain loja.exemplo", () => {
-    expect(normalizarLink("@loja")).toBeNull();
-    expect(normalizarLink("@loja.exemplo")).toBeNull();
-    expect(normalizarLink("@")).toBeNull();
-    expect(normalizarLink("@com espaço")).toBeNull();
+    expect(normalizeLink("@loja")).toBeNull();
+    expect(normalizeLink("@loja.exemplo")).toBeNull();
+    expect(normalizeLink("@")).toBeNull();
+    expect(normalizeLink("@com espaço")).toBeNull();
   });
 
   it("⭐ rejects dangerous schemes: value becomes <a href>", () => {
-    expect(normalizarLink("javascript:alert(1)")).toBeNull();
-    expect(normalizarLink("JAVASCRIPT:alert(1)")).toBeNull();
-    expect(normalizarLink("data:text/html,<script>alert(1)</script>")).toBeNull();
-    expect(normalizarLink("ftp://exemplo.com/arquivo")).toBeNull();
-    expect(normalizarLink("vbscript:msgbox(1)")).toBeNull();
-    expect(normalizarLink("file:///etc/passwd")).toBeNull();
+    expect(normalizeLink("javascript:alert(1)")).toBeNull();
+    expect(normalizeLink("JAVASCRIPT:alert(1)")).toBeNull();
+    expect(normalizeLink("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(normalizeLink("ftp://exemplo.com/arquivo")).toBeNull();
+    expect(normalizeLink("vbscript:msgbox(1)")).toBeNull();
+    expect(normalizeLink("file:///etc/passwd")).toBeNull();
   });
 
   it("rejects non-address", () => {
-    expect(normalizarLink("loja")).toBeNull();
-    expect(normalizarLink("   ")).toBeNull();
-    expect(normalizarLink(null)).toBeNull();
-    expect(normalizarLink(undefined)).toBeNull();
+    expect(normalizeLink("loja")).toBeNull();
+    expect(normalizeLink("   ")).toBeNull();
+    expect(normalizeLink(null)).toBeNull();
+    expect(normalizeLink(undefined)).toBeNull();
   });
 
   it("rejects text above cap", () => {
-    expect(normalizarLink(`https://exemplo.com/${"a".repeat(TAMANHO_MAXIMO_DO_LINK)}`)).toBeNull();
+    expect(normalizeLink(`https://exemplo.com/${"a".repeat(MAX_LINK_LENGTH)}`)).toBeNull();
   });
 });
 
 describe("lerLinks / linksParaExibir", () => {
   it("reads only filled string values from catalog keys", () => {
-    const links = lerLinks({
+    const links = readLinks({
       link_instagram: "  instagram.com/loja  ",
       link_site: "",
       link_youtube: 42,
@@ -67,7 +67,7 @@ describe("lerLinks / linksParaExibir", () => {
   });
 
   it("⭐ displays only valid values in catalog order", () => {
-    const items = linksParaExibir({
+    const items = linksToDisplay({
       link_site: "exemplo.com.br",
       link_instagram: "instagram.com/loja",
       link_facebook: "javascript:alert(1)",
@@ -80,9 +80,9 @@ describe("lerLinks / linksParaExibir", () => {
   });
 
   it("⭐ bio link is its own type (link_bio), immediately after Instagram", () => {
-    expect(chaveDoLink("bio")).toBe("link_bio");
+    expect(linkKey("bio")).toBe("link_bio");
     expect(
-      linksParaExibir({
+      linksToDisplay({
         link_site: "exemplo.com.br",
         link_bio: "paginadelinks.exemplo.com/loja",
         link_instagram: "instagram.com/loja",
@@ -93,18 +93,18 @@ describe("lerLinks / linksParaExibir", () => {
       { tipo: "site", href: "https://exemplo.com.br/" },
     ]);
 
-    expect(aplicarLinks({ link_bio: "antigo.exemplo.com" }, { bio: "" })).toEqual({});
+    expect(applyLinks({ link_bio: "antigo.exemplo.com" }, { bio: "" })).toEqual({});
   });
 
   it("accepts missing custom_fields", () => {
-    expect(lerLinks(null)).toEqual({});
-    expect(linksParaExibir(undefined)).toEqual([]);
+    expect(readLinks(null)).toEqual({});
+    expect(linksToDisplay(undefined)).toEqual([]);
   });
 });
 
 describe("aplicarLinks — full object replaced by PATCH", () => {
   it("⭐ preserves non-link fields: PATCH replaces entire object", () => {
-    const newValue = aplicarLinks(
+    const newValue = applyLinks(
       { cor_favorita: "azul", numero_de_filiais: 3, link_instagram: "antigo.exemplo.com" },
       { instagram: "novo.exemplo.com", site: "exemplo.com.br" },
     );
@@ -117,40 +117,40 @@ describe("aplicarLinks — full object replaced by PATCH", () => {
   });
 
   it("empty value deletes key instead of storing empty string", () => {
-    const newValue = aplicarLinks(
+    const newValue = applyLinks(
       { link_instagram: "antigo.exemplo.com", link_site: "exemplo.com.br" },
       { instagram: "   ", site: "exemplo.com.br" },
     );
     expect(newValue).toEqual({ link_site: "exemplo.com.br" });
-    expect(chaveDoLink("instagram") in newValue).toBe(false);
+    expect(linkKey("instagram") in newValue).toBe(false);
   });
 
   it("does not touch custom fields resembling links outside catalog", () => {
-    const newValue = aplicarLinks({ link_do_fornecedor: "X-1" }, { site: "exemplo.com.br" });
+    const newValue = applyLinks({ link_do_fornecedor: "X-1" }, { site: "exemplo.com.br" });
     expect(newValue).toEqual({ link_do_fornecedor: "X-1", link_site: "exemplo.com.br" });
   });
 
   it("accepts missing custom_fields", () => {
-    expect(aplicarLinks(null, { site: "exemplo.com.br" })).toEqual({ link_site: "exemplo.com.br" });
+    expect(applyLinks(null, { site: "exemplo.com.br" })).toEqual({ link_site: "exemplo.com.br" });
   });
 });
 
 describe("aplicarLinksAlterados — only the link the person changed", () => {
   it("⭐ editing one link does not delete link_* unreadable by screen", () => {
     const before = { link_site: 42, link_youtube: { de: "integração" }, convenio: "Unimed" };
-    const newValue = aplicarLinksAlterados(before, {}, { bio: "paginadelinks.exemplo.com/loja" });
+    const newValue = applyChangedLinks(before, {}, { bio: "paginadelinks.exemplo.com/loja" });
     expect(newValue).toEqual({ ...before, link_bio: "paginadelinks.exemplo.com/loja" });
   });
 
   it("⭐ link stored by another person after read survives", () => {
 
     const reread = { link_site: "exemplo.com.br" };
-    const newValue = aplicarLinksAlterados(reread, {}, { instagram: "instagram.com/loja" });
+    const newValue = applyChangedLinks(reread, {}, { instagram: "instagram.com/loja" });
     expect(newValue).toEqual({ link_site: "exemplo.com.br", link_instagram: "instagram.com/loja" });
   });
 
   it("clearing text deletes key", () => {
-    const newValue = aplicarLinksAlterados(
+    const newValue = applyChangedLinks(
       { link_bio: "antigo.exemplo.com", convenio: "Unimed" },
       { bio: "antigo.exemplo.com" },
       { bio: "  " },
@@ -160,7 +160,7 @@ describe("aplicarLinksAlterados — only the link the person changed", () => {
 
   it("nothing changed: returns unchanged object", () => {
     const before = { link_site: "exemplo.com.br", link_bio: 7 };
-    expect(aplicarLinksAlterados(before, { site: "exemplo.com.br" }, { site: " exemplo.com.br " })).toEqual(
+    expect(applyChangedLinks(before, { site: "exemplo.com.br" }, { site: " exemplo.com.br " })).toEqual(
       before,
     );
   });
@@ -169,7 +169,7 @@ describe("aplicarLinksAlterados — only the link the person changed", () => {
 describe("tiposInvalidos", () => {
   it("identifies populated values that do not become links", () => {
     expect(
-      tiposInvalidos({
+      invalidTypes({
         instagram: "@loja",
         site: "loja",
         facebook: "javascript:x",
@@ -180,7 +180,7 @@ describe("tiposInvalidos", () => {
   });
 
   it("empty is not invalid", () => {
-    expect(tiposInvalidos({})).toEqual([]);
-    expect(tiposInvalidos({ site: "  " })).toEqual([]);
+    expect(invalidTypes({})).toEqual([]);
+    expect(invalidTypes({ site: "  " })).toEqual([]);
   });
 });

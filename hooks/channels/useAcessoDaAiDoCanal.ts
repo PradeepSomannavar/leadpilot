@@ -4,16 +4,16 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { AiAccessMode } from "@/lib/ai/elegibilidade/pre-go-live";
 
-export interface AcessoDaAiLido {
+export interface LoadedAiAccess {
   mode: AiAccessMode;
   test_phone_numbers: string[];
 }
 
-export function useAcessoDaAiDoCanal(channelId: string | null | undefined, enabled: boolean) {
+export function useChannelAiAccess(channelId: string | null | undefined, enabled: boolean) {
   const query = useQuery({
     queryKey: ["channel-ai-access", channelId],
     queryFn: () =>
-      apiClient.get<{ data: AcessoDaAiLido }>(`/api/v1/channel-sessions/${channelId}/ai-access`),
+      apiClient.get<{ data: LoadedAiAccess }>(`/api/v1/channel-sessions/${channelId}/ai-access`),
     enabled: enabled && Boolean(channelId),
     staleTime: 30_000,
   });

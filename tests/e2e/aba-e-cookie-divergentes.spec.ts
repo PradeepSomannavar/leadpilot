@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { test, expect } from "./helpers/test";
 import type { Page } from "./helpers/test";
 
@@ -169,7 +169,7 @@ test("two tabs in the same cookie: the one in A receives the warning in focus an
     "a tela se comportou como quem salvou — o formulário fechou",
   ).toBeVisible();
 
-  const credentials = credenciaisSupabaseDeTeste();
+  const credentials = testSupabaseCredentials();
   const admin = createClient(credentials.url, credentials.serviceRole, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

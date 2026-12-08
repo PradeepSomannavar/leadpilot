@@ -1,37 +1,37 @@
 
-import { somarDias } from "@/lib/automation/gatilho-de-data-do-funil";
+import { addDays } from "@/lib/automation/gatilho-de-data-do-funil";
 
 
-export const DIAS_DE_ANTECEDENCIA_MIN = 0;
-export const DIAS_DE_ANTECEDENCIA_MAX = 365;
+export const MIN_LEAD_TIME_DAYS = 0;
+export const MAX_LEAD_TIME_DAYS = 365;
 
 
-export interface ConfigDoAniversario {
+export interface BirthdayConfig {
 
   dias_antecedencia: number;
 }
 
 
-export function configDoAniversario(raw: unknown): ConfigDoAniversario | null {
+export function birthdayConfig(raw: unknown): BirthdayConfig | null {
   if (raw === undefined || raw === null) return { dias_antecedencia: 0 };
   if (typeof raw !== "object" || Array.isArray(raw)) return null;
 
   const value = (raw as Record<string, unknown>).dias_antecedencia;
   if (value === undefined || value === null) return { dias_antecedencia: 0 };
   if (typeof value !== "number" || !Number.isInteger(value)) return null;
-  if (value < DIAS_DE_ANTECEDENCIA_MIN || value > DIAS_DE_ANTECEDENCIA_MAX) return null;
+  if (value < MIN_LEAD_TIME_DAYS || value > MAX_LEAD_TIME_DAYS) return null;
 
   return { dias_antecedencia: value };
 }
 
 
-export function aniversarioDoAviso(todayLocal: string, daysOfNotice: number): string {
+export function noticeBirthday(todayLocal: string, daysOfNotice: number): string {
   if (!Number.isInteger(daysOfNotice)) return "";
-  return somarDias(todayLocal, daysOfNotice);
+  return addDays(todayLocal, daysOfNotice);
 }
 
 
-export function anoDoAniversario(dateOfBirthday: string): number | null {
+export function birthdayYear(dateOfBirthday: string): number | null {
   const m = /^(\d{4})-\d{2}-\d{2}$/.exec(dateOfBirthday);
   if (m === null) return null;
   return Number(m[1]);
@@ -43,8 +43,8 @@ function isLeap(year: number): boolean {
 }
 
 
-export function aniversariosAlvo(todayLocal: string, daysOfNotice: number): number[] {
-  const target = aniversarioDoAviso(todayLocal, daysOfNotice);
+export function targetBirthdays(todayLocal: string, daysOfNotice: number): number[] {
+  const target = noticeBirthday(todayLocal, daysOfNotice);
   if (!target) return [];
 
   const [year, month, day] = target.split("-").map(Number);

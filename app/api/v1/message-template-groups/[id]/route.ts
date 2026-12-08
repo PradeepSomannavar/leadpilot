@@ -9,9 +9,9 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail, noContent, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { updateGrupoSchema } from "@/lib/schemas/templates";
+import { updateGroupSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 const COLS = "id, organization_id, name, ordem, created_at, updated_at";
@@ -27,11 +27,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
-  const parsed = updateGrupoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = updateGroupSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -74,7 +74,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 

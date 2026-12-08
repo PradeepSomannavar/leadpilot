@@ -5,14 +5,14 @@ import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-import { configuracaoDoGoogleAds } from "./config";
-import { renovarToken } from "./token";
-import { VERSAO_DA_API_DO_GOOGLE_ADS } from "./versao-da-api";
+import { googleAdsConfig } from "./config";
+import { refreshToken } from "./token";
+import { GOOGLE_ADS_API_VERSION } from "./versao-da-api";
 
 const BASE = "https://googleads.googleapis.com";
 const DEADLINE_MS = 15_000;
 
-export type FalhaDaApiGoogle =
+export type GoogleApiFailure =
   | "sem_developer_token"
   | "sem_conexao"
   | "cifra_indisponivel"
@@ -21,10 +21,10 @@ export type FalhaDaApiGoogle =
   | "recusado"
   | "transitorio";
 
-export type RespostaDaApiGoogle<T> =
-  { ok: true; dados: T } | { ok: false; falha: FalhaDaApiGoogle; detalhe: string };
+export type GoogleApiResponse<T> =
+  { ok: true; dados: T } | { ok: false; falha: GoogleApiFailure; detalhe: string };
 
-export interface ConexaoGoogleParaApi {
+export interface GoogleApiConnection {
   refreshToken: string;
   customerId: string;
   loginCustomerId: string | null;
@@ -33,10 +33,10 @@ export interface ConexaoGoogleParaApi {
 const onlyDigits = (v: string) => v.replace(/\D/g, "");
 
 /** Lê a autorização e a conta da organização. Nunca devolve o token para o browser. */
-export async function lerConexaoGoogleParaApi(
+export async function readGoogleApiConnection(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<RespostaDaApiGoogle<ConexaoGoogleParaApi>> {
+): Promise<GoogleApiResponse<GoogleApiConnection>> {
   const { data, error } = await admin
     .from("ad_platform_connections")
     .select("google_refresh_token_encrypted, google_customer_id, google_login_customer_id")
@@ -86,10 +86,10 @@ const errorOfGoogle = z.object({
 });
 
 /** Traduz a recusa do Google no que a pessoa precisa fazer. */
-export function classificarRecusa(
+export function classifyRejection(
   status: number,
   body: unknown,
-): { falha: FalhaDaApiGoogle; detalhe: string } {
+): { falha: GoogleApiFailure; detalhe: string } {
   const read = errorOfGoogle.safeParse(body);
   const message = read.success ? (read.data.error.message ?? "") : "";
   const raw = JSON.stringify(body ?? "");
@@ -123,11 +123,11 @@ export function classificarRecusa(
 }
 
 async function call(
-  connection: ConexaoGoogleParaApi,
+  connection: GoogleApiConnection,
   path: string,
   body: unknown,
-): Promise<RespostaDaApiGoogle<unknown>> {
-  const app = configuracaoDoGoogleAds("google_ads");
+): Promise<GoogleApiResponse<unknown>> {
+  const app = googleAdsConfig("google_ads");
   if (!app)
     return {
       ok: false,
@@ -135,7 +135,7 @@ async function call(
       detalhe:
         "This installation doesn't have GOOGLE_ADS_DEVELOPER_TOKEN. Without it, the action ID can only be entered by hand.",
     };
-  const token = await renovarToken(app, connection.refreshToken, { agora: new Date() });
+  const token = await refreshToken(app, connection.refreshToken, { agora: new Date() });
   if (!token.ok)
     return {
       ok: false,
@@ -151,7 +151,7 @@ async function call(
   let response: Response;
   try {
     response = await fetch(
-      `${BASE}/${VERSAO_DA_API_DO_GOOGLE_ADS}/customers/${connection.customerId}/${path}`,
+      `${BASE}/${GOOGLE_ADS_API_VERSION}/customers/${connection.customerId}/${path}`,
       {
         method: "POST",
         headers,
@@ -165,7 +165,7 @@ async function call(
   }
   const json = await response.json().catch(() => null);
   if (!response.ok) {
-    const refusal = classificarRecusa(response.status, json);
+    const refusal = classifyRejection(response.status, json);
     logger.warn("[google-ads.api] chamada recusada", {
       caminho: path.split(":")[0],
       status: response.status,
@@ -178,7 +178,7 @@ async function call(
 
 // ── Ações de conversão ──────────────────────────────────────────────────────
 
-export interface AcaoDeConversao {
+export interface ConversionAction {
   id: string;
   nome: string;
   categoria: string;
@@ -201,9 +201,9 @@ const rowOfAction = z.object({
 });
 
 /** Só as ações que aceitam importação offline de cliques (`UPLOAD_CLICKS`). */
-export async function listarAcoesDeConversao(
-  connection: ConexaoGoogleParaApi,
-): Promise<RespostaDaApiGoogle<AcaoDeConversao[]>> {
+export async function listConversionActions(
+  connection: GoogleApiConnection,
+): Promise<GoogleApiResponse<ConversionAction[]>> {
   const response = await call(connection, "googleAds:search", {
     query:
       "SELECT conversion_action.id, conversion_action.name, conversion_action.category, conversion_action.type, conversion_action.status, conversion_action.primary_for_goal FROM conversion_action WHERE conversion_action.type = 'UPLOAD_CLICKS' AND conversion_action.status != 'REMOVED' ORDER BY conversion_action.name",
@@ -231,18 +231,18 @@ export async function listarAcoesDeConversao(
 }
 
 /** Sufixo curto contra colisão de nome com ações que já existem na conta. */
-export function sufixoDaAcao(random: () => number = Math.random): string {
+export function actionSuffix(random: () => number = Math.random): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   let s = "";
   for (let i = 0; i < 5; i++) s += alphabet[Math.floor(random() * alphabet.length)];
   return s;
 }
 
-export async function criarAcaoDeConversao(
-  connection: ConexaoGoogleParaApi,
+export async function createConversionAction(
+  connection: GoogleApiConnection,
   request: { nome: string; categoria: string; incluirEmConversoes: boolean; sufixo?: string },
-): Promise<RespostaDaApiGoogle<{ id: string; nome: string }>> {
-  const name = `${request.nome.trim().slice(0, 80)} #${request.sufixo ?? sufixoDaAcao()}`;
+): Promise<GoogleApiResponse<{ id: string; nome: string }>> {
+  const name = `${request.nome.trim().slice(0, 80)} #${request.sufixo ?? actionSuffix()}`;
   const response = await call(connection, "conversionActions:mutate", {
     operations: [
       {
@@ -276,7 +276,7 @@ export async function criarAcaoDeConversao(
 
 // ── Métricas de campanha ────────────────────────────────────────────────────
 
-export interface CampanhaGoogle {
+export interface GoogleCampaign {
   id: string;
   nome: string;
   status: string;
@@ -308,10 +308,10 @@ const number = (v: string | number | undefined) => {
 };
 
 /** Datas em YYYY-MM-DD, no fuso da conta de anúncios (é como o Google agrega). */
-export async function lerCampanhas(
-  connection: ConexaoGoogleParaApi,
+export async function readCampaigns(
+  connection: GoogleApiConnection,
   period: { de: string; ate: string },
-): Promise<RespostaDaApiGoogle<CampanhaGoogle[]>> {
+): Promise<GoogleApiResponse<GoogleCampaign[]>> {
   const data = /^\d{4}-\d{2}-\d{2}$/;
   if (!data.test(period.de) || !data.test(period.ate))
     return { ok: false, falha: "recusado", detalhe: "Invalid period." };
@@ -342,7 +342,7 @@ export async function lerCampanhas(
 
 // ── Recursos de mensagem (WhatsApp) ─────────────────────────────────────────
 
-export interface RecursoDeMensagem {
+export interface MessageAsset {
   id: string;
   nome: string;
   mensagemInicial: string;
@@ -371,9 +371,9 @@ const rowOfResource = z.object({
  * Os recursos de mensagem para WhatsApp da conta (`BUSINESS_MESSAGE`). O Google
  * restringe este recurso por lista de permissão na API:
  */
-export async function listarRecursosDeMensagem(
-  connection: ConexaoGoogleParaApi,
-): Promise<RespostaDaApiGoogle<RecursoDeMensagem[]>> {
+export async function listMessageAssets(
+  connection: GoogleApiConnection,
+): Promise<GoogleApiResponse<MessageAsset[]>> {
   const response = await call(connection, "googleAds:search", {
     query:
       "SELECT asset.id, asset.name, asset.business_message_asset.starter_message, asset.business_message_asset.whatsapp_info.country_code, asset.business_message_asset.whatsapp_info.phone_number FROM asset WHERE asset.type = 'BUSINESS_MESSAGE'",

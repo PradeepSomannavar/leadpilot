@@ -4,10 +4,10 @@ import type { Actor } from "@/lib/api/handlers/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { logger } from "@/lib/logger";
-import { telefoneDeFichaVaziaLigado } from "@/lib/schemas/settings";
+import { isPhoneForEmptyRecordEnabled } from "@/lib/schemas/settings";
 
 
-export async function lerTelefoneDeFichaVazia(
+export async function readPhoneFromEmptyRecord(
   db: SupabaseClient,
   organizationId: string,
 ): Promise<boolean> {
@@ -25,12 +25,12 @@ export async function lerTelefoneDeFichaVazia(
     return false;
   }
   if (!data) return false;
-  return telefoneDeFichaVaziaLigado((data as { settings?: unknown }).settings);
+  return isPhoneForEmptyRecordEnabled((data as { settings?: unknown }).settings);
 }
 
 const MODULE = "crm.contatos";
 
-export async function registrarTelefoneAplicadoNaTimeline(
+export async function recordAppliedPhoneOnTimeline(
   db: SupabaseClient,
   p: {
     organizationId: string;
@@ -49,7 +49,7 @@ export async function registrarTelefoneAplicadoNaTimeline(
   });
 }
 
-export async function registrarNomeAplicadoNaTimeline(
+export async function recordAppliedNameOnTimeline(
   db: SupabaseClient,
   p: { organizationId: string; contactId: string; nome: string; agentId?: string | null },
 ): Promise<boolean> {

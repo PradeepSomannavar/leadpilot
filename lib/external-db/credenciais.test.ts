@@ -12,7 +12,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { decryptKey } from "@/lib/crypto/aes_gcm";
 
-import { carregarConexao } from "./credenciais";
+import { loadConnection } from "./credenciais";
 
 const ROW = {
   id: "conn-1",
@@ -59,7 +59,7 @@ describe("carregarConexao", () => {
 
   it("ALWAYS filters organization_id and id, the #236 lesson", async () => {
     const { admin, eq } = adminFake({ data: ROW, error: null });
-    await carregarConexao(admin, "org-1", "conn-1");
+    await loadConnection(admin, "org-1", "conn-1");
     expect(eq).toEqual([
       ["organization_id", "org-1"],
       ["id", "conn-1"],
@@ -68,7 +68,7 @@ describe("carregarConexao", () => {
 
   it("returns decrypted connection; updated_at versions the pool", async () => {
     const { admin } = adminFake({ data: ROW, error: null });
-    await expect(carregarConexao(admin, "org-1", "conn-1")).resolves.toEqual({
+    await expect(loadConnection(admin, "org-1", "conn-1")).resolves.toEqual({
       ok: true,
       conexao: {
         id: "conn-1",
@@ -94,7 +94,7 @@ describe("carregarConexao", () => {
 
   it("reads engine from row: mysql db_type returns mysql dbType", async () => {
     const { admin } = adminFake({ data: { ...ROW, db_type: "mysql" }, error: null });
-    const r = await carregarConexao(admin, "org-1", "conn-1");
+    const r = await loadConnection(admin, "org-1", "conn-1");
     expect(r.ok && r.conexao.dbType).toBe("mysql");
   });
 
@@ -103,17 +103,17 @@ describe("carregarConexao", () => {
       data: { ...ROW, customer_key_column: "telefone", customer_key_kind: "phone" },
       error: null,
     });
-    const r = await carregarConexao(withValue.admin, "org-1", "conn-1");
+    const r = await loadConnection(withValue.admin, "org-1", "conn-1");
     expect(r.ok && r.conexao.chaveDoCliente).toEqual({ coluna: "telefone", tipo: "phone" });
 
     const half = adminFake({ data: { ...ROW, customer_key_column: "telefone" }, error: null });
-    const r2 = await carregarConexao(half.admin, "org-1", "conn-1");
+    const r2 = await loadConnection(half.admin, "org-1", "conn-1");
     expect(r2.ok && r2.conexao.chaveDoCliente).toBeNull();
   });
 
   it("nonexistent connection", async () => {
     const { admin } = adminFake({ data: null, error: null });
-    await expect(carregarConexao(admin, "org-1", "x")).resolves.toEqual({
+    await expect(loadConnection(admin, "org-1", "x")).resolves.toEqual({
       ok: false,
       motivo: "nao_encontrada",
     });
@@ -121,7 +121,7 @@ describe("carregarConexao", () => {
 
   it("disabled connections never open pools", async () => {
     const { admin } = adminFake({ data: { ...ROW, enabled: false }, error: null });
-    await expect(carregarConexao(admin, "org-1", "x")).resolves.toEqual({
+    await expect(loadConnection(admin, "org-1", "x")).resolves.toEqual({
       ok: false,
       motivo: "desativada",
     });
@@ -129,7 +129,7 @@ describe("carregarConexao", () => {
 
   it("read errors become banco without leaking driver details", async () => {
     const { admin } = adminFake({ data: null, error: { message: "detalhe interno" } });
-    await expect(carregarConexao(admin, "org-1", "x")).resolves.toEqual({
+    await expect(loadConnection(admin, "org-1", "x")).resolves.toEqual({
       ok: false,
       motivo: "banco",
     });
@@ -140,7 +140,7 @@ describe("carregarConexao", () => {
       throw new Error("sem chave");
     });
     const { admin } = adminFake({ data: ROW, error: null });
-    await expect(carregarConexao(admin, "org-1", "x")).resolves.toEqual({
+    await expect(loadConnection(admin, "org-1", "x")).resolves.toEqual({
       ok: false,
       motivo: "cifra_indisponivel",
     });
@@ -151,27 +151,27 @@ describe("carregarConexao", () => {
 
     it("list mode with a valid list returns it", async () => {
       const { admin } = adminFake({ data: { ...ROW, source_mode: "list", sources: [SOURCE] }, error: null });
-      const r = await carregarConexao(admin, "org-1", "conn-1");
+      const r = await loadConnection(admin, "org-1", "conn-1");
       expect(r.ok && r.conexao.sourceMode).toBe("list");
       expect(r.ok && r.conexao.fontes).toEqual([SOURCE]);
     });
 
     it("all mode ignores stored list; lists apply only in list mode", async () => {
       const { admin } = adminFake({ data: { ...ROW, source_mode: "all", sources: [SOURCE] }, error: null });
-      const r = await carregarConexao(admin, "org-1", "conn-1");
+      const r = await loadConnection(admin, "org-1", "conn-1");
       expect(r.ok && r.conexao.fontes).toEqual([]);
     });
 
     it("corrupted database lists fail CLOSED with no visible sources, never open everything", async () => {
       const { admin } = adminFake({ data: { ...ROW, source_mode: "list", sources: "lixo" }, error: null });
-      const r = await carregarConexao(admin, "org-1", "conn-1");
+      const r = await loadConnection(admin, "org-1", "conn-1");
       expect(r.ok && r.conexao.sourceMode).toBe("list");
       expect(r.ok && r.conexao.fontes).toEqual([]);
     });
 
     it("unknown source_mode safely defaults to list", async () => {
       const { admin } = adminFake({ data: { ...ROW, source_mode: "talvez", sources: [] }, error: null });
-      const r = await carregarConexao(admin, "org-1", "conn-1");
+      const r = await loadConnection(admin, "org-1", "conn-1");
       expect(r.ok && r.conexao.sourceMode).toBe("list");
     });
   });

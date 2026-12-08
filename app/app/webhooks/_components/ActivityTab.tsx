@@ -1,9 +1,9 @@
 "use client";
 
-import { erroTecnicoConhecido, tipoDeErroConhecido } from "@/lib/automation/resultado-para-recibo";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { knownTechnicalError, knownErrorKind } from "@/lib/automation/resultado-para-recibo";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import * as React from "react";
@@ -340,7 +340,7 @@ function explicacaoDe(
   if (motivo && MOTIVO_DA_PARADA[motivo]) return t(MOTIVO_DA_PARADA[motivo]);
   // Exceção estruturada: o código continua no detalhe para suporte; a leitura
   // principal não pode virar ECONNRESET no lugar de uma frase para quem opera.
-  if (tipoDeErroConhecido(detail.error_type) && erroTecnicoConhecido(detail.error_code)) {
+  if (knownErrorKind(detail.error_type) && knownTechnicalError(detail.error_code)) {
     return t(MOTIVO_DA_PARADA.internal_error ?? "That action didn't work.");
   }
   return motivo;
@@ -352,8 +352,8 @@ function explicacaoDe(
  */
 function detalheTecnicoDe(action: AutomationRuleRunActionResult): string | null {
   const detail = action.detail ?? {};
-  if (erroTecnicoConhecido(detail.error_code)) {
-    const classe = tipoDeErroConhecido(detail.error_type) ? detail.error_type : null;
+  if (knownTechnicalError(detail.error_code)) {
+    const classe = knownErrorKind(detail.error_type) ? detail.error_type : null;
     return [classe, detail.error_code].filter(Boolean).join(" · ");
   }
   for (const chave of ["erro", "error"]) {
@@ -382,7 +382,7 @@ function horarioDeRetorno(action: AutomationRuleRunActionResult, idioma: string)
 }
 
 function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; run: AutomationRuleRunRow }) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const resend = useResendAutomationRun();
 
@@ -482,7 +482,7 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
 }
 
 export function ActivityTab() {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, refetch, isRefetching } = useAutomationRuns();
   const runs = data?.data ?? [];

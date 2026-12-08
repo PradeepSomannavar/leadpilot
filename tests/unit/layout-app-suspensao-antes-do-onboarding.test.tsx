@@ -6,25 +6,25 @@ const adminClient = {
     select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.linha, error: state.erro }) }) }),
   }),
 };
-vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: async () => [] }));
+vi.mock("@/lib/channels/health", () => ({ listDisconnectedConnections: async () => [] }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminClient }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({ id: "user-1", idioma: "pt-BR", is_platform_admin: false, support: null, organizations: [] }),
   resolveActiveOrg: async () => ({ orgId: "org-1", role: "admin", interface_settings: null }),
   isMfaEnrolled: async () => true,
-  exigirProvaDeMfa: async () => {},
+  requireMfaProof: async () => {},
   requiresMfa: async () => false,
 }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("next/navigation", () => ({
   redirect: (destination: string) => {
     throw new Error(`redirect:${destination}`);
   },
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [] }) }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "Deskcomm", logoUrl: null, cor: "#000000",
     origens: { nome: "instalacao", logoUrl: "instalacao", cor: "instalacao" },
   }),

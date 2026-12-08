@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { ok, fail } from "@/lib/api/wrappers";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 export async function GET(req: Request) {
   const requestId = randomUUID();
   const auth = await requireRole("agent", { requestId, resource: "agenda" });
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
     return fail("internal_error", "We couldn't load the conversations.", 500, { requestId });
   return ok(
     {
-      contacts: result.data.map((contact) => ({ id: contact.id, name: rotuloDoContato(contact) })),
+      contacts: result.data.map((contact) => ({ id: contact.id, name: contactLabel(contact) })),
       conversations: conversations.data,
     },
     { requestId },

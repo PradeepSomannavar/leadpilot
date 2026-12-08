@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Queryable } from "../../queue/queue";
@@ -48,7 +48,7 @@ type KeyResolution =
   | { kind: "already_sent"; key: string; crmMessageId: string | null }
   | { kind: "blocked"; key: string };
 
-export async function resolverChaveDoLedger(
+export async function resolveLedgerKey(
   store: LedgerStore,
   input: Intent,
   hash: string,
@@ -76,7 +76,7 @@ export async function sendWithLedger(
   send: (key: string, messageId: string) => Promise<{ id: string; status: string }>,
 ): Promise<SendOutcome> {
   const hash = bodyHash(input.body);
-  const resolution = await resolverChaveDoLedger(store, input, hash);
+  const resolution = await resolveLedgerKey(store, input, hash);
   if (resolution.kind === "already_sent")
     return { kind: "already_sent", idempotencyKey: resolution.key, crmMessageId: resolution.crmMessageId };
   if (resolution.kind === "blocked") return { kind: "blocked", idempotencyKey: resolution.key };
@@ -91,7 +91,7 @@ export async function sendWithLedger(
     } catch (error) {
 
 
-      if (error instanceof OrgNaoOperanteError) throw error;
+      if (error instanceof InactiveOrgError) throw error;
       if (error instanceof ApiError && error.status === 403) {
         await store.update(input.tenantId, key, "vetoed", null, "handler 403");
         return { kind: "blocked", idempotencyKey: key };
@@ -288,11 +288,11 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
   };
 }
 
-export const MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO =
+export const REPETITION_GUARD_VETO_REASON =
   "The repetition safeguard (anti-ban) held this send: the same text has already gone out {n} time(s) from this number. Vary the text before resending.";
 
 
-export const MOTIVO_DO_PASSO_SEM_ENVIO =
+export const STEP_WITHOUT_SEND_REASON =
   "The assistant finished this step without sending a message. Review the next step.";
 
 
@@ -322,11 +322,11 @@ async function holdVetoReason(db: Queryable, org: string, job: string): Promise<
   if (row?.vetoed_code !== "mass_identical") return null;
   const count = repetitionVetoCount(row.trace);
   if (count === null) return null;
-  return MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO.replace("{n}", String(count));
+  return REPETITION_GUARD_VETO_REASON.replace("{n}", String(count));
 }
 
 
-export async function resultadoDoEnvioDoFollowup(
+export async function followUpSendResult(
   db: Queryable,
   org: string,
   job: string,
@@ -341,7 +341,7 @@ export async function resultadoDoEnvioDoFollowup(
     const vetoReason = await holdVetoReason(db, org, job);
     return {
       kind: "skipped",
-      reason: vetoReason ?? MOTIVO_DO_PASSO_SEM_ENVIO,
+      reason: vetoReason ?? STEP_WITHOUT_SEND_REASON,
     };
   }
   if (rows.every((row) => row.status === "vetoed"))

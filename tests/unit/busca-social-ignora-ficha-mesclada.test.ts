@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { REPO_ROOT } from "./helpers/varrer-codigo";
 
 const TARGET = "lib/channels/zernio/ingest.ts";
 
@@ -11,7 +11,7 @@ function withoutComments(ts: string): string {
   return ts.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 }
 
-export function cadeiasDeContacts(ts: string): string[] {
+export function contactChains(ts: string): string[] {
   const limpo = withoutComments(ts);
   const cadeias: string[] = [];
   const opens = /\.from\(\s*["'`]contacts["'`]\s*\)/g;
@@ -27,18 +27,18 @@ export function cadeiasDeContacts(ts: string): string[] {
 }
 
 
-export function buscasPorIdentidadeSocial(ts: string): string[] {
-  return cadeiasDeContacts(ts).filter(
+export function socialIdentityLookups(ts: string): string[] {
+  return contactChains(ts).filter(
     (c) => /\.(eq|in)\(\s*["'`]social_identity["'`]/.test(c) && /\.select\(/.test(c),
   );
 }
 
-export function ignoraFichaMesclada(chain: string): boolean {
+export function ignoresMergedRecord(chain: string): boolean {
   return /\.is\(\s*["'`]is_merged_into["'`]\s*,\s*null\s*\)/.test(chain);
 }
 
-const SOURCE = readFileSync(path.join(RAIZ_DO_REPO, TARGET), "utf8");
-const SEARCHES = buscasPorIdentidadeSocial(SOURCE);
+const SOURCE = readFileSync(path.join(REPO_ROOT, TARGET), "utf8");
+const SEARCHES = socialIdentityLookups(SOURCE);
 
 describe("search for social_identity in public.contacts", () => {
   it("sees the corpus that exists — a scan that finds nothing is a scan that didn’t look", () => {
@@ -46,7 +46,7 @@ describe("search for social_identity in public.contacts", () => {
   });
 
   it("ignores the merged record in EVERY search for social identity", () => {
-    const withoutStores = SEARCHES.filter((c) => !ignoraFichaMesclada(c)).map(
+    const withoutStores = SEARCHES.filter((c) => !ignoresMergedRecord(c)).map(
       (c) => `${TARGET} — busca por social_identity sem '.is("is_merged_into", null)': ${c.slice(0, 120).replace(/\s+/g, " ").trim()}`,
     );
     expect(withoutStores).toEqual([]);
@@ -56,25 +56,25 @@ describe("search for social_identity in public.contacts", () => {
     const defect = `const { data } = await admin.from("contacts").select("id").eq("organization_id", org).eq("social_identity", identity).maybeSingle();`;
     const repair = `const { data } = await admin.from("contacts").select("id").eq("organization_id", org).eq("social_identity", identity).is("is_merged_into", null).maybeSingle();`;
 
-    expect(buscasPorIdentidadeSocial(defect).map(ignoraFichaMesclada)).toEqual([false]);
-    expect(buscasPorIdentidadeSocial(repair).map(ignoraFichaMesclada)).toEqual([true]);
+    expect(socialIdentityLookups(defect).map(ignoresMergedRecord)).toEqual([false]);
+    expect(socialIdentityLookups(repair).map(ignoresMergedRecord)).toEqual([true]);
 
 
-    expect(buscasPorIdentidadeSocial(`// ${defect}`)).toEqual([]);
+    expect(socialIdentityLookups(`// ${defect}`)).toEqual([]);
 
     const withProseInMedium = `await admin.from("contacts").select("id")\n  // por que a guarda existe\n  .eq("organization_id", org).eq("social_identity", identity).is("is_merged_into", null).maybeSingle();`;
-    expect(buscasPorIdentidadeSocial(withProseInMedium).map(ignoraFichaMesclada)).toEqual([true]);
+    expect(socialIdentityLookups(withProseInMedium).map(ignoresMergedRecord)).toEqual([true]);
 
 
     expect(
-      buscasPorIdentidadeSocial(
+      socialIdentityLookups(
         `await admin.from("contacts_arquivo").select("id").eq("social_identity", x);`,
       ),
     ).toEqual([]);
 
 
     expect(
-      buscasPorIdentidadeSocial(
+      socialIdentityLookups(
         `await admin.from("contacts").insert({ social_identity: identity }).select("id").single();`,
       ),
     ).toEqual([]);

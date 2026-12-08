@@ -3,17 +3,17 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { preferenciaPadraoDeLembrete } from "@/lib/tarefas/preferencia-de-lembrete";
+import { defaultReminderPreference } from "@/lib/tarefas/preferencia-de-lembrete";
 import {
-  avisoDaCentral,
-  chavesJaAvisadas,
-  chaveDoAviso,
-  lembretesDaRodada,
-  ocasiaoDaTarefa,
-  ocasiaoDoAvisoSalvo,
-  prazoDaOcasiao,
-  type AvisoGravado,
-  type TarefaLida,
+  centralNotice,
+  alreadyNotifiedKeys,
+  noticeKey,
+  roundReminders,
+  taskReminderTiming,
+  savedNoticeTiming,
+  occasionDeadline,
+  type SavedNotice,
+  type TaskReminderRow,
 } from "./route";
 
 const NOW = new Date("2026-10-28T15:00:00.000Z");
@@ -22,11 +22,11 @@ const MIN = 60_000;
 const DUE_TODAY = "2026-10-28T15:30:00Z";
 const DUE_TOMORROW = "2026-10-29T15:30:00Z";
 
-function pref(override: Partial<ReturnType<typeof preferenciaPadraoDeLembrete>> = {}) {
-  return { ...preferenciaPadraoDeLembrete(), ...override };
+function pref(override: Partial<ReturnType<typeof defaultReminderPreference>> = {}) {
+  return { ...defaultReminderPreference(), ...override };
 }
 
-function task(override: Partial<TarefaLida> = {}): TarefaLida {
+function task(override: Partial<TaskReminderRow> = {}): TaskReminderRow {
   return {
     id: "tarefa-1",
     organization_id: "org-1",
@@ -41,8 +41,8 @@ function task(override: Partial<TarefaLida> = {}): TarefaLida {
 const TEAM = new Set(["org-1:A", "org-1:B"]);
 const NO_PREFERENCE = new Map();
 
-function storedNotice(t: TarefaLida, category: "task_due" | "task_overdue" = "task_due"): AvisoGravado {
-  const row = avisoDaCentral({ tarefa: t, categoria: category });
+function storedNotice(t: TaskReminderRow, category: "task_due" | "task_overdue" = "task_due"): SavedNotice {
+  const row = centralNotice({ tarefa: t, categoria: category });
   return {
     kind: row.kind,
     ref_id: row.ref_id,
@@ -51,30 +51,30 @@ function storedNotice(t: TarefaLida, category: "task_due" | "task_overdue" = "ta
   };
 }
 
-function run(tasks: TarefaLida[], jaAvisados: ReadonlySet<string>) {
-  return lembretesDaRodada({ tarefas: tasks, preferencias: NO_PREFERENCE, membrosAtivos: TEAM, jaAvisados }, NOW);
+function run(tasks: TaskReminderRow[], jaAvisados: ReadonlySet<string>) {
+  return roundReminders({ tarefas: tasks, preferencias: NO_PREFERENCE, membrosAtivos: TEAM, jaAvisados }, NOW);
 }
 
 describe("#3639 — changing the assignee re-arms the reminder for whoever took over", () => {
-  const noticeForA = chavesJaAvisadas([storedNotice(task({ assigned_to: "A" }))]);
+  const noticeForA = alreadyNotifiedKeys([storedNotice(task({ assigned_to: "A" }))]);
 
   it("the NEW assignee receives on time, and the PREVIOUS one is not notified again", () => {
     const r = run([task({ assigned_to: "B" })], noticeForA);
     expect(r).toHaveLength(1);
     expect(r[0]?.categoria).toBe("task_due");
     expect(r.map((d) => d.tarefa.assigned_to)).toEqual(["B"]);
-    expect(avisoDaCentral(r[0]!)).toMatchObject({ para_user_id: "B", ref_id: "tarefa-1" });
+    expect(centralNotice(r[0]!)).toMatchObject({ para_user_id: "B", ref_id: "tarefa-1" });
   });
 
   it("CONTROL: with no assignee change, the repeated run does not duplicate", () => {
-    const notice = chavesJaAvisadas([storedNotice(task({ assigned_to: "A" }))]);
+    const notice = alreadyNotifiedKeys([storedNotice(task({ assigned_to: "A" }))]);
     expect(run([task({ assigned_to: "A" })], notice)).toEqual([]);
   });
 
   it("CONTROL: going back to the previous assignee finds the old occasion again and does not repeat", () => {
     // A→B (notice for B written) and back to A: A's occasion already existed.
     // The rearm is for a NEW situation, not for every edit of the task.
-    const notices = chavesJaAvisadas([
+    const notices = alreadyNotifiedKeys([
       storedNotice(task({ assigned_to: "A" })),
       storedNotice(task({ assigned_to: "B" })),
     ]);
@@ -83,11 +83,11 @@ describe("#3639 — changing the assignee re-arms the reminder for whoever took 
 });
 
 describe("#3639 — postponing the deadline re-arms the new lead time", () => {
-  const todayNotice = chavesJaAvisadas([storedNotice(task())]);
+  const todayNotice = alreadyNotifiedKeys([storedNotice(task())]);
 
   it("the postponed deadline has a new lead-time occasion", () => {
     const tomorrowInWindow = new Date("2026-10-29T15:00:00.000Z");
-    const r = lembretesDaRodada(
+    const r = roundReminders(
       {
         tarefas: [task({ due_date: DUE_TOMORROW })],
         preferencias: NO_PREFERENCE,
@@ -98,7 +98,7 @@ describe("#3639 — postponing the deadline re-arms the new lead time", () => {
     );
     expect(r).toHaveLength(1);
     expect(r[0]?.categoria).toBe("task_due");
-    expect(avisoDaCentral(r[0]!).task_reminder_due_at).toBe(new Date(DUE_TOMORROW).toISOString());
+    expect(centralNotice(r[0]!).task_reminder_due_at).toBe(new Date(DUE_TOMORROW).toISOString());
   });
 
   it("the window still holds: postponing to tomorrow does NOT notify today", () => {
@@ -113,12 +113,12 @@ describe("#3639 — postponing the deadline re-arms the new lead time", () => {
 
   it("CONTROL: the lock is per CATEGORY — the lead-time notice does not swallow the overdue one", () => {
     const overdue = task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString() });
-    const r = lembretesDaRodada(
+    const r = roundReminders(
       {
         tarefas: [overdue],
         preferencias: new Map([["A", pref({ task_overdue: true })]]),
         membrosAtivos: TEAM,
-        jaAvisados: chavesJaAvisadas([storedNotice(task({ due_date: overdue.due_date }), "task_due")]),
+        jaAvisados: alreadyNotifiedKeys([storedNotice(task({ due_date: overdue.due_date }), "task_due")]),
       },
       NOW,
     );
@@ -132,32 +132,32 @@ describe("#3639 — the occasion key is a single one, on both sides of the lock"
     // disagreeing: the run would resend forever (or never notify again).
     const t = task({ assigned_to: "B" });
     const row = storedNotice(t);
-    const savedOccasion = ocasiaoDoAvisoSalvo(row);
+    const savedOccasion = savedNoticeTiming(row);
     expect(savedOccasion).not.toBeNull();
-    expect(chaveDoAviso(savedOccasion!)).toBe(chaveDoAviso(ocasiaoDaTarefa(t, "task_due")));
+    expect(noticeKey(savedOccasion!)).toBe(noticeKey(taskReminderTiming(t, "task_due")));
   });
 
   it("the SAME instant written two ways is the SAME occasion", () => {
-    expect(prazoDaOcasiao("2026-10-28T15:30:00+00:00")).toBe(prazoDaOcasiao("2026-10-28T15:30:00Z"));
+    expect(occasionDeadline("2026-10-28T15:30:00+00:00")).toBe(occasionDeadline("2026-10-28T15:30:00Z"));
     const withOffset = task({ due_date: "2026-10-28T15:30:00+00:00" });
-    const stored = chavesJaAvisadas([storedNotice(task({ due_date: "2026-10-28T15:30:00Z" }))]);
+    const stored = alreadyNotifiedKeys([storedNotice(task({ due_date: "2026-10-28T15:30:00Z" }))]);
     expect(run([withOffset], stored)).toEqual([]);
   });
 
   it("a different assignee is a different occasion; a different deadline too", () => {
-    const base = ocasiaoDaTarefa(task(), "task_due");
-    expect(chaveDoAviso(ocasiaoDaTarefa(task({ assigned_to: "B" }), "task_due"))).not.toBe(chaveDoAviso(base));
-    expect(chaveDoAviso(ocasiaoDaTarefa(task({ due_date: DUE_TOMORROW }), "task_due"))).not.toBe(chaveDoAviso(base));
-    expect(chaveDoAviso(ocasiaoDaTarefa(task(), "task_overdue"))).not.toBe(chaveDoAviso(base));
+    const base = taskReminderTiming(task(), "task_due");
+    expect(noticeKey(taskReminderTiming(task({ assigned_to: "B" }), "task_due"))).not.toBe(noticeKey(base));
+    expect(noticeKey(taskReminderTiming(task({ due_date: DUE_TOMORROW }), "task_due"))).not.toBe(noticeKey(base));
+    expect(noticeKey(taskReminderTiming(task(), "task_overdue"))).not.toBe(noticeKey(base));
   });
 
   it("a notice without a task (null ref_id) does not enter the lock — there is no occasion to compare", () => {
-    expect(ocasiaoDoAvisoSalvo({ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null })).toBeNull();
-    expect(chavesJaAvisadas([{ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null }]).size).toBe(0);
+    expect(savedNoticeTiming({ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null })).toBeNull();
+    expect(alreadyNotifiedKeys([{ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null }]).size).toBe(0);
   });
 
   it("an unreadable deadline does not become an invented instant: the text stays, and it does not notify", () => {
-    expect(prazoDaOcasiao("amanhã de manhã")).toBe("amanhã de manhã");
+    expect(occasionDeadline("amanhã de manhã")).toBe("amanhã de manhã");
     expect(run([task({ due_date: "amanhã de manhã" })], new Set())).toEqual([]);
   });
 });
@@ -174,7 +174,7 @@ describe("#3639 — the lock is written and read on the Central item, with deadl
   });
 
   it("the write stores the deadline that motivated the notice", () => {
-    expect(source).toContain("task_reminder_due_at: prazoDaOcasiao(tarefa.due_date)");
+    expect(source).toContain("task_reminder_due_at: occasionDeadline(tarefa.due_date)");
   });
 
   it("two runs racing on the SAME occasion is the lock working, not an error", () => {

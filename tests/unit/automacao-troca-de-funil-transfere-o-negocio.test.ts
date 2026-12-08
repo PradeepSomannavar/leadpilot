@@ -15,7 +15,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 }));
 
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...args: unknown[]) => spies.encerraDemanda(...args),
+  closeRequest: (...args: unknown[]) => spies.encerraDemanda(...args),
 }));
 
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
@@ -23,7 +23,7 @@ vi.mock("@/lib/atendimento/origem-automacao", () => ({
 }));
 
 import { getAction } from "@/lib/automation/actions";
-import { MOTIVO_PADRAO_DA_TROCA } from "@/lib/leads/motivo-da-perda";
+import { DEFAULT_CHANGE_REASON } from "@/lib/leads/motivo-da-perda";
 import { CANONICAL_LOST_REASONS } from "@/lib/schemas/leads";
 import type { ActionCtx } from "@/lib/automation/types";
 
@@ -248,7 +248,7 @@ describe("the reason for the transfer — the two halves of the same name", () =
   const baseline = readFileSync(path.join(root, "supabase/baseline.sql"), "utf8");
 
   it("is the exchange pattern and enters the vocabulary of the code", () => {
-    expect(MOTIVO_PADRAO_DA_TROCA).toBe(REASON_OF_TRANSFER);
+    expect(DEFAULT_CHANGE_REASON).toBe(REASON_OF_TRANSFER);
     expect([...CANONICAL_LOST_REASONS]).toContain(REASON_OF_TRANSFER);
   });
 

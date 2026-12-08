@@ -4,23 +4,23 @@ import { z } from "zod";
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import {
-  destinoDoAvisoEhDeMembroDaEquipe,
-  ehNumeroInternoDeAviso,
-  lerNumeroInternoDeAviso,
-  registrarMensagemIgnorada,
-  type ChatIdentidade,
+  isNoticeDestinationTeamMember,
+  isInternalNoticeNumber,
+  readInternalNoticeNumber,
+  recordIgnoredMessage,
+  type NoticeChatIdentity,
 } from "./numero-interno-de-aviso";
 import { logger } from "@/lib/logger";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { audit } from "@/lib/audit";
 
 const REPLY = /^(RESPONDER|PERGUNTAR)\s+([0-9a-f-]{36})\s+([\s\S]+)$/i;
 const CaseId = z.string().uuid();
 
-export type ResultadoDeRespostaWhatsApp = "accepted" | "duplicate" | "unavailable" | "malformed" | null;
+export type WhatsAppReplyResult = "accepted" | "duplicate" | "unavailable" | "malformed" | null;
 
-export type ComandoDeRespostaDoSuporte = {
+export type SupportReplyCommand = {
   caseId: string;
   action: "resolved" | "need_lead_info";
   body: string;
@@ -28,9 +28,9 @@ export type ComandoDeRespostaDoSuporte = {
 };
 
 
-export function parseComandoDeRespostaDoSuporte(
+export function parseSupportReplyCommand(
   text: string | null | undefined,
-): ComandoDeRespostaDoSuporte | null {
+): SupportReplyCommand | null {
   if (!text) return null;
   const m = REPLY.exec(text.trim());
   if (!m) return null;
@@ -50,33 +50,33 @@ export function parseComandoDeRespostaDoSuporte(
 }
 
 
-export async function consumirRespostaDoSuporteNoWhatsApp(
+export async function consumeSupportReplyOnWhatsApp(
   admin: SupabaseClient,
   input: {
     organizationId: string;
     channelSessionId: string;
-    identidade: ChatIdentidade;
+    identidade: NoticeChatIdentity;
     direction: "inbound" | "outbound";
     texto: string | null;
     externalId: string;
   },
 ): Promise<boolean> {
-  const { consumed } = await consumirComResultado(admin, input);
+  const { consumed } = await consumeWithResult(admin, input);
   return consumed;
 }
 
-export async function consumirComResultado(
+export async function consumeWithResult(
   admin: SupabaseClient,
   inputLocal: {
     organizationId: string;
     channelSessionId: string;
-    identidade: ChatIdentidade;
+    identidade: NoticeChatIdentity;
     direction: "inbound" | "outbound";
     texto: string | null;
     externalId: string;
   },
-): Promise<{ consumed: boolean; result: ResultadoDeRespostaWhatsApp }> {
-  const internal = await ehNumeroInternoDeAviso(
+): Promise<{ consumed: boolean; result: WhatsAppReplyResult }> {
+  const internal = await isInternalNoticeNumber(
     admin,
     inputLocal.organizationId,
     inputLocal.identidade,
@@ -84,26 +84,26 @@ export async function consumirComResultado(
   if (!internal) return { consumed: false, result: null };
 
 
-  const config = await lerNumeroInternoDeAviso(admin, inputLocal.organizationId);
+  const config = await readInternalNoticeNumber(admin, inputLocal.organizationId);
 
 
   const phone = inputLocal.identidade.phone ??
     (inputLocal.identidade.kind === "lid" ? config.destino : null);
 
   const command = inputLocal.direction === "inbound"
-    ? parseComandoDeRespostaDoSuporte(inputLocal.texto)
+    ? parseSupportReplyCommand(inputLocal.texto)
     : null;
 
 
 
-  if (inputLocal.direction === "inbound" && !command && destinoDoAvisoEhDeMembroDaEquipe(config)) {
+  if (inputLocal.direction === "inbound" && !command && isNoticeDestinationTeamMember(config)) {
     return { consumed: false, result: null };
   }
 
 
 
   if (!config.respostaWhatsappHabilitada || config.sessaoId !== inputLocal.channelSessionId) {
-    await registrarMensagemIgnorada(admin, inputLocal.organizationId, {
+    await recordIgnoredMessage(admin, inputLocal.organizationId, {
       direction: inputLocal.direction,
       sessionId: inputLocal.channelSessionId,
     });
@@ -111,7 +111,7 @@ export async function consumirComResultado(
   }
 
   if (!command || !phone || !inputLocal.externalId) {
-    await registrarMensagemIgnorada(admin, inputLocal.organizationId, {
+    await recordIgnoredMessage(admin, inputLocal.organizationId, {
       direction: inputLocal.direction,
       sessionId: inputLocal.channelSessionId,
     });
@@ -152,7 +152,7 @@ export async function consumirComResultado(
       channelSessionId: inputLocal.channelSessionId,
       causa: error.message,
     });
-    await registrarMensagemIgnorada(admin, inputLocal.organizationId, {
+    await recordIgnoredMessage(admin, inputLocal.organizationId, {
       direction: inputLocal.direction,
       sessionId: inputLocal.channelSessionId,
     });
@@ -180,7 +180,7 @@ export async function consumirComResultado(
     await sendConfirmation(admin, inputLocal, config, "unavailable");
     return { consumed: true, result: "unavailable" };
   } else if (resultLocal !== "duplicate") {
-    await registrarMensagemIgnorada(admin, inputLocal.organizationId, {
+    await recordIgnoredMessage(admin, inputLocal.organizationId, {
       direction: inputLocal.direction,
       sessionId: inputLocal.channelSessionId,
     });
@@ -193,13 +193,13 @@ async function sendConfirmation(
   inputLocal2: {
     organizationId: string;
     channelSessionId: string;
-    identidade: ChatIdentidade;
+    identidade: NoticeChatIdentity;
   },
   config: { destino: string | null },
   type: "accepted" | "unavailable" | "malformed",
 ): Promise<void> {
   try {
-    const [{ criarTransporteDoAviso: createTransportOfNotice }, { criarPacingDoCanal: createPacingOfChannel }] = await Promise.all([
+    const [{ createNoticeTransport: createTransportOfNotice }, { createChannelPacing: createPacingOfChannel }] = await Promise.all([
       import("@/lib/escalacao/aviso-ao-suporte.handler"),
       import("@/lib/agent-engine/pacing/ledger-supabase"),
     ]);
@@ -233,8 +233,8 @@ async function sendConfirmation(
       .select("locale")
       .eq("id", inputLocal2.organizationId)
       .maybeSingle();
-    const language = normalizarIdioma((languageData as { locale?: string | null } | null)?.locale ?? null);
-    const body = traduzir(phrases[type], language);
+    const language = normalizeLanguage((languageData as { locale?: string | null } | null)?.locale ?? null);
+    const body = translate(phrases[type], language);
     await transport.envia(inputLocal2.organizationId, channel, destination, body);
     await pacing.registraEnvio(inputLocal2.organizationId, inputLocal2.channelSessionId, now);
   } catch (err) {

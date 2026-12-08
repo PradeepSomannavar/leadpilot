@@ -6,15 +6,15 @@ vi.mock("@/lib/api/auth-dual", () => ({ resolveAuthDual: vi.fn() }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
-  depsDoRitmo: vi.fn(async () => ({})),
-  segurarEnvioPorToken: vi.fn(async () => null),
-  registrarEnvioPorToken: vi.fn(async () => {}),
+  paceDeps: vi.fn(async () => ({})),
+  holdSendByToken: vi.fn(async () => null),
+  recordSendByToken: vi.fn(async () => {}),
 }));
 vi.mock("./_handler", () => ({ sendMessageHandler: vi.fn() }));
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
-import { PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
+import { PHONE_PROVIDERS } from "@/lib/channels/capabilities";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { sendMessageHandler } from "./_handler";
@@ -123,7 +123,7 @@ function resolverDatabase(rows: {
       {
         id: SESSION,
         organization_id: ORG,
-        provider: PROVIDERS_DE_TELEFONE[0],
+        provider: PHONE_PROVIDERS[0],
         status: "WORKING",
         metadata: null,
         archived_at: null,

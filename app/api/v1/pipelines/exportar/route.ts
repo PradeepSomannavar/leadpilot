@@ -8,14 +8,14 @@ import { type NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
+import { BLUEPRINT_ITEM_CAP } from "@/lib/templates/blueprint";
 import {
-  blueprintDeFunis,
-  nomeDoArquivoDeFunis,
-  type EtapaExportavel,
-  type FunilExportavel,
+  pipelineBlueprint,
+  pipelineFileName,
+  type ExportableStage,
+  type ExportablePipeline,
 } from "@/lib/templates/blueprint-de-funis";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "crm_pipelines",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   const { data: pipelines, error } = await supabase
@@ -40,13 +40,13 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .order("position", { ascending: true })
     .order("id", { ascending: true })
     // Read one above the limit to detect overflow without scanning the entire table.
-    .limit(TETO_DE_ITENS_DO_BLUEPRINT + 1);
+    .limit(BLUEPRINT_ITEM_CAP + 1);
 
   if (error) {
     return fail("internal_error", t("Error exporting pipelines."), 500, { requestId });
   }
 
-  const pipelineRows = (pipelines ?? []) as unknown as FunilExportavel[];
+  const pipelineRows = (pipelines ?? []) as unknown as ExportablePipeline[];
 
   // An empty file is not a blueprint: there would be nothing to apply, and the
   // UI would report "imported zero" as though the operation succeeded.
@@ -55,14 +55,14 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   // The importer would reject a file above the limit, so reject it here.
-  if (pipelineRows.length > TETO_DE_ITENS_DO_BLUEPRINT) {
+  if (pipelineRows.length > BLUEPRINT_ITEM_CAP) {
     return fail(
       "state_conflict",
       t(
         "The blueprint carries up to 200 pipelines, and this organization has more than that. Nothing was exported.",
       ),
       409,
-      { requestId, details: { teto: TETO_DE_ITENS_DO_BLUEPRINT } },
+      { requestId, details: { teto: BLUEPRINT_ITEM_CAP } },
     );
   }
 
@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error exporting pipelines."), 500, { requestId });
   }
 
-  const stageRows = (stages ?? []) as unknown as EtapaExportavel[];
+  const stageRows = (stages ?? []) as unknown as ExportableStage[];
   const stageCountsByPipeline = new Map<string, number>();
   for (const stage of stageRows) {
     stageCountsByPipeline.set(stage.pipeline_id, (stageCountsByPipeline.get(stage.pipeline_id) ?? 0) + 1);
@@ -102,18 +102,18 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  if ([...stageCountsByPipeline.values()].some((total) => total > TETO_DE_ITENS_DO_BLUEPRINT)) {
+  if ([...stageCountsByPipeline.values()].some((total) => total > BLUEPRINT_ITEM_CAP)) {
     return fail(
       "state_conflict",
       t(
         "The blueprint carries up to 200 stages per pipeline, and this organization has a pipeline with more than that. Nothing was exported.",
       ),
       409,
-      { requestId, details: { teto: TETO_DE_ITENS_DO_BLUEPRINT } },
+      { requestId, details: { teto: BLUEPRINT_ITEM_CAP } },
     );
   }
 
-  const blueprint = blueprintDeFunis(pipelineRows, stageRows);
+  const blueprint = pipelineBlueprint(pipelineRows, stageRows);
 
   await audit({
     action: "pipeline.exported",
@@ -135,7 +135,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nomeDoArquivoDeFunis()}"`,
+      "Content-Disposition": `attachment; filename="${pipelineFileName()}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
     },

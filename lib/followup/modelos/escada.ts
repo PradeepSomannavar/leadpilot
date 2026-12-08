@@ -2,7 +2,7 @@
 import type { FlowGraph, FlowNode, FlowEdge } from "@/lib/followup/graph-schema";
 
 
-export interface Toque {
+export interface Touch {
 
   esperaAntesMs?: number;
 
@@ -11,8 +11,8 @@ export interface Toque {
   rotulo: string;
 }
 
-export interface EscadaSpec {
-  toques: Toque[];
+export interface LadderSpec {
+  toques: Touch[];
 
   prazoDeRespostaMs: number;
 
@@ -24,7 +24,7 @@ export interface EscadaSpec {
 const COLUMN = 260;
 
 
-export function montarEscada(spec: EscadaSpec): FlowGraph {
+export function buildLadder(spec: LadderSpec): FlowGraph {
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
   let column = 0;
@@ -48,7 +48,7 @@ export function montarEscada(spec: EscadaSpec): FlowGraph {
       nodes.push({
         id: wait,
         type: "wait",
-        label: rotuloDaEspera(touch.esperaAntesMs),
+        label: waitLabel(touch.esperaAntesMs),
         position: { x: x(), y: 0 },
         config: { mode: "fixed", duration_ms: touch.esperaAntesMs },
       });
@@ -139,7 +139,7 @@ const DAY_MS = 86_400_000;
 const TIME_MS = 3_600_000;
 
 
-export function rotuloDaEspera(ms: number): string {
+export function waitLabel(ms: number): string {
   if (ms >= DAY_MS) {
     const days = Math.round(ms / DAY_MS);
     return days === 1 ? "Espera 1 dia" : `Espera ${days} dias`;

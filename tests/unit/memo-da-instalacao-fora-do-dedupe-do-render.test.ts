@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarMarcaDaInstalacao, marcaDaInstalacao } from "@/lib/branding/instalacao";
+import { invalidateInstallationBranding, installationBranding } from "@/lib/branding/instalacao";
 import {
-  cssPersonalizadoDaInstalacao,
-  invalidarCssPersonalizadoDaInstalacao,
+  installationCustomCss,
+  invalidateInstallationCustomCss,
 } from "@/lib/branding/css-personalizado";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { esquecerComportamento, invalidarComportamento } from "@/lib/instalacao/comportamento";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { forgetBehavior, invalidateBehavior } from "@/lib/instalacao/comportamento";
 import {
-  esquecerModoDeCadastro,
-  invalidarModoDeCadastro,
-  modoDeCadastro,
+  forgetSignupMode,
+  invalidateSignupMode,
+  signupMode,
 } from "@/lib/auth/politica-de-cadastro";
-import { configuracaoDoGoogle, invalidarCredencialDoGoogle } from "@/lib/agenda/google/config";
-import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { googleConfig, invalidateGoogleCredential } from "@/lib/agenda/google/config";
+import { metaApp, invalidateMetaApp } from "@/lib/channels/meta/app";
 
 
 let database: Record<string, Record<string, unknown> | null> = {};
@@ -87,8 +87,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_branding",
     antes: ROW_OF_BRAND,
     depois: { ...ROW_OF_BRAND, logo_path: "platform/logo-novo.png" },
-    ler: async () => (await marcaDaInstalacao())?.logo_path ?? null,
-    invalidar: invalidarMarcaDaInstalacao,
+    ler: async () => (await installationBranding())?.logo_path ?? null,
+    invalidar: invalidateInstallationBranding,
     esperado: "platform/logo-novo.png",
   },
   {
@@ -106,8 +106,8 @@ const MEMOS: Memo[] = [
       eh_segredo: false,
       semeado_do_env: false,
     },
-    ler: cssPersonalizadoDaInstalacao,
-    invalidar: invalidarCssPersonalizadoDaInstalacao,
+    ler: installationCustomCss,
+    invalidar: invalidateInstallationCustomCss,
     esperado: "/* depois */",
   },
   {
@@ -115,8 +115,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_settings",
     antes: { promessa_semantica: false },
     depois: { promessa_semantica: true },
-    ler: async () => (await carregarComportamentoDaInstalacao()).promessa_semantica,
-    invalidar: invalidarComportamento,
+    ler: async () => (await loadInstallationBehavior()).promessa_semantica,
+    invalidar: invalidateBehavior,
     esperado: true,
   },
   {
@@ -124,8 +124,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_settings",
     antes: { signup_mode: "aberto" },
     depois: { signup_mode: "so_convite" },
-    ler: modoDeCadastro,
-    invalidar: invalidarModoDeCadastro,
+    ler: signupMode,
+    invalidar: invalidateSignupMode,
     esperado: "so_convite",
   },
   {
@@ -133,8 +133,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_google_oauth",
     antes: null,
     depois: { client_id: "id-gravado-pela-tela", client_secret_encrypted: "c1" },
-    ler: async () => (await configuracaoDoGoogle("https://crm.exemplo.com"))?.clientId ?? null,
-    invalidar: invalidarCredencialDoGoogle,
+    ler: async () => (await googleConfig("https://crm.exemplo.com"))?.clientId ?? null,
+    invalidar: invalidateGoogleCredential,
     esperado: "id-gravado-pela-tela",
   },
   {
@@ -142,8 +142,8 @@ const MEMOS: Memo[] = [
     tabela: "platform_meta_app",
     antes: null,
     depois: { app_secret_encrypted: "s1", verify_token_encrypted: "t1" },
-    ler: async () => (await appDaMeta()).appSecret,
-    invalidar: invalidarAppDaMeta,
+    ler: async () => (await metaApp()).appSecret,
+    invalidar: invalidateMetaApp,
     esperado: "claro:\\xs1",
   },
 ];
@@ -154,8 +154,8 @@ beforeEach(() => {
   render = null;
   vi.stubGlobal("fetch", fetchHowNext);
   for (const memo of MEMOS) memo.invalidar();
-  esquecerComportamento();
-  esquecerModoDeCadastro();
+  forgetBehavior();
+  forgetSignupMode();
 });
 
 afterEach(() => {

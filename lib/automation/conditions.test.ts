@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
-  OPERADORES_SEM_VALOR,
+  VALUELESS_OPERATORS,
   conditionsSchema,
-  contarCondicoes,
+  countConditions,
   evaluateConditions,
   resolveField,
 } from "@/lib/automation/conditions";
@@ -400,32 +400,32 @@ describe("contarCondicoes (#2727)", () => {
   const row = { field: "a", op: "eq" as const, value: "1" };
 
   it("counts simple lists as before", () => {
-    expect(contarCondicoes([])).toBe(0);
-    expect(contarCondicoes([row])).toBe(1);
-    expect(contarCondicoes([row, row, row])).toBe(3);
+    expect(countConditions([])).toBe(0);
+    expect(countConditions([row])).toBe(1);
+    expect(countConditions([row, row, row])).toBe(3);
   });
 
   it("counts top-level group leaves — the case that returned 0", () => {
-    expect(contarCondicoes({ any: [row, row] })).toBe(2);
-    expect(contarCondicoes({ all: [row] })).toBe(1);
-    expect(contarCondicoes({ any: [] })).toBe(0);
+    expect(countConditions({ any: [row, row] })).toBe(2);
+    expect(countConditions({ all: [row] })).toBe(1);
+    expect(countConditions({ any: [] })).toBe(0);
   });
 
   it("counts through nested groups", () => {
-    expect(contarCondicoes({ all: [row, { any: [row, { all: [row] }] }] })).toBe(3);
+    expect(countConditions({ all: [row, { any: [row, { all: [row] }] }] })).toBe(3);
   });
 
   it("non-list, non-group data counts as 0 without crashing", () => {
-    expect(contarCondicoes(null as unknown as Parameters<typeof contarCondicoes>[0])).toBe(0);
-    expect(contarCondicoes("lixo" as unknown as Parameters<typeof contarCondicoes>[0])).toBe(0);
+    expect(countConditions(null as unknown as Parameters<typeof countConditions>[0])).toBe(0);
+    expect(countConditions("lixo" as unknown as Parameters<typeof countConditions>[0])).toBe(0);
   });
 });
 
 describe("OPERADORES_SEM_VALOR (#2727)", () => {
   it("exactly is_empty/is_not_empty — the operators requiring no value", () => {
-    expect([...OPERADORES_SEM_VALOR].sort()).toEqual(["is_empty", "is_not_empty"]);
-    expect(OPERADORES_SEM_VALOR.has("eq")).toBe(false);
-    expect(OPERADORES_SEM_VALOR.has("is_empty")).toBe(true);
+    expect([...VALUELESS_OPERATORS].sort()).toEqual(["is_empty", "is_not_empty"]);
+    expect(VALUELESS_OPERATORS.has("eq")).toBe(false);
+    expect(VALUELESS_OPERATORS.has("is_empty")).toBe(true);
   });
 });
 

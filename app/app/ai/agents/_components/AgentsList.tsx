@@ -8,7 +8,7 @@ import { Robot, Plus } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useAgentsList } from "@/hooks/ai/useAgents";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { filtrarAgentes } from "@/lib/ai/agents/filtrar-agentes";
+import { filterAgents } from "@/lib/ai/agents/filtrar-agentes";
 import { AgentCard } from "./AgentCard";
 import { AgentsListFilters, type StatusFilter } from "./AgentsListFilters";
 import { deriveAgentStatus } from "./AgentStatusBadge";
@@ -36,7 +36,7 @@ export function AgentsList({ initialData, canWrite }: Props) {
       if (status !== "all" && s !== status) return false;
       return true;
     });
-    return filtrarAgentes(byStatus, query);
+    return filterAgents(byStatus, query);
   }, [agents, status, query, showArchived]);
 
   if (!isLoading && agents.length === 0) {

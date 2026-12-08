@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { APICallError, RetryError } from "ai";
 
-import { normalizarErro } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { decidirQuedaDoModeloDeReserva } from "@/lib/ai/pontos/reserva-da-assinatura";
+import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { decideModelFallbackFailover } from "@/lib/ai/pontos/reserva-da-assinatura";
 
 const RESERVE = { provider: "deepseek", model: "deepseek-chat" };
 
@@ -28,23 +28,23 @@ function embrulhada(statusCode: number, message: string): RetryError {
 
 describe("normalizeError reads status from within RetryError", () => {
   it("429 wrapped: 429 status and limit_or_balance", () => {
-    const n = normalizarErro(embrulhada(429, "Rate limit exceeded"));
+    const n = normalizeError(embrulhada(429, "Rate limit exceeded"));
     expect(n.http_status).toBe(429);
     expect(n.error_code).toBe("limite_ou_saldo");
   });
 
   it("503 wrapped: status 503 and provider_unavailable, not unknown_error", () => {
-    const n = normalizarErro(embrulhada(503, "Service Unavailable"));
+    const n = normalizeError(embrulhada(503, "Service Unavailable"));
     expect(n.http_status).toBe(503);
     expect(n.error_code).toBe("provedor_indisponivel");
   });
 
   it("control: raw APICallError continues to be read as before", () => {
-    expect(normalizarErro(failureDoProvider(429, "Rate limit exceeded")).http_status).toBe(429);
+    expect(normalizeError(failureDoProvider(429, "Rate limit exceeded")).http_status).toBe(429);
   });
 
   it("control: error with no status anywhere remains null", () => {
-    expect(normalizarErro(new Error("algo quebrou")).http_status).toBeNull();
+    expect(normalizeError(new Error("algo quebrou")).http_status).toBeNull();
   });
 });
 
@@ -53,14 +53,14 @@ describe("the reservation takes over with the error wrapped", () => {
     [429, "Rate limit exceeded", "cota"],
     [503, "Service Unavailable", "falha_do_provedor"],
   ] as const)("%i wrapped ⇒ drops to reserve (%s)", (statusCode, message, reason) => {
-    const { http_status: status, error_message: detail } = normalizarErro(embrulhada(statusCode, message));
-    const decision = decidirQuedaDoModeloDeReserva({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false });
+    const { http_status: status, error_message: detail } = normalizeError(embrulhada(statusCode, message));
+    const decision = decideModelFallbackFailover({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false });
     expect(decision).not.toBeNull();
     expect(decision?.motivo).toBe(reason);
   });
 
   it("400 wrapped (malformed order) does not fall", () => {
-    const { http_status: status, error_message: detail } = normalizarErro(embrulhada(400, "Bad Request"));
-    expect(decidirQuedaDoModeloDeReserva({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false })).toBeNull();
+    const { http_status: status, error_message: detail } = normalizeError(embrulhada(400, "Bad Request"));
+    expect(decideModelFallbackFailover({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false })).toBeNull();
   });
 });

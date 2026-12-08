@@ -6,10 +6,10 @@ import { createClient } from "@supabase/supabase-js";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "banco-externo-painel-das-fontes");
@@ -51,7 +51,7 @@ const CATALOG = [
   },
 ];
 
-let creds: CredsE2E;
+let creds: E2eCredentials;
 let connectionId: string;
 let moduleBefore: string | null = null;
 
@@ -82,7 +82,7 @@ async function readRowOfDatabase(): Promise<{ source_mode: string; sources: unkn
 }
 
 test.beforeAll(async () => {
-  creds = lerCreds();
+  creds = readCredentials();
 
   const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
   if (mod.error) throw mod.error;
@@ -133,7 +133,7 @@ test.describe("Dashboard — what the assistant can see", () => {
   test.describe.configure({ mode: "serial" });
   test("2. admin, first impression: empty list shows banner and badge", async ({ page }) => {
     await simularCatalog(page);
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto(urlOfPanel());
     await expect(
       page.getByText("You still need to choose what the assistant can read. Until then, it doesn't see anything in this database."),
@@ -144,7 +144,7 @@ test.describe("Dashboard — what the assistant can see", () => {
 
   test("3. mark and save writes the explicit columns", async ({ page }) => {
     await simularCatalog(page);
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto(urlOfPanel());
     await page.getByRole("checkbox", { name: "Liberar public.pedidos" }).click();
     await page.getByRole("button", { name: "Details" }).click();
@@ -165,7 +165,7 @@ test.describe("Dashboard — what the assistant can see", () => {
 
   test("4. Reloading keeps the mark and the explorer does not shrink", async ({ page }) => {
     await simularCatalog(page);
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto(urlOfPanel());
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toBeChecked();
     await expect(page.getByText("1 table allowed")).toBeVisible();
@@ -177,7 +177,7 @@ test.describe("Dashboard — what the assistant can see", () => {
 
   test("5. Everything mode warns you and returns to the list", async ({ page }) => {
     await simularCatalog(page);
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto(urlOfPanel());
     await page.getByRole("radio", { name: "Everything the database user sees" }).click();
     await expect(
@@ -216,7 +216,7 @@ test.describe("Dashboard — what the assistant can see", () => {
 
   test("7. Connection list shows summary on card", async ({ page }) => {
     await simularCatalog(page);
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     const card = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_OF_CONNECTION }) });
     await expect(card.getByText("1 table allowed")).toBeVisible();

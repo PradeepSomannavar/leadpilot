@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ConexaoCaidaBanner } from "@/components/app/ConexaoCaidaBanner";
+import { ConnectionDownBanner } from "@/components/app/ConexaoCaidaBanner";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import type { AuthUser, Role } from "@/lib/auth/types";
-import type { ConexaoCaida } from "@/lib/channels/health";
+import type { DisconnectedConnection } from "@/lib/channels/health";
 
 vi.mock("@/lib/supabase/browser", () => ({
   resetRealtimeAuthentication: vi.fn(),
@@ -21,9 +21,9 @@ const support: NonNullable<AuthUser["support"]> = {
   previous_organization_id: null, expires_at: "2030-01-01T00:00:00Z", name: "Organization",
   locale: "pt-BR", access_mode: "support_readonly", status: "active",
 };
-function view(role: Role, locale: "pt-BR" | "es", who = baseUser, falls: ConexaoCaida[] = [{ id: "channel", apelido: "Sales", status: "SCAN_QR_CODE" }]) {
+function view(role: Role, locale: "pt-BR" | "es", who = baseUser, falls: DisconnectedConnection[] = [{ id: "channel", apelido: "Sales", status: "SCAN_QR_CODE" }]) {
   return <AuthProvider user={who} activeOrg={{ orgId: "org", name: "Organization", role }}>
-    <IdiomaProvider locale={locale}><ConexaoCaidaBanner caidas={falls} /></IdiomaProvider>
+    <IdiomaProvider locale={locale}><ConnectionDownBanner caidas={falls} /></IdiomaProvider>
   </AuthProvider>;
 }
 const copy = {

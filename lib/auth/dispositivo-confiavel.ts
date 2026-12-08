@@ -9,7 +9,7 @@ import { cookieSecure } from "@/lib/supabase/cookie-secure";
 
 
 export const COOKIE_DISPOSITIVO_CONFIAVEL = "mfa_dispositivo_confiavel";
-export const DIAS_DE_CONFIANCA = 30;
+export const TRUST_DAYS = 30;
 const ONE_DAY_MS = 86_400_000;
 
 function tokenHash(token: string): string {
@@ -33,7 +33,7 @@ function accessTokenSessionId(accessToken: string): string | null {
  * Emite a confiança: grava o hash e põe o token no cookie. Só pode ser chamada
  * logo depois de um código PROVADO (`verifyMfa`) — é isso que a autoriza. …
  */
-export async function confiarNesteDispositivo(
+export async function trustThisDevice(
   userId: string,
   factorId: string,
   userAgent: string | null,
@@ -46,14 +46,14 @@ export async function confiarNesteDispositivo(
     factor_id: factorId,
     token_hash: tokenHash(token),
     user_agent: userAgent?.slice(0, 300) ?? null,
-    expires_at: new Date(Date.now() + DIAS_DE_CONFIANCA * ONE_DAY_MS).toISOString(),
+    expires_at: new Date(Date.now() + TRUST_DAYS * ONE_DAY_MS).toISOString(),
   });
   if (error) throw error;
   (await cookies()).set(COOKIE_DISPOSITIVO_CONFIAVEL, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
-    maxAge: DIAS_DE_CONFIANCA * 86_400,
+    maxAge: TRUST_DAYS * 86_400,
     path: "/",
   });
 }
@@ -62,7 +62,7 @@ export async function confiarNesteDispositivo(
  * Na entrada (senha ou Google): este navegador tem uma confiança válida DESTA
  * pessoa, emitida para o fator que ela tem HOJE? Se tem, amarra a sessão …
  */
-export async function reconhecerDispositivoConfiavel(
+export async function recognizeTrustedDevice(
   userId: string,
   factorId: string,
   accessToken: string,
@@ -83,7 +83,7 @@ export async function reconhecerDispositivoConfiavel(
   return (data?.length ?? 0) > 0;
 }
 
-export interface DispositivoConfiavel {
+export interface TrustedDevice {
   id: string;
   user_agent: string | null;
   created_at: string;
@@ -91,7 +91,7 @@ export interface DispositivoConfiavel {
   expires_at: string;
 }
 
-export async function listarDispositivosConfiaveis(userId: string): Promise<DispositivoConfiavel[]> {
+export async function listTrustedDevices(userId: string): Promise<TrustedDevice[]> {
   const { data, error } = await createAdminClient()
     .from("mfa_trusted_devices")
     .select("id, user_agent, created_at, last_used_at, expires_at")
@@ -103,7 +103,7 @@ export async function listarDispositivosConfiaveis(userId: string): Promise<Disp
 }
 
 /** Apaga TODAS as confianças da pessoa — e, com elas, a sessão que cada uma provava. */
-export async function esquecerDispositivosConfiaveis(userId: string): Promise<void> {
+export async function forgetTrustedDevices(userId: string): Promise<void> {
   const { error } = await createAdminClient().from("mfa_trusted_devices").delete().eq("user_id", userId);
   if (error) throw error;
 }

@@ -4,18 +4,18 @@ import { getRegisteredHandlers, type EventRow } from "@/lib/event-log/dispatcher
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import type { EnabledFollowupAgent, FollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
-  EVENTO_DE_ETAPA,
-  aplicaGatilhoDeEtapa,
-  type GatilhoEtapaDb,
-  type PointerDeEtapa,
+  STAGE_EVENT,
+  applyStageTrigger,
+  type StageTriggerDb,
+  type StagePointer,
 } from "@/lib/followup/gatilho-etapa";
 import {
-  EVENTO_DE_SAIDA,
+  EXIT_EVENT,
   MOTIVO_DA_SAIDA,
-  aplicaSaidaDaEtapa,
-  type InscricaoAlcancavel,
+  applyStageExit,
+  type ReachableEnrollment,
   type PointerDaSaida,
-  type SaidaDaEtapaDb,
+  type StageExitDb,
 } from "@/lib/followup/saida-da-etapa";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
@@ -36,7 +36,7 @@ function event(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "e0000000-0000-4000-8000-000000000001",
     organization_id: ORG,
-    event_type: EVENTO_DE_ETAPA,
+    event_type: STAGE_EVENT,
     entity_kind: "crm_lead",
     entity_id: DEAL,
     payload: { from_stage_id: STAGE_MARKED, to_stage_id: STAGE_NEUTRAL },
@@ -56,10 +56,10 @@ interface RegEntry {
 }
 
 function fakeEntry(opts: {
-  pointers?: PointerDeEtapa[];
+  pointers?: StagePointer[];
   jaVivo?: boolean;
   reg: RegEntry;
-}): GatilhoEtapaDb {
+}): StageTriggerDb {
   return {
     async carregaPointersDeEtapa() {
       return opts.pointers ?? [];
@@ -91,16 +91,16 @@ function fakeGate(): FollowupGateDb {
   };
 }
 
-const pointerEntry: PointerDeEtapa = {
+const pointerEntry: StagePointer = {
   id: POINTER,
   organization_id: ORG,
   active_version_id: VERSION,
   stage_id: STAGE_MARKED,
 };
 
-async function entry(opts: { pointers?: PointerDeEtapa[]; jaVivo?: boolean; over?: Partial<EventRow> }) {
+async function entry(opts: { pointers?: StagePointer[]; jaVivo?: boolean; over?: Partial<EventRow> }) {
   const reg: RegEntry = { contatoConsultado: 0, enrollments: [], eventos: [] };
-  const summary = await aplicaGatilhoDeEtapa(
+  const summary = await applyStageTrigger(
     { db: fakeEntry({ pointers: opts.pointers, jaVivo: opts.jaVivo, reg }), gateDb: fakeGate(), clock: CLOCK },
 
     event({ payload: { from_stage_id: STAGE_NEUTRAL, to_stage_id: STAGE_MARKED }, ...opts.over }),
@@ -132,12 +132,12 @@ function recordOutput(): RegOutput {
 
 function fakeOutput(opts: {
   pointers?: PointerDaSaida[];
-  inscricoes?: InscricaoAlcancavel[];
+  inscricoes?: ReachableEnrollment[];
   contato?: string | null;
   jaInserido?: boolean;
   cancelamentoConcorrente?: boolean;
   reg: RegOutput;
-}): SaidaDaEtapaDb {
+}): StageExitDb {
   return {
     async carregaPointersDaEtapa(org, stage) {
       opts.reg.pointersPorEtapa.push({ org, etapa: stage });
@@ -171,20 +171,20 @@ function fakeOutput(opts: {
 
 const pointerOfOutput: PointerDaSaida = { id: POINTER, stage_id: STAGE_MARKED };
 
-function registration(over: Partial<InscricaoAlcancavel> = {}): InscricaoAlcancavel {
+function registration(over: Partial<ReachableEnrollment> = {}): ReachableEnrollment {
   return { id: ENROLLMENT, pointer_id: POINTER, status: "active", current_node_id: "w1", ...over };
 }
 
 async function output(opts: {
   pointers?: PointerDaSaida[];
-  inscricoes?: InscricaoAlcancavel[];
+  inscricoes?: ReachableEnrollment[];
   contato?: string | null;
   jaInserido?: boolean;
   cancelamentoConcorrente?: boolean;
   over?: Partial<EventRow>;
 }) {
   const reg = recordOutput();
-  const summary = await aplicaSaidaDaEtapa(
+  const summary = await applyStageExit(
     {
       db: fakeOutput({
         pointers: opts.pointers ?? [pointerOfOutput],
@@ -276,7 +276,7 @@ describe("follow-up by step — EXIT: leaving the step cancels the pending ring"
     const { reg } = await output({});
     expect(reg.eventos).toHaveLength(1);
     expect(reg.eventos[0]).toMatchObject({
-      event_type: EVENTO_DE_SAIDA,
+      event_type: EXIT_EVENT,
       idempotency_key: `saida-da-etapa:e0000000-0000-4000-8000-000000000001:${ENROLLMENT}`,
       payload: {
         lead_id: DEAL,
@@ -431,7 +431,7 @@ describe("follow-up by stage — armed stage → armed stage: the flow of the ne
   function orderDoRecord(): Array<"gatilho" | "saida"> {
     ensureHandlersRegistered();
     return getRegisteredHandlers()
-      .filter((h) => h.events.includes(EVENTO_DE_ETAPA))
+      .filter((h) => h.events.includes(STAGE_EVENT))
       .map((h) => h.key)
       .filter((k) => k.startsWith("followup-gatilho-etapa") || k.startsWith("followup-saida-da-etapa"))
       .map((k) => (k.startsWith("followup-saida-da-etapa") ? "saida" : "gatilho"));
@@ -447,7 +447,7 @@ describe("follow-up by stage — armed stage → armed stage: the flow of the ne
     ];
     const ev = event({ payload: { from_stage_id: STAGE_MARKED, to_stage_id: STAGE_DESTINATION } });
 
-    const dbEntry: GatilhoEtapaDb = {
+    const dbEntry: StageTriggerDb = {
       async carregaPointersDeEtapa() {
         return [pointerEntry, { ...pointerEntry, id: POINTER_DESTINATION, stage_id: STAGE_DESTINATION }];
       },
@@ -464,7 +464,7 @@ describe("follow-up by stage — armed stage → armed stage: the flow of the ne
       },
       async insereEventoDoEnrollment() {},
     };
-    const dbOutput: SaidaDaEtapaDb = {
+    const dbOutput: StageExitDb = {
       async carregaPointersDaEtapa(orgLocal, stage) {
         return stage === STAGE_MARKED ? [pointerOfOutput] : [];
       },
@@ -490,8 +490,8 @@ describe("follow-up by stage — armed stage → armed stage: the flow of the ne
     const order = orderDoRecord();
     expect(order).toHaveLength(2);
     for (const step of order) {
-      if (step === "saida") await aplicaSaidaDaEtapa({ db: dbOutput, clock: CLOCK }, ev);
-      else await aplicaGatilhoDeEtapa({ db: dbEntry, gateDb: fakeGate(), clock: CLOCK }, ev);
+      if (step === "saida") await applyStageExit({ db: dbOutput, clock: CLOCK }, ev);
+      else await applyStageTrigger({ db: dbEntry, gateDb: fakeGate(), clock: CLOCK }, ev);
     }
 
     const vivos = enrollments.filter((i) => VIVOS_IN_INDEX.includes(i.status)).map((i) => i.pointer_id);

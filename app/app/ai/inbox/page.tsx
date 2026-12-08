@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import { AgentInboxList } from "./_components/AgentInboxList";
-import { LembreteDeCasoParado } from "./_components/LembreteDeCasoParado";
+import { StalledCaseReminder } from "./_components/LembreteDeCasoParado";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export default async function AgentInboxPage() {
 
   // The stalled-case reminder card (migration 0766) is for administrators:
   let reminder: { ligado: boolean; intervaloHoras: number; teto: number } | null = null;
-  if (podeAdministrarEmpresa(user, activeOrg)) {
+  if (canManageCompany(user, activeOrg)) {
     const supabase = await createClient();
     const { data } = await supabase
       .from("organizations")
@@ -38,15 +38,15 @@ export default async function AgentInboxPage() {
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Notification center", language)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Notification center", language)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "What the assistant had to escalate to the team: dropped connections, failed tasks, conversations passed to humans.",
             language,
           )}
         </p>
       </header>
-      {reminder && <LembreteDeCasoParado inicial={reminder} />}
+      {reminder && <StalledCaseReminder inicial={reminder} />}
       <AgentInboxList canResolve={canResolve} podeDisparar={ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager} />
     </div>
   );

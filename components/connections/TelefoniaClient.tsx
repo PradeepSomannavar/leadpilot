@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 import {
   useCreatePhoneNumber,
   usePhoneNumbers,
@@ -60,9 +60,9 @@ const ROUTING_LABELS: Record<RoutingMode, string> = {
   ai_then_human: "AI, then human team",
 };
 
-export function TelefoniaClient() {
+export function TelephonyClient() {
   const t = useT();
-  const phoneExample = useTelefoneExemplo();
+  const phoneExample = useExamplePhone();
   const { data: numbers, isLoading } = usePhoneNumbers();
   const { data: voiceAgents } = useVoiceAgents();
   const createMut = useCreatePhoneNumber();

@@ -4,17 +4,17 @@
  */
 import { env } from "@/lib/env";
 
-export const CAMINHO_DO_CALLBACK_MCP = "/api/v1/mcp-oauth/callback";
-export const CAMINHO_DO_INICIO_MCP = "/api/v1/mcp-oauth/iniciar";
+export const MCP_CALLBACK_PATH = "/api/v1/mcp-oauth/callback";
+export const MCP_START_PATH = "/api/v1/mcp-oauth/iniciar";
 
 function base(): string {
   return (env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 }
 
-export function urlDoCallbackMcp(serverId: string): string {
-  return `${base()}${CAMINHO_DO_CALLBACK_MCP}/${encodeURIComponent(serverId)}`;
+export function mcpCallbackUrl(serverId: string): string {
+  return `${base()}${MCP_CALLBACK_PATH}/${encodeURIComponent(serverId)}`;
 }
 
-export function urlDeInicioMcp(state: string): string {
-  return `${base()}${CAMINHO_DO_INICIO_MCP}/${encodeURIComponent(state)}`;
+export function mcpStartUrl(state: string): string {
+  return `${base()}${MCP_START_PATH}/${encodeURIComponent(state)}`;
 }

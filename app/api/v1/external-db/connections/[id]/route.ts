@@ -9,16 +9,16 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { cifrarSenha } from "@/lib/external-db/credenciais";
-import { fecharPool } from "@/lib/external-db/drivers";
-import { validarHostDeBanco } from "@/lib/external-db/guardas";
-import { atualizarConexaoSchema } from "@/lib/external-db/schemas";
+import { encryptPassword } from "@/lib/external-db/credenciais";
+import { closePool } from "@/lib/external-db/drivers";
+import { validateDatabaseHost } from "@/lib/external-db/guardas";
+import { updateConnectionSchema } from "@/lib/external-db/schemas";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { seModuloDesligado } from "../../_falha";
+import { ifModuleDisabled } from "../../_falha";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
@@ -64,13 +64,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
@@ -87,7 +87,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = atualizarConexaoSchema.safeParse(rawBody);
+  const parsed = updateConnectionSchema.safeParse(rawBody);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
@@ -101,7 +101,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   if (input.host !== undefined) {
-    const target = await validarHostDeBanco(input.host);
+    const target = await validateDatabaseHost(input.host);
     if (!target.ok) {
       const dns = target.motivo === "dns_falhou" || target.motivo === "dns_vazio";
       return fail(
@@ -117,7 +117,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { password, ...fields } = input;
   const patch: Record<string, unknown> = { ...fields };
-  if (password !== undefined) Object.assign(patch, cifrarSenha(password));
+  if (password !== undefined) Object.assign(patch, encryptPassword(password));
 
   const admin = createAdminClient();
   const { data: updated, error } = await admin
@@ -148,7 +148,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     input.database_name !== undefined ||
     input.ssl_mode !== undefined
   ) {
-    await fecharPool(id);
+    await closePool(id);
   }
 
   await audit({
@@ -172,13 +172,13 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabled = await seModuloDesligado(requestId);
+  const disabled = await ifModuleDisabled(requestId);
   if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
@@ -195,7 +195,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   if (!removed) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  await fecharPool(id);
+  await closePool(id);
 
   await audit({
     action: "external_db_connection.deleted",

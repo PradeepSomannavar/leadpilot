@@ -37,8 +37,8 @@ vi.mock("@/lib/supabase/server", () => ({
 
 const lockScreen = vi.hoisted(() => ({ ler: vi.fn(async () => ({ modo: "nome", idioma: "pt-BR" })) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ admin: true }) }));
-vi.mock("@/lib/notifications/tela-bloqueada", () => ({ lerTelaBloqueada: lockScreen.ler }));
-vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true, vapidPublica: () => "pub" }));
+vi.mock("@/lib/notifications/tela-bloqueada", () => ({ readLockScreen: lockScreen.ler }));
+vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true, publicVapidKey: () => "pub" }));
 
 import { DELETE, GET, PUT } from "./route";
 

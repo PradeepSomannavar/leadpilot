@@ -67,12 +67,12 @@ window.matchMedia = vi.fn().mockImplementation((query: string) => ({
 })) as unknown as typeof window.matchMedia;
 
 import { AdminShell } from "@/components/admin/AdminShell";
-import { instalacaoSemSmtp } from "@/lib/email/estado";
+import { installationWithoutSmtp } from "@/lib/email/estado";
 import { ThemeProvider } from "@/lib/theme";
 
 
 async function buildPanelOfAdmin() {
-  const withoutSmtp = await instalacaoSemSmtp();
+  const withoutSmtp = await installationWithoutSmtp();
   render(
     <ThemeProvider>
       <AdminShell userEmail="dono@revenda.test" semSmtp={withoutSmtp}>

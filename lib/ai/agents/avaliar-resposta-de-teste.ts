@@ -1,9 +1,9 @@
 
-import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
-import type { MidiaPreparada } from "@/lib/agent-engine/agent/fotos-do-produto";
+import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-interno";
+import type { PreparedMedia } from "@/lib/agent-engine/agent/fotos-do-produto";
 
 
-export interface AvaliacaoDaRespostaDeTeste {
+export interface TestReplyEvaluation {
 
   passou: boolean;
 
@@ -13,7 +13,7 @@ export interface AvaliacaoDaRespostaDeTeste {
 
   termos: string[];
 
-  midia: ReadonlyArray<MidiaPreparada>;
+  midia: ReadonlyArray<PreparedMedia>;
 
   naoAvaliados: ReadonlyArray<{ gate: string; porque: string }>;
 }
@@ -69,15 +69,15 @@ const NOT_EVALUABLE_WITHOUT_TURN: ReadonlyArray<{ gate: string; porque: string }
 ];
 
 
-export function avaliarRespostaDeTeste(
+export function evaluateTestReply(
   text: string | undefined,
-  media: ReadonlyArray<MidiaPreparada> = [],
-): AvaliacaoDaRespostaDeTeste {
+  media: ReadonlyArray<PreparedMedia> = [],
+): TestReplyEvaluation {
 
 
   const body = text ?? "";
   const evaluated = body.trim() !== "";
-  const finding = detectarVazamentoInterno(body);
+  const finding = detectInternalLeak(body);
 
 
   const pendingMedia = media.some((m) => m.falha !== undefined);

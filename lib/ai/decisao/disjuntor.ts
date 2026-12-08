@@ -1,8 +1,8 @@
 
-import type { MotivoDaAusencia } from "./cliente";
+import type { AbsenceReason } from "./cliente";
 
 
-const FROM_ACCOUNT: ReadonlySet<MotivoDaAusencia> = new Set([
+const FROM_ACCOUNT: ReadonlySet<AbsenceReason> = new Set([
   "credencial_invalida",
   "sem_credito",
   "limite_de_taxa",
@@ -20,13 +20,13 @@ interface CircuitBreakerState {
 }
 
 
-export type AlvoDoDisjuntor = string | { organizationId: string; tarefa: string };
+export type CircuitBreakerTarget = string | { organizationId: string; tarefa: string };
 
 
 
 const states = new Map<string, CircuitBreakerState>();
 
-function keys(target: AlvoDoDisjuntor): { daOrganizacao: string; daTarefa: string | null } {
+function keys(target: CircuitBreakerTarget): { daOrganizacao: string; daTarefa: string | null } {
   if (typeof target === "string") return { daOrganizacao: target, daTarefa: null };
   return { daOrganizacao: target.organizationId, daTarefa: `${target.organizationId}:${target.tarefa}` };
 }
@@ -36,27 +36,27 @@ function closed(key: string | null, now: number): boolean {
   return state === undefined || now >= state.abertoAte;
 }
 
-export function podeTentar(target: AlvoDoDisjuntor, now: number = Date.now()): boolean {
+export function canTry(target: CircuitBreakerTarget, now: number = Date.now()): boolean {
   const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
   return closed(fromOrganization, now) && closed(fromTask, now);
 }
 
 
-export function falhasSeguidas(target: AlvoDoDisjuntor): number {
+export function consecutiveFailures(target: CircuitBreakerTarget): number {
   const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
   return (states.get(fromOrganization)?.falhasSeguidas ?? 0) + (fromTask ? (states.get(fromTask)?.falhasSeguidas ?? 0) : 0);
 }
 
 /** O sucesso prova a conta e a pergunta DESTA tarefa — nunca a de outra. */
-export function registrarSucesso(target: AlvoDoDisjuntor): void {
+export function recordSuccess(target: CircuitBreakerTarget): void {
   const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
   states.delete(fromOrganization);
   if (fromTask !== null) states.delete(fromTask);
 }
 
-export function registrarFalha(
-  target: AlvoDoDisjuntor,
-  reason: MotivoDaAusencia,
+export function recordFailure(
+  target: CircuitBreakerTarget,
+  reason: AbsenceReason,
   now: number = Date.now(),
   retryAfterMs?: number,
 ): void {

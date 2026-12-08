@@ -15,7 +15,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { Relatorios } from "@/app/app/activities/_components/Relatorios";
+import { Reports } from "@/app/app/activities/_components/Relatorios";
 import { apiClient } from "@/lib/api/client";
 
 const VIP = {
@@ -47,7 +47,7 @@ function build(tabInitial = "etiquetas") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <Relatorios abaInicial={tabInitial} />
+      <Reports abaInicial={tabInitial} />
     </QueryClientProvider>,
   );
 }

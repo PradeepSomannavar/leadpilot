@@ -6,15 +6,15 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 
-export const CATEGORIAS = ["derivada_limpa", "ambigua", "legitima"] as const;
+export const CATEGORIES = ["derivada_limpa", "ambigua", "legitima"] as const;
 
-export type Categoria = (typeof CATEGORIAS)[number];
-
-
+export type Category = (typeof CATEGORIES)[number];
 
 
 
-export const COLUNAS_EXIGIDAS = [
+
+
+export const REQUIRED_COLUMNS = [
   "categoria",
   "motivo",
   "organization_id",
@@ -29,8 +29,8 @@ export const COLUNAS_EXIGIDAS = [
 ] as const;
 
 
-export interface LinhaClassificada {
-  readonly categoria: Categoria;
+export interface ClassifiedRow {
+  readonly categoria: Category;
   readonly motivo: string;
   readonly organization_id: string;
   readonly demanda_id: string;
@@ -45,23 +45,23 @@ export interface LinhaClassificada {
 }
 
 
-export interface ContagemPorOrganizacao {
+export interface CountByOrganization {
   readonly organization_id: string;
   readonly demandas: number;
-  readonly porCategoria: Readonly<Record<Categoria, number>>;
+  readonly porCategoria: Readonly<Record<Category, number>>;
 }
 
-export interface Resumo {
+export interface Summary {
   readonly total: number;
-  readonly porCategoria: Readonly<Record<Categoria, number>>;
-  readonly porOrganizacao: readonly ContagemPorOrganizacao[];
+  readonly porCategoria: Readonly<Record<Category, number>>;
+  readonly porOrganizacao: readonly CountByOrganization[];
 
   readonly mais_antiga: Date | null;
   readonly mais_recente: Date | null;
 }
 
 
-export interface Consulta {
+export interface Query {
   readonly sql: string;
   readonly sha256: string;
 }
@@ -84,7 +84,7 @@ function withoutComments(sql: string): string {
 const VERBS_OF_WRITE =
   /\b(insert|update|delete|truncate|alter|drop|create|grant|revoke|copy|merge|call|do|vacuum|analyze|refresh|reindex|cluster|comment\s+on)\b/;
 
-export function verboDeEscrita(sql: string): string | null {
+export function writeVerb(sql: string): string | null {
   const found = VERBS_OF_WRITE.exec(withoutComments(sql));
   return found === null ? null : found[0];
 }
@@ -93,8 +93,8 @@ export function verboDeEscrita(sql: string): string | null {
 
 
 
-export function conferirSomenteLeitura(sql: string): void {
-  const verb = verboDeEscrita(sql);
+export function checkReadOnly(sql: string): void {
+  const verb = writeVerb(sql);
   if (verb !== null) {
     throw new Error(
       `a consulta de diagnóstico contém '${verb}' fora de comentário — ` +
@@ -104,7 +104,7 @@ export function conferirSomenteLeitura(sql: string): void {
 }
 
 
-export function lerConsultaDeArquivo(path: string): Consulta {
+export function readQueryFromFile(path: string): Query {
   const sql = readFileSync(path, "utf8");
   if (sql.trim() === "") {
     throw new Error(`consulta vazia em ${path} — arquivo truncado não mede nada`);
@@ -116,9 +116,9 @@ export function lerConsultaDeArquivo(path: string): Consulta {
 
 
 
-export function conferirColunas(names: readonly string[]): void {
+export function checkColumns(names: readonly string[]): void {
   const present = new Set(names);
-  const missing = COLUNAS_EXIGIDAS.filter((column) => !present.has(column));
+  const missing = REQUIRED_COLUMNS.filter((column) => !present.has(column));
   if (missing.length > 0) {
     throw new Error(
       `o resultado não tem as colunas ${missing.join(", ")} — ` +
@@ -147,12 +147,12 @@ function readBoolean(valueLocal2: unknown): boolean {
 }
 
 
-export function lerLinhas(raw: readonly Readonly<Record<string, unknown>>[]): LinhaClassificada[] {
+export function readRows(raw: readonly Readonly<Record<string, unknown>>[]): ClassifiedRow[] {
   return raw.map((rawLocal) => {
     const categoria = String(rawLocal.categoria);
-    if (!(CATEGORIAS as readonly string[]).includes(categoria)) {
+    if (!(CATEGORIES as readonly string[]).includes(categoria)) {
       throw new Error(
-        `categoria desconhecida '${categoria}' — o diagnóstico só conhece ${CATEGORIAS.join(", ")}`,
+        `categoria desconhecida '${categoria}' — o diagnóstico só conhece ${CATEGORIES.join(", ")}`,
       );
     }
     const demanda_id = rawLocal.demanda_id === null || rawLocal.demanda_id === undefined ? "" : String(rawLocal.demanda_id);
@@ -162,7 +162,7 @@ export function lerLinhas(raw: readonly Readonly<Record<string, unknown>>[]): Li
       throw new Error("linha sem demanda_id ou sem organization_id — contagem por instalação ficaria cega");
     }
     return {
-      categoria: categoria as Categoria,
+      categoria: categoria as Category,
       motivo: String(rawLocal.motivo ?? "sem_motivo"),
       organization_id,
       demanda_id,
@@ -177,7 +177,7 @@ export function lerLinhas(raw: readonly Readonly<Record<string, unknown>>[]): Li
   });
 }
 
-function zeroByCategory(): Record<Categoria, number> {
+function zeroByCategory(): Record<Category, number> {
   return { derivada_limpa: 0, ambigua: 0, legitima: 0 };
 }
 
@@ -185,9 +185,9 @@ function zeroByCategory(): Record<Categoria, number> {
 
 
 
-export function resumir(rows: readonly LinhaClassificada[]): Resumo {
+export function summarize(rows: readonly ClassifiedRow[]): Summary {
   const byCategory = zeroByCategory();
-  const byOrganization = new Map<string, { demandas: number; porCategoria: Record<Categoria, number> }>();
+  const byOrganization = new Map<string, { demandas: number; porCategoria: Record<Category, number> }>();
   let moreOldest: Date | null = null;
   let moreRecent: Date | null = null;
 
@@ -227,24 +227,24 @@ export function resumir(rows: readonly LinhaClassificada[]): Resumo {
 
 
 
-export function formatarTsv(summary: Resumo): string {
+export function formatTsv(summary: Summary): string {
   const rowsLocal = ["categoria\torganizacao\tdemandas"];
   for (const organization of summary.porOrganizacao) {
-    for (const categoria of CATEGORIAS) {
+    for (const categoria of CATEGORIES) {
       const quantity = organization.porCategoria[categoria];
       if (quantity > 0) {
         rowsLocal.push(`${categoria}\t${organization.organization_id}\t${quantity}`);
       }
     }
   }
-  for (const categoria of CATEGORIAS) {
+  for (const categoria of CATEGORIES) {
     rowsLocal.push(`${categoria}\tTOTAL\t${summary.porCategoria[categoria]}`);
   }
   rowsLocal.push(`total\tTOTAL\t${summary.total}`);
   return rowsLocal.join("\n");
 }
 
-const LABEL: Readonly<Record<Categoria, string>> = {
+const LABEL: Readonly<Record<Category, string>> = {
   derivada_limpa: "derivada limpa (resíduo do backfill)",
   ambigua: "ambígua (precisa de decisão)",
   legitima: "legítima (não é resíduo)",
@@ -258,7 +258,7 @@ function dataShort(data: Date | null): string {
 
 
 
-export function formatarRelatorio(summaryLocal: Resumo, query: Consulta): string {
+export function formatReport(summaryLocal: Summary, query: Query): string {
   const rowsLocal2: string[] = [];
   rowsLocal2.push("Diagnóstico #2992 — demandas abertas derivadas de conversa arquivada");
   rowsLocal2.push(`consulta sha256 ${query.sha256.slice(0, 16)}… · somente-leitura (transação read only)`);
@@ -268,14 +268,14 @@ export function formatarRelatorio(summaryLocal: Resumo, query: Consulta): string
     rowsLocal2.push(`abertas entre ${dataShort(summaryLocal.mais_antiga)} e ${dataShort(summaryLocal.mais_recente)}`);
   }
   rowsLocal2.push("");
-  for (const categoria of CATEGORIAS) {
+  for (const categoria of CATEGORIES) {
     rowsLocal2.push(`  ${String(summaryLocal.porCategoria[categoria]).padStart(6)}  ${LABEL[categoria]}`);
   }
   if (summaryLocal.porOrganizacao.length > 0) {
     rowsLocal2.push("");
     rowsLocal2.push("por organização:");
     for (const organizationLocal of summaryLocal.porOrganizacao) {
-      const parts = CATEGORIAS.filter((categoria) => organizationLocal.porCategoria[categoria] > 0).map(
+      const parts = CATEGORIES.filter((categoria) => organizationLocal.porCategoria[categoria] > 0).map(
         (categoria) => `${categoria}=${organizationLocal.porCategoria[categoria]}`,
       );
       rowsLocal2.push(`  ${organizationLocal.organization_id}  ${parts.join(" ")}`);

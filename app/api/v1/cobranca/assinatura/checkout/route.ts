@@ -7,15 +7,15 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { gerarLinkDePagamento } from "@/lib/cobranca/checkout";
-import { lerIntencaoDeContratacao } from "@/lib/cobranca/contratacao";
-import { emailDoAdminDaEmpresa } from "@/lib/cobranca/emails";
-import { urlDaContratacao, urlDoHub, urlDoPainelDaEmpresa } from "@/lib/cobranca/url";
+import { generatePaymentLink } from "@/lib/cobranca/checkout";
+import { readSubscriptionSignupIntent } from "@/lib/cobranca/contratacao";
+import { companyAdminEmail } from "@/lib/cobranca/emails";
+import { subscriptionSignupUrl, hubUrl, companyDashboardUrl } from "@/lib/cobranca/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -37,8 +37,8 @@ export async function POST(req: NextRequest) {
   const authz = await requireRole("admin", { requestId, resource: "cobranca_assinaturas", permiteOrgSuspensa: true });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
-  const idempotencyKey = chaveDaRequisicao(req);
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   let intentPlanId: string | undefined;
   if (parsedBody.data.continuar_cadastro === true) {
     try {
-      const intent = await lerIntencaoDeContratacao(admin, authz.user.id, authz.org.orgId);
+      const intent = await readSubscriptionSignupIntent(admin, authz.user.id, authz.org.orgId);
       if (!intent) return fail("state_conflict", "Review your plan and continue to payment.", 409, { requestId });
       intentPlanId = intent.planoId;
     } catch (e) {
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   let email: string | null;
   try {
-    email = await emailDoAdminDaEmpresa(admin, authz.org.orgId);
+    email = await companyAdminEmail(admin, authz.org.orgId);
   } catch (e) {
     // Only the PostgREST/Auth code, never the address (`lib/cobranca/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no Assinar", {
@@ -70,14 +70,14 @@ export async function POST(req: NextRequest) {
     return fail("internal_error", "We couldn't read the company's administrators.", 500, { requestId });
   }
 
-  const r = await gerarLinkDePagamento(admin, {
+  const r = await generatePaymentLink(admin, {
     orgId: authz.org.orgId,
     documentoBruto: parsedBody.data.documento,
     email,
     // The intent only PROVES the right to continue; the key is the one from the click
     // (`lib/api/client.ts`).
     chaveIdempotencia: idempotencyKey ?? randomUUID(),
-    urlDeVolta: parsedBody.data.volta === "contratacao" ? urlDaContratacao() : parsedBody.data.volta === "hub" ? urlDoHub() : urlDoPainelDaEmpresa(),
+    urlDeVolta: parsedBody.data.volta === "contratacao" ? subscriptionSignupUrl() : parsedBody.data.volta === "hub" ? hubUrl() : companyDashboardUrl(),
     actorUserId: authz.user.id,
     requestId,
     comoDono: false,

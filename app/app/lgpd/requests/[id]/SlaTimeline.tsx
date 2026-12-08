@@ -1,10 +1,10 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { differenceInDays, format, isBefore } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
-import { diasAtePrazo, diasDeAtraso, progressoDoPrazo } from "@/lib/lgpd/sla";
+import { daysUntilDeadline, daysOverdue, deadlineProgress } from "@/lib/lgpd/sla";
 
 interface SlaTimelineProps {
   received_at: string;
@@ -54,13 +54,13 @@ function milestoneStatus(
 }
 
 export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelineProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const receivedAt = new Date(received_at);
   const now = new Date();
 
-  const diasRestantes = diasAtePrazo(due_at, now);
-  const prazoPassou = diasDeAtraso(due_at, now) > 0;
+  const diasRestantes = daysUntilDeadline(due_at, now);
+  const prazoPassou = daysOverdue(due_at, now) > 0;
 
   const milestoneConfigs = getMilestones(receivedAt, request_type);
   const milestones: (Milestone & { status: "completed" | "current" | "future" })[] =
@@ -79,7 +79,7 @@ export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelinePr
 
   // Medida até o FIM do dia guardado. Antes, até a meia-noite UTC do dia do
   // prazo: a barra chegava a 100% às 21h da VÉSPERA (São Paulo).
-  const progress = progressoDoPrazo(received_at, due_at, now);
+  const progress = deadlineProgress(received_at, due_at, now);
   const progressPct = Math.round(progress * 100);
 
   const daysElapsed = differenceInDays(now, receivedAt);

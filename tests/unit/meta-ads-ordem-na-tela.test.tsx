@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
-import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
+import { CampaignsTable } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
+import type { CampaignRow } from "@/lib/plataformas-de-anuncio/types";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
@@ -11,8 +11,8 @@ afterEach(cleanup);
 function row(
   campaignId: string,
   createdIn: string | null,
-  adjustments: Partial<LinhaDeCampanha> = {},
-): LinhaDeCampanha {
+  adjustments: Partial<CampaignRow> = {},
+): CampaignRow {
   return {
     campanhaId: campaignId,
     nome: campaignId,
@@ -54,7 +54,7 @@ const ROWS_IN_ORDER_OF_API = [
 
 describe("the campaign table opens to the most recent campaign", () => {
   it("shows the newest one first, even when receiving the order from the platform", () => {
-    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
     const [first] = namesInScreen();
     expect(first).toContain("Engajamento: Astra Mídia");
@@ -62,7 +62,7 @@ describe("the campaign table opens to the most recent campaign", () => {
   });
 
   it("control exists, with the three orders", () => {
-    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
     const selector = screen.getByLabelText("Sort by") as HTMLSelectElement;
     expect(selector.value).toBe("mais_recentes");
@@ -74,7 +74,7 @@ describe("the campaign table opens to the most recent campaign", () => {
   });
 
   it("changing to `mais_antigas` reorders what is drawn", () => {
-    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "mais_antigas" } });
 
@@ -84,7 +84,7 @@ describe("the campaign table opens to the most recent campaign", () => {
   });
 
   it("switching to `status` puts whoever is delivering first", () => {
-    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
+    render(<CampaignsTable linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "status" } });
 

@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { ContactsMergeInput } from "@/lib/schemas/contacts";
 
-export interface ResultadoDaFusao {
+export interface MergeResult {
   contato_id: string;
   contatos_mesclados: string[];
   repontado: Record<string, number>;
@@ -16,7 +16,7 @@ export function useMergeContacts() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: ContactsMergeInput) =>
-      apiClient.post<{ data: ResultadoDaFusao }>("/api/v1/contacts/merge", input),
+      apiClient.post<{ data: MergeResult }>("/api/v1/contacts/merge", input),
     onError: showApiError,
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["contacts"] });

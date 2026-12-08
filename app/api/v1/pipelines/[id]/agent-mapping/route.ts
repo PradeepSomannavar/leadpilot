@@ -11,10 +11,10 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
-import { diffParaUpdates, validarMapeamento, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
-import { anexaFluxos, carregaFluxosPorEtapa, type FluxosPorEtapa } from "@/lib/followup/fluxos-da-etapa";
+import { diffToUpdates, validateMapping, type MappingStage } from "@/lib/leads/agent-mapping";
+import { anexaFluxos, loadFlowsByStage, type FlowsByStage } from "@/lib/followup/fluxos-da-etapa";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,7 @@ const bodySchema = z.object({
  * The stage as THIS route reads it: the mapping settings plus the author of the
  * last configuration change.
  */
-type StageWithAuthor = EtapaDoMapa & {
+type StageWithAuthor = MappingStage & {
   /** Close probability calibrated by the manager, 0–100; `null` = not calibrated. */
   win_probability?: number | null;
   avisar_na_central?: boolean | null;
@@ -99,7 +99,7 @@ async function readPipeline(
 }
 
 /** All seven steps are always present: readers do not need to know which are missing. */
-function stageMap(stages: EtapaDoMapa[]): Record<LeadStage, string | null> {
+function stageMap(stages: MappingStage[]): Record<LeadStage, string | null> {
   const mapping = Object.fromEntries(LEAD_STAGES.map((p) => [p, null])) as Record<
     LeadStage,
     string | null
@@ -113,7 +113,7 @@ function stageMap(stages: EtapaDoMapa[]): Record<LeadStage, string | null> {
   return mapping;
 }
 
-function body(stages: StageWithAuthor[], flows: FluxosPorEtapa | null) {
+function body(stages: StageWithAuthor[], flows: FlowsByStage | null) {
   // #3603 — `flows` is the read-only list of "which flows trigger on entry
   // to this stage", attached by the SAME function used by the stages GET.
   const stagesWithFlows = anexaFluxos(
@@ -147,7 +147,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_agent_mapping" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: pipelineId } = await ctx.params;
   const supabase = await createClient();
@@ -157,9 +157,9 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (!pipeline) return fail("not_found", t("Pipeline not found."), 404, { requestId });
     // #3603 — one query for the entire pipeline (not one per stage). A failure
     // here does NOT fail the mapping read:
-    let flows: FluxosPorEtapa | null = null;
+    let flows: FlowsByStage | null = null;
     try {
-      flows = await carregaFluxosPorEtapa(supabase, authz.org.orgId);
+      flows = await loadFlowsByStage(supabase, authz.org.orgId);
     } catch {
       flows = null;
     }
@@ -176,7 +176,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_agent_mapping" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const { id: pipelineId } = await ctx.params;
@@ -214,7 +214,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // ⚠️ VALIDATE BEFORE TOUCHING THE DATABASE. The 0084 CHECK is the safety net, not
   // the first line of defense:
-  const validation = validarMapeamento(mapping, pipeline.etapas);
+  const validation = validateMapping(mapping, pipeline.etapas);
   if (!validation.ok) {
     return fail("unprocessable_entity", validation.erros[0]!, 422, {
       requestId,
@@ -222,7 +222,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  const updates = diffParaUpdates(pipeline.etapas, mapping);
+  const updates = diffToUpdates(pipeline.etapas, mapping);
 
   // ⚠️ SEQUENTIALLY, IN DIFF ORDER. The unique index `uniq_crm_stages_pipeline_hint`
   // is immediate:
@@ -270,9 +270,9 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (!updatedPipeline) return fail("not_found", t("Pipeline not found."), 404, { requestId });
     // #3603 — the PUT response REPLACES the UI cache, so it carries the
     // flow list just like the GET:
-    let flows: FluxosPorEtapa | null = null;
+    let flows: FlowsByStage | null = null;
     try {
-      flows = await carregaFluxosPorEtapa(supabase, orgId);
+      flows = await loadFlowsByStage(supabase, orgId);
     } catch {
       flows = null;
     }

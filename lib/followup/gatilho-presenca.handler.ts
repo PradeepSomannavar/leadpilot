@@ -1,7 +1,7 @@
 import type { EventHandler } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const followupGatilhoPresencaHandler: EventHandler = {
+export const followupPresenceTriggerHandler: EventHandler = {
   key: "followup-gatilho-presenca.v1",
   naOrgParada: "pula",
   events: ["appointment.outcome_confirmed"],

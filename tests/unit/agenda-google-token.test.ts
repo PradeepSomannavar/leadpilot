@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { trocarCodigoPorToken, renovarToken } from "@/lib/agenda/google/token";
-import { fundirTokens } from "@/lib/agenda/google/oauth";
-import type { AppDoGoogleConfigurado } from "@/lib/agenda/google/config";
+import { exchangeCodeForToken, refreshToken } from "@/lib/agenda/google/token";
+import { mergeTokens } from "@/lib/agenda/google/oauth";
+import type { ConfiguredGoogleApp } from "@/lib/agenda/google/config";
 
-const APP: AppDoGoogleConfigurado = {
+const APP: ConfiguredGoogleApp = {
   clientId: "123.apps.googleusercontent.com",
   clientSecret: "GOCSPX-segredo",
   redirectUri: "https://crm.exemplo/api/v1/agenda/google/callback",
@@ -30,7 +30,7 @@ describe("trocarCodigoPorToken", () => {
     vi.mocked(fetch).mockResolvedValue(
       answerOfGoogle({ access_token: "ya29.x", expires_in: 3599, refresh_token: "1//r", token_type: "Bearer" }),
     );
-    const r = await trocarCodigoPorToken(APP, "o-codigo", { agora: NOW });
+    const r = await exchangeCodeForToken(APP, "o-codigo", { agora: NOW });
 
     expect(r.ok).toBe(true);
     const body = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
@@ -43,7 +43,7 @@ describe("trocarCodigoPorToken", () => {
     vi.mocked(fetch).mockResolvedValue(
       answerOfGoogle({ access_token: "ya29.x", expires_in: 3599, token_type: "Bearer" }),
     );
-    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
+    const r = await exchangeCodeForToken(APP, "c", { agora: NOW });
     expect(r.ok && r.token.expira_em).toBe("2026-08-26T12:59:59.000Z");
   });
 
@@ -51,7 +51,7 @@ describe("trocarCodigoPorToken", () => {
     vi.mocked(fetch).mockResolvedValue(
       answerOfGoogle({ error: "invalid_grant", error_description: "Bad Request" }, 400),
     );
-    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
+    const r = await exchangeCodeForToken(APP, "c", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "erro_do_google" });
     if (!r.ok) expect(r.detalhe).toContain("invalid_grant");
 
@@ -60,7 +60,7 @@ describe("trocarCodigoPorToken", () => {
 
   it("fallen net does not launch — becomes legible refusal", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
-    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
+    const r = await exchangeCodeForToken(APP, "c", { agora: NOW });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.detalhe).toContain("no response from Google:");
 
@@ -74,7 +74,7 @@ describe("trocarCodigoPorToken", () => {
         throw new Error("Unexpected token < in JSON");
       },
     } as unknown as Response);
-    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
+    const r = await exchangeCodeForToken(APP, "c", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "resposta_invalida" });
     if (!r.ok) expect(r.detalhe).toContain("502");
     if (!r.ok) expect(r.status).toBe(502);
@@ -82,7 +82,7 @@ describe("trocarCodigoPorToken", () => {
 
   it("withdraws after a deadline, rather than hanging the request", async () => {
     vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ access_token: "ya29.x", expires_in: 60 }));
-    await trocarCodigoPorToken(APP, "c", { agora: NOW });
+    await exchangeCodeForToken(APP, "c", { agora: NOW });
     expect(vi.mocked(fetch).mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   });
 });
@@ -90,7 +90,7 @@ describe("trocarCodigoPorToken", () => {
 describe("renovarToken", () => {
   it("uses renewal grant_type and sends the refresh_token", async () => {
     vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ access_token: "ya29.novo", expires_in: 3600 }));
-    await renovarToken(APP, "1//refresh-original", { agora: NOW });
+    await refreshToken(APP, "1//refresh-original", { agora: NOW });
     const body = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
     expect(body.get("grant_type")).toBe("refresh_token");
     expect(body.get("refresh_token")).toBe("1//refresh-original");
@@ -102,7 +102,7 @@ describe("renovarToken", () => {
 
 
     vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ access_token: "ya29.novo", expires_in: 3600 }));
-    const r = await renovarToken(APP, "1//refresh-original", { agora: NOW });
+    const r = await refreshToken(APP, "1//refresh-original", { agora: NOW });
     expect(r.ok && r.token.refresh_token).toBeNull();
 
 
@@ -113,12 +113,12 @@ describe("renovarToken", () => {
       token_type: "Bearer",
       expira_em: "2026-08-26T12:30:00.000Z",
     };
-    expect(r.ok && fundirTokens(old, r.token).refresh_token).toBe("1//refresh-original");
+    expect(r.ok && mergeTokens(old, r.token).refresh_token).toBe("1//refresh-original");
   });
 
   it("`invalid_grant` on renewal is the sign that the person has revoked", async () => {
     vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ error: "invalid_grant" }, 400));
-    const r = await renovarToken(APP, "1//morto", { agora: NOW });
+    const r = await refreshToken(APP, "1//morto", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "erro_do_google" });
   });
 
@@ -130,7 +130,7 @@ describe("renovarToken", () => {
         throw new TypeError("terminated");
       },
     } as unknown as Response);
-    const r = await renovarToken(APP, "1//refresh", { agora: NOW });
+    const r = await refreshToken(APP, "1//refresh", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "resposta_invalida", status: null });
 
     if (!r.ok) expect(r.detalhe).toContain("HTTP 200");
@@ -138,7 +138,7 @@ describe("renovarToken", () => {
 
   it("200 without `access_token` also doesn't get status — Google didn't refuse", async () => {
     vi.mocked(fetch).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as unknown as Response);
-    const r = await renovarToken(APP, "1//refresh", { agora: NOW });
+    const r = await refreshToken(APP, "1//refresh", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "sem_access_token", status: null });
   });
 });

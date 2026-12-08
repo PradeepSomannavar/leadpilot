@@ -1,26 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
-import type { ContatoDoAparelho } from "@/lib/channels";
+import type { DeviceContact } from "@/lib/channels";
 
 import {
-  candidatoDaAgenda,
-  sincronizarAgendaDoCelular,
-  TAMANHO_DA_PAGINA,
-  TETO_DE_IMPORTACOES,
-  TETO_DE_LEITURA,
-  type AgendaDeps,
+  addressBookCandidate,
+  synchronizePhoneAddressBook,
+  PAGE_SIZE,
+  IMPORT_LIMIT,
+  READ_LIMIT,
+  type AddressBookDependencies,
 } from "./agenda-do-celular";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-function calendar(id: string, extra: Partial<ContatoDoAparelho> = {}): ContatoDoAparelho {
+function calendar(id: string, extra: Partial<DeviceContact> = {}): DeviceContact {
   return { id, name: null, pushname: null, isMyContact: true, isWAContact: true, isMe: false, ...extra };
 }
 
 function fakeDeps(options: {
-  paginas?: ContatoDoAparelho[][];
+  paginas?: DeviceContact[][];
   existentes?: string[];
   falhaUpsertEm?: string[];
   upsertNulo?: boolean;
@@ -36,10 +36,10 @@ function fakeDeps(options: {
   const audits: Array<Record<string, unknown>> = [];
   const markedItems: string[] = [];
   const names: Array<{ contactId: string; nome: string }> = [];
-  const deps: AgendaDeps = {
+  const deps: AddressBookDependencies = {
     listarPagina: async (_session, page) => {
       offsets.push(page.offset);
-      return pages[page.offset / TAMANHO_DA_PAGINA] ?? [];
+      return pages[page.offset / PAGE_SIZE] ?? [];
     },
     telefonesExistentes: async (_org, variants) =>
       new Set(variants.filter((v) => variantsInDatabase.has(v))),
@@ -71,7 +71,7 @@ function fakeDeps(options: {
 }
 
 async function sync(f: ReturnType<typeof fakeDeps>, offset = 0) {
-  return sincronizarAgendaDoCelular(f.deps, {
+  return synchronizePhoneAddressBook(f.deps, {
     organizationId: ORG,
     session: "s1",
     actorUserId: USER,
@@ -86,7 +86,7 @@ function ofNoweb(raw: {
   name?: string | null;
   notify?: string | null;
   pushname?: string | null;
-}): ContatoDoAparelho {
+}): DeviceContact {
   return {
     id: raw.id,
     name: raw.name ?? null,
@@ -99,40 +99,40 @@ function ofNoweb(raw: {
 
 describe("Address-book candidate", () => {
   it("The three saved-contact states: explicit WEBJS and NOWEB through `name`", () => {
-    expect(candidatoDaAgenda(calendar("5511999990001@c.us"))).toEqual({ telefone: "+5511999990001" });
-    expect(candidatoDaAgenda(calendar("5511999990001@c.us", { isMyContact: false }))).toEqual({
+    expect(addressBookCandidate(calendar("5511999990001@c.us"))).toEqual({ telefone: "+5511999990001" });
+    expect(addressBookCandidate(calendar("5511999990001@c.us", { isMyContact: false }))).toEqual({
       ignorado: "nao_salvo_na_agenda",
     });
     expect(
-      candidatoDaAgenda(
+      addressBookCandidate(
         ofNoweb({ id: "5511999990001@c.us", lid: "100000000000001@lid", name: "Maria da Agenda", notify: "maria.perfil" }),
       ),
     ).toEqual({ telefone: "+5511999990001" });
-    expect(candidatoDaAgenda(ofNoweb({ id: "5511999990002@c.us", notify: "jose.perfil" }))).toEqual({
+    expect(addressBookCandidate(ofNoweb({ id: "5511999990002@c.us", notify: "jose.perfil" }))).toEqual({
       ignorado: "nao_salvo_na_agenda",
     });
-    expect(candidatoDaAgenda(ofNoweb({ id: "5511999990003@c.us", name: "   " }))).toEqual({
+    expect(addressBookCandidate(ofNoweb({ id: "5511999990003@c.us", name: "   " }))).toEqual({
       ignorado: "nao_salvo_na_agenda",
     });
     expect(
-      candidatoDaAgenda(calendar("5511999990004@c.us", { isMyContact: false, name: "Quem não foi salvo" })),
+      addressBookCandidate(calendar("5511999990004@c.us", { isMyContact: false, name: "Quem não foi salvo" })),
     ).toEqual({ ignorado: "nao_salvo_na_agenda" });
   });
 
   it("Excludes operator, groups, opaque identity and people without WhatsApp", () => {
-    expect(candidatoDaAgenda(calendar("5511999990001@c.us", { isMe: true }))).toEqual({
+    expect(addressBookCandidate(calendar("5511999990001@c.us", { isMe: true }))).toEqual({
       ignorado: "numero_do_operador",
     });
-    expect(candidatoDaAgenda(calendar("123456789-1234@g.us"))).toEqual({ ignorado: "nao_e_pessoa" });
-    expect(candidatoDaAgenda(calendar("100000000000001@lid"))).toEqual({ ignorado: "nao_e_pessoa" });
-    expect(candidatoDaAgenda(calendar("5511999990001@c.us", { isWAContact: false }))).toEqual({
+    expect(addressBookCandidate(calendar("123456789-1234@g.us"))).toEqual({ ignorado: "nao_e_pessoa" });
+    expect(addressBookCandidate(calendar("100000000000001@lid"))).toEqual({ ignorado: "nao_e_pessoa" });
+    expect(addressBookCandidate(calendar("5511999990001@c.us", { isWAContact: false }))).toEqual({
       ignorado: "sem_whatsapp",
     });
   });
 
   it("Rejects phones outside E.164 and oversized IDs from external input", () => {
-    expect(candidatoDaAgenda(calendar("123@c.us"))).toEqual({ ignorado: "sem_numero_utilizavel" });
-    expect(candidatoDaAgenda(calendar(`${"5".repeat(200)}@c.us`))).toEqual({
+    expect(addressBookCandidate(calendar("123@c.us"))).toEqual({ ignorado: "sem_numero_utilizavel" });
+    expect(addressBookCandidate(calendar(`${"5".repeat(200)}@c.us`))).toEqual({
       ignorado: "sem_numero_utilizavel",
     });
   });
@@ -210,15 +210,15 @@ describe("Synchronize mobile address book", () => {
   });
 
   it("Paginates until a short page and sums rows read", async () => {
-    const pageFull = Array.from({ length: TAMANHO_DA_PAGINA }, (_, i) =>
+    const pageFull = Array.from({ length: PAGE_SIZE }, (_, i) =>
       calendar(`5511999${String(i).padStart(7, "0")}@c.us`),
     );
     const f = fakeDeps({ paginas: [pageFull, [calendar("5511888880001@c.us"), calendar("5511888880002@c.us")]] });
     const summaryLocal3 = await sync(f);
-    expect(summaryLocal3.lidos).toBe(TAMANHO_DA_PAGINA + 2);
-    expect(summaryLocal3.importados).toBe(TAMANHO_DA_PAGINA + 2);
+    expect(summaryLocal3.lidos).toBe(PAGE_SIZE + 2);
+    expect(summaryLocal3.importados).toBe(PAGE_SIZE + 2);
     expect(summaryLocal3.truncado).toBe(false);
-    expect(f.offsets).toEqual([0, TAMANHO_DA_PAGINA]);
+    expect(f.offsets).toEqual([0, PAGE_SIZE]);
   });
 
   it("An already registered phone is counted and SKIPPED without upsert", async () => {
@@ -252,36 +252,36 @@ describe("Synchronize mobile address book", () => {
 
   it("The READ cap truncates the page and returns the cursor without looping", async () => {
     const outsideOfCalendar = () =>
-      Array.from({ length: TAMANHO_DA_PAGINA }, (_, i) =>
+      Array.from({ length: PAGE_SIZE }, (_, i) =>
         calendar(`5511777${String(i).padStart(7, "0")}@c.us`, { isMyContact: false }),
       );
-    const pagesLocal = Array.from({ length: TETO_DE_LEITURA / TAMANHO_DA_PAGINA + 5 }, () => outsideOfCalendar());
+    const pagesLocal = Array.from({ length: READ_LIMIT / PAGE_SIZE + 5 }, () => outsideOfCalendar());
     const f = fakeDeps({ paginas: pagesLocal });
     const summaryLocal7 = await sync(f);
-    expect(summaryLocal7.lidos).toBe(TETO_DE_LEITURA);
+    expect(summaryLocal7.lidos).toBe(READ_LIMIT);
     expect(summaryLocal7.truncado).toBe(true);
-    expect(f.offsets).toHaveLength(TETO_DE_LEITURA / TAMANHO_DA_PAGINA);
-    expect(summaryLocal7.proximo_offset).toBe(TETO_DE_LEITURA);
+    expect(f.offsets).toHaveLength(READ_LIMIT / PAGE_SIZE);
+    expect(summaryLocal7.proximo_offset).toBe(READ_LIMIT);
   });
 
   it("The IMPORT cap stops at 500 creations and points the cursor to the first UNSAVED row", async () => {
     const pageFullLocal = (n: number) =>
-      Array.from({ length: TAMANHO_DA_PAGINA }, (_, i) =>
+      Array.from({ length: PAGE_SIZE }, (_, i) =>
         calendar(`5511666${String(n * 1000 + i).padStart(7, "0")}@c.us`),
       );
     const f = fakeDeps({ paginas: [0, 1, 2, 3, 4, 5].map((n) => pageFullLocal(n)) });
     const summaryLocal8 = await sync(f);
-    expect(summaryLocal8.importados).toBe(TETO_DE_IMPORTACOES);
+    expect(summaryLocal8.importados).toBe(IMPORT_LIMIT);
     expect(summaryLocal8.truncado).toBe(true);
-    expect(f.upserts).toHaveLength(TETO_DE_IMPORTACOES);
-    expect(summaryLocal8.proximo_offset).toBe(TETO_DE_IMPORTACOES);
+    expect(f.upserts).toHaveLength(IMPORT_LIMIT);
+    expect(summaryLocal8.proximo_offset).toBe(IMPORT_LIMIT);
   });
 
   it("A 1,500-contact test address book resumes each click, imports all entries and finishes untruncated", async () => {
     const TOTAL = 1500;
-    const pagesLocal2 = Array.from({ length: TOTAL / TAMANHO_DA_PAGINA }, (_, p) =>
-      Array.from({ length: TAMANHO_DA_PAGINA }, (_, i) =>
-        calendar(`5511${String(p * TAMANHO_DA_PAGINA + i).padStart(8, "0")}@c.us`),
+    const pagesLocal2 = Array.from({ length: TOTAL / PAGE_SIZE }, (_, p) =>
+      Array.from({ length: PAGE_SIZE }, (_, i) =>
+        calendar(`5511${String(p * PAGE_SIZE + i).padStart(8, "0")}@c.us`),
       ),
     );
     const f = fakeDeps({ paginas: pagesLocal2 });

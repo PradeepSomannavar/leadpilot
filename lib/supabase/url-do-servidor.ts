@@ -20,7 +20,7 @@ function notifyUrlRejected(key: string, value: string): void {
   );
 }
 
-export function urlDoSupabaseNoServidor(configured: string | undefined, publishes: string): string {
+export function serverSupabaseUrl(configured: string | undefined, publishes: string): string {
   const raw = (configured ?? "").trim();
   if (!raw) return publishes;
 
@@ -32,6 +32,6 @@ export function urlDoSupabaseNoServidor(configured: string | undefined, publishe
   return raw.replace(/\/+$/, "");
 }
 
-export function __resetAvisoDaUrlDoServidor(): void {
+export function __resetServerUrlNotice(): void {
   noticeOfUrlInvalid.clear();
 }

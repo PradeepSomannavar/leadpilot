@@ -1,25 +1,25 @@
 
-import { MOEDA_PADRAO, formatValorDoNegocio, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatDealValue, parseCurrencyToCents } from "@/lib/money";
 
 
-export const PERIODICIDADE_PADRAO = "monthly";
+export const DEFAULT_FREQUENCY = "monthly";
 
-export const PERIODICIDADES: readonly string[] = [PERIODICIDADE_PADRAO];
+export const PERIODICIDADES: readonly string[] = [DEFAULT_FREQUENCY];
 
 
-export const ROTULO_DA_PERIODICIDADE: Record<string, string> = {
+export const FREQUENCY_LABEL: Record<string, string> = {
   monthly: "/month",
 };
 
 
-export interface RecorrenciaDoNegocio {
+export interface DealRecurrence {
   recurring_value_cents: number | null;
   recurring_period: string | null;
   recurring_months: number | null;
 }
 
 
-export interface RecorrenciaNoPatch {
+export interface RecurrenceInPatch {
   recurring_value_cents?: number | null;
   recurring_period?: string | null;
   recurring_months?: number | null;
@@ -28,19 +28,19 @@ export interface RecorrenciaNoPatch {
 const FIELDS = ["recurring_value_cents", "recurring_period", "recurring_months"] as const;
 
 
-export function mencionaRecorrencia(patch: RecorrenciaNoPatch): boolean {
+export function mentionsRecurrence(patch: RecurrenceInPatch): boolean {
   return FIELDS.some((field) => patch[field] !== undefined);
 }
 
 
-export function recorrenciaParaGravar(patch: RecorrenciaNoPatch): RecorrenciaDoNegocio {
+export function recurrenceToSave(patch: RecurrenceInPatch): DealRecurrence {
   const value = patch.recurring_value_cents ?? null;
   if (value === null) {
     return { recurring_value_cents: null, recurring_period: null, recurring_months: null };
   }
   return {
     recurring_value_cents: value,
-    recurring_period: patch.recurring_period ?? PERIODICIDADE_PADRAO,
+    recurring_period: patch.recurring_period ?? DEFAULT_FREQUENCY,
     recurring_months: patch.recurring_months ?? null,
   };
 }
@@ -48,25 +48,25 @@ export function recorrenciaParaGravar(patch: RecorrenciaNoPatch): RecorrenciaDoN
 
 
 export type LeituraDoFormulario =
-  | { ok: true; trio: RecorrenciaDoNegocio }
+  | { ok: true; trio: DealRecurrence }
   | { ok: false; campo: "valor" | "meses"; motivo: "valor_invalido" | "duracao_invalida" | "duracao_sem_mensalidade" };
 
 
-export function lerRecorrenciaDoFormulario(
+export function readFormRecurrence(
   amounts: string,
   months: string,
-  currency: string = MOEDA_PADRAO,
+  currency: string = DEFAULT_CURRENCY,
 ): LeituraDoFormulario {
   const textOfValue = amounts.trim();
   let cents: number | null = null;
   if (textOfValue.length > 0) {
-    cents = parseReaisToCents(textOfValue, currency);
+    cents = parseCurrencyToCents(textOfValue, currency);
     if (cents === null) return { ok: false, campo: "valor", motivo: "valor_invalido" };
   }
 
   const textOfMonths = months.trim();
   if (textOfMonths.length === 0) {
-    return { ok: true, trio: recorrenciaParaGravar({ recurring_value_cents: cents }) };
+    return { ok: true, trio: recurrenceToSave({ recurring_value_cents: cents }) };
   }
   if (cents === null) {
     return { ok: false, campo: "valor", motivo: "duracao_sem_mensalidade" };
@@ -82,20 +82,20 @@ export function lerRecorrenciaDoFormulario(
   }
   return {
     ok: true,
-    trio: recorrenciaParaGravar({ recurring_value_cents: cents, recurring_months: duration }),
+    trio: recurrenceToSave({ recurring_value_cents: cents, recurring_months: duration }),
   };
 }
 
-export function rotuloDaRecorrencia(
+export function recurrenceLabel(
   recurringValueCents: number | null | undefined,
   frequency: string | null | undefined,
-  currency: string = MOEDA_PADRAO,
+  currency: string = DEFAULT_CURRENCY,
   options: { semCentavos?: boolean; sufixo?: string } = {},
 ): string | null {
   if (recurringValueCents === null || recurringValueCents === undefined) return null;
   const suffix =
     options.sufixo ??
-    ROTULO_DA_PERIODICIDADE[frequency ?? PERIODICIDADE_PADRAO] ??
-    ROTULO_DA_PERIODICIDADE[PERIODICIDADE_PADRAO]!;
-  return `${formatValorDoNegocio(recurringValueCents, currency, { semCentavos: options.semCentavos })}${suffix}`;
+    FREQUENCY_LABEL[frequency ?? DEFAULT_FREQUENCY] ??
+    FREQUENCY_LABEL[DEFAULT_FREQUENCY]!;
+  return `${formatDealValue(recurringValueCents, currency, { semCentavos: options.semCentavos })}${suffix}`;
 }

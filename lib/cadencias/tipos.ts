@@ -1,10 +1,10 @@
 
 
-import type { STATUS_DA_CADENCIA } from "./vocabulario";
+import type { CADENCE_STATUSES } from "./vocabulario";
 
-export type StatusDaCadencia = (typeof STATUS_DA_CADENCIA)[number];
+export type CadenceStatus = (typeof CADENCE_STATUSES)[number];
 
-export interface PassoEmail {
+export interface EmailStep {
   id: string;
   tipo: "email";
   assunto: string;
@@ -13,33 +13,33 @@ export interface PassoEmail {
   mesmaConversa: boolean;
 }
 
-export interface PassoEspera {
+export interface WaitStep {
   id: string;
   tipo: "espera";
 
   diasUteis: number;
 }
 
-export type CondicaoDoRamo =
+export type BranchCondition =
   | { tipo: "abriu"; vezes: number; dentroDeDias: number }
   | { tipo: "clicou"; dentroDeDias: number }
   | { tipo: "respondeu"; dentroDeDias: number };
 
-export interface PassoRamo {
+export interface BranchStep {
   id: string;
   tipo: "ramo";
-  condicao: CondicaoDoRamo;
-  sim: Passo[];
-  nao: Passo[];
+  condicao: BranchCondition;
+  sim: Step[];
+  nao: Step[];
 }
 
-export interface PassoWhatsapp {
+export interface WhatsAppStep {
   id: string;
   tipo: "whatsapp";
   mensagem: string;
 }
 
-export interface PassoTarefa {
+export interface TaskStep {
   id: string;
   tipo: "tarefa";
   titulo: string;
@@ -47,19 +47,19 @@ export interface PassoTarefa {
   prazoDias: number;
 }
 
-export type Passo = PassoEmail | PassoEspera | PassoRamo | PassoWhatsapp | PassoTarefa;
-export type TipoDePasso = Passo["tipo"];
+export type Step = EmailStep | WaitStep | BranchStep | WhatsAppStep | TaskStep;
+export type StepType = Step["tipo"];
 
-export type DiaDaSemana = "seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom";
+export type DayOfWeek = "seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom";
 
-export interface ConfiguracaoDaCadencia {
+export interface CadenceConfig {
 
   tagDoSegmento: string;
 
   somenteEmailValidado: boolean;
 
   caixaPadraoId: string | null;
-  janela: { inicio: string; fim: string; dias: DiaDaSemana[] };
+  janela: { inicio: string; fim: string; dias: DayOfWeek[] };
   fuso: string;
 
   limiteDiarioPorCaixa: number;
@@ -71,18 +71,18 @@ export interface ConfiguracaoDaCadencia {
   };
 }
 
-export interface Cadencia {
+export interface Cadence {
   id: string;
   nome: string;
-  status: StatusDaCadencia;
-  configuracao: ConfiguracaoDaCadencia;
-  passos: Passo[];
+  status: CadenceStatus;
+  configuracao: CadenceConfig;
+  passos: Step[];
   criadaEm: string;
   atualizadaEm: string;
 }
 
 
-export interface CaixaDeEnvio {
+export interface Outbox {
   id: string;
   endereco: string;
   nomeDoRemetente: string;

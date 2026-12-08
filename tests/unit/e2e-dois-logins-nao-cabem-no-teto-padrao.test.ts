@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const DIR_AND_2_AND = "tests/e2e";
 
 
-const CALL_OF_LOGIN = /\blogin(?:ComoAdmin|ComoDono|ComoPapel)\s*\(/g;
+const CALL_OF_LOGIN = /\blogin(?:AsAdmin|AsOwner|AsRole)\s*\(/g;
 
 
 const CEILING_DECLARED = /test\.describe\.configure\(\s*\{[^}]*\btimeout\s*:\s*([\d_]+)|test\.setTimeout\(\s*([\d_]+)/g;

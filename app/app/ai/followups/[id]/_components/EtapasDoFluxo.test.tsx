@@ -4,22 +4,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import * as hook from "@/hooks/followup/useEtapasDeGatilho";
 
-import { EtapasDoFluxoProvider, useEtapasDoFluxo } from "./EtapasDoFluxo";
+import { FlowStagesProvider, useFlowStages } from "./EtapasDoFluxo";
 
 vi.mock("@/hooks/followup/useEtapasDeGatilho", async (original) => {
   const real = await original<typeof hook>();
-  return { ...real, useEtapasDeGatilho: vi.fn() };
+  return { ...real, useTriggerStages: vi.fn() };
 });
 
 const ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 const PAID = { stageId: ID, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null };
 
-function resolver(state: hook.EtapasDeGatilho): (id: string) => string | null {
-  vi.mocked(hook.useEtapasDeGatilho).mockReturnValue(state);
+function resolver(state: hook.TriggerStages): (id: string) => string | null {
+  vi.mocked(hook.useTriggerStages).mockReturnValue(state);
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <EtapasDoFluxoProvider>{children}</EtapasDoFluxoProvider>
+    <FlowStagesProvider>{children}</FlowStagesProvider>
   );
-  const { result } = renderHook(() => useEtapasDoFluxo(), { wrapper });
+  const { result } = renderHook(() => useFlowStages(), { wrapper });
   return (id: string) => result.current.nomes.etapa?.(id) ?? null;
 }
 

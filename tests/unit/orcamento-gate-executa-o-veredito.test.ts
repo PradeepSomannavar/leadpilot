@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  decidirOrcamento,
-  SQL_ORCAMENTO,
-  TITULO_TETO_DO_PLANO,
+  decideBudget,
+  BUDGET_SQL,
+  PLAN_CAP_TITLE,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 
 
@@ -15,13 +15,13 @@ vi.mock("@/lib/crypto/aes_gcm", async (original) => ({
 import {
   runModelCall,
   LlmBudgetExceededError,
-  normalizarErro,
+  normalizeError,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { esquecerMemoDosModulos } from "@/lib/instalacao/modulos";
+import { clearModulesMemo } from "@/lib/instalacao/modulos";
 
 
 
-beforeEach(() => esquecerMemoDosModulos());
+beforeEach(() => clearModulesMemo());
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 
@@ -217,7 +217,7 @@ describe("the budget gate reads ai_budgets and executes the verdict", () => {
     });
 
     it("the typed error is classified, it does not fall into 'unknown_error'", () => {
-      expect(normalizarErro(new LlmBudgetExceededError()).error_code).toBe("orcamento_esgotado");
+      expect(normalizeError(new LlmBudgetExceededError()).error_code).toBe("orcamento_esgotado");
     });
 
     it("is marked as terminal — the queue needs to distinguish veto from incident", () => {
@@ -229,7 +229,7 @@ describe("the budget gate reads ai_budgets and executes the verdict", () => {
     it("'off' mode with spending 10x the SEGUE ceiling — and without going to the bank", async () => {
       const r = await call({ config: { modo: "off" } });
       expect(r.lancou).toBe(SENTINELA);
-      expect(r.sqls).not.toContain(SQL_ORCAMENTO);
+      expect(r.sqls).not.toContain(BUDGET_SQL);
     });
 
     it("organization WITHOUT line in ai_budgets SEGUE (left join returns null)", async () => {
@@ -237,7 +237,7 @@ describe("the budget gate reads ai_budgets and executes the verdict", () => {
         config: { modo: null, teto: null, efetivo_em: null, limiar_pct: null },
       });
       expect(r.lancou).toBe(SENTINELA);
-      expect(r.sqls).not.toContain(SQL_ORCAMENTO);
+      expect(r.sqls).not.toContain(BUDGET_SQL);
     });
 
     it("'warn' mode in the bank NEVER blocks, no matter how much the expense passes", async () => {
@@ -333,9 +333,9 @@ describe("the budget gate reads ai_budgets and executes the verdict", () => {
       expect(sqlItem, "o dedup não olha o ref_kind: o aviso da org calaria o do plano").toMatch(
         /and ref_kind = 'plano'/,
       );
-      expect((r.inboxInserts[0] as unknown[])[1]).toBe(TITULO_TETO_DO_PLANO);
+      expect((r.inboxInserts[0] as unknown[])[1]).toBe(PLAN_CAP_TITLE);
       expect(r.llmCallInserts[0] as unknown[]).toContain("orcamento_esgotado");
-      expect(r.sqls).not.toContain(SQL_ORCAMENTO);
+      expect(r.sqls).not.toContain(BUDGET_SQL);
     });
 
     it("below the plan ceiling, the org's budget continues to decide (and blocks with HIS item)", async () => {
@@ -413,19 +413,19 @@ describe("the budget gate reads ai_budgets and executes the verdict", () => {
 
     it("'off' mode returns 'follow' even with everything else asking for blocking", () => {
       expect(
-        decidirOrcamento({ ...EVERYTHING_MORE_ASK_LOCK, modo: "off", chave: "on" }).acao,
+        decideBudget({ ...EVERYTHING_MORE_ASK_LOCK, modo: "off", chave: "on" }).acao,
       ).toBe("seguir");
     });
 
     it("'off' key returns 'follow' even with everything else asking for blocking", () => {
       expect(
-        decidirOrcamento({ ...EVERYTHING_MORE_ASK_LOCK, modo: "bloquear", chave: "off" }).acao,
+        decideBudget({ ...EVERYTHING_MORE_ASK_LOCK, modo: "bloquear", chave: "off" }).acao,
       ).toBe("seguir");
     });
 
     it("and control: without either shortcut, the same state BLOCKS", () => {
       expect(
-        decidirOrcamento({ ...EVERYTHING_MORE_ASK_LOCK, modo: "bloquear", chave: "on" }).acao,
+        decideBudget({ ...EVERYTHING_MORE_ASK_LOCK, modo: "bloquear", chave: "on" }).acao,
       ).toBe("bloquear");
     });
   });

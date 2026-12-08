@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { payloadDoAviso } from "./aviso-do-compromisso";
+import { noticePayload } from "./aviso-do-compromisso";
 
 const BASE = {
   appointmentId: "fff00000-0000-4000-8000-00000000000f",
@@ -20,7 +20,7 @@ describe("notice payload", () => {
       location_details: "Sala 2",
       meeting_url: "https://meet.example.com/x",
     };
-    const payload = payloadDoAviso({
+    const payload = noticePayload({
       ...BASE,
       compromisso: row,
       tipo: { slug: "limpeza-de-pele", name: "Limpeza de pele" },
@@ -49,7 +49,7 @@ describe("notice payload", () => {
       location_details: "Sala 2 — Rua das Flores, 100",
       meeting_url: "https://meet.example.com/x",
     };
-    const payload = payloadDoAviso({ ...BASE, compromisso: row });
+    const payload = noticePayload({ ...BASE, compromisso: row });
 
     expect(payload.local).toEqual({ tipo: "in_person" });
     expect(payload).not.toHaveProperty("meeting_url");
@@ -58,7 +58,7 @@ describe("notice payload", () => {
   });
 
   it("`situacao` is the column, `transicao` is the path — rescheduling does not change status", () => {
-    const payload = payloadDoAviso({
+    const payload = noticePayload({
       ...BASE,
       transicao: "rescheduled",
       compromisso: { status: "confirmed", starts_at: "2026-09-03T10:00:00.000Z" },
@@ -69,7 +69,7 @@ describe("notice payload", () => {
   });
 
   it("without reading the row, new fields become `null` and keys remain", () => {
-    const payload = payloadDoAviso({ ...BASE, compromisso: null, tipo: null, leadIds: [] });
+    const payload = noticePayload({ ...BASE, compromisso: null, tipo: null, leadIds: [] });
 
     expect(payload.inicio).toBeNull();
     expect(payload.fim).toBeNull();
@@ -85,7 +85,7 @@ describe("notice payload", () => {
 
   it("lead_ids does not duplicate the same deal", () => {
     const id = "eee00000-0000-4000-8000-00000000000e";
-    const payload = payloadDoAviso({ ...BASE, leadIds: [id, id] });
+    const payload = noticePayload({ ...BASE, leadIds: [id, id] });
     expect(payload.lead_ids).toEqual([id]);
   });
 });

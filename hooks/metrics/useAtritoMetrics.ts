@@ -1,17 +1,17 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { AtritoRaw, Par } from "@/lib/metrics/atrito";
+import type { RawFriction, Pair } from "@/lib/metrics/atrito";
 
-export interface AtritoMetrics {
+export interface FrictionMetrics {
   window: { from: string; to: string };
-  escopo: AtritoRaw["escopo"];
-  pares: Par[];
+  escopo: RawFriction["escopo"];
+  pares: Pair[];
   regua: { abandono_horas: number; default: number };
-  componentes: { cliente: AtritoRaw["cliente"]; empresa: AtritoRaw["empresa"] };
+  componentes: { cliente: RawFriction["cliente"]; empresa: RawFriction["empresa"] };
 }
 
-export function useSalvarReguaAbandono() {
+export function useSaveAbandonmentSchedule() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (abandonment_hours: number) =>
@@ -22,10 +22,10 @@ export function useSalvarReguaAbandono() {
   });
 }
 
-export function useAtritoMetrics() {
+export function useFrictionMetrics() {
   return useQuery({
     queryKey: ["metrics", "atrito"],
-    queryFn: async () => apiClient.get<{ data: AtritoMetrics }>("/api/v1/metrics/atrito"),
+    queryFn: async () => apiClient.get<{ data: FrictionMetrics }>("/api/v1/metrics/atrito"),
     staleTime: 30_000,
   });
 }

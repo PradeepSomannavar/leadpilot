@@ -5,14 +5,14 @@
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-import type { ApiDeConversaoGoogle } from "../types";
+import type { GoogleConversionApi } from "../types";
 
-export const VALIDADE_DO_ESTADO_MS = 10 * 60 * 1000;
+export const STATE_TTL_MS = 10 * 60 * 1000;
 
 const MINIMUM_SECRET_LENGTH = 16;
 
-export interface EstadoDaConexaoDeAds {
-  api: ApiDeConversaoGoogle;
+export interface AdsConnectionState {
+  api: GoogleConversionApi;
   organizationId: string;
   userId: string;
   nonce: string;
@@ -35,8 +35,8 @@ function checkSecret(secret: string): string {
   return s;
 }
 
-export function emitirEstado(
-  data: { organizationId: string; userId: string; api?: ApiDeConversaoGoogle; authSessionId?: string },
+export function issueState(
+  data: { organizationId: string; userId: string; api?: GoogleConversionApi; authSessionId?: string },
   options: { segredo: string; agora: Date; nonce?: string; validadeMs?: number },
 ): string {
   const secret = checkSecret(options.segredo);
@@ -52,7 +52,7 @@ export function emitirEstado(
   }
 
   const nonce = options.nonce?.trim() || randomBytes(16).toString("hex");
-  const expires = options.agora.getTime() + (options.validadeMs ?? VALIDADE_DO_ESTADO_MS);
+  const expires = options.agora.getTime() + (options.validadeMs ?? STATE_TTL_MS);
   const session = data.authSessionId ? `.${data.authSessionId}` : "";
   const payload = `${organizationId}.${userId}.${nonce}.${expires}.${data.api ?? "google_ads"}${session}`;
   const signature = sign(payload, secret).toString("hex");
@@ -60,10 +60,10 @@ export function emitirEstado(
 }
 
 
-export function verificarEstado(
+export function verifyState(
   token: string | null | undefined,
   options: { segredo: string; agora: Date },
-): EstadoDaConexaoDeAds | null {
+): AdsConnectionState | null {
   if (!token) return null;
   const secret = checkSecret(options.segredo);
 

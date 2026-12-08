@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";
-import { SEM_CATEGORIA, categoriaDoMotivo } from "@/lib/leads/motivos-de-perda-do-funil";
+import { UNCATEGORIZED, reasonCategory } from "@/lib/leads/motivos-de-perda-do-funil";
 import type { Lead } from "@/lib/types/leads";
 
 const SETTINGS = {
@@ -14,7 +14,7 @@ const SETTINGS = {
   lost_reason_categories: ["Client", "Risk"],
 };
 
-const context = { categoriaDo: (reason: string) => categoriaDoMotivo(reason, SETTINGS) };
+const context = { categoriaDo: (reason: string) => reasonCategory(reason, SETTINGS) };
 
 const loss = (id: string, lost_reason: string | null) =>
   ({
@@ -55,7 +55,7 @@ describe("loss category filter (#4437)", () => {
   it("«Sem categoria» finds exactly uncategorized reasons and nothing else", () => {
 
 
-    expect(filter(SEM_CATEGORIA)).toEqual(["fornecedor"]);
+    expect(filter(UNCATEGORIZED)).toEqual(["fornecedor"]);
   });
 
   it("unused category returns empty without falling into uncategorized bucket", () => {
@@ -67,7 +67,7 @@ describe("loss category filter (#4437)", () => {
     expect(
       applyFilters(
         [loss("vazio", "   ")],
-        { lostCategory: SEM_CATEGORIA } as Parameters<typeof applyFilters>[1],
+        { lostCategory: UNCATEGORIZED } as Parameters<typeof applyFilters>[1],
         context,
       ).map((l) => l.id),
     ).toEqual([]);
@@ -82,7 +82,7 @@ describe("loss category filter (#4437)", () => {
     expect(
       applyFilters(
         leads,
-        { lostCategory: SEM_CATEGORIA } as Parameters<typeof applyFilters>[1],
+        { lostCategory: UNCATEGORIZED } as Parameters<typeof applyFilters>[1],
       ).map((l) => l.id),
     ).toEqual(["fornecedor", "fraude", "perfil"]);
   });

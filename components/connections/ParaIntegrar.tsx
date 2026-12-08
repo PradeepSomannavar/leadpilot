@@ -14,17 +14,17 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { Info } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface CampoDeIntegracao {
+export interface IntegrationField {
   rotulo: string;
   valor: string | null;
 }
 
-export function ParaIntegrar({
+export function IntegrationTarget({
   campos: fields,
   ajuda: help,
   aviso: notice,
 }: {
-  campos: CampoDeIntegracao[];
+  campos: IntegrationField[];
   ajuda: ReactNode;
   aviso?: ReactNode;
 }) {

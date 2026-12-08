@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { vocabularioDeTagsSchema } from "@/lib/schemas/tags";
+import { tagVocabularySchema } from "@/lib/schemas/tags";
 
 
 const refusal = (entry: unknown): string | null => {
-  const r = vocabularioDeTagsSchema.safeParse(entry);
+  const r = tagVocabularySchema.safeParse(entry);
   if (r.success) return null;
   return r.error.issues[0]?.message ?? "";
 };
@@ -26,7 +26,7 @@ describe("vocabularyDeTagsSchema — what the route refuses before touching the 
     ["vip", "VIP"],
     ["Prospecting", "prospecção"],
   ])("renaming %s to %s preserves the spelling requested for the operation", (tag, destination) => {
-    expect(vocabularioDeTagsSchema.parse({ acao: "renomear", tag, destino: destination })).toEqual({
+    expect(tagVocabularySchema.parse({ acao: "renomear", tag, destino: destination })).toEqual({
       acao: "renomear", tag, destino: destination,
     });
   });
@@ -34,11 +34,11 @@ describe("vocabularyDeTagsSchema — what the route refuses before touching the 
   it("add 'vip' to 'VIP' PASS — this is the case for deduplicating spelling", () => {
 
 
-    expect(vocabularioDeTagsSchema.safeParse({ acao: "juntar", tag: "vip", destino: "VIP" }).success).toBe(true);
+    expect(tagVocabularySchema.safeParse({ acao: "juntar", tag: "vip", destino: "VIP" }).success).toBe(true);
   });
 
   it("delete does not ask for destination", () => {
-    expect(vocabularioDeTagsSchema.safeParse({ acao: "excluir", tag: "a" }).success).toBe(true);
+    expect(tagVocabularySchema.safeParse({ acao: "excluir", tag: "a" }).success).toBe(true);
   });
 
   it("action outside of the three is acao_invalida", () => {
@@ -54,13 +54,13 @@ describe("vocabularyDeTagsSchema — what the route refuses before touching the 
 
 
     expect(refusal({ acao: "excluir", tag: "x".repeat(61) })).toBe("tag_longa_demais");
-    expect(vocabularioDeTagsSchema.safeParse({ acao: "excluir", tag: "x".repeat(60) }).success).toBe(true);
+    expect(tagVocabularySchema.safeParse({ acao: "excluir", tag: "x".repeat(60) }).success).toBe(true);
   });
 });
 
 describe("vocabularyDeTagsSchema — the color (issue #1271, slice S6)", () => {
 
-  const normalizado = (entry: unknown) => vocabularioDeTagsSchema.parse(entry) as {
+  const normalizado = (entry: unknown) => tagVocabularySchema.parse(entry) as {
     cor?: string | null;
   };
 
@@ -71,7 +71,7 @@ describe("vocabularyDeTagsSchema — the color (issue #1271, slice S6)", () => {
   });
 
   it("define_color with `cor: null` PASS — this is the request to remove the color", () => {
-    expect(vocabularioDeTagsSchema.safeParse({ acao: "definir_cor", tag: "vip", cor: null }).success).toBe(true);
+    expect(tagVocabularySchema.safeParse({ acao: "definir_cor", tag: "vip", cor: null }).success).toBe(true);
   });
 
   it("the color is normalized: `#ABC`, without hash marks and with space they become `#aabbcc`", () => {

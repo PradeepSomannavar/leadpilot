@@ -3,24 +3,24 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";
 import { DELETE } from "@/app/api/v1/cadencias/[id]/inscricoes/[inscricaoId]/route";
 import { POST as DESCADASTRAR } from "@/app/api/v1/webhooks/cadencia-descadastro/[token]/route";
-import { signCadenciaLink } from "@/lib/cadencias/token";
+import { signCadenceLink } from "@/lib/cadencias/token";
 import { countAs, GOV_AGENT_A, GOV_AGENT_B, GOV_CONTACT_2, GOV_CONTACT_3, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, lastLine, seedGov, sql } from "./gov-helpers";
-import { adminEmConexao, novaConexaoDeCadencias, sessaoEmConexao } from "../support/cadencias-pg";
+import { adminOnConnection, newCadenceConnection, sessionOnConnection } from "../support/cadencias-pg";
 
 const state = vi.hoisted(() => ({ admin: null as unknown, sessao: null as unknown, usuario: "" }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.admin }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => state.sessao }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: async () => ({ ok: true, user: { id: state.usuario, idioma: "pt-BR" }, org: { orgId: "cccccccc-0000-4000-8000-000000000001", role: "agent" } }) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: async () => false, registrarFalhaDeToken: async () => undefined }));
+vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: async () => false, recordTokenFailure: async () => undefined }));
 
 const CAD = "ca173802-0000-4000-8000-000000000001";
 const LEAD = "ca173802-0000-4000-8000-0000000000a1";
 const LEAD_B = "ca173802-0000-4000-8000-0000000000b1";
-const admin = novaConexaoDeCadencias(); const session = novaConexaoDeCadencias();
+const admin = newCadenceConnection(); const session = newCadenceConnection();
 
 const n = (query: string) => Number(sql(query));
 function enroll(lead: string): string {
@@ -45,8 +45,8 @@ beforeAll(async () => {
       ('${LEAD_B}','${GOV_ORG}','${GOV_PIPELINE}','${GOV_STAGE}','${GOV_CONTACT_3}','Negócio de B','${GOV_AGENT_B}');
     insert into public.email_cadences(id,organization_id,name,status) values('${CAD}','${GOV_ORG}','Sequência sintética','ativa');`);
   await admin.connect(); await session.connect();
-  state.admin = adminEmConexao(admin);
-  state.sessao = sessaoEmConexao(session, () => state.usuario);
+  state.admin = adminOnConnection(admin);
+  state.sessao = sessionOnConnection(session, () => state.usuario);
 });
 afterAll(async () => { await admin.end(); await session.end(); vi.unstubAllEnvs(); });
 
@@ -71,7 +71,7 @@ function unsubscribe(recipient: string): string {
 const suprimidoByAddress = (email: string) =>
   n(`select count(*) from public.email_cadence_suppressions where organization_id='${GOV_ORG}' and email_hash=public.fn_cadencia_hash_do_email('${GOV_ORG}','${email}')`);
 async function click(recipient: string) {
-  const token = signCadenciaLink({ destinatario_id: recipient }, "descadastro");
+  const token = signCadenceLink({ destinatario_id: recipient }, "descadastro");
   return DESCADASTRAR(new Request("http://synthetic.test/api", { method: "POST" }) as NextRequest, { params: Promise.resolve({ token }) });
 }
 

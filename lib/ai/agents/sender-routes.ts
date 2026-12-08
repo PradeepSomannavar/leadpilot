@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 
-export function telefoneDoRemetente(value: unknown): string | null {
+export function senderPhone(value: unknown): string | null {
   if (typeof value !== "string" || !/^\+?[\d\s().-]+$/.test(value.trim())) return null;
   const digits = value.replace(/\D/g, "");
   return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : null;
@@ -12,7 +12,7 @@ export const senderRoutesSchema = z
     z.object({
       phone: z
         .string()
-        .transform(telefoneDoRemetente)
+        .transform(senderPhone)
         .refine((v): v is string => v !== null, "Enter the full phone number with the country code."),
       agent_id: z.string().uuid(),
     }),

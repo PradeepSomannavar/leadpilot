@@ -4,7 +4,7 @@ import { ROLE_RANK, type Role } from "@/lib/auth/types";
 
 type Notice = { kind: string; ref_kind: string | null };
 
-export async function anexarLinkDePagamento<T extends Notice>(
+export async function attachPaymentLink<T extends Notice>(
   admin: SupabaseClient,
   orgId: string,
   role: Role,

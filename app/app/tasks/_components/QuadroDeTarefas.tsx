@@ -6,34 +6,34 @@ import { useState } from "react";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useUser } from "@/hooks/auth/AuthProvider";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import type { Sector } from "@/hooks/team/useSectors";
-import { useTasks, type FiltrosDeTarefa } from "@/hooks/tasks/useTasks";
+import { useTasks, type TaskFilters } from "@/hooks/tasks/useTasks";
 import {
-  cargaAtingiuOLimite,
-  COLUNA_SEM_SITUACAO,
-  colunasDoQuadro,
-  LIMITE_DO_QUADRO,
-  type ColunaDoQuadro,
+  hasWorkloadReachedLimit,
+  NO_STATUS_COLUMN,
+  boardColumns,
+  BOARD_LIMIT,
+  type BoardColumn,
 } from "@/lib/tarefas/quadro";
 import {
-  calcularUrgenciaDoPrazo,
-  estaEncerrada,
-  type PrioridadeDaTarefa,
-  type SituacaoDaTarefa,
-  type Tarefa,
+  calculateDueDateUrgency,
+  isClosed,
+  type TaskPriority,
+  type TaskStatus,
+  type Task,
 } from "@/lib/tarefas/tipos";
 import { Kanban, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-import { COR_DA_PRIORIDADE, COR_DA_SITUACAO, ESTILO_DA_URGENCIA } from "./estilo-da-prioridade";
+import { PRIORITY_COLOR, STATUS_COLOR, URGENCY_STYLE } from "./estilo-da-prioridade";
 
 const SEM_SETOR: ReadonlyMap<string, Sector> = new Map();
 
 /** O QUADRO DE TAREFAS (#4028) — as quatro situações como colunas. */
-export function QuadroDeTarefas({
+export function TaskBoard({
   podeEditar,
   filtros,
   aoEditar,
@@ -46,15 +46,15 @@ export function QuadroDeTarefas({
    */
   setorDoResponsavel?: ReadonlyMap<string, Sector>;
   /** Os filtros da tela (responsável e funil). A situação NÃO entra: as colunas são as situações. */
-  filtros: FiltrosDeTarefa;
-  aoEditar: (tarefa: Tarefa) => void;
+  filtros: TaskFilters;
+  aoEditar: (tarefa: Task) => void;
 }) {
   const t = useT();
   const usuario = useUser();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const { tarefas, carregando, falhou, recarregar, editarTarefa } = useTasks({
     ...filtros,
-    limite: LIMITE_DO_QUADRO,
+    limite: BOARD_LIMIT,
   });
   const membros = useAssignableMembers(podeEditar);
   const nomes = new Map((membros.data ?? []).map((m) => [m.user_id, m.full_name]));
@@ -62,10 +62,10 @@ export function QuadroDeTarefas({
 
   /** O CARTÃO JÁ MUDOU DE COLUNA, mesmo antes de o servidor responder. */
   const [movidas, setMovidas] = useState<
-    Record<string, { de: SituacaoDaTarefa; para: SituacaoDaTarefa }>
+    Record<string, { de: TaskStatus; para: TaskStatus }>
   >({});
 
-  function situacaoEmVigor(tarefa: Tarefa): SituacaoDaTarefa {
+  function situacaoEmVigor(tarefa: Task): TaskStatus {
     const movida = movidas[tarefa.id];
     return movida && tarefa.status === movida.de ? movida.para : tarefa.status;
   }
@@ -80,9 +80,9 @@ export function QuadroDeTarefas({
     if (destino.droppableId === resultado.source.droppableId) return;
     // "Sem situação" não é valor de banco: é o balde do que não casa com
     // nenhuma coluna. Soltar ali não teria o que gravar.
-    if (destino.droppableId === COLUNA_SEM_SITUACAO) return;
+    if (destino.droppableId === NO_STATUS_COLUMN) return;
 
-    const para = destino.droppableId as SituacaoDaTarefa;
+    const para = destino.droppableId as TaskStatus;
     const id = resultado.draggableId;
     // `de` é a situação GRAVADA (não a que a tela mostra): é ela que a regra
     // de `situacaoEmVigor` compara com o dado carregado.
@@ -105,14 +105,14 @@ export function QuadroDeTarefas({
     });
   }
 
-  const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
+  const rotuloDaPrioridade: Record<TaskPriority, string> = {
     low: t("Low"),
     medium: t("Medium"),
     high: t("High"),
     urgent: t("Urgent"),
   };
 
-  const rotuloDaColuna: Record<ColunaDoQuadro, string> = {
+  const rotuloDaColuna: Record<BoardColumn, string> = {
     pending: t("Pending"),
     in_progress: t("In progress"),
     done: t("Completed"),
@@ -120,7 +120,7 @@ export function QuadroDeTarefas({
     sem_situacao: t("No status"),
   };
 
-  function nomeDoResponsavel(tarefa: Tarefa): string | null {
+  function nomeDoResponsavel(tarefa: Task): string | null {
     if (!tarefa.assigned_to) return null;
     if (tarefa.assigned_to === usuario.id) return t("Me");
     return nomes.get(tarefa.assigned_to) ?? null;
@@ -156,20 +156,20 @@ export function QuadroDeTarefas({
     );
   }
 
-  const colunas = colunasDoQuadro(
+  const colunas = boardColumns(
     tarefas.map((tarefa) => ({ ...tarefa, status: situacaoEmVigor(tarefa) })),
   );
 
   return (
     <div data-testid="tarefas-quadro" className="space-y-3">
-      {cargaAtingiuOLimite(tarefas) && (
+      {hasWorkloadReachedLimit(tarefas) && (
         <p
           role="status"
           className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
         >
           {t("Only the first tasks show up here — use the filters to see the rest.")}
           <span className="ml-2 text-muted-foreground tabular-nums">
-            {tarefas.length}/{LIMITE_DO_QUADRO}
+            {tarefas.length}/{BOARD_LIMIT}
           </span>
         </p>
       )}
@@ -184,7 +184,7 @@ export function QuadroDeTarefas({
               className="flex w-[85vw] max-w-80 shrink-0 snap-center flex-col rounded-lg border border-border bg-muted/20 md:w-80"
             >
               <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-                <span className={cn("h-2 w-2 rounded-full", COR_DA_SITUACAO[coluna])} aria-hidden />
+                <span className={cn("h-2 w-2 rounded-full", STATUS_COLOR[coluna])} aria-hidden />
                 <h2 className="flex-1 truncate text-sm font-semibold">{rotuloDaColuna[coluna]}</h2>
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                   {daColuna.length}
@@ -202,8 +202,8 @@ export function QuadroDeTarefas({
                     )}
                   >
                     {daColuna.map((tarefa, indice) => {
-                      const urgencia = calcularUrgenciaDoPrazo(tarefa);
-                      const estiloUrgencia = ESTILO_DA_URGENCIA[urgencia];
+                      const urgencia = calculateDueDateUrgency(tarefa);
+                      const estiloUrgencia = URGENCY_STYLE[urgencia];
                       return (
                       <Draggable
                         key={tarefa.id}
@@ -222,7 +222,7 @@ export function QuadroDeTarefas({
                               estiloUrgencia.bordaCartao,
                               estiloUrgencia.fundoCartao,
                               estado.isDragging && "shadow-md ring-2 ring-primary/40",
-                              estaEncerrada(tarefa) && "opacity-70",
+                              isClosed(tarefa) && "opacity-70",
                             )}
                           >
                             <button
@@ -233,7 +233,7 @@ export function QuadroDeTarefas({
                               <span
                                 className={cn(
                                    "block text-sm font-medium",
-                                   estaEncerrada(tarefa) && "text-muted-foreground line-through",
+                                   isClosed(tarefa) && "text-muted-foreground line-through",
                                 )}
                               >
                                 {tarefa.title}
@@ -244,7 +244,7 @@ export function QuadroDeTarefas({
                               <span
                                 className={cn(
                                   "rounded-full px-2 py-0.5 font-medium",
-                                  COR_DA_PRIORIDADE[tarefa.priority],
+                                  PRIORITY_COLOR[tarefa.priority],
                                 )}
                               >
                                 {rotuloDaPrioridade[tarefa.priority]}

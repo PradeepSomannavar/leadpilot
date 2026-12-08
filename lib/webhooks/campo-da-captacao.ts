@@ -1,10 +1,10 @@
 import {
   customFieldSchema,
-  MAX_CAMPOS_DO_NEGOCIO,
+  MAX_DEAL_FIELDS,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
 
-export const TIPOS_CADASTRAVEIS_DA_CAPTACAO = [
+export const REGISTRABLE_LEAD_CAPTURE_TYPES = [
   "text",
   "textarea",
   "number",
@@ -16,20 +16,20 @@ export const TIPOS_CADASTRAVEIS_DA_CAPTACAO = [
   "boolean",
 ] as const satisfies readonly CustomFieldDef["type"][];
 
-export type TipoCadastravel = (typeof TIPOS_CADASTRAVEIS_DA_CAPTACAO)[number];
+export type RegistrableType = (typeof REGISTRABLE_LEAD_CAPTURE_TYPES)[number];
 
-export const MAX_CAMPOS_DO_FUNIL = MAX_CAMPOS_DO_NEGOCIO;
+export const MAX_PIPELINE_FIELDS = MAX_DEAL_FIELDS;
 
-export function chaveCadastravel(keyLocal: string): boolean {
+export function registrableKey(keyLocal: string): boolean {
   return customFieldSchema.shape.key.safeParse(keyLocal).success;
 }
 
-export function rotuloSugerido(keyLocal2: string): string {
+export function suggestedLabel(keyLocal2: string): string {
   const text = keyLocal2.replace(/^_+/, "").replace(/[_-]+/g, " ").trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : keyLocal2;
 }
 
-export function tipoSugerido(value: unknown): TipoCadastravel {
+export function suggestedType(value: unknown): RegistrableType {
   if (typeof value === "boolean") return "boolean";
   if (typeof value === "number") return "number";
   if (typeof value !== "string") return "text";
@@ -45,21 +45,21 @@ export function tipoSugerido(value: unknown): TipoCadastravel {
   return "text";
 }
 
-export type ResultadoDoNovoCampo =
+export type NewFieldResult =
   | { ok: true; fields: CustomFieldDef[] }
   | { ok: false; motivo: "chave_invalida" | "ja_cadastrado" | "limite" | "rotulo_vazio" };
 
-export function comNovoCampo(
+export function withNewField(
   currentItems: CustomFieldDef[],
   keyLocal3: string,
   labelLocal: string,
-  typeLocal: TipoCadastravel,
-): ResultadoDoNovoCampo {
-  if (!chaveCadastravel(keyLocal3)) return { ok: false, motivo: "chave_invalida" };
+  typeLocal: RegistrableType,
+): NewFieldResult {
+  if (!registrableKey(keyLocal3)) return { ok: false, motivo: "chave_invalida" };
   const label = labelLocal.trim().slice(0, 80);
   if (!label) return { ok: false, motivo: "rotulo_vazio" };
   if (currentItems.some((c) => c.key === keyLocal3)) return { ok: false, motivo: "ja_cadastrado" };
   const ofDeal = currentItems.filter((c) => c.escopo !== "contato").length;
-  if (ofDeal >= MAX_CAMPOS_DO_FUNIL) return { ok: false, motivo: "limite" };
+  if (ofDeal >= MAX_PIPELINE_FIELDS) return { ok: false, motivo: "limite" };
   return { ok: true, fields: [...currentItems, { key: keyLocal3, label, type: typeLocal }] };
 }

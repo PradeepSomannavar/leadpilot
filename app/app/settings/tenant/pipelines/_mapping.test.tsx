@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api/types";
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
-import type { EstadoDoMapeamento, EtapaDoFunil } from "@/hooks/pipelines/useAgentMapping";
+import type { MappingState, PipelineStage } from "@/hooks/pipelines/useAgentMapping";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -18,10 +18,10 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
 import {
   AgentMappingSection,
-  conserteNasEtapas,
-  opcoesDoPasso,
-  motivoDaListaVazia,
-  mensagemDeErro,
+  needsStageConfiguration,
+  stepOptions,
+  emptyListReason,
+  errorMessage,
 } from "./_mapping";
 
 // Polyfills que o Radix Select exige e o jsdom não tem.
@@ -54,7 +54,7 @@ const VAZIO = {
   lost: null,
 };
 
-function estado(over: Partial<EstadoDoMapeamento["mapeamento"]> = {}): EstadoDoMapeamento {
+function estado(over: Partial<MappingState["mapeamento"]> = {}): MappingState {
   return { etapas: ETAPAS, mapeamento: { ...VAZIO, ...over } };
 }
 
@@ -86,46 +86,46 @@ beforeEach(() => {
 describe("opcoesDoPasso — database rejection becomes an unavailable option", () => {
   it("a stage already chosen by another step disappears from other lists", () => {
     const mapa = { ...VAZIO, contacted: "e1" };
-    expect(opcoesDoPasso("qualifying", ETAPAS, mapa).map((e) => e.id)).toEqual(["e2"]);
+    expect(stepOptions("qualifying", ETAPAS, mapa).map((e) => e.id)).toEqual(["e2"]);
     // …e continua na lista do passo que a escolheu, senão o seletor ficaria sem
     // rótulo para o próprio valor.
-    expect(opcoesDoPasso("contacted", ETAPAS, mapa).map((e) => e.id)).toEqual(["e1", "e2"]);
+    expect(stepOptions("contacted", ETAPAS, mapa).map((e) => e.id)).toEqual(["e1", "e2"]);
   });
 
   it("undoing the choice returns the stage to other lists", () => {
-    expect(opcoesDoPasso("qualifying", ETAPAS, { ...VAZIO, contacted: "e1" }).map((e) => e.id))
+    expect(stepOptions("qualifying", ETAPAS, { ...VAZIO, contacted: "e1" }).map((e) => e.id))
       .toEqual(["e2"]);
-    expect(opcoesDoPasso("qualifying", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e1", "e2"]);
+    expect(stepOptions("qualifying", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e1", "e2"]);
   });
 
   it("«Ganho» offers only a winning stage; «Perdido» only a losing stage", () => {
-    expect(opcoesDoPasso("won", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e3"]);
-    expect(opcoesDoPasso("lost", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e4"]);
+    expect(stepOptions("won", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e3"]);
+    expect(stepOptions("lost", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e4"]);
   });
 
   it("the other five steps NEVER offer the winning or losing stage", () => {
     // O CHECK da 0084 vale nos dois sentidos: etapa de ganho só representa
     // «Ganho». Oferecê-la aqui deixaria o usuário escolher para receber um 422.
     for (const passo of ["new", "contacted", "qualifying", "qualified", "negotiating"] as const) {
-      expect(opcoesDoPasso(passo, ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e1", "e2"]);
+      expect(stepOptions(passo, ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e1", "e2"]);
     }
   });
 
   it("preserves the pipeline order sent by the server without reordering", () => {
     const embaralhado = [ETAPAS[2]!, ETAPAS[1]!, ETAPAS[0]!, ETAPAS[3]!];
-    expect(opcoesDoPasso("new", embaralhado, VAZIO).map((e) => e.id)).toEqual(["e2", "e1"]);
+    expect(stepOptions("new", embaralhado, VAZIO).map((e) => e.id)).toEqual(["e2", "e1"]);
   });
 });
 
 describe("motivoDaListaVazia — an empty list always explains why", () => {
   it("a pipeline without a winning stage explains the fact without promising a nonexistent screen", () => {
-    const t = motivoDaListaVazia("won", [ETAPAS[0]!, ETAPAS[3]!]);
+    const t = emptyListReason("won", [ETAPAS[0]!, ETAPAS[3]!]);
     expect(t).toContain("This pipeline has no stage marked as closing, so there's nowhere to move the card when the person closes.");
     expect(t).not.toContain("The stages that would work for this step are already being used by other steps.");
   });
 
   it("all stages in use explains that one can be freed — without pointing to a direction", () => {
-    const t = motivoDaListaVazia("qualifying", ETAPAS);
+    const t = emptyListReason("qualifying", ETAPAS);
     expect(t).toContain("The stages that would work for this step are already being used by other steps.");
     // O passo que segura a etapa pode estar em qualquer linha, inclusive abaixo.
     expect(t).not.toContain("acima");
@@ -134,13 +134,13 @@ describe("motivoDaListaVazia — an empty list always explains why", () => {
   it("a pipeline with only winning and losing stages does NOT ask to free a nonexistent stage", () => {
     // A assimetria que já estava resolvida para won/lost: "já estão em uso" é
     // afirmação, e aqui não há nenhuma etapa comum para estar em uso.
-    const t = motivoDaListaVazia("qualifying", [ETAPAS[2]!, ETAPAS[3]!]);
+    const t = emptyListReason("qualifying", [ETAPAS[2]!, ETAPAS[3]!]);
     expect(t).not.toContain("já estão sendo usadas");
     expect(t).toContain("This pipeline only has closing and lost stages, so there's no regular stage to receive the card at this step.");
   });
 
   it("the stages link appears exactly when the solution is NOT here", () => {
-    const casos: Array<[LeadStage, EtapaDoFunil[]]> = [
+    const casos: Array<[LeadStage, PipelineStage[]]> = [
       ["won", [ETAPAS[0]!, ETAPAS[3]!]],
       ["lost", [ETAPAS[0]!, ETAPAS[2]!]],
       ["qualifying", ETAPAS],
@@ -148,15 +148,15 @@ describe("motivoDaListaVazia — an empty list always explains why", () => {
       ["won", ETAPAS],
     ];
     for (const [passo, etapas] of casos) {
-      const ehOcupacao = motivoDaListaVazia(passo, etapas).includes("já estão sendo usadas");
-      expect(conserteNasEtapas(passo, etapas)).toBe(!ehOcupacao);
+      const ehOcupacao = emptyListReason(passo, etapas).includes("já estão sendo usadas");
+      expect(needsStageConfiguration(passo, etapas)).toBe(!ehOcupacao);
     }
   });
 });
 
 describe("mensagemDeErro — not every server sentence belongs on screen", () => {
   it("rule rejection (409/422) reaches the user in full", () => {
-    const m = mensagemDeErro(
+    const m = errorMessage(
       new ApiError(409, "state_conflict", undefined, "r", "A etapa «Pago» mudou de papel."),
     );
     expect(m).toBe("A etapa «Pago» mudou de papel.");
@@ -164,14 +164,14 @@ describe("mensagemDeErro — not every server sentence belongs on screen", () =>
 
   it("500 does NOT leak English Postgres text", () => {
     const cru = 'new row for relation "crm_stages" violates check constraint';
-    const m = mensagemDeErro(new ApiError(500, "internal_error", undefined, "r", cru));
+    const m = errorMessage(new ApiError(500, "internal_error", undefined, "r", cru));
     expect(m).not.toContain("violates");
     expect(m).not.toContain("crm_stages");
     expect(m).toContain("Couldn't save right now.");
   });
 
   it("403 does NOT show the word «role» to the clinic owner", () => {
-    const m = mensagemDeErro(
+    const m = errorMessage(
       new ApiError(403, "forbidden_role", undefined, "r", "Insufficient permission. Requires role >= manager."),
     );
     expect(m).not.toContain("role");
@@ -179,7 +179,7 @@ describe("mensagemDeErro — not every server sentence belongs on screen", () =>
   });
 
   it("401 explains the session instead of repeating «Auth required.»", () => {
-    const m = mensagemDeErro(new ApiError(401, "auth_required", undefined, "r", "Auth required."));
+    const m = errorMessage(new ApiError(401, "auth_required", undefined, "r", "Auth required."));
     expect(m).not.toContain("Auth required");
     expect(m).toContain("Your session expired.");
   });

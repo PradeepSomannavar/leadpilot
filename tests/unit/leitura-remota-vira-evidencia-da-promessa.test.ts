@@ -4,15 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import type { FerramentaRemota } from "@/lib/mcp/servidor-externo/chamada";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+import type { RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const CONTACT = "11111111-1111-4111-8111-111111111111";
 
-const TOOLS: FerramentaRemota[] = [
+const TOOLS: RemoteTool[] = [
   { name: "consultar_agendamentos", somenteLeitura: true },
   { name: "sem_hint" },
   { name: "com_hint", somenteLeitura: true },
@@ -57,26 +57,26 @@ function build(toolIds: string[], opts: { contato?: string; identidadeDoContato?
 
 describe("the remote reading collector follows the classification of whoever assembles it", () => {
   it("reading marked by the admin and declared by the server enters", () => {
-    const { tools, leituras: readings } = build([toolIdRemoto("consultar_agendamentos", "leitura")]);
+    const { tools, leituras: readings } = build([remoteToolId("consultar_agendamentos", "leitura")]);
     expect(tools.consultar_agendamentos).toBeDefined();
     expect(readings).toEqual(["consultar_agendamentos"]);
   });
 
   it("just one half is not enough: it mounts as writing and remains outside the collector", () => {
     const { tools, leituras: readings } = build([
-      toolIdRemoto("sem_hint", "leitura"),
-      toolIdRemoto("com_hint", "escrita"),
+      remoteToolId("sem_hint", "leitura"),
+      remoteToolId("com_hint", "escrita"),
     ]);
     expect(Object.keys(tools).sort()).toEqual(["com_hint", "sem_hint"]);
     expect(readings).toEqual([]);
   });
 
   it("Compiled catalog name is never treated as remote", () => {
-    expect(build([toolIdRemoto("crm_get_contact", "leitura")]).leituras).toEqual([]);
+    expect(build([remoteToolId("crm_get_contact", "leitura")]).leituras).toEqual([]);
   });
 
   it("in conversation, without the contact's identity on the server, the reading does not mount or enter", () => {
-    const { tools, leituras: readings } = build([toolIdRemoto("consultar_agendamentos", "leitura")], {
+    const { tools, leituras: readings } = build([remoteToolId("consultar_agendamentos", "leitura")], {
       contato: CONTACT,
     });
     expect(tools.consultar_agendamentos).toBeUndefined();
@@ -84,7 +84,7 @@ describe("the remote reading collector follows the classification of whoever ass
   });
 
   it("in conversation, with the identity of THIS contact, enter", () => {
-    const { leituras: readings } = build([toolIdRemoto("consultar_agendamentos", "leitura")], {
+    const { leituras: readings } = build([remoteToolId("consultar_agendamentos", "leitura")], {
       contato: CONTACT,
       identidadeDoContato: CONTACT,
     });

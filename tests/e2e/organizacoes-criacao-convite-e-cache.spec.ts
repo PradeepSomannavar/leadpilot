@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 async function insert(table: string, value: Record<string, unknown>) {
@@ -166,7 +166,7 @@ test("Single org offers creation, responsible accepts and A→B→A does not mix
     }
     await page.screenshot({ path: "evidence/comunidade-360/inbox-volta-a.png" });
     guestContext = await browser.newContext();
-    guestContext.on("page", esperarARevelacaoNasCargas);
+    guestContext.on("page", waitForRevealOnLoads);
     const guest = await guestContext.newPage();
     await login(guest, guestEmail);
 

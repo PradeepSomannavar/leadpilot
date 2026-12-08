@@ -68,8 +68,8 @@ const health = vi.hoisted(() => ({ chamadas: [] as unknown[] }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => admin }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SECRET }));
 vi.mock("@/lib/channels/arquivo-de-webhook", () => ({
-  abrirArquivoDoWebhook: async () => "arq",
-  fecharArquivoDoWebhook: async (_a: unknown, i: unknown, d: unknown) => {
+  openWebhookArchive: async () => "arq",
+  closeWebhookArchive: async (_a: unknown, i: unknown, d: unknown) => {
     ops.push({ tabela: "webhook_events_log", op: "fechar", payload: d });
   },
 }));
@@ -79,7 +79,7 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 }));
 vi.mock("@/lib/channels/health", async (orig) => ({
   ...(await orig<typeof Saude>()),
-  sincronizarSaudeDaConexao: vi.fn(async (_a: unknown, session: unknown) => {
+  synchronizeConnectionHealth: vi.fn(async (_a: unknown, session: unknown) => {
     health.chamadas.push(session);
     return "aberto";
   }),
@@ -93,7 +93,7 @@ vi.mock("next/server", async (orig) => ({
 }));
 vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
   ...(await orig<typeof EntradaAceita>()),
-  aceitarEntrada: async () => true,
+  acceptInbound: async () => true,
 }));
 
 import { POST } from "@/app/api/v1/webhooks/channel/[token]/route";

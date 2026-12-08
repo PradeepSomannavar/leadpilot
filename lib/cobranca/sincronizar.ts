@@ -2,40 +2,40 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit/actions";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
-import { textoDoAviso, type TextoDoAviso } from "@/lib/cobranca/avisos";
-import { toleranciaDias } from "@/lib/cobranca/configuracao";
-import { primeiroPagamentoPendente } from "@/lib/cobranca/contratacao";
-import { enviarAvisoAosAdmins } from "@/lib/cobranca/emails";
-import { aplicarLeitura } from "@/lib/cobranca/estado";
-import { SEM_TROCA } from "@/lib/cobranca/prorata";
-import { adaptador as adaptadorPadrao } from "@/lib/cobranca/provedores";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { noticeText, type NoticeText } from "@/lib/cobranca/avisos";
+import { gracePeriodDays } from "@/lib/cobranca/configuracao";
+import { firstPaymentPending } from "@/lib/cobranca/contratacao";
+import { sendNoticeToAdmins } from "@/lib/cobranca/emails";
+import { applyReading } from "@/lib/cobranca/estado";
+import { NO_PLAN_SWITCH } from "@/lib/cobranca/prorata";
+import { adapter as adaptadorPadrao } from "@/lib/cobranca/provedores";
 import {
-  ErroDoProvedor,
-  paraErroDeLeitura,
-  type AdaptadorDeCobranca,
-  type ProvedorDeCobranca,
-  type Situacao,
+  ProviderError,
+  toReadError,
+  type BillingAdapter,
+  type BillingProvider,
+  type Status,
 } from "@/lib/cobranca/provedores/contrato";
-import { decidirRegua, type AcaoDaRegua } from "@/lib/cobranca/regua";
-import type { AvisoDaRegua, ErroDeLeitura, EstadoDaAssinatura, Moeda } from "@/lib/cobranca/vocabulario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { decideDunning, type DunningAction } from "@/lib/cobranca/regua";
+import type { DunningNotice, ReadError, SubscriptionState, Currency } from "@/lib/cobranca/vocabulario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organizacao/operante";
 
-export interface DependenciasDaCobranca {
-  adaptador?: (id: ProvedorDeCobranca) => AdaptadorDeCobranca;
+export interface BillingDependencies {
+  adaptador?: (id: BillingProvider) => BillingAdapter;
   agora?: () => Date;
   tolerancia?: () => Promise<number>;
-  enviarAviso?: typeof enviarAvisoAosAdmins;
+  enviarAviso?: typeof sendNoticeToAdmins;
 }
 
-export type ResultadoDaSincronizacao =
+export type SyncResult =
   | { tipo: "isenta" }
-  | { tipo: "sem_provedor"; acao: AcaoDaRegua["tipo"] }
-  | { tipo: "aplicada"; estado: EstadoDaAssinatura; mudou: boolean; acao: AcaoDaRegua["tipo"] }
+  | { tipo: "sem_provedor"; acao: DunningAction["tipo"] }
+  | { tipo: "aplicada"; estado: SubscriptionState; mudou: boolean; acao: DunningAction["tipo"] }
   | { tipo: "descartada" }
-  | { tipo: "falhou"; erro: ErroDeLeitura; transitorio: boolean };
+  | { tipo: "falhou"; erro: ReadError; transitorio: boolean };
 
 const COLUMNS =
   "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, provedor_cliente_id, provedor_assinatura_id, " +
@@ -57,16 +57,16 @@ interface Row {
   organization_id: string;
   plano_id: string;
   plano_agendado_id: string | null;
-  estado: EstadoDaAssinatura;
+  estado: SubscriptionState;
   trial_ate: string | null;
-  provedor: ProvedorDeCobranca | null;
+  provedor: BillingProvider | null;
   provedor_cliente_id: string | null;
   provedor_assinatura_id: string | null;
   vencida_desde: string | null;
   proximo_vencimento: string | null;
   cancela_no_fim: boolean;
   prazo_extra_ate: string | null;
-  ultimo_aviso: AvisoDaRegua | null;
+  ultimo_aviso: DunningNotice | null;
   ultimo_aviso_em: string | null;
   relida_em: string | null;
   link_de_pagamento: string | null;
@@ -74,7 +74,7 @@ interface Row {
   updated_at: string;
 }
 
-const SUSPENSION_OF_BILLING: TipoDeSuspensao = "cobranca";
+const SUSPENSION_OF_BILLING: SuspensionType = "cobranca";
 const REASON_OF_SUSPENSION = "Non-payment";
 const inData = (v: string | null) => (v === null ? null : new Date(v));
 const inText = (d: Date | null) => (d === null ? null : d.toISOString());
@@ -97,16 +97,16 @@ function auditLocal(action: AuditAction, orgId: string, metadata: Record<string,
   });
 }
 
-export async function sincronizar(
+export async function synchronize(
   admin: SupabaseClient,
   orgId: string,
-  deps: DependenciasDaCobranca = {},
-): Promise<ResultadoDaSincronizacao> {
+  deps: BillingDependencies = {},
+): Promise<SyncResult> {
   const now = deps.agora ?? (() => new Date());
   let first = await readRow(admin, orgId);
   if (!first) return { tipo: "isenta" };
   if (first.provedor === null || first.provedor_cliente_id === null) {
-    return { tipo: "sem_provedor", acao: await aplicarRegua(admin, orgId, deps) };
+    return { tipo: "sem_provedor", acao: await applyDunning(admin, orgId, deps) };
   }
   const provider = first.provedor;
   const customer = first.provedor_cliente_id;
@@ -123,17 +123,17 @@ export async function sincronizar(
         let priceUpdated = true;
         try {
           await adapter.trocarPlano({ assinaturaRef: first.provedor_assinatura_id, plano: {
-            id: target.id, nome: target.nome, precoCents: target.preco_cents, moeda: target.moeda as Moeda, intervalo: target.intervalo,
+            id: target.id, nome: target.nome, precoCents: target.preco_cents, moeda: target.moeda as Currency, intervalo: target.intervalo,
           } });
         } catch (e) {
-          if (!(e instanceof ErroDoProvedor) || e.transitorio || e.codigo === "pagamento_do_periodo_pendente") throw e;
+          if (!(e instanceof ProviderError) || e.transitorio || e.codigo === "pagamento_do_periodo_pendente") throw e;
           priceUpdated = false;
         }
         const plan = expired
           ? { plano_agendado_id: first.plano_troca_pendente_id }
           : { plano_id: first.plano_troca_pendente_id, plano_agendado_id: null };
         const { data: recording, error: errorRecording } = await admin.from("cobranca_assinaturas").update({
-          ...plan, ...SEM_TROCA, updated_at: instant.toISOString(),
+          ...plan, ...NO_PLAN_SWITCH, updated_at: instant.toISOString(),
         }).eq("organization_id", orgId).eq("troca_id", first.troca_id).eq("troca_status", "aguardando_pagamento").select("organization_id").maybeSingle();
         if (errorRecording) throw new Error(`paid upgrade not saved (${errorRecording.code ?? "sem_codigo"})`);
         if (recording) {
@@ -147,19 +147,19 @@ export async function sincronizar(
         if (!first) return { tipo: "isenta" };
       } else if (payment === "encerrado" || expired) {
         if (payment === "pendente") await adapter.expirarSessao(first.troca_pagamento_ref);
-        await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", first.troca_id);
+        await admin.from("cobranca_assinaturas").update(NO_PLAN_SWITCH).eq("organization_id", orgId).eq("troca_id", first.troca_id);
       }
     } catch (e) {
-      logger.warn("cobranca.upgrade_proporcional_pendente", { organization_id: orgId, codigo: e instanceof ErroDoProvedor ? e.codigo : "falha_interna" });
+      logger.warn("cobranca.upgrade_proporcional_pendente", { organization_id: orgId, codigo: e instanceof ProviderError ? e.codigo : "falha_interna" });
     }
   }
 
   const readIn = now();
-  let statusLocal: Situacao;
+  let statusLocal: Status;
   try {
     statusLocal = await (deps.adaptador ?? adaptadorPadrao)(provider).lerSituacao({ clienteRef: customer });
   } catch (e) {
-    const errorLocal = paraErroDeLeitura(e);
+    const errorLocal = toReadError(e);
     const { error } = await admin
       .from("cobranca_assinaturas")
       .update({ ultimo_erro: errorLocal, ultimo_erro_em: readIn.toISOString() })
@@ -168,8 +168,8 @@ export async function sincronizar(
     logger.warn("cobranca.leitura_falhou", {
       organization_id: orgId,
       erro: errorLocal,
-      status: e instanceof ErroDoProvedor ? e.status : null,
-      codigo: e instanceof ErroDoProvedor ? e.codigo : "fora_do_adaptador",
+      status: e instanceof ProviderError ? e.status : null,
+      codigo: e instanceof ProviderError ? e.codigo : "fora_do_adaptador",
       erro_gravado: !error,
     });
     return { tipo: "falhou", erro: errorLocal, transitorio: errorLocal === "provedor_fora" };
@@ -178,7 +178,7 @@ export async function sincronizar(
   let row: Row | null = first;
   for (let attempt = 1; ; attempt += 1) {
     if (!row || row.provedor !== provider || row.provedor_cliente_id !== customer) return { tipo: "descartada" };
-    const r = aplicarLeitura(
+    const r = applyReading(
       {
         estado: row.estado,
         planoId: row.plano_id,
@@ -235,7 +235,7 @@ export async function sincronizar(
         precoDoProvedor: statusLocal.precoCents,
         assinaturaRef: statusLocal.assinaturaRef,
       });
-      return { tipo: "aplicada", estado: r.estado, mudou: r.mudouEstado, acao: await aplicarRegua(admin, orgId, deps) };
+      return { tipo: "aplicada", estado: r.estado, mudou: r.mudouEstado, acao: await applyDunning(admin, orgId, deps) };
     }
     if (attempt === 2) return { tipo: "descartada" };
     row = await readRow(admin, orgId);
@@ -245,7 +245,7 @@ export async function sincronizar(
 async function checkPrice(
   admin: SupabaseClient,
   orgId: string,
-  p: { provedor: ProvedorDeCobranca; planoId: string; precoDoProvedor: number | null; assinaturaRef: string | null },
+  p: { provedor: BillingProvider; planoId: string; precoDoProvedor: number | null; assinaturaRef: string | null },
 ): Promise<void> {
   if (p.precoDoProvedor === null) return;
   const { data, error } = await admin.from("cobranca_planos").select("preco_cents").eq("id", p.planoId).maybeSingle();
@@ -275,9 +275,9 @@ async function closeNoticesOfSchedule(admin: SupabaseClient, orgId: string): Pro
 async function registerNotice(
   admin: SupabaseClient,
   orgId: string,
-  notice: AvisoDaRegua,
+  notice: DunningNotice,
   since: Date | null,
-  text: TextoDoAviso,
+  text: NoticeText,
 ): Promise<boolean> {
   const { data, error } = await admin.rpc("fn_cobranca_registrar_aviso", {
     p_org: orgId,
@@ -293,11 +293,11 @@ async function registerNotice(
 
 const changedLocal = (data: unknown) => (data as { changed?: unknown } | null)?.changed === true;
 
-export async function aplicarRegua(
+export async function applyDunning(
   admin: SupabaseClient,
   orgId: string,
-  deps: DependenciasDaCobranca = {},
-): Promise<AcaoDaRegua["tipo"]> {
+  deps: BillingDependencies = {},
+): Promise<DunningAction["tipo"]> {
   const nowLocal = (deps.agora ?? (() => new Date()))();
   const rowLocal = await readRow(admin, orgId);
   if (!rowLocal) return "nada";
@@ -310,7 +310,7 @@ export async function aplicarRegua(
   const org = orgRead as { status: string; suspended_kind: string | null; locale: string | null; timezone: string | null } | null;
   if (!org) return "nada";
 
-  const decision = decidirRegua(
+  const decision = decideDunning(
     {
       estado: rowLocal.estado,
       temProvedor: rowLocal.provedor !== null,
@@ -323,11 +323,11 @@ export async function aplicarRegua(
       ultimoAviso: rowLocal.ultimo_aviso,
       ultimoAvisoEm: inData(rowLocal.ultimo_aviso_em),
       relidaEm: inData(rowLocal.relida_em),
-      entradaPendente: primeiroPagamentoPendente(rowLocal),
+      entradaPendente: firstPaymentPending(rowLocal),
     },
     { status: org.status, suspendedKind: org.suspended_kind },
     nowLocal,
-    await (deps.tolerancia ?? toleranciaDias)(),
+    await (deps.tolerancia ?? gracePeriodDays)(),
   );
 
   if (decision.estado !== rowLocal.estado || decision.gravarVencidaDesde !== null) {
@@ -349,9 +349,9 @@ export async function aplicarRegua(
     }
   }
 
-  const language = normalizarIdioma(org.locale);
+  const language = normalizeLanguage(org.locale);
   const context = { idioma: language, fuso: org.timezone };
-  const send = deps.enviarAviso ?? enviarAvisoAosAdmins;
+  const send = deps.enviarAviso ?? sendNoticeToAdmins;
   const actionLocal = decision.acao;
   switch (actionLocal.tipo) {
     case "nada":
@@ -363,10 +363,10 @@ export async function aplicarRegua(
         p_ator: null,
       });
       if (error) throw new Error(`cobranca: reactivation failed (${error.code ?? "sem_codigo"})`);
-      invalidarOrg(orgId);
+      invalidateOrganization(orgId);
       if (!changedLocal(data)) return "nada";
       auditLocal("cobranca.org_reativada", orgId, { motivo: "pagamento_confirmado" });
-      await send(admin, { id: orgId, idioma: language }, textoDoAviso("liberada", { ...context, data: null, origem: "atraso" }), null);
+      await send(admin, { id: orgId, idioma: language }, noticeText("liberada", { ...context, data: null, origem: "atraso" }), null);
       return "reativar";
     }
     case "suspender": {
@@ -375,17 +375,17 @@ export async function aplicarRegua(
         p_motivo: REASON_OF_SUSPENSION,
       });
       if (error) throw new Error(`cobranca: suspension failed (${error.code ?? "sem_codigo"})`);
-      invalidarOrg(orgId);
+      invalidateOrganization(orgId);
       if (!changedLocal(data)) return "nada";
       auditLocal("cobranca.org_suspensa", orgId, { debito_desde: actionLocal.debitoDesde.toISOString() });
-      const textLocal = textoDoAviso("suspensa", { ...context, data: null, origem: actionLocal.origem });
+      const textLocal = noticeText("suspensa", { ...context, data: null, origem: actionLocal.origem });
       if (await registerNotice(admin, orgId, "suspensa", actionLocal.debitoDesde, textLocal)) {
         await send(admin, { id: orgId, idioma: language }, textLocal, rowLocal.link_de_pagamento);
       }
       return "suspender";
     }
     case "avisar": {
-      const textLocal2 = textoDoAviso(actionLocal.aviso, { ...context, data: actionLocal.data, origem: actionLocal.origem });
+      const textLocal2 = noticeText(actionLocal.aviso, { ...context, data: actionLocal.data, origem: actionLocal.origem });
       if (!(await registerNotice(admin, orgId, actionLocal.aviso, actionLocal.debitoDesde, textLocal2))) return "nada";
       await send(admin, { id: orgId, idioma: language }, textLocal2, rowLocal.link_de_pagamento);
       return "avisar";

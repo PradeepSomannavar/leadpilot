@@ -16,11 +16,11 @@ interface Props {
 
 /** The model row, indicating what is CURRENTLY ACTIVE. */
 /** WHERE the row above came from — so the screen can explain it to the viewer. */
-export function origemDoModelo(agent: AgentRow): "versao_publicada" | "cadastro" {
+export function templateSource(agent: AgentRow): "versao_publicada" | "cadastro" {
   return agent.versao_publicada?.model ? "versao_publicada" : "cadastro";
 }
 
-export function modeloEmVigor(agent: AgentRow): string {
+export function activeTemplate(agent: AgentRow): string {
   const publishedVersion = agent.versao_publicada;
   if (publishedVersion?.model) {
     return publishedVersion.provider ? `${publishedVersion.provider} · ${publishedVersion.model}` : publishedVersion.model;
@@ -46,12 +46,12 @@ export function AgentCard({ agent, canWrite }: Props) {
           <p
             className="truncate text-xs text-muted-foreground"
             title={
-              origemDoModelo(agent) === "versao_publicada"
+              templateSource(agent) === "versao_publicada"
                 ? t("Model of the published version — this is what serves the client.")
                 : t("Model of the record; no published version yet.")
             }
           >
-            {modeloEmVigor(agent)}
+            {activeTemplate(agent)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">

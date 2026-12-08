@@ -10,7 +10,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
-import { vinculosDoContatoHandler } from "../../_handler";
+import { contactRelationshipsHandler } from "../../_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export async function GET(
   const supabase = await createClient();
 
   try {
-    const result = await vinculosDoContatoHandler(
+    const result = await contactRelationshipsHandler(
       supabase,
       {
         organization_id: authz.org.orgId,

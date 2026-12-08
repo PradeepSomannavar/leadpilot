@@ -8,8 +8,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { reenviarConvite, statusConvite, type ConviteDeTime } from "@/lib/team/convites";
+import { translate } from "@/lib/i18n/dicionario";
+import { resendInvitation, invitationStatus, type TeamInvitation } from "@/lib/team/convites";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   if (!z.string().uuid().safeParse(id).success) {
@@ -49,8 +49,8 @@ export async function POST(
   if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
   if (!row) return fail("not_found", t("Invite not found."), 404, { requestId });
 
-  const invite = row as ConviteDeTime;
-  const status = statusConvite(invite);
+  const invite = row as TeamInvitation;
+  const status = invitationStatus(invite);
   if (status === "aceito") {
     return fail("state_conflict", t("This invite has already been accepted."), 409, { requestId });
   }
@@ -60,7 +60,7 @@ export async function POST(
     });
   }
 
-  const result = await reenviarConvite(admin, {
+  const result = await resendInvitation(admin, {
     convite: invite,
     orgName: activeOrg.name,
     actorId: authUser.id,
@@ -76,7 +76,7 @@ export async function POST(
   return ok(
     {
       ...result.convite,
-      status: statusConvite(result.convite),
+      status: invitationStatus(result.convite),
       accept_url: result.accept_url,
       email_dispatched: result.email_dispatched,
     },

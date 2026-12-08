@@ -14,16 +14,16 @@ import {
   scenarioContext,
   type TurnPreview,
 } from "@/lib/agent-engine/agent/preview";
-import type { ConferenciaDeFato } from "@/lib/agent-engine/guardrails/factual-claim";
+import type { FactCheck } from "@/lib/agent-engine/guardrails/factual-claim";
 import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
-import type { EvidenciaComercial } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
+import type { CommercialOfferEvidence } from "@/lib/agent-engine/guardrails/promise/evidencias-comerciais";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
-  criarConferidorDeAfirmacoes,
-  registrarEnvioDaRespostaAprovada,
+  createClaimChecker,
+  recordApprovedReplySent,
 } from "@/lib/ai/decisao/afirmacao-de-fato";
-import { TAREFA_DA_AFIRMACAO_DE_FATO } from "@/lib/ai/decisao/tarefas";
+import { FACTUAL_CLAIM_TASK } from "@/lib/ai/decisao/tarefas";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ACEITANTE = "22222222-2222-4222-8222-222222222222";
@@ -34,7 +34,7 @@ const ACCEPT = { em: "2026-09-01T12:00:00.000Z", por: ACEITANTE };
 const DAY = new Date("2026-10-04T15:00:00Z");
 
 
-const EVIDENCIAS: readonly EvidenciaComercial[] = [
+const EVIDENCIAS: readonly CommercialOfferEvidence[] = [
   {
     origem: "conhecimento",
     referencia: "faq:checkin",
@@ -131,7 +131,7 @@ const DEPS = { buscarChave: async () => "chave-de-teste" };
 function conferidorOfPreview(settings: unknown, responses: Record<string, number>) {
   const f = database(settings);
   const fetch = fetchWith(responses);
-  const check = criarConferidorDeAfirmacoes(
+  const check = createClaimChecker(
     adminFalse(f),
     {
       organizationId: ORG,
@@ -150,8 +150,8 @@ function conferidorOfPreview(settings: unknown, responses: Record<string, number
 
 
 function conferidorWith(
-  checkLocal: Partial<ConferenciaDeFato>,
-): (c: string) => Promise<ConferenciaDeFato> {
+  checkLocal: Partial<FactCheck>,
+): (c: string) => Promise<FactCheck> {
   return async () => ({
     estado: "decidindo",
     veredito: "contradiz",
@@ -206,7 +206,7 @@ function contextShift(over: Partial<GateContext> = {}): GateContext {
 
 async function previewWithConferidor(
   kind: TurnPreview["kind"],
-  check: (c: string) => Promise<ConferenciaDeFato>,
+  check: (c: string) => Promise<FactCheck>,
 ): Promise<{ p: TurnPreview; tools: ToolsOfPreview; retorno: unknown }> {
   const p = previewDoDraft(kind);
   const tools = applyPreviewPolicy(
@@ -253,7 +253,7 @@ describe("Assisted Mode PREVIEW #2923", () => {
 
 
     const row = rowStatement(f);
-    expect(row?.tarefa).toBe(TAREFA_DA_AFIRMACAO_DE_FATO.id);
+    expect(row?.tarefa).toBe(FACTUAL_CLAIM_TASK.id);
     expect(row?.estado).toBe("observando");
     expect(row?.rotulo_jev).toBe("vetado_contradicao");
 
@@ -345,7 +345,7 @@ describe("SANDBOX (Test) #2923", () => {
 describe("APPROVED RESPONSE #2923", () => {
   it("closes ONLY the pair from the draft that came out — and never checks it again", async () => {
     const f = database(ENABLED);
-    await registrarEnvioDaRespostaAprovada(adminFalse(f), {
+    await recordApprovedReplySent(adminFalse(f), {
       organizationId: ORG,
       runId: DRAFT,
     });
@@ -354,7 +354,7 @@ describe("APPROVED RESPONSE #2923", () => {
     expect(write?.valores).toEqual({ rotulo_atual: "enviado" });
     expect(write?.filtros).toEqual([
       ["organization_id", ORG],
-      ["tarefa", TAREFA_DA_AFIRMACAO_DE_FATO.id],
+      ["tarefa", FACTUAL_CLAIM_TASK.id],
       ["job_id", DRAFT],
       ["rotulo_atual", null],
     ]);
@@ -368,8 +368,8 @@ describe("APPROVED RESPONSE #2923", () => {
       "utf8",
     );
 
-    expect(source).toContain("registrarEnvioDaRespostaAprovada(createAdminClient()");
-    expect(source).not.toContain("conferirAfirmacoes");
+    expect(source).toContain("recordApprovedReplySent(createAdminClient()");
+    expect(source).not.toContain("checkClaims");
   });
 });
 
@@ -377,7 +377,7 @@ describe("AUTOMATIC SHIFT remains the same #2923", () => {
   it("without `rotuloAtual`, the line starts with the CLOSED pair and without a pointer", async () => {
     const f = database(ENABLED);
     const fetch = fetchWith(CONTRADICTS);
-    const check = criarConferidorDeAfirmacoes(
+    const check = createClaimChecker(
       adminFalse(f),
       {
         organizationId: ORG,

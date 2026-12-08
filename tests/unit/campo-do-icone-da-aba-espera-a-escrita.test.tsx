@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-import { CampoDoIconeDaAba } from "@/components/branding/CampoDoIconeDaAba";
+import { FaviconField } from "@/components/branding/CampoDoIconeDaAba";
 
 
 const URL_RECORDED =
@@ -24,7 +24,7 @@ function postponed<T>() {
 }
 
 function uploadByScreen() {
-  const { container } = render(<CampoDoIconeDaAba iconeDaCamada={{ url: null }} />);
+  const { container } = render(<FaviconField iconeDaCamada={{ url: null }} />);
   const field = container.querySelector("#icone-da-aba") as HTMLInputElement;
   const preview = container.querySelector("[data-previa-do-icone]") as HTMLElement;
   fireEvent.change(field, {

@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ user: null as unknown, org: null as unknown }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => m.user,
-  orgAtivaSemPortao: async () => m.org,
+  activeOrganizationWithoutGate: async () => m.org,
 }));
 
-import { agindoPeloPoderDePlataforma } from "./poder-de-plataforma";
+import { isActingWithPlatformAuthority } from "./poder-de-plataforma";
 
 const PA = { is_platform_admin: true, support: null };
 
@@ -20,26 +20,26 @@ describe("agindoPeloPoderDePlataforma — quando dispositivo confiável não bas
     for (const role of ["viewer", "agent", "manager"]) {
       m.user = PA;
       m.org = { role };
-      expect(await agindoPeloPoderDePlataforma(), role).toBe(true);
+      expect(await isActingWithPlatformAuthority(), role).toBe(true);
     }
   });
 
   it("platform admin sem organização ativa: também", async () => {
     m.user = PA;
-    expect(await agindoPeloPoderDePlataforma()).toBe(true);
+    expect(await isActingWithPlatformAuthority()).toBe(true);
   });
 
   it("o dono da instalação, admin da própria empresa: não", async () => {
     m.user = PA;
     m.org = { role: "admin" };
-    expect(await agindoPeloPoderDePlataforma()).toBe(false);
+    expect(await isActingWithPlatformAuthority()).toBe(false);
   });
 
   it("quem não é platform admin, ou está em sessão de suporte: não", async () => {
     m.user = { is_platform_admin: false, support: null };
     m.org = { role: "viewer" };
-    expect(await agindoPeloPoderDePlataforma()).toBe(false);
+    expect(await isActingWithPlatformAuthority()).toBe(false);
     m.user = { is_platform_admin: true, support: { status: "active" } };
-    expect(await agindoPeloPoderDePlataforma()).toBe(false);
+    expect(await isActingWithPlatformAuthority()).toBe(false);
   });
 });

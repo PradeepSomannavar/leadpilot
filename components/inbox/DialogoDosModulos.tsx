@@ -18,31 +18,31 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  ROTULO_DO_MODULO,
-  moverModulo,
-  modulosPadrao,
-  type ModuloDaLateral,
+  MODULE_LABEL,
+  moveModule,
+  defaultModules,
+  type SidebarModule,
 } from "@/lib/inbox/modulos-da-lateral";
 import { ArrowsClockwise, DragHandle, Gear } from "@/lib/ui/icons";
 
-import { salvarModulosDaLateral, type ErroDosModulosDaLateral } from "@/app/actions/inbox/modulosDaLateral";
+import { saveSidebarModules, type SidebarModulesError } from "@/app/actions/inbox/modulosDaLateral";
 
 interface Props {
-  modulos: ModuloDaLateral[];
-  onSalvos: (modules: ModuloDaLateral[]) => void;
+  modulos: SidebarModule[];
+  onSalvos: (modules: SidebarModule[]) => void;
 }
 
-const MESSAGE_OF_ERROR: Record<ErroDosModulosDaLateral, string> = {
+const MESSAGE_OF_ERROR: Record<SidebarModulesError, string> = {
   sessao: "Your session expired. Sign in again to save the sidebar.",
   somente_leitura: "This access is read-only: the sidebar can't be saved.",
   validacao: "The submitted choice isn't valid. Reload the page and try again.",
   falha: "We couldn't save the sidebar. Try again.",
 };
 
-export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItems }: Props) {
+export function ModulesDialog({ modulos: modulesLocal, onSalvos: onSavedItems }: Props) {
   const t = useT();
   const [openLocal, setOpen] = useState(false);
-  const [draft, setDraft] = useState<ModuloDaLateral[]>(modulesLocal);
+  const [draft, setDraft] = useState<SidebarModule[]>(modulesLocal);
   const [saving, setSaving] = useState(false);
 
   const onChangeOpening = useCallback((next: boolean) => {
@@ -55,7 +55,7 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
   }, []);
 
   const move = useCallback((of: number, to: number) => {
-    setDraft((currentLocal) => moverModulo(currentLocal, of, to));
+    setDraft((currentLocal) => moveModule(currentLocal, of, to));
   }, []);
 
   const onDrop = useCallback((result: DropResult) => {
@@ -67,7 +67,7 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
   const save = useCallback(async () => {
     setSaving(true);
     try {
-      const response = await salvarModulosDaLateral(draft);
+      const response = await saveSidebarModules(draft);
       if (!response.ok) {
         toast.error(t(MESSAGE_OF_ERROR[response.erro]));
         return;
@@ -126,10 +126,10 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
                         >
                           <DragHandle size={14} aria-hidden />
                         </span>
-                        <span className="flex-1 text-sm">{t(ROTULO_DO_MODULO[module.id])}</span>
+                        <span className="flex-1 text-sm">{t(MODULE_LABEL[module.id])}</span>
                         <button
                           type="button"
-                          aria-label={`${t("Move up")} · ${t(ROTULO_DO_MODULO[module.id])}`}
+                          aria-label={`${t("Move up")} · ${t(MODULE_LABEL[module.id])}`}
                           disabled={indexLocal === 0}
                           onClick={() => move(indexLocal, indexLocal - 1)}
                           className="h-6 w-6 rounded-md text-xs text-muted-foreground hover:bg-surface disabled:opacity-40"
@@ -138,7 +138,7 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
                         </button>
                         <button
                           type="button"
-                          aria-label={`${t("Move down")} · ${t(ROTULO_DO_MODULO[module.id])}`}
+                          aria-label={`${t("Move down")} · ${t(MODULE_LABEL[module.id])}`}
                           disabled={indexLocal === draft.length - 1}
                           onClick={() => move(indexLocal, indexLocal + 1)}
                           className="h-6 w-6 rounded-md text-xs text-muted-foreground hover:bg-surface disabled:opacity-40"
@@ -148,7 +148,7 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
                         <Switch
                           checked={module.visivel}
                           onCheckedChange={(visibleLocal) => toggle(module.id, visibleLocal)}
-                          aria-label={`${t("Show module")} · ${t(ROTULO_DO_MODULO[module.id])}`}
+                          aria-label={`${t("Show module")} · ${t(MODULE_LABEL[module.id])}`}
                         />
                       </li>
                     )}
@@ -170,7 +170,7 @@ export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItem
           <Button
             type="button"
             variant="ghost"
-            onClick={() => setDraft(modulosPadrao())}
+            onClick={() => setDraft(defaultModules())}
             disabled={saving}
           >
             <ArrowsClockwise size={14} className="mr-1" aria-hidden />

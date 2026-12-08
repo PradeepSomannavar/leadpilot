@@ -6,11 +6,11 @@ import { z } from "zod";
 
 import type { InboundTurnDeps } from "../../../lib/agent-engine/agent/inbound-turn";
 import type { McpContext } from "../../../lib/mcp/types";
-import { TEXTO_DO_PAR } from "../../support/prospeccao-ofertas-fixture";
+import { PAIR_TEXT } from "../../support/prospeccao-ofertas-fixture";
 
 const entradaSchema = z.object({
   org: z.uuid(), conversation: z.uuid(), contact: z.uuid(), agent: z.uuid(), channel: z.uuid(),
-  texto: z.literal(TEXTO_DO_PAR),
+  texto: z.literal(PAIR_TEXT),
 });
 const readingSchema = z.object({
   disponivel: z.literal(true), ofertas_da_campanha: z.array(z.string()),
@@ -25,7 +25,7 @@ function requireLoopback(value: string | undefined, name: string): string {
   return value;
 }
 
-export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
+export async function measureOffersInTurn(pool: pg.Pool, bruto: Entrada) {
   const input = entradaSchema.parse(bruto);
   const { rows: escopo } = await pool.query<{ campaign_id: string; channel_session_id: string }>(
     `select p.campaign_id,c.channel_session_id from conversations c
@@ -177,7 +177,7 @@ if (index >= 0) {
     process.env.SUPABASE_DB_URL = dbUrl;
     const pool = new pg.Pool({ connectionString: dbUrl, max: 2, statement_timeout: 10000 });
     try {
-      const result = await medirOfertasNoTurno(pool, entradaSchema.parse(JSON.parse(readFileSync(file, "utf8"))));
+      const result = await measureOffersInTurn(pool, entradaSchema.parse(JSON.parse(readFileSync(file, "utf8"))));
       writeFileSync(saida, JSON.stringify(result, null, 2));
     } finally {
       await pool.end();

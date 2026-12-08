@@ -7,18 +7,18 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { CAMINHO_DO_CALLBACK, configuracaoDoGoogle, origemLocalDosCabecalhos } from "@/lib/agenda/google/config";
-import { emitirEstado } from "@/lib/agenda/google/estado";
-import { assinarVinculo, NOME_DO_VINCULO, VALIDADE_DO_VINCULO_S } from "@/lib/agenda/google/vinculo";
+import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/agenda/google/config";
+import { issueState } from "@/lib/agenda/google/estado";
+import { signBinding, NOME_DO_VINCULO, BINDING_TTL_S } from "@/lib/agenda/google/vinculo";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { createClient } from "@/lib/supabase/server";
-import { meetAbertoLigado } from "@/lib/schemas/settings";
+import { isOpenMeetEnabled } from "@/lib/schemas/settings";
 import {
-  ESCOPO_MEET_ESPACO_ABERTO,
-  montarUrlDeConsentimento,
+  MEET_OPEN_SPACE_SCOPE,
+  buildConsentUrl,
 } from "@/lib/agenda/google/oauth";
 import { env } from "@/lib/env";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +27,8 @@ async function optionalScopesForOrganization(orgId: string): Promise<string[]> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.from("organizations").select("settings").eq("id", orgId).maybeSingle();
-    return meetAbertoLigado((data as { settings?: unknown } | null)?.settings)
-      ? [ESCOPO_MEET_ESPACO_ABERTO]
+    return isOpenMeetEnabled((data as { settings?: unknown } | null)?.settings)
+      ? [MEET_OPEN_SPACE_SCOPE]
       : [];
   } catch {
     return [];
@@ -38,7 +38,7 @@ async function optionalScopesForOrganization(orgId: string): Promise<string[]> {
 /** Returns to the Calendar with a code the screen can translate. */
 function returnWithError(code: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/agenda?erro=${code}`, base)), req);
+  return withRequestId(NextResponse.redirect(new URL(`/app/agenda?erro=${code}`, base)), req);
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!authorization.ok) return authorization.response;
   const { user, org } = authorization;
 
-  const app = await configuracaoDoGoogle(origemLocalDosCabecalhos(req.headers) ?? undefined);
+  const app = await googleConfig(localOriginFromHeaders(req.headers) ?? undefined);
   if (!app) {
     // Do not audit: no connection attempt occurred, and filling the audit log
     // with "the installation has no key" adds noise to a table billed per row.
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   let state: string;
   try {
-    state = emitirEstado(
+    state = issueState(
       { organizationId: org.orgId, userId: user.id, authSessionId: await authenticatedSessionId() },
       { segredo: env.INTERNAL_SECRET, agora: new Date(), nonce },
     );
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // `contaSugerida` avoids the most common flow error: authorizing with the
   // personal account already signed in to the browser and seeing the wrong calendar.
-  const url = montarUrlDeConsentimento(app, {
+  const url = buildConsentUrl(app, {
     state,
     contaSugerida: user.email,
     escoposOpcionais: await optionalScopesForOrganization(org.orgId),
@@ -92,16 +92,16 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     metadata: { user_id: user.id },
   });
 
-  const response = comIdDaRequisicao(NextResponse.redirect(url), req);
+  const response = withRequestId(NextResponse.redirect(url), req);
 
   // ⚠️ `sameSite: "lax"` IS THE POINT OF THIS COOKIE; changing it to "strict"
   // breaks the entire flow again.
-  response.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
+  response.cookies.set(NOME_DO_VINCULO, signBinding(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
     path: CAMINHO_DO_CALLBACK,
-    maxAge: VALIDADE_DO_VINCULO_S,
+    maxAge: BINDING_TTL_S,
   });
 
   return response;

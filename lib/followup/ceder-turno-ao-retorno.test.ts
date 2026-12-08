@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { deveCederTurnoAoRetorno } from "./ceder-turno-ao-retorno";
+import { shouldYieldTurnToCallback } from "./ceder-turno-ao-retorno";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";
@@ -112,7 +112,7 @@ const agentArms = {
 
 describe("deveCederTurnoAoRetorno", () => {
   it("unarmed pointers let agent turns continue", async () => {
-    expect(await deveCederTurnoAoRetorno(pool([]), request)).toBe(false);
+    expect(await shouldYieldTurnToCallback(pool([]), request)).toBe(false);
   });
 
   it("query failures fail open and continue turn", async () => {
@@ -121,12 +121,12 @@ describe("deveCederTurnoAoRetorno", () => {
         throw new Error("db down");
       }) as pg.Pool["query"],
     };
-    expect(await deveCederTurnoAoRetorno(broken, request)).toBe(false);
+    expect(await shouldYieldTurnToCallback(broken, request)).toBe(false);
   });
 
   it("qualified gap and armed gate without live enrollment yield turn", async () => {
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([pointerQualifies, conversationFree, withoutLive, inboundYesterday, agentArms, graphOfTextFixed]),
         request,
       ),
@@ -135,7 +135,7 @@ describe("deveCederTurnoAoRetorno", () => {
 
   it("first-ever inbound does not yield; not a return", async () => {
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([
           pointerQualifies,
           conversationFree,
@@ -151,7 +151,7 @@ describe("deveCederTurnoAoRetorno", () => {
 
   it("agentless fixed-text flows yield because producer would enroll", async () => {
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([pointerQualifies, conversationFree, withoutLive, inboundYesterday, nobodyArms, graphOfTextFixed]),
         request,
       ),
@@ -160,7 +160,7 @@ describe("deveCederTurnoAoRetorno", () => {
 
   it("unarmed AI flows do not yield because producer blocks enrollment", async () => {
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([pointerQualifies, conversationFree, withoutLive, inboundYesterday, nobodyArms, graphThatRequestsAi]),
         request,
       ),
@@ -177,14 +177,14 @@ describe("deveCederTurnoAoRetorno", () => {
       rows: [{ pointer_id: POINTER }],
     };
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([pointerQualifies, conversationFree, enrolledByThis, liveThisReturn, inboundYesterday, nobodyArms, graphOfTextFixed]),
         request,
       ),
     ).toBe(true);
 
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([pointerQualifies, conversationFree, liveThisReturn, inboundYesterday, nobodyArms, graphOfTextFixed]),
         request,
       ),
@@ -199,15 +199,15 @@ describe("deveCederTurnoAoRetorno", () => {
       rows: [{ pointer_id, nasceu_depois: originated_after }],
     });
     const base = [pointerQualifies, conversationFree, inboundYesterday, nobodyArms, graphOfTextFixed];
-    expect(await deveCederTurnoAoRetorno(pool([live(POINTER, true), ...base]), request)).toBe(true);
+    expect(await shouldYieldTurnToCallback(pool([live(POINTER, true), ...base]), request)).toBe(true);
 
-    expect(await deveCederTurnoAoRetorno(pool([live(POINTER, false), ...base]), request)).toBe(false);
-    expect(await deveCederTurnoAoRetorno(pool([live("outro", true), ...base]), request)).toBe(false);
+    expect(await shouldYieldTurnToCallback(pool([live(POINTER, false), ...base]), request)).toBe(false);
+    expect(await shouldYieldTurnToCallback(pool([live("outro", true), ...base]), request)).toBe(false);
   });
 
   it("another live enrollment does not yield when trigger would not enroll", async () => {
     expect(
-      await deveCederTurnoAoRetorno(
+      await shouldYieldTurnToCallback(
         pool([
           pointerQualifies,
           conversationFree,
@@ -228,6 +228,6 @@ describe("agent drain calls skip", () => {
       path.join(process.cwd(), "lib/agent-engine/edge/crm/drain.ts"),
       "utf8",
     );
-    expect(source).toContain("deveCederTurnoAoRetorno");
+    expect(source).toContain("shouldYieldTurnToCallback");
   });
 });

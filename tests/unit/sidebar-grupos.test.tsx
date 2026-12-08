@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import { Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
-import { validarCssPersonalizado } from "@/lib/branding/css-personalizado";
+import { validateCustomCss } from "@/lib/branding/css-personalizado";
 import { NAV_GROUPS } from "@/lib/navigation/catalogo";
 
 const authRef: { user: Pick<AuthUser, "is_platform_admin">; activeOrg: ActiveOrg | null } = {
@@ -23,17 +23,17 @@ vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
 vi.mock("@/components/shell/ContadorDeCasos", () => ({
-  ContadorDeCasos: ({ compacto }: { compacto: boolean }) => (
+  CaseCounter: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-casos" data-compacto={String(compacto)} />
   ),
 }));
 vi.mock("@/components/shell/ContadorDaFila", () => ({
-  ContadorDaFila: ({ compacto }: { compacto: boolean }) => (
+  QueueCounter: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-fila" data-compacto={String(compacto)} />
   ),
 }));
 vi.mock("@/components/shell/ContadorDeTarefas", () => ({
-  ContadorDeTarefas: ({ compacto }: { compacto: boolean }) => (
+  TaskCounter: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-tarefas" data-compacto={String(compacto)} />
   ),
 }));
@@ -179,7 +179,7 @@ describe("Sidebar agrupado", () => {
     expect(recolhido.container.querySelector(".nav-grupo-atendimento")).not.toBeNull();
 
     for (const { id } of NAV_GROUPS) {
-      const sheet = validarCssPersonalizado(
+      const sheet = validateCustomCss(
         `.nav-grupo-${id} .rounded-md:hover { color: var(--color-accent); }`,
       );
       expect(sheet.erro, id).toBeNull();

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dayStartInTz } from "@/lib/agent-engine/pacing/engine";
 
-import { estadoDeEnvio } from "./estado-de-envio";
+import { sendState } from "./estado-de-envio";
 
 describe("daily limit counts in the customer's timezone", () => {
   const TIMEZONE = "America/Sao_Paulo";
@@ -68,7 +68,7 @@ describe("estadoDeEnvio counts days in the supplied timezone", () => {
   const TEN_AM_IN_SP = "2026-09-18T13:00:00.000Z";
 
   it("at 21:30 in São Paulo, the 10:00 send still counts toward today's limit", async () => {
-    const state = await estadoDeEnvio(
+    const state = await sendState(
       adminWithSends([TEN_AM_IN_SP]),
       "c1",
       new Date("2026-09-19T00:30:00.000Z"),
@@ -78,7 +78,7 @@ describe("estadoDeEnvio counts days in the supplied timezone", () => {
   });
 
   it("next local day resets the limit without trapping the campaign", async () => {
-    const state = await estadoDeEnvio(
+    const state = await sendState(
       adminWithSends([TEN_AM_IN_SP]),
       "c1",
       new Date("2026-09-19T13:00:00.000Z"),

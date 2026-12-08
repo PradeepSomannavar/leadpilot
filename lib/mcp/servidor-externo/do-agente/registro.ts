@@ -5,16 +5,16 @@ import { z } from "zod";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { logger } from "@/lib/logger";
 
-import { abrir } from "../cifra";
+import { decrypt } from "../cifra";
 
 
-export const LIMITE_DE_SERVIDORES_POR_AGENTE = 5;
+export const MAX_SERVERS_PER_AGENT = 5;
 
-export const MODOS_DE_AUTENTICACAO = ["nenhuma", "chave_estatica", "oauth_por_contato"] as const;
-export type ModoDeAutenticacao = (typeof MODOS_DE_AUTENTICACAO)[number];
+export const AUTH_MODES = ["nenhuma", "chave_estatica", "oauth_por_contato"] as const;
+export type AuthMode = (typeof AUTH_MODES)[number];
 
 
-export const MetadadosOauthSchema = z.object({
+export const OauthMetadataSchema = z.object({
   /** O `resource` (RFC 8707) — o identificador do servidor MCP no authorization server. */
   recurso: z.url(),
   emissor: z.url(),
@@ -41,21 +41,21 @@ export const MetadadosOauthSchema = z.object({
     .max(200)
     .optional(),
 });
-export type MetadadosOauth = z.infer<typeof MetadadosOauthSchema>;
+export type OauthMetadata = z.infer<typeof OauthMetadataSchema>;
 
 /** O servidor como o runtime e a tela o entendem (sem segredo). */
-export interface ServidorDoAgente {
+export interface AgentServer {
   id: string;
   organizationId: string;
   agentId: string;
   nome: string;
   slug: string;
   endpoint: string;
-  modo: ModoDeAutenticacao;
+  modo: AuthMode;
   chaveLast4: string | null;
   oauthClientId: string | null;
   temClientSecret: boolean;
-  oauth: MetadadosOauth | null;
+  oauth: OauthMetadata | null;
   escoposPedidos: string[];
   escritaDelegada: boolean;
   retencaoHoras: number;
@@ -63,21 +63,21 @@ export interface ServidorDoAgente {
 }
 
 /** O mesmo servidor com os segredos abertos — só para quem vai falar com ele. */
-export interface ServidorDoAgenteComSegredo extends ServidorDoAgente {
+export interface AgentServerWithSecret extends AgentServer {
   chave: string | null;
   oauthClientSecret: string | null;
 }
 
-export const COLUNAS_DO_SERVIDOR =
+export const SERVER_COLUMNS =
   "id, organization_id, agent_id, nome, slug, endpoint, modo_autenticacao, chave_encrypted, chave_iv, chave_tag, chave_last4, oauth_client_id, oauth_client_secret_encrypted, oauth_client_secret_iv, oauth_client_secret_tag, oauth_metadados, escopos_pedidos, escrita_delegada, retencao_apos_encerramento_horas, ativo";
 
 
-export function lerLinhaDoServidor(row: Record<string, unknown>): ServidorDoAgenteComSegredo | null {
+export function readServerRow(row: Record<string, unknown>): AgentServerWithSecret | null {
   const mode = row.modo_autenticacao;
-  if (typeof row.id !== "string" || !MODOS_DE_AUTENTICACAO.includes(mode as ModoDeAutenticacao)) {
+  if (typeof row.id !== "string" || !AUTH_MODES.includes(mode as AuthMode)) {
     return null;
   }
-  const oauth = MetadadosOauthSchema.safeParse(row.oauth_metadados);
+  const oauth = OauthMetadataSchema.safeParse(row.oauth_metadados);
   return {
     id: row.id,
     organizationId: String(row.organization_id),
@@ -85,7 +85,7 @@ export function lerLinhaDoServidor(row: Record<string, unknown>): ServidorDoAgen
     nome: String(row.nome),
     slug: String(row.slug),
     endpoint: String(row.endpoint),
-    modo: mode as ModoDeAutenticacao,
+    modo: mode as AuthMode,
     chaveLast4: typeof row.chave_last4 === "string" ? row.chave_last4 : null,
     oauthClientId: typeof row.oauth_client_id === "string" ? row.oauth_client_id : null,
     temClientSecret: row.oauth_client_secret_encrypted != null,
@@ -94,13 +94,13 @@ export function lerLinhaDoServidor(row: Record<string, unknown>): ServidorDoAgen
     escritaDelegada: row.escrita_delegada === true,
     retencaoHoras: typeof row.retencao_apos_encerramento_horas === "number" ? row.retencao_apos_encerramento_horas : 0,
     ativo: row.ativo !== false,
-    chave: abrir("chave", row),
-    oauthClientSecret: abrir("oauth_client_secret", row),
+    chave: decrypt("chave", row),
+    oauthClientSecret: decrypt("oauth_client_secret", row),
   };
 }
 
 /** Tira os segredos — o que pode ir para a tela, para o log e para a auditoria. */
-export function semSegredo(s: ServidorDoAgenteComSegredo): ServidorDoAgente {
+export function withoutSecret(s: AgentServerWithSecret): AgentServer {
   const { chave: _key, oauthClientSecret: _secret, ...rest } = s;
   return rest;
 }
@@ -109,19 +109,19 @@ export function semSegredo(s: ServidorDoAgenteComSegredo): ServidorDoAgente {
  * Os servidores de UM agente. Nunca lança: erro de leitura é `[]` (o turno
  * segue com o catálogo compilado) com o motivo no log.
  */
-export async function lerServidoresDoAgente(
+export async function readAgentServers(
   supabase: SupabaseClient,
   organizationId: string,
   agentId: string,
   options?: { somenteAtivos?: boolean },
-): Promise<ServidorDoAgenteComSegredo[]> {
+): Promise<AgentServerWithSecret[]> {
   let q = supabase
     .from("ai_agent_mcp_servers")
-    .select(COLUNAS_DO_SERVIDOR)
+    .select(SERVER_COLUMNS)
     .eq("organization_id", organizationId)
     .eq("agent_id", agentId)
     .order("created_at", { ascending: true })
-    .limit(LIMITE_DE_SERVIDORES_POR_AGENTE);
+    .limit(MAX_SERVERS_PER_AGENT);
   if (options?.somenteAtivos) q = q.eq("ativo", true);
   const { data, error } = await q;
   if (error) {
@@ -132,24 +132,24 @@ export async function lerServidoresDoAgente(
     return [];
   }
   return ((data ?? []) as Record<string, unknown>[])
-    .map(lerLinhaDoServidor)
-    .filter((s): s is ServidorDoAgenteComSegredo => s !== null);
+    .map(readServerRow)
+    .filter((s): s is AgentServerWithSecret => s !== null);
 }
 
 /** Um servidor pelo id, sempre dentro da organização dada. */
-export async function lerServidor(
+export async function readServer(
   supabase: SupabaseClient,
   organizationId: string,
   serverId: string,
-): Promise<ServidorDoAgenteComSegredo | null> {
+): Promise<AgentServerWithSecret | null> {
   const { data, error } = await supabase
     .from("ai_agent_mcp_servers")
-    .select(COLUNAS_DO_SERVIDOR)
+    .select(SERVER_COLUMNS)
     .eq("organization_id", organizationId)
     .eq("id", serverId)
     .maybeSingle();
   if (error || !data) return null;
-  return lerLinhaDoServidor(data as Record<string, unknown>);
+  return readServerRow(data as Record<string, unknown>);
 }
 
 
@@ -157,7 +157,7 @@ export async function lerServidor(
 const NAME_OF_PROTOCOL = /^[A-Za-z0-9_-]{1,64}$/;
 
 
-export function slugDoNome(name: string): string {
+export function nameSlug(name: string): string {
   const base = name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -168,13 +168,13 @@ export function slugDoNome(name: string): string {
 }
 
 
-export function nomeParaOModelo(slug: string, nameRemote: string): string | null {
+export function modelFacingName(slug: string, nameRemote: string): string | null {
   const name = `${slug}__${nameRemote}`;
   return NAME_OF_PROTOCOL.test(name) ? name : null;
 }
 
 
-export function nomeDaFerramentaDeAcesso(slug: string): string {
+export function accessToolName(slug: string): string {
   return `solicitar_acesso_${slug}`;
 }
 
@@ -183,11 +183,11 @@ export function nomeDaFerramentaDeAcesso(slug: string): string {
 const scope = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "invalid scope");
 
 /** O que a action de cadastro recebe. `chave`/`clientSecret` vazios = manter o atual. */
-export const EntradaDoServidorSchema = z
+export const ServerInputSchema = z
   .object({
     nome: z.string().trim().min(1).max(80),
     endpoint: z.url().max(2048),
-    modo: z.enum(MODOS_DE_AUTENTICACAO),
+    modo: z.enum(AUTH_MODES),
     chave: z.string().trim().max(4096).optional().default(""),
     oauthClientId: z.string().trim().max(512).optional().default(""),
     oauthClientSecret: z.string().trim().max(4096).optional().default(""),
@@ -201,10 +201,10 @@ export const EntradaDoServidorSchema = z
     message: "escrita_delegada_so_com_oauth",
     path: ["escritaDelegada"],
   });
-export type EntradaDoServidor = z.infer<typeof EntradaDoServidorSchema>;
+export type ServerInput = z.infer<typeof ServerInputSchema>;
 
 /** O endereço é seguro para cadastrar? Mesma régua do servidor da organização: */
-export function conferirEndpointDoServidor(endpoint: string): void {
+export function checkServerEndpoint(endpoint: string): void {
   let url: URL;
   try {
     url = new URL(endpoint);

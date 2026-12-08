@@ -1,8 +1,8 @@
 
 
-import { horaNoFuso } from "./relogio";
+import { hourInTimeZone } from "./relogio";
 
-export interface RitmoDaCampanha {
+export interface CampaignPacing {
   intervaloSegundos: number | null;
   janelaInicioHora: number | null;
   janelaFimHora: number | null;
@@ -10,7 +10,7 @@ export interface RitmoDaCampanha {
   tetoHorario: number | null;
 }
 
-export interface EstadoDoEnvio {
+export interface SendState {
 
   ultimoEnvio: Date | null;
 
@@ -19,22 +19,22 @@ export interface EstadoDoEnvio {
   enviadasNaUltimaHora: number;
 }
 
-export type MotivoDeEspera = "intervalo" | "fora_da_janela" | "teto_diario" | "teto_horario";
+export type WaitReason = "intervalo" | "fora_da_janela" | "teto_diario" | "teto_horario";
 
-export type VetoDeRitmo =
+export type PacingVeto =
   | { pode: true }
-  | { pode: false; motivo: MotivoDeEspera; detalhe: string };
+  | { pode: false; motivo: WaitReason; detalhe: string };
 
 
-export { horaNoFuso as horaLocal };
+export { hourInTimeZone as horaLocal };
 
 
-export function podeMandarAgora(
-  pacing: RitmoDaCampanha,
-  state: EstadoDoEnvio,
+export function canSendNow(
+  pacing: CampaignPacing,
+  state: SendState,
   now: Date,
   timezone: string,
-): VetoDeRitmo {
+): PacingVeto {
   if (pacing.tetoDiario !== null && state.enviadasHoje >= pacing.tetoDiario) {
     return {
       pode: false,
@@ -52,7 +52,7 @@ export function podeMandarAgora(
   }
 
   if (pacing.janelaInicioHora !== null && pacing.janelaFimHora !== null) {
-    const time = horaNoFuso(now, timezone);
+    const time = hourInTimeZone(now, timezone);
     if (time < pacing.janelaInicioHora || time >= pacing.janelaFimHora) {
       return {
         pode: false,
@@ -74,7 +74,7 @@ export function podeMandarAgora(
 }
 
 
-export function proximaTentativa(veto: VetoDeRitmo, now: Date): Date | null {
+export function nextAttempt(veto: PacingVeto, now: Date): Date | null {
   if (veto.pode) return null;
   const ms = now.getTime();
   switch (veto.motivo) {

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AVISO, OrganizationTransitionProvider } from "./OrganizationTransitionProvider";
+import { NOTICE, OrganizationTransitionProvider } from "./OrganizationTransitionProvider";
 import { notifySupportTransition } from "@/components/app/ImpersonateBanner";
 
 vi.mock("@/lib/supabase/browser", () => ({ resetRealtimeAuthentication: vi.fn() }));
@@ -25,14 +25,14 @@ const mount = () => render(<OrganizationTransitionProvider><p>Tela</p></Organiza
 
 describe("Tracking-switch notice issued before hydration", () => {
   it("A notice stored after the document starts reloads once on mount", () => {
-    localStorage.setItem(AVISO, String(Date.now() - 1000));
+    localStorage.setItem(NOTICE, String(Date.now() - 1000));
     mount();
     expect(reload).toHaveBeenCalledOnce();
     expect(screen.getByTestId("organization-transition").textContent).toBe("Updating support session…");
   });
 
   it("A notice predating the document does not reload because the document already has new context", () => {
-    localStorage.setItem(AVISO, String(Date.now() - DOCUMENT_STARTED_HAS_MS - 1000));
+    localStorage.setItem(NOTICE, String(Date.now() - DOCUMENT_STARTED_HAS_MS - 1000));
     mount();
     expect(reload).not.toHaveBeenCalled();
     expect(screen.queryByTestId("organization-transition")).toBeNull();
@@ -47,7 +47,7 @@ describe("Tracking-switch notice issued before hydration", () => {
 
   it("Another tab's notice newer than this tab's notice reloads again", () => {
     notifySupportTransition();
-    localStorage.setItem(AVISO, String(Date.now() + 1));
+    localStorage.setItem(NOTICE, String(Date.now() + 1));
     mount();
     expect(reload).toHaveBeenCalledOnce();
   });
@@ -70,10 +70,10 @@ describe("Neighboring tab: storage-event reload opens only one document", () => 
     const documentA = mount();
     const nowLocal = Date.now();
     const timestamp = String(nowLocal);
-    localStorage.setItem(AVISO, timestamp);
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: timestamp })); });
+    localStorage.setItem(NOTICE, timestamp);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: NOTICE, newValue: timestamp })); });
     expect(reload).toHaveBeenCalledOnce();
-    expect(sessionStorage.getItem(AVISO)).toBe(timestamp);
+    expect(sessionStorage.getItem(NOTICE)).toBe(timestamp);
     documentA.unmount();
 
     reload.mockClear();
@@ -87,15 +87,15 @@ describe("Neighboring tab: storage-event reload opens only one document", () => 
   it("A newer notice issued after the handled notice still reloads the tab", () => {
     const documentALocal = mount();
     const timestampLocal = String(Date.now());
-    localStorage.setItem(AVISO, timestampLocal);
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: timestampLocal })); });
+    localStorage.setItem(NOTICE, timestampLocal);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: NOTICE, newValue: timestampLocal })); });
     documentALocal.unmount();
     mount();
 
     reload.mockClear();
     const timestampNew = String(Date.now() + 1);
-    localStorage.setItem(AVISO, timestampNew);
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: timestampNew })); });
+    localStorage.setItem(NOTICE, timestampNew);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: NOTICE, newValue: timestampNew })); });
     expect(reload).toHaveBeenCalledOnce();
   });
 });

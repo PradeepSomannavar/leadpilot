@@ -7,12 +7,12 @@ import {
   type HandoffReason,
   type TriggerHandoffResult,
 } from "@/lib/ai/handoff/orchestrator";
-import { motivoCodigoDoTexto } from "@/lib/escalacao/passagem";
+import { reasonCodeFromText } from "@/lib/escalacao/passagem";
 import { loadEligibleAttendants, InvalidRoutingSector } from "@/lib/routing/eligibles";
 import { selectRoundRobin } from "@/lib/routing/decide";
 import { getQueuePosition } from "@/lib/routing/queue";
 import { logger } from "@/lib/logger";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import type { McpToolDefinition } from "../types";
 
 const inputShape = {
@@ -119,7 +119,7 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       const now = new Date();
       // INB-12: mesmos elegíveis do worker de roteamento (G5) — um algoritmo só.
       // (9062) Com fila na conversa, o escopo é a FILA:
-      const sectorId = conv.sector_id && (await moduloLigado(ctx.supabase, "setores")) ? conv.sector_id : null;
+      const sectorId = conv.sector_id && (await isModuleEnabled(ctx.supabase, "setores")) ? conv.sector_id : null;
       let eligibles: Awaited<ReturnType<typeof loadEligibleAttendants>>;
       try {
         eligibles = await loadEligibleAttendants(ctx.supabase, ctx.organizationId, now, sectorId
@@ -219,7 +219,7 @@ function nextStep(result: TriggerHandoffResult): string {
 
 /** O `reason` que o agente externo mandou, reduzido ao vocabulário DESTE motor. */
 function motivoDoAgenteExterno(text: string | null | undefined): HandoffReason {
-  const code = motivoCodigoDoTexto(text);
+  const code = reasonCodeFromText(text);
   return code === "suspected_optout" ||
     code === "caso_escalado" ||
     code === "verificacao_manual" ||

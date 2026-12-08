@@ -1,32 +1,32 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 
-import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { FeatureRow } from "@/components/recursos-opcionais/LinhaDoRecurso";
 import { loadAuthUser } from "@/lib/auth/server";
-import { lerAssinaturaDasEntregas } from "@/lib/channels/assinatura-das-entregas";
+import { readDeliverySignature } from "@/lib/channels/assinatura-das-entregas";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { empresasParaMolde, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
-import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS_POR_FLAG, modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import { loadInstallationBehavior } from "@/lib/instalacao/comportamento-servidor";
+import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/instalacao/molde-de-ia-servidor";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/instalacao/modulos";
+import type { SuspensionType } from "@/lib/organizacao/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  RECURSOS_OPCIONAIS,
-  ROTULO_DO_ESTADO,
-  estadoDoRecurso,
-  type EstadoDoRecurso,
+  OPTIONAL_FEATURES,
+  STATE_LABEL,
+  featureState,
+  type FeatureState,
 } from "@/lib/recursos-opcionais/catalogo";
-import { detectarServidor } from "@/lib/recursos-opcionais/estado";
+import { detectServer } from "@/lib/recursos-opcionais/estado";
 
-import { FormularioDeComportamento, FormularioDeModulos } from "./_form";
-import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
+import { BehaviorForm, ModulesForm } from "./_form";
+import { AiTemplateForm } from "./_molde-de-ia";
 
 export const metadata = { title: "Optional features" };
 
 /** For server-dependent settings, say "configured", not "enabled". */
-const SERVER_LABEL: Record<EstadoDoRecurso, string> = {
-  ...ROTULO_DO_ESTADO,
+const SERVER_LABEL: Record<FeatureState, string> = {
+  ...STATE_LABEL,
   ligado: "Configured",
   desligado: "Not configured",
   nao_verificado: "Can't be seen from here",
@@ -56,47 +56,47 @@ export default async function Page() {
   // actually in effect, not what the row would say if it existed.
   const admin = createAdminClient();
   const [behavior, enabledModules, servidor, subscription, aiTemplate] = await Promise.all([
-    carregarComportamentoDaInstalacao(),
-    modulosLigados(admin),
-    detectarServidor(),
-    lerAssinaturaDasEntregas(admin),
-    lerMoldeDeIa(admin),
+    loadInstallationBehavior(),
+    loadEnabledModules(admin),
+    detectServer(),
+    readDeliverySignature(admin),
+    readAiTemplate(admin),
   ]);
   // AI template for new companies (migration 9096). A failed read becomes
   // "none" on screen, with the list disabled:
   const currentTemplate = aiTemplate ?? null;
   const [templateCompanies, templateSummary] = await Promise.all([
-    aiTemplate === undefined ? Promise.resolve(null) : empresasParaMolde(admin, currentTemplate),
-    currentTemplate ? resumoDoMoldeNoBanco(admin, currentTemplate) : Promise.resolve(null),
+    aiTemplate === undefined ? Promise.resolve(null) : companiesForTemplate(admin, currentTemplate),
+    currentTemplate ? databaseTemplateSummary(admin, currentTemplate) : Promise.resolve(null),
   ]);
   // Billing spec §7(h): the notice of how many disabling it releases appears only when enabled.
   const suspendedForBilling = enabledModules.includes("cobranca") ? await countSuspendedForBilling(admin) : 0;
   // A module not yet enableable in this version appears only if already enabled
   // in the database: it can be disabled, and others do not see a toggle that rejects them.
-  const hiddenModules = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !enabledModules.includes(m));
+  const hiddenModules = MODULES_NOT_YET_ENABLEABLE.filter((m) => !enabledModules.includes(m));
   // `telefonia: null` because this screen is for the INSTALLATION: telephony is
   // configured per organization (the saved trunk), with no installation-wide value …
   const sources = { modulos: enabledModules, settings: null, servidor, telefonia: null };
 
   // Modules NOT enabled with a toggle here (table modules, ADR-0002) appear with
   // their installation path, derived from the catalog rather than a hard-coded list.
-  const modulesOnOtherScreen = RECURSOS_OPCIONAIS.filter(
+  const modulesOnOtherScreen = OPTIONAL_FEATURES.filter(
     (r) =>
       r.nivel === "instalacao" &&
       r.modulo &&
-      !(MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(r.modulo),
+      !(OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(r.modulo),
   );
-  const otherKeys = RECURSOS_OPCIONAIS.filter(
+  const otherKeys = OPTIONAL_FEATURES.filter(
     (r) => r.nivel === "instalacao" && !r.modulo && r.href !== "/admin/sistema",
   );
-  const serverResources = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "servidor");
+  const serverResources = OPTIONAL_FEATURES.filter((r) => r.nivel === "servidor");
 
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Optional features", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Optional features", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Everything that turns on and off in this installation, in one place. It applies to every company hosted here.",
             idioma,
           )}
@@ -105,19 +105,19 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-modulos">
         <h2 id="bloco-modulos" className="text-lg font-semibold">
-          {traduzir("Modules", idioma)}
+          {translate("Modules", idioma)}
         </h2>
-        <FormularioDeModulos ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
+        <ModulesForm ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
         {modulesOnOtherScreen.length > 0 && (
           <ul className="space-y-3">
             {modulesOnOtherScreen.map((r) => {
-              const resourceState = estadoDoRecurso(r, sources);
+              const resourceState = featureState(r, sources);
               return (
-                <LinhaDoRecurso
+                <FeatureRow
                   key={r.id}
                   recurso={r}
                   estado={resourceState}
-                  rotuloDoEstado={traduzir(ROTULO_DO_ESTADO[resourceState], idioma)}
+                  rotuloDoEstado={translate(STATE_LABEL[resourceState], idioma)}
                   ajustar={r.href}
                   idioma={idioma}
                 />
@@ -129,9 +129,9 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-comportamento">
         <h2 id="bloco-comportamento" className="text-lg font-semibold">
-          {traduzir("Behavior", idioma)}
+          {translate("Behavior", idioma)}
         </h2>
-        <FormularioDeComportamento
+        <BehaviorForm
           inicial={behavior}
           assinatura={
             subscription && {
@@ -141,14 +141,14 @@ export default async function Page() {
             }
           }
         />
-        <FormularioDoMoldeDeIa inicial={currentTemplate} empresas={templateCompanies} resumoInicial={templateSummary} />
+        <AiTemplateForm inicial={currentTemplate} empresas={templateCompanies} resumoInicial={templateSummary} />
         <ul className="space-y-3">
           {otherKeys.map((r) => (
-            <LinhaDoRecurso
+            <FeatureRow
               key={r.id}
               recurso={r}
               estado="nao_verificado"
-              rotuloDoEstado={traduzir("See it on its own screen", idioma)}
+              rotuloDoEstado={translate("See it on its own screen", idioma)}
               ajustar={r.href}
               idioma={idioma}
             />
@@ -159,10 +159,10 @@ export default async function Page() {
       <section className="space-y-3" aria-labelledby="bloco-servidor">
         <div className="space-y-1">
           <h2 id="bloco-servidor" className="text-lg font-semibold">
-            {traduzir("Depends on the server", idioma)}
+            {translate("Depends on the server", idioma)}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {traduzir(
+            {translate(
               "Read-only. These depend on a credential or the server's environment file. No secret value appears here.",
               idioma,
             )}
@@ -170,13 +170,13 @@ export default async function Page() {
         </div>
         <ul className="space-y-3">
           {serverResources.map((r) => {
-            const resourceState = estadoDoRecurso(r, sources);
+            const resourceState = featureState(r, sources);
             return (
-              <LinhaDoRecurso
+              <FeatureRow
                 key={r.id}
                 recurso={r}
                 estado={resourceState}
-                rotuloDoEstado={traduzir(SERVER_LABEL[resourceState], idioma)}
+                rotuloDoEstado={translate(SERVER_LABEL[resourceState], idioma)}
                 ajustar={r.href}
                 idioma={idioma}
               />
@@ -188,7 +188,7 @@ export default async function Page() {
   );
 }
 
-const SUSPENDED_FOR_BILLING: TipoDeSuspensao = "cobranca";
+const SUSPENDED_FOR_BILLING: SuspensionType = "cobranca";
 
 /** Number of companies suspended for nonpayment. `null` = read failed; the screen does not claim a number it did not read. */
 async function countSuspendedForBilling(db: SupabaseClient): Promise<number | null> {

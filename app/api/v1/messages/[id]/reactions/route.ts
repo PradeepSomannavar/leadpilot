@@ -5,9 +5,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { CHANNEL_SESSION_REF_COLUMNS, getAdapter, resolveSessionRef, transportaMensagem, type ChannelProvider, type ChannelSessionRef } from "@/lib/channels";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { CHANNEL_SESSION_REF_COLUMNS, getAdapter, resolveSessionRef, carriesMessages, type ChannelProvider, type ChannelSessionRef } from "@/lib/channels";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const requestId = randomUUID();
   const auth = await requireRole("agent", { requestId, resource: "messages" });
   if (!auth.ok) return auth.response;
-  const t = (text: string) => traduzir(text, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
   const { id } = await ctx.params;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!z.string().uuid().safeParse(id).success || !parsed.success) return fail("validation_failed", t("Invalid data."), 422, { requestId });
@@ -44,11 +44,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   // A reaction also reaches the contact's phone: the same refusals as sending (_handler.ts).
   if (contact?.is_blocked) return fail("forbidden", t("Contact blocked support."), 403, { requestId });
   if (contact?.is_personal === true) return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
-  const adapter = session && !session.archived_at && transportaMensagem(session.provider) ? getAdapter(session.provider as ChannelProvider) : null;
+  const adapter = session && !session.archived_at && carriesMessages(session.provider) ? getAdapter(session.provider as ChannelProvider) : null;
   const sessionRef = session ? resolveSessionRef(session as ChannelSessionRef) : null;
   if (!adapter?.sendReaction || !sessionRef) return fail("unsupported_channel", t("This channel doesn't allow reactions."), 409, { requestId });
   if (!adapter.isConfigured()) return fail("channel_unavailable", t("WhatsApp is currently unavailable."), 503, { requestId });
-  const lastInboundChatId = await enderecoDaUltimaRecebida(db, { provider: session?.provider, isGroup: conversation.is_group, organizationId: org, conversationId: conversation.id, contactId: conversation.contact_id });
+  const lastInboundChatId = await lastReceivedAddress(db, { provider: session?.provider, isGroup: conversation.is_group, organizationId: org, conversationId: conversation.id, contactId: conversation.contact_id });
   const recipient = adapter.resolveRecipient({ isGroup: conversation.is_group, groupChatId: conversation.group_chat_id, phoneNumber: contact?.phone_number, waIdentity: contact?.wa_identity, waLid: contact?.wa_lid, ultimoRecebidoChatId: lastInboundChatId });
   let externalId: string | null;
   try {

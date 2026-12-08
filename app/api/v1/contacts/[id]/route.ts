@@ -9,11 +9,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import { ok, fail, noContent } from "@/lib/api/wrappers";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { contactPatchSchemaDoPais, validateRequest } from "@/lib/schemas";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { translate } from "@/lib/i18n/dicionario";
+import { contactPatchSchemaForCountry, validateRequest } from "@/lib/schemas";
+import { organizationProfile } from "@/lib/legal/perfil-do-pais";
 import { createClient } from "@/lib/supabase/server";
 
 import { deleteContactHandler, getContactHandler, patchContactHandler } from "../_handler";
@@ -91,8 +91,8 @@ export async function GET(
   }
 
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const activeOrganizationResult = await orgAtivaDaApi(authUser, requestId);
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
+  const activeOrganizationResult = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
   const activeOrg = activeOrganizationResult.org;
   if (!activeOrg) {
@@ -141,11 +141,11 @@ export async function PATCH(
 
   // The data subject's document is validated using the organization's COUNTRY rules (issue
   // #1033) — as with POST, the organization decides, not the request body.
-  const profile = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+  const profile = await organizationProfile(supabase, activeOrg.orgId);
 
   let input;
   try {
-    input = await validateRequest(contactPatchSchemaDoPais(profile), req);
+    input = await validateRequest(contactPatchSchemaForCountry(profile), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {

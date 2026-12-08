@@ -3,13 +3,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { SQL_ORCAMENTO } from "@/lib/agent-engine/edge/llm/orcamento";
+import { BUDGET_SQL } from "@/lib/agent-engine/edge/llm/orcamento";
 
 describe("the budget on conflict does not depend on index inference", () => {
   it("the budget statement uses the targetless form", () => {
-    expect(SQL_ORCAMENTO).toContain("on conflict do nothing");
+    expect(BUDGET_SQL).toContain("on conflict do nothing");
     expect(
-      SQL_ORCAMENTO,
+      BUDGET_SQL,
       "a forma com alvo exige que o índice da 0540 exista (42P10 → segue sem teto)",
     ).not.toMatch(/on conflict\s*\(/i);
   });

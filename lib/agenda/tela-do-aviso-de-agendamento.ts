@@ -1,19 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { mascara } from "@/lib/escalacao/aviso-ao-suporte";
+import { mask } from "@/lib/escalacao/aviso-ao-suporte";
 import { logger } from "@/lib/logger";
 
 const DELIVERIES_IN_LIST = 20;
 
-export interface ConexaoDoAvisoDeAgendamento {
+export interface AppointmentNoticeConnection {
   id: string;
   nome: string;
   status: string;
   aceitaMensagemLivre: boolean;
 }
 
-export interface ConfigDoAvisoDeAgendamentoNaTela {
+export interface AppointmentNoticeScreenConfig {
   usa_numero_do_aviso_de_caso: boolean;
   channel_session_id: string | null;
   telefone: string | null;
@@ -23,12 +23,12 @@ export interface ConfigDoAvisoDeAgendamentoNaTela {
   atualizado_em: string;
 }
 
-export interface AvisoDeCasoNaTela {
+export interface CaseNoticeOnScreen {
   destino_mascarado: string;
   channel_session_id: string | null;
 }
 
-export interface EntregaDeAgendamentoNaTela {
+export interface AppointmentDeliveryOnScreen {
   id: string;
   tipo: string;
   evento: string | null;
@@ -40,18 +40,18 @@ export interface EntregaDeAgendamentoNaTela {
   created_at: string;
 }
 
-export interface EstadoDaTelaDoAvisoDeAgendamento {
-  config: ConfigDoAvisoDeAgendamentoNaTela | null;
-  aviso_de_caso: AvisoDeCasoNaTela | null;
-  conexoes: ConexaoDoAvisoDeAgendamento[];
-  entregas: EntregaDeAgendamentoNaTela[];
+export interface AppointmentNoticeScreenState {
+  config: AppointmentNoticeScreenConfig | null;
+  aviso_de_caso: CaseNoticeOnScreen | null;
+  conexoes: AppointmentNoticeConnection[];
+  entregas: AppointmentDeliveryOnScreen[];
   fuso: string;
 }
 
-export async function lerEstadoDaTelaDoAvisoDeAgendamento(
+export async function readAppointmentNoticeScreenState(
   db: SupabaseClient,
   organizationId: string,
-): Promise<EstadoDaTelaDoAvisoDeAgendamento> {
+): Promise<AppointmentNoticeScreenState> {
   const [config, caseNotice, connections, deliveries, timezone] = await Promise.all([
     readConfig(db, organizationId),
     readNoticeOfCase(db, organizationId),
@@ -62,7 +62,7 @@ export async function lerEstadoDaTelaDoAvisoDeAgendamento(
   return { config, aviso_de_caso: caseNotice, conexoes: connections, entregas: deliveries, fuso: timezone };
 }
 
-async function readConfig(db: SupabaseClient, orgId: string): Promise<ConfigDoAvisoDeAgendamentoNaTela | null> {
+async function readConfig(db: SupabaseClient, orgId: string): Promise<AppointmentNoticeScreenConfig | null> {
   const { data, error } = await db
     .from("config_aviso_de_agendamento")
     .select("usa_numero_do_aviso_de_caso, channel_session_id, telefone_destino, grupo_destino, ligado, lembrar_antes, updated_at")
@@ -93,7 +93,7 @@ async function readConfig(db: SupabaseClient, orgId: string): Promise<ConfigDoAv
   };
 }
 
-async function readNoticeOfCase(db: SupabaseClient, orgId: string): Promise<AvisoDeCasoNaTela | null> {
+async function readNoticeOfCase(db: SupabaseClient, orgId: string): Promise<CaseNoticeOnScreen | null> {
   const { data, error } = await db
     .from("config_aviso_de_caso")
     .select("telefone_destino, channel_session_id")
@@ -105,10 +105,10 @@ async function readNoticeOfCase(db: SupabaseClient, orgId: string): Promise<Avis
   }
   const row = data as { telefone_destino: string | null; channel_session_id: string | null } | null;
   if (!row?.telefone_destino) return null;
-  return { destino_mascarado: mascara(row.telefone_destino), channel_session_id: row.channel_session_id };
+  return { destino_mascarado: mask(row.telefone_destino), channel_session_id: row.channel_session_id };
 }
 
-async function readConnections(db: SupabaseClient, orgId: string): Promise<ConexaoDoAvisoDeAgendamento[]> {
+async function readConnections(db: SupabaseClient, orgId: string): Promise<AppointmentNoticeConnection[]> {
   try {
     const channels = await listSelectableChannels(db, orgId);
     return channels.map((c) => ({
@@ -126,7 +126,7 @@ async function readConnections(db: SupabaseClient, orgId: string): Promise<Conex
   }
 }
 
-async function readDeliveries(db: SupabaseClient, orgId: string): Promise<EntregaDeAgendamentoNaTela[]> {
+async function readDeliveries(db: SupabaseClient, orgId: string): Promise<AppointmentDeliveryOnScreen[]> {
   const { data, error } = await db
     .from("entregas_de_aviso_de_agendamento")
     .select("id, tipo, evento, dia, destino, status, erro_codigo, enviado_em, created_at")
@@ -137,8 +137,8 @@ async function readDeliveries(db: SupabaseClient, orgId: string): Promise<Entreg
     logger.warn("[aviso-de-agendamento] histórico não lido", { organizationId: orgId, causa: error.message });
     return [];
   }
-  return ((data ?? []) as Array<Omit<EntregaDeAgendamentoNaTela, "destino_mascarado"> & { destino: string | null }>).map(
-    ({ destino: destination, ...rest }) => ({ ...rest, destino_mascarado: destination ? mascara(destination) : "" }),
+  return ((data ?? []) as Array<Omit<AppointmentDeliveryOnScreen, "destino_mascarado"> & { destino: string | null }>).map(
+    ({ destino: destination, ...rest }) => ({ ...rest, destino_mascarado: destination ? mask(destination) : "" }),
   );
 }
 

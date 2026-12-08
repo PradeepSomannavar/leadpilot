@@ -11,12 +11,12 @@ const m = vi.hoisted(() => ({
   erro: null as string | null,
   ordem: [] as string[],
 }));
-vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
+vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: m.enviar }));
 vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: m.conversa }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({ adiarAteAJanelaAbrir: async () => null }));
-vi.mock("@/lib/automation/throttle", () => ({ espacarEnvio: async () => {} }));
+vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: async () => null }));
+vi.mock("@/lib/automation/throttle", () => ({ spaceOutSend: async () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ data: 0, error: null }),

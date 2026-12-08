@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { VISIBILITY_MODES as MODOS_DE_VISIBILIDADE } from "@/lib/auth/types";
-import { PRAZO_MAX_MINUTOS, PRAZO_MAX_MINUTOS_DEVOLUCAO, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
-import { fusoValido } from "@/lib/tempo/fusos";
+import { MAX_DEADLINE_MINUTES, MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
+import { validTimeZone } from "@/lib/tempo/fusos";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -16,29 +16,29 @@ export const routingConfigSchema = z.object({
   handoff_return_after_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS_DEVOLUCAO)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_RETURN_DEADLINE_MINUTES)
     .nullable()
     .default(null),
   manual_reply_silence_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .default(null),
   unanswered_return_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .default(null),
   conversation_stays_with_attendant: z.boolean().default(false),
 });
 export type RoutingConfig = z.infer<typeof routingConfigSchema>;
 
-export function conversaFicaComQuemAtendeu(settings: unknown): boolean {
+export function shouldKeepConversationWithHandlingAgent(settings: unknown): boolean {
   if (!settings || typeof settings !== "object") return false;
   const routing = (settings as Record<string, unknown>).routing;
   if (!routing || typeof routing !== "object") return false;
@@ -48,36 +48,36 @@ export function conversaFicaComQuemAtendeu(settings: unknown): boolean {
 export const VISIBILITY_MODES = MODOS_DE_VISIBILIDADE;
 export type VisibilityModeInput = (typeof VISIBILITY_MODES)[number];
 
-export const atendimentoConfigPatchSchema = routingConfigSchema.extend({
+export const customerServiceConfigPatchSchema = routingConfigSchema.extend({
   visibility_mode: z.enum(VISIBILITY_MODES).optional(),
   handoff_return_after_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS_DEVOLUCAO)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_RETURN_DEADLINE_MINUTES)
     .nullable()
     .optional(),
   conversation_stays_with_attendant: z.boolean().optional(),
   manual_reply_silence_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .optional(),
   unanswered_return_minutes: z
     .number()
     .int()
-    .min(PRAZO_MIN_MINUTOS)
-    .max(PRAZO_MAX_MINUTOS)
+    .min(MIN_DEADLINE_MINUTES)
+    .max(MAX_DEADLINE_MINUTES)
     .nullable()
     .optional(),
 });
-export type AtendimentoConfigPatch = z.infer<typeof atendimentoConfigPatchSchema>;
+export type CustomerServiceConfigPatch = z.infer<typeof customerServiceConfigPatchSchema>;
 
-export function mesclarSettingsDeAtendimento(
+export function mergeCustomerServiceSettings(
   current: Record<string, unknown>,
-  input: AtendimentoConfigPatch,
+  input: CustomerServiceConfigPatch,
 ): { settings: Record<string, unknown>; routing: RoutingConfig } {
   const {
     visibility_mode,
@@ -126,7 +126,7 @@ export const availabilityScheduleSchema = z.object({
     .string()
     .min(1)
     .max(64)
-    .refine(fusoValido, "invalid time zone (e.g.: America/New_York)")
+    .refine(validTimeZone, "invalid time zone (e.g.: America/New_York)")
     .default("America/Sao_Paulo"),
   windows: z.array(scheduleWindowSchema).max(50).default([]),
 });
@@ -144,23 +144,23 @@ export const availabilityPatchSchema = z
   });
 export type AvailabilityPatch = z.infer<typeof availabilityPatchSchema>;
 
-export const SETOR_NOME_MAX = 60;
-export const SETOR_DESCRICAO_MAX = 280;
+export const SECTOR_NAME_MAX = 60;
+export const SECTOR_DESCRIPTION_MAX = 280;
 
-export const COR_DA_FILA = /^#[0-9a-fA-F]{6}$/;
+export const QUEUE_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-export const corDaFilaSchema = z
+export const queueColorSchema = z
   .string()
-  .regex(COR_DA_FILA, "The queue's color must be a six-digit hexadecimal, like #1a2b3c.")
+  .regex(QUEUE_COLOR, "The queue's color must be a six-digit hexadecimal, like #1a2b3c.")
   .nullable();
 
 export const sectorCreateSchema = z
   .object({
-    name: z.string().trim().min(1, "Give the department a name.").max(SETOR_NOME_MAX),
+    name: z.string().trim().min(1, "Give the department a name.").max(SECTOR_NAME_MAX),
     description: z
       .string()
       .trim()
-      .max(SETOR_DESCRICAO_MAX)
+      .max(SECTOR_DESCRIPTION_MAX)
       .nullable()
       .optional()
       .transform((v) => (v ? v : null)),
@@ -171,15 +171,15 @@ export type SectorCreate = z.infer<typeof sectorCreateSchema>;
 
 export const sectorPatchSchema = z
   .object({
-    name: z.string().trim().min(1, "Give the department a name.").max(SETOR_NOME_MAX),
+    name: z.string().trim().min(1, "Give the department a name.").max(SECTOR_NAME_MAX),
     description: z
       .string()
       .trim()
-      .max(SETOR_DESCRICAO_MAX)
+      .max(SECTOR_DESCRIPTION_MAX)
       .nullable()
       .transform((v) => (v ? v : null)),
     schedule: availabilityScheduleSchema,
-    color: corDaFilaSchema,
+    color: queueColorSchema,
   })
   .partial()
   .strict()
@@ -198,8 +198,8 @@ export const conversationSectorSchema = z
   .strict();
 export type ConversationSector = z.infer<typeof conversationSectorSchema>;
 
-export const ESPERA_PELA_IA_MIN_MINUTOS = 15;
-export const ESPERA_PELA_IA_MAX_MINUTOS = 10_080;
+export const MIN_AI_WAIT_MINUTES = 15;
+export const MAX_AI_WAIT_MINUTES = 10_080;
 
 export const channelRoutingPatchSchema = z.object({
   channel_session_id: z.string().uuid(),
@@ -210,8 +210,8 @@ export const channelRoutingPatchSchema = z.object({
   ai_wait_minutes: z
     .number()
     .int()
-    .min(ESPERA_PELA_IA_MIN_MINUTOS)
-    .max(ESPERA_PELA_IA_MAX_MINUTOS)
+    .min(MIN_AI_WAIT_MINUTES)
+    .max(MAX_AI_WAIT_MINUTES)
     .nullable()
     .optional(),
 }).strict();

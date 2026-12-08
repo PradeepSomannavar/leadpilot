@@ -5,9 +5,9 @@ import { toast } from "sonner";
 
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
-  interfaceTemDestino,
+  interfaceHasDestination,
 } from "@/lib/navigation/interface";
 import { useT } from "@/hooks/i18n/useT";
 import { useCreateTeamUser } from "@/hooks/team/useCreateTeamUser";
@@ -22,16 +22,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import { roleLabel } from "@/lib/auth/types";
 import { copyToClipboard } from "@/lib/clipboard";
 
 /** Criar a pessoa sem convite (#3876). */
-export function CriarUsuarioForm() {
+export function CreateUserForm() {
   const t = useT();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("agent");
-  const [settings, setSettings] = useState(INTERFACE_COMPLETA);
+  const [settings, setSettings] = useState(FULL_INTERFACE);
   const [criado, setCriado] = useState<{ email: string; senha: string } | null>(null);
   const criar = useCreateTeamUser();
 
@@ -39,7 +39,7 @@ export function CriarUsuarioForm() {
     fullName.trim().length >= 2 &&
     email.trim().length > 3 &&
     interfaceSettingsSchema.safeParse(settings).success &&
-    interfaceTemDestino(settings, role);
+    interfaceHasDestination(settings, role);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +96,7 @@ export function CriarUsuarioForm() {
             <SelectContent>
               {ROLES.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {t(rotuloDoPapel(r))}
+                  {t(roleLabel(r))}
                 </SelectItem>
               ))}
             </SelectContent>

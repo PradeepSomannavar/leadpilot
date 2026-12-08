@@ -1,7 +1,7 @@
 
-import type { Cadencia, ConfiguracaoDaCadencia } from "./tipos";
+import type { Cadence, CadenceConfig } from "./tipos";
 
-export function configuracaoPadrao(): ConfiguracaoDaCadencia {
+export function defaultConfig(): CadenceConfig {
   return {
     tagDoSegmento: "",
     somenteEmailValidado: false,
@@ -13,7 +13,7 @@ export function configuracaoPadrao(): ConfiguracaoDaCadencia {
   };
 }
 
-export function cadenciaDeExemplo(): Cadencia {
+export function sampleCadence(): Cadence {
   const now = new Date().toISOString();
   return {
     id: "exemplo-papel-e-celulose",
@@ -21,7 +21,7 @@ export function cadenciaDeExemplo(): Cadencia {
     status: "rascunho",
     criadaEm: now,
     atualizadaEm: now,
-    configuracao: { ...configuracaoPadrao(), tagDoSegmento: "papel-e-celulose" },
+    configuracao: { ...defaultConfig(), tagDoSegmento: "papel-e-celulose" },
     passos: [
       {
         id: "ex-1",

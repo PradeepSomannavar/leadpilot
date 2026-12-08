@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { EvolutionClient } from "./_client";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +28,9 @@ export default async function EvolutionPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI evolution", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI evolution", locale)}</h1>
         <p className="text-sm text-text-muted">
-          {traduzir(
+          {translate(
             "What your agent learned in this period, what it did with that, what changed in your outcome — and what's still holding it back.",
             locale,
           )}

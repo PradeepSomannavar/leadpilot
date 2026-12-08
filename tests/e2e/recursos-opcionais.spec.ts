@@ -4,11 +4,11 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import { expect, test } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { moduloLigado } from "../../lib/instalacao/modulos";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { isModuleEnabled } from "../../lib/instalacao/modulos";
 
-import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { readCredentials, loginAsAdmin, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
 const EVIDENCE = path.join(process.cwd(), "evidence", "recursos-opcionais");
 function evidence(name: string): string {
@@ -19,17 +19,17 @@ function evidence(name: string): string {
 test.describe.configure({ timeout: 120_000 });
 
 const db = createClient(
-  credenciaisSupabaseDeTeste().url,
-  credenciaisSupabaseDeTeste().serviceRole,
+  testSupabaseCredentials().url,
+  testSupabaseCredentials().serviceRole,
   { auth: { persistSession: false } },
 );
 
 async function waitModuleInDatabase(enabled: boolean): Promise<void> {
-  await expect.poll(async () => moduloLigado(db, "crm_b2b"), { timeout: 20_000 }).toBe(enabled);
+  await expect.poll(async () => isModuleEnabled(db, "crm_b2b"), { timeout: 20_000 }).toBe(enabled);
 }
 
 test("Company admin finds the features optional and Adjust takes them to the right screen", async ({ page }) => {
-  await loginComoAdmin(page, lerCreds());
+  await loginAsAdmin(page, readCredentials());
 
   await page.goto("/app/settings");
   await page.getByRole("link", { name: /Recursos opcionais/ }).first().click();
@@ -51,8 +51,8 @@ test("Company admin finds the features optional and Adjust takes them to the rig
 });
 
 test("Server owner sees the Optional Resources port and the three blocks in Admin", async ({ page }) => {
-  await afirmarDonoDoServidor(lerCreds().users.dono!.email);
-  await loginComoDono(page, lerCreds());
+  await assertServerOwner(readCredentials().users.dono!.email);
+  await loginAsOwner(page, readCredentials());
 
   await page.goto("/admin");
   await page.getByRole("link", { name: "Optional features" }).first().click();
@@ -70,8 +70,8 @@ test("Server owner sees the Optional Resources port and the three blocks in Admi
 });
 
 test("connect a module, the screen tells you where it appears, and the port is there in the CRM", async ({ page }) => {
-  await afirmarDonoDoServidor(lerCreds().users.dono!.email);
-  await loginComoDono(page, lerCreds());
+  await assertServerOwner(readCredentials().users.dono!.email);
+  await loginAsOwner(page, readCredentials());
 
   const PORT = "Companies";
   const key = page.getByRole("switch", { name: "Companies and people (B2B sales)" });

@@ -4,10 +4,10 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
-import { formatCents, parseReaisToCents } from "@/lib/money";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
+import { formatCents, parseCurrencyToCents } from "@/lib/money";
 
-export type Lancamento = {
+export type LedgerEntry = {
   id: string;
   direction: "in" | "out";
   amount_cents: number;
@@ -19,15 +19,15 @@ export type Lancamento = {
   origin: string;
 };
 
-export type Conta = { id: string; name: string };
+export type Account = { id: string; name: string };
 
 /**
  * TODAY in the screen user's calendar (#2935) — the date assigned to the
  * new entry's "data" field.
  */
-export const hoje = () => diaDeHojeLocal();
+export const today = () => localDateToday();
 
-export function ListaDeLancamentos({
+export function LedgerEntryList({
   lancamentos: entries,
   contas: accounts,
   moeda: currency,
@@ -36,8 +36,8 @@ export function ListaDeLancamentos({
   onPagar: onPay,
   onRemover: onRemove,
 }: {
-  lancamentos: Lancamento[];
-  contas: Conta[];
+  lancamentos: LedgerEntry[];
+  contas: Account[];
   /**
    * The currency in which the amount is entered (#3367): the organization's currency, which governs
    * the entered amount.
@@ -53,12 +53,12 @@ export function ListaDeLancamentos({
   const [value, setValue] = useState("");
   const [direction, setDirection] = useState<"in" | "out">("out");
   const [accountId, setAccountId] = useState("");
-  const [date, setDate] = useState(hoje);
+  const [date, setDate] = useState(today);
   const [alreadyPaid, setAlreadyPaid] = useState(true);
 
   // Entered in the organization's currency, amounts become cents here (#3367): in dollars
   // `1,300` is one thousand three hundred, and in reais it remains one and thirty cents.
-  const cents = parseReaisToCents(value, currency);
+  const cents = parseCurrencyToCents(value, currency);
   const canSubmit = canPost && description.trim().length > 0 && cents !== null && accountId !== "";
 
   return (

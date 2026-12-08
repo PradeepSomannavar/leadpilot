@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Prospect } from "@/lib/prospecting/schema";
 import {
-  MOTIVOS_DE_EXCLUSAO,
-  TEXTO_DO_MOTIVO,
-  montarPrevia,
-  type CandidatoNaPlanilha,
-  type LinhaExcluida,
+  EXCLUSION_REASONS,
+  REASON_TEXT,
+  buildPreview,
+  type SpreadsheetCandidate,
+  type ExcludedRow,
 } from "./importacao-previa";
 
 function prospect(phone: string, name = "Empresa Exemplo"): Prospect & { phone: string } {
@@ -25,7 +25,7 @@ function prospect(phone: string, name = "Empresa Exemplo"): Prospect & { phone: 
   };
 }
 
-function candidate(row: number, phone: string): CandidatoNaPlanilha {
+function candidate(row: number, phone: string): SpreadsheetCandidate {
   return { linha: row, prospect: prospect(phone) };
 }
 
@@ -39,7 +39,7 @@ function withoutSources() {
 
 describe("Build preview — included and excluded rows", () => {
   it("Without exclusions, everyone is accepted", () => {
-    const preview = montarPrevia(
+    const preview = buildPreview(
       { candidatos: [candidate(2, PHONE_A), candidate(3, PHONE_B)], erros: [] },
       withoutSources(),
     );
@@ -49,7 +49,7 @@ describe("Build preview — included and excluded rows", () => {
   });
 
   it("An existing CRM contact phone is excluded with a written reason", () => {
-    const previewLocal = montarPrevia(
+    const previewLocal = buildPreview(
       { candidatos: [candidate(2, PHONE_A), candidate(3, PHONE_B)], erros: [] },
       { contatos: new Set([PHONE_B]), suprimidos: new Set<string>() },
     );
@@ -59,14 +59,14 @@ describe("Build preview — included and excluded rows", () => {
         linha: 3,
         telefone: PHONE_B,
         codigo: "contato_do_crm",
-        motivo: TEXTO_DO_MOTIVO.contato_do_crm,
+        motivo: REASON_TEXT.contato_do_crm,
       },
     ]);
     expect(previewLocal.resumo.contato_do_crm).toBe(1);
   });
 
   it("An LGPD deletion request takes precedence over existing CRM contact status", () => {
-    const previewLocal2 = montarPrevia(
+    const previewLocal2 = buildPreview(
       { candidatos: [candidate(2, PHONE_A)], erros: [] },
       { contatos: new Set([PHONE_A]), suprimidos: new Set([PHONE_A]) },
     );
@@ -77,26 +77,26 @@ describe("Build preview — included and excluded rows", () => {
   });
 
   it("Spreadsheet rejections count in totals and summary without losing row numbers", () => {
-    const errors: LinhaExcluida[] = [
-      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: TEXTO_DO_MOTIVO.sem_telefone },
+    const errors: ExcludedRow[] = [
+      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: REASON_TEXT.sem_telefone },
       {
         linha: 4,
         telefone: null,
         codigo: "telefone_invalido",
-        motivo: TEXTO_DO_MOTIVO.telefone_invalido,
+        motivo: REASON_TEXT.telefone_invalido,
       },
     ];
-    const previewLocal3 = montarPrevia({ candidatos: [candidate(2, PHONE_A)], erros: errors }, withoutSources());
+    const previewLocal3 = buildPreview({ candidatos: [candidate(2, PHONE_A)], erros: errors }, withoutSources());
     expect(previewLocal3.total_linhas).toBe(3);
     expect(previewLocal3.resumo.sem_telefone).toBe(1);
     expect(previewLocal3.resumo.telefone_invalido).toBe(1);
   });
 
   it("Output preserves spreadsheet order across file and database rejections", () => {
-    const errorsLocal: LinhaExcluida[] = [
-      { linha: 4, telefone: null, codigo: "sem_nome", motivo: TEXTO_DO_MOTIVO.sem_nome },
+    const errorsLocal: ExcludedRow[] = [
+      { linha: 4, telefone: null, codigo: "sem_nome", motivo: REASON_TEXT.sem_nome },
     ];
-    const previewLocal4 = montarPrevia(
+    const previewLocal4 = buildPreview(
       { candidatos: [candidate(2, PHONE_A), candidate(3, PHONE_B), candidate(5, PHONE_C)], erros: errorsLocal },
       { contatos: new Set([PHONE_C]), suprimidos: new Set([PHONE_B]) },
     );
@@ -108,8 +108,8 @@ describe("Build preview — included and excluded rows", () => {
   });
 
   it("Summary includes ALL reasons, even zero counts, so the screen retains columns", () => {
-    const previewLocal5 = montarPrevia({ candidatos: [candidate(2, PHONE_A)], erros: [] }, withoutSources());
-    expect(Object.keys(previewLocal5.resumo).sort()).toEqual([...MOTIVOS_DE_EXCLUSAO].sort());
+    const previewLocal5 = buildPreview({ candidatos: [candidate(2, PHONE_A)], erros: [] }, withoutSources());
+    expect(Object.keys(previewLocal5.resumo).sort()).toEqual([...EXCLUSION_REASONS].sort());
     expect(Object.values(previewLocal5.resumo).every((n) => n === 0)).toBe(true);
   });
 });

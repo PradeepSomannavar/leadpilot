@@ -20,7 +20,7 @@ function firstSince(sortedLocal: number[], x: number): number {
 }
 
 /** Same as `texto.replace(/<[^>]+>/g, " ")`. */
-export function semTags(textLocal: string): string {
+export function withoutTags(textLocal: string): string {
   const end = textLocal.lastIndexOf(">") + 1;
   return textLocal.slice(0, end).replace(/<[^>]+>/g, " ") + textLocal.slice(end);
 }
@@ -33,7 +33,7 @@ const CLOSING_OF_BLOCK: Record<string, RegExp> = {
 };
 
 /** Same as `html.replace(/<(script|style|noscript)[^>]*>.*?<\/\1>/gis, " ")`. */
-export function semBlocosDeScript(html: string): string {
+export function withoutScriptBlocks(html: string): string {
   let output = "";
   let copiedUntil = 0;
   let search = 0;
@@ -61,7 +61,7 @@ export function semBlocosDeScript(html: string): string {
   return output + html.slice(copiedUntil);
 }
 
-export function conteudoDoTitulo(html: string): string | null {
+export function titleContent(html: string): string | null {
   const openingLocal = /<title/i.exec(html);
   if (!openingLocal) return null;
   const gt = html.indexOf(">", openingLocal.index + 6);
@@ -72,7 +72,7 @@ export function conteudoDoTitulo(html: string): string | null {
   return endLocal2 ? html.slice(gt + 1, endLocal2.index) : null;
 }
 
-export function conteudosDeH1H2(html: string): string[] {
+export function h1h2Contents(html: string): string[] {
   const openingLocal2 = /<h[12]/gi;
   const closingLocal2 = /<\/h[12]>/gi;
   const outputLocal: string[] = [];
@@ -136,7 +136,7 @@ function contentsAfterOfName(meta: Meta, startLocal: number, endLocal3: number):
 }
 
 /** Same as `/<meta[^>]+name=["']description["'][^>]+content=["'](.*?)["']/is.exec(html)?.[1]`. */
-export function descricaoComNomeAntes(html: string): string | null {
+export function descriptionWithNameFirst(html: string): string | null {
   const meta = readMeta(html);
   const lastQuote = meta.aspas.length > 0 ? meta.aspas[meta.aspas.length - 1]! : -1;
   for (const [startLocal2, endLocal4] of meta.regioes) {
@@ -152,7 +152,7 @@ export function descricaoComNomeAntes(html: string): string | null {
 }
 
 /** Same as `/<meta[^>]+content=["'](.*?)["'][^>]+name=["']description["']/is.exec(html)?.[1]`. */
-export function descricaoComConteudoAntes(html: string): string | null {
+export function descriptionWithContentFirst(html: string): string | null {
   const meta = readMeta(html);
   let quotesThatClose: number[] | null = null;
   for (const [startLocal3, endLocal5] of meta.regioes) {
@@ -174,7 +174,7 @@ export function descricaoComConteudoAntes(html: string): string | null {
   return null;
 }
 
-export function temDescricaoLonga(html: string): boolean {
+export function hasLongDescription(html: string): boolean {
   const meta = readMeta(html);
   const endsOfRow = positions(html, /[\n\r\u2028\u2029]/g);
   for (const [startLocal4, endLocal6] of meta.regioes) {
@@ -192,7 +192,7 @@ export function temDescricaoLonga(html: string): boolean {
 }
 
 /** Same as `/<link[^>]+href=["']http:\/\//i.test(html)`. */
-export function temLinkComHrefHttp(html: string): boolean {
+export function hasLinkWithHttpHref(html: string): boolean {
   const hrefs = positions(html, /href=["']http:\/\//gi);
   if (hrefs.length === 0) return false;
   const gts = positions(html, />/g);

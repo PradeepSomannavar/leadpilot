@@ -25,25 +25,25 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateLead } from "@/hooks/kanban/useCreateLead";
-import type { RespostaCriacaoDeLead } from "@/hooks/kanban/useCreateLead";
+import type { CreateLeadResponse } from "@/hooks/kanban/useCreateLead";
 import type { Stage } from "@/lib/kanban/types";
 import {
-  AVISO_NEGOCIO_ABERTO_EXISTENTE,
-  negocioAbertoNoQuadro,
-  type NegocioAbertoExistente,
+  EXISTING_OPEN_DEAL_NOTICE,
+  openDealOnBoard,
+  type ExistingOpenDeal,
 } from "@/lib/leads/negocio-aberto-duplicado";
 import type { Lead } from "@/lib/types/leads";
 import { createLeadSchema, type CreateLeadInput } from "@/lib/schemas/leads";
-import { camposExigidosNoDestino, validaCamposExigidos } from "@/lib/leads/campos-exigidos";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
+import { fieldsRequiredAtDestination, validateRequiredFields } from "@/lib/leads/campos-exigidos";
+import { readFormRecurrence } from "@/lib/leads/valor-recorrente";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import type { Contact } from "@/lib/types/contacts";
-import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
-import type { AlvoDeConversa } from "@/components/channels/SeletorDeCanalParaConversa";
-import { EcoDoValor } from "./EcoDoValor";
-import { SeletorDeContato } from "./SeletorDeContato";
+import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
+import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
+import { ValueEcho } from "./EcoDoValor";
+import { ContactPicker } from "./SeletorDeContato";
 
 interface FormShape {
   title: string;
@@ -84,14 +84,14 @@ export function NewLeadDialog({
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const currencyOfValue = org?.currency ?? MOEDA_PADRAO;
+  const currencyOfValue = org?.currency ?? DEFAULT_CURRENCY;
   const create = useCreateLead(pipelineId);
-  const [conversationOnCreate, setConversationOnCreate] = useState<AlvoDeConversa | null>(null);
+  const [conversationOnCreate, setConversationOnCreate] = useState<ConversationTarget | null>(null);
   const initialStage = useMemo(() => defaultStageId(stages), [stages]);
   const [contact, setContact] = useState<Contact | null>(null);
   const [fieldsOfDeal, setFieldsOfDeal] = useState<Record<string, unknown>>({});
   const [notice, setNotice] = useState<{
-    existente: NegocioAbertoExistente;
+    existente: ExistingOpenDeal;
     valores: FormShape;
     abrir: boolean;
   } | null>(null);
@@ -129,13 +129,13 @@ export function NewLeadDialog({
   const stageId = form.watch("stage_id");
 
   const fieldsRequired = useMemo(
-    () => camposExigidosNoDestino(settings, { stageId, desfecho: null }),
+    () => fieldsRequiredAtDestination(settings, { stageId, desfecho: null }),
     [settings, stageId],
   );
 
   const missingInStage = useMemo(
     () =>
-      validaCamposExigidos({
+      validateRequiredFields({
         lead: { custom_fields: fieldsOfDeal },
         settingsDoFunil: settings,
         destino: { stageId, desfecho: null },
@@ -155,7 +155,7 @@ export function NewLeadDialog({
 
   async function askBeforeOfSave(values: FormShape, openLocal: boolean) {
     const idOfContact = contactId ?? contact?.id ?? null;
-    const existing = negocioAbertoNoQuadro(leads ?? [], {
+    const existing = openDealOnBoard(leads ?? [], {
       pipelineId,
       contactId: idOfContact,
     });
@@ -184,14 +184,14 @@ export function NewLeadDialog({
     const reais = values.valueReais.trim();
     let valueCents: number | null = null;
     if (reais.length > 0) {
-      valueCents = parseReaisToCents(reais, currencyOfValue);
+      valueCents = parseCurrencyToCents(reais, currencyOfValue);
       if (valueCents === null) {
         form.setError("valueReais", { message: t("Invalid value") });
         return;
       }
     }
 
-    const read = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
       values.recorrenciaMeses,
       currencyOfValue,
@@ -238,9 +238,9 @@ export function NewLeadDialog({
 
     try {
       const response = await create.mutateAsync(parsed.data as CreateLeadInput);
-      const meta = (response as RespostaCriacaoDeLead | null | undefined)?.meta;
+      const meta = (response as CreateLeadResponse | null | undefined)?.meta;
       const notices = meta?.avisos ?? [];
-      if (!noticeAlreadyShown && notices.includes(AVISO_NEGOCIO_ABERTO_EXISTENTE)) {
+      if (!noticeAlreadyShown && notices.includes(EXISTING_OPEN_DEAL_NOTICE)) {
         const existingLocal = meta?.negocio_aberto_existente;
         toast.warning(t("This contact already has an open deal in this pipeline."), {
           description: existingLocal ? (
@@ -292,7 +292,7 @@ export function NewLeadDialog({
   function chooseContact(chosen: Contact | null) {
     setContact(chosen);
     if (chosen && !form.getValues("title").trim()) {
-      form.setValue("title", rotuloDoContato(chosen, t));
+      form.setValue("title", contactLabel(chosen, t));
     }
   }
 
@@ -308,7 +308,7 @@ export function NewLeadDialog({
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           {!contactId && (
             <>
-              <SeletorDeContato escolhido={contact} onEscolher={chooseContact} />
+              <ContactPicker escolhido={contact} onEscolher={chooseContact} />
               {missingContact && (
                 <p className="text-xs text-muted-foreground">
                   {t("Without a contact, this deal won't receive WhatsApp messages or enter automations.")}
@@ -359,14 +359,14 @@ export function NewLeadDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(currencyOfValue)})</Label>
+              <Label htmlFor="valueReais">{t("Value")} ({currencySymbol(currencyOfValue)})</Label>
               <Input
                 id="valueReais"
                 inputMode="decimal"
                 placeholder="0,00"
                 {...form.register("valueReais")}
               />
-              <EcoDoValor control={form.control} moeda={currencyOfValue} />
+              <ValueEcho control={form.control} moeda={currencyOfValue} />
               {form.formState.errors.valueReais && (
                 <p className="text-xs text-error-fg">
                   {form.formState.errors.valueReais.message}
@@ -386,7 +386,7 @@ export function NewLeadDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
-                {t("Recurring value (monthly)")} ({simboloDaMoeda(currencyOfValue)})
+                {t("Recurring value (monthly)")} ({currencySymbol(currencyOfValue)})
               </Label>
               <Input
                 id="valorRecorrenteReais"
@@ -394,7 +394,7 @@ export function NewLeadDialog({
                 placeholder="0,00"
                 {...form.register("valorRecorrenteReais")}
               />
-              <EcoDoValor
+              <ValueEcho
                 control={form.control}
                 moeda={currencyOfValue}
                 campo="valorRecorrenteReais"
@@ -504,7 +504,7 @@ export function NewLeadDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-      {conversationOnCreate && <AbrirConversaAposSalvar alvo={conversationOnCreate} />}
+      {conversationOnCreate && <OpenConversationAfterSave alvo={conversationOnCreate} />}
     </Dialog>
   );
 }

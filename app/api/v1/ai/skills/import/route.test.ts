@@ -7,7 +7,7 @@
 // Symbol doesn't match across realms); with the real runtime's global File (Node), the
 // roundtrip preserves the zip's exact bytes.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 import { zipSync, strToU8 } from "fflate";
 
@@ -60,7 +60,7 @@ function mockAuthzOk() {
 function postReq(zipBytes: Uint8Array, filename = "skill.zip") {
   const form = new FormData();
   form.set("file", new File([zipBytes as BlobPart], filename, { type: "application/zip" }));
-  return pedidoComTamanho("http://localhost/api/v1/ai/skills/import", {
+  return requestWithSize("http://localhost/api/v1/ai/skills/import", {
     method: "POST",
     body: form,
   });
@@ -205,7 +205,7 @@ corpo`;
   it("'file' field missing → 400 invalid_request", async () => {
     mockAuthzOk();
     const form = new FormData();
-    const req = await pedidoComTamanho("http://localhost/api/v1/ai/skills/import", {
+    const req = await requestWithSize("http://localhost/api/v1/ai/skills/import", {
       method: "POST",
       body: form,
     });

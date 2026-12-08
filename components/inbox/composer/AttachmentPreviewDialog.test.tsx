@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { AttachmentPreviewDialog } from "./AttachmentPreviewDialog";
-import { anexoLevaLegenda, indiceDaLegenda } from "@/components/inbox/media/legenda-do-anexo";
+import { attachmentSupportsCaption, captionIndex } from "@/components/inbox/media/legenda-do-anexo";
 
 const fileLocal = (nameLocal: string, typeLocal: string) =>
   new File([new Uint8Array([1, 2, 3])], nameLocal, { type: typeLocal });
@@ -94,16 +94,16 @@ describe("The dialog requests a caption only where it is delivered (#3151)", () 
 
 describe("The pure sending rule (#3151)", () => {
   it("anexoLevaLegenda: audio has no caption; image, video and document do", () => {
-    expect(anexoLevaLegenda(AUDIO)).toBe(false);
-    expect(anexoLevaLegenda(IMAGE)).toBe(true);
-    expect(anexoLevaLegenda(VIDEO)).toBe(true);
-    expect(anexoLevaLegenda(DOCUMENT)).toBe(true);
+    expect(attachmentSupportsCaption(AUDIO)).toBe(false);
+    expect(attachmentSupportsCaption(IMAGE)).toBe(true);
+    expect(attachmentSupportsCaption(VIDEO)).toBe(true);
+    expect(attachmentSupportsCaption(DOCUMENT)).toBe(true);
   });
 
   it("indiceDaLegenda: the FIRST accepting item, or `-1` when none accepts", () => {
-    expect(indiceDaLegenda([IMAGE, AUDIO])).toBe(0);
-    expect(indiceDaLegenda([AUDIO, IMAGE])).toBe(1);
-    expect(indiceDaLegenda([AUDIO, AUDIO])).toBe(-1);
-    expect(indiceDaLegenda([])).toBe(-1);
+    expect(captionIndex([IMAGE, AUDIO])).toBe(0);
+    expect(captionIndex([AUDIO, IMAGE])).toBe(1);
+    expect(captionIndex([AUDIO, AUDIO])).toBe(-1);
+    expect(captionIndex([])).toBe(-1);
   });
 });

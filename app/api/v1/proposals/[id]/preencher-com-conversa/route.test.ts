@@ -4,18 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { montarDocumentoDaProposta } from "@/lib/propostas/documento/documento-da-proposta";
-import { sugerirValoresDaConversa } from "@/lib/propostas/preencher-com-conversa";
+import { buildProposalDocument } from "@/lib/propostas/documento/documento-da-proposta";
+import { suggestConversationValues } from "@/lib/propostas/preencher-com-conversa";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/propostas/documento/documento-da-proposta", () => ({ montarDocumentoDaProposta: vi.fn() }));
+vi.mock("@/lib/propostas/documento/documento-da-proposta", () => ({ buildProposalDocument: vi.fn() }));
 vi.mock("@/lib/propostas/preencher-com-conversa", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/propostas/preencher-com-conversa")>();
-  return { ...real, sugerirValoresDaConversa: vi.fn() };
+  return { ...real, suggestConversationValues: vi.fn() };
 });
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -134,7 +134,7 @@ function buildWorld(opts: WorldOptions = {}) {
 
   vi.mocked(createAdminClient).mockReturnValue(supabase as never);
 
-  vi.mocked(montarDocumentoDaProposta).mockImplementation(async () => {
+  vi.mocked(buildProposalDocument).mockImplementation(async () => {
     builtDocument = true;
     if (opts.camposFaltando === undefined) {
       return { camposFaltando: [{ caminho: "project.objective", rotulo: "Project goal", onde: "briefing", secoes: [] }] } as never;
@@ -143,7 +143,7 @@ function buildWorld(opts: WorldOptions = {}) {
     return { camposFaltando: opts.camposFaltando } as never;
   });
 
-  vi.mocked(sugerirValoresDaConversa).mockImplementation(async (input) => {
+  vi.mocked(suggestConversationValues).mockImplementation(async (input) => {
     suggestCalled = true;
     receivedFields = input.campos;
     if (opts.lancarNoSugerir === "orcamento") {

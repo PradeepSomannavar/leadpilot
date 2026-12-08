@@ -20,7 +20,7 @@ interface RereadConversation {
 }
 
 
-export async function assumirConversaAoAbrir(
+export async function takeOverConversationOnOpen(
   conversationId: string,
   { userId, t }: ContextoDoClaim,
 ): Promise<boolean> {

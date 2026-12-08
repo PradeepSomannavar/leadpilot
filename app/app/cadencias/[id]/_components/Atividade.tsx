@@ -5,16 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 type Deal = { id: string; title: string; status: string };
 type Enrollment = { id: string; status: string; motivo_parada: string | null; emails_enviados: number; aberturas: number; rastreio_consentido: boolean; ultimo_erro: string | null; created_at: string; proximo_em: string; crm_leads: { title: string } | null };
 type EventRow = { id: string; enrollment_id: string; tipo: string; passo_id: string | null; created_at: string };
 type Page<T> = { data: T[]; meta: { cursor: string | null } };
 const EVENT_LABELS: Record<string, string> = { inscrito: "Enrollment created.", email_enviado: "Email sent", aberto: "Open recorded", tarefa_criada: "Task created", parada: "Enrollment stopped", concluida: "Enrollment completed", descadastrou: "Recipient unsubscribed", limite_diario_atingido: "Daily limit reached", email_falhou: "Step failed", reinscrito: "New enrollment", clicado: "Click recorded", ramo_sim: "Branch: yes", ramo_nao: "Branch: no" };
-export function Atividade({ id, ativa: active }: { id: string; ativa: boolean }) {
+export function Activity({ id, ativa: active }: { id: string; ativa: boolean }) {
   const t = useT();
-  const locale = useTagDeIdioma();
+  const locale = useLanguageTag();
   const formatTimestamp = (value: string) => new Date(value).toLocaleString(locale);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);

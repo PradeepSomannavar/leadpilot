@@ -1,7 +1,7 @@
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const CONSUMER_KEY = "escalacao.caso-na-central";
@@ -55,7 +55,7 @@ async function open(row: EventRow, caseId: string): Promise<HandlerResult> {
     .select("locale")
     .eq("id", row.organization_id)
     .maybeSingle();
-  const language = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
+  const language = normalizeLanguage((org as { locale?: string | null } | null)?.locale);
 
   const { error: errorOfInsert } = await admin.from("agent_inbox_items").insert({
     organization_id: row.organization_id,
@@ -63,8 +63,8 @@ async function open(row: EventRow, caseId: string): Promise<HandlerResult> {
 
 
     severity: "warn",
-    title: traduzir("The AI asked the team for help", language),
-    body: traduzir("Open the case to reply. The AI keeps assisting the client in the meantime.", language),
+    title: translate("The AI asked the team for help", language),
+    body: translate("Open the case to reply. The AI keeps assisting the client in the meantime.", language),
     ref_kind: "agent_case",
     ref_id: caseId,
   });
@@ -94,7 +94,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   return row.event_type === "ai.case_opened" ? open(row, caseId) : close(row, caseId);
 }
 
-export const casoNaCentralHandler: EventHandler = {
+export const caseInCentralHandler: EventHandler = {
   key: CONSUMER_KEY,
   naOrgParada: "roda",
   events: ["ai.case_opened", "ai.case_closed"],

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
-import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
-import { INTERNOS, transporteMeta } from "@/lib/plataformas-de-anuncio/meta/conversions";
-import type { ConversaoOffline } from "@/lib/plataformas-de-anuncio/types";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
+import { stampContactAttribution } from "@/lib/leads/atribuicao-de-anuncio";
+import { INTERNALS, metaTransport } from "@/lib/plataformas-de-anuncio/meta/conversions";
+import type { OfflineConversion } from "@/lib/plataformas-de-anuncio/types";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "22222222-2222-2222-2222-222222222222";
@@ -38,17 +38,17 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
 
 
   const entry = mapInboundPayload(payload);
-  const assignment = extrairAtribuicaoDoInbound(payload);
+  const assignment = extractInboundAttribution(payload);
   expect(assignment).not.toBeNull();
 
   const rpc = vi.fn().mockResolvedValue({ error: null });
-  await estamparAtribuicaoDoContato({ rpc } as never, ORG, CONTACT, assignment!);
+  await stampContactAttribution({ rpc } as never, ORG, CONTACT, assignment!);
 
 
 
   const metadata = (rpc.mock.calls[0]?.[1] as { p_metadata: Record<string, unknown> }).p_metadata;
 
-  const reading = await lerAtribuicao(
+  const reading = await readAttribution(
     adminOfContact({
       phone_number: `+${entry.phone ?? PHONE}`,
       source_metadata: metadata,
@@ -59,7 +59,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
   expect(reading.temAtribuicao).toBe(true);
   if (!reading.temAtribuicao) throw new Error("sem atribuição");
 
-  const conversion: ConversaoOffline = {
+  const conversion: OfflineConversion = {
     organizationId: ORG,
     leadId: LEAD,
     evento: "Purchase",
@@ -76,7 +76,7 @@ async function eventDoForm(payload: Record<string, unknown>): Promise<EventInWir
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-  const result = await transporteMeta.enviar(credential, conversion);
+  const result = await metaTransport.enviar(credential, conversion);
   expect(result.tipo).toBe("ok");
 
   const init = spy.mock.calls[0]?.[1] as RequestInit;
@@ -104,7 +104,7 @@ describe("the sale of the form lead leaves with the PAGE identity", () => {
 
     expect(ev.user_data.fbc).toMatch(/^fb\.1\.\d+\.IwAR_FORMULARIO$/);
     expect(ev.user_data.fbp).toBeUndefined();
-    expect(ev.user_data.ph).toEqual([INTERNOS.hash(PHONE)]);
+    expect(ev.user_data.ph).toEqual([INTERNALS.hash(PHONE)]);
     expect(ev.custom_data).toEqual({ value: 497, currency: "BRL" });
   });
 
@@ -120,7 +120,7 @@ describe("the sale of the form lead leaves with the PAGE identity", () => {
     expect(ev.action_source).toBe("system_generated");
     expect(ev.user_data.ctwa_clid).toBeUndefined();
     expect(ev.user_data.fbc).toBe(FBC);
-    expect(ev.user_data.ph).toEqual([INTERNOS.hash(PHONE)]);
+    expect(ev.user_data.ph).toEqual([INTERNALS.hash(PHONE)]);
   });
 
   it("with `fbc` and `fbp`, both identifiers go on the body", async () => {
@@ -137,7 +137,7 @@ describe("the sale of the form lead leaves with the PAGE identity", () => {
   });
 
   it("Google's `gclid` continues on its usual path — it doesn't become a page identity", async () => {
-    const r = extrairAtribuicaoDoInbound({ gclid: "Cj0KCQjw-gclid", utm_source: "google" });
+    const r = extractInboundAttribution({ gclid: "Cj0KCQjw-gclid", utm_source: "google" });
     expect(r).toMatchObject({ plataforma: "google_ads", sourceId: "Cj0KCQjw-gclid" });
 
 

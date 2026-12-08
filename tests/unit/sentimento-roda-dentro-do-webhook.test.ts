@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/workers/ai-sentiment-worker", () => ({ processSentiment: vi.fn() }));
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { comOrigemDeRequest } from "@/lib/event-log/origem-do-dreno";
+import { withRequestOrigin } from "@/lib/event-log/origem-do-dreno";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";
 
@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe("sentimento drenado dentro do webhook", () => {
   it("mede na hora, sem adiar para depois do turno do agente", async () => {
-    const r = await comOrigemDeRequest(() => aiSentimentHandler.handle(row));
+    const r = await withRequestOrigin(() => aiSentimentHandler.handle(row));
 
     expect(processSentiment, "o sentimento foi adiado dentro do webhook").toHaveBeenCalledTimes(1);
     expect(r.status).toBe("ok");

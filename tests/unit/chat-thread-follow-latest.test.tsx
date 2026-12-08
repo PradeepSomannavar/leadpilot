@@ -9,17 +9,17 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({ useMessagesRealtime: () =>
   fetchNextPage: state.fetch, refetch: vi.fn(),
 }) }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
-vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ usePassagensDaConversa: () => [] }));
+vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ useConversationHandoffs: () => [] }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({ useClaimConversation: () => ({ mutate: vi.fn() }) }));
 vi.mock("@/hooks/inbox/useDeleteNote", () => ({ useDeleteNote: () => ({ mutate: vi.fn() }) }));
-vi.mock("@/hooks/inbox/useAlterarMensagem", () => ({ useAlterarMensagem: () => ({ editar: {}, apagar: {}, ocultar: {}, restaurar: {} }) }));
+vi.mock("@/hooks/inbox/useAlterarMensagem", () => ({ useEditMessage: () => ({ editar: {}, apagar: {}, ocultar: {}, restaurar: {} }) }));
 vi.mock("@/hooks/ai/useDebugToggle", () => ({ useDebugToggle: () => ({ enabled: false }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ role: "agent" }), useUser: () => ({ id: "u-1" }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/components/inbox/MessageBubble", () => ({ MessageBubble: ({ message }: { message: Message }) => <div>{message.body}</div> }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
-vi.mock("@/components/inbox/PassagemCard", () => ({ PassagemCard: () => null }));
+vi.mock("@/components/inbox/PassagemCard", () => ({ ConversationHandoffCard: () => null }));
 import { ChatThread } from "@/components/inbox/ChatThread";
 
 const scroll = vi.fn();

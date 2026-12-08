@@ -256,7 +256,7 @@ const NAME_OF_FIELD: Record<string, string> = {
 };
 
 
-export function listaLegivel(fields: string[]): string {
+export function readableList(fields: string[]): string {
   const names = fields.map((c) => NAME_OF_FIELD[c] ?? c);
   if (names.length === 0) return "nada";
   if (names.length === 1) return names[0]!;

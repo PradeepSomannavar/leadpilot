@@ -5,7 +5,7 @@ const network = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: network }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { VozDoAgente } from "@/app/app/ai/agents/[id]/_components/VozDoAgente";
+import { AgentVoice } from "@/app/app/ai/agents/[id]/_components/VozDoAgente";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
 function postponed<T>() {
@@ -30,7 +30,7 @@ async function answerAfterOfDesmontar(arrive: (g: ReturnType<typeof postponed<un
   const coletar = (reason: unknown) => rejections.push(reason);
   process.on("unhandledRejection", coletar);
   try {
-    const { unmount } = render(<VozDoAgente agentId="44444444-4444-4444-8444-444444444444" />);
+    const { unmount } = render(<AgentVoice agentId="44444444-4444-4444-8444-444444444444" />);
     expect(network.get).toHaveBeenCalledWith("/api/v1/ai/voz");
     unmount();
     Reflect.deleteProperty(globalThis, "window");
@@ -63,7 +63,7 @@ describe("VozDoAgente after dismantling (verify 1.108.0)", () => {
     );
     const { unmount } = render(
       <IdiomaProvider locale="pt-BR">
-        <VozDoAgente agentId="44444444-4444-4444-8444-444444444444" />
+        <AgentVoice agentId="44444444-4444-4444-8444-444444444444" />
       </IdiomaProvider>,
     );
     await act(async () => {

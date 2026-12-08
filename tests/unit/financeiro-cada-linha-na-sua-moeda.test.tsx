@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-import { ListaDeLancamentos, type Lancamento } from "@/app/app/faturamento/_lancamentos";
-import { Recorrencias, type Recorrencia } from "@/app/app/settings/tenant/financeiro/_recorrencias";
+import { LedgerEntryList, type LedgerEntry } from "@/app/app/faturamento/_lancamentos";
+import { Recurrences, type Recurrence } from "@/app/app/settings/tenant/financeiro/_recorrencias";
 
 
 const withoutNbsp = (s: string) => s.replace(/[  ]/g, " ");
 
-function launch(id: string, currency: string, description: string): Lancamento {
+function launch(id: string, currency: string, description: string): LedgerEntry {
   return {
     id,
     direction: "in",
@@ -22,7 +22,7 @@ function launch(id: string, currency: string, description: string): Lancamento {
   };
 }
 
-function recurrence(id: string, currency: string, name: string): Recorrencia {
+function recurrence(id: string, currency: string, name: string): Recurrence {
   return {
     id,
     name,
@@ -42,7 +42,7 @@ function rowOf(text: string): string {
 describe("period releases", () => {
   const build = () =>
     render(
-      <ListaDeLancamentos
+      <LedgerEntryList
         lancamentos={[
           launch("l-brl", "BRL", "Aluguel da sala"),
           launch("l-eur", "EUR", "Material importado"),
@@ -74,7 +74,7 @@ describe("period releases", () => {
 describe("recurring releases", () => {
   const build = () =>
     render(
-      <Recorrencias
+      <Recurrences
         recorrencias={[
           recurrence("r-brl", "BRL", "Rent"),
           recurrence("r-eur", "EUR", "Licença anual"),

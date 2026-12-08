@@ -3,18 +3,18 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { configuracaoAgenciaSchema, type ConfiguracaoAgencia } from "@/lib/agencias/schema";
+import { agencySettingsSchema, type AgencySettings } from "@/lib/agencias/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function CardDeAgencia({
+export function AgencyCard({
   organizationId,
   inicial,
   utilizadas,
   podeEditar,
 }: {
   organizationId: string;
-  inicial: ConfiguracaoAgencia;
+  inicial: AgencySettings;
   utilizadas: number;
   podeEditar: boolean;
 }) {
@@ -27,7 +27,7 @@ export function CardDeAgencia({
   const [mensagem, setMensagem] = useState("");
   async function salvar(event: FormEvent) {
     event.preventDefault();
-    const parsed = configuracaoAgenciaSchema.safeParse({
+    const parsed = agencySettingsSchema.safeParse({
       habilitada,
       clientes_inclusos: inclusos,
       limite_clientes: limite.trim() ? Number(limite) : NaN,

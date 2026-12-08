@@ -6,14 +6,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { TiposDeAgendamentoClient, type TipoRow } from "./_client";
+import { AppointmentTypesClient, type AppointmentTypeRow } from "./_client";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
-const TIPO: TipoRow = {
+const TIPO: AppointmentTypeRow = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Retirada de pedido",
   slug: "retirada-de-pedido",
@@ -33,13 +33,13 @@ const TIPO: TipoRow = {
   default_price_cents: null,
 };
 
-function montar(props: Partial<React.ComponentProps<typeof TiposDeAgendamentoClient>> = {}) {
+function montar(props: Partial<React.ComponentProps<typeof AppointmentTypesClient>> = {}) {
   // Um filho desta tela (o cartão do Google) consulta por react-query; sem o
   // provider o render morre antes de chegar à lista, que é o que se mede aqui.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-    <TiposDeAgendamentoClient
+    <AppointmentTypesClient
       tiposIniciais={[]}
       pessoas={[]}
       podeEditar

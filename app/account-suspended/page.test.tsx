@@ -42,7 +42,7 @@ vi.mock("@/lib/auth/server", () => ({
   }),
   // The SESSION check (the `loadAuthUser` embed) is what the layout's `resolveActiveOrg`
   // uses; `statusNaSessao` only differs from the database in the mismatch case.
-  orgAtivaSemPortao: async () => scenario.semOrgAtiva ? null : ({
+  activeOrganizationWithoutGate: async () => scenario.semOrgAtiva ? null : ({
     orgId: scenario.B, name: "Empresa B", role: scenario.papel,
     org_status: scenario.statusNaSessao ?? scenario.status[scenario.B],
   }),
@@ -66,12 +66,12 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: scenario.logWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => scenario.cobranca }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => scenario.cobranca }));
 vi.mock("@/lib/cobranca/hub", async (original) => ({
   ...await original<typeof Hub>(),
-  lerPainelDoHub: async () => null,
+  readHubDashboard: async () => null,
 }));
-vi.mock("@/lib/branding/saida", () => ({ emailDeSuporte: async () => scenario.suporte }));
+vi.mock("@/lib/branding/saida", () => ({ supportEmail: async () => scenario.suporte }));
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: vi.fn() }));
 vi.mock("@/app/app/lgpd/requests/RequestsTable", () => ({
   RequestsTable: ({ baseDoPedido: requestBase }: { baseDoPedido?: string }) => <p data-testid="lgpd-lista">{requestBase}</p>,
@@ -82,7 +82,7 @@ vi.mock("@/app/app/lgpd/requests/[id]/_client", () => ({
   ),
 }));
 vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({
-  OutrasOrganizacoes: ({ outras: otherOrganizations }: { outras: Array<{ id: string; nome: string }> }) => (
+  OtherOrganizations: ({ outras: otherOrganizations }: { outras: Array<{ id: string; nome: string }> }) => (
     <p data-testid="outras">{otherOrganizations.map((o) => o.nome).join(",")}</p>
   ),
 }));

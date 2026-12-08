@@ -1,2 +1,2 @@
 
-export const MIN_TOKENS_DE_ENTRADA_PARA_CACHE = 1024;
+export const MIN_INPUT_TOKENS_FOR_CACHE = 1024;

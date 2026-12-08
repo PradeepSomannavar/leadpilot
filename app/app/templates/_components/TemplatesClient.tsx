@@ -34,21 +34,21 @@ import { Plus } from "@/lib/ui/icons";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
-  CHAVE_DOS_GRUPOS,
-  CHAVE_DOS_TEMPLATES,
-  useGruposDeRespostas,
+  GROUPS_KEY,
+  MESSAGE_TEMPLATES_KEY,
+  useReplyGroups,
   useMessageTemplates,
-  useMoverGrupo,
-  useMoverTemplate,
-  type GrupoDeRespostas,
+  useMoveGroup,
+  useMoveTemplate,
+  type ReplyGroup,
   type MessageTemplate,
 } from "@/hooks/inbox/useMessageTemplates";
-import { secoesDeRespostas } from "@/lib/templates/grupos";
+import { replySections } from "@/lib/templates/grupos";
 import { TemplateFormDialog } from "./TemplateFormDialog";
-import { ExportarRespostasButton, ImportarRespostasDialog } from "./BlueprintDeRespostas";
-import { ListaDeRespostas, chaveDaSecao } from "./ListaDeRespostas";
+import { ExportRepliesButton, ImportRepliesDialog } from "./BlueprintDeRespostas";
+import { RepliesList, sectionKey } from "./ListaDeRespostas";
 
-const TEMPLATES_KEY = CHAVE_DOS_TEMPLATES;
+const TEMPLATES_KEY = MESSAGE_TEMPLATES_KEY;
 
 interface Props {
   canShare: boolean;
@@ -59,10 +59,10 @@ interface Props {
 export function TemplatesClient({ canShare, currentUserId }: Props) {
   const t = useT();
   const { data: templates, isLoading } = useMessageTemplates();
-  const { data: grupos } = useGruposDeRespostas();
+  const { data: grupos } = useReplyGroups();
   const qc = useQueryClient();
-  const mover = useMoverTemplate();
-  const moverGrupo = useMoverGrupo();
+  const mover = useMoveTemplate();
+  const moverGrupo = useMoveGroup();
   const del = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/message-templates/${id}`),
     onError: showApiError,
@@ -99,7 +99,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   const lista = React.useMemo(() => {
     const base = templates ?? [];
     if (!ordemOtimista) return base;
-    const secoes = secoesDeRespostas(base, grupos);
+    const secoes = replySections(base, grupos);
     if (!secoes) {
       const porId = new Map(base.map((template) => [template.id, template]));
       const ordenada = ordemOtimista.ids.flatMap((id) => {
@@ -112,7 +112,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     // Agrupada: a ordem otimista vale para UMA seção. As demais ficam como
     // vieram do servidor, e a lista é remontada na ordem das seções.
     return secoes.flatMap((secao) => {
-      if (chaveDaSecao(secao.grupo) !== ordemOtimista.chave) return secao.respostas;
+      if (sectionKey(secao.grupo) !== ordemOtimista.chave) return secao.respostas;
       const porId = new Map(secao.respostas.map((template) => [template.id, template]));
       const ordenada = ordemOtimista.ids.flatMap((id) => {
         const achado = porId.get(id);
@@ -148,15 +148,15 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   const salvarGrupo = useMutation({
     mutationFn: async ({ id, nome }: { id: string | null; nome: string }) =>
       id === null
-        ? apiClient.post<{ data: GrupoDeRespostas }>("/api/v1/message-template-groups", {
+        ? apiClient.post<{ data: ReplyGroup }>("/api/v1/message-template-groups", {
             name: nome,
           })
-        : apiClient.patch<{ data: GrupoDeRespostas }>(`/api/v1/message-template-groups/${id}`, {
+        : apiClient.patch<{ data: ReplyGroup }>(`/api/v1/message-template-groups/${id}`, {
             name: nome,
           }),
     onError: showApiError,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: CHAVE_DOS_GRUPOS });
+      void qc.invalidateQueries({ queryKey: GROUPS_KEY });
       void qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
     },
   });
@@ -168,7 +168,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     onSuccess: () => {
       // As respostas do grupo voltam a "sem grupo" pelo banco (`on delete set
       // null`): a lista de respostas muda junto, e o cache dela é invalidado.
-      void qc.invalidateQueries({ queryKey: CHAVE_DOS_GRUPOS });
+      void qc.invalidateQueries({ queryKey: GROUPS_KEY });
       void qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
       toast.success(t("Group deleted. Its replies stay in the list."));
     },
@@ -184,7 +184,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     const mesmaSecao = destination.droppableId === source.droppableId;
     if (mesmaSecao && destination.index === source.index) return;
 
-    const secoes = secoesDeRespostas(templates ?? [], grupos);
+    const secoes = replySections(templates ?? [], grupos);
     if (!secoes) {
       // Lista plana: o caminho de antes dos grupos, sem nenhuma seção.
       const ids = (templates ?? []).map((template) => template.id);
@@ -207,8 +207,8 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
       return;
     }
 
-    const origem = secoes.find((secao) => chaveDaSecao(secao.grupo) === source.droppableId);
-    const destino = secoes.find((secao) => chaveDaSecao(secao.grupo) === destination.droppableId);
+    const origem = secoes.find((secao) => sectionKey(secao.grupo) === source.droppableId);
+    const destino = secoes.find((secao) => sectionKey(secao.grupo) === destination.droppableId);
     if (!origem || !destino) return;
     const ids = destino.respostas
       .map((template) => template.id)
@@ -252,7 +252,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   };
 
   /** Sobe (-1) ou desce (+1) um grupo na ordem — a mesma rota do arrasto. */
-  const moverGrupoNaLista = (grupo: GrupoDeRespostas, direcao: -1 | 1) => {
+  const moverGrupoNaLista = (grupo: ReplyGroup, direcao: -1 | 1) => {
     const ordenados = [...(grupos ?? [])].sort(
       (a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || a.name.localeCompare(b.name),
     );
@@ -301,15 +301,15 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
             As duas rotas pedem `manager+` — o mesmo `canShare` do grupo. */}
         {canShare && (
           <>
-            <ExportarRespostasButton />
-            <ImportarRespostasDialog />
+            <ExportRepliesButton />
+            <ImportRepliesDialog />
           </>
         )}
       </div>
       {!templates?.length ? (
         <p className="text-sm text-muted-foreground">{t("No quick replies yet.")}</p>
       ) : (
-        <ListaDeRespostas
+        <RepliesList
           templates={lista}
           grupos={grupos}
           podeMover={canModify}

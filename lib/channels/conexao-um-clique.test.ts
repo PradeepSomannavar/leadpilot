@@ -18,44 +18,44 @@ const h = vi.hoisted(() => ({
   marca: vi.fn(),
 }));
 
-vi.mock("./zernio/credentials", () => ({ chaveDaInstalacao: h.chave }));
+vi.mock("./zernio/credentials", () => ({ installationKey: h.chave }));
 vi.mock("./connect", () => ({
   PARTNER_CHANNEL_LABEL: "Parceiro",
   findPartnerSession: h.find,
   savePartnerSession: h.save,
-  segredoAtualDoWebhook: h.segredoAtual,
-  registrarNoWebhookDaInstalacao: h.registrar,
+  currentWebhookSecret: h.segredoAtual,
+  registerWithInstallationWebhook: h.registrar,
 }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: h.marca }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
 vi.mock("./zernio/conexao-pela-instalacao", async (original) => ({
   ...(await original<typeof ConexaoPelaInstalacao>()),
-  garantirPerfil: h.garantirPerfil,
-  whatsappDoPerfil: h.whatsappDoPerfil,
-  urlDaPaginaDeConexao: h.urlDaPagina,
-  contaConectadaNoPerfil: h.contaNoPerfil,
+  ensureProfile: h.garantirPerfil,
+  profileWhatsApp: h.whatsappDoPerfil,
+  connectionPageUrl: h.urlDaPagina,
+  connectedAccountInProfile: h.contaNoPerfil,
 }));
 vi.mock("@/lib/cobranca/limites", async (original) => ({
   ...(await original<typeof Limites>()),
-  lerLimiteDoPlano: h.limite,
+  readPlanLimit: h.limite,
 }));
 vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: async (_db: unknown, v: string) => `cifrado:${v}`,
 }));
 
 import {
-  ErroDaConexaoUmClique,
-  concluirConexaoUmClique,
-  iniciarConexaoUmClique,
-  type ContextoDaConexao,
+  OneClickConnectionError,
+  completeOneClickConnection,
+  startOneClickConnection,
+  type ConnectionContext,
 } from "./conexao-um-clique";
-import { emitirEstadoDaVolta, verificarEstadoDaVolta } from "./estado-da-volta";
+import { issueCallbackState, verifyCallbackState } from "./estado-da-volta";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const PROFILE = "a".repeat(24);
 const ACCOUNT = "b".repeat(24);
 const SECRET = "segredo-interno-de-teste-123";
 const NOW = new Date("2026-10-20T20:00:00Z");
-const ctx: ContextoDaConexao = {
+const ctx: ConnectionContext = {
   organizationId: ORG,
   organizationNome: "Loja da Ana",
   userId: "22222222-2222-4222-8222-222222222222",
@@ -116,32 +116,32 @@ beforeEach(() => {
   h.marca.mockResolvedValue({ nome: "Marca Exemplo", origens: { nome: "banco", cor: "banco" } });
 });
 
-async function rejection(p: Promise<unknown>): Promise<ErroDaConexaoUmClique> {
+async function rejection(p: Promise<unknown>): Promise<OneClickConnectionError> {
   const errorLocal = await p.then(
     () => null,
     (e: unknown) => e,
   );
-  expect(errorLocal).toBeInstanceOf(ErroDaConexaoUmClique);
-  return errorLocal as ErroDaConexaoUmClique;
+  expect(errorLocal).toBeInstanceOf(OneClickConnectionError);
+  return errorLocal as OneClickConnectionError;
 }
 
 describe("Start", () => {
   it("Without the installation key, one-click connection is unavailable", async () => {
     h.chave.mockResolvedValue(null);
-    expect((await rejection(iniciarConexaoUmClique(admin, ctx, options))).status).toBe(404);
+    expect((await rejection(startOneClickConnection(admin, ctx, options))).status).toBe(404);
     expect(h.garantirPerfil).not.toHaveBeenCalled();
   });
 
   it("An active own-key connection is not overwritten", async () => {
     h.find.mockResolvedValue({ ...sessionOfInstallation, pelaInstalacao: false, hasApiKey: true });
-    expect((await rejection(iniciarConexaoUmClique(admin, ctx, options))).code).toBe("state_conflict");
+    expect((await rejection(startOneClickConnection(admin, ctx, options))).code).toBe("state_conflict");
     expect(h.garantirPerfil).not.toHaveBeenCalled();
   });
 
   it("A plan without capacity rejects BEFORE any provider call", async () => {
     h.limite.mockResolvedValue(1);
     inUsage = 1;
-    const errorLocal2 = await rejection(iniciarConexaoUmClique(admin, ctx, options));
+    const errorLocal2 = await rejection(startOneClickConnection(admin, ctx, options));
     expect(errorLocal2.code).toBe("plan_limit_reached");
     expect(errorLocal2.message).toMatch(/1 connected number/);
     expect(h.garantirPerfil).not.toHaveBeenCalled();
@@ -152,7 +152,7 @@ describe("Start", () => {
     h.limite.mockResolvedValue(1);
     inUsage = 1;
     h.find.mockResolvedValue(sessionOfInstallation);
-    await iniciarConexaoUmClique(admin, ctx, options);
+    await startOneClickConnection(admin, ctx, options);
     expect(queriesOfSlot).toBe(0);
     expect(h.garantirPerfil).toHaveBeenCalledWith("chave-da-instalacao", {
       id: ORG,
@@ -165,12 +165,12 @@ describe("Start", () => {
 
   it("Without white-label branding, the profile has no prefix", async () => {
     h.marca.mockResolvedValue({ nome: "Produto", origens: { nome: "padrao", cor: "padrao" } });
-    await iniciarConexaoUmClique(admin, ctx, options);
+    await startOneClickConnection(admin, ctx, options);
     expect(h.garantirPerfil.mock.calls[0]?.[1]).toMatchObject({ marca: null });
   });
 
   it("A profile without a number returns the page with a signed return for THIS organization and profile", async () => {
-    const start = await iniciarConexaoUmClique(admin, ctx, options);
+    const start = await startOneClickConnection(admin, ctx, options);
     expect(start).toEqual({ tipo: "pagina", url: "https://provedor.test/cadastro" });
     const request = h.urlDaPagina.mock.calls[0]?.[1] as {
       redirectUrl: string;
@@ -181,7 +181,7 @@ describe("Start", () => {
     expect(request.idioma).toBe("en");
     const prefix = "https://crm.exemplo.com/auth/partner-return/";
     expect(request.redirectUrl.startsWith(prefix)).toBe(true);
-    const state = verificarEstadoDaVolta(request.redirectUrl.slice(prefix.length), {
+    const state = verifyCallbackState(request.redirectUrl.slice(prefix.length), {
       segredo: SECRET,
       agora: NOW,
     });
@@ -195,7 +195,7 @@ describe("Start", () => {
       telefone: "+5511987650000",
       nome: "Loja da Ana",
     });
-    const startLocal = await iniciarConexaoUmClique(admin, ctx, options);
+    const startLocal = await startOneClickConnection(admin, ctx, options);
     expect(startLocal).toMatchObject({
       tipo: "concluida",
       channelSessionId: "sessao-nova",
@@ -215,7 +215,7 @@ describe("Start", () => {
 
 describe("Complete", () => {
   const stateValid = () =>
-    emitirEstadoDaVolta(
+    issueCallbackState(
       { organizationId: ORG, userId: ctx.userId, profileId: PROFILE },
       { segredo: SECRET, agora: NOW },
     );
@@ -224,7 +224,7 @@ describe("Complete", () => {
     [
       "de outra organização",
       () =>
-        emitirEstadoDaVolta(
+        issueCallbackState(
           {
             organizationId: "33333333-3333-4333-8333-333333333333",
             userId: ctx.userId,
@@ -236,7 +236,7 @@ describe("Complete", () => {
     [
       "vencido",
       () =>
-        emitirEstadoDaVolta(
+        issueCallbackState(
           { organizationId: ORG, userId: ctx.userId, profileId: PROFILE },
           { segredo: SECRET, agora: new Date(NOW.getTime() - 31 * 60 * 1000) },
         ),
@@ -244,7 +244,7 @@ describe("Complete", () => {
     ["forjado", () => "x".repeat(30) + "." + "0".repeat(64)],
   ])("State %s completes nothing", async (_name, generate) => {
     const errorLocal3 = await rejection(
-      concluirConexaoUmClique(admin, ctx, { estado: generate(), accountId: ACCOUNT, profileId: PROFILE }),
+      completeOneClickConnection(admin, ctx, { estado: generate(), accountId: ACCOUNT, profileId: PROFILE }),
     );
     expect(errorLocal3.status).toBe(400);
     expect(h.contaNoPerfil).not.toHaveBeenCalled();
@@ -253,7 +253,7 @@ describe("Complete", () => {
 
   it("A URL profile differing from the signed profile does not complete", async () => {
     const errorLocal4 = await rejection(
-      concluirConexaoUmClique(admin, ctx, {
+      completeOneClickConnection(admin, ctx, {
         estado: stateValid(),
         accountId: ACCOUNT,
         profileId: "c".repeat(24),
@@ -265,7 +265,7 @@ describe("Complete", () => {
 
   it("Meta rejection becomes the reason without saving", async () => {
     const errorLocal5 = await rejection(
-      concluirConexaoUmClique(admin, ctx, { estado: stateValid(), erro: "payment_required" }),
+      completeOneClickConnection(admin, ctx, { estado: stateValid(), erro: "payment_required" }),
     );
     expect(errorLocal5.message).toMatch(/This installation's provider account needs a payment method\./);
     expect(h.save).not.toHaveBeenCalled();
@@ -274,7 +274,7 @@ describe("Complete", () => {
   it("An account not confirmed by the provider in the profile is not saved", async () => {
     h.contaNoPerfil.mockResolvedValue(null);
     await rejection(
-      concluirConexaoUmClique(admin, ctx, {
+      completeOneClickConnection(admin, ctx, {
         estado: stateValid(),
         accountId: ACCOUNT,
         profileId: PROFILE,
@@ -285,7 +285,7 @@ describe("Complete", () => {
   });
 
   it("A new connection joins the SINGLE installation webhook without its own subscription", async () => {
-    const c = await concluirConexaoUmClique(admin, ctx, {
+    const c = await completeOneClickConnection(admin, ctx, {
       estado: stateValid(),
       accountId: ACCOUNT,
       profileId: PROFILE,
@@ -310,7 +310,7 @@ describe("Complete", () => {
     h.find.mockResolvedValue(sessionOfInstallation);
     h.segredoAtual.mockResolvedValue("segredo-que-ja-assina");
     h.save.mockResolvedValue({ error: null, id: "sessao-1" });
-    await concluirConexaoUmClique(admin, ctx, {
+    await completeOneClickConnection(admin, ctx, {
       estado: stateValid(),
       accountId: ACCOUNT,
       profileId: PROFILE,
@@ -326,7 +326,7 @@ describe("Complete", () => {
 
   it("Provider webhook rejection leaves the connection saved but reports that it cannot receive", async () => {
     h.registrar.mockResolvedValue(null);
-    const c = await concluirConexaoUmClique(admin, ctx, {
+    const c = await completeOneClickConnection(admin, ctx, {
       estado: stateValid(),
       accountId: ACCOUNT,
       profileId: PROFILE,
@@ -337,7 +337,7 @@ describe("Complete", () => {
   it("A database-rejected plan limit propagates unchanged for route translation", async () => {
     h.save.mockResolvedValue({ error: "limite_do_plano:canais:1", id: null });
     await expect(
-      concluirConexaoUmClique(admin, ctx, {
+      completeOneClickConnection(admin, ctx, {
         estado: stateValid(),
         accountId: ACCOUNT,
         profileId: PROFILE,

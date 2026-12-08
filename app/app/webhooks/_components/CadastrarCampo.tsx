@@ -15,37 +15,37 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { usePipelines, useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
-import { rotuloDoTipo } from "@/lib/schemas/rotulos-do-campo";
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import {
-  TIPOS_CADASTRAVEIS_DA_CAPTACAO,
-  chaveCadastravel,
-  comNovoCampo,
-  rotuloSugerido,
-  tipoSugerido,
-  type TipoCadastravel,
+  REGISTRABLE_LEAD_CAPTURE_TYPES,
+  registrableKey,
+  withNewField,
+  suggestedLabel,
+  suggestedType,
+  type RegistrableType,
 } from "@/lib/webhooks/campo-da-captacao";
 
 type Traduz = (texto: string) => string;
 
-export interface CampoDoFunilDaCaptacao {
+export interface LeadCapturePipelineField {
   /** Só é `true` quando há funil legível e a fonte ainda existe — sem isso não se oferece o botão. */
   pronto: boolean;
   /** As definições do funil da fonte, para dar rótulo ao que já está cadastrado. */
   definicoes: CustomFieldDef[];
-  cadastrar: (chave: string, rotulo: string, tipo: TipoCadastravel) => Promise<boolean>;
+  cadastrar: (chave: string, rotulo: string, tipo: RegistrableType) => Promise<boolean>;
 }
 
 /**
  * O funil de destino da fonte que recebeu a captação, lido de `usePipelines`
  * (rota de `manager`: quem não tem o papel fica com `pronto:
  */
-export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): CampoDoFunilDaCaptacao {
+export function useLeadCapturePipelineField(webhookSourceId: string | null): LeadCapturePipelineField {
   const t = useT();
   const fontes = useWebhookSources();
   const funis = usePipelines();
@@ -54,10 +54,10 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
   const pipelineId =
     fontes.data?.data.find((f) => f.id === webhookSourceId)?.default_pipeline_id ?? null;
   const funil = pipelineId ? funis.data?.data.find((p) => p.id === pipelineId) : undefined;
-  const definicoes = React.useMemo(() => camposDoFunil(funil?.settings ?? null), [funil]);
+  const definicoes = React.useMemo(() => pipelineFields(funil?.settings ?? null), [funil]);
 
   const cadastrar = React.useCallback(
-    async (chave: string, rotulo: string, tipo: TipoCadastravel): Promise<boolean> => {
+    async (chave: string, rotulo: string, tipo: RegistrableType): Promise<boolean> => {
       if (!pipelineId) return false;
       // `fields` é regravado INTEIRO pela server action: a base do acréscimo tem de ser a
       // leitura de agora, não a do cache de 60 s, ou o campo que outro admin cadastrou há …
@@ -67,7 +67,7 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
         toast.error(t("Couldn't read this source's pipeline."));
         return false;
       }
-      const novo = comNovoCampo(camposDoFunil(atual.settings), chave, rotulo, tipo);
+      const novo = withNewField(pipelineFields(atual.settings), chave, rotulo, tipo);
       if (!novo.ok) {
         toast.error(mensagemDoMotivo(novo.motivo, t));
         return false;
@@ -75,7 +75,7 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
       const r = await updatePipelineConfig(pipelineId, { fields: novo.fields });
       if (!r.ok) {
         if (r.error === "mfa_required") {
-          irAoDesafioDeMfa();
+          goToMfaChallenge();
           return false;
         }
         toast.error(
@@ -117,7 +117,7 @@ function mensagemDoMotivo(
  * "Cadastrar como campo do lead" — o botão e o formulário de duas perguntas (como
  * a pessoa chama o campo e de que tipo ele é), sugeridas a partir do que chegou.
  */
-export function CadastrarCampo({
+export function RegisterField({
   chave,
   valor,
   tipoInicial,
@@ -125,20 +125,20 @@ export function CadastrarCampo({
 }: {
   chave: string;
   valor: unknown;
-  tipoInicial?: TipoCadastravel;
-  cadastrar: CampoDoFunilDaCaptacao["cadastrar"];
+  tipoInicial?: RegistrableType;
+  cadastrar: LeadCapturePipelineField["cadastrar"];
 }) {
   const t = useT();
   // O tipo moeda diz a moeda da organização (« Moeda (EUR) »), não « (BRL) » em duro.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [aberto, setAberto] = React.useState(false);
-  const [rotulo, setRotulo] = React.useState(() => rotuloSugerido(chave));
-  const [tipo, setTipo] = React.useState<TipoCadastravel>(() => tipoInicial ?? tipoSugerido(valor));
+  const [rotulo, setRotulo] = React.useState(() => suggestedLabel(chave));
+  const [tipo, setTipo] = React.useState<RegistrableType>(() => tipoInicial ?? suggestedType(valor));
   const [salvando, setSalvando] = React.useState(false);
 
   // Nome de campo que a API recusaria (hífen, espaço, colchete…) não tem como virar
   // definição: em vez de um botão que sempre falha, a tela diz o que fazer.
-  if (!chaveCadastravel(chave)) return null;
+  if (!registrableKey(chave)) return null;
 
   if (!aberto) {
     return (
@@ -178,14 +178,14 @@ export function CadastrarCampo({
       </div>
       <div className="space-y-1">
         <Label className="text-xs text-muted-foreground">{t("Type")}</Label>
-        <Select value={tipo} onValueChange={(v) => setTipo(v as TipoCadastravel)}>
+        <Select value={tipo} onValueChange={(v) => setTipo(v as RegistrableType)}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {TIPOS_CADASTRAVEIS_DA_CAPTACAO.map((t1) => (
+            {REGISTRABLE_LEAD_CAPTURE_TYPES.map((t1) => (
               <SelectItem key={t1} value={t1}>
-                {rotuloDoTipo(t1, t, moeda)}
+                {typeLabel(t1, t, moeda)}
               </SelectItem>
             ))}
           </SelectContent>

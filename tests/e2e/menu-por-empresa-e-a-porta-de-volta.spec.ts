@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-let creds = lerCreds();
+let creds = readCredentials();
 const EVIDENCE = path.join(process.cwd(), ".superpowers", "evidence");
 mkdirSync(EVIDENCE, { recursive: true });
 
@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 const CONFIGURATIONS = "/app/settings/tenant";
 
 async function login(page: Page): Promise<void> {
-  creds = await loginComoAdmin(page, creds);
+  creds = await loginAsAdmin(page, creds);
 }
 
 const menuSide = (page: Page) =>
@@ -38,7 +38,7 @@ async function choosePerfil(page: Page, perfil: "Full" | "Simplified"): Promise<
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  esperarARevelacaoNasCargas(page);
+  waitForRevealOnLoads(page);
   try {
     await login(page);
     await choosePerfil(page, "Full");

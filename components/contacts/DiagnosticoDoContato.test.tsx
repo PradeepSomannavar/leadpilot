@@ -2,11 +2,11 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DiagnosticoDoContato } from "@/components/contacts/DiagnosticoDoContato";
+import { ContactDiagnostics } from "@/components/contacts/DiagnosticoDoContato";
 import type { Contact } from "@/lib/types/contacts";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => useUpdate }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
@@ -32,7 +32,7 @@ function contact(custom_fields: Record<string, unknown>): Contact {
 
 function paint(c: Contact, canEdit = true) {
   getContact.mockResolvedValue({ data: c });
-  render(<DiagnosticoDoContato contato={c} podeEditar={canEdit} usuarioId={USER} />);
+  render(<ContactDiagnostics contato={c} podeEditar={canEdit} usuarioId={USER} />);
 }
 
 function body(): Record<string, unknown> {

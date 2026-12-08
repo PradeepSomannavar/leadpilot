@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendMessageHandler } from '@/app/api/v1/messages/_handler';
 import type { HandlerCtx } from '@/lib/api/handlers/types';
 import type { SendMessageInput } from '@/lib/schemas';
-import { criarDubleDoHandler } from '@/tests/helpers/duble-do-handler';
+import { createHandlerDouble } from '@/tests/helpers/duble-do-handler';
 
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({ storage: { from: () => ({ createSignedUrl: vi.fn() }) } }),
@@ -38,7 +38,7 @@ function conversationRow(): Row {
 }
 
 function doubleWith(preexistentes: Row[] = []) {
-  const { supabase, mensagens: messagesLocal } = criarDubleDoHandler({
+  const { supabase, mensagens: messagesLocal } = createHandlerDouble({
     conversation: conversationRow(),
     mensagensIniciais: preexistentes,
     indiceUnicoMensagem: true,

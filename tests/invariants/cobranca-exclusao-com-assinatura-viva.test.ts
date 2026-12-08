@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
-import { comoUsuario as asUser, criarOrg as createOrg, criarPlano as createPlano, criarUsuarios as createUsuarios, erroDe as errorDe, numero, tornarPlatformAdmin, uuid, valor as value } from "./cobranca-helpers";
+import { asUser as asUser, createOrganization as createOrg, createPlan as createPlano, createUsers as createUsuarios, errorFrom as errorDe, number, makePlatformAdmin, uuid, value as value } from "./cobranca-helpers";
 
 const P = "c0b3a005-0000-4000-8000";
 const PLAN = uuid(P, 101);
@@ -23,11 +23,11 @@ function signature(org: string, n: number, o: { provedor?: boolean; vivas?: numb
                ${o.vivas ?? 0}, ${o.cancelaNoFim ?? false});`);
 }
 const clear = (org: string) => errorDe(`delete from public.organizations where id = '${org}';`);
-const exists = (org: string) => numero(`select count(*) from public.organizations where id = '${org}';`);
+const exists = (org: string) => number(`select count(*) from public.organizations where id = '${org}';`);
 
 beforeAll(() => {
   createUsuarios([[ACTOR, "ator-exc-0601@invariant.test"]]);
-  tornarPlatformAdmin(ACTOR, "full", ACTOR);
+  makePlatformAdmin(ACTOR, "full", ACTOR);
   createPlano({ id: PLAN, nome: "Exclusão" });
   [LIVE, TWOVIVAS, CANCELS_IN_END, WITHOUTPROVEDOR, NADA_ALIVE, BY_FUNCTION, PELASESSION].forEach((org, i) => createOrg(org, `cob-exc-${i + 1}`));
   signature(LIVE, 1, { vivas: 1 });
@@ -55,7 +55,7 @@ describe("exclusion refuses company with live subscription to the provider", () 
   it("control: the only viva cancels at the end of the period — the company leaves, and the subscription goes with it", () => {
     expect(clear(CANCELS_IN_END)).toBe("");
     expect(exists(CANCELS_IN_END)).toBe(0);
-    expect(numero(`select count(*) from public.cobranca_assinaturas where organization_id = '${CANCELS_IN_END}';`)).toBe(0);
+    expect(number(`select count(*) from public.cobranca_assinaturas where organization_id = '${CANCELS_IN_END}';`)).toBe(0);
   });
 
   it("control: without provider (free trial without checkout), or with zero cheers: exit", () => {

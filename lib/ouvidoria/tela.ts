@@ -2,26 +2,26 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { FAIXA_ALEM_DO_FIM, intervaloDaPagina, paginaDaUrl } from "@/lib/catalogo/busca-da-tela";
+import { RANGE_PAST_END, pageRange, pageFromUrl } from "@/lib/catalogo/busca-da-tela";
 import { logger } from "@/lib/logger";
 
-import { CANAIS_DA_OUVIDORIA, STATUS_DA_OUVIDORIA, type CanalDaOuvidoria, type StatusDaOuvidoria } from "./registro";
-import { ehStatusDaOuvidoria } from "./transicao";
+import { OMBUDSMAN_CHANNELS, OMBUDSMAN_STATUSES, type OmbudsmanChannel, type OmbudsmanStatus } from "./registro";
+import { isOmbudsmanStatus } from "./transicao";
 
 /** Manifestações por página. Constante do servidor, nunca da URL (ver cabeçalho). */
-export const MANIFESTACOES_POR_PAGINA = 25;
+export const REPORTS_PER_PAGE = 25;
 
 
-export interface ManifestacaoNaLista {
+export interface ListedReport {
   id: string;
   protocolo: string;
-  canal: CanalDaOuvidoria;
-  status: StatusDaOuvidoria;
+  canal: OmbudsmanChannel;
+  status: OmbudsmanStatus;
   createdAt: string;
 }
 
-export interface PaginaDaLista {
-  manifestacoes: ManifestacaoNaLista[];
+export interface ListPage {
+  manifestacoes: ListedReport[];
 
   pagina: number;
   porPagina: number;
@@ -30,18 +30,18 @@ export interface PaginaDaLista {
   temMais: boolean;
 }
 
-export type ResultadoDaLista =
-  | { ok: true; pagina: PaginaDaLista }
+export type ReportListResult =
+  | { ok: true; pagina: ListPage }
   | { ok: false; erro: "erro_ao_ler" };
 
-export interface DepsDaLista {
+export interface ListDeps {
   supabase: SupabaseClient;
   /** A organização ATIVA da sessão — nunca de argumento do pedido. */
   organizationId: string;
 }
 
 
-export interface PedidoDaLista {
+export interface ListRequest {
   status?: string | null;
   pagina?: string | null;
 }
@@ -52,8 +52,8 @@ const COLUMNS = "id, protocolo, canal, status, created_at";
 const rowOfList = z.object({
   id: z.string(),
   protocolo: z.string(),
-  canal: z.enum(CANAIS_DA_OUVIDORIA),
-  status: z.enum(STATUS_DA_OUVIDORIA),
+  canal: z.enum(OMBUDSMAN_CHANNELS),
+  status: z.enum(OMBUDSMAN_STATUSES),
   created_at: z.string(),
 });
 
@@ -61,20 +61,20 @@ const rowOfList = z.object({
  * O status pedido, ou `null` para "todos". Valor desconhecido NÃO é erro: cai em
  * "todos" (ver cabeçalho). `null` aqui nunca significa "nenhum status".
  */
-export function statusPedido(raw: unknown): StatusDaOuvidoria | null {
+export function requestedStatus(raw: unknown): OmbudsmanStatus | null {
   if (typeof raw !== "string") return null;
   const clean = raw.trim();
-  return ehStatusDaOuvidoria(clean) ? clean : null;
+  return isOmbudsmanStatus(clean) ? clean : null;
 }
 
 /** Uma página da lista da organização. Nunca lança. */
-export async function listarManifestacoes(
-  deps: DepsDaLista,
-  request: PedidoDaLista = {},
-): Promise<ResultadoDaLista> {
-  const page = paginaDaUrl(request.pagina ?? null);
-  const status = statusPedido(request.status);
-  const [from, until] = intervaloDaPagina(page, MANIFESTACOES_POR_PAGINA);
+export async function listReports(
+  deps: ListDeps,
+  request: ListRequest = {},
+): Promise<ReportListResult> {
+  const page = pageFromUrl(request.pagina ?? null);
+  const status = requestedStatus(request.status);
+  const [from, until] = pageRange(page, REPORTS_PER_PAGE);
 
   let query = deps.supabase
     .from("ouvidoria_manifestacoes")
@@ -96,13 +96,13 @@ export async function listarManifestacoes(
 
   if (error) {
     // Página além da última: lista vazia, não erro (ver cabeçalho).
-    if (error.code === FAIXA_ALEM_DO_FIM) {
+    if (error.code === RANGE_PAST_END) {
       return {
         ok: true,
         pagina: {
           manifestacoes: [],
           pagina: page,
-          porPagina: MANIFESTACOES_POR_PAGINA,
+          porPagina: REPORTS_PER_PAGE,
           total: 0,
           temMais: false,
         },
@@ -116,7 +116,7 @@ export async function listarManifestacoes(
   }
 
   const rows = Array.isArray(data) ? data : [];
-  const reports = rows.flatMap<ManifestacaoNaLista>((rawLocal) => {
+  const reports = rows.flatMap<ListedReport>((rawLocal) => {
     const read = rowOfList.safeParse(rawLocal);
     if (!read.success) {
 
@@ -135,9 +135,9 @@ export async function listarManifestacoes(
     pagina: {
       manifestacoes: reports,
       pagina: page,
-      porPagina: MANIFESTACOES_POR_PAGINA,
+      porPagina: REPORTS_PER_PAGE,
       total,
-      temMais: page * MANIFESTACOES_POR_PAGINA < total,
+      temMais: page * REPORTS_PER_PAGE < total,
     },
   };
 }

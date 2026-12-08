@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_AGENDAMENTO = declararTools([
+export const TOOLS_SCHEDULING = declareTools([
   {
 
 

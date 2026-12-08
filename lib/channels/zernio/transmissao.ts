@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  ErroDaTransmissao,
-  digitosDoTelefone,
-  type DestinatarioDaTransmissao,
-  type EscopoDaTransmissao,
-  type EstadoDaTransmissao,
-  type OpsDeTransmissao,
+  BroadcastError,
+  phoneDigits,
+  type BroadcastRecipient,
+  type BroadcastScope,
+  type BroadcastState,
+  type BroadcastOps,
 } from "../transmissao-tipos";
 import { resolveZernioCreds, type ZernioCredentials } from "./credentials";
 
@@ -23,19 +23,19 @@ function text(v: unknown): string | null {
   return null;
 }
 
-function stateOf(v: unknown): EstadoDaTransmissao {
+function stateOf(v: unknown): BroadcastState {
   const s = text(v);
-  if (s && STATES.has(s)) return s as EstadoDaTransmissao;
-  throw new ErroDaTransmissao(502, "estado_desconhecido", `unknown broadcast state: ${s ?? "vazio"}`);
+  if (s && STATES.has(s)) return s as BroadcastState;
+  throw new BroadcastError(502, "estado_desconhecido", `unknown broadcast state: ${s ?? "vazio"}`);
 }
 
-export function destinatarioDoParceiro(r: Raw): DestinatarioDaTransmissao | null {
-  const phone = digitosDoTelefone(text(r.platformIdentifier));
+export function partnerRecipient(r: Raw): BroadcastRecipient | null {
+  const phone = phoneDigits(text(r.platformIdentifier));
   const status = text(r.status);
   if (!phone || !status || !STATUS_OF_RECIPIENT.has(status)) return null;
   return {
     telefone: phone,
-    status: status as DestinatarioDaTransmissao["status"],
+    status: status as BroadcastRecipient["status"],
     idDaMensagem: text(r.messageId),
     codigoDoErro: text(r.errorCode),
     erro: text(r.errorExplanation) ?? text(r.error),
@@ -45,10 +45,10 @@ export function destinatarioDoParceiro(r: Raw): DestinatarioDaTransmissao | null
   };
 }
 
-export async function transmissaoDoParceiro(
+export async function partnerBroadcast(
   admin: SupabaseClient,
-  scope: EscopoDaTransmissao,
-): Promise<OpsDeTransmissao | null> {
+  scope: BroadcastScope,
+): Promise<BroadcastOps | null> {
   const { data } = await admin
     .from("channel_sessions")
     .select("zernio_account_id")
@@ -62,7 +62,7 @@ export async function transmissaoDoParceiro(
   let profileOfAccount: string | null = null;
   async function creds(): Promise<ZernioCredentials> {
     credentials ??= await resolveZernioCreds(admin, { organizationId: scope.organizationId, accountId: accountId! });
-    if (!credentials) throw new ErroDaTransmissao(401, "sem_credencial", "the connection has no provider credential");
+    if (!credentials) throw new BroadcastError(401, "sem_credencial", "the connection has no provider credential");
     return credentials;
   }
 
@@ -87,7 +87,7 @@ export async function transmissaoDoParceiro(
     if (!res.ok || json?.success === false) {
       const codeLocal = text(json?.code) ?? `http_${res.status}`;
       const detail = text(json?.error) ?? res.statusText;
-      throw new ErroDaTransmissao(res.status, codeLocal, `${res.status} ${detail}`.trim());
+      throw new BroadcastError(res.status, codeLocal, `${res.status} ${detail}`.trim());
     }
     return (json ?? {}) as T;
   }
@@ -98,7 +98,7 @@ export async function transmissaoDoParceiro(
     const account = (j.accounts ?? []).find((a) => a._id === accountId || a.id === accountId);
     const p = account?.profileId;
     const id = typeof p === "string" ? p : text((p as Raw | null | undefined)?._id) ?? text((p as Raw | null | undefined)?.id);
-    if (!id) throw new ErroDaTransmissao(404, "sem_perfil", "the provider account has no profile for the broadcast");
+    if (!id) throw new BroadcastError(404, "sem_perfil", "the provider account has no profile for the broadcast");
     profileOfAccount = id;
     return id;
   }
@@ -120,7 +120,7 @@ export async function transmissaoDoParceiro(
         template,
       });
       const id = text(j.broadcast?.id);
-      if (!id) throw new ErroDaTransmissao(502, "sem_id", "the provider didn't return the broadcast id");
+      if (!id) throw new BroadcastError(502, "sem_id", "the provider didn't return the broadcast id");
       return { id };
     },
 
@@ -128,7 +128,7 @@ export async function transmissaoDoParceiro(
       let addedItems = 0;
       let skippedItems = 0;
       for (let i = 0; i < phonesLocal.length; i += PHONES_BY_CALL) {
-        const batch = phonesLocal.slice(i, i + PHONES_BY_CALL).map((t) => `+${digitosDoTelefone(t)}`);
+        const batch = phonesLocal.slice(i, i + PHONES_BY_CALL).map((t) => `+${phoneDigits(t)}`);
         const j = await call<{ added?: unknown; skipped?: unknown }>(
           "POST",
           `/v1/broadcasts/${encodeURIComponent(id)}/recipients`,
@@ -159,10 +159,10 @@ export async function transmissaoDoParceiro(
       );
       const rawItems = j.recipients;
       if (!Array.isArray(rawItems) || typeof j.pagination?.hasMore !== "boolean") {
-        throw new ErroDaTransmissao(502, "relatorio_inesperado", "the recipients report came in an unexpected format");
+        throw new BroadcastError(502, "relatorio_inesperado", "the recipients report came in an unexpected format");
       }
       return {
-        itens: rawItems.map(destinatarioDoParceiro).filter((d): d is DestinatarioDaTransmissao => d !== null),
+        itens: rawItems.map(partnerRecipient).filter((d): d is BroadcastRecipient => d !== null),
         temMais: j.pagination?.hasMore === true && rawItems.length > 0,
         lidos: rawItems.length,
         total: typeof j.pagination.total === "number" ? j.pagination.total : null,
@@ -173,7 +173,7 @@ export async function transmissaoDoParceiro(
       try {
         await call("POST", `/v1/broadcasts/${encodeURIComponent(id)}/cancel`);
       } catch (err) {
-        if (err instanceof ErroDaTransmissao && err.status === 400) return;
+        if (err instanceof BroadcastError && err.status === 400) return;
         throw err;
       }
     },
@@ -183,7 +183,7 @@ export async function transmissaoDoParceiro(
         await call("DELETE", `/v1/broadcasts/${encodeURIComponent(id)}`);
         return true;
       } catch (err) {
-        if (err instanceof ErroDaTransmissao) {
+        if (err instanceof BroadcastError) {
           if (err.status === 404) return true;
           if (err.status === 400 || err.status === 409) return false;
         }

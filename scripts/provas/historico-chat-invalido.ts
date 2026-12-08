@@ -10,9 +10,9 @@ import { createServer } from "node:http";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { rodarUmaRodada } from "../../lib/channels/historico/rodada";
+import { runRound } from "../../lib/channels/historico/rodada";
 import { WahaClient } from "../../lib/waha/client";
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../lib/env-de-teste";
 
 const NOTICE = "0@s.whatsapp.net";
 const PHONE = "5511900000001@s.whatsapp.net";
@@ -143,9 +143,9 @@ async function main() {
     ]) {
       assert(process.env[keyLocal], `Falta ${keyLocal} no ambiente do banco descartável.`);
     }
-    const credentials = credenciaisSupabaseDeTeste();
+    const credentials = testSupabaseCredentials();
     assert(
-      destinoEhLocal(credentials.url) && destinoEhLocal(credentials.dbUrl),
+      isLocalTarget(credentials.url) && isLocalTarget(credentials.dbUrl),
       "Prova restrita ao banco local descartável.",
     );
     db = createClient(credentials.url, credentials.serviceRole, {
@@ -279,7 +279,7 @@ async function main() {
       assert.ifError(error);
       return count;
     };
-    const first = await rodarUmaRodada(customerLocal, importValue, {
+    const first = await runRound(customerLocal, importValue, {
       conversas: 1,
       mensagens: 300,
       chamadas: 100,
@@ -294,7 +294,7 @@ async function main() {
     assert.equal(afterOfNotice.erro, null);
     assert.equal(await countLocal("contacts", orgA), 0);
 
-    const resumption = await rodarUmaRodada(customerLocal, importValue, {
+    const resumption = await runRound(customerLocal, importValue, {
       conversas: 10,
       mensagens: 300,
       chamadas: 100,
@@ -333,7 +333,7 @@ async function main() {
       .eq("organization_id", orgA);
     assert.ifError(errorRepeat);
     assert.equal(
-      (await rodarUmaRodada(customerLocal, importValue, { conversas: 10, mensagens: 300, chamadas: 100 }))
+      (await runRound(customerLocal, importValue, { conversas: 10, mensagens: 300, chamadas: 100 }))
         .status,
       "concluida",
     );
@@ -348,7 +348,7 @@ async function main() {
       .eq("organization_id", orgA);
     assert.ifError(errorPrepareFailure);
     failMessages = true;
-    assert.equal((await rodarUmaRodada(customerLocal, importValue)).status, "erro");
+    assert.equal((await runRound(customerLocal, importValue)).status, "erro");
     const failure = await read();
     assert.match(failure.erro, /waha_messages_500/);
     assert.equal(failure.cursor.indiceConversa, 1, "a falha HTTP preserva o último cursor firme");
@@ -359,7 +359,7 @@ async function main() {
       .eq("id", importValue)
       .eq("organization_id", orgA);
     assert.ifError(errorResumeFailure);
-    assert.equal((await rodarUmaRodada(customerLocal, importValue)).status, "concluida");
+    assert.equal((await runRound(customerLocal, importValue)).status, "concluida");
     assert.equal((await read()).erro, null);
     assert.equal(await countLocal("messages", orgA), 2);
     assert.deepEqual(

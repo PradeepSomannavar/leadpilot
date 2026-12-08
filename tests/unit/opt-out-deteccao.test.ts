@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  comecaComPalavraDeSaida,
-  ehOptOutProvavel,
-  ehPedidoDeOptOut,
-  semAssinaturaDaAtendente,
+  startsWithOptOutWord,
+  isLikelyOptOut,
+  isOptOutRequest,
+  withoutAgentSignature,
 } from "@/lib/opt-out/deteccao";
 
 
@@ -314,8 +314,8 @@ const SUBSCRIPTION_SCALE_WITHOUT_BLOCK = [
 describe("cancel PLAN scale without blocking — the two-faced word (#2886)", () => {
   for (const text of [...SIGNATURE_SCALE_WITHOUT_BLOCK, ...SUBSCRIPTION_SCALE_WITHOUT_BLOCK]) {
     it(`scale without blocking: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(false);
-      expect(ehOptOutProvavel(text)).toBe(true);
+      expect(isOptOutRequest(text)).toBe(false);
+      expect(isLikelyOptOut(text)).toBe(true);
     });
   }
 
@@ -329,43 +329,43 @@ describe("cancel PLAN scale without blocking — the two-faced word (#2886)", ()
       "quiero dar de baja la suscripcion",
       "quero cancelar a inscrição das mensagens",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(true);
     }
   });
 
   it("`cancelar` ALONE doesn't block or scale — it's a menu response (#4579)", () => {
-    expect(ehPedidoDeOptOut("cancelar")).toBe(false);
-    expect(ehOptOutProvavel("cancelar")).toBe(false);
+    expect(isOptOutRequest("cancelar")).toBe(false);
+    expect(isLikelyOptOut("cancelar")).toBe(false);
   });
 });
 
 describe("Portuguese from Portugal — the vocabulary from issue #2343", () => {
   for (const text of PT_PT_ASK_TO_SAIR) {
     it(`bloqueia: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(true);
+      expect(isOptOutRequest(text)).toBe(true);
     });
   }
 
   for (const text of PT_PT_NOT_ASK) {
     it(`DOES NOT block: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(false);
+      expect(isOptOutRequest(text)).toBe(false);
     });
   }
 
   for (const text of PT_PT_SCALE_WITHOUT_BLOCK) {
     it(`scale without blocking: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(false);
-      expect(ehOptOutProvavel(text)).toBe(true);
+      expect(isOptOutRequest(text)).toBe(false);
+      expect(isLikelyOptOut(text)).toBe(true);
     });
   }
 
   it("Brazil continues to be valid byte for byte — the rule here does not change", () => {
 
     for (const text of ASK_TO_SAIR) {
-      expect(ehPedidoDeOptOut(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(true);
     }
     for (const text of NOT_ASK_TO_SAIR) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
+      expect(isOptOutRequest(text), text).toBe(false);
     }
   });
 });
@@ -373,13 +373,13 @@ describe("Portuguese from Portugal — the vocabulary from issue #2343", () => {
 describe("Spanish — the word the worksheet asks for", () => {
   for (const text of SPANISH_ASK_TO_SAIR) {
     it(`bloqueia: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(true);
+      expect(isOptOutRequest(text)).toBe(true);
     });
   }
 
   for (const text of SPANISH_NOT_ASK) {
     it(`DOES NOT block: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(false);
+      expect(isOptOutRequest(text)).toBe(false);
     });
   }
 });
@@ -387,7 +387,7 @@ describe("Spanish — the word the worksheet asks for", () => {
 describe("the negative side also cannot CLIMB, not only does it not block", () => {
   for (const text of [...SPANISH_NOT_ASK, ...NOT_ASK_TO_SAIR, ...PT_PT_NOT_ASK]) {
     it(`does not scale to human: ${text}`, () => {
-      expect(ehOptOutProvavel(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(false);
     });
   }
 });
@@ -404,67 +404,67 @@ describe("Spanish — the ambiguous, which did not exist", () => {
     "ya basta con esto",
     "no me molesten",
   ])("recognizes the ambiguous signal: %s", (text) => {
-    expect(ehOptOutProvavel(text)).toBe(true);
+    expect(isLikelyOptOut(text)).toBe(true);
   });
 
   it("the ambiguous in Spanish also does NOT authorize blocking by itself", () => {
-    expect(ehOptOutProvavel("déjame en paz")).toBe(true);
-    expect(ehPedidoDeOptOut("déjame en paz")).toBe(false);
+    expect(isLikelyOptOut("déjame en paz")).toBe(true);
+    expect(isOptOutRequest("déjame en paz")).toBe(false);
   });
 });
 
 describe("ehPedidoDeOptOut — UNEQUIVOCAL request, which authorizes blocking", () => {
   it.each(ASK_TO_SAIR)("respects the request: %s", (text) => {
-    expect(ehPedidoDeOptOut(text), `deveria ter reconhecido "${text}"`).toBe(true);
+    expect(isOptOutRequest(text), `deveria ter reconhecido "${text}"`).toBe(true);
   });
 
   it.each(NOT_ASK_TO_SAIR)("doesn't block anyone who didn't ask: %s", (text) => {
-    expect(ehPedidoDeOptOut(text), `bloquearia "${text}" sem pedido`).toBe(false);
+    expect(isOptOutRequest(text), `bloquearia "${text}" sem pedido`).toBe(false);
   });
 
   it("missing text is not asking for anything", () => {
-    expect(ehPedidoDeOptOut(null)).toBe(false);
-    expect(ehPedidoDeOptOut(undefined)).toBe(false);
+    expect(isOptOutRequest(null)).toBe(false);
+    expect(isOptOutRequest(undefined)).toBe(false);
   });
 
   it("the word needs to be ALONE to be valid on its own", () => {
-    expect(ehPedidoDeOptOut("parar")).toBe(true);
-    expect(ehPedidoDeOptOut("tem como parar a dor?")).toBe(false);
+    expect(isOptOutRequest("parar")).toBe(true);
+    expect(isOptOutRequest("tem como parar a dor?")).toBe(false);
   });
 
   it("canceling alone is not the answer; Can't cancel ONE THING either", () => {
 
 
-    expect(ehPedidoDeOptOut("cancelar")).toBe(false);
-    expect(ehPedidoDeOptOut("quero cancelar o pedido")).toBe(false);
+    expect(isOptOutRequest("cancelar")).toBe(false);
+    expect(isOptOutRequest("quero cancelar o pedido")).toBe(false);
   });
 });
 
 describe("ehOptOutProbable — adds the ambiguous, to stop responding and escalate", () => {
   it("every unambiguous request is also likely", () => {
     for (const text of ASK_TO_SAIR) {
-      expect(ehOptOutProvavel(text), text).toBe(true);
+      expect(isLikelyOptOut(text), text).toBe(true);
     }
   });
 
   it.each(["me deixa em paz", "já disse que não quero", "para com isso"])(
     "recognizes the ambiguous signal: %s",
     (text) => {
-      expect(ehOptOutProvavel(text)).toBe(true);
+      expect(isLikelyOptOut(text)).toBe(true);
     },
   );
 
   it("the ambiguous does NOT authorize blocking by itself", () => {
 
 
-    expect(ehOptOutProvavel("me deixa em paz")).toBe(true);
-    expect(ehPedidoDeOptOut("me deixa em paz")).toBe(false);
+    expect(isLikelyOptOut("me deixa em paz")).toBe(true);
+    expect(isOptOutRequest("me deixa em paz")).toBe(false);
   });
 
   it("Don't confuse changing channels with unsubscribing", () => {
 
-    expect(ehPedidoDeOptOut("não quero receber ligação, só whatsapp")).toBe(false);
-    expect(ehOptOutProvavel("não quero receber ligação, prefiro mensagem")).toBe(false);
+    expect(isOptOutRequest("não quero receber ligação, só whatsapp")).toBe(false);
+    expect(isLikelyOptOut("não quero receber ligação, prefiro mensagem")).toBe(false);
   });
 });
 
@@ -485,14 +485,14 @@ describe("the agent runtime uses the SAME rule as ingestion", () => {
 
 describe("beginsComPalavraDeSaida — which sentence the customer reads when the AI leaves the field", () => {
   it("'Stop is not here' begins with the exit word — the case measured in production", () => {
-    expect(comecaComPalavraDeSaida("Parar não é daqui")).toBe(true);
+    expect(startsWithOptOutWord("Parar não é daqui")).toBe(true);
 
-    expect(ehPedidoDeOptOut("Parar não é daqui")).toBe(false);
+    expect(isOptOutRequest("Parar não é daqui")).toBe(false);
   });
 
   it("the words that the approaches footer offers, in any box and with punctuation", () => {
     for (const t of ["PARAR", "parar.", "¿Parar?", "Pare de me mandar", "STOP!", "Baja", "  stop  "]) {
-      expect(comecaComPalavraDeSaida(t), t).toBe(true);
+      expect(startsWithOptOutWord(t), t).toBe(true);
     }
   });
 
@@ -506,13 +506,13 @@ describe("beginsComPalavraDeSaida — which sentence the customer reads when the
       "   ",
       "123 !!!",
     ]) {
-      expect(comecaComPalavraDeSaida(t), t).toBe(false);
+      expect(startsWithOptOutWord(t), t).toBe(false);
     }
   });
 
   it("no corpus control phrases match — the same downside that protects the block", () => {
     const match = [...NOT_ASK_TO_SAIR, ...SPANISH_NOT_ASK, ...PT_PT_NOT_ASK].filter(
-      (t) => comecaComPalavraDeSaida(t),
+      (t) => startsWithOptOutWord(t),
     );
     expect(match).toEqual([]);
     for (const t of [
@@ -520,13 +520,13 @@ describe("beginsComPalavraDeSaida — which sentence the customer reads when the
       "Parar o tratamento agora é ruim?",
       "Pare de doer o dente, quando?",
     ]) {
-      expect(comecaComPalavraDeSaida(t), t).toBe(false);
+      expect(startsWithOptOutWord(t), t).toBe(false);
     }
   });
 
   it("missing text is fake without casting", () => {
-    expect(comecaComPalavraDeSaida(null)).toBe(false);
-    expect(comecaComPalavraDeSaida(undefined)).toBe(false);
+    expect(startsWithOptOutWord(null)).toBe(false);
+    expect(startsWithOptOutWord(undefined)).toBe(false);
   });
 });
 
@@ -545,7 +545,7 @@ const SIGNATURE_WITH_OBJECT_BLOCKS = [
 describe("with communication object, `assinatura` BLOCKS (#2971)", () => {
   for (const text of SIGNATURE_WITH_OBJECT_BLOCKS) {
     it(`bloqueia: ${text}`, () => {
-      expect(ehPedidoDeOptOut(text)).toBe(true);
+      expect(isOptOutRequest(text)).toBe(true);
     });
   }
 
@@ -555,8 +555,8 @@ describe("with communication object, `assinatura` BLOCKS (#2971)", () => {
       "cancelar a assinatura de mensagens",
       "cancelar a assinatura do whatsapp",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
-      expect(ehOptOutProvavel(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(true);
     }
   });
 });
@@ -564,9 +564,9 @@ describe("with communication object, `assinatura` BLOCKS (#2971)", () => {
 describe("the attendant's signature on the first line does not hide the order (#3078)", () => {
   it("(a) the case of the defect: `*Amanda Nobre:*` + `PARAR` is UNEQUIVOCAL order", () => {
 
-    expect(ehPedidoDeOptOut("*Amanda Nobre:*\nPARAR")).toBe(true);
+    expect(isOptOutRequest("*Amanda Nobre:*\nPARAR")).toBe(true);
 
-    expect(ehOptOutProvavel("*Amanda Nobre:*\nPARAR")).toBe(true);
+    expect(isLikelyOptOut("*Amanda Nobre:*\nPARAR")).toBe(true);
   });
 
   it("(b) variations of the BOLD signature — all recognized", () => {
@@ -576,15 +576,15 @@ describe("the attendant's signature on the first line does not hide the order (#
       "*Amanda Nobre:*\nnao quero mais receber",
       "*Dra. Amanda Nobre:*\nparar de me mandar mensagem",
     ]) {
-      expect(ehPedidoDeOptOut(text), `deveria reconhecer ${JSON.stringify(text)}`).toBe(true);
+      expect(isOptOutRequest(text), `deveria reconhecer ${JSON.stringify(text)}`).toBe(true);
     }
   });
 
   it("(b) the signature mark is BOLD: the label without asterisks is no longer a signature (#3158)", () => {
     for (const text of ["Amanda Nobre:\nPARAR", "*Amanda Nobre*\nPARAR"]) {
-      expect(semAssinaturaDaAtendente(text), `não deve recortar ${JSON.stringify(text)}`).toBe(text);
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
-      expect(ehOptOutProvavel(text), text).toBe(false);
+      expect(withoutAgentSignature(text), `não deve recortar ${JSON.stringify(text)}`).toBe(text);
+      expect(isOptOutRequest(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(false);
     }
   });
 
@@ -596,8 +596,8 @@ describe("the attendant's signature on the first line does not hide the order (#
       "Amanda Nobre:\nvocês abrem amanhã?",
       "*Joana:*\nvou pensar e te falo",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
-      expect(ehOptOutProvavel(text), text).toBe(false);
+      expect(isOptOutRequest(text), text).toBe(false);
+      expect(isLikelyOptOut(text), text).toBe(false);
     }
   });
 
@@ -609,8 +609,8 @@ describe("the attendant's signature on the first line does not hide the order (#
       "Dúvida:\nparar?",
       "Sua mensagem:\nPARAR",
     ]) {
-      expect(ehPedidoDeOptOut(text), `não pode bloquear: ${JSON.stringify(text)}`).toBe(false);
-      expect(ehOptOutProvavel(text), `não pode escalar: ${JSON.stringify(text)}`).toBe(false);
+      expect(isOptOutRequest(text), `não pode bloquear: ${JSON.stringify(text)}`).toBe(false);
+      expect(isLikelyOptOut(text), `não pode escalar: ${JSON.stringify(text)}`).toBe(false);
     }
   });
 
@@ -620,8 +620,8 @@ describe("the attendant's signature on the first line does not hide the order (#
       "*Pare de me mandar mensagem*\nchato",
       "Não quero mais receber:\nobrigado",
     ]) {
-      expect(ehPedidoDeOptOut(text), `deve bloquear: ${JSON.stringify(text)}`).toBe(true);
-      expect(ehOptOutProvavel(text), text).toBe(true);
+      expect(isOptOutRequest(text), `deve bloquear: ${JSON.stringify(text)}`).toBe(true);
+      expect(isLikelyOptOut(text), text).toBe(true);
     }
   });
 
@@ -629,8 +629,8 @@ describe("the attendant's signature on the first line does not hide the order (#
 
 
     const text = "*Não quero mais receber:*\nobrigado";
-    expect(semAssinaturaDaAtendente(text)).toBe("obrigado");
-    expect(ehPedidoDeOptOut(text)).toBe(true);
+    expect(withoutAgentSignature(text)).toBe("obrigado");
+    expect(isOptOutRequest(text)).toBe(true);
   });
 
   it("(g) the 3 maintainer controls continue without blocking (#3158)", () => {
@@ -639,21 +639,21 @@ describe("the attendant's signature on the first line does not hide the order (#
       "Ana:\nparar o tratamento?",
       "> PARAR\nnão, quero continuar",
     ]) {
-      expect(ehPedidoDeOptOut(text), `não pode bloquear: ${JSON.stringify(text)}`).toBe(false);
-      expect(ehOptOutProvavel(text), `não pode escalar: ${JSON.stringify(text)}`).toBe(false);
+      expect(isOptOutRequest(text), `não pode bloquear: ${JSON.stringify(text)}`).toBe(false);
+      expect(isLikelyOptOut(text), `não pode escalar: ${JSON.stringify(text)}`).toBe(false);
     }
   });
 
   it("(h) DECLARED LIMIT: `*Remédio:*` + `parar?` continues blocking (bold label = name)", () => {
-    expect(ehPedidoDeOptOut("*Remédio:*\nparar?")).toBe(true);
+    expect(isOptOutRequest("*Remédio:*\nparar?")).toBe(true);
 
 
-    expect(ehPedidoDeOptOut("Remédio:\nparar?")).toBe(false);
+    expect(isOptOutRequest("Remédio:\nparar?")).toBe(false);
   });
 
   it("(c) order WITHOUT signature remains recognized the same as today", () => {
     for (const text of ["PARAR", "sair", "nao quero mais receber", "parar de me mandar mensagem"]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(true);
+      expect(isOptOutRequest(text), text).toBe(true);
     }
   });
 
@@ -663,30 +663,30 @@ describe("the attendant's signature on the first line does not hide the order (#
       "oi\nqueria saber o preço",
       "Bom dia:\nvamos falar amanha",
     ]) {
-      expect(ehPedidoDeOptOut(text), text).toBe(false);
+      expect(isOptOutRequest(text), text).toBe(false);
     }
   });
 
   it("ONE-LINE message is PRESERVED — `*PARAR:*` alone continues to block", () => {
-    expect(semAssinaturaDaAtendente("*PARAR:*")).toBe("*PARAR:*");
-    expect(ehPedidoDeOptOut("*PARAR:*")).toBe(true);
-    expect(ehPedidoDeOptOut("PARAR:\n")).toBe(true);
+    expect(withoutAgentSignature("*PARAR:*")).toBe("*PARAR:*");
+    expect(isOptOutRequest("*PARAR:*")).toBe(true);
+    expect(isOptOutRequest("PARAR:\n")).toBe(true);
   });
 
   it("the cut is pure and returns the REST intact (it doesn't decide anything)", () => {
-    expect(semAssinaturaDaAtendente("*Amanda Nobre:*\nPARAR")).toBe("PARAR");
-    expect(semAssinaturaDaAtendente("*Amanda Nobre*:\nPARAR")).toBe("PARAR");
-    expect(semAssinaturaDaAtendente("*Amanda Nobre:*\nPARAR\npor favor")).toBe("PARAR\npor favor");
+    expect(withoutAgentSignature("*Amanda Nobre:*\nPARAR")).toBe("PARAR");
+    expect(withoutAgentSignature("*Amanda Nobre*:\nPARAR")).toBe("PARAR");
+    expect(withoutAgentSignature("*Amanda Nobre:*\nPARAR\npor favor")).toBe("PARAR\npor favor");
 
-    expect(semAssinaturaDaAtendente("Amanda Nobre:\nPARAR\npor favor")).toBe(
+    expect(withoutAgentSignature("Amanda Nobre:\nPARAR\npor favor")).toBe(
       "Amanda Nobre:\nPARAR\npor favor",
     );
-    expect(semAssinaturaDaAtendente("*Amanda Nobre*\nPARAR")).toBe("*Amanda Nobre*\nPARAR");
-    expect(semAssinaturaDaAtendente("Bom dia\nvamos falar amanha")).toBe("Bom dia\nvamos falar amanha");
-    expect(semAssinaturaDaAtendente("Bom dia, tudo bem:\nsegue o pedido")).toBe(
+    expect(withoutAgentSignature("*Amanda Nobre*\nPARAR")).toBe("*Amanda Nobre*\nPARAR");
+    expect(withoutAgentSignature("Bom dia\nvamos falar amanha")).toBe("Bom dia\nvamos falar amanha");
+    expect(withoutAgentSignature("Bom dia, tudo bem:\nsegue o pedido")).toBe(
       "Bom dia, tudo bem:\nsegue o pedido",
     );
 
-    expect(semAssinaturaDaAtendente(": nota\nPARAR")).toBe(": nota\nPARAR");
+    expect(withoutAgentSignature(": nota\nPARAR")).toBe(": nota\nPARAR");
   });
 });

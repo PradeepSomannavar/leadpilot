@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { parseComandoDeRespostaDoSuporte } from "./resposta-whatsapp-ao-caso";
+import { parseSupportReplyCommand } from "./resposta-whatsapp-ao-caso";
 
 const CASE = "02920000-5555-4000-8000-000000000001";
 
 describe("parseComandoDeRespostaDoSuporte", () => {
   it("reads a decision addressed to the exact case", () => {
-    expect(parseComandoDeRespostaDoSuporte(`RESPONDER ${CASE} A escola confirmou o tamanho G.`)).toEqual({
+    expect(parseSupportReplyCommand(`RESPONDER ${CASE} A escola confirmou o tamanho G.`)).toEqual({
       caseId: CASE,
       action: "resolved",
       body: "A escola confirmou o tamanho G.",
@@ -14,7 +14,7 @@ describe("parseComandoDeRespostaDoSuporte", () => {
   });
 
   it("reads a request for AI to ask the customer", () => {
-    expect(parseComandoDeRespostaDoSuporte(`perguntar ${CASE} Pergunte qual escola ele frequenta.`)).toEqual({
+    expect(parseSupportReplyCommand(`perguntar ${CASE} Pergunte qual escola ele frequenta.`)).toEqual({
       caseId: CASE,
       action: "need_lead_info",
       body: "Pergunte qual escola ele frequenta.",
@@ -27,13 +27,13 @@ describe("parseComandoDeRespostaDoSuporte", () => {
     `RESPONDER ${CASE} ${"a".repeat(4001)}`,
     "RESPONDER nao-e-uuid diga sim",
   ])("rejects missing or malformed commands: %s", (text) => {
-    expect(parseComandoDeRespostaDoSuporte(text)).toBeNull();
+    expect(parseSupportReplyCommand(text)).toBeNull();
   });
 });
 
 
 it("correlates updated commands without including markers in human decisions", () => {
   const caseId="11111111-1111-4111-8111-111111111111", updateEventId="22222222-2222-4222-8222-222222222222";
-  expect(parseComandoDeRespostaDoSuporte(`RESPONDER ${caseId} ATUALIZACAO ${updateEventId} Autorizado neste pedido`)).toEqual({caseId,action:"resolved",body:"Autorizado neste pedido",updateEventId});
-  expect(parseComandoDeRespostaDoSuporte(`PERGUNTAR ${caseId} ATUALIZACAO inválido Qual opção?`)).toBeNull();
+  expect(parseSupportReplyCommand(`RESPONDER ${caseId} ATUALIZACAO ${updateEventId} Autorizado neste pedido`)).toEqual({caseId,action:"resolved",body:"Autorizado neste pedido",updateEventId});
+  expect(parseSupportReplyCommand(`PERGUNTAR ${caseId} ATUALIZACAO inválido Qual opção?`)).toBeNull();
 });

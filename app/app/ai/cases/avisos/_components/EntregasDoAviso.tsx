@@ -4,11 +4,11 @@ import Link from "next/link";
 import { format } from "date-fns";
 
 import { Card } from "@/components/ui/card";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { FRASE_DO_ERRO_DO_AVISO } from "@/lib/escalacao/vocabulario-do-aviso";
-import type { EntregaNaTela } from "@/lib/escalacao/tela-do-aviso";
-import type { LacoDoAviso } from "@/lib/escalacao/laco-do-aviso";
+import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";
+import type { ScreenDelivery } from "@/lib/escalacao/tela-do-aviso";
+import type { NoticeLoop } from "@/lib/escalacao/laco-do-aviso";
 import { ArrowSquareOut } from "@/lib/ui/icons";
 
 /** Plain-language label for each delivery status. */
@@ -27,20 +27,20 @@ function status(status: string): string {
 
 function errorMessage(codigo: string | null): string | null {
   if (!codigo) return null;
-  return codigo in FRASE_DO_ERRO_DO_AVISO
-    ? FRASE_DO_ERRO_DO_AVISO[codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO]
+  return codigo in NOTICE_ERROR_PHRASE
+    ? NOTICE_ERROR_PHRASE[codigo as keyof typeof NOTICE_ERROR_PHRASE]
     : null;
 }
 
-export function EntregasDoAviso({
+export function NoticeDeliveries({
   entregas: deliveries,
   laco: loop,
 }: {
-  entregas: EntregaNaTela[];
-  laco: LacoDoAviso;
+  entregas: ScreenDelivery[];
+  laco: NoticeLoop;
 }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
 
   return (
     <Card className="p-4">
@@ -106,7 +106,7 @@ export function EntregasDoAviso({
 /**
  * "Did the alert help?"—the only question that justifies keeping this feature.
  */
-function FeedbackLoop({ laco: loop }: { laco: LacoDoAviso }) {
+function FeedbackLoop({ laco: loop }: { laco: NoticeLoop }) {
   const t = useT();
   const hasSample = loop.comAviso.respondidos > 0 || loop.semAviso.respondidos > 0;
 

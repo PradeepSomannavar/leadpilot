@@ -13,9 +13,9 @@ import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
-import { criarOrigemDeFollowup } from "./followup-service-origin";
-import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { relogioAncoradoNoBanco } from "./followup-relogio";
+import { createFollowUpOrigin } from "./followup-service-origin";
+import { isolateFollowUpFixture } from "./followup-isolamento";
+import { dbAnchoredClock } from "./followup-relogio";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -165,7 +165,7 @@ async function enfileirarProduction(job: FollowupJobRequest): Promise<void> {
 
 const tickDeps: TickDeps = {
   db: createPgAdminClient(pool),
-  clock: relogioAncoradoNoBanco(),
+  clock: dbAnchoredClock(),
   enqueueJob: enfileirarProduction,
 };
 
@@ -259,7 +259,7 @@ async function scenarioUntilSort(settings: unknown): Promise<Scenario> {
     [org],
   );
   const contact = ct[0]!.id;
-  const origin = await criarOrigemDeFollowup(pool, org, contact);
+  const origin = await createFollowUpOrigin(pool, org, contact);
   const { rows: cv } = await pool.query<{ channel_session_id: string }>(
     `select channel_session_id from conversations where id = $1`,
     [origin.conversation_id],
@@ -269,7 +269,7 @@ async function scenarioUntilSort(settings: unknown): Promise<Scenario> {
   ]);
   const partial = { org, contato: contact, conversa: origin.conversation_id, sessao: cv[0]!.channel_session_id };
   await message(partial, "inbound", "oi, queria saber do plano", 50 * 60);
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createFollowUpOrigin(pool, org, contact);
 
   const { rows: see } = await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
@@ -335,7 +335,7 @@ async function wait<T>(read: () => Promise<T[]>, n: number): Promise<T[]> {
 const assentar = () => new Promise((r) => setTimeout(r, 300));
 
 beforeEach(async () => {
-  await isolarFixtureDeFollowup(pool);
+  await isolateFollowUpFixture(pool);
   await pool.query(`delete from job_queue where kind = 'followup_turn'`);
   saidaOfIa = JSON.stringify({ class: "quer" });
 });

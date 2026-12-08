@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { adiamentoPorRitmo } from "./ritmo-do-texto-fixo";
-import { decidirEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { pacingDeferral } from "./ritmo-do-texto-fixo";
+import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 
 const BASE = {
@@ -14,12 +14,12 @@ const BASE = {
 
 describe("adiamentoPorRitmo", () => {
   it("authorized sending returns null", () => {
-    expect(adiamentoPorRitmo({ liberado: true })).toBeNull();
+    expect(pacingDeferral({ liberado: true })).toBeNull();
   });
 
   it("teto_diario maps to worker-identical daily_cap", () => {
     const releasesIn = new Date("2026-10-16T03:00:00Z");
-    expect(adiamentoPorRitmo({ liberado: false, motivo: "teto_diario", liberaEm: releasesIn })).toEqual({
+    expect(pacingDeferral({ liberado: false, motivo: "teto_diario", liberaEm: releasesIn })).toEqual({
       until: releasesIn,
       reason: "daily_cap",
     });
@@ -27,7 +27,7 @@ describe("adiamentoPorRitmo", () => {
 
   it("espacamento → pacing_throttle", () => {
     const releasesInLocal = new Date("2026-10-15T12:00:01.200Z");
-    expect(adiamentoPorRitmo({ liberado: false, motivo: "espacamento", liberaEm: releasesInLocal })).toEqual({
+    expect(pacingDeferral({ liberado: false, motivo: "espacamento", liberaEm: releasesInLocal })).toEqual({
       until: releasesInLocal,
       reason: "pacing_throttle",
     });
@@ -38,13 +38,13 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
   const now = new Date("2026-10-15T15:00:00Z");
 
   it("new numbers at 20/day warmup cap defer to local midnight", () => {
-    const decision = decidirEspacamento({
+    const decision = decideSpacing({
       ...BASE,
       agora: now,
       estado: { lastSentAt: null, sentToday: 20, numberActivatedAt: now },
       crmDailyLimit: null,
     });
-    const deferral = adiamentoPorRitmo(decision);
+    const deferral = pacingDeferral(decision);
 
     expect(deferral?.reason).toBe("daily_cap");
 
@@ -52,7 +52,7 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
   });
 
   it("sends 200ms ago defer by 1.2s spacing, not daily cap", () => {
-    const decisionLocal = decidirEspacamento({
+    const decisionLocal = decideSpacing({
       ...BASE,
       agora: now,
       estado: {
@@ -62,14 +62,14 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
       },
       crmDailyLimit: null,
     });
-    const deferralLocal1 = adiamentoPorRitmo(decisionLocal);
+    const deferralLocal1 = pacingDeferral(decisionLocal);
 
     expect(deferralLocal1?.reason).toBe("pacing_throttle");
     expect(deferralLocal1!.until.getTime()).toBe(now.getTime() - 200 + PACING_DEFAULTS.throttleMs);
   });
 
   it("warmed, spaced, under-cap numbers release", () => {
-    const decisionLocal2 = decidirEspacamento({
+    const decisionLocal2 = decideSpacing({
       ...BASE,
       agora: now,
       estado: {
@@ -80,11 +80,11 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
       crmDailyLimit: 1000,
     });
 
-    expect(adiamentoPorRitmo(decisionLocal2)).toBeNull();
+    expect(pacingDeferral(decisionLocal2)).toBeNull();
   });
 
   it("CRM caps also constrain warmed numbers", () => {
-    const decisionLocal3 = decidirEspacamento({
+    const decisionLocal3 = decideSpacing({
       ...BASE,
       agora: now,
       estado: {
@@ -95,6 +95,6 @@ describe("adiamentoPorRitmo uses actual pacing rules", () => {
       crmDailyLimit: 50,
     });
 
-    expect(adiamentoPorRitmo(decisionLocal3)?.reason).toBe("daily_cap");
+    expect(pacingDeferral(decisionLocal3)?.reason).toBe("daily_cap");
   });
 });

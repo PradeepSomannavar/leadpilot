@@ -6,8 +6,8 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { encerraDemanda } from "@/lib/leads/encerramento";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { closeRequest } from "@/lib/leads/encerramento";
+import { translate } from "@/lib/i18n/dicionario";
 import { loseLeadSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,11 +27,11 @@ export async function POST(
   // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   try {
     const input = await validateRequest(loseLeadSchema, req);
-    const { lead } = await encerraDemanda(
+    const { lead } = await closeRequest(
       supabase,
       {
         organization_id: authz.org.orgId,

@@ -6,9 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
-  interfaceTemDestino,
+  interfaceHasDestination,
 } from "@/lib/navigation/interface";
 import { tenantCreationFields } from "@/lib/schemas/tenant-creation";
 import { toast } from "sonner";
@@ -63,7 +63,7 @@ function maskCnpj(value: string): string {
 // Form component
 
 /** An active plan from `cobranca_planos`, as offered by the form. */
-export interface PlanoParaEscolher {
+export interface SelectablePlan {
   id: string;
   nome: string;
   preco_cents: number;
@@ -86,7 +86,7 @@ export function NewTenantForm({
   agenciasLigado: agenciesEnabled = false,
 }: {
   /** Billing spec §9: when enabled, the billing plan replaces the legacy label (D-2). */
-  cobranca: { ligada: boolean; planos: readonly PlanoParaEscolher[] };
+  cobranca: { ligada: boolean; planos: readonly SelectablePlan[] };
   /**
    * The installation's AI template (migration 9096), if present: an organization
    * created from this form receives that AI configuration.
@@ -99,7 +99,7 @@ export function NewTenantForm({
   const idioma = useIdioma();
   const router = useRouter();
   const createTenant = useCreateTenant();
-  const [ownerInterface, setOwnerInterface] = useState(INTERFACE_COMPLETA);
+  const [ownerInterface, setOwnerInterface] = useState(FULL_INTERFACE);
   const [slugLocked, setSlugLocked] = useState(false);
   const [created, setCreated] = useState<CreateTenantResponse["data"] | null>(null);
 
@@ -424,7 +424,7 @@ export function NewTenantForm({
                 disabled={
                   isSubmitting ||
                   !interfaceSettingsSchema.safeParse(ownerInterface).success ||
-                  !interfaceTemDestino(ownerInterface, "admin")
+                  !interfaceHasDestination(ownerInterface, "admin")
                 }
               >
                 {isSubmitting ? t("Creating...") : t("Create organization")}

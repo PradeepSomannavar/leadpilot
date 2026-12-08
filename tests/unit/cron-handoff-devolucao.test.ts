@@ -86,7 +86,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: (...a: unknown[]) => errorOfLog(...a), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/escalacao/retomada", () => ({
-  devolverAtendimentoAoAgente: (...a: unknown[]) => returnValue(...a),
+  returnCustomerServiceToAgent: (...a: unknown[]) => returnValue(...a),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -129,7 +129,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import { GET } from "@/app/api/v1/cron/handoff-devolucao/route";
-import { lerPrazoDeDevolucaoMinutos } from "@/lib/escalacao/devolucao-automatica";
+import { readReturnDeadlineMinutes } from "@/lib/escalacao/devolucao-automatica";
 
 function call(secret = SECRET): Promise<Response> {
   return GET(
@@ -336,7 +336,7 @@ describe("the predicate that chooses organizations", () => {
     "does not cut the good line: $name",
     ({ settings }: { settings: unknown }) => {
 
-      expect(lerPrazoDeDevolucaoMinutos(settings)).not.toBeNull();
+      expect(readReturnDeadlineMinutes(settings)).not.toBeNull();
 
 
       expect(survive(settings)).toBe(true);
@@ -346,12 +346,12 @@ describe("the predicate that chooses organizations", () => {
   it("the deadline recorded as explicit null reaches the reader (it is `->`, not `->>`)", () => {
     const settings = { routing: { handoff_return_after_minutes: null } };
     expect(survive(settings)).toBe(true);
-    expect(lerPrazoDeDevolucaoMinutos(settings)).toBeNull();
+    expect(readReturnDeadlineMinutes(settings)).toBeNull();
   });
 
   it("the division of labor is this: the bank cuts the absence, the memory cuts the track", () => {
     const short = { routing: { handoff_return_after_minutes: 2 } };
     expect(survive(short)).toBe(true);
-    expect(lerPrazoDeDevolucaoMinutos(short)).toBeNull();
+    expect(readReturnDeadlineMinutes(short)).toBeNull();
   });
 });

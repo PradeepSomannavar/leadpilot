@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { algumCanalExigeModeloForaDaJanela, validateFlowForPublish } from './validate-publish';
+import { anyChannelRequiresTemplateOutsideWindow, validateFlowForPublish } from './validate-publish';
 import {
   CHANNEL_CAPABILITIES,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
   capabilitiesOf,
-  transportaMensagem,
+  carriesMessages,
   type ChannelProvider,
 } from '../channels/capabilities';
 import type { TriggerConfig } from './api-schemas';
@@ -55,16 +55,16 @@ function flowOfReport(): FlowGraph {
 }
 
 const ruleOldest = (providers: readonly (string | null)[]): boolean =>
-  providers.some((p) => transportaMensagem(p) && !capabilitiesOf(p as ChannelProvider).freeformOutsideWindow);
+  providers.some((p) => carriesMessages(p) && !capabilitiesOf(p as ChannelProvider).freeformOutsideWindow);
 
 
-const CHANNELS_WITHOUT_WINDOW = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
+const CHANNELS_WITHOUT_WINDOW = MESSAGE_PROVIDERS.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
 
-const CHANNELS_THAT_REQUIRE_MODEL = PROVIDERS_DE_MENSAGEM.filter(
+const CHANNELS_THAT_REQUIRE_MODEL = MESSAGE_PROVIDERS.filter(
   (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && CHANNEL_CAPABILITIES[p].requiresTemplates,
 );
 
-const CHANNELS_WITHOUT_CATALOG = PROVIDERS_DE_MENSAGEM.filter(
+const CHANNELS_WITHOUT_CATALOG = MESSAGE_PROVIDERS.filter(
   (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && !CHANNEL_CAPABILITIES[p].requiresTemplates,
 );
 
@@ -81,9 +81,9 @@ describe('#3109 — QR WhatsApp plus social channels with windows but no approve
 
     expect(CHANNELS_WITHOUT_CATALOG.length).toBeGreaterThan(0);
     expect(CHANNELS_THAT_REQUIRE_MODEL.length).toBeGreaterThan(0);
-    expect(algumCanalExigeModeloForaDaJanela(REPORT_ACCOUNT)).toBe(false);
+    expect(anyChannelRequiresTemplateOutsideWindow(REPORT_ACCOUNT)).toBe(false);
 
-    expect(algumCanalExigeModeloForaDaJanela([...CHANNELS_WITHOUT_WINDOW, ...CHANNELS_THAT_REQUIRE_MODEL])).toBe(true);
+    expect(anyChannelRequiresTemplateOutsideWindow([...CHANNELS_WITHOUT_WINDOW, ...CHANNELS_THAT_REQUIRE_MODEL])).toBe(true);
   });
 
   it('BEFORE: reported flow rejects both AI steps with long_wait_needs_template', () => {
@@ -102,7 +102,7 @@ describe('#3109 — QR WhatsApp plus social channels with windows but no approve
 
   it('AFTER: reported flow publishes without external fallback', () => {
     const after = validateFlowForPublish(flowOfReport(), {
-      exigeModeloForaDaJanela: algumCanalExigeModeloForaDaJanela(REPORT_ACCOUNT),
+      exigeModeloForaDaJanela: anyChannelRequiresTemplateOutsideWindow(REPORT_ACCOUNT),
     });
     expect(codes(after)).toEqual([]);
     expect(after.ok).toBe(true);
@@ -110,7 +110,7 @@ describe('#3109 — QR WhatsApp plus social channels with windows but no approve
 
   it('CONTROL: window AND approved catalog still require fallback', () => {
     const r = validateFlowForPublish(flowOfReport(), {
-      exigeModeloForaDaJanela: algumCanalExigeModeloForaDaJanela([
+      exigeModeloForaDaJanela: anyChannelRequiresTemplateOutsideWindow([
         ...CHANNELS_WITHOUT_WINDOW,
         ...CHANNELS_THAT_REQUIRE_MODEL,
       ]),
@@ -120,15 +120,15 @@ describe('#3109 — QR WhatsApp plus social channels with windows but no approve
 
   it('CONTROL: window WITHOUT approved templates requires no invented fallback', () => {
     for (const p of CHANNELS_WITHOUT_CATALOG) {
-      expect(algumCanalExigeModeloForaDaJanela([p])).toBe(false);
-      expect(algumCanalExigeModeloForaDaJanela([...CHANNELS_WITHOUT_WINDOW, p])).toBe(false);
+      expect(anyChannelRequiresTemplateOutsideWindow([p])).toBe(false);
+      expect(anyChannelRequiresTemplateOutsideWindow([...CHANNELS_WITHOUT_WINDOW, p])).toBe(false);
     }
   });
 
   it('reported path 1 still rejects nonapproved channel fallback', () => {
     const ofReport = graph([trigger('t'), wait24h('w1'), aiWithPlanB('a1', TEMPLATE_ID), end('e')]);
     const r = validateFlowForPublish(ofReport, {
-      exigeModeloForaDaJanela: algumCanalExigeModeloForaDaJanela(REPORT_ACCOUNT),
+      exigeModeloForaDaJanela: anyChannelRequiresTemplateOutsideWindow(REPORT_ACCOUNT),
       modelos: { prontos: new Set([TEMPLATE_ID]), doCanal: new Set() },
     });
     expect(codes(r)).toEqual(['modelo_inexistente']);
@@ -154,7 +154,7 @@ describe('#3109 — QR WhatsApp plus social channels with windows but no approve
     });
     expect(codes(withTrigger)).toEqual(['long_wait_needs_template', 'long_wait_needs_template']);
     const withTriggerERuleNew = validateFlowForPublish(flowOfReport(), {
-      exigeModeloForaDaJanela: algumCanalExigeModeloForaDaJanela(REPORT_ACCOUNT),
+      exigeModeloForaDaJanela: anyChannelRequiresTemplateOutsideWindow(REPORT_ACCOUNT),
       trigger: triggerOfReport,
     });
     expect(withTriggerERuleNew.ok).toBe(true);

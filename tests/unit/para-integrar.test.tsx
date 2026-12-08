@@ -5,12 +5,12 @@ const copy = vi.fn(async () => true);
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: () => copy() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { ParaIntegrar } from "@/components/connections/ParaIntegrar";
+import { IntegrationTarget } from "@/components/connections/ParaIntegrar";
 
 describe("ToIntegrate — non-secret connection data", () => {
   it("shows filled fields and hides empty ones", () => {
     render(
-      <ParaIntegrar
+      <IntegrationTarget
         campos={[
           { rotulo: "API endpoint", valor: "https://graph.facebook.com/v22.0" },
           { rotulo: "Number", valor: null },
@@ -25,7 +25,7 @@ describe("ToIntegrate — non-secret connection data", () => {
 
   it("copies the data filled in when clicking", async () => {
     render(
-      <ParaIntegrar
+      <IntegrationTarget
         campos={[{ rotulo: "API endpoint", valor: "https://exemplo.test/api" }]}
         ajuda={<p>ajuda</p>}
       />,
@@ -35,14 +35,14 @@ describe("ToIntegrate — non-secret connection data", () => {
   });
 
   it("no data, no copying offered and help remains accessible", () => {
-    render(<ParaIntegrar campos={[]} ajuda={<p>ajuda</p>} />);
+    render(<IntegrationTarget campos={[]} ajuda={<p>ajuda</p>} />);
     expect(screen.queryByRole("button", { name: "Copy data" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Where to get the token" })).toBeInTheDocument();
   });
 
   it("shows webhook warning when passed", () => {
     render(
-      <ParaIntegrar
+      <IntegrationTarget
         campos={[]}
         ajuda={<p>ajuda</p>}
         aviso={<>A number has a single webhook.</>}

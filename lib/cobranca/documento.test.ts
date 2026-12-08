@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { normalizeCnpj } from "@/lib/crm-b2b/normalize";
 
-import { documentoDoPagador, exigeDocumento, isValidCnpj, sugestaoDoCadastro } from "./documento";
+import { payerDocument, requiresDocument, isValidCnpj, signupSuggestion } from "./documento";
 
 const CNPJ = ["11", "222", "333", "0001", "81"].join("");
 const CPF = ["529", "982", "247", "25"].join("");
@@ -15,12 +15,12 @@ describe("Payer document (CPF/CNPJ)", () => {
     [CNPJ, CNPJ],
     [" 11 222 333 0001 81 ", CNPJ],
   ])("%j → %s — mask and spaces leave; the number remains", (raw, expected) => {
-    expect(documentoDoPagador(raw)).toBe(expected);
+    expect(payerDocument(raw)).toBe(expected);
   });
 
   it("⭐ Receita alphanumeric CNPJ is accepted and normalized to uppercase", () => {
-    expect(documentoDoPagador("12.ABC.345/01DE-35")).toBe("12ABC34501DE35");
-    expect(documentoDoPagador("12abc34501de35")).toBe("12ABC34501DE35");
+    expect(payerDocument("12.ABC.345/01DE-35")).toBe("12ABC34501DE35");
+    expect(payerDocument("12abc34501de35")).toBe("12ABC34501DE35");
   });
 
   it.each([
@@ -36,7 +36,7 @@ describe("Payer document (CPF/CNPJ)", () => {
     [CPF.slice(0, 10) + "A"],
     [""],
   ])("%j is rejected", (rawLocal) => {
-    expect(documentoDoPagador(rawLocal)).toBeNull();
+    expect(payerDocument(rawLocal)).toBeNull();
   });
 
   it("isValidCnpj checks both digits using weights 5..2,9..2 and 6..2,9..2; letters use code − 48", () => {
@@ -46,16 +46,16 @@ describe("Payer document (CPF/CNPJ)", () => {
   });
 
   it("⭐ Only Asaas requires it, and only when checkout CREATES a customer; resubscribing does not ask again", () => {
-    expect(exigeDocumento("asaas", false)).toBe(true);
-    expect(exigeDocumento("asaas", true)).toBe(false);
-    expect(exigeDocumento("stripe", false)).toBe(false);
-    expect(exigeDocumento(null, false)).toBe(false);
+    expect(requiresDocument("asaas", false)).toBe(true);
+    expect(requiresDocument("asaas", true)).toBe(false);
+    expect(requiresDocument("stripe", false)).toBe(false);
+    expect(requiresDocument(null, false)).toBe(false);
   });
 
   it("Registration CNPJ becomes a suggestion only with correct digits and without a mask", () => {
-    expect(sugestaoDoCadastro("11.222.333/0001-81")).toBe(CNPJ);
-    expect(sugestaoDoCadastro("11.222.333/0001-82")).toBeNull();
-    expect(sugestaoDoCadastro(null)).toBeNull();
+    expect(signupSuggestion("11.222.333/0001-81")).toBe(CNPJ);
+    expect(signupSuggestion("11.222.333/0001-82")).toBeNull();
+    expect(signupSuggestion(null)).toBeNull();
   });
 
   it.each([
@@ -70,6 +70,6 @@ describe("Payer document (CPF/CNPJ)", () => {
     "12ABC34501DEX5",
     "12ABC34501DE36",
   ])("Registration and billing accept/reject %j identically", (rawLocal2) => {
-    expect(normalizeCnpj(rawLocal2)).toBe(documentoDoPagador(rawLocal2));
+    expect(normalizeCnpj(rawLocal2)).toBe(payerDocument(rawLocal2));
   });
 });

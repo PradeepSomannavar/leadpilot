@@ -7,9 +7,9 @@ const CONTACT = "66666666-6666-4666-8666-666666666666";
 const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
 const decide = vi.fn();
 
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ avisarLeadDoCrm: (...a: unknown[]) => warnLeadCrm(...a) }));
+vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ notifyCrmLead: (...a: unknown[]) => warnLeadCrm(...a) }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decide(...a),
+  decideConversationEligibilityViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 

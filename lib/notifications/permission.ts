@@ -6,7 +6,7 @@ const ALERTS_ENABLED_KEY = "alerts.enabled";
 type ListenerOfPermission = () => void;
 const listeners = new Set<ListenerOfPermission>();
 
-export function assinarPermissao(listener: ListenerOfPermission): () => void {
+export function subscribeToPermission(listener: ListenerOfPermission): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

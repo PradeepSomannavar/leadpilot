@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
-export type Regra = {
+export type Rule = {
   id: string;
   name: string;
   attendant_user_id: string | null;
@@ -15,10 +15,10 @@ export type Regra = {
 };
 
 /** O formato de `/api/v1/team/assignable`: o nome vem em `full_name`. */
-export type Pessoa = { user_id: string; full_name: string | null };
-export type Servico = { id: string; name: string };
+export type Person = { user_id: string; full_name: string | null };
+export type Service = { id: string; name: string };
 
-export function RegrasDeComissao({
+export function CommissionRules({
   regras,
   pessoas,
   servicos,
@@ -28,9 +28,9 @@ export function RegrasDeComissao({
   onEditar,
   onInativar,
 }: {
-  regras: Regra[];
-  pessoas: Pessoa[];
-  servicos: Servico[];
+  regras: Rule[];
+  pessoas: Person[];
+  servicos: Service[];
   podeEditar: boolean;
   carregando: boolean;
   onCriar: (corpo: Record<string, unknown>) => void;
@@ -59,7 +59,7 @@ export function RegrasDeComissao({
 
   const nomeDaPessoa = (id: string) => {
     const p = pessoas.find((x) => x.user_id === id);
-    return p ? rotuloDoMembro(p, t) : t("someone");
+    return p ? memberLabel(p, t) : t("someone");
   };
   const nomeDoServico = (id: string) => servicos.find((x) => x.id === id)?.name ?? t("a service");
 
@@ -71,7 +71,7 @@ export function RegrasDeComissao({
         ? nomeDaPessoa(pessoaId)
         : nomeDoServico(servicoId);
 
-  const rotuloDe = (r: Regra) => {
+  const rotuloDe = (r: Rule) => {
     if (r.attendant_user_id && r.event_type_id) {
       return `${nomeDaPessoa(r.attendant_user_id)} · ${nomeDoServico(r.event_type_id)}`;
     }
@@ -103,7 +103,7 @@ export function RegrasDeComissao({
             <option value="">{t("Any person")}</option>
             {pessoas.map((p) => (
               <option key={p.user_id} value={p.user_id}>
-                {rotuloDoMembro(p, t)}
+                {memberLabel(p, t)}
               </option>
             ))}
           </select>

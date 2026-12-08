@@ -8,16 +8,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import {
-  avaliarEntregaAoRodizio,
-  CHAVE_DA_DEVOLUCAO_AO_RODIZIO,
-  houveRespostaHumanaDepoisDaEntrega,
-  lerPrazoDeDevolucaoAoRodizioMinutos,
-  registrarDevolucaoAoRodizio,
-  type ConversaEntregueAoRodizio,
-  type MarcasDeDevolucaoAoRodizio,
+  assessRoundRobinDelivery,
+  ROUND_ROBIN_RETURN_KEY,
+  hasHumanReplySinceDelivery,
+  readRoundRobinReturnMinutes,
+  recordRoundRobinReturn,
+  type ConversationDeliveredToRoundRobin,
+  type RoundRobinReturnMarkers,
 } from "@/lib/escalacao/devolucao-ao-rodizio";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -36,7 +36,7 @@ const ASSIGNMENT_EVENT_LIMIT = SCAN_LIMIT * 4;
 /** The product acts, not a person. */
 const CRON_ACTOR = { type: "webhook_source", id: "cron:rodizio-devolucao" } as const;
 
-export interface DevolucaoAoRodizioResultado {
+export interface RoundRobinReturnResult {
   organizacoes: number;
   examinadas: number;
   devolvidas: number;
@@ -55,7 +55,7 @@ async function deadlinesByOrganization(admin: SupabaseClient): Promise<Map<strin
   if (error) throw new Error(`organizations: ${error.message}`);
   const deadlines = new Map<string, number>();
   for (const row of (data ?? []) as Array<{ id: string; settings: unknown }>) {
-    const minutes = lerPrazoDeDevolucaoAoRodizioMinutos(row.settings);
+    const minutes = readRoundRobinReturnMinutes(row.settings);
     if (minutes !== null) deadlines.set(row.id, minutes);
   }
   return deadlines;
@@ -117,7 +117,7 @@ async function lastHumanReply(
  */
 async function returnToRotation(
   admin: SupabaseClient,
-  conversation: ConversaEntregueAoRodizio,
+  conversation: ConversationDeliveredToRoundRobin,
   minutes: number,
   now: Date,
 ): Promise<{ ok: true; devolucoes: number } | { ok: false; erro: string; detalhe?: string }> {
@@ -133,7 +133,7 @@ async function returnToRotation(
 
     // (1) MARKER first: that person is excluded from THIS conversation for 24 h, and
     // the return is counted (that's what removes the conversation from the cycle on the second run).
-  const metadata = registrarDevolucaoAoRodizio(conversation.metadata, owner, now.getTime());
+  const metadata = recordRoundRobinReturn(conversation.metadata, owner, now.getTime());
   const { error: markErr } = await writeMetadata(metadata);
   if (markErr) {
         // Nothing has been released yet: failure doesn't leave a conversation in the queue without a marker.
@@ -172,15 +172,15 @@ async function returnToRotation(
   });
   if (routingErr) return { ok: false, erro: "routing_nao_pedido", detalhe: routingErr.message };
 
-  const marker = metadata[CHAVE_DA_DEVOLUCAO_AO_RODIZIO] as MarcasDeDevolucaoAoRodizio;
+  const marker = metadata[ROUND_ROBIN_RETURN_KEY] as RoundRobinReturnMarkers;
   return { ok: true, devolucoes: marker.devolucoes };
 }
 
-export async function devolverConversasAoRodizio(
+export async function returnConversationsToRoundRobin(
   admin: SupabaseClient,
   requestId: string,
   now: Date = new Date(),
-): Promise<DevolucaoAoRodizioResultado> {
+): Promise<RoundRobinReturnResult> {
   const deadlineByOrg = await deadlinesByOrganization(admin);
   if (deadlineByOrg.size === 0) return { organizacoes: 0, examinadas: 0, devolvidas: 0, falhas: 0 };
   const orgIds = [...deadlineByOrg.keys()];
@@ -214,7 +214,7 @@ export async function devolverConversasAoRodizio(
   let failures = 0;
   for (const row of rows) {
     const event = events.get(row.id);
-    const conversation: ConversaEntregueAoRodizio = {
+    const conversation: ConversationDeliveredToRoundRobin = {
       ...row,
       ultimoEventoMotivo: event?.motivo ?? null,
       entregueEm: event?.em ?? null,
@@ -222,12 +222,12 @@ export async function devolverConversasAoRodizio(
 
         // Cheap gate first: only those that pass it cost a query for the
     // message.
-    const gate = avaliarEntregaAoRodizio(conversation, { prazoPorOrg: deadlineByOrg, agoraMs: now.getTime() });
+    const gate = assessRoundRobinDelivery(conversation, { prazoPorOrg: deadlineByOrg, agoraMs: now.getTime() });
     if (!gate.candidata) continue;
 
     const reply = await lastHumanReply(admin, conversation.organization_id, conversation.id);
     if (!reply.lido) continue;
-    if (houveRespostaHumanaDepoisDaEntrega(gate.entregueEm, reply.em)) continue;
+    if (hasHumanReplySinceDelivery(gate.entregueEm, reply.em)) continue;
 
     const r = await returnToRotation(admin, conversation, gate.minutos, now);
     if (r.ok) {
@@ -279,16 +279,16 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
     // IDLE FLOOR (#3731): with no assigned conversation, there is no rotation assignment to undo.
-  if (await recursoOcioso("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let resultado: DevolucaoAoRodizioResultado;
+  let resultado: RoundRobinReturnResult;
   try {
-    resultado = await devolverConversasAoRodizio(createAdminClient(), requestId);
+    resultado = await returnConversationsToRoundRobin(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[rodizio-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),

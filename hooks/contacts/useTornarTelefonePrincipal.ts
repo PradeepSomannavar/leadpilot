@@ -1,9 +1,9 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { invalidarFichaDoTelefone } from "@/hooks/contacts/invalidarFichaDoTelefone";
+import { invalidatePhoneRecord } from "@/hooks/contacts/invalidarFichaDoTelefone";
 
-export function useTornarTelefonePrincipal(contactId: string) {
+export function useMakePhonePrimary(contactId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (phoneId: string) =>
@@ -11,6 +11,6 @@ export function useTornarTelefonePrincipal(contactId: string) {
         `/api/v1/contacts/${contactId}/phones/${phoneId}/primary`,
         {},
       ),
-    onSuccess: () => invalidarFichaDoTelefone(qc, contactId),
+    onSuccess: () => invalidatePhoneRecord(qc, contactId),
   });
 }

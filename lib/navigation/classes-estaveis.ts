@@ -2,7 +2,7 @@
 import { NAV_CATALOG, type NavGroupId } from "./catalogo";
 
 
-export const CLASSES_DE_GRUPO: Readonly<Record<NavGroupId, string>> = Object.freeze({
+export const GROUP_CLASSES: Readonly<Record<NavGroupId, string>> = Object.freeze({
   atendimento: "nav-grupo-atendimento",
   crm: "nav-grupo-crm",
   ia: "nav-grupo-ia",
@@ -14,7 +14,7 @@ export const CLASSES_DE_GRUPO: Readonly<Record<NavGroupId, string>> = Object.fre
 const PREFIX_OF_ITEM = "nav-item-";
 
 
-export function classeDoItem(href: string): string {
+export function itemClass(href: string): string {
   const path = href.replace(/^\/app\/?/, "").replace(/\/+$/, "");
   const slug = path
     .toLowerCase()
@@ -23,11 +23,11 @@ export function classeDoItem(href: string): string {
   return `${PREFIX_OF_ITEM}${slug}`;
 }
 
-export function classeDoGrupo(id: NavGroupId): string {
-  return CLASSES_DE_GRUPO[id];
+export function groupClass(id: NavGroupId): string {
+  return GROUP_CLASSES[id];
 }
 
 
-export const CLASSES_DE_ITEM: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(NAV_CATALOG.map((destination) => [destination.href, classeDoItem(destination.href)])),
+export const ITEM_CLASSES: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(NAV_CATALOG.map((destination) => [destination.href, itemClass(destination.href)])),
 );

@@ -6,20 +6,20 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import { carregarServidorMcpExterno } from "@/lib/mcp/servidor-externo/carregar";
-import type { FerramentaRemota } from "@/lib/mcp/servidor-externo/chamada";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
-import type { ServidorMcpExterno } from "@/lib/mcp/servidor-externo/registro";
-import { definirFerramentasRemotas } from "@/lib/mcp/tools/externo";
+import { loadExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
+import type { RemoteTool } from "@/lib/mcp/servidor-externo/chamada";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
+import type { ExternalMcpServer } from "@/lib/mcp/servidor-externo/registro";
+import { defineRemoteTools } from "@/lib/mcp/tools/externo";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
-import { ehLeituraRemota } from "@/lib/mcp/servidor-externo/leitura-remota";
+import { isRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const CONTACT = "11111111-1111-4111-8111-111111111111";
-const SERVER: ServidorMcpExterno = { endpoint: "https://erp.loja/mcp", chave: "segredo" };
+const SERVER: ExternalMcpServer = { endpoint: "https://erp.loja/mcp", chave: "segredo" };
 
-const TOOLS: FerramentaRemota[] = [
+const TOOLS: RemoteTool[] = [
 
   { name: "erp_consultar_pedido", somenteLeitura: true },
 
@@ -63,7 +63,7 @@ function context(supabase: unknown): McpContext {
 function build(opts: {
   escolha: string;
   contato?: string;
-  ferramentas?: FerramentaRemota[];
+  ferramentas?: RemoteTool[];
 }) {
   const supabase = supabaseOfLie();
   return pickToolsFromMcp({
@@ -85,7 +85,7 @@ function build(opts: {
 
 describe("a remote only counts as reading with BOTH halves (item 8)", () => {
   function category(name: string, reading: boolean): string {
-    const [def] = definirFerramentasRemotas(
+    const [def] = defineRemoteTools(
       SERVER,
       TOOLS,
       BUSY,
@@ -107,10 +107,10 @@ describe("a remote only counts as reading with BOTH halves (item 8)", () => {
   });
 
   it("the scope follows the category: remote writing asks for `mcp:write`", () => {
-    const [reading] = definirFerramentasRemotas(SERVER, TOOLS, BUSY, [
+    const [reading] = defineRemoteTools(SERVER, TOOLS, BUSY, [
       { nome: "erp_consultar_pedido", leitura: true },
     ]);
-    const [write] = definirFerramentasRemotas(SERVER, TOOLS, BUSY, [
+    const [write] = defineRemoteTools(SERVER, TOOLS, BUSY, [
       { nome: "erp_cancelar_pedido", leitura: false },
     ]);
     expect(reading!.requiresScope).toBe("mcp:read");
@@ -122,7 +122,7 @@ describe("a remote only counts as reading with BOTH halves (item 8)", () => {
 
 describe("remote classified as written is refused on the shift with contact", () => {
   it("refuses with `escrita_nao_liberada` — goes through the bridge, not outside", async () => {
-    const mounted = build({ escolha: toolIdRemoto("erp_cancelar_pedido", "escrita"), contato: CONTACT });
+    const mounted = build({ escolha: remoteToolId("erp_cancelar_pedido", "escrita"), contato: CONTACT });
     const tool = mounted.erp_cancelar_pedido as unknown as {
       execute: (a: unknown) => Promise<unknown>;
     };
@@ -136,7 +136,7 @@ describe("remote classified as written is refused on the shift with contact", ()
   });
 
   it("the same goes for the remote marked as read but not declared", async () => {
-    const mounted = build({ escolha: toolIdRemoto("erp_faturar_pedido", "leitura"), contato: CONTACT });
+    const mounted = build({ escolha: remoteToolId("erp_faturar_pedido", "leitura"), contato: CONTACT });
     const tool = mounted.erp_faturar_pedido as unknown as {
       execute: (a: unknown) => Promise<unknown>;
     };
@@ -149,33 +149,33 @@ describe("remote classified as written is refused on the shift with contact", ()
   it("actual reading is NOT rejected by the writing conference (control)", async () => {
 
 
-    const mounted = build({ escolha: toolIdRemoto("erp_consultar_pedido", "leitura") });
+    const mounted = build({ escolha: remoteToolId("erp_consultar_pedido", "leitura") });
     expect(mounted.erp_consultar_pedido).toBeDefined();
-    const [def] = definirFerramentasRemotas(SERVER, TOOLS, BUSY, [
+    const [def] = defineRemoteTools(SERVER, TOOLS, BUSY, [
       { nome: "erp_consultar_pedido", leitura: true },
     ]);
     expect(def!.category).toBe("read");
   });
 
   it("remote READING does not mount in turn with contact, even when it arrives assembled", () => {
-    const mounted = build({ escolha: toolIdRemoto("erp_consultar_pedido", "leitura"), contato: CONTACT });
+    const mounted = build({ escolha: remoteToolId("erp_consultar_pedido", "leitura"), contato: CONTACT });
     expect(mounted.erp_consultar_pedido).toBeUndefined();
   });
 
   it("without contact, the same remote reading mounts (the refusal is not too general)", () => {
-    const mounted = build({ escolha: toolIdRemoto("erp_consultar_pedido", "leitura") });
+    const mounted = build({ escolha: remoteToolId("erp_consultar_pedido", "leitura") });
     expect(mounted.erp_consultar_pedido).toBeDefined();
   });
 
   it("only the remote classified as read carries the mark that the preview releases", () => {
 
 
-    const reading = build({ escolha: toolIdRemoto("erp_consultar_pedido", "leitura") });
-    const withoutHint = build({ escolha: toolIdRemoto("erp_faturar_pedido", "leitura") });
-    const write = build({ escolha: toolIdRemoto("erp_consultar_pedido", "escrita") });
-    expect(ehLeituraRemota(reading.erp_consultar_pedido)).toBe(true);
-    expect(ehLeituraRemota(withoutHint.erp_faturar_pedido)).toBe(false);
-    expect(ehLeituraRemota(write.erp_consultar_pedido)).toBe(false);
+    const reading = build({ escolha: remoteToolId("erp_consultar_pedido", "leitura") });
+    const withoutHint = build({ escolha: remoteToolId("erp_faturar_pedido", "leitura") });
+    const write = build({ escolha: remoteToolId("erp_consultar_pedido", "escrita") });
+    expect(isRemoteRead(reading.erp_consultar_pedido)).toBe(true);
+    expect(isRemoteRead(withoutHint.erp_faturar_pedido)).toBe(false);
+    expect(isRemoteRead(write.erp_consultar_pedido)).toBe(false);
   });
 });
 
@@ -184,7 +184,7 @@ describe("remote classified as written is refused on the shift with contact", ()
 describe("shift with contact, without the agent's option, does not load any remote server (item 8, choice (b))", () => {
   it("returns `null` without touching a bank and without opening a network", async () => {
     const supabase = supabaseOfLie();
-    const mountedLocal = await carregarServidorMcpExterno(supabase.cliente, ORG, {
+    const mountedLocal = await loadExternalMcpServer(supabase.cliente, ORG, {
       contatoDoTurno: CONTACT,
     });
     expect(mountedLocal).toBeNull();
@@ -193,7 +193,7 @@ describe("shift with contact, without the agent's option, does not load any remo
 
   it("contactless shift continues to load normally", async () => {
     const supabase = supabaseOfLie();
-    const mountedLocal = await carregarServidorMcpExterno(supabase.cliente, ORG, {});
+    const mountedLocal = await loadExternalMcpServer(supabase.cliente, ORG, {});
 
 
     expect(supabase.chamadas).toEqual(["organizations"]);

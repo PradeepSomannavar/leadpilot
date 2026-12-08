@@ -1,28 +1,28 @@
 
 
 
-export const DIAS_MINIMO_PARA_REABRIR = 1;
+export const MIN_REOPEN_DAYS = 1;
 
 
-export const DIAS_MAXIMO_PARA_REABRIR = 3650;
+export const MAX_REOPEN_DAYS = 3650;
 
 
-export const DIAS_PADRAO_PARA_REABRIR = 30;
+export const DEFAULT_REOPEN_DAYS = 30;
 
 const MILLISECONDS_BY_DAY = 24 * 60 * 60 * 1000;
 
 
-export function diasParaReabrirPerdido(
+export function daysToReopenLostDeal(
   settings: Record<string, unknown> | null | undefined,
 ): number | null {
   const raw = settings?.reabrir_perdido_dias;
   if (typeof raw !== "number" || !Number.isInteger(raw)) return null;
-  if (raw < DIAS_MINIMO_PARA_REABRIR || raw > DIAS_MAXIMO_PARA_REABRIR) return null;
+  if (raw < MIN_REOPEN_DAYS || raw > MAX_REOPEN_DAYS) return null;
   return raw;
 }
 
 
-export function perdidoDentroDaJanela(
+export function lostWithinWindow(
   closedIn: string | null | undefined,
   days: number,
   now: Date = new Date(),

@@ -1,7 +1,7 @@
 import type { ToolSet } from 'ai';
 
 
-export function criarFilaDeEnvio(): <R>(body: () => Promise<R>) => Promise<R> {
+export function createSendQueue(): <R>(body: () => Promise<R>) => Promise<R> {
   let tail: Promise<void> = Promise.resolve();
   return async (bodyLocal) => {
 
@@ -20,7 +20,7 @@ export function criarFilaDeEnvio(): <R>(body: () => Promise<R>) => Promise<R> {
 }
 
 
-export const FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE = [
+export const CUSTOMER_FACING_TOOLS = [
   'send_message',
   'send_template',
   'present_catalog_items',
@@ -28,11 +28,11 @@ export const FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE = [
 ] as const;
 
 
-export function emOrdemDeEscrita<T extends ToolSet>(
+export function inWriteOrder<T extends ToolSet>(
   tools: T,
-  names: readonly string[] = FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE,
+  names: readonly string[] = CUSTOMER_FACING_TOOLS,
 ): T {
-  const inQueue = criarFilaDeEnvio();
+  const inQueue = createSendQueue();
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => {
       const execute = definition.execute;

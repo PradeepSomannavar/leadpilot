@@ -1,8 +1,8 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const id = (block: string, n: number) => `d111${block}-0000-4000-8000-${String(n).padStart(12, "0")}`;
-export const FUNIL_PILATES = id("0000", 1);
+export const PILATES_PIPELINE = id("0000", 1);
 const stageId = (n: number) => id("0100", n);
 const dealId = (n: number) => id("0200", n);
 const contactId = (n: number) => id("0300", n);
@@ -60,30 +60,30 @@ const CLOSED: Array<{ n: number; nome: string; caminho: number[]; motivo?: strin
   { n: 33, nome: "Natália Cunha", caminho: [3, 4, 6], motivo: "no_response", diasAtras: 12 },
 ];
 
-export async function limpar(c: Contexto) {
+export async function clear(c: Context) {
   const { db, org } = c;
-  const pipelines = exigir(
-    await db.from("crm_pipelines").select("id").eq("organization_id", org).or(`id.eq.${FUNIL_PILATES},name.eq.Pilates,slug.eq.pilates`),
+  const pipelines = requireValue(
+    await db.from("crm_pipelines").select("id").eq("organization_id", org).or(`id.eq.${PILATES_PIPELINE},name.eq.Pilates,slug.eq.pilates`),
     "funis a limpar",
   ) as Array<{ id: string }>;
   for (const f of pipelines) {
-    semErro(await db.from("crm_leads").delete().eq("organization_id", org).eq("pipeline_id", f.id), "negócios do funil Pilates");
-    semErro(await db.from("crm_stages").delete().eq("organization_id", org).eq("pipeline_id", f.id), "etapas do funil Pilates");
-    semErro(await db.from("crm_pipelines").delete().eq("organization_id", org).eq("id", f.id), "funil Pilates");
+    assertNoError(await db.from("crm_leads").delete().eq("organization_id", org).eq("pipeline_id", f.id), "negócios do funil Pilates");
+    assertNoError(await db.from("crm_stages").delete().eq("organization_id", org).eq("pipeline_id", f.id), "etapas do funil Pilates");
+    assertNoError(await db.from("crm_pipelines").delete().eq("organization_id", org).eq("id", f.id), "funil Pilates");
   }
-  semErro(
+  assertNoError(
     await db.from("contacts").delete().eq("organization_id", org).in("id", CONTACTS.map((x) => contactId(x.n))),
     "contatos do funil Pilates",
   );
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
-  await limpar(c);
+  await clear(c);
 
-  semErro(
+  assertNoError(
     await db.from("crm_pipelines").insert({
-      id: FUNIL_PILATES,
+      id: PILATES_PIPELINE,
       organization_id: org,
       name: demo("Pilates"),
       slug: "pilates",
@@ -98,11 +98,11 @@ export async function semear(c: Contexto) {
   );
 
   for (const e of STAGES) {
-    semErro(
+    assertNoError(
       await db.from("crm_stages").insert({
         id: stageId(e.n),
         organization_id: org,
-        pipeline_id: FUNIL_PILATES,
+        pipeline_id: PILATES_PIPELINE,
         name: demo(e.nome),
         slug: e.slug,
         position: e.n * 1000,
@@ -118,18 +118,18 @@ export async function semear(c: Contexto) {
     );
   }
 
-  semErro(
+  assertNoError(
     await db.from("contacts").insert(CONTACTS.map(({ n, ...x }) => ({ id: contactId(n), organization_id: org, ...x }))),
     "contatos do funil Pilates",
   );
   for (const [i, x] of OPEN.entries()) {
     const entered = hoursAgo(x.horas);
     const owner = x.dono ? person[x.dono] : null;
-    semErro(
+    assertNoError(
       await db.from("crm_leads").insert({
         id: dealId(x.n),
         organization_id: org,
-        pipeline_id: FUNIL_PILATES,
+        pipeline_id: PILATES_PIPELINE,
         stage_id: stageId(x.etapa),
         title: `${demo(x.titulo)} — ${x.nome}`,
         contact_id: contactId(x.n),
@@ -154,11 +154,11 @@ export async function semear(c: Contexto) {
     const last = x.caminho[x.caminho.length - 1]!;
     const when = (step: number) => hoursAgo((x.diasAtras + 2 * (x.caminho.length - 1 - step)) * 24);
     const closed = when(x.caminho.length - 1);
-    semErro(
+    assertNoError(
       await db.from("crm_leads").insert({
         id: dealId(x.n),
         organization_id: org,
-        pipeline_id: FUNIL_PILATES,
+        pipeline_id: PILATES_PIPELINE,
         stage_id: stageId(last),
         title: `${demo("Plano mensal")} — ${x.nome}`,
         contact_id: null,
@@ -183,11 +183,11 @@ export async function semear(c: Contexto) {
       lead_id: dealId(x.n),
       source_module: "crm",
       type: "stage_changed",
-      payload: { from_stage_id: stageId(x.caminho[k]!), to_stage_id: stageId(to), pipeline_id: FUNIL_PILATES },
+      payload: { from_stage_id: stageId(x.caminho[k]!), to_stage_id: stageId(to), pipeline_id: PILATES_PIPELINE },
       performed_at: when(k + 1),
       performed_by_user_id: person.ana,
       actor_kind: "user",
     }));
-    semErro(await db.from("crm_lead_activities").insert(changes), `histórico de ${x.nome}`);
+    assertNoError(await db.from("crm_lead_activities").insert(changes), `histórico de ${x.nome}`);
   }
 }

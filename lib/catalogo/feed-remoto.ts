@@ -1,12 +1,12 @@
 import "server-only";
 
-import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 
 
 
 
-export const TETO_DO_FEED_BYTES = 8 * 1024 * 1024;
+export const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
 
 const DEADLINE_MS = 20_000;
@@ -14,7 +14,7 @@ const DEADLINE_MS = 20_000;
 
 const MAX_JUMPS = 3;
 
-export type LeituraDoFeedRemoto = { ok: true; texto: string } | { ok: false; motivo: string };
+export type RemoteFeedRead = { ok: true; texto: string } | { ok: false; motivo: string };
 
 
 async function readUpToLimit(response: Response): Promise<string | null> {
@@ -27,7 +27,7 @@ async function readUpToLimit(response: Response): Promise<string | null> {
     const { done, value } = await reader.read();
     if (done) break;
     received += value.byteLength;
-    if (received > TETO_DO_FEED_BYTES) {
+    if (received > MAX_FEED_BYTES) {
       await reader.cancel().catch(() => undefined);
       return null;
     }
@@ -37,13 +37,13 @@ async function readUpToLimit(response: Response): Promise<string | null> {
 }
 
 
-export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto> {
+export async function fetchFeedFromUrl(url: string): Promise<RemoteFeedRead> {
   let destination = url;
   const deadline = AbortSignal.timeout(DEADLINE_MS);
   for (let jump = 0; jump <= MAX_JUMPS; jump += 1) {
     try {
       assertSafeOutboundUrl(destination);
-      await assertDestinoResolvidoSeguro(new URL(destination).hostname);
+      await assertSafeResolvedDestination(new URL(destination).hostname);
     } catch {
       return {
         ok: false,
@@ -87,7 +87,7 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
     if (text === null) {
       return {
         ok: false,
-        motivo: `o feed passa de ${Math.round(TETO_DO_FEED_BYTES / 1024 / 1024)} MB`,
+        motivo: `o feed passa de ${Math.round(MAX_FEED_BYTES / 1024 / 1024)} MB`,
       };
     }
 

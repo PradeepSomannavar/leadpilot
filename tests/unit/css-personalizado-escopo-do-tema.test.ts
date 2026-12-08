@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { validarCssPersonalizado } from "@/lib/branding/css-personalizado";
+import { validateCustomCss } from "@/lib/branding/css-personalizado";
 
 
 const BASE = ".cartao { color: rgb(0, 0, 0); }";
@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe("dark theme custom CSS is hidden in dark", () => {
   it("the rule of the dark wins in the dark and does NOT leak into the light", () => {
-    const rule = validarCssPersonalizado(".cartao { color: rgb(255, 255, 255); }", "escuro");
+    const rule = validateCustomCss(".cartao { color: rgb(255, 255, 255); }", "escuro");
     expect(rule.erro).toBeNull();
 
     const card = buildDocument(rule.css);
@@ -43,7 +43,7 @@ describe("dark theme custom CSS is hidden in dark", () => {
   });
 
   it("Without a declared scope, today's behavior continues: it applies to both topics", () => {
-    const rule = validarCssPersonalizado(".cartao { color: rgb(1, 2, 3); }");
+    const rule = validateCustomCss(".cartao { color: rgb(1, 2, 3); }");
     expect(rule.erro).toBeNull();
 
     const card = buildDocument(rule.css);
@@ -54,8 +54,8 @@ describe("dark theme custom CSS is hidden in dark", () => {
   });
 
   it("the two leaves coexist: the dark one wins over the light one when the dark one is active", () => {
-    const light = validarCssPersonalizado(".cartao { color: rgb(10, 20, 30); }");
-    const dark = validarCssPersonalizado(".cartao { color: rgb(240, 240, 240); }", "escuro");
+    const light = validateCustomCss(".cartao { color: rgb(10, 20, 30); }");
+    const dark = validateCustomCss(".cartao { color: rgb(240, 240, 240); }", "escuro");
     expect(light.erro).toBeNull();
     expect(dark.erro).toBeNull();
 
@@ -69,9 +69,9 @@ describe("dark theme custom CSS is hidden in dark", () => {
   it("the dark scope follows the SAME validation rule as the light one", () => {
 
 
-    expect(validarCssPersonalizado("div { color: #fff; }", "escuro").erro).not.toBeNull();
-    expect(validarCssPersonalizado(".a { position: fixed; }", "escuro").erro).not.toBeNull();
-    expect(validarCssPersonalizado(".a { color: #fff; }", "escuro").css).toContain(
+    expect(validateCustomCss("div { color: #fff; }", "escuro").erro).not.toBeNull();
+    expect(validateCustomCss(".a { position: fixed; }", "escuro").erro).not.toBeNull();
+    expect(validateCustomCss(".a { color: #fff; }", "escuro").css).toContain(
       ':root:root[data-theme="dark"] .a',
     );
   });

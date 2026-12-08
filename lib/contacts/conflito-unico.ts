@@ -1,19 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const INDICE_CPF = "uniq_contacts_org_cpf";
-export const INDICE_EMAIL = "uniq_contacts_org_email";
-export const INDICE_TELEFONE = "uniq_contacts_org_phone";
+export const CPF_INDEX = "uniq_contacts_org_cpf";
+export const EMAIL_INDEX = "uniq_contacts_org_email";
+export const PHONE_INDEX = "uniq_contacts_org_phone";
 
-const INDICES_KNOWN = [INDICE_CPF, INDICE_EMAIL, INDICE_TELEFONE] as const;
+const INDICES_KNOWN = [CPF_INDEX, EMAIL_INDEX, PHONE_INDEX] as const;
 
-export interface ErroDeDriver {
+export interface DriverError {
   code?: string;
   message?: string;
   details?: string | null;
   constraint?: string | null;
 }
 
-export function nomeDoIndiceUnico(error: ErroDeDriver): string | null {
+export function uniqueIndexName(error: DriverError): string | null {
   const clues = [error.constraint, error.message, error.details].filter(
     (v): v is string => typeof v === "string" && v.length > 0,
   );
@@ -25,7 +25,7 @@ export function nomeDoIndiceUnico(error: ErroDeDriver): string | null {
   return null;
 }
 
-export async function encontrarContatoPorCpfHash(
+export async function findContactByCpfHash(
   admin: SupabaseClient,
   orgId: string,
   cpfHash: string,
@@ -33,7 +33,7 @@ export async function encontrarContatoPorCpfHash(
   return firstRow(admin, orgId, "cpf_hash", cpfHash);
 }
 
-export async function encontrarContatoPorEmail(
+export async function findContactByEmail(
   admin: SupabaseClient,
   orgId: string,
   email: string,

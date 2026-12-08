@@ -4,16 +4,16 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { SemChaveDeEmbeddingError } from "@/lib/ai/embed";
+import { MissingEmbeddingKeyError } from "@/lib/ai/embed";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
   KNOWLEDGE_SEARCH_AUTHOR_KINDS,
-  LIMIAR_PADRAO_BUSCA,
-  buscarConhecimento,
-  resolverAcervoDoAgente,
+  DEFAULT_SEARCH_THRESHOLD,
+  searchKnowledge,
+  resolveAgentKnowledgeCollection,
 } from "@/lib/ai/knowledge/busca";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // The inbox's minimum role: an attendant reads conversations and reads the library.
   const authz = await requireRole("agent", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -102,11 +102,11 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   try {
     let knowledgeSourceIds: string[];
-    let limiar = LIMIAR_PADRAO_BUSCA;
+    let limiar = DEFAULT_SEARCH_THRESHOLD;
 
     if (agentId) {
       // Agent scope: the same library and the SAME threshold the AI would use to answer.
-      knowledgeSourceIds = await resolverAcervoDoAgente(supabase, organizationId, agentId);
+      knowledgeSourceIds = await resolveAgentKnowledgeCollection(supabase, organizationId, agentId);
       const { data: agent } = await supabase
         .from("ai_agents")
         .select("config")
@@ -147,7 +147,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    const result = await buscarConhecimento(supabase, {
+    const result = await searchKnowledge(supabase, {
       organizationId,
       knowledgeSourceIds,
       pergunta: question,
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       { requestId },
     );
   } catch (e) {
-    if (e instanceof SemChaveDeEmbeddingError) {
+    if (e instanceof MissingEmbeddingKeyError) {
       // The organization's state, not an accident: the screen says what to do.
       return fail(
         e.code,

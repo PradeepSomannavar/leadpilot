@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ErroAoApagarLinhasVelhas, podarArquivoDeWebhooks } from "@/lib/channels/retencao-do-arquivo";
+import { OldRowDeletionError, pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
 
 vi.mock("@/lib/env", () => ({
   env: {
@@ -98,7 +98,7 @@ async function database(overwrites?: {
 describe("DELETE the webhooks file sorts the batch before limiting it", () => {
   it("send `order` by primary key, and in ascending order", async () => {
     const admin = await database({ arquivo: { data: [{ id: "e1" }] } });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(ordersRequests.filter((o) => o.apagando)).toEqual([
       { tabela: "webhook_events_log", coluna: "id", lote: 500, apagando: true },
     ]);
@@ -106,7 +106,7 @@ describe("DELETE the webhooks file sorts the batch before limiting it", () => {
 
   it("orders BEFORE limiting — stuntman refuses `limit` without `order` (PGRST109)", async () => {
     const admin = await database({ arquivo: { data: [{ id: "e1" }, { id: "e2" }] } });
-    const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 7 });
+    const r = await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 7 });
     expect(r.apagadas).toBe(2);
     const doFile = ordersRequests.find((o) => o.apagando);
     expect(doFile?.lote).toBe(7);
@@ -114,11 +114,11 @@ describe("DELETE the webhooks file sorts the batch before limiting it", () => {
 
   it("order leaves drainage REPRODUCABLE: two batches of the same clipping, same order", async () => {
     const admin = await database({ arquivo: { data: [{ id: "e1" }] } });
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
     const first = ordersRequests.filter((o) => o.apagando);
     expect(first.length).toBeGreaterThan(0);
     ordersRequests = [];
-    await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
+    await pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
     expect(ordersRequests.filter((o) => o.apagando)).toEqual(first);
   });
 });
@@ -129,14 +129,14 @@ describe("the DELETE failure goes up — it doesn't become `apagadas: 0`", () =>
       arquivo: { error: { message: "permission denied for table webhook_events_log" } },
     });
     await expect(
-      podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 }),
+      pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 }),
     ).rejects.toThrow(/webhook_events_log: permission denied/);
   });
 
   it("DOES NOT return a success result — the caller cannot read `apagadas: 0`", async () => {
     const admin = await database({ arquivo: { error: { message: "connection reset by peer" } } });
     await expect(
-      podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 }),
+      pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 }),
     ).rejects.toBeInstanceOf(Error);
   });
 
@@ -148,14 +148,14 @@ describe("the DELETE failure goes up — it doesn't become `apagadas: 0`", () =>
       id: `e${i}`,
       received_at: `2026-01-0${i + 1}T10:00:00.000Z`,
     }));
-    const error = await podarArquivoDeWebhooks(admin, {
+    const error = await pruneWebhookArchive(admin, {
       diasComCorpo: 7,
       diasParaApagar: 90,
       lote: 3,
     }).catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(ErroAoApagarLinhasVelhas);
-    const parcial = (error as InstanceType<typeof ErroAoApagarLinhasVelhas>).parcial;
+    expect(error).toBeInstanceOf(OldRowDeletionError);
+    const parcial = (error as InstanceType<typeof OldRowDeletionError>).parcial;
     expect(parcial.esvaziadas).toBe(3);
     expect(parcial.apagadas).toBe(0);
   });
@@ -176,7 +176,7 @@ describe("the DELETE failure goes up — it doesn't become `apagadas: 0`", () =>
     } as never;
     const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(
-      podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 }),
+      pruneWebhookArchive(admin, { diasComCorpo: 7, diasParaApagar: 90 }),
     ).resolves.toMatchObject({ esvaziadas: 0, apagadas: 0, temMais: false });
     notice.mockRestore();
   });

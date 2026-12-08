@@ -1,6 +1,6 @@
 
-import { consultarMysql, type PoolMysql } from "./conexao";
-import type { TabelaExterna } from "../../types";
+import { queryMysql, type PoolMysql } from "./conexao";
+import type { ExternalTable } from "../../types";
 
 interface CatalogRow {
   schema: string;
@@ -40,7 +40,7 @@ const SQL_CATALOG = `
     and t.table_type in ('BASE TABLE', 'VIEW')
 `;
 
-function typeOf(t: string): TabelaExterna["tipo"] {
+function typeOf(t: string): ExternalTable["tipo"] {
   if (t === "BASE TABLE") return "tabela";
   if (t === "VIEW") return "view";
   return "outro";
@@ -54,8 +54,8 @@ function pkAsList(value: string | null): string[] {
     .filter(Boolean);
 }
 
-function group(rows: CatalogRow[]): TabelaExterna[] {
-  const mapLocal = new Map<string, TabelaExterna>();
+function group(rows: CatalogRow[]): ExternalTable[] {
+  const mapLocal = new Map<string, ExternalTable>();
   for (const r of rows) {
     const key = `${r.schema}\u0000${r.nome}`;
     let table = mapLocal.get(key);
@@ -81,8 +81,8 @@ function group(rows: CatalogRow[]): TabelaExterna[] {
 }
 
 
-export async function listarTabelasMysql(pool: PoolMysql, database: string): Promise<TabelaExterna[]> {
-  const { rows } = await consultarMysql<CatalogRow>(
+export async function listMysqlTables(pool: PoolMysql, database: string): Promise<ExternalTable[]> {
+  const { rows } = await queryMysql<CatalogRow>(
     pool,
     `${SQL_CATALOG} order by c.table_name, c.ordinal_position`,
     [database, database],
@@ -91,14 +91,14 @@ export async function listarTabelasMysql(pool: PoolMysql, database: string): Pro
 }
 
 
-export async function descreverTabelaMysql(
+export async function describeMysqlTable(
   pool: PoolMysql,
   database: string,
   schema: string,
   tableLocal: string,
-): Promise<TabelaExterna | null> {
+): Promise<ExternalTable | null> {
   if (schema !== database) return null;
-  const { rows } = await consultarMysql<CatalogRow>(
+  const { rows } = await queryMysql<CatalogRow>(
     pool,
     `${SQL_CATALOG} and c.table_name = ? order by c.ordinal_position`,
     [database, database, tableLocal],
@@ -107,13 +107,13 @@ export async function descreverTabelaMysql(
   return first ?? null;
 }
 
-export async function colunasDaTabelaMysql(
+export async function mysqlTableColumns(
   pool: PoolMysql,
   database: string,
   schema: string,
   tableLocal2: string,
 ): Promise<Set<string> | null> {
-  const description = await descreverTabelaMysql(pool, database, schema, tableLocal2);
+  const description = await describeMysqlTable(pool, database, schema, tableLocal2);
   if (!description) return null;
   return new Set(description.colunas.map((c) => c.nome));
 }

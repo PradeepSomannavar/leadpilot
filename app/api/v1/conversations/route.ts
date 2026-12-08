@@ -5,11 +5,11 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { translate } from "@/lib/i18n/dicionario";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { comNomeDoAtendente } from "@/lib/users/com-nome-do-atendente";
+import { withAgentName } from "@/lib/users/com-nome-do-atendente";
 
 import { listConversationsHandler } from "./_handler";
 
@@ -28,8 +28,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
-  const activeOrganization = await orgAtivaDaApi(authUser, requestId);
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
+  const activeOrganization = await apiActiveOrganization(authUser, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const activeOrg = activeOrganization.org;
   if (!activeOrg) {
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       qsParsed.data,
     );
     // The name of the agent enters HERE, at the HTTP boundary, not in the handler:
-    return ok(await comNomeDoAtendente(activeOrg.orgId, conversations), {
+    return ok(await withAgentName(activeOrg.orgId, conversations), {
       requestId,
       meta: { cursor, has_more },
     });

@@ -1,16 +1,16 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { ehVistoAzul } from "../support/waha-visto-azul";
+import { isBlueReadReceipt } from "../support/waha-visto-azul";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
 import { createMeetDeliveryHandler } from "../../lib/agent-engine/agent/meet-delivery";
-import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -179,10 +179,10 @@ async function book(page: Page, f: Fixture) {
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", f.contact);
   await expect(page.getByLabel("Linked conversation (optional)")).toHaveValue(f.conversation);
   await page.keyboard.press("Escape");
-  const days = await irParaASemanaSeguinte(page);
+  const days = await goToNextWeek(page);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await page.getByRole("button", { name: /^Consulta Meet/ }).click();
-  await escolherDiaDesenhado(page, days);
+  await chooseRenderedDay(page, days);
   await page.locator('[data-testid^="horario-"]').first().click();
   const response = page.waitForResponse(
     (r) =>
@@ -357,7 +357,7 @@ async function deliveryReceiver() {
   const target = new URL(process.env.WAHA_API_BASE_URL!);
   expect(["127.0.0.1", "localhost"]).toContain(target.hostname);
   const server = createServer(async (req, res) => {
-    if (ehVistoAzul(req.url)) {
+    if (isBlueReadReceipt(req.url)) {
       res.end("{}");
       return;
     }

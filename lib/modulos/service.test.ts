@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => mocks.admin })
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, error: vi.fn(), info: vi.fn() } }));
 
-import { instalarModulo, listarModulos } from "./service";
+import { installModule, listModules } from "./service";
 
 const ACTOR = randomUUID();
 const OPERATION = randomUUID();
@@ -54,7 +54,7 @@ describe("listarModulos", () => {
       },
     ]);
 
-    const result = await listarModulos();
+    const result = await listModules();
 
     expect(result.disponiveis.map((m) => m.slug)).toContain("honorarios");
     expect(result.instalados).toHaveLength(1);
@@ -66,7 +66,7 @@ describe("instalarModulo", () => {
   it("recusa um módulo fora do catálogo antes de chamar o banco", async () => {
     mocks.admin = fakeAdmin([]);
 
-    await expect(instalarModulo(ACTOR, OPERATION, "nao_existe")).rejects.toMatchObject({
+    await expect(installModule(ACTOR, OPERATION, "nao_existe")).rejects.toMatchObject({
       code: "extension_module_unknown",
     });
     expect((mocks.admin as ReturnType<typeof fakeAdmin>).rpcCalls).toHaveLength(0);
@@ -90,7 +90,7 @@ describe("instalarModulo", () => {
       }),
     });
 
-    const result = await instalarModulo(ACTOR, OPERATION, "honorarios");
+    const result = await installModule(ACTOR, OPERATION, "honorarios");
 
     expect(result).toEqual({ operationId: OPERATION, appliedNow: true });
     expect(mocks.audit).toHaveBeenCalledTimes(1);
@@ -122,7 +122,7 @@ describe("instalarModulo", () => {
       }),
     });
 
-    const result = await instalarModulo(ACTOR, OPERATION, "honorarios");
+    const result = await installModule(ACTOR, OPERATION, "honorarios");
 
     expect(result.appliedNow).toBe(false);
     expect(mocks.audit).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe("instalarModulo", () => {
       }),
     });
 
-    await expect(instalarModulo(ACTOR, OPERATION, "honorarios")).rejects.toMatchObject({
+    await expect(installModule(ACTOR, OPERATION, "honorarios")).rejects.toMatchObject({
       code: "extension_core_update_in_progress",
     });
   });

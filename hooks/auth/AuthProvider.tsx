@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { Providers } from "@/app/providers";
-import { definirOrgDaAba } from "@/lib/auth/org-da-aba";
-import { encerrarPushDesteAparelho } from "@/lib/notifications/push_client";
+import { setTabOrganization } from "@/lib/auth/org-da-aba";
+import { endPushOnThisDevice } from "@/lib/notifications/push_client";
 import { createClient, resetRealtimeAuthentication } from "@/lib/supabase/browser";
 import type { AuthUser, ActiveOrg, Role } from "@/lib/auth/types";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -43,10 +43,10 @@ export function AuthProvider({
   }, [user.id, activeOrg?.orgId, user.support?.id, user.support?.access_mode]);
 
   useEffect(() => {
-    definirOrgDaAba(
+    setTabOrganization(
       activeOrg ? { orgId: activeOrg.orgId, nome: activeOrg.name, idioma: user.idioma } : null,
     );
-    return () => definirOrgDaAba(null);
+    return () => setTabOrganization(null);
   }, [activeOrg, user.idioma]);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export function AuthProvider({
       refreshing,
       signOut: async () => {
         resetRealtimeAuthentication();
-        await encerrarPushDesteAparelho();
+        await endPushOnThisDevice();
         const { signOut } = await import("@/app/actions/auth/signOut");
         await signOut();
       },
@@ -113,11 +113,11 @@ export function useActiveOrg(): ActiveOrg | null {
   return useAuth().activeOrg;
 }
 
-export function useModulosLigados(): readonly string[] {
+export function useEnabledModules(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.modulos_ligados ?? [];
 }
 
-export function useCapacidadesLigadas(): readonly string[] {
+export function useEnabledCapabilities(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.capacidades_ligadas ?? [];
 }
 
@@ -173,16 +173,16 @@ export function usePermission(action: string): boolean {
   return ROLE_RANK[activeOrg.role] >= ROLE_RANK[required];
 }
 
-export function usePaisDaOrgAtiva(): string | null {
+export function useActiveOrgCountry(): string | null {
   return useContext(Ctx)?.activeOrg?.country ?? null;
 }
 
-export function useLocaleDaOrgAtiva(): string | null {
+export function useActiveOrgLocale(): string | null {
   const ctx = useContext(Ctx);
   const orgId = ctx?.activeOrg?.orgId;
   return ctx?.user.organizations?.find((m) => m.organization_id === orgId)?.locale ?? null;
 }
 
-export function useMoedaDaOrgAtiva(): string | null {
+export function useActiveOrgCurrency(): string | null {
   return useContext(Ctx)?.activeOrg?.currency ?? null;
 }

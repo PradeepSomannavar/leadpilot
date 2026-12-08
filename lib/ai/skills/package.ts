@@ -40,11 +40,11 @@ const ASSET_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'm
  * — alfanumérico (A-Z a-z 0-9), pontuação (_ - . ' ,), especiais (! * & $ @ = ; : + ? ( )) e espaço.
  * A página NÃO documenta teto de comprimento para o nome — por isso não há asserção de tamanho aqui.
  */
-export const ALFABETO_DO_NOME_NO_STORAGE = /^[A-Za-z0-9_\-.,'!*&$@=;:+?()\s]+$/;
+export const STORAGE_NAME_ALPHABET = /^[A-Za-z0-9_\-.,'!*&$@=;:+?()\s]+$/;
 
 /** Um segmento da chave só pode chegar ao Storage se couber no alfabeto de lá. */
 function segmentFitsStorage(segment: string): boolean {
-  return ALFABETO_DO_NOME_NO_STORAGE.test(segment);
+  return STORAGE_NAME_ALPHABET.test(segment);
 }
 
 function fail(code: string, message: string): ParseSkillResult {

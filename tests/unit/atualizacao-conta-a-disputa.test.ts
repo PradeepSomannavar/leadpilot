@@ -2,16 +2,16 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { rodadaDoBancoDaLinha, textoDaRodadaDoBanco } from "../../lib/system/update-run";
+import { databaseRoundFromRow, databaseRoundText } from "../../lib/system/update-run";
 
 describe("what does the screen tell from the bank round", () => {
   it("it doesn't count anything when no one measured it", () => {
-    expect(textoDaRodadaDoBanco(null)).toBeNull();
-    expect(textoDaRodadaDoBanco(undefined)).toBeNull();
+    expect(databaseRoundText(null)).toBeNull();
+    expect(databaseRoundText(undefined)).toBeNull();
   });
 
   it("it closed the first time: it says it happened all at once", () => {
-    const text = textoDaRodadaDoBanco({ disputa: false, retentativas: 0, passada: 1 });
+    const text = databaseRoundText({ disputa: false, retentativas: 0, passada: 1 });
 
     expect(text).not.toBeNull();
     expect(text).toContain("The database updated in one go, on the first pass, without contention with the live system.");
@@ -19,7 +19,7 @@ describe("what does the screen tell from the bank round", () => {
   });
 
   it("dispute with retry: counts the bank occupied and in which pass it closed", () => {
-    const text = textoDaRodadaDoBanco({ disputa: true, retentativas: 1, passada: 2 });
+    const text = databaseRoundText({ disputa: true, retentativas: 1, passada: 2 });
 
     expect(text).toContain("The database was in contention with the live system:");
     expect(text).toContain("two passes");
@@ -27,31 +27,31 @@ describe("what does the screen tell from the bank round", () => {
   });
 
   it("more than one retry: counts the right number of passes and reattempts", () => {
-    const text = textoDaRodadaDoBanco({ disputa: true, retentativas: 2, passada: 3 });
+    const text = databaseRoundText({ disputa: true, retentativas: 2, passada: 3 });
 
     expect(text).toContain("3 passes");
     expect(text).toContain("2 retries");
   });
 
   it("retry WITHOUT dispute is a state that no one produces: silence, not a sentence for a case that does not exist", () => {
-    expect(textoDaRodadaDoBanco({ disputa: false, retentativas: 1, passada: 2 })).toBeNull();
+    expect(databaseRoundText({ disputa: false, retentativas: 1, passada: 2 })).toBeNull();
   });
 
   it("impossible number becomes silence, not a lie", () => {
-    expect(textoDaRodadaDoBanco({ disputa: true, retentativas: 5, passada: 2 })).toBeNull();
-    expect(textoDaRodadaDoBanco({ disputa: false, retentativas: -1, passada: 1 })).toBeNull();
-    expect(textoDaRodadaDoBanco({ disputa: false, retentativas: 0, passada: 0 })).toBeNull();
-    expect(textoDaRodadaDoBanco({ disputa: false, retentativas: 1.5, passada: 2 })).toBeNull();
+    expect(databaseRoundText({ disputa: true, retentativas: 5, passada: 2 })).toBeNull();
+    expect(databaseRoundText({ disputa: false, retentativas: -1, passada: 1 })).toBeNull();
+    expect(databaseRoundText({ disputa: false, retentativas: 0, passada: 0 })).toBeNull();
+    expect(databaseRoundText({ disputa: false, retentativas: 1.5, passada: 2 })).toBeNull();
   });
 });
 
 describe("reading the bank line does not invent what is missing", () => {
   it("Missing row or missing all three columns is 'not measured'", () => {
-    expect(rodadaDoBancoDaLinha(null)).toBeNull();
-    expect(rodadaDoBancoDaLinha(undefined)).toBeNull();
-    expect(rodadaDoBancoDaLinha({})).toBeNull();
+    expect(databaseRoundFromRow(null)).toBeNull();
+    expect(databaseRoundFromRow(undefined)).toBeNull();
+    expect(databaseRoundFromRow({})).toBeNull();
     expect(
-      rodadaDoBancoDaLinha({
+      databaseRoundFromRow({
         disputa_de_banco: true,
         retentativas_do_banco: null,
         passada_do_banco: null,
@@ -61,7 +61,7 @@ describe("reading the bank line does not invent what is missing", () => {
 
   it("measured line becomes the state that the screen tells", () => {
     expect(
-      rodadaDoBancoDaLinha({
+      databaseRoundFromRow({
         disputa_de_banco: true,
         retentativas_do_banco: 1,
         passada_do_banco: 2,

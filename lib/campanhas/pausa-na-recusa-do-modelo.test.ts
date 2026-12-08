@@ -27,7 +27,7 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   },
 }));
 
-import { rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
+import { runCampaignRound } from "@/lib/campanhas/rodada";
 
 type Row = Record<string, unknown>;
 
@@ -148,7 +148,7 @@ describe("round: platform rejects the template on the first send", () => {
     world.falha = { error_code: `${text.split("_")[0]}_error`, error_message: text };
     const { admin, tabelas: tables } = scenario();
 
-    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
+    const r = await runCampaignRound(admin, NOW);
 
     const campaign = tables.campaigns![0]!;
     expect(r.detalhe).toContain(`pausada:${code}`);
@@ -159,7 +159,7 @@ describe("round: platform rejects the template on the first send", () => {
     expect(tables.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(code);
 
 
-    await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000));
+    await runCampaignRound(admin, new Date(NOW.getTime() + 60_000));
     expect(world.envios).toBe(1);
     expect(tables.campaign_recipients!.find((d) => d.id === "r-bia")!.status).toBe("pending");
   });
@@ -174,7 +174,7 @@ describe("round: personal or transient failures do NOT pause the campaign", () =
     world.falha = { error_code: "meta_error", error_message: text };
     const { admin, tabelas: tables } = scenario();
 
-    await rodarUmaRodadaDeCampanha(admin, NOW);
+    await runCampaignRound(admin, NOW);
 
     expect(tables.campaigns![0]!.status).toBe("running");
     expect(tables.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(code);
@@ -184,7 +184,7 @@ describe("round: personal or transient failures do NOT pause the campaign", () =
     world.falha = { error_code: "meta_error", error_message: "meta_130429: (#130429) Rate limit hit" };
     const { admin, tabelas: tables } = scenario();
 
-    await rodarUmaRodadaDeCampanha(admin, NOW);
+    await runCampaignRound(admin, NOW);
 
     expect(tables.campaigns![0]!.status).toBe("running");
     const ana = tables.campaign_recipients!.find((d) => d.id === "r-ana")!;

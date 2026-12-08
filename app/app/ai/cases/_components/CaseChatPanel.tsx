@@ -8,9 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { CitationButton } from "@/components/ai/CitationButton";
 import { useCaseChat, useAskCase, type CaseChatMessage } from "@/hooks/ai/useCaseChat";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { fraseDaFalha } from "@/lib/ai/conversa-do-caso/frases";
+import { failurePhrase } from "@/lib/ai/conversa-do-caso/frases";
 import { ApiError } from "@/lib/api/types";
 import { ChatCircle, PaperPlaneTilt, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ function isKnownReason(reason: string | null): reason is KnownReason {
 
 export function CaseChatPanel({ caseId }: { caseId: string }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
   const { data, isLoading, error: queryError } = useCaseChat(caseId);
   const ask = useAskCase();
   const [question, setQuestion] = useState("");
@@ -368,7 +368,7 @@ function MessageBody({ mensagem: message, t }: { mensagem: CaseChatMessage; t: (
   if (message.error_code !== null) {
     // Show the reason as a sentence, never the code: `llm_not_configured` is
     // an enum, not useful information for someone deciding the case.
-    return <p className="text-sm">{t(fraseDaFalha(message.error_code))}</p>;
+    return <p className="text-sm">{t(failurePhrase(message.error_code))}</p>;
   }
   if (message.redacted_at !== null) {
     // The LGPD cascade cleared the body. An empty bubble would look like a bug.
@@ -385,7 +385,7 @@ function QuestionError({ erro: error, t }: { erro: unknown; t: (s: string) => st
   // message addresses the person who asked and tells them when to try again.
   const text =
     apiError === null
-      ? t(fraseDaFalha(null))
+      ? t(failurePhrase(null))
       : apiError.code === "rate_limited"
         ? t("You've asked too many questions in a row. Try again in a minute.")
         : // The route already translated this into the organization's

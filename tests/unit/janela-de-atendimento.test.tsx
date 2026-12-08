@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { JanelaSelo } from "@/components/inbox/JanelaSelo";
-import { estadoDaJanela, formatarDecorrido, formatarRestante } from "@/lib/channels/janela";
+import { WindowBadge as JanelaSelo } from "@/components/inbox/JanelaSelo";
+import { windowState, formatElapsed, formatRemaining } from "@/lib/channels/janela";
 
 const NOW = new Date("2026-08-10T18:00:00Z");
 const hLess = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -12,11 +12,11 @@ const hLess = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString
 describe("the state of the window", () => {
   it("channel WITHOUT restriction has no clock — inventing it teaches you to ignore it", () => {
 
-    expect(estadoDaJanela("waha", hLess(48), NOW)).toEqual({ tipo: "sem_restricao" });
+    expect(windowState("waha", hLess(48), NOW)).toEqual({ tipo: "sem_restricao" });
   });
 
   it("restricted channel and recent client: open, with what remains", () => {
-    const e = estadoDaJanela("zernio", hLess(1), NOW);
+    const e = windowState("zernio", hLess(1), NOW);
     expect(e.tipo).toBe("aberta");
     if (e.tipo === "aberta") expect(Math.round(e.restanteMs / 3_600_000)).toBe(23);
   });
@@ -24,13 +24,13 @@ describe("the state of the window", () => {
   it("after 24 hours: closed, and it says HOW LONG has it been closed", () => {
 
 
-    const e = estadoDaJanela("zernio", hLess(25), NOW);
+    const e = windowState("zernio", hLess(25), NOW);
     expect(e.tipo).toBe("fechada");
     if (e.tipo === "fechada") expect(Math.round((e.fechadaHaMs ?? 0) / 3_600_000)).toBe(1);
   });
 
   it("in EXACT 24 hours it has already closed — the edge is exclusive, like the platform", () => {
-    const e = estadoDaJanela("zernio", hLess(24), NOW);
+    const e = windowState("zernio", hLess(24), NOW);
     expect(e.tipo).toBe("fechada");
     if (e.tipo === "fechada") expect(e.fechadaHaMs).toBe(0);
   });
@@ -38,38 +38,38 @@ describe("the state of the window", () => {
   it("client who NEVER wrote: closed WITHOUT deadline — there was never closure", () => {
 
 
-    expect(estadoDaJanela("zernio", null, NOW)).toEqual({ tipo: "fechada", fechadaHaMs: null });
+    expect(windowState("zernio", null, NOW)).toEqual({ tipo: "fechada", fechadaHaMs: null });
   });
 
   it("Without a resolved channel, nothing crashes", () => {
 
-    expect(estadoDaJanela(null, hLess(1), NOW)).toEqual({ tipo: "sem_restricao" });
+    expect(windowState(null, hLess(1), NOW)).toEqual({ tipo: "sem_restricao" });
   });
 });
 
 describe("how time is written", () => {
   it("hours and minutes when there is a lot left", () => {
-    expect(formatarRestante(23 * 3_600_000 + 40 * 60_000)).toBe("23h 40m");
+    expect(formatRemaining(23 * 3_600_000 + 40 * 60_000)).toBe("23h 40m");
   });
 
   it("just minutes under an hour", () => {
-    expect(formatarRestante(40 * 60_000)).toBe("40m");
+    expect(formatRemaining(40 * 60_000)).toBe("40m");
   });
 
   it('below a minute does NOT become "0m" — which reads as closed', () => {
-    expect(formatarRestante(30_000)).toBe("menos de 1m");
+    expect(formatRemaining(30_000)).toBe("menos de 1m");
   });
 });
 
 describe("how long has it been", () => {
   it("just one unit — it’s already closed, and the minute doesn’t change the output", () => {
-    expect(formatarDecorrido(3 * 86_400_000)).toBe("3d");
-    expect(formatarDecorrido(5 * 3_600_000)).toBe("5h");
-    expect(formatarDecorrido(20 * 60_000)).toBe("20m");
+    expect(formatElapsed(3 * 86_400_000)).toBe("3d");
+    expect(formatElapsed(5 * 3_600_000)).toBe("5h");
+    expect(formatElapsed(20 * 60_000)).toBe("20m");
   });
 
   it("newly closed does not become \"0m\"", () => {
-    expect(formatarDecorrido(30_000)).toBe("just now");
+    expect(formatElapsed(30_000)).toBe("just now");
   });
 });
 
@@ -107,13 +107,13 @@ describe("the links that disappear without noise", () => {
 
 
     const source = readFileSync("components/inbox/JanelaSelo.tsx", "utf8");
-    expect(source).toMatch(/estadoDaJanela/);
+    expect(source).toMatch(/windowState/);
     expect(source, "a tela está decidindo por provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
   });
 
   it("the header MOUNT the seal — the rule alone shows nothing", () => {
     const source = readFileSync("components/inbox/ConversationHeader.tsx", "utf8");
-    expect(source, "o selo não é montado, só mencionado").toMatch(/\n\s*<JanelaSelo\b/);
+    expect(source, "o selo não é montado, só mencionado").toMatch(/\n\s*<WindowBadge\b/);
     expect(source).toMatch(/lastInboundAt=\{conversation\.last_inbound_at\}/);
   });
 
@@ -156,7 +156,7 @@ describe("the links that disappear without noise", () => {
     const source = readFileSync("components/inbox/InboxLayout.tsx", "utf8");
 
 
-    expect(source).toMatch(/\{motivoDaJanela && \(\s*\n\s*<JanelaFechadaAviso/);
+    expect(source).toMatch(/\{motivoDaJanela && \(\s*\n\s*<ClosedWindowNotice/);
     const notice = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
     expect(notice).toMatch(/type: "template"/);
     expect(notice).toMatch(/template_name/);

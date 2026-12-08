@@ -2,8 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CamadaDatasDosNegocios } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import { DealDatesLayer } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // tests/unit/agenda-camada-datas-dos-negocios.test.tsx).
@@ -15,8 +15,8 @@ window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 const translate = Object.assign((text: string) => text, { t: (text: string) => text });
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => ({
-  useTagDeIdioma: () => "pt-BR",
-  useLocaleDeData: async () => (await import("date-fns/locale")).ptBR,
+  useLanguageTag: () => "pt-BR",
+  useDateLocale: async () => (await import("date-fns/locale")).ptBR,
 }));
 
 afterEach(() => {
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -59,7 +59,7 @@ function answerEmpty() {
 
 function build(choiceInitial: Choice | undefined, toChoose?: (choice: Choice) => void) {
   return render(
-    <CamadaDatasDosNegocios
+    <DealDatesLayer
       funis={PIPELINES}
       janela={WINDOW}
       {...(choiceInitial ? { escolhaInicial: choiceInitial } : {})}

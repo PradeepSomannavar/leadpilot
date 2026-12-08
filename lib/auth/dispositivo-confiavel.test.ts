@@ -46,8 +46,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import {
   COOKIE_DISPOSITIVO_CONFIAVEL,
-  confiarNesteDispositivo,
-  reconhecerDispositivoConfiavel,
+  trustThisDevice,
+  recognizeTrustedDevice,
 } from "./dispositivo-confiavel";
 
 const jwtWith = (payload: object) => `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
@@ -61,7 +61,7 @@ beforeEach(() => {
 
 describe("confiarNesteDispositivo", () => {
   it("database stores HASH; cookie carries token, httpOnly, Lax, for 30 days", async () => {
-    await confiarNesteDispositivo("u1", "f1", "Firefox");
+    await trustThisDevice("u1", "f1", "Firefox");
     const [name, token, options] = m.set.mock.calls[0]!;
     expect(name).toBe(COOKIE_DISPOSITIVO_CONFIAVEL);
     expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", secure: true, maxAge: 30 * 86_400 });
@@ -83,14 +83,14 @@ describe("confiarNesteDispositivo", () => {
 
 describe("reconhecerDispositivoConfiavel", () => {
   it("without a cookie, neither recognizes nor touches the database", async () => {
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(false);
+    expect(await recognizeTrustedDevice("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(false);
     expect(m.update).not.toHaveBeenCalled();
   });
 
   it("binds token session to THIS person trust by hash within the deadline", async () => {
     m.jar.set(COOKIE_DISPOSITIVO_CONFIAVEL, "tok");
     m.linhas = [{ id: "d1" }];
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(true);
+    expect(await recognizeTrustedDevice("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(true);
     expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ session_id: "s1" }));
     expect(m.filtros).toEqual(
       expect.arrayContaining([
@@ -104,13 +104,13 @@ describe("reconhecerDispositivoConfiavel", () => {
 
   it("no matching row (other person, expired, forgotten): not recognized", async () => {
     m.jar.set(COOKIE_DISPOSITIVO_CONFIAVEL, "tok");
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(false);
+    expect(await recognizeTrustedDevice("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(false);
   });
 
   it("a token without session_id is not recognized", async () => {
     m.jar.set(COOKIE_DISPOSITIVO_CONFIAVEL, "tok");
     m.linhas = [{ id: "d1" }];
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ sub: "u1" }))).toBe(false);
+    expect(await recognizeTrustedDevice("u1", "f1", jwtWith({ sub: "u1" }))).toBe(false);
     expect(m.update).not.toHaveBeenCalled();
   });
 });

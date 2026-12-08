@@ -2,12 +2,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CATEGORIAS_DO_BRIEFING,
-  categoriasFaltando,
-  confirmacaoDoBriefingSchema,
-  fraseConfere,
-  normalizar,
-  nucleoDoBriefingSchema,
+  BRIEFING_CATEGORIES,
+  missingCategories,
+  briefingConfirmationSchema,
+  phraseMatches,
+  normalize,
+  briefingCoreSchema,
 } from "./briefing-universal";
 
 function coreComplete() {
@@ -24,88 +24,88 @@ function coreComplete() {
 
 describe("categoriasFaltando", () => {
   it("núcleo completo nãthe deve nada", () => {
-    expect(categoriasFaltando({ nucleo: coreComplete() })).toEqual([]);
+    expect(missingCategories({ nucleo: coreComplete() })).toEqual([]);
   });
 
   it("aponta the chaves ausentes", () => {
     const rest = coreComplete() as Record<string, unknown>;
     delete rest.prazo;
     delete rest.referencia;
-    expect(categoriasFaltando({ nucleo: rest })).toEqual(["prazo", "referencia"]);
+    expect(missingCategories({ nucleo: rest })).toEqual(["prazo", "referencia"]);
   });
 
   it("string vazia or só espaçthe conta how faltando", () => {
-    expect(categoriasFaltando({ nucleo: { ...coreComplete(), prazo: "   " } })).toEqual(["prazo"]);
+    expect(missingCategories({ nucleo: { ...coreComplete(), prazo: "   " } })).toEqual(["prazo"]);
   });
 
   it('"cliente_nao_sabe" and "nao_se_aplica" contam how preenchido', () => {
     const core = { ...coreComplete(), referencia: "cliente_nao_sabe", prazo: "nao_se_aplica" };
-    expect(categoriasFaltando({ nucleo: core })).toEqual([]);
+    expect(missingCategories({ nucleo: core })).toEqual([]);
   });
 
   it("briefing ausente or malformado returns the 7, without lançar", () => {
-    expect(categoriasFaltando(undefined)).toHaveLength(7);
-    expect(categoriasFaltando(null)).toHaveLength(7);
-    expect(categoriasFaltando("texto solto")).toHaveLength(7);
-    expect(categoriasFaltando({ nucleo: "não é objeto" })).toHaveLength(7);
-    expect(() => categoriasFaltando({ nucleo: { objetivo: 42 } })).not.toThrow();
-    expect(categoriasFaltando({ nucleo: { objetivo: 42 } })).toContain("objetivo");
+    expect(missingCategories(undefined)).toHaveLength(7);
+    expect(missingCategories(null)).toHaveLength(7);
+    expect(missingCategories("texto solto")).toHaveLength(7);
+    expect(missingCategories({ nucleo: "não é objeto" })).toHaveLength(7);
+    expect(() => missingCategories({ nucleo: { objetivo: 42 } })).not.toThrow();
+    expect(missingCategories({ nucleo: { objetivo: 42 } })).toContain("objetivo");
   });
 });
 
 describe("fraseConfere", () => {
   it('message inteira "sim" casa', () => {
-    expect(fraseConfere("sim", ["Sim"])).toBe(true);
+    expect(phraseMatches("sim", ["Sim"])).toBe(true);
   });
 
   it('"sim" NÃthe casa dentro of "assim that puder"', () => {
-    expect(fraseConfere("sim", ["assim que puder"])).toBe(false);
+    expect(phraseMatches("sim", ["assim que puder"])).toBe(false);
   });
 
   it("trecho of 12+ caracteres casa with acento and maiúsculas diferentes", () => {
-    expect(fraseConfere("CERTO, PODE MANDAR", ["certo, pode mandar o resumo"])).toBe(true);
-    expect(fraseConfere("pode mandar o resumo", ["Certo, póde mandar o resúmo!"])).toBe(true);
+    expect(phraseMatches("CERTO, PODE MANDAR", ["certo, pode mandar o resumo"])).toBe(true);
+    expect(phraseMatches("pode mandar o resumo", ["Certo, póde mandar o resúmo!"])).toBe(true);
   });
 
   it("trecho curto nãthe casa dentro of message maior", () => {
-    expect(fraseConfere("pode mandar", ["certo, pode mandar o resumo"])).toBe(false);
+    expect(phraseMatches("pode mandar", ["certo, pode mandar o resumo"])).toBe(false);
   });
 
   it("frase vazia or nãthe-string NEVER confere", () => {
-    expect(fraseConfere("", [""])).toBe(false);
-    expect(fraseConfere("   ", ["   "])).toBe(false);
-    expect(fraseConfere(null, ["sim"])).toBe(false);
-    expect(fraseConfere("sim", [])).toBe(false);
+    expect(phraseMatches("", [""])).toBe(false);
+    expect(phraseMatches("   ", ["   "])).toBe(false);
+    expect(phraseMatches(null, ["sim"])).toBe(false);
+    expect(phraseMatches("sim", [])).toBe(false);
   });
 
   it("normalizar tira acento, caixa and espaçthe sobrando", () => {
-    expect(normalizar("  CERTO,   Póde   Mandar  ")).toBe("certo, pode mandar");
+    expect(normalize("  CERTO,   Póde   Mandar  ")).toBe("certo, pode mandar");
   });
 });
 
 describe("schemas of the briefing", () => {
   it("núcleo completo passes, with the marcas explícitas", () => {
-    expect(nucleoDoBriefingSchema.safeParse(coreComplete()).success).toBe(true);
+    expect(briefingCoreSchema.safeParse(coreComplete()).success).toBe(true);
     expect(
-      nucleoDoBriefingSchema.safeParse({ ...coreComplete(), referencia: "cliente_nao_sabe" }).success,
+      briefingCoreSchema.safeParse({ ...coreComplete(), referencia: "cliente_nao_sabe" }).success,
     ).toBe(true);
   });
 
   it("núcleo with categoria vazia or ausente reprova", () => {
-    expect(nucleoDoBriefingSchema.safeParse({ ...coreComplete(), prazo: "" }).success).toBe(false);
+    expect(briefingCoreSchema.safeParse({ ...coreComplete(), prazo: "" }).success).toBe(false);
     const withoutDeadline = coreComplete() as Record<string, unknown>;
     delete withoutDeadline.prazo;
-    expect(nucleoDoBriefingSchema.safeParse(withoutDeadline).success).toBe(false);
+    expect(briefingCoreSchema.safeParse(withoutDeadline).success).toBe(false);
   });
 
   it("confirmaçãthe exige the frase of the cliente", () => {
-    expect(confirmacaoDoBriefingSchema.safeParse({ frase_do_cliente: "certo, pode mandar" }).success).toBe(true);
-    expect(confirmacaoDoBriefingSchema.safeParse({}).success).toBe(false);
+    expect(briefingConfirmationSchema.safeParse({ frase_do_cliente: "certo, pode mandar" }).success).toBe(true);
+    expect(briefingConfirmationSchema.safeParse({}).success).toBe(false);
   });
 
   it("sãthe 7 categorias, each the with chave, rótulo and orientaçãthe", () => {
-    expect(CATEGORIAS_DO_BRIEFING).toHaveLength(7);
-    for (const category of CATEGORIAS_DO_BRIEFING) {
+    expect(BRIEFING_CATEGORIES).toHaveLength(7);
+    for (const category of BRIEFING_CATEGORIES) {
       expect(category.chave.trim()).not.toBe("");
       expect(category.rotulo.trim()).not.toBe("");
       expect(category.orientacao.trim()).not.toBe("");

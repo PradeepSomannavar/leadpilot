@@ -7,8 +7,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ICONE_DESENHADO } from "@/lib/branding/icone";
-import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
+import { DRAWN_ICON } from "@/lib/branding/icone";
+import { MAX_LOGO_SIZE } from "@/lib/branding/logo";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -22,7 +22,7 @@ const ERROR_IN_PORTUGUESE: Record<string, string> = {
   rate_limited: "Too many changes in a row. Try again in a few minutes.",
 };
 
-export function CampoDoIconeDaAba({ iconeDaCamada: iconOfLayer }: Props) {
+export function FaviconField({ iconeDaCamada: iconOfLayer }: Props) {
   const t = useT();
   const router = useRouter();
   const entry = useRef<HTMLInputElement>(null);
@@ -109,7 +109,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada: iconOfLayer }: Props) {
             arquivo, a prévia é o próprio ícone desenhado que a aba usa. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={iconStored ?? ICONE_DESENHADO}
+            src={iconStored ?? DRAWN_ICON}
             alt={t("Tab icon")}
             className="size-8 object-contain"
           />
@@ -139,7 +139,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada: iconOfLayer }: Props) {
       </div>
       <p className="text-xs text-text-muted">
         {t("Square image, preferably 512×512 or larger. PNG or JPG, up to")}{" "}
-        {Math.round(TAMANHO_MAXIMO_DO_LOGO / 1024)}{" "}
+        {Math.round(MAX_LOGO_SIZE / 1024)}{" "}
         {t(
           "KB. Used in the browser and in the installed app. Without a file, it keeps the brand's design.",
         )}

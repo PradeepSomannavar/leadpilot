@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { validarConfigRedisRest } from "./redis-config";
+import { validateRedisRestConfig } from "./redis-config";
 
 const url = "https://example.upstash.io";
 const token = "AXY-test-token";
 
 describe("Redis REST configuration", () => {
   it("Accepts plain URL and token", () => {
-    expect(validarConfigRedisRest(url, token)).toEqual({ ok: true, reason: "ok" });
+    expect(validateRedisRestConfig(url, token)).toEqual({ ok: true, reason: "ok" });
   });
 
   it("Accepts self-host kit container addresses with port and no TLS", () => {
-    expect(validarConfigRedisRest("http://srh:80", token)).toEqual({ ok: true, reason: "ok" });
+    expect(validateRedisRestConfig("http://srh:80", token)).toEqual({ ok: true, reason: "ok" });
   });
 
   it("Distinguishes unconfigured from misconfigured", () => {
-    expect(validarConfigRedisRest(undefined, undefined)).toEqual({
+    expect(validateRedisRestConfig(undefined, undefined)).toEqual({
       ok: false,
       reason: "nao_configurado",
     });
@@ -33,7 +33,7 @@ describe("Redis REST configuration", () => {
     ["esquema que não é HTTP", "redis://example.upstash.io", token],
     ["texto que não é endereço", "not-a-url", token],
   ])("Rejects: %s", (_name, badUrl, badToken) => {
-    expect(validarConfigRedisRest(badUrl, badToken)).toEqual({
+    expect(validateRedisRestConfig(badUrl, badToken)).toEqual({
       ok: false,
       reason: "configuracao_invalida",
     });

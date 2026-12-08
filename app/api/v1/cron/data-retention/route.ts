@@ -4,45 +4,45 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import {
-  RETENCAO_AUDITORIA_DIAS_PADRAO,
-  RETENCAO_AUDITORIA_DIAS_PISO,
-  RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
-  RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
-  RETENCAO_CHECKPOINTS_DIAS_PADRAO,
-  RETENCAO_CHECKPOINTS_DIAS_PISO,
-  RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
-  RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
-  RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
-  RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
-  RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
-  RETENCAO_AVISO_DE_CASO_DIAS_PISO,
-  RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
-  RETENCAO_CONVERSA_DO_CASO_DIAS_PISO,
-  RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
-  RETENCAO_ESPELHO_AGENDA_DIAS_PISO,
-  RETENCAO_FILA_DIAS_PADRAO,
-  RETENCAO_FILA_DIAS_PISO,
-  RETENCAO_MIDIA_DIAS_PISO,
-  RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
-  RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
-  RETENCAO_PASSAGEM_DIAS_PADRAO,
-  RETENCAO_PASSAGEM_DIAS_PISO,
-  RETENCAO_PROSPECCAO_DIAS_PADRAO,
-  RETENCAO_PROSPECCAO_DIAS_PISO,
-  RETENCAO_RASCUNHO_DIAS_PADRAO,
-  RETENCAO_RASCUNHO_DIAS_PISO,
-  interpretarRetencao,
+  DEFAULT_AUDIT_RETENTION_DAYS,
+  MIN_AUDIT_RETENTION_DAYS,
+  DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS,
+  MIN_GOLDEN_CANDIDATE_RETENTION_DAYS,
+  DEFAULT_CHECKPOINT_RETENTION_DAYS,
+  MIN_CHECKPOINT_RETENTION_DAYS,
+  DEFAULT_SENT_COPY_RETENTION_DAYS,
+  MIN_SENT_COPY_RETENTION_DAYS,
+  DEFAULT_SEND_PACE_RETENTION_DAYS,
+  MIN_SEND_PACE_RETENTION_DAYS,
+  DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+  MIN_AI_TELEMETRY_RETENTION_DAYS,
+  DEFAULT_CASE_NOTICE_RETENTION_DAYS,
+  MIN_CASE_NOTICE_RETENTION_DAYS,
+  DEFAULT_CASE_CONVERSATION_RETENTION_DAYS,
+  MIN_CASE_CONVERSATION_RETENTION_DAYS,
+  DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS,
+  MIN_CALENDAR_MIRROR_RETENTION_DAYS,
+  DEFAULT_QUEUE_RETENTION_DAYS,
+  MIN_QUEUE_RETENTION_DAYS,
+  MIN_MEDIA_RETENTION_DAYS,
+  DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
+  MIN_JEV_OBSERVATION_RETENTION_DAYS,
+  DEFAULT_HANDOFF_RETENTION_DAYS,
+  MIN_HANDOFF_RETENTION_DAYS,
+  DEFAULT_PROSPECTING_RETENTION_DAYS,
+  MIN_PROSPECTING_RETENTION_DAYS,
+  DEFAULT_DRAFT_RETENTION_DAYS,
+  MIN_DRAFT_RETENTION_DAYS,
+  parseRetention,
 } from "@/lib/retencao/politica";
 import {
-  varrerRedacoesIncompletas,
-  type ClienteDaCascata,
-  type ResultadoDaVarredura,
+  sweepIncompleteRedactions,
+  type CascadeClient,
+  type RedactionSweepResult,
 } from "@/lib/lgpd/cascata";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -52,15 +52,15 @@ export const dynamic = "force-dynamic";
  * Rows per transaction. Small enough that users don't feel the lock,
  * large enough to drain a years-old backlog in …
  */
-export const TAMANHO_DO_LOTE = 1000;
+export const BATCH_SIZE = 1000;
 
 /**
  * Maximum batches PER TABLE per invocation. Without this, the first run on an old
  * installation would try to delete everything at once and hold the connection …
  */
-export const MAX_LOTES = 20;
+export const MAX_BATCHES = 20;
 
-export interface ResultadoDaRetencao {
+export interface RetentionResult {
   jobs_apagados: number;
   auditoria_apagada: number;
   lotes_fila: number;
@@ -165,7 +165,7 @@ export interface ResultadoDaRetencao {
 }
 
 /** Only the surface this cron uses — the test injects an implementation. */
-export interface PodaDb {
+export interface PruneDb {
   rpc(
     name:
       | "fn_podar_fila_de_jobs"
@@ -189,7 +189,7 @@ export interface PodaDb {
   /** The TWELFTH purge (migration 0557, issue #1534): media retention. */
   enfileirarMidia(
     batch: number,
-  ): Promise<{ data: RetornoDaFilaDeMidia | null; error: { message: string } | null }>;
+  ): Promise<{ data: MediaQueueResult | null; error: { message: string } | null }>;
   /**
    * The TENTH purge is the only one that isn't `security definer`: table 0419 never
    * had a purge function, so deletion (`expires_at` older than the cutoff) …
@@ -212,7 +212,7 @@ class DrainInterrupted<T> extends Error {
 }
 
 async function drenar(
-  db: PodaDb,
+  db: PruneDb,
   nome:
     | "fn_podar_fila_de_jobs"
     | "fn_expurgar_auditoria_vencida"
@@ -234,10 +234,10 @@ async function drenar(
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
   let deleted = 0;
   let batches = 0;
-  for (let i = 0; i < MAX_LOTES; i += 1) {
+  for (let i = 0; i < MAX_BATCHES; i += 1) {
     const { data, error } = await db.rpc(nome, {
       p_retencao_dias: dias,
-      p_limite: TAMANHO_DO_LOTE,
+      p_limite: BATCH_SIZE,
     });
     if (error) {
       throw new DrainInterrupted(`${nome}: ${error.message}`, { apagadas: deleted, lotes: batches, temResto: false });
@@ -247,21 +247,21 @@ async function drenar(
     deleted += n;
     // Incomplete batch = we've reached the oldest edge. Stop without spending another
     // database round-trip just to get zero.
-    if (n < TAMANHO_DO_LOTE) return { apagadas: deleted, lotes: batches, temResto: false };
+    if (n < BATCH_SIZE) return { apagadas: deleted, lotes: batches, temResto: false };
   }
   return { apagadas: deleted, lotes: batches, temResto: true };
 }
 
 /** The tenth purge (issue #1686): an integration-suggested draft that has expired. */
 async function drainDrafts(
-  db: PodaDb,
+  db: PruneDb,
   days: number,
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
   let deleted = 0;
   let batches = 0;
-  for (let i = 0; i < MAX_LOTES; i += 1) {
-    const { data, error } = await db.apagarRascunhos(cutoff, TAMANHO_DO_LOTE);
+  for (let i = 0; i < MAX_BATCHES; i += 1) {
+    const { data, error } = await db.apagarRascunhos(cutoff, BATCH_SIZE);
     if (error) {
       throw new DrainInterrupted(`conversation_drafts: ${error.message}`, {
         apagadas: deleted,
@@ -272,13 +272,13 @@ async function drainDrafts(
     const n = data ?? 0;
     batches += 1;
     deleted += n;
-    if (n < TAMANHO_DO_LOTE) return { apagadas: deleted, lotes: batches, temResto: false };
+    if (n < BATCH_SIZE) return { apagadas: deleted, lotes: batches, temResto: false };
   }
   return { apagadas: deleted, lotes: batches, temResto: true };
 }
 
 /** The JSONB return value of `fn_enfileirar_midia_vencida` (0432/0557). */
-export interface RetornoDaFilaDeMidia {
+export interface MediaQueueResult {
   vencidas?: number;
   orfas?: number;
   expurgadas?: number;
@@ -286,13 +286,13 @@ export interface RetornoDaFilaDeMidia {
 
 /** The twelfth purge (migration 0557, issue #1534): media retention. */
 async function drainMedia(
-  db: PodaDb,
+  db: PruneDb,
 ): Promise<{ enfileirada: number; expurgada: number; lotes: number; temResto: boolean }> {
   let queued = 0;
   let purged = 0;
   let batches = 0;
-  for (let i = 0; i < MAX_LOTES; i += 1) {
-    const { data, error } = await db.enfileirarMidia(TAMANHO_DO_LOTE);
+  for (let i = 0; i < MAX_BATCHES; i += 1) {
+    const { data, error } = await db.enfileirarMidia(BATCH_SIZE);
     if (error) {
       throw new DrainInterrupted(`fn_enfileirar_midia_vencida: ${error.message}`, {
         enfileirada: queued,
@@ -301,7 +301,7 @@ async function drainMedia(
         temResto: false,
       });
     }
-    const r = (typeof data === "object" && data !== null ? data : {}) as RetornoDaFilaDeMidia;
+    const r = (typeof data === "object" && data !== null ? data : {}) as MediaQueueResult;
     const expired = r.vencidas ?? 0;
     const orphaned = r.orfas ?? 0;
     purged += r.expurgadas ?? 0;
@@ -309,7 +309,7 @@ async function drainMedia(
     batches += 1;
     // Consider both categories, as in the `media-retention` cron:
     // `expired` is drained but `orphaned` is still at the cap = more work remains.
-    if (expired < TAMANHO_DO_LOTE && orphaned < TAMANHO_DO_LOTE) {
+    if (expired < BATCH_SIZE && orphaned < BATCH_SIZE) {
       return { enfileirada: queued, expurgada: purged, lotes: batches, temResto: false };
     }
   }
@@ -344,8 +344,8 @@ async function executarDreno<T>(
  * Kept separate from the HTTP handler so tests can exercise the RULE (batch loop,
  * cap, stop on incomplete batch) without building a request/auth — same design as …
  */
-export async function podarHistorico(
-  db: PodaDb,
+export async function pruneHistory(
+  db: PruneDb,
   environment: {
     JOB_QUEUE_RETENTION_DAYS?: string;
     AUDIT_LOG_RETENTION_DAYS?: string;
@@ -362,88 +362,88 @@ export async function podarHistorico(
     OUTBOUND_COPIES_RETENTION_DAYS?: string;
     LEAD_CHECKPOINT_RETENTION_DAYS?: string;
   },
-): Promise<ResultadoDaRetencao> {
-  const queue = interpretarRetencao(environment.JOB_QUEUE_RETENTION_DAYS, {
+): Promise<RetentionResult> {
+  const queue = parseRetention(environment.JOB_QUEUE_RETENTION_DAYS, {
     chave: "JOB_QUEUE_RETENTION_DAYS",
-    padrao: RETENCAO_FILA_DIAS_PADRAO,
-    piso: RETENCAO_FILA_DIAS_PISO,
+    padrao: DEFAULT_QUEUE_RETENTION_DAYS,
+    piso: MIN_QUEUE_RETENTION_DAYS,
   });
-  const auditRetention = interpretarRetencao(environment.AUDIT_LOG_RETENTION_DAYS, {
+  const auditRetention = parseRetention(environment.AUDIT_LOG_RETENTION_DAYS, {
     chave: "AUDIT_LOG_RETENTION_DAYS",
-    padrao: RETENCAO_AUDITORIA_DIAS_PADRAO,
-    piso: RETENCAO_AUDITORIA_DIAS_PISO,
+    padrao: DEFAULT_AUDIT_RETENTION_DAYS,
+    piso: MIN_AUDIT_RETENTION_DAYS,
   });
 
-  const mirrorRetention = interpretarRetencao(environment.CALENDAR_MIRROR_RETENTION_DAYS, {
+  const mirrorRetention = parseRetention(environment.CALENDAR_MIRROR_RETENTION_DAYS, {
     chave: "CALENDAR_MIRROR_RETENTION_DAYS",
-    padrao: RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
-    piso: RETENCAO_ESPELHO_AGENDA_DIAS_PISO,
+    padrao: DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS,
+    piso: MIN_CALENDAR_MIRROR_RETENTION_DAYS,
   });
 
-  const caseConversation = interpretarRetencao(environment.CASE_CHAT_RETENTION_DAYS, {
+  const caseConversation = parseRetention(environment.CASE_CHAT_RETENTION_DAYS, {
     chave: "CASE_CHAT_RETENTION_DAYS",
-    padrao: RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
-    piso: RETENCAO_CONVERSA_DO_CASO_DIAS_PISO,
+    padrao: DEFAULT_CASE_CONVERSATION_RETENTION_DAYS,
+    piso: MIN_CASE_CONVERSATION_RETENTION_DAYS,
   });
 
-  const handoff = interpretarRetencao(environment.PASSAGEM_RETENTION_DAYS, {
+  const handoff = parseRetention(environment.PASSAGEM_RETENTION_DAYS, {
     chave: "PASSAGEM_RETENTION_DAYS",
-    padrao: RETENCAO_PASSAGEM_DIAS_PADRAO,
-    piso: RETENCAO_PASSAGEM_DIAS_PISO,
+    padrao: DEFAULT_HANDOFF_RETENTION_DAYS,
+    piso: MIN_HANDOFF_RETENTION_DAYS,
   });
 
-  const caseAlert = interpretarRetencao(environment.CASE_ALERT_RETENTION_DAYS, {
+  const caseAlert = parseRetention(environment.CASE_ALERT_RETENTION_DAYS, {
     chave: "CASE_ALERT_RETENTION_DAYS",
-    padrao: RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
-    piso: RETENCAO_AVISO_DE_CASO_DIAS_PISO,
+    padrao: DEFAULT_CASE_NOTICE_RETENTION_DAYS,
+    piso: MIN_CASE_NOTICE_RETENTION_DAYS,
   });
 
-  const prospecting = interpretarRetencao(environment.PROSPECCAO_RETENTION_DAYS, {
+  const prospecting = parseRetention(environment.PROSPECCAO_RETENTION_DAYS, {
     chave: "PROSPECCAO_RETENTION_DAYS",
-    padrao: RETENCAO_PROSPECCAO_DIAS_PADRAO,
-    piso: RETENCAO_PROSPECCAO_DIAS_PISO,
+    padrao: DEFAULT_PROSPECTING_RETENTION_DAYS,
+    piso: MIN_PROSPECTING_RETENTION_DAYS,
   });
 
-  const jevObservations = interpretarRetencao(environment.JEV_OBSERVACOES_RETENTION_DAYS, {
+  const jevObservations = parseRetention(environment.JEV_OBSERVACOES_RETENTION_DAYS, {
     chave: "JEV_OBSERVACOES_RETENTION_DAYS",
-    padrao: RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
-    piso: RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
+    padrao: DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
+    piso: MIN_JEV_OBSERVATION_RETENTION_DAYS,
   });
 
-  const draft = interpretarRetencao(environment.DRAFT_RETENTION_DAYS, {
+  const draft = parseRetention(environment.DRAFT_RETENTION_DAYS, {
     chave: "DRAFT_RETENTION_DAYS",
-    padrao: RETENCAO_RASCUNHO_DIAS_PADRAO,
-    piso: RETENCAO_RASCUNHO_DIAS_PISO,
+    padrao: DEFAULT_DRAFT_RETENTION_DAYS,
+    piso: MIN_DRAFT_RETENTION_DAYS,
   });
 
-  const goldenCandidates = interpretarRetencao(environment.GOLDEN_CANDIDATES_RETENTION_DAYS, {
+  const goldenCandidates = parseRetention(environment.GOLDEN_CANDIDATES_RETENTION_DAYS, {
     chave: "GOLDEN_CANDIDATES_RETENTION_DAYS",
-    padrao: RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
-    piso: RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
+    padrao: DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS,
+    piso: MIN_GOLDEN_CANDIDATE_RETENTION_DAYS,
   });
 
-  const telemetriaDeIa = interpretarRetencao(environment.AI_TELEMETRY_RETENTION_DAYS, {
+  const telemetriaDeIa = parseRetention(environment.AI_TELEMETRY_RETENTION_DAYS, {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
-    padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-    piso: RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+    padrao: DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+    piso: MIN_AI_TELEMETRY_RETENTION_DAYS,
   });
 
-  const sendPacing = interpretarRetencao(environment.PACING_LEDGER_RETENTION_DAYS, {
+  const sendPacing = parseRetention(environment.PACING_LEDGER_RETENTION_DAYS, {
     chave: "PACING_LEDGER_RETENTION_DAYS",
-    padrao: RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
-    piso: RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
+    padrao: DEFAULT_SEND_PACE_RETENTION_DAYS,
+    piso: MIN_SEND_PACE_RETENTION_DAYS,
   });
 
-  const sentCopies = interpretarRetencao(environment.OUTBOUND_COPIES_RETENTION_DAYS, {
+  const sentCopies = parseRetention(environment.OUTBOUND_COPIES_RETENTION_DAYS, {
     chave: "OUTBOUND_COPIES_RETENTION_DAYS",
-    padrao: RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
-    piso: RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
+    padrao: DEFAULT_SENT_COPY_RETENTION_DAYS,
+    piso: MIN_SENT_COPY_RETENTION_DAYS,
   });
 
-  const checkpoints = interpretarRetencao(environment.LEAD_CHECKPOINT_RETENTION_DAYS, {
+  const checkpoints = parseRetention(environment.LEAD_CHECKPOINT_RETENTION_DAYS, {
     chave: "LEAD_CHECKPOINT_RETENTION_DAYS",
-    padrao: RETENCAO_CHECKPOINTS_DIAS_PADRAO,
-    piso: RETENCAO_CHECKPOINTS_DIAS_PISO,
+    padrao: DEFAULT_CHECKPOINT_RETENTION_DAYS,
+    piso: MIN_CHECKPOINT_RETENTION_DAYS,
   });
 
   // Failures from this run, one per drain (see `executarDreno`): the run
@@ -560,7 +560,7 @@ export async function podarHistorico(
     retencao_observacoes_do_jev_dias: jevObservations.dias,
     retencao_rascunho_dias: draft.dias,
     retencao_candidatos_do_golden_dias: goldenCandidates.dias,
-    retencao_midia_dias: RETENCAO_MIDIA_DIAS_PISO,
+    retencao_midia_dias: MIN_MEDIA_RETENTION_DAYS,
     avisos: [
       queue.aviso,
       auditRetention.aviso,
@@ -585,7 +585,7 @@ export async function podarHistorico(
  * Did this run change anything? That determines whether it gets an
  * audit row.
  */
-export function houveEfeito(result: ResultadoDaRetencao): boolean {
+export function hadEffect(result: RetentionResult): boolean {
   return (
     result.jobs_apagados > 0 ||
     result.auditoria_apagada > 0 ||
@@ -635,17 +635,17 @@ export function houveEfeito(result: ResultadoDaRetencao): boolean {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   let admin: ReturnType<typeof createAdminClient>;
-  let result: ResultadoDaRetencao;
+  let result: RetentionResult;
   try {
     admin = createAdminClient();
     // Both functions are new and absent from `lib/database.types.ts` (generated from
     // a live Supabase project) — same handling as …
-    const db: PodaDb = {
+    const db: PruneDb = {
       async rpc(name, args) {
         const { data, error } = await admin.rpc(name as never, args as never);
         return { data: typeof data === "number" ? data : null, error };
@@ -666,10 +666,10 @@ async function handle(req: NextRequest): Promise<Response> {
         const { data, error } = await admin.rpc("fn_enfileirar_midia_vencida" as never, {
           p_limite: batch,
         } as never);
-        return { data: (data ?? null) as RetornoDaFilaDeMidia | null, error };
+        return { data: (data ?? null) as MediaQueueResult | null, error };
       },
     };
-    result = await podarHistorico(db, {
+    result = await pruneHistory(db, {
       JOB_QUEUE_RETENTION_DAYS: env.JOB_QUEUE_RETENTION_DAYS,
       AUDIT_LOG_RETENTION_DAYS: env.AUDIT_LOG_RETENTION_DAYS,
       CASE_CHAT_RETENTION_DAYS: env.CASE_CHAT_RETENTION_DAYS,
@@ -700,7 +700,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Lives HERE rather than in its own cron route for a packaging reason:
-  let scan: ResultadoDaVarredura = {
+  let scan: RedactionSweepResult = {
     examinados: 0,
     comResiduo: 0,
     completados: [],
@@ -708,7 +708,7 @@ async function handle(req: NextRequest): Promise<Response> {
     falhas: [],
   };
   try {
-    scan = await varrerRedacoesIncompletas(admin as unknown as ClienteDaCascata);
+    scan = await sweepIncompleteRedactions(admin as unknown as CascadeClient);
   } catch (err) {
     scan.falhas.push(err instanceof Error ? err.message : String(err));
   }
@@ -720,7 +720,7 @@ async function handle(req: NextRequest): Promise<Response> {
   // See the header: a run that deleted nothing isn't a mutation. A run that
   // deleted something ALWAYS leaves a trace — this is what keeps audit purge from …
   const hadPartialFailure = result.falhas.length > 0;
-  if (houveEfeito(result) || hadPartialFailure) {
+  if (hadEffect(result) || hadPartialFailure) {
     void audit({
       action: "retention.sweep_run",
       organizationId: null,

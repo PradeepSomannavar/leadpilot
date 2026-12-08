@@ -94,7 +94,7 @@ export async function gotoBoard(page: Page): Promise<void> {
   console.info(`[nav] board por clique → ${page.url()} (${n} cards)`);
 }
 
-export function escolherAlvo<T>(
+export function chooseTarget<T>(
   candidates: T[],
   key: (item: T) => string,
   context: string,
@@ -182,7 +182,7 @@ function storesEvidence(file: string): void {
 }
 
 let suffixCaseConstruido = "";
-export function casoConstruido(reason: string): void {
+export function builtCase(reason: string): void {
   suffixCaseConstruido = "-CASO-CONSTRUIDO";
   console.info(`[evidencia] caso CONSTRUÍDO nesta execução: ${reason}`);
   console.info("[evidencia] as capturas sairão marcadas com -CASO-CONSTRUIDO");
@@ -211,11 +211,11 @@ export async function shotPage(page: Page, fileLocal: string, fullPage = true): 
   console.info(`[evidencia] evidence/${file}`);
 }
 
-export type EstadoCriterio = "PASS" | "FALHA" | "INCONCLUSIVO" | "BLOQUEADO" | "AUSENTE";
+export type CriterionStatus = "PASS" | "FALHA" | "INCONCLUSIVO" | "BLOQUEADO" | "AUSENTE";
 
-export function criarPlacar(name: string, expected: string[]) {
-  const seen = new Map<string, EstadoCriterio>();
-  const rows: { n: string; titulo: string; estado: EstadoCriterio; detalhe: string }[] = [];
+export function createScorecard(name: string, expected: string[]) {
+  const seen = new Map<string, CriterionStatus>();
+  const rows: { n: string; titulo: string; estado: CriterionStatus; detalhe: string }[] = [];
 
   console.info(`[placar ${name}] ${expected.length} critérios prometidos: ${expected.join(", ")}`);
 
@@ -224,9 +224,9 @@ export function criarPlacar(name: string, expected: string[]) {
     titulo: string,
     ok: boolean,
     detail: string,
-    state?: EstadoCriterio,
+    state?: CriterionStatus,
   ): void {
-    const e: EstadoCriterio = state ?? (ok ? "PASS" : "FALHA");
+    const e: CriterionStatus = state ?? (ok ? "PASS" : "FALHA");
     if (!expected.includes(n)) {
       throw new Error(
         `[placar] critério "${n}" foi registrado sem estar na lista declarada. ` +
@@ -250,7 +250,7 @@ export function criarPlacar(name: string, expected: string[]) {
           "falha do INSTRUMENTO, não do produto",
       });
     }
-    const account = (e: EstadoCriterio) => rows.filter((l) => l.estado === e).length;
+    const account = (e: CriterionStatus) => rows.filter((l) => l.estado === e).length;
     const absent = account("AUSENTE");
     const inconclusivos = account("INCONCLUSIVO");
     console.info(
@@ -317,7 +317,7 @@ function sondasThatSujamClock(): string[] {
     const src = fs.readFileSync(path.join(dir, f), "utf8");
     const inserts = /from\("crm_lead_activities"\)[\s\S]{0,40}\.insert\(/.test(src);
     if (inserts) withInsert++;
-    const returns = src.includes("atividadeDeTeste") || /last_activity_at[\s\S]{0,200}\.update\(|\.update\([\s\S]{0,200}last_activity_at/.test(src);
+    const returns = src.includes("testActivity") || /last_activity_at[\s\S]{0,200}\.update\(|\.update\([\s\S]{0,200}last_activity_at/.test(src);
     if (inserts && !returns) outLocal.push(f);
   }
 
@@ -347,7 +347,7 @@ function sharedNotDeclared(): string[] {
     .map(([target]) => target);
 }
 
-export async function atividadeDeTeste(
+export async function testActivity(
   admin: SupabaseClient,
   leadId: string,
   fields: Record<string, unknown>,
@@ -373,7 +373,7 @@ export async function atividadeDeTeste(
   };
 }
 
-export function carimbar(dependencias: string[]): string {
+export function stamp(dependencias: string[]): string {
   const head = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
 
   const nonExistent = dependencias.filter((d) => !fs.existsSync(path.join(process.cwd(), d)));
@@ -422,7 +422,7 @@ export function carimbar(dependencias: string[]): string {
   return "-ARVORE-SUJA";
 }
 
-export async function mensagemDeSonda(
+export async function probeMessage(
   admin: SupabaseClient,
   m: {
     organizationId: string;
@@ -468,11 +468,11 @@ export async function mensagemDeSonda(
   const id = data.id;
   return {
     id,
-    apaga: () => apagaExatamenteUm(admin, "messages", id),
+    apaga: () => deleteExactlyOne(admin, "messages", id),
   };
 }
 
-export async function apagaExatamenteUm(
+export async function deleteExactlyOne(
   admin: SupabaseClient,
   table: string,
   id: string,

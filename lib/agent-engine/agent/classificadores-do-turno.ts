@@ -1,5 +1,5 @@
 
-export interface EntradaDosClassificadores {
+export interface ClassifierInput {
 
   jobKind: string | null;
 
@@ -12,7 +12,7 @@ export interface EntradaDosClassificadores {
   ultimaMensagemDoCliente: string;
 }
 
-export function classificadoresDoTurno(e: EntradaDosClassificadores): {
+export function turnClassifiers(e: ClassifierInput): {
   estagio: boolean;
   manipulacao: boolean;
 } {

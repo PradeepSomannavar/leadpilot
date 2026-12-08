@@ -14,7 +14,7 @@ export interface RouterMemberInput {
 }
 
 
-export function roteirosApontados(members: readonly RouterMemberInput[]): string[] {
+export function referencedScripts(members: readonly RouterMemberInput[]): string[] {
   return [...new Set(members.flatMap((m) => (m.flow_pointer_id ? [m.flow_pointer_id] : [])))];
 }
 
@@ -44,7 +44,7 @@ export async function writeRouterMembers(
   if (agents.rows.length !== ids.length) throw new Error("member_agent_not_found");
   if (new Set(members.map((m) => m.intent_name)).size !== members.length)
     throw new Error("duplicate_intent_name");
-  const scripts = roteirosApontados(members);
+  const scripts = referencedScripts(members);
   if (scripts.length > 0) {
     const foundItems = await db.query(
       "select id from followup_flow_pointers where organization_id=$1 and id=any($2::uuid[]) and surface='atendimento'",

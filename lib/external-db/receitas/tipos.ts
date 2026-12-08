@@ -1,16 +1,16 @@
 
 import type { z } from "zod";
 
-export type MotorReceita = "mysql" | "postgres";
-export type FamiliaReceita = "woocommerce" | "wordpress" | "tabela-direta";
+export type RecipeEngine = "mysql" | "postgres";
+export type RecipeFamily = "woocommerce" | "wordpress" | "tabela-direta";
 
-export interface DefinicaoDeReceita {
+export interface RecipeDefinition {
 
   id: string;
 
-  familia: FamiliaReceita;
+  familia: RecipeFamily;
 
-  motores: MotorReceita[];
+  motores: RecipeEngine[];
 
   rotulo: string;
 
@@ -34,7 +34,7 @@ export interface DefinicaoDeReceita {
 }
 
 
-export type ConsultaMontadaReceita = { sql: string; valores: unknown[] };
+export type BuiltRecipeQuery = { sql: string; valores: unknown[] };
 
 
 export interface InstanciaDeReceita {

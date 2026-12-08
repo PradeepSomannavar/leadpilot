@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TAMANHO_MAXIMO_DO_SOM, TIPOS_DE_AUDIO_ACEITOS } from "@/lib/notifications/sons-da-org";
+import { MAX_SOUND_SIZE, ACCEPTED_AUDIO_TYPES } from "@/lib/notifications/sons-da-org";
 
 import { lastLine, sql } from "./gov-helpers";
 
@@ -11,7 +11,7 @@ describe("org-sounds — the bucket that sounds represent", () => {
                   coalesce(array_to_string(allowed_mime_types, ','), 'NULO')
              from storage.buckets where id = 'org-sounds';`),
     );
-    expect(row).toBe(`false|${TAMANHO_MAXIMO_DO_SOM}|${TIPOS_DE_AUDIO_ACEITOS.join(",")}`);
+    expect(row).toBe(`false|${MAX_SOUND_SIZE}|${ACCEPTED_AUDIO_TYPES.join(",")}`);
   });
 
   it("NO storage.objects policy names the bucket", () => {

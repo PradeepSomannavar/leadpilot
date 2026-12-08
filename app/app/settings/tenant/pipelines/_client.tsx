@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTaxasDasEtapas } from "@/hooks/pipelines/useWinRates";
+import { useStageRates } from "@/hooks/pipelines/useWinRates";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
@@ -20,59 +20,59 @@ import {
 } from "@/components/ui/select";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import type { PipelineConfigPatch } from "@/lib/schemas/settings";
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import {
-  DIAS_MAXIMO_DO_RECORTE,
-  DIAS_MINIMO_DO_RECORTE,
-  DIAS_PADRAO_DO_RECORTE,
-  diasDeRecorte,
+  MAX_CUTOFF_DAYS,
+  MIN_CUTOFF_DAYS,
+  DEFAULT_CUTOFF_DAYS,
+  cutoffDays,
 } from "@/lib/kanban/recorte-de-encerrados";
 import {
-  buscarOpcoes,
-  exportarOpcoesCsv,
-  importarOpcoesCsv,
+  searchOptions,
+  exportCsvOptions,
+  importCsvOptions,
 } from "@/lib/leads/campos-pesquisaveis";
-import { atalhosDoFunil, motivoDaRecusaDoModelo, type AtalhoDoCard } from "@/lib/leads/atalhos-do-card";
+import { pipelineShortcuts, templateRejectionReason, type CardShortcut } from "@/lib/leads/atalhos-do-card";
 import {
-  DIAS_MAXIMO_PARA_REABRIR,
-  DIAS_MINIMO_PARA_REABRIR,
-  DIAS_PADRAO_PARA_REABRIR,
-  diasParaReabrirPerdido,
+  MAX_REOPEN_DAYS,
+  MIN_REOPEN_DAYS,
+  DEFAULT_REOPEN_DAYS,
+  daysToReopenLostDeal,
 } from "@/lib/leads/janela-do-perdido";
 import { modoDeReabertura } from "@/lib/leads/reabertura";
 import {
-  categoriasEditaveisDoFunil,
-  categoriasQueSobrevivemAoTexto,
-  rotulosDaCaixaDeMotivos,
+  editablePipelineCategories,
+  categoriesPersistingAfterTextEdit,
+  reasonGroupLabels,
 } from "@/lib/leads/motivos-de-perda-do-funil";
-import { rotuloDoTipo } from "@/lib/schemas/rotulos-do-campo";
-import { EditorDeAtalhos } from "./_atalhos-do-card";
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { typeLabel } from "@/lib/schemas/rotulos-do-campo";
+import { ShortcutsEditor } from "./_atalhos-do-card";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import {
-  camposDoFunilPatchSchema,
+  pipelineFieldsPatchSchema,
   customFieldSchema,
-  MAX_CAMPOS_DO_NEGOCIO,
+  MAX_DEAL_FIELDS,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
 import {
-  condicaoDeMostraSchema,
-  condicoesDeclaradas,
-  modoDeclarado,
-  mostrarQuandoSchema,
-  OPERADORES_DE_MOSTRA,
-  type CondicaoDeMostra,
-  type ModoDeCondicao,
-  type MostrarQuando,
-  type OperadorDeMostra,
+  visibilityConditionSchema,
+  declaredConditions,
+  declaredMode,
+  showWhenSchema,
+  VISIBILITY_OPERATORS,
+  type VisibilityCondition,
+  type ConditionMode,
+  type ShowWhen,
+  type VisibilityOperator,
 } from "@/lib/schemas/mostrar-quando";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { CaretDown, CaretUp, DragHandle, Plus, Trash } from "@/lib/ui/icons";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
-import { RolagemDeChegada, type Chegada } from "@/lib/ui/rolagem-de-chegada";
-import { AgentMappingSection, ancoraDoMapeamento } from "./_mapping";
-import { StagesSection, ancoraDasEtapas } from "./_stages";
-import { CategoriasDePerda } from "./_categorias-de-perda";
+import { ArrivalScroll, type ScrollArrival } from "@/lib/ui/rolagem-de-chegada";
+import { AgentMappingSection, mappingAnchor } from "./_mapping";
+import { StagesSection, stageAnchor } from "./_stages";
+import { LossCategories } from "./_categorias-de-perda";
 
 export interface PipelineRow {
   id: string;
@@ -90,15 +90,15 @@ export interface PipelineRow {
  * Os tipos de campo que esta tela oferece — DERIVADOS do schema, nunca
  * reescritos à mão.
  */
-export const TIPOS_DE_CAMPO = customFieldSchema.shape.type.options;
+export const FIELD_TYPES = customFieldSchema.shape.type.options;
 
 /** Tipos cujo valor sai de uma lista fechada — são os que mostram o campo de opções. */
-export function tipoTemOpcoes(tipo: CustomFieldDef["type"]): boolean {
+export function typeHasOptions(tipo: CustomFieldDef["type"]): boolean {
   return tipo === "select" || tipo === "multiselect" || tipo === "searchable_select";
 }
 
 /** MOVE UM CAMPO DE LUGAR (#4043) — a única conta que o arrasto e as setas fazem. */
-export function moverCampo(
+export function moveField(
   campos: CustomFieldDef[],
   de: number,
   para: number,
@@ -114,7 +114,7 @@ export function moverCampo(
 }
 
 /** Uma etapa do funil, do jeito que o editor de `obrigatorio_em` precisa ler. */
-export interface EtapaDoFunil {
+export interface PipelineStage {
   id: string;
   name: string;
   is_archived: boolean;
@@ -130,18 +130,18 @@ export interface EtapaDoFunil {
  * O item do seletor da entrada do Inbox que significa "a primeira etapa do
  * funil" — o comportamento de sempre, e o valor que DESLIGA o ajuste (#3011).
  */
-export const ENTRADA_DO_INBOX_PADRAO = "__primeira_etapa__";
+export const DEFAULT_INBOX_ENTRY = "__primeira_etapa__";
 
 /**
  * As etapas que PODEM receber a conversa nova (#3011): abertas, e nem ganho nem
  * perdido.
  */
-export function etapasQueRecebemConversa(etapas: EtapaDoFunil[]): EtapaDoFunil[] {
+export function stagesThatReceiveConversations(etapas: PipelineStage[]): PipelineStage[] {
   return etapas.filter((e) => !e.is_archived && e.is_won !== true && e.is_lost !== true);
 }
 
 /** A regra `obrigatorio_em` normalizada — NADA MARCADO É AUSÊNCIA, não `{}`. */
-export function normalizaObrigatorioEm(
+export function normalizeRequiredIn(
   regra: CustomFieldDef["obrigatorio_em"],
 ): CustomFieldDef["obrigatorio_em"] {
   const etapas = regra?.etapas ?? [];
@@ -156,7 +156,7 @@ export function normalizaObrigatorioEm(
 }
 
 /** Liga/desliga UMA etapa na regra do campo, sem mexer no resto da marca. */
-export function comEtapa(
+export function withStage(
   regra: CustomFieldDef["obrigatorio_em"],
   etapaId: string,
   marcada: boolean,
@@ -164,40 +164,40 @@ export function comEtapa(
   const etapas = new Set(regra?.etapas ?? []);
   if (marcada) etapas.add(etapaId);
   else etapas.delete(etapaId);
-  return normalizaObrigatorioEm({ ...regra, etapas: [...etapas] });
+  return normalizeRequiredIn({ ...regra, etapas: [...etapas] });
 }
 
 /** Liga/desliga um dos dois gatilhos de FECHAMENTO (`ao_ganhar`/`ao_perder`). */
-export function comGatilho(
+export function withTrigger(
   regra: CustomFieldDef["obrigatorio_em"],
   gatilho: "ao_ganhar" | "ao_perder",
   marcado: boolean,
 ): CustomFieldDef["obrigatorio_em"] {
-  return normalizaObrigatorioEm({ ...regra, [gatilho]: marcado });
+  return normalizeRequiredIn({ ...regra, [gatilho]: marcado });
 }
 
 /** Valor do `<Select>` que significa "sem condição" (issue #2728). */
-export const SEM_CONDICAO = "__sem_condicao__";
+export const NO_CONDITION = "__sem_condicao__";
 
 /** O `<Select>` de valor também precisa de item para "ainda não escolhi". */
-export const SEM_VALOR_DA_CONDICAO = "__sem_valor_da_condicao__";
+export const NO_CONDITION_VALUE = "__sem_valor_da_condicao__";
 
 /**
  * O operador de UMA condição, resolvendo as DUAS formas em que ela pode estar
  * gravada: a da issue (`{campo, contem:
  */
-export function operadorDaCondicao(condicao: CondicaoDeMostra | undefined): OperadorDeMostra {
+export function conditionOperator(condicao: VisibilityCondition | undefined): VisibilityOperator {
   if (condicao?.operador) return condicao.operador;
-  return OPERADORES_DE_MOSTRA.find((op) => condicao?.[op] !== undefined) ?? "igual";
+  return VISIBILITY_OPERATORS.find((op) => condicao?.[op] !== undefined) ?? "igual";
 }
 
 /**
  * O valor de UMA condição como TEXTO: é o que o input devolve, é o que a pessoa
  * digita, e é o que `campoVisivel` compara (`"2"` e `2` casam na régua de …
  */
-export function valorDaCondicao(condicao: CondicaoDeMostra | undefined): string {
+export function conditionValue(condicao: VisibilityCondition | undefined): string {
   const valor =
-    condicao?.operador !== undefined ? condicao?.valor : condicao?.[operadorDaCondicao(condicao)];
+    condicao?.operador !== undefined ? condicao?.valor : condicao?.[conditionOperator(condicao)];
   return valor === undefined || valor === null ? "" : String(valor);
 }
 
@@ -205,20 +205,20 @@ export function valorDaCondicao(condicao: CondicaoDeMostra | undefined): string 
  * Monta UMA condição de volta na forma GRAVÁVEL — a que `mostrarQuandoSchema`
  * valida.
  */
-export function escreveMostrarQuando(
-  condicao: CondicaoDeMostra | undefined,
-  mudanca: { campo?: string; operador?: OperadorDeMostra; valor?: string },
-): CondicaoDeMostra | undefined {
+export function writeShowWhen(
+  condicao: VisibilityCondition | undefined,
+  mudanca: { campo?: string; operador?: VisibilityOperator; valor?: string },
+): VisibilityCondition | undefined {
   const proximo = {
     campo: mudanca.campo ?? condicao?.campo ?? "",
-    operador: mudanca.operador ?? operadorDaCondicao(condicao),
-    valor: mudanca.valor ?? valorDaCondicao(condicao),
+    operador: mudanca.operador ?? conditionOperator(condicao),
+    valor: mudanca.valor ?? conditionValue(condicao),
   };
   const campo = proximo.campo.trim();
   if (campo.length === 0) return undefined;
   // O item "ainda não escolhi" do seletor de valor não é valor: gravá-lo
   // deixava a condição completa casando com nada, e o campo sumia para sempre.
-  const valor = proximo.valor === SEM_VALOR_DA_CONDICAO ? "" : proximo.valor.trim();
+  const valor = proximo.valor === NO_CONDITION_VALUE ? "" : proximo.valor.trim();
   return {
     campo,
     operador: proximo.operador,
@@ -230,76 +230,76 @@ export function escreveMostrarQuando(
  * Monta o que se GRAVA a partir das linhas da tela (#4041): nenhuma condição é
  * ausência, UMA volta a ser a condição única de sempre (o formato do JSON …
  */
-export function montaMostrarQuando(
-  condicoes: CondicaoDeMostra[],
-  modo: ModoDeCondicao,
-): MostrarQuando | undefined {
+export function buildShowWhen(
+  condicoes: VisibilityCondition[],
+  modo: ConditionMode,
+): ShowWhen | undefined {
   if (condicoes.length === 0) return undefined;
   if (condicoes.length === 1) return condicoes[0];
   return { modo, condicoes };
 }
 
 /** Escreve UMA linha da lista, sem tocar nas outras (#4041). */
-export function escreveCondicaoNoIndice(
-  bruta: MostrarQuando | undefined,
+export function writeConditionAtIndex(
+  bruta: ShowWhen | undefined,
   indice: number,
-  mudanca: { campo?: string; operador?: OperadorDeMostra; valor?: string },
-): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta);
-  const atual: CondicaoDeMostra = condicoes[indice] ?? { campo: "" };
+  mudanca: { campo?: string; operador?: VisibilityOperator; valor?: string },
+): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta);
+  const atual: VisibilityCondition = condicoes[indice] ?? { campo: "" };
   // `escreveMostrarQuando` devolve `undefined` para campo em branco (é a
   // regra da condição única);
   condicoes[indice] =
-    escreveMostrarQuando(atual, mudanca) ?? {
+    writeShowWhen(atual, mudanca) ?? {
       campo: (mudanca.campo ?? atual.campo ?? "").trim(),
-      operador: mudanca.operador ?? operadorDaCondicao(atual),
+      operador: mudanca.operador ?? conditionOperator(atual),
       ...(mudanca.valor !== undefined &&
-      mudanca.valor !== SEM_VALOR_DA_CONDICAO &&
+      mudanca.valor !== NO_CONDITION_VALUE &&
       mudanca.valor.trim().length > 0
         ? { valor: mudanca.valor }
         : {}),
     };
-  return montaMostrarQuando(condicoes, modoDeclarado(bruta));
+  return buildShowWhen(condicoes, declaredMode(bruta));
 }
 
 /** Remove UMA linha da lista (#4041); a última que sobra some com a condição. */
-export function removeCondicaoNoIndice(
-  bruta: MostrarQuando | undefined,
+export function removeConditionAtIndex(
+  bruta: ShowWhen | undefined,
   indice: number,
-): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta).filter((_, j) => j !== indice);
-  return montaMostrarQuando(condicoes, modoDeclarado(bruta));
+): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta).filter((_, j) => j !== indice);
+  return buildShowWhen(condicoes, declaredMode(bruta));
 }
 
 /** Acrescenta uma linha em branco — o "+ condição" do editor (#4041). */
-export function adicionaCondicao(bruta: MostrarQuando | undefined): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta);
+export function addCondition(bruta: ShowWhen | undefined): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta);
   condicoes.push({ campo: "" });
-  return montaMostrarQuando(condicoes, modoDeclarado(bruta));
+  return buildShowWhen(condicoes, declaredMode(bruta));
 }
 
 /** Troca o modo da lista (#4041): "qualquer uma" ou "todas". */
-export function escreveModoMostrarQuando(
-  bruta: MostrarQuando | undefined,
-  modo: ModoDeCondicao,
-): MostrarQuando | undefined {
-  const condicoes = condicoesDeclaradas(bruta);
-  return montaMostrarQuando(condicoes, modo);
+export function writeShowWhenMode(
+  bruta: ShowWhen | undefined,
+  modo: ConditionMode,
+): ShowWhen | undefined {
+  const condicoes = declaredConditions(bruta);
+  return buildShowWhen(condicoes, modo);
 }
 
 /**
  * A condição só grava quando está COMPLETA — o espelho exato de
  * `normalizaObrigatorioEm`:
  */
-export function normalizaMostrarQuando(
-  condicao: MostrarQuando | undefined,
-): MostrarQuando | undefined {
+export function normalizeShowWhen(
+  condicao: ShowWhen | undefined,
+): ShowWhen | undefined {
   if (condicao === undefined) return undefined;
-  if (mostrarQuandoSchema.safeParse(condicao).success) return condicao;
-  const completas = condicoesDeclaradas(condicao).filter(
-    (linha) => condicaoDeMostraSchema.safeParse(linha).success,
+  if (showWhenSchema.safeParse(condicao).success) return condicao;
+  const completas = declaredConditions(condicao).filter(
+    (linha) => visibilityConditionSchema.safeParse(linha).success,
   );
-  return montaMostrarQuando(completas, modoDeclarado(condicao));
+  return buildShowWhen(completas, declaredMode(condicao));
 }
 
 /**
@@ -347,7 +347,7 @@ export function PipelinesClient({
    * As etapas de cada funil por id de funil — o que o editor de `obrigatorio_em`
    * oferece como "exigir ao entrar aqui".
    */
-  etapas?: Record<string, EtapaDoFunil[]>;
+  etapas?: Record<string, PipelineStage[]>;
   /** Vocabulário/custom fields são admin (a server action recusa o resto). */
   podeEditarConfig: boolean;
   /**
@@ -366,8 +366,8 @@ export function PipelinesClient({
   useEffect(() => {
     const alvo = pipelines.find(
       (p) =>
-        window.location.hash === `#${ancoraDasEtapas(p.id)}` ||
-        window.location.hash === `#${ancoraDoMapeamento(p.id)}`,
+        window.location.hash === `#${stageAnchor(p.id)}` ||
+        window.location.hash === `#${mappingAnchor(p.id)}`,
     );
     if (!alvo) return;
     setFunilAberto(alvo.id);
@@ -409,15 +409,15 @@ export function PipelinesClient({
   );
 }
 
-type ChegadaAoFunil = Chegada & { pipelineId: string };
+type ChegadaAoFunil = ScrollArrival & { pipelineId: string };
 
 /** A CHEGADA PELA ÂNCORA DE UM FUNIL (#4083) — o mecanismo é `RolagemDeChegada`. */
 function RolagemDoFunil({
   pipelineId,
   ...chegada
 }: ChegadaAoFunil & { aoTerminar: () => void }) {
-  const taxasChegando = useTaxasDasEtapas(pipelineId).isFetching;
-  return <RolagemDeChegada {...chegada} esperando={taxasChegando} />;
+  const taxasChegando = useStageRates(pipelineId).isFetching;
+  return <ArrivalScroll {...chegada} esperando={taxasChegando} />;
 }
 
 /** O CARD DE UM FUNIL — e o editor dele SÓ MONTA QUANDO EXPANDIDO (issue #3176). */
@@ -431,7 +431,7 @@ function CardDoFunil({
   aoAlternar,
 }: {
   pipeline: PipelineRow;
-  etapas: EtapaDoFunil[];
+  etapas: PipelineStage[];
   podeEditarConfig: boolean;
   comandaDisponivel: boolean;
   ehFunilPadrao: boolean;
@@ -492,9 +492,9 @@ function CardDoFunil({
               depois se decide o que o assistente faz com ele. Invertido, a
               primeira coisa que o dono da clínica vê é um mapeamento sobre
               colunas de e-commerce que ele nem sabia que dava para trocar. */}
-          <StagesSection pipelineId={pipeline.id} ancoraMapeamento={ancoraDoMapeamento(pipeline.id)} />
+          <StagesSection pipelineId={pipeline.id} ancoraMapeamento={mappingAnchor(pipeline.id)} />
           <div className="border-t border-border pt-6">
-            <AgentMappingSection pipelineId={pipeline.id} ancoraEtapas={ancoraDasEtapas(pipeline.id)} />
+            <AgentMappingSection pipelineId={pipeline.id} ancoraEtapas={stageAnchor(pipeline.id)} />
           </div>
         </div>
       </div>
@@ -537,7 +537,7 @@ function CardDoFunil({
 }
 
 /** Quantas opções a lista aberta monta de cada vez (issue #3176). */
-export const OPCOES_POR_PAGINA = 20;
+export const OPTIONS_PER_PAGE = 20;
 
 /** Baixa um texto como arquivo `.csv`. */
 function baixarCsv(nome: string, texto: string): void {
@@ -553,7 +553,7 @@ function baixarCsv(nome: string, texto: string): void {
 }
 
 /** AS OPÇÕES DE UM CAMPO DE LISTA — RECOLHIDAS ATÉ ALGUÉM PEDIR (issue #3176). */
-export function OpcoesDaLista({
+export function ListOptions({
   campo,
   indice,
   csv,
@@ -577,12 +577,12 @@ export function OpcoesDaLista({
   const pesquisavel = campo.type === "searchable_select";
   // A MESMA busca do autocompletar da ficha (`buscarOpcoes`): prefixo primeiro,
   // depois trecho, sem caixa, acento nem espaço a mais.
-  const encontradas = aberta ? buscarOpcoes(opcoes, termo, opcoes.length) : [];
-  const visiveis = encontradas.slice(0, pagina * OPCOES_POR_PAGINA);
+  const encontradas = aberta ? searchOptions(opcoes, termo, opcoes.length) : [];
+  const visiveis = encontradas.slice(0, pagina * OPTIONS_PER_PAGE);
 
   function importar() {
     if (csv.trim() === "") return;
-    const r = importarOpcoesCsv(opcoes, csv);
+    const r = importCsvOptions(opcoes, csv);
     aoMudarOpcoes(r.opcoes);
     aoMudarCsv("");
     if (r.adicionadas.length > 0) {
@@ -712,7 +712,7 @@ export function OpcoesDaLista({
                 variant="outline"
                 size="sm"
                 data-testid={`exportar-opcoes-${indice + 1}`}
-                onClick={() => baixarCsv(`${campo.key}.csv`, exportarOpcoesCsv(opcoes))}
+                onClick={() => baixarCsv(`${campo.key}.csv`, exportCsvOptions(opcoes))}
               >
                 {t("Export CSV")}
               </Button>
@@ -731,7 +731,7 @@ function PipelineEditor({
   ehFunilPadrao,
 }: {
   pipeline: PipelineRow;
-  etapas: EtapaDoFunil[];
+  etapas: PipelineStage[];
   comandaDisponivel: boolean;
   /**
    * A ficha do contato lê as definições SÓ do funil padrão — a mesma régua de
@@ -741,7 +741,7 @@ function PipelineEditor({
 }) {
   const t = useT();
   // O tipo moeda diz a moeda da organização (« Moeda (EUR) »), não « (BRL) » em duro.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const v = pipeline.vocabulary ?? {};
   const [lead, setLead] = useState(v.lead ?? "Contact");
   const [deal, setDeal] = useState(v.deal ?? "Deal");
@@ -754,7 +754,7 @@ function PipelineEditor({
   );
   /** AS CATEGORIAS DO FUNIL (#4437) — a lista que esta tela edita. */
   const [categoriasDoFunil, setCategoriasDoFunil] = useState<string[]>(() =>
-    categoriasEditaveisDoFunil(pipeline.settings),
+    editablePipelineCategories(pipeline.settings),
   );
   const [wonRequired, setWonRequired] = useState(
     (pipeline.settings as { won_reason_required?: unknown } | null)?.won_reason_required === true,
@@ -771,19 +771,19 @@ function PipelineEditor({
    * REABRIR O NEGÓCIO PERDIDO RECENTE (#4076) — opção POR FUNIL, desligada por
    * padrão.
    */
-  const diasParaReabrirRelidos = diasParaReabrirPerdido(pipeline.settings);
+  const diasParaReabrirRelidos = daysToReopenLostDeal(pipeline.settings);
   const [reabrePerdido, setReabrePerdido] = useState(diasParaReabrirRelidos !== null);
   const [diasParaReabrir, setDiasParaReabrir] = useState(
     diasParaReabrirRelidos !== null
       ? String(diasParaReabrirRelidos)
-      : String(DIAS_PADRAO_PARA_REABRIR),
+      : String(DEFAULT_REOPEN_DAYS),
   );
   // O recorte de encerrados antigos do quadro (#2995): opção POR FUNIL em
   // `settings.ocultar_encerrados_dias`, desligada por padrão.
-  const diasRelidos = diasDeRecorte(pipeline.settings);
+  const diasRelidos = cutoffDays(pipeline.settings);
   const [ocultarEncerrados, setOcultarEncerrados] = useState(diasRelidos !== null);
   const [diasDosEncerrados, setDiasDosEncerrados] = useState(
-    diasRelidos !== null ? String(diasRelidos) : String(DIAS_PADRAO_DO_RECORTE),
+    diasRelidos !== null ? String(diasRelidos) : String(DEFAULT_CUTOFF_DAYS),
   );
   /**
    * A ENTRADA DAS CONVERSAS DO INBOX (#3011) — quantas fatias da tela o ajuste
@@ -795,13 +795,13 @@ function PipelineEditor({
   // O texto CSV de importação de opções (#2521), por chave de campo — vive só
   // enquanto a pessoa cola; "Importar" o transforma em opções e o limpa.
   const [csvDeOpcoes, setCsvDeOpcoes] = useState<Record<string, string>>({});
-  const [fields, setFields] = useState<CustomFieldDef[]>(camposDoFunil(pipeline.settings));
+  const [fields, setFields] = useState<CustomFieldDef[]>(pipelineFields(pipeline.settings));
   /**
    * OS ATALHOS DO CARD (#3487) — os botões que abrem outro sistema com o dado
    * do cliente.
    */
-  const atalhosIniciais = atalhosDoFunil(pipeline.settings);
-  const [atalhos, setAtalhos] = useState<AtalhoDoCard[]>(atalhosIniciais);
+  const atalhosIniciais = pipelineShortcuts(pipeline.settings);
+  const [atalhos, setAtalhos] = useState<CardShortcut[]>(atalhosIniciais);
   const [isPending, startTransition] = useTransition();
 
   /**
@@ -811,7 +811,7 @@ function PipelineEditor({
   function aoSoltarCampo(resultado: DropResult) {
     const { source, destination } = resultado;
     if (!destination || destination.index === source.index) return;
-    setFields((atuais) => moverCampo(atuais, source.index, destination.index));
+    setFields((atuais) => moveField(atuais, source.index, destination.index));
   }
 
   function handleSave() {
@@ -819,7 +819,7 @@ function PipelineEditor({
     for (const f of fields) {
       // O item vazio que a vírgula deixou no input segue vivo até aqui — é o
       // preço de NÃO descartá-lo durante a digitação (ver o `onChange` das …
-      const limpo = tipoTemOpcoes(f.type)
+      const limpo = typeHasOptions(f.type)
         ? {
             ...f,
             options: (f.options ?? [])
@@ -835,12 +835,12 @@ function PipelineEditor({
       // A regra de `obrigatorio_em` é normalizada AQUI, e não só durante a
       // digitação:
       const { obrigatorio_em: regraBruta, ...semRegra } = limpo;
-      const regra = normalizaObrigatorioEm(regraBruta);
+      const regra = normalizeRequiredIn(regraBruta);
       const base = regra ? { ...semRegra, obrigatorio_em: regra } : semRegra;
       // A condição de exibição passa pela MESMA régua (#2728): meio montada é
       // ausência, e não um save recusado com a mensagem de um campo que a …
       const { mostrar_quando: condicaoBruta, ...semCondicao } = base;
-      const condicao = normalizaMostrarQuando(condicaoBruta);
+      const condicao = normalizeShowWhen(condicaoBruta);
       const comCondicao = condicao ? { ...semCondicao, mostrar_quando: condicao } : semCondicao;
       const parsed = customFieldSchema.safeParse(comCondicao);
       if (!parsed.success) {
@@ -851,7 +851,7 @@ function PipelineEditor({
     }
     // A ORDEM É O PRÓPRIO ARRAY (#4043): a lista inteira vai no `fields` do
     // patch, na ordem da tela.
-    const lista = camposDoFunilPatchSchema.safeParse(ok);
+    const lista = pipelineFieldsPatchSchema.safeParse(ok);
     if (!lista.success) {
       toast.error(lista.error.issues[0]?.message ?? t("Invalid field."));
       return;
@@ -869,7 +869,7 @@ function PipelineEditor({
 
     // #4437 — a lista de categorias só vai no patch quando MUDOU. Um funil que
     // ninguém tocou aqui continua sem a chave, e sem a chave vale a fábrica mais …
-    const categoriasIniciais = categoriasEditaveisDoFunil(pipeline.settings);
+    const categoriasIniciais = editablePipelineCategories(pipeline.settings);
     const categoriasMudaram =
       categoriasIniciais.length !== categoriasDoFunil.length ||
       categoriasIniciais.some((categoria, i) => categoria !== categoriasDoFunil[i]);
@@ -885,8 +885,8 @@ function PipelineEditor({
     if (
       ocultarEncerrados &&
       (!Number.isInteger(diasDigitados) ||
-        diasDigitados < DIAS_MINIMO_DO_RECORTE ||
-        diasDigitados > DIAS_MAXIMO_DO_RECORTE)
+        diasDigitados < MIN_CUTOFF_DAYS ||
+        diasDigitados > MAX_CUTOFF_DAYS)
     ) {
       toast.error(t("Choose 1 to 3650 days to hide closed deals from the board."));
       return;
@@ -898,8 +898,8 @@ function PipelineEditor({
     if (
       reabrePerdido &&
       (!Number.isInteger(diasDaReabertura) ||
-        diasDaReabertura < DIAS_MINIMO_PARA_REABRIR ||
-        diasDaReabertura > DIAS_MAXIMO_PARA_REABRIR)
+        diasDaReabertura < MIN_REOPEN_DAYS ||
+        diasDaReabertura > MAX_REOPEN_DAYS)
     ) {
       toast.error(
         t(
@@ -916,7 +916,7 @@ function PipelineEditor({
       toast.error(t("Give each card shortcut a name before saving."));
       return;
     }
-    const comModeloRuim = atalhos.filter((a) => motivoDaRecusaDoModelo(a.url) !== null);
+    const comModeloRuim = atalhos.filter((a) => templateRejectionReason(a.url) !== null);
     if (comModeloRuim.length > 0) {
       toast.error(
         t("Fix the card shortcuts' address: only tel:, http:// and https:// are accepted."),
@@ -954,7 +954,7 @@ function PipelineEditor({
     startTransition(async () => {
       const r = await updatePipelineConfig(pipeline.id, patch);
       if (r.ok) toast.success(`${pipeline.name} ${t("updated.")}`);
-      else if (r.error === "mfa_required") irAoDesafioDeMfa();
+      else if (r.error === "mfa_required") goToMfaChallenge();
       else toast.error(`${t("Error:")} ${r.error}`);
     });
   }
@@ -968,9 +968,9 @@ function PipelineEditor({
   /** EDITAR A CAIXA CARREGA A CATEGORIA JUNTO (#4437). */
   const aoEditarMotivosDePerda = (novo: string) => {
     setCategorias((atual) =>
-      categoriasQueSobrevivemAoTexto(
-        rotulosDaCaixaDeMotivos(reasonsText),
-        rotulosDaCaixaDeMotivos(novo),
+      categoriesPersistingAfterTextEdit(
+        reasonGroupLabels(reasonsText),
+        reasonGroupLabels(novo),
         atual,
       ),
     );
@@ -986,7 +986,7 @@ function PipelineEditor({
 
   // Quem pode ser escolhido, o que está escolhido hoje, e o que fazer quando a
   // escolha deixou de valer.
-  const etapasDeEntrada = etapasQueRecebemConversa(etapas);
+  const etapasDeEntrada = stagesThatReceiveConversations(etapas);
   // "Ligado" é terceiro estado: sem etapa escolhida não há o que declarar —
   // um ajuste ligado apontando para lugar nenhum cairia na primeira etapa de …
   const entradaLigada = entradaAtiva && entradaEtapaId !== null;
@@ -1024,7 +1024,7 @@ function PipelineEditor({
         </div>
       </div>
 
-      <CategoriasDePerda
+      <LossCategories
         categorias={categoriasDoFunil}
         emUso={usoDasCategorias}
         aoMudar={setCategoriasDoFunil}
@@ -1170,8 +1170,8 @@ function PipelineEditor({
             {t("Reopen a deal lost less than")}
             <Input
               type="number"
-              min={DIAS_MINIMO_PARA_REABRIR}
-              max={DIAS_MAXIMO_PARA_REABRIR}
+              min={MIN_REOPEN_DAYS}
+              max={MAX_REOPEN_DAYS}
               aria-label={t("Days to reopen the lost deal")}
               className="h-8 w-20 text-xs"
               disabled={!reabrePerdido}
@@ -1211,9 +1211,9 @@ function PipelineEditor({
       <div className="space-y-1">
         <Label className="text-xs">{t("New Inbox conversations enter…")}</Label>
         <Select
-          value={entradaLigada && entradaEtapaId ? entradaEtapaId : ENTRADA_DO_INBOX_PADRAO}
+          value={entradaLigada && entradaEtapaId ? entradaEtapaId : DEFAULT_INBOX_ENTRY}
           onValueChange={(valor) => {
-            if (valor === ENTRADA_DO_INBOX_PADRAO) {
+            if (valor === DEFAULT_INBOX_ENTRY) {
               // DESLIGAR NÃO ESQUECE A ETAPA: o identificador fica no estado (e
               // vai no patch), então religar é um clique — não uma escolha nova.
               setEntradaAtiva(false);
@@ -1230,7 +1230,7 @@ function PipelineEditor({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ENTRADA_DO_INBOX_PADRAO}>
+            <SelectItem value={DEFAULT_INBOX_ENTRY}>
               {t("First pipeline stage (default)")}
             </SelectItem>
             {/* A etapa declarada que DEIXOU DE VALER continua na lista, marcada.
@@ -1289,8 +1289,8 @@ function PipelineEditor({
           {t("Hide from the board deals closed more than")}
           <Input
             type="number"
-            min={DIAS_MINIMO_DO_RECORTE}
-            max={DIAS_MAXIMO_DO_RECORTE}
+            min={MIN_CUTOFF_DAYS}
+            max={MAX_CUTOFF_DAYS}
             aria-label={t("Days closed before hiding from the board")}
             className="h-8 w-20 text-xs"
             disabled={!ocultarEncerrados}
@@ -1338,7 +1338,7 @@ function PipelineEditor({
           mora no `settings` do funil, como os motivos de perda e os campos —
           nada de tabela nova. O esquema é validado ao salvar (`refine` no
           `pipelineConfigPatchSchema`) e de novo ao renderizar no card. */}
-      <EditorDeAtalhos valor={atalhos} onChange={setAtalhos} />
+      <ShortcutsEditor valor={atalhos} onChange={setAtalhos} />
 
       <div className="space-y-2">
         <Label className="text-xs">{t("Lead fields in this pipeline")}</Label>
@@ -1380,8 +1380,8 @@ function PipelineEditor({
         {fields.map((f, i) => {
           // As condições DESTE campo como linhas de tela (#4041): o JSON antigo
           // (uma condição) vira uma linha só, e o campo sem condição ganha a …
-          const condicoesDoCampo = condicoesDeclaradas(f.mostrar_quando);
-          const linhas: CondicaoDeMostra[] =
+          const condicoesDoCampo = declaredConditions(f.mostrar_quando);
+          const linhas: VisibilityCondition[] =
             condicoesDoCampo.length > 0 ? condicoesDoCampo : [{ campo: "" }];
           return (
           <Draggable key={`${f.key}-${i}`} draggableId={`campo-${i}`} index={i}>
@@ -1413,7 +1413,7 @@ function PipelineEditor({
                 aria-label={`${t("Move up")} «${f.label || f.key || i + 1}»`}
                 data-testid={`subir-campo-${i + 1}`}
                 disabled={i === 0}
-                onClick={() => setFields(moverCampo(fields, i, i - 1))}
+                onClick={() => setFields(moveField(fields, i, i - 1))}
               >
                 <CaretUp size={14} aria-hidden />
               </Button>
@@ -1424,7 +1424,7 @@ function PipelineEditor({
                 aria-label={`${t("Move down")} «${f.label || f.key || i + 1}»`}
                 data-testid={`descer-campo-${i + 1}`}
                 disabled={i === fields.length - 1}
-                onClick={() => setFields(moverCampo(fields, i, i + 1))}
+                onClick={() => setFields(moveField(fields, i, i + 1))}
               >
                 <CaretDown size={14} aria-hidden />
               </Button>
@@ -1459,14 +1459,14 @@ function PipelineEditor({
             >
               <SelectTrigger
                 aria-label={`${t("Field type")} ${i + 1}`}
-                title={rotuloDoTipo(f.type, t, moeda)}
+                title={typeLabel(f.type, t, moeda)}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {TIPOS_DE_CAMPO.map((tipo) => (
+                {FIELD_TYPES.map((tipo) => (
                   <SelectItem key={tipo} value={tipo}>
-                    {rotuloDoTipo(tipo, t, moeda)}
+                    {typeLabel(tipo, t, moeda)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1480,8 +1480,8 @@ function PipelineEditor({
             >
               <Trash size={14} aria-hidden />
             </Button>
-            {tipoTemOpcoes(f.type) && (
-              <OpcoesDaLista
+            {typeHasOptions(f.type) && (
+              <ListOptions
                 campo={f}
                 indice={i}
                 csv={csvDeOpcoes[f.key] ?? ""}
@@ -1560,7 +1560,7 @@ function PipelineEditor({
                         const next = [...fields];
                         next[i] = {
                           ...f,
-                          obrigatorio_em: comEtapa(f.obrigatorio_em, e.id, ev.target.checked),
+                          obrigatorio_em: withStage(f.obrigatorio_em, e.id, ev.target.checked),
                         };
                         setFields(next);
                       }}
@@ -1578,7 +1578,7 @@ function PipelineEditor({
                       const next = [...fields];
                       next[i] = {
                         ...f,
-                        obrigatorio_em: comGatilho(f.obrigatorio_em, "ao_ganhar", ev.target.checked),
+                        obrigatorio_em: withTrigger(f.obrigatorio_em, "ao_ganhar", ev.target.checked),
                       };
                       setFields(next);
                     }}
@@ -1594,7 +1594,7 @@ function PipelineEditor({
                       const next = [...fields];
                       next[i] = {
                         ...f,
-                        obrigatorio_em: comGatilho(f.obrigatorio_em, "ao_perder", ev.target.checked),
+                        obrigatorio_em: withTrigger(f.obrigatorio_em, "ao_perder", ev.target.checked),
                       };
                       setFields(next);
                     }}
@@ -1615,7 +1615,7 @@ function PipelineEditor({
                 idêntico ao de antes (ausente = desligado, ver o schema). Só
                 campo do NEGÓCIO: é o `crm_leads.custom_fields` que a passagem
                 lê — prometer o mesmo para campo do contato seria mentir. */}
-            {escopoDoCampo(f) === "negocio" && (
+            {fieldScope(f) === "negocio" && (
               <div className="space-y-1 lg:col-span-4">
                 <label className="flex items-center gap-1 text-xs">
                   <input
@@ -1654,15 +1654,15 @@ function PipelineEditor({
               {linhas.map((condicao, ci) => (
                 <div key={ci} className="flex flex-wrap items-center gap-2 text-xs">
                   <Select
-                    value={condicao.campo || SEM_CONDICAO}
+                    value={condicao.campo || NO_CONDITION}
                     onValueChange={(campo) => {
                       const next = [...fields];
                       next[i] = {
                         ...f,
                         mostrar_quando:
-                          campo === SEM_CONDICAO
-                            ? removeCondicaoNoIndice(f.mostrar_quando, ci)
-                            : escreveCondicaoNoIndice(f.mostrar_quando, ci, { campo }),
+                          campo === NO_CONDITION
+                            ? removeConditionAtIndex(f.mostrar_quando, ci)
+                            : writeConditionAtIndex(f.mostrar_quando, ci, { campo }),
                       };
                       setFields(next);
                     }}
@@ -1673,7 +1673,7 @@ function PipelineEditor({
                       <SelectValue placeholder={t("Always show")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={SEM_CONDICAO}>{t("Always show")}</SelectItem>
+                      <SelectItem value={NO_CONDITION}>{t("Always show")}</SelectItem>
                       {fields
                         .filter((outra, j) => j !== i && outra.key.trim().length > 0)
                         .map((outra) => (
@@ -1686,13 +1686,13 @@ function PipelineEditor({
                   {condicao.campo && (
                     <>
                       <Select
-                        value={operadorDaCondicao(condicao)}
+                        value={conditionOperator(condicao)}
                         onValueChange={(op) => {
                           const next = [...fields];
                           next[i] = {
                             ...f,
-                            mostrar_quando: escreveCondicaoNoIndice(f.mostrar_quando, ci, {
-                              operador: op as OperadorDeMostra,
+                            mostrar_quando: writeConditionAtIndex(f.mostrar_quando, ci, {
+                              operador: op as VisibilityOperator,
                             }),
                           };
                           setFields(next);
@@ -1712,16 +1712,16 @@ function PipelineEditor({
                       {/* O valor vem de lista quando o campo que MANDA na condição
                           é de lista fechada: digitar "Outro" errado deixaria a
                           condição montada e quieta, casando com nada. */}
-                      {tipoTemOpcoes(
+                      {typeHasOptions(
                         fields.find((o) => o.key === condicao.campo)?.type ?? "text",
                       ) ? (
                         <Select
-                          value={valorDaCondicao(condicao) || SEM_VALOR_DA_CONDICAO}
+                          value={conditionValue(condicao) || NO_CONDITION_VALUE}
                           onValueChange={(valor) => {
                             const next = [...fields];
                             next[i] = {
                               ...f,
-                              mostrar_quando: escreveCondicaoNoIndice(f.mostrar_quando, ci, {
+                              mostrar_quando: writeConditionAtIndex(f.mostrar_quando, ci, {
                                 valor,
                               }),
                             };
@@ -1734,7 +1734,7 @@ function PipelineEditor({
                             <SelectValue placeholder={t("Condition value")} />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value={SEM_VALOR_DA_CONDICAO}>
+                            <SelectItem value={NO_CONDITION_VALUE}>
                               {t("Condition value")}
                             </SelectItem>
                             {fields
@@ -1750,12 +1750,12 @@ function PipelineEditor({
                         <Input
                           className="w-40"
                           aria-label={`${t("Condition value")} ${f.label || i + 1} ${ci + 1}`}
-                          value={valorDaCondicao(condicao)}
+                          value={conditionValue(condicao)}
                           onChange={(ev) => {
                             const next = [...fields];
                             next[i] = {
                               ...f,
-                              mostrar_quando: escreveCondicaoNoIndice(f.mostrar_quando, ci, {
+                              mostrar_quando: writeConditionAtIndex(f.mostrar_quando, ci, {
                                 valor: ev.target.value,
                               }),
                             };
@@ -1776,7 +1776,7 @@ function PipelineEditor({
                         const next = [...fields];
                         next[i] = {
                           ...f,
-                          mostrar_quando: removeCondicaoNoIndice(f.mostrar_quando, ci),
+                          mostrar_quando: removeConditionAtIndex(f.mostrar_quando, ci),
                         };
                         setFields(next);
                       }}
@@ -1795,7 +1795,7 @@ function PipelineEditor({
                     className="h-8 px-2"
                     onClick={() => {
                       const next = [...fields];
-                      next[i] = { ...f, mostrar_quando: adicionaCondicao(f.mostrar_quando) };
+                      next[i] = { ...f, mostrar_quando: addCondition(f.mostrar_quando) };
                       setFields(next);
                     }}
                   >
@@ -1807,14 +1807,14 @@ function PipelineEditor({
                     sugere uma diferença que não existe. */}
                 {condicoesDoCampo.length > 1 && (
                   <Select
-                    value={modoDeclarado(f.mostrar_quando)}
+                    value={declaredMode(f.mostrar_quando)}
                     onValueChange={(modo) => {
                       const next = [...fields];
                       next[i] = {
                         ...f,
-                        mostrar_quando: escreveModoMostrarQuando(
+                        mostrar_quando: writeShowWhenMode(
                           f.mostrar_quando,
-                          modo as ModoDeCondicao,
+                          modo as ConditionMode,
                         ),
                       };
                       setFields(next);
@@ -1848,11 +1848,11 @@ function PipelineEditor({
                 idêntico ao de antes. */}
             {/* Fora do funil padrão o seletor só aparece para DESFAZER uma marca
                 "Contato" que já exista (gravada quando este era o padrão). */}
-            {(ehFunilPadrao || escopoDoCampo(f) === "contato") && (
+            {(ehFunilPadrao || fieldScope(f) === "contato") && (
               <div className="flex flex-wrap items-center gap-3 lg:col-span-4">
                 <span className="text-xs font-medium">{t("This field belongs to:")}</span>
                 <Select
-                  value={escopoDoCampo(f)}
+                  value={fieldScope(f)}
                   onValueChange={(escopo) => {
                     const next = [...fields];
                     const copia = { ...next[i] } as CustomFieldDef;
@@ -1886,7 +1886,7 @@ function PipelineEditor({
           </Droppable>
         </DragDropContext>
         {/* A cota é do NEGÓCIO (issue #3111): o campo do contato não esconde o botão. */}
-        {fields.filter((f) => escopoDoCampo(f) === "negocio").length < MAX_CAMPOS_DO_NEGOCIO && (
+        {fields.filter((f) => fieldScope(f) === "negocio").length < MAX_DEAL_FIELDS && (
           <Button
             type="button"
             variant="outline"

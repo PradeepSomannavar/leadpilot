@@ -1,5 +1,5 @@
 
-export function precoNumero(columnReference: string): string {
+export function numericPrice(columnReference: string): string {
   const clean = `REGEXP_REPLACE(${columnReference}, '[^0-9.,]', '')`;
   return `
     CASE

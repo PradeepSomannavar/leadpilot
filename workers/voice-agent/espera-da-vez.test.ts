@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { esperaDaVez } from "./espera-da-vez";
+import { turnWait } from "./espera-da-vez";
 
 describe("esperaDaVez", () => {
   it("sem variável, mantém o padrão paciente", () => {
-    expect(esperaDaVez(undefined)).toBe("low");
-    expect(esperaDaVez("")).toBe("low");
-    expect(esperaDaVez("   ")).toBe("low");
+    expect(turnWait(undefined)).toBe("low");
+    expect(turnWait("")).toBe("low");
+    expect(turnWait("   ")).toBe("low");
   });
 
   it("aceita os quatro valores da Realtime API, sem ligar para caixa e espaço", () => {
-    expect(esperaDaVez("auto")).toBe("auto");
-    expect(esperaDaVez("medium")).toBe("medium");
-    expect(esperaDaVez(" HIGH ")).toBe("high");
-    expect(esperaDaVez("low")).toBe("low");
+    expect(turnWait("auto")).toBe("auto");
+    expect(turnWait("medium")).toBe("medium");
+    expect(turnWait(" HIGH ")).toBe("high");
+    expect(turnWait("low")).toBe("low");
   });
 
   it("valor desconhecido cai no padrão em vez de ir para a API", () => {
-    expect(esperaDaVez("rapido")).toBe("low");
-    expect(esperaDaVez("0.5")).toBe("low");
+    expect(turnWait("rapido")).toBe("low");
+    expect(turnWait("0.5")).toBe("low");
   });
 });

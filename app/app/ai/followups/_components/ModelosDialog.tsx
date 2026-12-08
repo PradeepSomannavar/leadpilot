@@ -23,13 +23,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
-import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
-import { useInstalarModelo } from "@/hooks/followup/useInstalarModelo";
+import { useTriggerStages } from "@/hooks/followup/useEtapasDeGatilho";
+import { useInstallTemplate } from "@/hooks/followup/useInstalarModelo";
 import {
-  MODELOS_DE_FOLLOWUP,
-  horizonteDoModeloMs,
-  toquesDoModelo,
-  type ModeloDeFollowup,
+  FOLLOWUP_TEMPLATES,
+  templateHorizonMs,
+  templateTouches,
+  type FollowupTemplate,
 } from "@/lib/followup/modelos";
 import { Clock, PaperPlaneTilt } from "@/lib/ui/icons";
 
@@ -54,16 +54,16 @@ function readableHorizon(ms: number, t: (text: string) => string): string {
   return months <= 1 ? `1 ${t("month")}` : `${months} ${t("months")}`;
 }
 
-export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNames }: Props) {
+export function TemplatesDialog({ open, onOpenChange, nomesExistentes: existingNames }: Props) {
   const t = useT();
   const router = useRouter();
-  const install = useInstalarModelo();
+  const install = useInstallTemplate();
   const [stageByTemplate, setStageByTemplate] = useState<Record<string, string>>({});
   const [error, setError] = useState<{ modelo: string; mensagem: string } | null>(null);
 
 // Fetch stages only when the dialog opens — the catalog is viewed far more
 // often than templates are installed, and two-thirds of templates need no stage.
-  const { etapas: stages, carregando: loading } = useEtapasDeGatilho(open);
+  const { etapas: stages, carregando: loading } = useTriggerStages(open);
 
   const byPipeline = stages.reduce<Array<{ id: string; nome: string; etapas: typeof stages }>>(
     (groups, stage) => {
@@ -75,7 +75,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNam
     [],
   );
 
-  const onInstall = (template: ModeloDeFollowup) => {
+  const onInstall = (template: FollowupTemplate) => {
     setError(null);
     install.mutate(
       {
@@ -115,7 +115,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNam
         </DialogHeader>
 
         <ul className="flex flex-col gap-3">
-          {MODELOS_DE_FOLLOWUP.map((template) => {
+          {FOLLOWUP_TEMPLATES.map((template) => {
             const alreadyInstalled = existingNames.includes(template.nome);
             const selectedStage = stageByTemplate[template.id];
             const missingStage = template.pedeEtapa && !selectedStage;
@@ -143,14 +143,14 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNam
                     <PaperPlaneTilt size={13} aria-hidden />
                     <dt className="sr-only">{t("Messages")}</dt>
                     <dd>
-                      {toquesDoModelo(template.grafo)} {t("messages, if no one replies")}
+                      {templateTouches(template.grafo)} {t("messages, if no one replies")}
                     </dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock size={13} aria-hidden />
                     <dt className="sr-only">{t("Duration")}</dt>
                     <dd>
-                      {t("follows up for")} {readableHorizon(horizonteDoModeloMs(template.grafo), t)}
+                      {t("follows up for")} {readableHorizon(templateHorizonMs(template.grafo), t)}
                     </dd>
                   </div>
                 </dl>

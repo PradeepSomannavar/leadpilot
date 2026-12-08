@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { mapLinha } from "@/lib/contacts/csv";
-import { normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { mapRow } from "@/lib/contacts/csv";
+import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
 import {
   contactCreateSchema,
   contactListQuerySchema,
@@ -10,22 +10,22 @@ import {
 
 describe("normalizeTag / normalizeTags (the single rule)", () => {
   it("mixed box and space at the ends become lower case", () => {
-    expect(normalizarTag("VIP")).toBe("vip");
-    expect(normalizarTag("  Vip  ")).toBe("vip");
-    expect(normalizarTag("São Paulo")).toBe("são paulo");
+    expect(normalizeTag("VIP")).toBe("vip");
+    expect(normalizeTag("  Vip  ")).toBe("vip");
+    expect(normalizeTag("São Paulo")).toBe("são paulo");
   });
 
   it("the 40-character ceiling applies per marker, not the list", () => {
-    expect(normalizarTag("a".repeat(45))).toBe("a".repeat(40));
-    expect(normalizarTags(["b".repeat(45), "curto"])).toEqual(["b".repeat(40), "curto"]);
+    expect(normalizeTag("a".repeat(45))).toBe("a".repeat(40));
+    expect(normalizeTags(["b".repeat(45), "curto"])).toEqual(["b".repeat(40), "curto"]);
   });
 
   it("list: discards empty, does not repeat and preserves the order of first appearance", () => {
-    expect(normalizarTags(["VIP", " vip ", "", "   ", "Suporte", "VIP"])).toEqual([
+    expect(normalizeTags(["VIP", " vip ", "", "   ", "Suporte", "VIP"])).toEqual([
       "vip",
       "suporte",
     ]);
-    expect(normalizarTags([])).toEqual([]);
+    expect(normalizeTags([])).toEqual([]);
   });
 });
 
@@ -54,7 +54,7 @@ describe("what the writing records is what the filter looks for (#1224)", () => 
 
 describe("CSV import normalizes the spreadsheet marker", () => {
   it("mixed case, space at the ends and repeated enter as a single marker", () => {
-    const { contato: contact, motivo: reason } = mapLinha(
+    const { contato: contact, motivo: reason } = mapRow(
       ["Cliente Exemplo", "cliente@exemplo.com", "VIP; Suporte |vip"],
       { name: 0, email: 1, tags: 2 },
     );
@@ -66,7 +66,7 @@ describe("CSV import normalizes the spreadsheet marker", () => {
   it("the limit of 20 markers on the spreadsheet remains valid", () => {
     const spreadsheet = Array.from({ length: 25 }, (_, i) => `Marcador ${i}`).join(";");
 
-    const { contato: contact } = mapLinha(
+    const { contato: contact } = mapRow(
       ["Cliente Exemplo", "cliente@exemplo.com", spreadsheet],
       { name: 0, email: 1, tags: 2 },
     );
@@ -76,7 +76,7 @@ describe("CSV import normalizes the spreadsheet marker", () => {
   });
 
   it("Empty marker column does not create marker", () => {
-    const { contato: contact } = mapLinha(
+    const { contato: contact } = mapRow(
       ["Cliente Exemplo", "cliente@exemplo.com", "  ; | "],
       { name: 0, email: 1, tags: 2 },
     );

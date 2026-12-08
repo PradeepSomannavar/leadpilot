@@ -11,7 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type SB = SupabaseClient;
 
-export function corpoDoContatoDaEmpresa(phone: z.ZodTypeAny) {
+export function companyContactBody(phone: z.ZodTypeAny) {
   return z.object({
     full_name: z.string().trim().min(1).max(200),
     job_title: z.string().trim().max(200).optional().nullable(),
@@ -21,7 +21,7 @@ export function corpoDoContatoDaEmpresa(phone: z.ZodTypeAny) {
   });
 }
 
-export interface ContatoDaEmpresaInput {
+export interface CompanyContactInput {
   full_name: string;
   job_title?: string | null;
   is_decision_maker?: boolean;
@@ -102,7 +102,7 @@ export async function createCompanyContactHandler(
   ctx: HandlerCtx,
   actorUserId: string,
   companyId: string,
-  input: ContatoDaEmpresaInput,
+  input: CompanyContactInput,
 ) {
   const { data: company, error: companyErr } = await supabase
     .from("companies")

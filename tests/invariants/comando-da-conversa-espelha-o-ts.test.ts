@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { comandoDaConversa, type FatosDoComando } from "@/lib/inbox/comando-da-conversa";
+import { conversationControl, type ControlFacts } from "@/lib/inbox/comando-da-conversa";
 
 import { sql } from "./gov-helpers";
 
@@ -48,7 +48,7 @@ describe("conversation command: bank mirrors TypeScript", () => {
   });
 
   it("A — the ENTIRE input space gives the same answer on both sides", () => {
-    const cases: Array<{ fatos: FatosDoComando; chave: string }> = [];
+    const cases: Array<{ fatos: ControlFacts; chave: string }> = [];
     for (const status of STATUS) {
       for (const owner of [null, OWNER]) {
         for (const [label, silence] of SILENCIOS) {
@@ -102,7 +102,7 @@ describe("conversation command: bank mirrors TypeScript", () => {
 
     const divergentes: string[] = [];
     cases.forEach((c, i) => {
-      const ts = comandoDaConversa(c.fatos, NOW_DATE).comando.quem;
+      const ts = conversationControl(c.fatos, NOW_DATE).comando.quem;
       const bd = ofDatabase.get(i);
       if (ts !== bd) divergentes.push(`${c.chave}: ts=${ts} banco=${bd}`);
     });
@@ -188,7 +188,7 @@ describe("conversation command: bank mirrors TypeScript", () => {
     expect(ofDatabase.size).toBe(rows.length);
 
     for (const l of rows) {
-      const ts = comandoDaConversa(
+      const ts = conversationControl(
         {
           status: l.status,
           assigned_to_user_id: l.dono,

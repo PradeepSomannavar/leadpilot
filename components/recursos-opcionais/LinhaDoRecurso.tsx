@@ -2,16 +2,16 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  ROTULO_DE_QUEM_DECIDE,
-  ROTULO_DO_PADRAO,
-  type EstadoDoRecurso,
-  type RecursoOpcional,
+  DECISION_MAKER_LABEL,
+  DEFAULT_LABEL,
+  type FeatureState,
+  type OptionalFeature,
 } from "@/lib/recursos-opcionais/catalogo";
 
-const VARIANT: Record<EstadoDoRecurso, "success" | "neutral" | "info" | "warning"> = {
+const VARIANT: Record<FeatureState, "success" | "neutral" | "info" | "warning"> = {
   ligado: "success",
   desligado: "neutral",
   varia: "info",
@@ -19,15 +19,15 @@ const VARIANT: Record<EstadoDoRecurso, "success" | "neutral" | "info" | "warning
   nao_lido: "warning",
 };
 
-export function LinhaDoRecurso({
+export function FeatureRow({
   recurso: feature,
   estado: state,
   rotuloDoEstado: labelOfState,
   ajustar: adjust,
   idioma: language,
 }: {
-  recurso: RecursoOpcional;
-  estado: EstadoDoRecurso;
+  recurso: OptionalFeature;
+  estado: FeatureState;
   rotuloDoEstado: string;
   ajustar: string | null;
   idioma: Idioma;
@@ -38,22 +38,22 @@ export function LinhaDoRecurso({
       data-recurso={feature.id}
     >
       <div className="min-w-0 space-y-1">
-        <p className="font-medium">{traduzir(feature.nome, language)}</p>
-        <p className="text-sm text-muted-foreground">{traduzir(feature.oQueFaz, language)}</p>
+        <p className="font-medium">{translate(feature.nome, language)}</p>
+        <p className="text-sm text-muted-foreground">{translate(feature.oQueFaz, language)}</p>
         {feature.comoLigar && (
-          <p className="text-sm text-muted-foreground">{traduzir(feature.comoLigar, language)}</p>
+          <p className="text-sm text-muted-foreground">{translate(feature.comoLigar, language)}</p>
         )}
         <p className="text-xs text-muted-foreground">
-          {traduzir(ROTULO_DE_QUEM_DECIDE[feature.quemDecide], language)} ·{" "}
-          {traduzir(ROTULO_DO_PADRAO[feature.padrao], language)}
+          {translate(DECISION_MAKER_LABEL[feature.quemDecide], language)} ·{" "}
+          {translate(DEFAULT_LABEL[feature.padrao], language)}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Badge variant={VARIANT[state]}>{labelOfState}</Badge>
         {adjust && (
           <Button asChild size="sm" variant="outline">
-            <Link href={adjust} aria-label={`${traduzir("Adjust", language)}: ${traduzir(feature.nome, language)}`}>
-              {traduzir("Adjust", language)}
+            <Link href={adjust} aria-label={`${translate("Adjust", language)}: ${translate(feature.nome, language)}`}>
+              {translate("Adjust", language)}
             </Link>
           </Button>
         )}

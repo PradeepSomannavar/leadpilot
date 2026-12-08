@@ -11,8 +11,8 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   mintEphemeralToken: vi.fn(async () => ({ id: "tok-1" })),
   revokeEphemeralToken: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: vi.fn(async () => []) }));
-vi.mock("@/lib/organizacao/capacidades", () => ({ capacidadesDaOrganizacao: vi.fn(async () => []) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: vi.fn(async () => []) }));
+vi.mock("@/lib/organizacao/capacidades", () => ({ organizationCapabilities: vi.fn(async () => []) }));
 vi.mock("@/lib/atendimento/fronteira-server", () => ({
   currentExecutionJob: () => undefined,
   currentExecutionBoundary: () => undefined,
@@ -22,7 +22,7 @@ vi.mock("@/lib/ai/credentials", () => ({
   CredentialUnavailableError: class extends Error {},
   loadCredential: vi.fn(async () => ({ apiKey: "chave", baseUrl: null })),
 }));
-vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({ carregarServidorMcpExternoDoTurno: loadServerMcpExternoShift }));
+vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({ loadTurnExternalMcpServer: loadServerMcpExternoShift }));
 const finalizeRun = vi.fn(async (args: Record<string, unknown>) => {});
 vi.mock("@/lib/ai/runtime/finalize", () => ({ finalizeRun, sendFinalResponse: vi.fn() }));
 

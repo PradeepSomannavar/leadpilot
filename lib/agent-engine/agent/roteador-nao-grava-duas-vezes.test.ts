@@ -6,8 +6,8 @@ const spies = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
-  aplicaDestinoDaIntencao: spies.destino,
-  funisDeProdutoDoRoteador: spies.funis,
+  applyIntentDestination: spies.destino,
+  routerProductPipelines: spies.funis,
 }));
 
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";

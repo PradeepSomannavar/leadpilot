@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 
@@ -116,7 +116,7 @@ test("calling 'Customers by appointment' turns anyone who has an appointment int
 
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 30_000 });
-  const days = await irParaASemanaSeguinte(page);
+  const days = await goToNextWeek(page);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible({ timeout: 15_000 });
   const who = page.getByTestId("quem-sera-atendido");
@@ -124,7 +124,7 @@ test("calling 'Customers by appointment' turns anyone who has an appointment int
   await expect(page.getByRole("option", { name: "Bruna Tatuada" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("option", { name: "Bruna Tatuada" }).click();
   await page.getByRole("button", { name: /^Sessão de estúdio/ }).click();
-  await escolherDiaDesenhado(page, days);
+  await chooseRenderedDay(page, days);
   await page.locator('[data-testid^="horario-"]').first().click();
   const marked = page.waitForResponse(
     (r) => r.url().includes("/api/v1/agenda/agendamentos") && r.request().method() === "POST",

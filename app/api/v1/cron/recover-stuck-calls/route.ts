@@ -4,8 +4,8 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const STUCK_CALL_AFTER_MS = 5 * 60 * 1000;
 
 /** States that only exist BEFORE someone answers. */
-export const STATUS_DE_TOQUE = ["starting", "ringing"] as const;
+export const RINGING_STATUSES = ["starting", "ringing"] as const;
 
 /** Cap per invocation — the next run picks up the rest. */
 const SCAN_LIMIT = 500;
@@ -42,7 +42,7 @@ export async function recoverStuckCalls(
   const { data, error } = await admin
     .from("voice_calls")
     .select("id, organization_id")
-    .in("status", [...STATUS_DE_TOQUE])
+    .in("status", [...RINGING_STATUSES])
     .lt("created_at", cutoff)
     .limit(SCAN_LIMIT);
 
@@ -65,7 +65,7 @@ export async function recoverStuckCalls(
       .update({ status: "ended", end_reason: "timeout", ended_at: now.toISOString() })
       .in("id", ids)
       .eq("organization_id", orgId)
-      .in("status", [...STATUS_DE_TOQUE])
+      .in("status", [...RINGING_STATUSES])
       .select("id");
 
     if (updateError) {
@@ -106,12 +106,12 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   // With no old ringing call there is nothing to end.
-  if (await recursoOcioso("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverCallsResult;
   try {

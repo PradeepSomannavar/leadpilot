@@ -1,6 +1,6 @@
 
 
-import { cidadeDoFuso } from "@/lib/tempo/fusos";
+import { timeZoneCity } from "@/lib/tempo/fusos";
 
 
 export interface RetentionContext {
@@ -35,7 +35,7 @@ export function retentionCopy(
 ): RetentionCopy {
 
 
-  const window = `${ctx.window_start_hour}h–${ctx.window_end_hour}h, ${t("hours for")} ${cidadeDoFuso(ctx.timezone)}${ctx.allow_sunday ? "" : `, ${t("no Sundays")}`}`;
+  const window = `${ctx.window_start_hour}h–${ctx.window_end_hour}h, ${t("hours for")} ${timeZoneCity(ctx.timezone)}${ctx.allow_sunday ? "" : `, ${t("no Sundays")}`}`;
   const make = (kind: RetentionKind, description: string): RetentionCopy => ({
     kind,
     title: t(TITLES[kind]),

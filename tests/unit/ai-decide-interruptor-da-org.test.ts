@@ -2,17 +2,17 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decidirAcao: vi.fn() }));
+vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decideAction: vi.fn() }));
 
 import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
-import { decidirAcao } from "@/lib/agent-engine/agent/decisao-de-acao";
+import { decideAction } from "@/lib/agent-engine/agent/decisao-de-acao";
 
 import "@/lib/automation/actions/ai-decide";
 
-import { lerMapaDeMotivos } from "./helpers/motivos-de-parada";
+import { readReasonMap } from "./helpers/motivos-de-parada";
 
-const decide = vi.mocked(decidirAcao);
+const decide = vi.mocked(decideAction);
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const RULE = "22222222-2222-4222-8222-222222222222";

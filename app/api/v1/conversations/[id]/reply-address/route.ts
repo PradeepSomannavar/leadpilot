@@ -4,9 +4,9 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { enderecoDaUltimaRecebida, respondePelaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
-import { mesmoTelefoneNaLista } from "@/lib/channels/phone-variants";
-import { ehContatoPessoal } from "@/lib/contacts/contato-pessoal";
+import { lastReceivedAddress, replyViaLastReceived } from "@/lib/channels/endereco-da-ultima-recebida";
+import { samePhoneInList } from "@/lib/channels/phone-variants";
+import { isPersonalContact } from "@/lib/contacts/contato-pessoal";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
       return fail("internal_error", "Couldn't read the profile.", 500, { requestId });
     }
     // Same response as the sibling conversation endpoints (spec 21, D10).
-    if (ehContatoPessoal(contactProfile)) {
+    if (isPersonalContact(contactProfile)) {
       return fail("not_found", "Conversation not found.", 404, { requestId });
     }
     if (contactProfile) {
@@ -86,7 +86,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   const hasExtras = extras.length > 0;
 
   // Without an extra (or for a group or another channel), the helper returns null and the usual response applies.
-  const chat = await enderecoDaUltimaRecebida(supabase, {
+  const chat = await lastReceivedAddress(supabase, {
     provider,
     isGroup: conversation.is_group,
     organizationId,
@@ -103,7 +103,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
     if (match[2] !== "lid") {
       // Only use a number still on the profile: after "Make primary", a
       // merge, or removal of an extra, the last message may have come from a number that …
-      const matchingPhone = mesmoTelefoneNaLista(
+      const matchingPhone = samePhoneInList(
         [primary.phone_number, ...extras.map((e) => e.phone_number)],
         `+${digits}`,
       );
@@ -129,7 +129,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
       phone_number: phoneNumber,
       via,
       has_extras: hasExtras,
-      follows_last_inbound: respondePelaUltimaRecebida(provider),
+      follows_last_inbound: replyViaLastReceived(provider),
     },
     { requestId },
   );

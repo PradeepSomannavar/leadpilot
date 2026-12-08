@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { useInstallationBranding } from "@/lib/branding/contexto";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +14,7 @@ interface RecoveryCodesPanelProps {
   onAcknowledge: () => void;
 }
 
-export function prefixoDoArquivo(nameLocal: string): string {
+export function filePrefix(nameLocal: string): string {
   const slug = nameLocal
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -31,7 +31,7 @@ export function prefixoDoArquivo(nameLocal: string): string {
 export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelProps) {
   const t = useT();
   const [acked, setAcked] = useState(false);
-  const brand = useMarcaDaInstalacao();
+  const brand = useInstallationBranding();
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(codes.join("\n"));
@@ -44,7 +44,7 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${prefixoDoArquivo(brand.name)}-recovery-codes.txt`;
+    a.download = `${filePrefix(brand.name)}-recovery-codes.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

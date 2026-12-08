@@ -12,7 +12,7 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 }));
 
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...args: unknown[]) => spies.encerraDemanda(...args),
+  closeRequest: (...args: unknown[]) => spies.encerraDemanda(...args),
 }));
 
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/lib/atendimento/origem-automacao", () => ({
 }));
 
 import { getAction } from "@/lib/automation/actions";
-import { MOTIVO_PADRAO_DA_TROCA } from "@/lib/leads/motivo-da-perda";
+import { DEFAULT_CHANGE_REASON } from "@/lib/leads/motivo-da-perda";
 import type { ActionCtx } from "@/lib/automation/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
@@ -320,6 +320,6 @@ describe("create_or_move_lead — the lead.tag_added trigger moves the funnel de
   });
 
   it("the reason for the transfer remains the canonical one, not commercial loss", () => {
-    expect(MOTIVO_PADRAO_DA_TROCA).toBe(REASON_OF_TRANSFER);
+    expect(DEFAULT_CHANGE_REASON).toBe(REASON_OF_TRANSFER);
   });
 });

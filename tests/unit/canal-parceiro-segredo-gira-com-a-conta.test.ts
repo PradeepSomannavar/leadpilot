@@ -19,8 +19,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async (db: unknown, v: string) => `cifrado:${v}`),
 }));
-vi.mock("@/lib/webhooks/url-publica", () => ({ basePublicaDaInstalacao: () => "https://crm.test" }));
-vi.mock("@/lib/channels/conexao-um-clique", () => ({ umCliqueDisponivel: async () => false }));
+vi.mock("@/lib/webhooks/url-publica", () => ({ installationPublicBase: () => "https://crm.test" }));
+vi.mock("@/lib/channels/conexao-um-clique", () => ({ oneClickAvailable: async () => false }));
 vi.mock("@/lib/channels/connect", () => ({
   PARTNER_CHANNEL_LABEL: "Parceiro",
   partnerEndpoint: () => "https://p.test",
@@ -32,9 +32,9 @@ vi.mock("@/lib/channels/connect", () => ({
   })),
   findPartnerSession: vi.fn(async () => h.existente),
   savePartnerSession: vi.fn(async () => ({ error: null, id: "sessao-1" })),
-  segredoAtualDoWebhook: h.segredoAtual,
+  currentWebhookSecret: h.segredoAtual,
 
-  registrarWebhookDoNumero: vi.fn(async () => null),
+  registerNumberWebhook: vi.fn(async () => null),
 }));
 
 import { POST } from "@/app/api/v1/channels/partner/route";

@@ -3,20 +3,20 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverSupabaseUrl } from "@/lib/supabase/url-do-servidor";
 
 
-export type ConfigPublicaDoGoTrue = {
+export type GoTruePublicConfig = {
 
   disable_signup: boolean;
 };
 
 
-export async function lerConfigPublicaDoGoTrue(): Promise<ConfigPublicaDoGoTrue | null> {
+export async function readGoTruePublicConfig(): Promise<GoTruePublicConfig | null> {
   try {
 
 
-    const base = urlDoSupabaseNoServidor(
+    const base = serverSupabaseUrl(
       env.SUPABASE_SERVER_URL,
       env.NEXT_PUBLIC_SUPABASE_URL,
     ).replace(/\/+$/, "");
@@ -32,7 +32,7 @@ export async function lerConfigPublicaDoGoTrue(): Promise<ConfigPublicaDoGoTrue 
   }
 }
 
-export type ResultadoDaContaDeConvite =
+export type InvitationAccountResult =
   | { ok: true; sessao_ativa: false }
   | {
       ok: false;
@@ -42,13 +42,13 @@ export type ResultadoDaContaDeConvite =
     };
 
 
-export async function criarContaDeConvite(params: {
+export async function createInvitationAccount(params: {
   email: string;
   password: string;
   inviteToken: string;
   fullName: string;
   emailRedirectTo: string;
-}): Promise<ResultadoDaContaDeConvite> {
+}): Promise<InvitationAccountResult> {
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({
     email: params.email,

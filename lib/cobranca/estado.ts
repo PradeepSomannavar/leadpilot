@@ -1,7 +1,7 @@
-import type { Situacao } from "@/lib/cobranca/provedores/contrato";
-import type { ErroDeLeitura, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
+import type { Status } from "@/lib/cobranca/provedores/contrato";
+import type { ReadError, SubscriptionState } from "@/lib/cobranca/vocabulario";
 
-export function traduzirSituacao(s: Situacao, trialUntil: Date | null, now: Date): EstadoDaAssinatura {
+export function translateStatus(s: Status, trialUntil: Date | null, now: Date): SubscriptionState {
   if (s.cancelada && !s.cancelaNoFim) return "cancelada";
   if (s.existe) return s.emAtraso ? "em_atraso" : "ativa";
   if (s.jaPagou) return "cancelada";
@@ -9,8 +9,8 @@ export function traduzirSituacao(s: Situacao, trialUntil: Date | null, now: Date
   return trialUntil !== null && trialUntil > now ? "trial" : "em_atraso";
 }
 
-export interface AssinaturaAtual {
-  readonly estado: EstadoDaAssinatura;
+export interface CurrentSubscription {
+  readonly estado: SubscriptionState;
   readonly planoId: string;
   readonly planoAgendadoId: string | null;
   readonly trialAte: Date | null;
@@ -19,8 +19,8 @@ export interface AssinaturaAtual {
   readonly provedorAssinaturaId: string | null;
 }
 
-export interface LeituraAplicada {
-  readonly estado: EstadoDaAssinatura;
+export interface AppliedReading {
+  readonly estado: SubscriptionState;
   readonly mudouEstado: boolean;
   readonly vencidaDesde: Date | null;
   readonly proximoVencimento: Date | null;
@@ -31,7 +31,7 @@ export interface LeituraAplicada {
   readonly provedorAssinaturaId: string | null;
   readonly assinaturasVivas: number;
   readonly relidaEm: Date;
-  readonly ultimoErro: ErroDeLeitura | null;
+  readonly ultimoErro: ReadError | null;
   /** true → `ultimo_aviso = null, ultimo_aviso_em = null`. */
   readonly zerarAviso: boolean;
   /** true → `checkout_url = null, checkout_expira_em = null, checkout_sessao_id = null`. */
@@ -43,8 +43,8 @@ function smaller(a: Date, b: Date): Date {
   return a <= b ? a : b;
 }
 
-export function aplicarLeitura(current: AssinaturaAtual, s: Situacao, readIn: Date): LeituraAplicada {
-  const state = traduzirSituacao(s, current.trialAte, readIn);
+export function applyReading(current: CurrentSubscription, s: Status, readIn: Date): AppliedReading {
+  const state = translateStatus(s, current.trialAte, readIn);
   const inDay = state === "ativa" || state === "trial";
 
   let expiredSince = inDay ? null : current.vencidaDesde;

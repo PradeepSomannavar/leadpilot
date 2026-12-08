@@ -11,14 +11,14 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { exigirVozLigada } from "@/lib/voice/guarda";
+import { requireVoiceEnabled } from "@/lib/voice/guarda";
 import {
   getWacallsClient,
   wacallsFriendlyError,
   type WacallsClient,
   type WacallsSessionInfo,
 } from "@/lib/wacalls/client";
-import { nomeDaSessaoDeVoz } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/nome-da-sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +83,7 @@ export async function POST(request: Request): Promise<Response> {
 
   // ⚠️ CONSENT IS REQUIRED HERE, and this is the right place: pairing is the act
   // that CREATES the exposure — from it on there is a second linked device …
-  const voiceDisabledResponse = await exigirVozLigada(supabase, activeOrg.orgId, {
+  const voiceDisabledResponse = await requireVoiceEnabled(supabase, activeOrg.orgId, {
     requestId,
     instalacaoOferece: true,
   });
@@ -108,7 +108,7 @@ export async function POST(request: Request): Promise<Response> {
     return alreadyPaired(requestId);
   }
 
-  const sessionName = nomeDaSessaoDeVoz(activeOrg.orgId);
+  const sessionName = voiceSessionName(activeOrg.orgId);
   // The session created in THIS request, while the database does not know it yet.
   let createdUnrecorded: string | null = null;
 

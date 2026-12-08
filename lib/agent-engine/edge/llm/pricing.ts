@@ -135,7 +135,7 @@ function modelKey(model: string): string | undefined {
   return candidateItems.find((id) => USD_PER_MTOK[id] !== undefined);
 }
 
-export function precoDoModelo(model: string, inValue: Date = new Date()): Price | undefined {
+export function modelPrice(model: string, inValue: Date = new Date()): Price | undefined {
   const id = modelKey(model);
   if (id === undefined) return undefined;
   const promo = PROMOTIONS[id];
@@ -144,8 +144,8 @@ export function precoDoModelo(model: string, inValue: Date = new Date()): Price 
 }
 
 
-export function temPrecoNoMotor(model: string): boolean {
-  return precoDoModelo(model) !== undefined;
+export function hasEnginePrice(model: string): boolean {
+  return modelPrice(model) !== undefined;
 }
 
 
@@ -155,7 +155,7 @@ export function costCents(
   cacheTtl: CacheTtl = '1h',
   inValue: Date = new Date(),
 ): number | null {
-  const p = precoDoModelo(model, inValue);
+  const p = modelPrice(model, inValue);
   if (p === undefined) {
     return null;
   }
@@ -176,7 +176,7 @@ export function costCents(
 const USD_PER_AUDIO_MINUTE: ReadonlyMap<string, number> = new Map([['whisper-1', 0.006]]);
 
 
-export function custoDeAudioCents(model: string, seconds: unknown): number | null {
+export function audioCostCents(model: string, seconds: unknown): number | null {
   const usd = USD_PER_AUDIO_MINUTE.get(model);
   if (usd === undefined || typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return null;
   return (seconds / 60) * usd * 100;
@@ -196,7 +196,7 @@ function writeCost(p: Price, usage: TokenUsage, cacheTtl: CacheTtl): number {
 }
 
 
-export function gravacaoDeUmaHora(
+export function oneHourCacheWriteTokens(
   rawUsages: ReadonlyArray<unknown>,
   totalWritten: number,
 ): number | undefined {
@@ -220,7 +220,7 @@ export function gravacaoDeUmaHora(
 }
 
 
-export function costCentsComVirada(
+export function promotionalCostCents(
   model: string,
   usage: { inputTokens: number; outputTokens: number },
   inValue: Date = new Date(),
@@ -249,7 +249,7 @@ interface TerraStepUsage {
 }
 
 
-export function custoTerraPorPassos(model: string, result: {
+export function terraCostByStep(model: string, result: {
   usage: TerraStepUsage;
   steps?: ReadonlyArray<{ usage?: TerraStepUsage }>;
 }): number | undefined {
@@ -267,14 +267,14 @@ export function custoTerraPorPassos(model: string, result: {
 }
 
 
-export function custoInformadoPeloOpenRouter(result: {
+export function costReportedByOpenRouter(result: {
   response?: { body?: unknown };
   steps?: ReadonlyArray<{ response?: { body?: unknown } }>;
 }): number | undefined {
   const bodies = result.steps?.length ? result.steps.map((s) => s.response?.body) : [result.response?.body];
   let total = 0;
   for (const raw of bodies) {
-    const usage = (corpoComoObjeto(raw) as { usage?: OpenRouterUsage | null } | undefined)?.usage;
+    const usage = (bodyAsObject(raw) as { usage?: OpenRouterUsage | null } | undefined)?.usage;
     const cost = usage?.cost;
 
 
@@ -298,7 +298,7 @@ interface OpenRouterUsage {
 }
 
 
-export function corpoComoObjeto(raw: unknown): object | undefined {
+export function bodyAsObject(raw: unknown): object | undefined {
   if (typeof raw === 'string') {
     try {
       const json: unknown = JSON.parse(raw);
@@ -315,6 +315,6 @@ export function corpoComoObjeto(raw: unknown): object | undefined {
 const USD_PER_ELEVENLABS_CREDIT = 0.000165;
 
 
-export function custoDeVozCents(characters: number): number {
+export function voiceCostCents(characters: number): number {
   return Math.max(0, characters) * USD_PER_ELEVENLABS_CREDIT * 100;
 }

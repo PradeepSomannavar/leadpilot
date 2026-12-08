@@ -50,7 +50,7 @@ export function decodeCursor(raw: string): Cursor | null {
 }
 
 
-export function eixoDoDossie(leadId: string, contactId: string | null): string | null {
+export function dossierAxis(leadId: string, contactId: string | null): string | null {
   if (!contactId) return null;
   return `lead_id.eq.${leadId},and(contact_id.eq.${contactId},lead_id.is.null)`;
 }
@@ -61,19 +61,19 @@ function withOrganization(orgId: string, condition: string): string {
 }
 
 
-export function filtroDaPagina(orgId: string, leadId: string, contactId: string | null): string {
-  const axis = eixoDoDossie(leadId, contactId);
+export function pageFilter(orgId: string, leadId: string, contactId: string | null): string {
+  const axis = dossierAxis(leadId, contactId);
   return withOrganization(orgId, axis ? `or(${axis})` : `lead_id.eq.${leadId}`);
 }
 
 
-export function filtroDoCursor(orgId: string, cursor: Cursor): string {
+export function cursorFilter(orgId: string, cursor: Cursor): string {
   const afterOfLast = `or(performed_at.lt.${cursor.performed_at},and(performed_at.eq.${cursor.performed_at},id.lt.${cursor.id}))`;
   return withOrganization(orgId, afterOfLast);
 }
 
 
-export async function comNomeDoAtor(
+export async function withActorName(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
   rows: TimelineItem[],
@@ -91,7 +91,7 @@ export async function comNomeDoAtor(
   if (userIds.length > 0) {
 
 
-    const { nomesDosAtendentes: namesOfAttendants } = await import("@/lib/users/nome-do-atendente");
+    const { agentNames: namesOfAttendants } = await import("@/lib/users/nome-do-atendente");
     for (const [id, name] of await namesOfAttendants(orgId, userIds)) {
       if (typeof name === "string" && name.trim() !== "") nameUser.set(id, name);
     }

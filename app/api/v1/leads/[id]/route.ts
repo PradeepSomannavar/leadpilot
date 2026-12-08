@@ -3,12 +3,12 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
+import { translate } from "@/lib/i18n/dicionario";
+import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { updateLeadSchema, validateRequest } from "@/lib/schemas";
@@ -26,7 +26,7 @@ export async function GET(
   const { id } = await ctx.params;
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -52,7 +52,7 @@ export async function GET(
   }
   if (!data) return fail("resource_not_found", t("Deal not found."), 404, { requestId });
   // Same projection as sibling routes (board, move, clone, `_handler`).
-  return ok(ocultarProvaMetaNaResposta(data as Record<string, unknown>), { requestId });
+  return ok(hideMetaProofInResponse(data as Record<string, unknown>), { requestId });
 }
 
 export async function PATCH(
@@ -75,7 +75,7 @@ export async function PATCH(
   if (!authz.ok) return authz.response;
   const { supabase, organizationId, actor, idioma } = authz;
 
-  const ceilingExceeded = await tetoDeEscritaDoToken(authz, "leads", requestId);
+  const ceilingExceeded = await tokenWriteLimit(authz, "leads", requestId);
   if (ceilingExceeded) return ceilingExceeded;
 
   let input;

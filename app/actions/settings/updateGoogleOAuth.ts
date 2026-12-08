@@ -3,12 +3,12 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { invalidarCredencialDoGoogle } from "@/lib/agenda/google/config";
-import { FORMATO_DO_CLIENT_SECRET } from "@/lib/agenda/google/oauth";
+import { invalidateGoogleCredential } from "@/lib/agenda/google/config";
+import { CLIENT_SECRET_FORMAT } from "@/lib/agenda/google/oauth";
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { operatorResponse } from "@/lib/erros/para-operador";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
@@ -30,14 +30,14 @@ const entradaSchema = z.object({
     .trim()
     .min(10)
     .max(300)
-    .regex(FORMATO_DO_CLIENT_SECRET, "client_secret_invalido")
+    .regex(CLIENT_SECRET_FORMAT, "client_secret_invalido")
     .optional(),
 });
 
 export type GoogleOAuthInput = z.infer<typeof entradaSchema>;
 
 export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<UpdateGoogleOAuthResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;
 
@@ -83,14 +83,14 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
   // #3747: the toast gets an operator-facing message; Postgres text (including
   // the constraint and relation names) stays in `logger.error`, inside the mapper.
   if (error) {
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[google.oauth] failed to save the installation credential",
     });
   }
 
   // In the SAME process that renders (a VPS has only one app process), so the
   // new credential is used on the next render without waiting for the 30s TTL.
-  invalidarCredencialDoGoogle();
+  invalidateGoogleCredential();
 
   const requestHeaders = await headers();
   await audit({
@@ -103,7 +103,7 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
     // natural key would make the audit INSERT fail with 22P02.
     resourceId: null,
     requestId: requestHeaders.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(requestHeaders) ?? undefined,
+    ip: clientIpFromHeaders(requestHeaders) ?? undefined,
     userAgent: requestHeaders.get("user-agent") ?? undefined,
     actingAsPlatformAdmin: true,
     metadata: {

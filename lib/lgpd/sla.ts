@@ -58,7 +58,7 @@ function utcFromCivilDay(day: string): number | null {
 }
 
 
-export function diaDoPrazo(dueAt: string | Date | null | undefined): string | null {
+export function deadlineDay(dueAt: string | Date | null | undefined): string | null {
   if (dueAt === null || dueAt === undefined) return null;
   const instant = typeof dueAt === "string" ? Date.parse(dueAt) : dueAt.getTime();
   if (!Number.isFinite(instant)) return null;
@@ -66,8 +66,8 @@ export function diaDoPrazo(dueAt: string | Date | null | undefined): string | nu
 }
 
 
-export function diasDeAtraso(dueAt: string | Date | null | undefined, now: Date): number {
-  const deadline = diaDoPrazo(dueAt);
+export function daysOverdue(dueAt: string | Date | null | undefined, now: Date): number {
+  const deadline = deadlineDay(dueAt);
   if (deadline === null) return 0;
   const target = utcFromCivilDay(deadline);
   const today = utcFromCivilDay(civilDayOf(now));
@@ -79,8 +79,8 @@ export function diasDeAtraso(dueAt: string | Date | null | undefined, now: Date)
 }
 
 
-export function diasAtePrazo(dueAt: string | Date | null | undefined, now: Date): number {
-  const days = diasDeAtraso(dueAt, now);
+export function daysUntilDeadline(dueAt: string | Date | null | undefined, now: Date): number {
+  const days = daysOverdue(dueAt, now);
   return days === 0 ? 0 : -days;
 }
 
@@ -88,8 +88,8 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 
-export function fimDoPrazo(dueAt: string | Date | null | undefined): Date | null {
-  const deadline = diaDoPrazo(dueAt);
+export function deadlineEnd(dueAt: string | Date | null | undefined): Date | null {
+  const deadline = deadlineDay(dueAt);
   if (deadline === null) return null;
   const start = utcFromCivilDay(deadline);
   if (start === null) return null;
@@ -97,17 +97,17 @@ export function fimDoPrazo(dueAt: string | Date | null | undefined): Date | null
 }
 
 
-export function corteDaJanela(now: Date, days: number): Date {
+export function windowCutoff(now: Date, days: number): Date {
   return new Date(now.getTime() + (days - 1) * DAY_MS);
 }
 
 
-export function progressoDoPrazo(
+export function deadlineProgress(
   receivedAt: string | Date,
   dueAt: string | Date | null | undefined,
   now: Date,
 ): number {
-  const end = fimDoPrazo(dueAt);
+  const end = deadlineEnd(dueAt);
   const start = new Date(receivedAt).getTime();
   if (end === null || !Number.isFinite(start)) return 0;
   const total = end.getTime() - start;
@@ -116,18 +116,18 @@ export function progressoDoPrazo(
 }
 
 
-export function horasAteOFimDoPrazo(
+export function hoursUntilDeadline(
   dueAt: string | Date | null | undefined,
   now: Date,
 ): number | null {
-  const end = fimDoPrazo(dueAt);
+  const end = deadlineEnd(dueAt);
   if (end === null) return null;
   return (end.getTime() - now.getTime()) / HOUR_MS;
 }
 
 
-export function prazoEmBr(dueAt: string | Date | null | undefined): string | null {
-  const day = diaDoPrazo(dueAt);
+export function deadlineInBrazil(dueAt: string | Date | null | undefined): string | null {
+  const day = deadlineDay(dueAt);
   if (day === null) return null;
   const [year, month, dayOfMonth] = day.split("-");
   return `${dayOfMonth}/${month}/${year}`;

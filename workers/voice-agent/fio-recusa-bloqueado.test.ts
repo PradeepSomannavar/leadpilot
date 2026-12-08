@@ -46,15 +46,15 @@ vi.mock("@/lib/voip/resolve-caller", () => ({
 }));
 
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...args: Array<unknown>) => fakes.garantir(...args),
+  ensureConversationLead: (...args: Array<unknown>) => fakes.garantir(...args),
 }));
 
 vi.mock("@/lib/ai/agents", () => ({ getActiveVoiceAgent: async () => null }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({
-  buscarConhecimento: async () => ({ trechos: [] }),
-  resolverAcervoDoAgente: async () => [],
+  searchKnowledge: async () => ({ trechos: [] }),
+  resolveAgentKnowledgeCollection: async () => [],
 }));
-vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
+vi.mock("@/lib/organizacao/operante", () => ({ isOperating: () => true }));
 
 import { handleStasisStart } from "./index";
 

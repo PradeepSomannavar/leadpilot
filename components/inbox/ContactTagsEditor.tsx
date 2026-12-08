@@ -1,25 +1,25 @@
 "use client";
 import { useState, Fragment } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
-import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
-import { DialogoDeNovaEtiqueta } from "@/components/tags/DialogoDeNovaEtiqueta";
-import { useCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagDot } from "@/components/tags/PontoDaEtiqueta";
+import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
+import { NewTagDialog } from "@/components/tags/DialogoDeNovaEtiqueta";
+import { useTagColors } from "@/components/tags/CoresDasEtiquetas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, Plus } from "@/lib/ui/icons";
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
-import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { chaveDaEtiqueta } from "@/lib/tags/cor-da-etiqueta";
+import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { tagKey } from "@/lib/tags/cor-da-etiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { sugestoesDeEtiqueta, etiquetaParaGravar, opcaoDeCriar } from "@/lib/contacts/etiquetas";
+import { tagSuggestions, tagToWrite, createOption } from "@/lib/contacts/etiquetas";
 import {
-  normalizarTags,
-  TAMANHO_MAXIMO_DA_TAG,
+  normalizeTags,
+  MAX_TAG_SIZE,
 } from "@/lib/contacts/tag-normalizada";
 
 type TargetOfEditor =
@@ -48,11 +48,11 @@ export function ContactTagsEditor(props: Props) {
   const pending = ofPerson.isPending || ofDeal.isPending;
   const labelEmpty = inDeal ? t("No tags on the deal.") : t("No tags on the contact.");
   const labelField = inDeal ? t("Add tag to the deal") : t("Add tag to contact");
-  const { definirCor: setColorLocal } = useDefinirCorDaEtiqueta();
+  const { definirCor: setColorLocal } = useSetTagColor();
   const { data: vocabulary, isError: errorInVocabulary } = useContactTagVocabulary(orgId);
   const { data: found, isError: errorInSearch } = useContactTagVocabulary(orgId, draft.trim());
   const vocabularyError = errorInVocabulary || errorInSearch;
-  const colors = useCoresDasEtiquetas();
+  const colors = useTagColors();
   const [suggestion, setSuggestion] = useState<{ tag: string; corInicial: string | null } | null>(null);
   const { activeOrg } = useAuth();
   const canSetColor =
@@ -66,20 +66,20 @@ export function ContactTagsEditor(props: Props) {
     ofPerson.mutate({ tags: next });
   }
 
-  const known = normalizarTags([
+  const known = normalizeTags([
     ...(vocabulary ?? []),
     ...(draft.trim() ? (found ?? []) : []),
   ]);
-  const suggestions = sugestoesDeEtiqueta({
+  const suggestions = tagSuggestions({
     conhecidas: known,
     selecionadas: tags,
     digitado: draft,
   });
 
-  const newLocal = opcaoDeCriar({ conhecidas: known, selecionadas: tags, digitado: draft });
+  const newLocal = createOption({ conhecidas: known, selecionadas: tags, digitado: draft });
 
   function create(raw: string, chosen: string | null): string | null {
-    const tag = etiquetaParaGravar({ conhecidas: known, selecionadas: tags, digitado: raw });
+    const tag = tagToWrite({ conhecidas: known, selecionadas: tags, digitado: raw });
     if (!tag || tags.length >= 20) return null;
     apply([...tags, tag]);
     if (chosen) void setColorLocal(tag, chosen);
@@ -103,7 +103,7 @@ export function ContactTagsEditor(props: Props) {
         {tags.length > 0 ? (
           tags.map((tag) => (
             <Fragment key={tag}>
-              <ChipDeEtiqueta tag={tag} className="h-5 gap-1 px-1.5 text-[10px]">
+              <TagChip tag={tag} className="h-5 gap-1 px-1.5 text-[10px]">
                 <button
                   type="button"
                   onClick={() => remove(tag)}
@@ -113,9 +113,9 @@ export function ContactTagsEditor(props: Props) {
                 >
                   <X size={10} weight="bold" aria-hidden />
                 </button>
-              </ChipDeEtiqueta>
-              <SeletorDeCorDaEtiqueta
-                cor={colors[chaveDaEtiqueta(tag)] ?? null}
+              </TagChip>
+              <TagColorPicker
+                cor={colors[tagKey(tag)] ?? null}
                 onChange={(tone) => void setColorLocal(tag, tone)}
                 tag={tag}
                 rotulo={`${t("Tag color")} ${tag}`}
@@ -139,12 +139,12 @@ export function ContactTagsEditor(props: Props) {
             }
           }}
           placeholder={t("New tag…")}
-          maxLength={TAMANHO_MAXIMO_DA_TAG}
+          maxLength={MAX_TAG_SIZE}
           disabled={pending || tags.length >= 20}
           className="h-7 text-xs"
           aria-label={labelField}
         />
-        <SeletorDeCorDaEtiqueta
+        <TagColorPicker
           cor={color}
           onChange={setColor}
           tag={draft.trim() || undefined}
@@ -172,13 +172,13 @@ export function ContactTagsEditor(props: Props) {
               type="button"
               onClick={() =>
                 canSetColor
-                  ? setSuggestion({ tag, corInicial: colors[chaveDaEtiqueta(tag)] ?? null })
+                  ? setSuggestion({ tag, corInicial: colors[tagKey(tag)] ?? null })
                   : add(tag)
               }
               disabled={pending || tags.length >= 20}
               className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-[10px] text-muted-foreground hover:border-solid hover:text-foreground disabled:opacity-50"
             >
-              <PontoDaEtiqueta tag={tag} />
+              <TagDot tag={tag} />
               + {tag}
             </button>
           ))}
@@ -196,7 +196,7 @@ export function ContactTagsEditor(props: Props) {
       )}
 
       {suggestion ? (
-        <DialogoDeNovaEtiqueta
+        <NewTagDialog
           tag={suggestion.tag}
           corInicial={suggestion.corInicial}
           onFechar={() => setSuggestion(null)}

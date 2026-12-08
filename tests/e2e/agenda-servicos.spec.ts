@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
 import { googleRpc } from "../../lib/agenda/google/sync-store";
-import { reciboDoServico } from "../../lib/agenda/servicos/escrita";
+import { serviceReceipt } from "../../lib/agenda/servicos/escrita";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Synthetic-${randomUUID()}!`;
 const orgs: string[] = [], users: string[] = [];
@@ -155,7 +155,7 @@ test("Shared Google preserves identity in retry, rebooking and cancellation; inc
   const operation = randomUUID();
   const book = () => googleRpc(db, "fn_calendar_service_book", { p_org: f.org, p_actor: { type: "user", id: f.user }, p_input: { event_type_id: type, starts_at: start, contact_id: f.contact, conversation_id: f.conversation, operation_key: operation } }) as Promise<Record<string, unknown>>;
   const reservation = await book(); const id = String(reservation.id);
-  expect(reservation.owner_user_id).toBeNull(); expect(reciboDoServico(reservation).google_publication).toBe("pending");
+  expect(reservation.owner_user_id).toBeNull(); expect(serviceReceipt(reservation).google_publication).toBe("pending");
   const row = async () => { const r = await db.from("calendar_appointments").select("*").eq("organization_id", f.org).eq("id", id).single(); if (r.error) throw r.error; return r.data; };
   let remote: Record<string, unknown> | null = null, version = 0, loseFirstResponse = true;
   const requests: string[] = [];
@@ -175,14 +175,14 @@ test("Shared Google preserves identity in retry, rebooking and cancellation; inc
     return Response.json(remote);
   };
   const run = () => reconcileAppointment(db, f.org, id, { token: "fictitious-test-only", transport });
-  expect(await run()).toBe("failed"); expect(reciboDoServico(await row()).google_publication).toBe("failed");
+  expect(await run()).toBe("failed"); expect(serviceReceipt(await row()).google_publication).toBe("failed");
   expect(await run()).toBe("processed"); let stored = await row();
-  expect(reciboDoServico(stored).google_publication).toBe("synced"); expect(stored.google_connection_id).toBe(connection);
+  expect(serviceReceipt(stored).google_publication).toBe("synced"); expect(stored.google_connection_id).toBe(connection);
   const externalIdentity = stored.google_event_id;
   expect((await book()).id).toBe(id); await run(); expect(requests.filter(m => m === "POST")).toHaveLength(1);
   await googleRpc(auth, "fn_appointment_change", { p_org: f.org, p_id: id, p_revision: stored.revision, p_patch: { starts_at: next } });
   expect(await run()).toBe("processed"); stored = await row();
-  expect(stored.google_event_id).toBe(externalIdentity); expect(reciboDoServico(stored).google_publication).toBe("synced");
+  expect(stored.google_event_id).toBe(externalIdentity); expect(serviceReceipt(stored).google_publication).toBe("synced");
   const event = remote as unknown as Record<string, unknown>;
   remote = { ...event, start: { dateTime: start, timeZone: "America/Sao_Paulo" }, end: { dateTime: `${day}T17:40:00Z`, timeZone: "America/Sao_Paulo" }, etag: `"v${++version}"` };
   expect(await run()).toBe("processed"); stored = await row();
@@ -192,12 +192,12 @@ test("Shared Google preserves identity in retry, rebooking and cancellation; inc
   expect(stored.google_conflict).toMatchObject({ reason: "overlap" }); expect(stored.google_sync_error).toBeNull();
   expect(Date.parse(stored.ends_at) - Date.parse(stored.starts_at)).toBe(40 * 60000);
   await googleRpc(auth, "fn_google_resolve", { p_org: f.org, p_id: id, p_revision: String(stored.revision), p_local_revision: String(stored.google_local_revision), p_etag: stored.google_etag, p_choice: "local" });
-  await run(); stored = await row(); expect(reciboDoServico(stored).google_publication).toBe("synced");
+  await run(); stored = await row(); expect(serviceReceipt(stored).google_publication).toBe("synced");
   await insert("calendar_service_blocks", { organization_id: f.org, scope_kind: "service", event_type_id: type, starts_at: start, ends_at: `${day}T17:40:00Z`, reason: "Bloqueio fictício", operation_key: randomUUID() });
   remote = { ...remote, status: "cancelled", etag: `"v${++version}"` };
   expect(await run()).toBe("processed"); stored = await row();
   expect(stored.status).toBe("cancelled"); expect(stored.google_event_id).toBe(externalIdentity);
-  expect(requests.filter(m => m === "POST")).toHaveLength(1); expect(reciboDoServico(stored).communication).toBe("not_proven");
+  expect(requests.filter(m => m === "POST")).toHaveLength(1); expect(serviceReceipt(stored).communication).toBe("not_proven");
 });
 
 

@@ -1,5 +1,5 @@
 
-export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
+export const OFFERED_TIME_ZONES: { codigo: string; rotulo: string }[] = [
   { codigo: "America/Asuncion", rotulo: "Asunción (Paraguay)" },
   { codigo: "America/Argentina/Buenos_Aires", rotulo: "Buenos Aires (Argentina)" },
   { codigo: "America/Montevideo", rotulo: "Montevideo (Uruguay)" },
@@ -25,7 +25,7 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   { codigo: "UTC", rotulo: "UTC" },
 ];
 
-export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
+export const ONBOARDING_TIME_ZONES: { id: string; cidade: string }[] = [
   { id: "America/Sao_Paulo", cidade: "São Paulo, Rio, Brasília, South and Southeast" },
   { id: "America/Recife", cidade: "Recife, Salvador, Fortaleza, and Northeast" },
   { id: "America/Belem", cidade: "Belém and Pará" },
@@ -49,9 +49,9 @@ export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "UTC", cidade: "Other (universal time)" },
 ];
 
-export const FUSO_PADRAO = "America/Sao_Paulo";
+export const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 
-export function fusoValido(tz: string): boolean {
+export function validTimeZone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz }).format(new Date());
     return true;
@@ -60,20 +60,20 @@ export function fusoValido(tz: string): boolean {
   }
 }
 
-export function fusoUtilizavel(...candidates: (string | null | undefined)[]): string {
+export function isUsableTimeZone(...candidates: (string | null | undefined)[]): string {
   for (const raw of candidates) {
     const tz = raw?.trim() ?? "";
-    if (tz !== "" && fusoValido(tz)) return tz;
+    if (tz !== "" && validTimeZone(tz)) return tz;
   }
-  return FUSO_PADRAO;
+  return DEFAULT_TIME_ZONE;
 }
 
-export function fusoOferecidoOuPadrao(tz: string | null | undefined): string {
+export function offeredTimeZoneOrDefault(tz: string | null | undefined): string {
   const candidate = tz?.trim() ?? "";
-  return FUSOS_OFERECIDOS.some((f) => f.codigo === candidate) ? candidate : FUSO_PADRAO;
+  return OFFERED_TIME_ZONES.some((f) => f.codigo === candidate) ? candidate : DEFAULT_TIME_ZONE;
 }
 
-export function cidadeDoFuso(timezone: string): string {
+export function timeZoneCity(timezone: string): string {
   const last = timezone.split("/").at(-1) ?? timezone;
   return last.replace(/_/g, " ");
 }

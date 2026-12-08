@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 
-import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
-import { ListaDeTarefas } from "@/app/app/tasks/_components/ListaDeTarefas";
+import { TaskForm } from "@/app/app/tasks/_components/FormularioDeTarefa";
+import { TaskList } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
-import { resumoDasTarefas, type NovaTarefa, type Tarefa } from "@/lib/tarefas/tipos";
+import { taskSummary, type NewTask, type Task } from "@/lib/tarefas/tipos";
 import { Plus } from "@/lib/ui/icons";
 
 interface Props {
@@ -17,17 +17,17 @@ interface Props {
   aberto: boolean;
 }
 
-export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, aberto: open }: Props) {
+export function DealTasks({ leadId, contactId, podeEditar: canEdit, aberto: open }: Props) {
   const t = useT();
   const user = useUser();
   const [formOpen, setFormOpen] = useState(false);
-  const [inEditing, setInEditing] = useState<Tarefa | null>(null);
+  const [inEditing, setInEditing] = useState<Task | null>(null);
   const [openings, setOpenings] = useState(0);
 
   const { tarefas: tasks, carregando: loading, falhou: failed, criarTarefa: createTask, editarTarefa: editTask, apagarTarefa: deleteTask, alternarConcluida: toggleCompleted } =
     useTasks({ lead_id: leadId }, { enabled: open });
 
-  const summary = resumoDasTarefas(tasks);
+  const summary = taskSummary(tasks);
 
   function openNew() {
     setInEditing(null);
@@ -35,13 +35,13 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
     setFormOpen(true);
   }
 
-  function openEditing(task: Tarefa) {
+  function openEditing(task: Task) {
     setInEditing(task);
     setOpenings((n) => n + 1);
     setFormOpen(true);
   }
 
-  async function save(entry: NovaTarefa) {
+  async function save(entry: NewTask) {
     if (inEditing) await editTask(inEditing.id, entry);
     else await createTask(entry);
   }
@@ -91,7 +91,7 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
         </p>
       ) : (
         <div className="-mx-3">
-          <ListaDeTarefas
+          <TaskList
             tarefas={tasks}
             podeEditar={canEdit}
             aoAlternarConcluida={toggleCompleted}
@@ -102,7 +102,7 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, abert
         </div>
       )}
 
-      <FormularioDeTarefa
+      <TaskForm
         key={openings}
         aberto={formOpen}
         aoMudarAbertura={setFormOpen}

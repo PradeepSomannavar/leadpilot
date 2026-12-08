@@ -23,21 +23,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useContinuarPorOutroNumero } from "@/hooks/inbox/useContinuarPorOutroNumero";
-import { type ConversaDoContato, useConversasDoContato } from "@/hooks/inbox/useConversasDoContato";
-import { usePreviaDaTransferencia } from "@/hooks/inbox/usePreviaDaTransferencia";
+import { useContinueFromAnotherNumber } from "@/hooks/inbox/useContinuarPorOutroNumero";
+import { type ContactConversation, useContactConversations } from "@/hooks/inbox/useConversasDoContato";
+import { useTransferPreview } from "@/hooks/inbox/usePreviaDaTransferencia";
 import { useTransferConversation } from "@/hooks/inbox/useTransferConversation";
-import { nomeDoCanal } from "@/lib/channels/estado";
-import { outrosNumerosDoContato } from "@/lib/inbox/outros-numeros";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { channelName } from "@/lib/channels/estado";
+import { contactOtherNumbers } from "@/lib/inbox/outros-numeros";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
-export type AbaDeTransferencia = "atendente" | "numero";
+export type TransferTab = "atendente" | "numero";
 
 interface Props {
   conversationId: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  abaInicial?: AbaDeTransferencia;
+  abaInicial?: TransferTab;
   numero?: {
     contactId: string;
     contactPhone: string | null;
@@ -52,7 +52,7 @@ const ROLE_LABEL: Record<string, string> = {
   admin: "Admin",
 };
 
-function labelOfConversation(c: ConversaDoContato, t: (text: string) => string): string {
+function labelOfConversation(c: ContactConversation, t: (text: string) => string): string {
   const phone = c.channel_sessions?.phone_number?.trim();
   if (phone) return phone;
   const name = c.channel_sessions?.display_name?.trim();
@@ -71,15 +71,15 @@ export function ReassignDialog({
   const { user } = useAuth();
   const members = useAssignableMembers(open);
   const transfer = useTransferConversation();
-  const continueLocal = useContinuarPorOutroNumero();
+  const continueLocal = useContinueFromAnotherNumber();
   const { data: sessions } = useChannelSessions({ enabled: open && number != null });
   const [toUserId, setToUserId] = useState<string>("");
   const [reason, setReason] = useState("");
-  const [tab, setTab] = useState<AbaDeTransferencia>(tabInitial);
+  const [tab, setTab] = useState<TransferTab>(tabInitial);
   const [toSession, setToSession] = useState<string>("");
 
   const options = (members.data ?? []).filter((m) => m.user_id !== user.id);
-  const preview = usePreviaDaTransferencia(conversationId, toUserId, open);
+  const preview = useTransferPreview(conversationId, toUserId, open);
   const numberNew = preview.data?.numero ?? null;
   const deal = preview.data?.negocio ?? null;
   const destination = options.find((m) => m.user_id === toUserId);
@@ -91,12 +91,12 @@ export function ReassignDialog({
         ? t("you")
         : (() => {
             const member = (members.data ?? []).find((m) => m.user_id === ownerOfDeal);
-            return member ? rotuloDoMembro(member, t) : t("another agent");
+            return member ? memberLabel(member, t) : t("another agent");
           })();
-  const numbers = number ? outrosNumerosDoContato(sessions, number.channelSessionId) : [];
+  const numbers = number ? contactOtherNumbers(sessions, number.channelSessionId) : [];
   const hasTabNumber = number != null && numbers.length > 0;
   const tabCurrent = hasTabNumber ? tab : "atendente";
-  const otherConversations = useConversasDoContato(number?.contactId, open && tabCurrent === "atendente");
+  const otherConversations = useContactConversations(number?.contactId, open && tabCurrent === "atendente");
 
   function close(v: boolean) {
     if (!v) {
@@ -134,7 +134,7 @@ export function ReassignDialog({
         </DialogHeader>
 
         {hasTabNumber && (
-          <Tabs value={tabCurrent} onValueChange={(v) => setTab(v as AbaDeTransferencia)}>
+          <Tabs value={tabCurrent} onValueChange={(v) => setTab(v as TransferTab)}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="atendente">{t("Agent")}</TabsTrigger>
               <TabsTrigger value="numero" data-testid="aba-transferir-numero">
@@ -189,7 +189,7 @@ export function ReassignDialog({
               <SelectContent>
                 {options.map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
-                    {rotuloDoMembro(m, t)}
+                    {memberLabel(m, t)}
                     <span className="ml-1 text-muted-foreground">
                       · {t(ROLE_LABEL[m.role] ?? m.role)}
                     </span>
@@ -205,8 +205,8 @@ export function ReassignDialog({
             {numberNew && destination && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-numero-da-transferencia">
                 {t("The conversation will continue on {nome}'s number ({numero}).")
-                  .replace("{nome}", rotuloDoMembro(destination, t))
-                  .replace("{numero}", numberNew.phone_number?.trim() || nomeDoCanal(numberNew, t))}
+                  .replace("{nome}", memberLabel(destination, t))
+                  .replace("{numero}", numberNew.phone_number?.trim() || channelName(numberNew, t))}
               </p>
             )}
             {deal && destination && preview.isSuccess && deal.leva && (

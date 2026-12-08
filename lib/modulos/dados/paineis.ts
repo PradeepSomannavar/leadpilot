@@ -3,13 +3,13 @@ import "server-only";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { nomeDaTabela } from "./nome";
+import { tableName } from "./nome";
 
 
 
-export type EntidadeDoNucleo = "contato";
+export type CoreEntity = "contato";
 
-export interface PainelDeModulo {
+export interface ModuleDashboard {
   modulo: string;
   objeto: string;
 }
@@ -28,7 +28,7 @@ function objectsOfData(manifest: unknown): ObjectDeclared[] {
   return dataLocal.objetos as ObjectDeclared[];
 }
 
-function declaresRefTo(object: ObjectDeclared, entity: EntidadeDoNucleo): boolean {
+function declaresRefTo(object: ObjectDeclared, entity: CoreEntity): boolean {
   const refs = Array.isArray(object.refs) ? object.refs : [];
   return refs.some(
     (r) => typeof r === "object" && r !== null && (r as { entidade?: unknown }).entidade === entity,
@@ -36,10 +36,10 @@ function declaresRefTo(object: ObjectDeclared, entity: EntidadeDoNucleo): boolea
 }
 
 
-export async function paineisDaEntidade(
-  entity: EntidadeDoNucleo,
+export async function entityDashboards(
+  entity: CoreEntity,
   orgId: string,
-): Promise<PainelDeModulo[]> {
+): Promise<ModuleDashboard[]> {
   const admin = createAdminClient();
 
   const { data, error } = await admin
@@ -59,7 +59,7 @@ export async function paineisDaEntidade(
     return [];
   }
 
-  const candidates: Array<PainelDeModulo & { tabela: string }> = [];
+  const candidates: Array<ModuleDashboard & { tabela: string }> = [];
   for (const row of data as unknown as {
     publisher: string;
     name: string;
@@ -73,13 +73,13 @@ export async function paineisDaEntidade(
         candidates.push({
           modulo: row.name,
           objeto: object.slug,
-          tabela: nomeDaTabela(row.publisher, row.name, object.slug),
+          tabela: tableName(row.publisher, row.name, object.slug),
         });
       }
     }
   }
 
-  const dashboards: PainelDeModulo[] = [];
+  const dashboards: ModuleDashboard[] = [];
   for (const candidate of candidates) {
     const { count, error: errorOfCount } = await admin
       .from(candidate.tabela)

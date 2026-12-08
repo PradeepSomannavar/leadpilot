@@ -1,9 +1,9 @@
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { corpoDoAvisoDeEtapa, tituloDoAvisoDeEtapa } from "./aviso-de-etapa";
+import { stageNoticeBody, stageNoticeTitle } from "./aviso-de-etapa";
 
 const CONSUMER_KEY = "leads.aviso-de-etapa";
 
@@ -44,8 +44,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .select("locale")
     .eq("id", row.organization_id)
     .maybeSingle();
-  const language = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
-  const title = tituloDoAvisoDeEtapa(read.name, language);
+  const language = normalizeLanguage((org as { locale?: string | null } | null)?.locale);
+  const title = stageNoticeTitle(read.name, language);
 
 
 
@@ -67,7 +67,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     kind: "other",
     severity: "info",
     title: title,
-    body: corpoDoAvisoDeEtapa(language),
+    body: stageNoticeBody(language),
     ref_kind: "lead",
     ref_id: leadId,
   });
@@ -75,7 +75,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   return result("ok", "aviso_aberto");
 }
 
-export const avisoDeEtapaHandler: EventHandler = {
+export const stageNoticeHandler: EventHandler = {
   key: CONSUMER_KEY,
   naOrgParada: "roda",
   events: ["lead.stage_changed"],

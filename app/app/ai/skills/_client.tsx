@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { PuzzlePiece, UploadSimple, DownloadSimple, Trash, Info, PencilSimple, ArrowsClockwise } from "@/lib/ui/icons";
-import { EditorDeSkill } from "./_components/EditorDeSkill";
+import { SkillEditor } from "./_components/EditorDeSkill";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import {
   useSkills,
@@ -28,7 +28,7 @@ interface Props {
  * Agents that do NOT receive the skill `nome` (per-agent skills, 9107): those
  * that selected their own skills and did not include this one.
  */
-export function agentesSemASkill(
+export function agentsWithoutSkill(
   displayName: string,
   agentList: SkillsState["agentes_com_lista_propria"],
 ): string[] {
@@ -46,7 +46,7 @@ function formatDate(iso: string, language: string): string {
 }
 
 export function SkillsClient({ initialState }: Props) {
-  const languageTag = useTagDeIdioma();
+  const languageTag = useLanguageTag();
   const t = useT();
   const { data } = useSkills(initialState);
   const installed = data?.installed ?? [];
@@ -65,7 +65,7 @@ export function SkillsClient({ initialState }: Props) {
     setPendingName(name);
     install.mutate(name, {
       onSuccess: () => {
-        const external = agentesSemASkill(name, agentsWithOwnList);
+        const external = agentsWithoutSkill(name, agentsWithOwnList);
         toast.success(
           external.length === 0
             ? `Skill "${name}" ${t("installed — it already applies to this organization's agents.")}`
@@ -332,7 +332,7 @@ export function SkillsClient({ initialState }: Props) {
       </Card>
 
       {isEditing !== null && (
-        <EditorDeSkill
+        <SkillEditor
           nome={isEditing}
           aberto
           aoMudarAberto={(isOpen) => {

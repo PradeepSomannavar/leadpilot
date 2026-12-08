@@ -9,12 +9,12 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { chaveDeMapasSchema, lerChaveDeMapas, testarChaveDeMapas } from "@/lib/mapas/credencial";
-import { PONTO_DE_TESTE, textoDoEnderecoAproximado } from "@/lib/mapas/geocodificacao";
+import { translate } from "@/lib/i18n/dicionario";
+import { mapsKeySchema, readMapsKey, testMapsKey } from "@/lib/mapas/credencial";
+import { TEST_POINT, approximateAddressText } from "@/lib/mapas/geocodificacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const postSchema = z.object({ api_key: chaveDeMapasSchema.optional() }).strict();
+const postSchema = z.object({ api_key: mapsKeySchema.optional() }).strict();
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Writes nothing, but spends the organization's key quota: temporary support
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_maps" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let bruto: unknown = {};
   try {
@@ -42,14 +42,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const apiKey = parsed.data.api_key ?? (await lerChaveDeMapas(admin, authz.org.orgId));
+  const apiKey = parsed.data.api_key ?? (await readMapsKey(admin, authz.org.orgId));
   if (!apiKey) {
     return fail("validation_failed", t("Paste a key to test, or save one first."), 422, { requestId });
   }
 
-  const r = await testarChaveDeMapas(admin, authz.org.orgId, apiKey, PONTO_DE_TESTE);
+  const r = await testMapsKey(admin, authz.org.orgId, apiKey, TEST_POINT);
   if (r.ok) {
-    return ok({ ok: true, endereco: textoDoEnderecoAproximado(r.endereco) }, { requestId });
+    return ok({ ok: true, endereco: approximateAddressText(r.endereco) }, { requestId });
   }
   return ok({ ok: false, motivo: r.motivo, detalhe: r.detalhe ?? null }, { requestId });
 }

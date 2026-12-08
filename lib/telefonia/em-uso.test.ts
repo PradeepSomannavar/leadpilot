@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { telefoniaEmUso } from "./em-uso";
+import { isTelephonyInUse } from "./em-uso";
 
 type Row = Record<string, unknown>;
 
@@ -36,39 +36,39 @@ afterEach(() => {
 describe("Telephony in use", () => {
   it("A saved organization trunk means enabled", async () => {
     const { db } = databaseFake({ voip_trunk_settings: [{ organization_id: ORG }] });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(true);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(true);
   });
 
   it("Without a trunk, an active number used for inbound organization resolution means enabled", async () => {
     const { db } = databaseFake({ phone_numbers: [{ id: "n1", organization_id: ORG, is_active: true }] });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(true);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(true);
   });
 
   it("INACTIVE numbers do not count", async () => {
     const { db } = databaseFake({ phone_numbers: [{ id: "n1", organization_id: ORG, is_active: false }] });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(false);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(false);
   });
 
   it("SIP call history alone enables the Calls screen", async () => {
     const { db } = databaseFake({ voice_calls: [{ id: "c1", organization_id: ORG, provider: "sip" }] });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(true);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(true);
   });
 
   it("WhatsApp wacalls history alone disables because the Calls screen would be empty", async () => {
     const { db } = databaseFake({ voice_calls: [{ id: "c1", organization_id: ORG, provider: "wacalls" }] });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(false);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(false);
   });
 
   it("Installation VOIP_TRUNK_ENDPOINT enables without database reads", async () => {
     vi.stubEnv("VOIP_TRUNK_ENDPOINT", "trunk-da-instalacao");
     const { db, from } = databaseFake({});
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(true);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(true);
     expect(from).not.toHaveBeenCalled();
   });
 
   it("No configured sources means disabled", async () => {
     const { db } = databaseFake({});
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(false);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(false);
   });
 
   it("ANOTHER organization's rows do not enable this menu", async () => {
@@ -77,7 +77,7 @@ describe("Telephony in use", () => {
       phone_numbers: [{ id: "n1", organization_id: "org-2", is_active: true }],
       voice_calls: [{ id: "c1", organization_id: "org-2", provider: "sip" }],
     });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(false);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(false);
   });
 
   it("One failing source does not hide another; active numbers remain valid", async () => {
@@ -86,7 +86,7 @@ describe("Telephony in use", () => {
       voice_calls: new Error("rede"),
       phone_numbers: [{ id: "n1", organization_id: ORG, is_active: true }],
     });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(true);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(true);
   });
 
   it("All sources failing disables without throwing", async () => {
@@ -95,6 +95,6 @@ describe("Telephony in use", () => {
       phone_numbers: new Error("rede"),
       voice_calls: { erro: "boom" },
     });
-    await expect(telefoniaEmUso(db, ORG)).resolves.toBe(false);
+    await expect(isTelephonyInUse(db, ORG)).resolves.toBe(false);
   });
 });

@@ -22,7 +22,7 @@ export function sql(script: string): string {
   return execFileSync(bin, args, { input: script, encoding: "utf8" }).trim();
 }
 
-export function motivoDoErro(err: unknown): string {
+export function errorReason(err: unknown): string {
   const base = err instanceof Error ? err.message : String(err);
   const stderr = (err as { stderr?: unknown }).stderr;
   return `${base}${typeof stderr === "string" ? stderr : ""}`;

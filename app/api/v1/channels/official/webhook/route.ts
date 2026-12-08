@@ -7,9 +7,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
-import { registrarWebhookDaSessao } from "@/lib/channels/meta/webhook-da-sessao";
+import { registerSessionWebhook } from "@/lib/channels/meta/webhook-da-sessao";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { basePublicaDoWebhookMeta } from "@/lib/webhooks/url-publica";
+import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -58,14 +58,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return fail("invalid_request", "channel_without_webhook_path", 422, { requestId });
   }
 
-  const outcome = await registrarWebhookDaSessao({
+  const outcome = await registerSessionWebhook({
     admin,
     channelSessionId: session.id,
     phoneNumberId: session.meta_phone_number_id,
     wabaId: session.meta_waba_id,
     tokenCifrado: session.meta_token_encrypted,
     webhookPathToken: session.webhook_path_token,
-    base: basePublicaDoWebhookMeta(req),
+    base: metaWebhookPublicBase(req),
     requestId,
   });
 
@@ -76,6 +76,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     url: outcome.url,
     erro: outcome.erro,
     em: outcome.em,
-    callbackUrl: `${basePublicaDoWebhookMeta(req)}/api/v1/webhooks/meta/${session.webhook_path_token}`,
+    callbackUrl: `${metaWebhookPublicBase(req)}/api/v1/webhooks/meta/${session.webhook_path_token}`,
   });
 }

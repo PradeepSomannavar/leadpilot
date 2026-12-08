@@ -5,13 +5,13 @@ const enabled = vi.fn<(db: unknown, module: string) => Promise<boolean>>();
 const start = vi.fn();
 const process = vi.fn();
 
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: (db: unknown, m: string) => enabled(db, m) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: (db: unknown, m: string) => enabled(db, m) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/retorno", () => ({
-  iniciarAutorizacao: (...a: unknown[]) => start(...a),
-  processarRetorno: (...a: unknown[]) => process(...a),
-  paginaDoDesfecho: () => "<html></html>",
+  startAuthorization: (...a: unknown[]) => start(...a),
+  processCallback: (...a: unknown[]) => process(...a),
+  outcomePage: () => "<html></html>",
 }));
 
 import { GET as callback } from "@/app/api/v1/mcp-oauth/callback/[servidor]/route";

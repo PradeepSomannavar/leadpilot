@@ -1,8 +1,8 @@
 
-import { semUrls } from "@/lib/escalacao/sanitizar-texto-do-lead";
+import { withoutUrls } from "@/lib/escalacao/sanitizar-texto-do-lead";
 
 
-export const TETO_DA_MENSAGEM_PARA_A_EQUIPE = 900;
+export const MAX_TEAM_MESSAGE_LENGTH = 900;
 
 
 const READER_INSTRUCTION: readonly RegExp[] = [
@@ -57,19 +57,19 @@ function shorten(text: string, limit: number): string {
 }
 
 
-export interface RotulosDoSaneamento {
+export interface SanitizationLabels {
 
   marca: string;
 }
 
 
-export function sanitizarResumoParaAEquipe(
+export function sanitizeTeamSummary(
   text: string,
-  labels: RotulosDoSaneamento,
+  labels: SanitizationLabels,
 ): string {
   const brand = labels.marca.trim();
-  const clean = withoutInstructionsOfConversation(semUrls(text)).trim();
-  const budget = Math.max(0, TETO_DA_MENSAGEM_PARA_A_EQUIPE - [...brand].length - 1);
+  const clean = withoutInstructionsOfConversation(withoutUrls(text)).trim();
+  const budget = Math.max(0, MAX_TEAM_MESSAGE_LENGTH - [...brand].length - 1);
   const body = shorten(clean, budget);
   if (body === "") return brand;
   return `${brand}\n${body}`;

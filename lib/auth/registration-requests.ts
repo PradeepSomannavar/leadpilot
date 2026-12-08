@@ -1,9 +1,9 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type EstadoDoPedido = "pending" | "approved" | "rejected";
+export type RequestState = "pending" | "approved" | "rejected";
 
-export type PedidoPendente = {
+export type PendingRequest = {
   id: string;
   email: string | null;
   organizationName: string;
@@ -27,7 +27,7 @@ export async function createRegistrationRequest(
 }
 
 
-export async function estadoDoPedido(userId: string): Promise<EstadoDoPedido | null> {
+export async function requestState(userId: string): Promise<RequestState | null> {
   const { data, error } = await createAdminClient()
     .from("registration_requests")
     .select("status")
@@ -36,11 +36,11 @@ export async function estadoDoPedido(userId: string): Promise<EstadoDoPedido | n
     .limit(1)
     .maybeSingle();
   if (error || !data) return null;
-  return (data as { status: EstadoDoPedido }).status;
+  return (data as { status: RequestState }).status;
 }
 
 
-export async function listPendingRegistrationRequests(): Promise<PedidoPendente[]> {
+export async function listPendingRegistrationRequests(): Promise<PendingRequest[]> {
   const admin = createAdminClient();
 
   const { data, error } = await admin

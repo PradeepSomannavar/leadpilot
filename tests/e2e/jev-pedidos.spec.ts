@@ -7,18 +7,18 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
 import {
-  abrirOCartao,
-  clicarEEsperarAMudanca,
-  credsDoJev,
-  drenar,
-  escoarAFila,
-  limparOJev,
-  mandarMensagemDoCliente,
+  openCard,
+  clickAndWaitForChange,
+  jevCredentials,
+  drain,
+  drainQueue,
+  resetJev,
+  sendCustomerMessage,
 } from "./helpers/jev";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin, type E2eCredentials } from "./helpers/login-admin";
 
 const BASE_OF_JEV = process.env.JEV_API_BASE_URL ?? "";
 const KEY_OF_DOUBLE = "apikey_e2e_duble_do_jev_0123456789abcdef";
@@ -46,7 +46,7 @@ const RESPONSES_BY_TRECHO = {
   [PHRASE_THAT_EXITS]: { humano: { type: "noul", noul: 0.02 }, opt_out: { type: "noul", noul: 0.97 } },
 };
 
-const { url, serviceRole } = credenciaisSupabaseDeTeste();
+const { url, serviceRole } = testSupabaseCredentials();
 const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
 
 interface Call {
@@ -56,7 +56,7 @@ interface Call {
 }
 
 let double: ChildProcess | null = null;
-let creds: CredsE2E;
+let creds: E2eCredentials;
 let orgId = "";
 const semeado = { agente: randomUUID(), versao: randomUUID(), iaDeSempre: "" };
 
@@ -149,7 +149,7 @@ async function conversationOfMessage(body: string): Promise<string> {
 
 async function waitClimateAbout(page: Page, trecho: string): Promise<void> {
   await expect(async () => {
-    await drenar(page);
+    await drain(page);
     expect(
       questionsAbout(trecho).filter((q) => q.includes("clima")),
       `o dublê ainda não recebeu a pergunta do clima sobre "${trecho}"`,
@@ -159,7 +159,7 @@ async function waitClimateAbout(page: Page, trecho: string): Promise<void> {
 
 async function waitQuestionAbout(page: Page, trecho: string): Promise<void> {
   await expect(async () => {
-    await drenar(page);
+    await drain(page);
     expect(ofOrders(trecho), `o dublê ainda não recebeu a pergunta dos pedidos sobre "${trecho}"`).not.toEqual([]);
   }).toPass({ timeout: 90_000, intervals: [2_000, 3_000, 5_000] });
 }
@@ -202,7 +202,7 @@ test.describe("Jev — customer orders, on the screen", () => {
         { timeout: 15_000, message: "o dublê do Jev não subiu (porta ocupada?)" },
       )
       .toBe(FILE_OF_CALLS);
-    creds = lerCreds();
+    creds = readCredentials();
   });
 
   test.afterAll(async () => {
@@ -214,22 +214,22 @@ test.describe("Jev — customer orders, on the screen", () => {
       }
       await ok(admin.from("ai_agents").delete().eq("id", semeado.agente), "apagar o agente");
       await cleanOrders();
-      await limparOJev(orgId);
+      await resetJev(orgId);
     }
   });
 
   test("[P1] Jev notices a person's request that the rule didn't catch — only where they said no, and without changing the conversation", async ({
     page,
   }) => {
-    creds = await loginComoAdmin(page, creds);
-    const { orgId: org, sessao: session } = credsDoJev();
+    creds = await loginAsAdmin(page, creds);
+    const { orgId: org, sessao: session } = jevCredentials();
     orgId = org;
-    await limparOJev(orgId);
+    await resetJev(orgId);
     await cleanOrders();
     await publishOneAgentInNumber(session);
 
     await test.step("the queue drains BEFORE calling: message from another spec does not become a perceived request", async () => {
-      await escoarAFila(page);
+      await drainQueue(page);
     });
 
     await test.step("the stunt key, tested, and Jev connected with the acceptance", async () => {
@@ -246,7 +246,7 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("the card: the two new tasks, just observing, and without the decide button", async () => {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       for (const [id, label] of [
         ["humano", "Detect requests to talk to a person"],
         ["opt_out", "Detect requests to stop receiving messages"],
@@ -264,12 +264,12 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("STOP and the natural phrase arrive via WhatsApp; only the natural one takes the questions", async () => {
-      await mandarMensagemDoCliente(page, "PARAR", CUSTOMER_THAT_TO, 1);
-      await mandarMensagemDoCliente(page, PHRASE_NATURAL, CUSTOMER_THAT_ASK_PERSON, 1);
+      await sendCustomerMessage(page, "PARAR", CUSTOMER_THAT_TO, 1);
+      await sendCustomerMessage(page, PHRASE_NATURAL, CUSTOMER_THAT_ASK_PERSON, 1);
       await waitQuestionAbout(page, PHRASE_NATURAL);
       expect(ofOrders(PHRASE_NATURAL).map((q) => q.join())).toContain("humano,opt_out");
       expect(ofOrders(PHRASE_NATURAL).every((q) => q.join() === "humano,opt_out")).toBe(true);
-      await escoarAFila(page);
+      await drainQueue(page);
       const aboutStop = callsToJev().filter((c) => String(c.corpo?.state ?? "").trim() === "PARAR");
       expect(
         aboutStop.filter((c) => "opt_out" in (c.corpo?.questions ?? {})),
@@ -288,7 +288,7 @@ test.describe("Jev — customer orders, on the screen", () => {
       const id = (date as { conversation_id: string }).conversation_id;
 
       await expect(async () => {
-        const card = await abrirOCartao(page);
+        const card = await openCard(page);
         await expect(card.getByTestId("jev-percebidos-humano")).toContainText(
           "Nos últimos 30 dias, o Jev percebeu 1 mensagem pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.",
           { timeout: 3_000 },
@@ -326,16 +326,16 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("'I want to speak to an attendant': the person rule takes it, and only the question to stop receiving comes out", async () => {
-      await mandarMensagemDoCliente(page, PHRASE_OF_ATTENDANT, CUSTOMER_OF_ATTENDANT, 1);
+      await sendCustomerMessage(page, PHRASE_OF_ATTENDANT, CUSTOMER_OF_ATTENDANT, 1);
       await waitQuestionAbout(page, PHRASE_OF_ATTENDANT);
       expect(ofOrders(PHRASE_OF_ATTENDANT).every((q) => q.join() === "opt_out"), "a pergunta de pessoa saiu").toBe(true);
     });
 
     await test.step("'leave me alone': the rule takes the probable — which in turn passes the conversation —, and NO questions from the requests come out", async () => {
-      await mandarMensagemDoCliente(page, PHRASE_IN_PAZ, CUSTOMER_IN_PAZ, 1);
+      await sendCustomerMessage(page, PHRASE_IN_PAZ, CUSTOMER_IN_PAZ, 1);
       await waitClimateAbout(page, PHRASE_IN_PAZ);
       expect(ofOrders(PHRASE_IN_PAZ), "o Jev foi perguntado sobre um pedido que a regra já passou").toEqual([]);
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       await expect(card.getByTestId("jev-percebidos-humano")).toContainText(
         "percebeu 1 mensagem pedindo para falar com uma pessoa",
       );
@@ -381,7 +381,7 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("'Notify team' in person request: dialogue says effect before it takes effect", async () => {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       await expect(card).toHaveAttribute("data-estado", "observando");
       const row = card.getByTestId("jev-tarefa-humano");
       await expect(row.getByRole("button", { name: "Let Jev decide" })).toHaveCount(0);
@@ -390,7 +390,7 @@ test.describe("Jev — customer orders, on the screen", () => {
       await expect(dialog).toHaveAttribute("data-tarefa", "humano");
       await expect(dialog).toContainText("Notify the team?");
       await expect(dialog).toContainText("abre um aviso na Central para alguém da equipe decidir. Ele nunca passa a conversa sozinho.");
-      await clicarEEsperarAMudanca(page, dialog.getByRole("button", { name: "Notify the team" }));
+      await clickAndWaitForChange(page, dialog.getByRole("button", { name: "Notify the team" }));
       await expect(page.getByTestId("jev-tarefa-humano")).toHaveAttribute("data-estado", "decidindo", { timeout: 15_000 });
       await expect(page.getByTestId("jev-tarefa-humano")).toContainText("Notifies the team");
       const cardLocal = page.getByTestId("cartao-do-jev");
@@ -404,7 +404,7 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("another customer's natural phrase opens ONE notice in Central, which leads to the conversation", async () => {
-      await mandarMensagemDoCliente(page, PHRASE_WARNED, CUSTOMER_NOTICED, 1);
+      await sendCustomerMessage(page, PHRASE_WARNED, CUSTOMER_NOTICED, 1);
       await waitQuestionAbout(page, PHRASE_WARNED);
       const warned = await conversationOfMessage(PHRASE_WARNED);
 
@@ -460,7 +460,7 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("'Notify team' on request to stop receiving: dialog says Jev never blocks", async () => {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       const row = card.getByTestId("jev-tarefa-opt_out");
       await row.getByRole("button", { name: "Notify the team" }).click();
       const dialog = page.getByRole("alertdialog");
@@ -468,13 +468,13 @@ test.describe("Jev — customer orders, on the screen", () => {
       await expect(dialog).toContainText(
         "Quem bloqueia o contato é só a regra de hoje, quando o próprio cliente manda PARAR: o Jev nunca bloqueia ninguém.",
       );
-      await clicarEEsperarAMudanca(page, dialog.getByRole("button", { name: "Notify the team" }));
+      await clickAndWaitForChange(page, dialog.getByRole("button", { name: "Notify the team" }));
       await expect(page.getByTestId("jev-tarefa-opt_out")).toHaveAttribute("data-estado", "decidindo", { timeout: 15_000 });
       await expect(page.getByTestId("cartao-do-jev")).toHaveAttribute("data-estado", "observando");
     });
 
     const whoExits = await test.step("the natural request to leave opens ONE notice in Central, with what the team can do", async () => {
-      await mandarMensagemDoCliente(page, PHRASE_THAT_EXITS, CUSTOMER_THAT_EXITS, 1);
+      await sendCustomerMessage(page, PHRASE_THAT_EXITS, CUSTOMER_THAT_EXITS, 1);
       await waitQuestionAbout(page, PHRASE_THAT_EXITS);
       expect(ofOrders(PHRASE_THAT_EXITS).every((q) => q.join() === "humano,opt_out")).toBe(true);
       const id = await conversationOfMessage(PHRASE_THAT_EXITS);
@@ -510,7 +510,7 @@ test.describe("Jev — customer orders, on the screen", () => {
     });
 
     await test.step("the card counts per message, in singular and plural", async () => {
-      const card = await abrirOCartao(page);
+      const card = await openCard(page);
       await expect(card.getByTestId("jev-percebidos-opt_out")).toContainText(
         "Nos últimos 30 dias, o Jev percebeu 1 mensagem pedindo para parar de receber mensagens em que a regra de hoje não reconheceu o pedido.",
       );

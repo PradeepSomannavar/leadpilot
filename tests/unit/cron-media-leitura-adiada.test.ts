@@ -33,13 +33,13 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => h.pool }));
 vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloDaLeitura>()),
-  organizacoesComLeituraAdiada: (...a: unknown[]) => h.organizacoes(...a),
-  haLeitorDaDescricao: (...a: unknown[]) => h.haLeitor(...a),
-  reabrirLeituraAdiada: (...a: unknown[]) => h.reabrir(...a),
+  organizationsWithDeferredReads: (...a: unknown[]) => h.organizacoes(...a),
+  hasDescriptionReader: (...a: unknown[]) => h.haLeitor(...a),
+  reopenDeferredRead: (...a: unknown[]) => h.reabrir(...a),
 }));
 
 import { GET } from "@/app/api/v1/cron/media-leitura-adiada/route";
-import { JANELA_DO_CRON_DIAS, LOTE_DE_REABERTURA } from "@/lib/messaging/media/leitura-adiada";
+import { CRON_WINDOW_DAYS, REOPEN_BATCH_SIZE } from "@/lib/messaging/media/leitura-adiada";
 
 function call(secret: string | null = SECRET): Promise<Response> {
   return GET(
@@ -66,8 +66,8 @@ describe("GET /api/v1/cron/media-reading-deferred", () => {
     expect(response.status).toBe(200);
     expect(reabertasTo()).toEqual([ORG_WITH_READER]);
     expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_WITH_READER, {
-      limite: LOTE_DE_REABERTURA,
-      maxIdadeDias: JANELA_DO_CRON_DIAS,
+      limite: REOPEN_BATCH_SIZE,
+      maxIdadeDias: CRON_WINDOW_DAYS,
     });
     expect(h.auditar).toHaveBeenCalledTimes(1);
     expect(h.auditar).toHaveBeenCalledWith(
@@ -92,11 +92,11 @@ describe("GET /api/v1/cron/media-reading-deferred", () => {
     await call();
     expect(reabertasTo()).toEqual([ORG_WITHOUT_READER, ORG_WITH_READER]);
     expect(h.haLeitor).not.toHaveBeenCalled();
-    expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_WITHOUT_READER, { limite: LOTE_DE_REABERTURA });
+    expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_WITHOUT_READER, { limite: REOPEN_BATCH_SIZE });
   });
 
   it("the window is that of the longest silent follow-up (7 days), not months", () => {
-    expect(JANELA_DO_CRON_DIAS).toBe(7);
+    expect(CRON_WINDOW_DAYS).toBe(7);
   });
 
   it("a company that fails does not knock down the round of the others, and the error goes into the log", async () => {

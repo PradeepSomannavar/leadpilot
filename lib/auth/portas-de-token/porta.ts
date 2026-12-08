@@ -1,14 +1,14 @@
 
 
 
-export const FORMA_DE_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+export const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 
-export type ModeloDePorta =
+export type PortPattern =
   | string
   | { caminho: string; segmentos: Record<string, string>; amostras: Record<string, string> };
 
-export function caminhoDoModelo(model: ModeloDePorta): string {
+export function patternPath(model: PortPattern): string {
   return typeof model === "string" ? model : model.caminho;
 }
 
@@ -18,8 +18,8 @@ function escape(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 }
 
-export function portaDeToken(model: ModeloDePorta): RegExp {
-  const path = caminhoDoModelo(model);
+export function tokenPort(model: PortPattern): RegExp {
+  const path = patternPath(model);
   const segments = typeof model === "string" ? {} : model.segmentos;
   const samples = typeof model === "string" ? {} : model.amostras;
   if (!path.startsWith("/api/v1/")) throw new Error(`port outside /api/v1: ${path}`);
@@ -35,7 +35,7 @@ export function portaDeToken(model: ModeloDePorta): RegExp {
       if (name.startsWith("...") || name.startsWith("[")) throw new Error(`catch-all doesn't get an entry: ${path}`);
       names.add(name);
 
-      return `(?:${segments[name] ?? FORMA_DE_UUID})`;
+      return `(?:${segments[name] ?? UUID_PATTERN})`;
     });
 
   for (const [name, classValue] of Object.entries(segments)) {

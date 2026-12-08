@@ -5,26 +5,26 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
-import { listarFerramentasDoServidor } from "@/lib/mcp/servidor-externo/chamada";
-import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
-import { ehLeituraRemota } from "@/lib/mcp/servidor-externo/leitura-remota";
+import { listServerTools } from "@/lib/mcp/servidor-externo/chamada";
+import { remoteToolId } from "@/lib/mcp/servidor-externo/ids";
+import { isRemoteRead } from "@/lib/mcp/servidor-externo/leitura-remota";
 import { applyPreviewPolicy, newPreviewResult, scenarioContext, type TurnPreview } from "@/lib/agent-engine/agent/preview";
 import type { GateContext } from "@/lib/agent-engine/guardrails/before-send";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
-import { abrirMcpDaPrevia } from "../support/mcp-previa-http";
+import { startPreviewMcp } from "../support/mcp-previa-http";
 
 const ORG = "a3564000-0000-4000-8000-000000000001";
 const CONTACT = "a3564000-0000-4000-8000-000000000002";
 const NAME = "consulta_sintetica";
-const open: Awaited<ReturnType<typeof abrirMcpDaPrevia>>[] = [];
+const open: Awaited<ReturnType<typeof startPreviewMcp>>[] = [];
 afterEach(async () => {
   const results = await Promise.allSettled(open.splice(0).map((s) => s.fechar()));
   for (const r of results) if (r.status === "rejected") throw r.reason;
 });
 async function provider(name = NAME, hint: { leitura?: boolean } = { leitura: true }) {
-  const s = await abrirMcpDaPrevia([{ name: name, leitura: hint.leitura }]); open.push(s); return s;
+  const s = await startPreviewMcp([{ name: name, leitura: hint.leitura }]); open.push(s); return s;
 }
 function gate(): GateContext {
   return { now: new Date("2026-09-07T15:00:00Z"), body: "", optedOut: false,
@@ -42,9 +42,9 @@ async function build(s: Awaited<ReturnType<typeof provider>>, opts: {
     apiTokenId: CONTACT, scopes: opts.scopes ?? ["mcp:read", "mcp:write"] } as McpAuthResult;
   const ctx = { organizationId: ORG, role: auth.role, actor: auth.actor, apiTokenId: CONTACT,
     requestId: CONTACT, supabase } as McpContext;
-  const toolsLocal = await listarFerramentasDoServidor(s, { fetch: s.fetch });
+  const toolsLocal = await listServerTools(s, { fetch: s.fetch });
   return pickToolsFromMcp({ supabase, ctx, auth,
-    toolIds: [toolIdRemoto(opts.nome ?? NAME, opts.leitura === false ? "escrita" : "leitura")],
+    toolIds: [remoteToolId(opts.nome ?? NAME, opts.leitura === false ? "escrita" : "leitura")],
     handoffToolEnabled: false, handoffSignal: { triggered: false },
     ...(opts.contato ? { contatoDoTurno: opts.contato } : {}),
     servidorMcpExterno: { servidor: s, ferramentas: toolsLocal, fetch: s.fetch,
@@ -63,7 +63,7 @@ describe("MCP preview — assembler/policy/transport (no inbound/PG)", () => {
   it.each(["sandbox", "assisted"] as const)("%s preserves marked object and executes the SDK on the socket", async (kind) => {
     const s = await provider();
     const tools = await build(s, kind === "assisted" ? { contato: CONTACT, identidade: CONTACT } : {});
-    expect(ehLeituraRemota(tools[NAME])).toBe(true);
+    expect(isRemoteRead(tools[NAME])).toBe(true);
     const p = preview(kind), allowed = applyPreviewPolicy(tools, p, gate(), () => []);
     expect(allowed[NAME]).toBe(tools[NAME]);
     expect(await run(allowed)).toEqual({ texto: "O catálogo sintético está disponível." });
@@ -78,14 +78,14 @@ describe("MCP preview — assembler/policy/transport (no inbound/PG)", () => {
       const s = await provider(NAME, { leitura: hint }), tools = await build(s, { leitura: admin });
       const p = preview("sandbox");
       await run(applyPreviewPolicy(tools, p, gate(), () => []));
-      expect(ehLeituraRemota(tools[NAME])).toBe(false);
+      expect(isRemoteRead(tools[NAME])).toBe(false);
       expect(p.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAME });
       expect(s.chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
     },
   );
   it("spread before policy does not inherit the tag by name", async () => {
     const s = await provider(), tools = await build(s), copy = { ...tools[NAME]! }, p = preview("sandbox");
-    expect(ehLeituraRemota(copy)).toBe(false);
+    expect(isRemoteRead(copy)).toBe(false);
     await run(applyPreviewPolicy({ [NAME]: copy }, p, gate(), () => []));
     expect(p.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAME });
     expect(s.chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
@@ -107,7 +107,7 @@ describe("MCP preview — assembler/policy/transport (no inbound/PG)", () => {
   });
   it("default guard keeps refusing loopback before reaching the socket", async () => {
     const s = await provider();
-    await expect(listarFerramentasDoServidor(s)).rejects.toThrow();
+    await expect(listServerTools(s)).rejects.toThrow();
     expect(s.chamadas).toEqual([]);
   });
 });

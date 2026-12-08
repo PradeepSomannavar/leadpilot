@@ -3,14 +3,14 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
-import { chaveDoArquivo, montarPrevia } from "@/lib/tabela-de-valores/importacao";
-import { lerPlanilhaDaTabelaDeValores } from "@/lib/tabela-de-valores/planilha";
+import { fileKey, buildPreview } from "@/lib/tabela-de-valores/importacao";
+import { readPriceTableSpreadsheet } from "@/lib/tabela-de-valores/planilha";
 import {
-  buscarTabelaDeValores,
-  criarTabelaDeValores,
-  importarTabelaDeValores,
-  lerItemPorCodigo,
-  previaDaPlanilha,
+  fetchPriceTable,
+  createPriceTable,
+  importPriceTable,
+  readItemByCode,
+  spreadsheetPreview,
 } from "@/lib/tabela-de-valores/store";
 
 import { countAs, GOV_AGENT_A, GOV_ORG, seedGov, sql } from "./gov-helpers";
@@ -43,7 +43,7 @@ const SPREADSHEET: SheetMatrix = {
 };
 
 function reading() {
-  const read = lerPlanilhaDaTabelaDeValores(SPREADSHEET);
+  const read = readPriceTableSpreadsheet(SPREADSHEET);
   if ("erro" in read) throw new Error(read.erro);
   return read;
 }
@@ -71,7 +71,7 @@ beforeAll(async () => {
       [org],
     );
   }
-  const table = await criarTabelaDeValores(pool, ORG, { nome: "Credenciamento 2026" }, null);
+  const table = await createPriceTable(pool, ORG, { nome: "Credenciamento 2026" }, null);
   tableId = table.id;
 });
 
@@ -79,7 +79,7 @@ afterAll(() => pool.end());
 
 describe("table of values — import with preview", () => {
   it("preview does not save: no items and no imports registered", async () => {
-    const preview = await previaDaPlanilha(pool, ORG, tableId, reading(), "chave-da-previa");
+    const preview = await spreadsheetPreview(pool, ORG, tableId, reading(), "chave-da-previa");
 
     expect(preview.entram.map((l) => l.item.codigo)).toEqual(["1010", "2020"]);
     expect(preview.fora).toHaveLength(1);
@@ -90,7 +90,7 @@ describe("table of values — import with preview", () => {
   });
 
   it("the line with limit less than the match is refused with reason and line number", async () => {
-    const preview = await previaDaPlanilha(pool, ORG, tableId, reading(), "chave-da-previa");
+    const preview = await spreadsheetPreview(pool, ORG, tableId, reading(), "chave-da-previa");
     const recusada = preview.fora[0]!;
 
     expect(recusada.linha).toBe(47);
@@ -112,8 +112,8 @@ describe("table of values — import with preview", () => {
   });
 
   it("confirm writes 100% of valid lines, with departure and limit", async () => {
-    const preview = await previaDaPlanilha(pool, ORG, tableId, reading(), "chave-1");
-    const r = await importarTabelaDeValores(
+    const preview = await spreadsheetPreview(pool, ORG, tableId, reading(), "chave-1");
+    const r = await importPriceTable(
       pool,
       ORG,
       tableId,
@@ -128,7 +128,7 @@ describe("table of values — import with preview", () => {
     expect(await countImports()).toBe(1);
 
 
-    const clinic = await lerItemPorCodigo(pool, ORG, tableId, "1010");
+    const clinic = await readItemByCode(pool, ORG, tableId, "1010");
     expect(clinic).toMatchObject({
       codigo: "1010",
       descricao: "Consulta clínica",
@@ -138,14 +138,14 @@ describe("table of values — import with preview", () => {
       valor_us_limite_cents: 3_600,
     });
 
-    const raio = await lerItemPorCodigo(pool, ORG, tableId, "2020");
+    const raio = await readItemByCode(pool, ORG, tableId, "2020");
     expect(raio?.valor_brl_partida_cents).toBe(4_550);
     expect(raio?.valor_us_partida_cents).toBeNull();
   });
 
   it("the same spreadsheet twice does not duplicate the procedure", async () => {
-    const preview = await previaDaPlanilha(pool, ORG, tableId, reading(), "chave-1");
-    const r = await importarTabelaDeValores(
+    const preview = await spreadsheetPreview(pool, ORG, tableId, reading(), "chave-1");
+    const r = await importPriceTable(
       pool,
       ORG,
       tableId,
@@ -165,17 +165,17 @@ describe("table of values — import with preview", () => {
       rows: [["1010", "Consulta clínica (preço novo)", "90,00", "400,00"]],
       rowNumbers: [2],
     };
-    const read = lerPlanilhaDaTabelaDeValores(other);
+    const read = readPriceTableSpreadsheet(other);
     if ("erro" in read) throw new Error(read.erro);
-    const preview = await previaDaPlanilha(pool, ORG, tableId, read, "chave-2");
+    const preview = await spreadsheetPreview(pool, ORG, tableId, read, "chave-2");
 
 
     expect(preview.entram).toHaveLength(0);
     expect(preview.fora[0]!.codigo).toBe("ja_existe_na_tabela");
 
 
-    const forcada = montarPrevia(read, { chave_do_arquivo: "chave-2" });
-    const r = await importarTabelaDeValores(
+    const forcada = buildPreview(read, { chave_do_arquivo: "chave-2" });
+    const r = await importPriceTable(
       pool,
       ORG,
       tableId,
@@ -186,25 +186,25 @@ describe("table of values — import with preview", () => {
     expect(r.ja_existe).toBe(1);
     expect(await countItems()).toBe(2);
 
-    const clinic = await lerItemPorCodigo(pool, ORG, tableId, "1010");
+    const clinic = await readItemByCode(pool, ORG, tableId, "1010");
     expect(clinic?.valor_brl_partida_cents).toBe(12_000);
     expect(clinic?.descricao).toBe("Consulta clínica");
   });
 
   it("id that is not uuid is a non-existent table (404 on the route), not a cast error (500)", async () => {
-    await expect(buscarTabelaDeValores(pool, ORG, "nao-e-uuid")).resolves.toBeNull();
+    await expect(fetchPriceTable(pool, ORG, "nao-e-uuid")).resolves.toBeNull();
   });
 
   it("one organization's table is not read by the other", async () => {
-    expect(await lerItemPorCodigo(pool, OTHER_ORG, tableId, "1010")).toBeNull();
+    expect(await readItemByCode(pool, OTHER_ORG, tableId, "1010")).toBeNull();
   });
 
   it("the file key is stable for the same bytes and changes when the file changes", () => {
     const bytes = new TextEncoder().encode("codigo;descricao\n1010;Consulta\n");
-    expect(chaveDoArquivo(bytes)).toBe(chaveDoArquivo(new TextEncoder().encode("codigo;descricao\n1010;Consulta\n")));
-    expect(chaveDoArquivo(bytes)).toHaveLength(64);
-    expect(chaveDoArquivo(bytes)).not.toBe(
-      chaveDoArquivo(new TextEncoder().encode("codigo;descricao\n1010;Consulta clínica\n")),
+    expect(fileKey(bytes)).toBe(fileKey(new TextEncoder().encode("codigo;descricao\n1010;Consulta\n")));
+    expect(fileKey(bytes)).toHaveLength(64);
+    expect(fileKey(bytes)).not.toBe(
+      fileKey(new TextEncoder().encode("codigo;descricao\n1010;Consulta clínica\n")),
     );
   });
 });

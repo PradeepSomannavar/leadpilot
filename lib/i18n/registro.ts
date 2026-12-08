@@ -1,8 +1,8 @@
 
 
-export type NivelDeIdioma = "em_construcao" | "telas_principais" | "completo";
+export type LanguageLevel = "em_construcao" | "telas_principais" | "completo";
 
-export interface IdiomaRegistrado {
+export interface RegisteredLanguage {
   /** O que se grava em `user_metadata.locale` e `organizations.locale`. */
   readonly codigo: string;
 
@@ -13,12 +13,12 @@ export interface IdiomaRegistrado {
   readonly tagBcp47: string;
 
   readonly subtagsDoNavegador: readonly string[];
-  readonly nivel: NivelDeIdioma;
+  readonly nivel: LanguageLevel;
 
   readonly mantenedor: string | null;
 }
 
-export const REGISTRO_DE_IDIOMAS = [
+export const LANGUAGE_REGISTRY = [
   {
     codigo: "en",
     nomeNativo: "English",
@@ -32,31 +32,31 @@ export const REGISTRO_DE_IDIOMAS = [
     nivel: "completo",
     mantenedor: "LeadPilot",
   },
-] as const satisfies readonly IdiomaRegistrado[];
+] as const satisfies readonly RegisteredLanguage[];
 
-export type IdiomaDoRegistro = (typeof REGISTRO_DE_IDIOMAS)[number];
-
-
-export type IdiomaVisivel = Extract<IdiomaDoRegistro, { nivel: "telas_principais" | "completo" }>;
+export type RegistryLanguage = (typeof LANGUAGE_REGISTRY)[number];
 
 
-export function nivelApareceParaQuemUsa(level: NivelDeIdioma): boolean {
+export type VisibleLanguage = Extract<RegistryLanguage, { nivel: "telas_principais" | "completo" }>;
+
+
+export function isLevelVisibleToUsers(level: LanguageLevel): boolean {
   return level !== "em_construcao";
 }
 
-function isVisible(idioma: IdiomaDoRegistro): idioma is IdiomaVisivel {
-  return nivelApareceParaQuemUsa(idioma.nivel);
+function isVisible(idioma: RegistryLanguage): idioma is VisibleLanguage {
+  return isLevelVisibleToUsers(idioma.nivel);
 }
 
 
-export const IDIOMAS_VISIVEIS: readonly IdiomaVisivel[] = REGISTRO_DE_IDIOMAS.filter(isVisible);
+export const VISIBLE_LANGUAGES: readonly VisibleLanguage[] = LANGUAGE_REGISTRY.filter(isVisible);
 
 
-export const IDIOMAS_EM_CONSTRUCAO: readonly IdiomaDoRegistro[] = REGISTRO_DE_IDIOMAS.filter(
-  (idioma) => !nivelApareceParaQuemUsa(idioma.nivel),
+export const LANGUAGES_IN_PROGRESS: readonly RegistryLanguage[] = LANGUAGE_REGISTRY.filter(
+  (idioma) => !isLevelVisibleToUsers(idioma.nivel),
 );
 
 
-export function idiomaVisivelPorCodigo(codigo: IdiomaVisivel["codigo"]): IdiomaVisivel {
-  return IDIOMAS_VISIVEIS.find((idioma) => idioma.codigo === codigo) ?? REGISTRO_DE_IDIOMAS[0];
+export function visibleLanguageByCode(codigo: VisibleLanguage["codigo"]): VisibleLanguage {
+  return VISIBLE_LANGUAGES.find((idioma) => idioma.codigo === codigo) ?? LANGUAGE_REGISTRY[0];
 }

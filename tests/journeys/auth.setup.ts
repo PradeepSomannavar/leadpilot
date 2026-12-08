@@ -5,10 +5,10 @@ import { test as setup } from "@playwright/test";
 
 import { loginAdmin } from "./_login";
 
-export const ESTADO_ADMIN = path.join(process.cwd(), ".auth", "journeys-admin.json");
+export const ADMIN_STATE = path.join(process.cwd(), ".auth", "journeys-admin.json");
 
 setup("autentica o admin uma vez para as jornadas", async ({ page }) => {
-  fs.mkdirSync(path.dirname(ESTADO_ADMIN), { recursive: true });
+  fs.mkdirSync(path.dirname(ADMIN_STATE), { recursive: true });
   await loginAdmin(page);
-  await page.context().storageState({ path: ESTADO_ADMIN });
+  await page.context().storageState({ path: ADMIN_STATE });
 });

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
-import { criarPorta } from "@/lib/db";
-import { gerarOcorrencias } from "@/lib/tarefas/recorrencia";
+import { createPort } from "@/lib/db";
+import { generateOccurrences } from "@/lib/tarefas/recorrencia";
 
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
 
@@ -12,7 +12,7 @@ const pool = new Pool({
 });
 
 
-const db = criarPorta(pool);
+const db = createPort(pool);
 
 afterAll(async () => {
   await pool.end();
@@ -61,7 +61,7 @@ describe("the series Monday at 9am", () => {
   it("generates the next second, and running again in the same minute does not double", async () => {
     const series = await createTask(ORG_SP, "Ligar para a carteira", RULE_SECOND_9_H);
 
-    await gerarOcorrencias(db, SECOND_8_H);
+    await generateOccurrences(db, SECOND_8_H);
     const afterOfFirst = await incidentsOf(series);
     expect(afterOfFirst).toHaveLength(1);
 
@@ -73,14 +73,14 @@ describe("the series Monday at 9am", () => {
 
 
 
-    const second = await gerarOcorrencias(db, SECOND_8_H);
+    const second = await generateOccurrences(db, SECOND_8_H);
     expect(second.criadas).toBe(0);
     expect(await incidentsOf(series)).toHaveLength(1);
   });
 
   it("two COMPETITION rounds record only one — the only index is the one who slashes", async () => {
     const series = await createTask(ORG_SP, "Conferir a agenda do dia", RULE_SECOND_9_H);
-    await Promise.all([gerarOcorrencias(db, SECOND_8_H), gerarOcorrencias(db, SECOND_8_H)]);
+    await Promise.all([generateOccurrences(db, SECOND_8_H), generateOccurrences(db, SECOND_8_H)]);
     expect(await incidentsOf(series)).toHaveLength(1);
 
     const [existing] = await incidentsOf(series);
@@ -99,7 +99,7 @@ describe("the series Monday at 9am", () => {
 describe("which NEVER happens", () => {
   it("task without recurrence is not generated (this is the case for the entire history)", async () => {
     const avulsa = await createTask(ORG_SP, "Revisar os textos do agente", null);
-    await gerarOcorrencias(db, SECOND_8_H);
+    await generateOccurrences(db, SECOND_8_H);
     expect(await incidentsOf(avulsa)).toHaveLength(0);
   });
 
@@ -108,14 +108,14 @@ describe("which NEVER happens", () => {
       ...RULE_SECOND_9_H,
       ativa: false,
     });
-    await gerarOcorrencias(db, SECOND_8_H);
+    await generateOccurrences(db, SECOND_8_H);
     expect(await incidentsOf(disabled)).toHaveLength(0);
   });
 
   it("organization series PARADA does not generate — suspension is valid for recurrence", async () => {
     const stopped = await createTask(ORG_MA, "Carteira da org suspensa", RULE_SECOND_9_H);
 
-    await gerarOcorrencias(db, SECOND_8_H, new Set([ORG_MA]));
+    await generateOccurrences(db, SECOND_8_H, new Set([ORG_MA]));
 
     expect(await incidentsOf(stopped)).toHaveLength(0);
   });
@@ -124,7 +124,7 @@ describe("which NEVER happens", () => {
 describe("the axis is that of the organization", () => {
   it("the same 9am rule becomes 13:00Z in Manaus and 12:00Z in Brasília", async () => {
     const inManaus = await createTask(ORG_MA, "Ligar para a carteira do Norte", RULE_SECOND_9_H);
-    await gerarOcorrencias(db, SECOND_8_H);
+    await generateOccurrences(db, SECOND_8_H);
 
     const [incident] = await incidentsOf(inManaus);
     expect(incident).toBeDefined();

@@ -7,15 +7,15 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarRetrato, recursoTemTrabalho } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot, resourceHasWork } from "@/lib/cron/piso-ocioso";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseAdminClient, runFollowupTick, type FollowupJobRequest, type TickSummary } from "@/lib/followup/engine";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
-import { enviarTextoFixoPendente } from "@/lib/followup/enviar-texto-fixo";
-import { encerrarRoteirosVencidos } from "@/lib/followup/atendimento";
+import { sendPendingFixedText } from "@/lib/followup/enviar-texto-fixo";
+import { closeExpiredScripts } from "@/lib/followup/atendimento";
 import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ async function enqueueJob(job: FollowupJobRequest): Promise<void> {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -48,9 +48,9 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // Three of the empty queries measured in the issue live in this route:
   const [followupEnabled, silenceEnabled, queueEnabled] = await Promise.all([
-    recursoTemTrabalho("followup"),
-    recursoTemTrabalho("followup_silencio"),
-    recursoTemTrabalho("fila_followup"),
+    resourceHasWork("followup"),
+    resourceHasWork("followup_silencio"),
+    resourceHasWork("fila_followup"),
   ]);
 
     // The appointment-confirmation scan rides along with this cron, but is a DIFFERENT
@@ -122,7 +122,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // Overdue service workflow (0397). Audit only when there was an
     // effect — a run that closed nothing isn't a mutation.
   try {
-    const expirados = await encerrarRoteirosVencidos(admin);
+    const expirados = await closeExpiredScripts(admin);
     if (expirados > 0) {
       void audit({
         action: "followup.roteiros_expirados",
@@ -141,7 +141,7 @@ async function handle(req: NextRequest): Promise<Response> {
     // no one to consume the queue.
   if (queueEnabled) {
     try {
-      await enviarTextoFixoPendente(admin);
+      await sendPendingFixedText(admin);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       logger.error("[followup-flow-worker.cron] enviarTextoFixoPendente threw", { error: detail, requestId });
@@ -150,7 +150,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // After ALL work-creating steps — scan, tick, and drain —
     // one invalidation covers the entire run:
-  if (hadMovement) invalidarRetrato();
+  if (hadMovement) invalidateSnapshot();
 
   return ok(
     {

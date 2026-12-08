@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { medirClima } from "@/lib/ai/decisao/clima";
+import { measureMood } from "@/lib/ai/decisao/clima";
 
 let seq = 0;
 const entry = () => ({ organizationId: `org-fallback-${++seq}`, mensagem: "adorei o atendimento!" });
@@ -11,7 +11,7 @@ const WITHOUT_CREDENTIAL = { buscarChave: async () => null };
 describe("the mood falls the usual way", () => {
   it("without credentials, there is no measurement and nothing comes out of the machine", async () => {
     const fetchImpl = vi.fn();
-    const r = await medirClima(entry(), { ...WITHOUT_CREDENTIAL, fetchImpl });
+    const r = await measureMood(entry(), { ...WITHOUT_CREDENTIAL, fetchImpl });
 
     expect(r, "sem nota = o worker segue para o LLM, como antes desta frente").toMatchObject({ ok: false });
     expect(fetchImpl, "nenhuma requisição — a ausência é configuração, não incidente").not.toHaveBeenCalled();
@@ -24,7 +24,7 @@ describe("the mood falls the usual way", () => {
     ["fornecedor sobrecarregado", 529],
     ["erro do fornecedor", 500],
   ])("%s (HTTP %i) returns absence, never a note", async (label, status) => {
-    const r = await medirClima(entry(), {
+    const r = await measureMood(entry(), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status })),
     });
@@ -32,7 +32,7 @@ describe("the mood falls the usual way", () => {
   });
 
   it("network outage results in absence, never a note", async () => {
-    const r = await medirClima(entry(), {
+    const r = await measureMood(entry(), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockRejectedValue(new Error("fetch failed")),
     });
@@ -50,7 +50,7 @@ describe("the mood falls the usual way", () => {
       },
     ];
     for (const deps of failures) {
-      const r = await medirClima(entry(), deps);
+      const r = await measureMood(entry(), deps);
       expect(r.ok, "nenhuma falha pode produzir nota — nem a pior delas").toBe(false);
       expect("score01" in r, "e muito menos o zero").toBe(false);
     }

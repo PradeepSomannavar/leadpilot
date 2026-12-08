@@ -1,5 +1,5 @@
 import { extFromMime } from "@/lib/messaging/media/types";
-import { nomeOriginalDaMensagem } from "@/lib/messaging/media/nome-de-arquivo";
+import { originalMessageFilename } from "@/lib/messaging/media/nome-de-arquivo";
 
 export function mediaSrc(messageId: string): string {
   return `/api/v1/messages/${messageId}/media`;
@@ -9,8 +9,8 @@ export function mediaDownloadSrc(messageId: string): string {
   return `${mediaSrc(messageId)}?baixar=1`;
 }
 
-export function nomeOriginalDoDocumento(metadata: unknown): string | null {
-  return nomeOriginalDaMensagem(metadata);
+export function originalDocumentName(metadata: unknown): string | null {
+  return originalMessageFilename(metadata);
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
@@ -22,7 +22,7 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${mb.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 }
 
-export function extensaoDoDocumento(
+export function documentExtension(
   mime: string | null,
   storagePath: string | null,
 ): string | null {
@@ -39,5 +39,5 @@ export function mediaFileLabel(
 ): string {
   const name = fileName?.trim();
   if (name) return name;
-  return extensaoDoDocumento(mime, storagePath) ?? "File";
+  return documentExtension(mime, storagePath) ?? "File";
 }

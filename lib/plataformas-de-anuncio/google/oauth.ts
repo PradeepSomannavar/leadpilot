@@ -1,28 +1,28 @@
 /** O consentimento e o token do Google Ads — a parte pura. */
 
-import type { ApiDeConversaoGoogle } from "../types";
+import type { GoogleConversionApi } from "../types";
 
-export const ESCOPO_DATA_MANAGER = "https://www.googleapis.com/auth/datamanager";
+export const DATA_MANAGER_SCOPE = "https://www.googleapis.com/auth/datamanager";
 
-export const ESCOPO_OBRIGATORIO = "https://www.googleapis.com/auth/adwords";
+export const REQUIRED_SCOPE = "https://www.googleapis.com/auth/adwords";
 
-export const ENDERECO_DE_CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
-export const ENDERECO_DE_TOKEN = "https://oauth2.googleapis.com/token";
+export const CONSENT_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 
-export const FOLGA_DE_RENOVACAO_MS = 60_000;
+export const TOKEN_REFRESH_BUFFER_MS = 60_000;
 
-export interface AppDoGoogleAds {
+export interface GoogleAdsApp {
   clientId: string;
   redirectUri: string;
 }
 
 /** A URL para onde mandamos o admin da organização autorizar a conta de Ads. */
-export function montarUrlDeConsentimento(
-  app: AppDoGoogleAds,
+export function buildConsentUrl(
+  app: GoogleAdsApp,
   options: {
     state: string;
-    api?: ApiDeConversaoGoogle;
+    api?: GoogleConversionApi;
 
     incluirGoogleAds?: boolean;
   },
@@ -45,9 +45,9 @@ export function montarUrlDeConsentimento(
     scope:
       options.api === "data_manager"
         ? options.incluirGoogleAds
-          ? `${ESCOPO_DATA_MANAGER} ${ESCOPO_OBRIGATORIO}`
-          : ESCOPO_DATA_MANAGER
-        : ESCOPO_OBRIGATORIO,
+          ? `${DATA_MANAGER_SCOPE} ${REQUIRED_SCOPE}`
+          : DATA_MANAGER_SCOPE
+        : REQUIRED_SCOPE,
     // Sem `offline` não vem refresh_token nenhum; sem `consent` ele some na
 
     access_type: "offline",
@@ -55,10 +55,10 @@ export function montarUrlDeConsentimento(
     state: options.state,
   });
 
-  return `${ENDERECO_DE_CONSENTIMENTO}?${parameters.toString()}`;
+  return `${CONSENT_URL}?${parameters.toString()}`;
 }
 
-export interface TokenDoGoogleAds {
+export interface GoogleAdsToken {
   access_token: string;
   /** `null` quando a resposta não trouxe — ver `fundirTokens`. */
   refresh_token: string | null;
@@ -67,18 +67,18 @@ export interface TokenDoGoogleAds {
   expira_em: string;
 }
 
-export type MotivoDeTokenIlegivel = "resposta_invalida" | "erro_do_google" | "sem_access_token";
+export type UnreadableTokenReason = "resposta_invalida" | "erro_do_google" | "sem_access_token";
 
-export type LeituraDeToken =
-  | { ok: true; token: TokenDoGoogleAds }
-  | { ok: false; motivo: MotivoDeTokenIlegivel; detalhe: string };
+export type TokenRead =
+  | { ok: true; token: GoogleAdsToken }
+  | { ok: false; motivo: UnreadableTokenReason; detalhe: string };
 
 function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
 /** Lê a resposta do endpoint de token — mesma disciplina do irmão: nunca lança. */
-export function lerRespostaDeToken(raw: unknown, options: { agora: Date }): LeituraDeToken {
+export function readTokenResponse(raw: unknown, options: { agora: Date }): TokenRead {
   if (typeof raw !== "object" || raw === null) {
     return {
       ok: false,
@@ -127,10 +127,10 @@ export function lerRespostaDeToken(raw: unknown, options: { agora: Date }): Leit
  * Escreve o token novo por cima do velho SEM perder o `refresh_token` — mesma
  * armadilha 2 do irmão da Agenda.
  */
-export function fundirTokens(
-  current: TokenDoGoogleAds | null | undefined,
-  newValue: TokenDoGoogleAds,
-): TokenDoGoogleAds {
+export function mergeTokens(
+  current: GoogleAdsToken | null | undefined,
+  newValue: GoogleAdsToken,
+): GoogleAdsToken {
   return {
     access_token: newValue.access_token,
     refresh_token: newValue.refresh_token ?? current?.refresh_token ?? null,

@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "./admin";
-import { createClient as createClientDeServidor, createClientDeEntradaComGoogle } from "./server";
+import { createClient as createClientDeServidor, createGoogleSignInClient } from "./server";
 
 const V = vi.hoisted(() => ({
   PUBLICA: "https://abcxyz.supabase.co",
@@ -62,7 +62,7 @@ describe("Configured SUPABASE_SERVER_URL keeps LINKS on the public origin", () =
   });
 
   it("signInWithOAuth returns public data.url for Google login", async () => {
-    const server = await createClientDeEntradaComGoogle();
+    const server = await createGoogleSignInClient();
 
     const { data, error } = await server.auth.signInWithOAuth({
       provider: "google",
@@ -98,9 +98,9 @@ describe("Configured SUPABASE_SERVER_URL keeps LINKS on the public origin", () =
   it("proxy.ts uses the same redirecting fetch", () => {
     const source = readFileSync(join(__dirname, "..", "..", "proxy.ts"), "utf8");
 
-    expect(source).toContain("fetchDoServidor(");
+    expect(source).toContain("serverFetch(");
     expect(source).toContain(
-      "urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)",
+      "serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)",
     );
     expect(source).toContain("env.NEXT_PUBLIC_SUPABASE_URL,");
   });

@@ -9,14 +9,14 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: createAdminClientMock,
 }));
 
-import { uploadDeVoz } from "@/lib/agent-engine/agent/inbound-turn";
+import { voiceUpload } from "@/lib/agent-engine/agent/inbound-turn";
 
-describe("uploadDeVoz", () => {
+describe("voiceUpload", () => {
   it("go up to the whatsapp-media bucket with the path organizationId/conversationId/... — the prefix that isMediaPathOwnedBy requires", async () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
-    const path = await uploadDeVoz({
+    const path = await voiceUpload({
       tenantId: "org1",
       conversationId: "conv1",
       jobId: "job1",
@@ -37,7 +37,7 @@ describe("uploadDeVoz", () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
-    const path = await uploadDeVoz({
+    const path = await voiceUpload({
       tenantId: "org1",
       conversationId: "conv1",
       jobId: "job1",
@@ -58,7 +58,7 @@ describe("uploadDeVoz", () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
-    await uploadDeVoz({
+    await voiceUpload({
       tenantId: "org1",
       conversationId: "conv1",
       jobId: "job1",
@@ -76,7 +76,7 @@ describe("uploadDeVoz", () => {
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
     await expect(
-      uploadDeVoz({
+      voiceUpload({
         tenantId: "org1",
         conversationId: "conv1",
         jobId: "job1",

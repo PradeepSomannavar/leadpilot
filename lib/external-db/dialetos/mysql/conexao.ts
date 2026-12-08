@@ -4,9 +4,9 @@ import type { PoolOptions } from "mysql2/promise";
 
 import { logger } from "@/lib/logger";
 
-import { interpretarGrants, AVISO_SEM_CONFERIR } from "./grants";
-import type { ResultadoDeTeste } from "../../conexao";
-import type { ConexaoExterna, ModoTls } from "../../types";
+import { interpretGrants, UNCHECKED_NOTICE } from "./grants";
+import type { TestResult } from "../../conexao";
+import type { ExternalConnection, ModoTls } from "../../types";
 
 const MAX_POOLS = 32;
 const MAX_CONNECTIONS_BY_POOL = 2;
@@ -16,21 +16,21 @@ const MAX_EXECUTION_TIME_MS = 10_000;
 const LOCK_WAIT_TIMEOUT_S = 5;
 
 
-export interface ConexaoEmprestada {
+export interface BorrowedConnection {
   query(sql: string): Promise<unknown>;
   execute(sql: string, values: unknown[]): Promise<[unknown, Array<{ name: string }>]>;
   release(): void;
 }
 
 export interface PoolMysql {
-  getConnection(): Promise<ConexaoEmprestada>;
+  getConnection(): Promise<BorrowedConnection>;
   end(): Promise<void>;
 }
 
 type Input = { chave: string; pool: PoolMysql };
 const pools = new Map<string, Input>();
 
-function keyFromConnection(c: ConexaoExterna): string {
+function keyFromConnection(c: ExternalConnection): string {
   return [c.id, c.versao, c.dbType, c.host, c.port, c.database, c.username, c.sslMode].join("\u0000");
 }
 
@@ -48,7 +48,7 @@ function sslFor(mode: ModoTls): PoolOptions["ssl"] | undefined {
 }
 
 
-export function configMysql(c: ConexaoExterna): PoolOptions {
+export function configMysql(c: ExternalConnection): PoolOptions {
   const ssl = sslFor(c.sslMode);
   return {
     host: c.host,
@@ -80,7 +80,7 @@ function evictIfNecessary(): void {
 }
 
 
-export function obterPoolMysql(c: ConexaoExterna): PoolMysql {
+export function getMysqlPool(c: ExternalConnection): PoolMysql {
   const key = keyFromConnection(c);
   const existing = pools.get(c.id);
   if (existing && existing.chave === key) {
@@ -98,20 +98,20 @@ export function obterPoolMysql(c: ConexaoExterna): PoolMysql {
   return pool;
 }
 
-export async function fecharPoolMysql(connectionId: string): Promise<void> {
+export async function closeMysqlPool(connectionId: string): Promise<void> {
   const inputLocal = pools.get(connectionId);
   if (!inputLocal) return;
   pools.delete(connectionId);
   await inputLocal.pool.end().catch(() => undefined);
 }
 
-export async function fecharTodosOsPoolsMysql(): Promise<void> {
+export async function closeAllMysqlPools(): Promise<void> {
   const inputs = [...pools.values()];
   pools.clear();
   await Promise.all(inputs.map((e) => e.pool.end().catch(() => undefined)));
 }
 
-export interface ResultadoMysql<T> {
+export interface MysqlResult<T> {
   rows: T[];
   fields: Array<{ name: string }>;
 }
@@ -120,11 +120,11 @@ export interface ResultadoMysql<T> {
  * Roda um SELECT dentro de `START TRANSACTION READ ONLY`, com as travas de tempo
  * refeitas neste empréstimo.
  */
-export async function consultarMysql<T = Record<string, unknown>>(
+export async function queryMysql<T = Record<string, unknown>>(
   pool: PoolMysql,
   sql: string,
   values: unknown[] = [],
-): Promise<ResultadoMysql<T>> {
+): Promise<MysqlResult<T>> {
   const conexao = await pool.getConnection();
   try {
     await conexao.query(`SET SESSION max_execution_time = ${MAX_EXECUTION_TIME_MS}`);
@@ -151,7 +151,7 @@ function messageHolds(err: unknown): string {
 }
 
 
-export async function testarConexaoMysql(c: ConexaoExterna): Promise<ResultadoDeTeste> {
+export async function testMysqlConnection(c: ExternalConnection): Promise<TestResult> {
   let cliente: Awaited<ReturnType<typeof mysql.createConnection>> | null = null;
   try {
     cliente = await mysql.createConnection(configMysql(c));
@@ -160,13 +160,13 @@ export async function testarConexaoMysql(c: ConexaoExterna): Promise<ResultadoDe
     let aviso: string | null;
     try {
       const [rowsLocal] = (await cliente.query("SHOW GRANTS")) as unknown as [Array<Record<string, unknown>>, unknown];
-      aviso = interpretarGrants(
+      aviso = interpretGrants(
         rowsLocal.map((l) => String(Object.values(l)[0] ?? "")),
         c.database,
       );
     } catch (err) {
       logger.warn("[external-db.mysql] SHOW GRANTS falhou", { connectionId: c.id, erro: messageHolds(err) });
-      aviso = AVISO_SEM_CONFERIR;
+      aviso = UNCHECKED_NOTICE;
     }
     return aviso === null ? { ok: true } : { ok: true, aviso };
   } catch (err) {

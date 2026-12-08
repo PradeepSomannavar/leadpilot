@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,22 +10,22 @@ import { format, isToday, isYesterday } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MessageBubble } from "./MessageBubble";
-import { separarReacoes } from "@/lib/inbox/reacoes-no-fio";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { splitReactions } from "@/lib/inbox/reacoes-no-fio";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import { NoteCard } from "./NoteCard";
-import { PassagemCard } from "./PassagemCard";
+import { ConversationHandoffCard } from "./PassagemCard";
 import { useThreadAutoScroll } from "@/hooks/inbox/useThreadAutoScroll";
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 import { useConversationNotes } from "@/hooks/inbox/useConversationNotes";
-import { usePassagensDaConversa } from "@/hooks/inbox/usePassagensDaConversa";
+import { useConversationHandoffs } from "@/hooks/inbox/usePassagensDaConversa";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { useDeleteNote } from "@/hooks/inbox/useDeleteNote";
-import { useAlterarMensagem } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
 import { useDebugToggle } from "@/hooks/ai/useDebugToggle";
 import { useActiveOrg, useUser } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { capabilitiesOf, transportaMensagem, type ChannelProvider } from "@/lib/channels/capabilities";
-import { montarCartoesDaPassagem, type CartaoDaPassagem } from "@/lib/escalacao/cartao-da-passagem";
+import { capabilitiesOf, carriesMessages, type ChannelProvider } from "@/lib/channels/capabilities";
+import { buildHandoffCards, type HandoffCard } from "@/lib/escalacao/cartao-da-passagem";
 import type { Message, Note } from "@/lib/types/messaging";
 
 interface Props {
@@ -43,12 +43,12 @@ interface Props {
 export type ThreadItem =
   | { kind: "message"; ts: string; data: Message }
   | { kind: "note"; ts: string; data: Note }
-  | { kind: "passagem"; ts: string; data: CartaoDaPassagem };
+  | { kind: "passagem"; ts: string; data: HandoffCard };
 
 export function mergeThreadItems(
   messages: Message[],
   notes: Note[],
-  handoffs: CartaoDaPassagem[] = [],
+  handoffs: HandoffCard[] = [],
 ): ThreadItem[] {
   const items: ThreadItem[] = [
     ...messages.map((data): ThreadItem => ({ kind: "message", ts: data.sent_at, data })),
@@ -79,21 +79,21 @@ export function ChatThread({
   searchTerm = "",
   soNaCaixa: onlyInBox = false,
 }: Props) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const q = useMessagesRealtime(conversationId);
   const notes = useConversationNotes(conversationId);
-  const handoffsLocal = usePassagensDaConversa(conversationId);
+  const handoffsLocal = useConversationHandoffs(conversationId);
   const claim = useClaimConversation();
   const activeOrg = useActiveOrg();
   const currentUser = useUser();
   const deleteNote = useDeleteNote(conversationId ?? "");
-  const { editar: edit, apagar: deleteLocal, ocultar: hide, restaurar: restore, reenviar: resend, reagir: react } = useAlterarMensagem(conversationId);
+  const { editar: edit, apagar: deleteLocal, ocultar: hide, restaurar: restore, reenviar: resend, reagir: react } = useEditMessage(conversationId);
   const canManage = activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   const canSend = activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
-  const channelChangesSent = transportaMensagem(provider)
+  const channelChangesSent = carriesMessages(provider)
     && capabilitiesOf(provider as ChannelProvider).alteraMensagemEnviada;
-  const channelAllowsReaction = transportaMensagem(provider)
+  const channelAllowsReaction = carriesMessages(provider)
     && capabilitiesOf(provider as ChannelProvider).podeReagir;
   const { enabled: debugCitations } = useDebugToggle(activeOrg?.role ?? null);
 
@@ -102,7 +102,7 @@ export function ChatThread({
     [q.data],
   );
 
-  const term = termoSemAcento(searchTerm.trim());
+  const term = termWithoutAccents(searchTerm.trim());
   const results = useMemo(
     () =>
       new Set(
@@ -112,7 +112,7 @@ export function ChatThread({
               term &&
               !m.revoked_at &&
               !m.metadata?.crm_hidden_at &&
-              termoSemAcento(m.body ?? "").includes(term),
+              termWithoutAccents(m.body ?? "").includes(term),
           )
           .map((m) => m.id),
       ),
@@ -120,9 +120,9 @@ export function ChatThread({
   );
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
 
-  const cards: CartaoDaPassagem[] = useMemo(
+  const cards: HandoffCard[] = useMemo(
     () =>
-      montarCartoesDaPassagem(handoffsLocal, {
+      buildHandoffCards(handoffsLocal, {
         usuarioId: currentUser.id,
         donoId: owner?.userId ?? null,
         donoNome: owner?.nome ?? null,
@@ -130,7 +130,7 @@ export function ChatThread({
     [handoffsLocal, currentUser.id, owner?.userId, owner?.nome],
   );
 
-  const { falas: utterances, reacoesPorAlvo: reactionsByTarget } = useMemo(() => separarReacoes(messages), [messages]);
+  const { falas: utterances, reacoesPorAlvo: reactionsByTarget } = useMemo(() => splitReactions(messages), [messages]);
 
   const items: ThreadItem[] = useMemo(
     () => mergeThreadItems(utterances, notes, cards),
@@ -295,7 +295,7 @@ export function ChatThread({
             </div>
             {g.items.map((item) =>
               item.kind === "passagem" ? (
-                <PassagemCard
+                <ConversationHandoffCard
                   key={`passagem-${item.data.id}`}
                   cartao={item.data}
                   contatoId={contactId ?? null}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
-import { deCapacidadeDesligada, catalogEntry } from "@/lib/mcp/tools/catalog";
+import { fromDisabledCapability as deCapacidadeDesligada, catalogEntry } from "@/lib/mcp/tools/catalog";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 

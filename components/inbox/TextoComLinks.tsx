@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 
-import { partesComLinks } from "@/lib/inbox/links-no-texto";
+import { partsWithLinks } from "@/lib/inbox/links-no-texto";
 
-export function TextoComLinks({ texto: text }: { texto: string }) {
+export function TextWithLinks({ texto: text }: { texto: string }) {
   return (
     <>
-      {partesComLinks(text).map((part, i) =>
+      {partsWithLinks(text).map((part, i) =>
         part.href ? (
           <a
             key={i}

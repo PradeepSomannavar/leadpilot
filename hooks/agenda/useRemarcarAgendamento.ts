@@ -7,7 +7,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-export function useRemarcarAgendamento() {
+export function useRescheduleAppointment() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
@@ -27,7 +27,7 @@ export function useRemarcarAgendamento() {
   });
 }
 
-export function useCancelarAgendamento() {
+export function useCancelAppointment() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
@@ -41,7 +41,7 @@ export function useCancelarAgendamento() {
   });
 }
 
-export function useRegistrarDesfecho() {
+export function useRecordOutcome() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({

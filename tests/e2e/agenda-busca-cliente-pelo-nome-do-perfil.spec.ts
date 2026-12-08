@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { expect, test, type Locator, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { carregarEnvLocal, destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal, isLocalTarget } from "../../scripts/lib/env-de-teste";
 
 const wait = 30_000;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -25,7 +25,7 @@ interface credentials {
   agenda?: unknown;
 }
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const URLSUPABASE = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const admin = createClient(URLSUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -45,7 +45,7 @@ function readcredentials(): credentials {
 
 async function semearaccountcts(orgId: string): Promise<void> {
   console.info(`[agenda-busca-cliente] escrevendo em ${URLSUPABASE}`);
-  if (!destinoEhLocal(URLSUPABASE)) {
+  if (!isLocalTarget(URLSUPABASE)) {
     throw new Error(`RECUSADO: ${URLSUPABASE} não é loopback — esta spec não escreve fora do local.`);
   }
   for (const accountct of [SOPERFIL, COMCADASTRO]) {

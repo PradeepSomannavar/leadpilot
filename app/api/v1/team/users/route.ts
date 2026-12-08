@@ -9,18 +9,18 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
-import { gerarSenhaProvisoria, podeCriarPessoaComSenha } from "@/lib/auth/criar-pessoa-com-senha";
+import { invalidateUser } from "@/lib/auth/cache-curto";
+import { generateTemporaryPassword, canCreateUserWithPassword } from "@/lib/auth/criar-pessoa-com-senha";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  lerLimiteDoPlano,
-  mensagemDoLimite,
-  traduzirLimiteDoPlano,
+  readPlanLimit,
+  limitMessage,
+  translatePlanLimit,
 } from "@/lib/cobranca/limites";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createTeamUserSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -49,14 +49,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
   const { user: authUser, org: activeOrg } = authz;
-  const t = (text: string) => traduzir(text, authUser.idioma);
+  const t = (text: string) => translate(text, authUser.idioma);
 
   if (!isServiceRoleConfigured()) {
     return fail("internal_error", t("Service unavailable right now."), 503, { requestId });
   }
   const admin = createAdminClient();
 
-  if (!(await podeCriarPessoaComSenha(authUser, admin))) {
+  if (!(await canCreateUserWithPassword(authUser, admin))) {
     return fail(
       "invite_required",
       t("In this installation, new people join by invitation. Use Invite members."),
@@ -113,9 +113,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const activeMembers = (members ?? []).filter((m) => !m.provisional_until_handover).length;
   try {
-    const planLimit = await lerLimiteDoPlano(admin, activeOrg.orgId, "assentos");
+    const planLimit = await readPlanLimit(admin, activeOrg.orgId, "assentos");
     if (planLimit !== null && activeMembers >= planLimit) {
-      return fail("plan_limit_reached", mensagemDoLimite("assentos", planLimit, authUser.idioma), 409, {
+      return fail("plan_limit_reached", limitMessage("assentos", planLimit, authUser.idioma), 409, {
         requestId,
         details: { recurso: "assentos", limite: planLimit },
       });
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  const password = gerarSenhaProvisoria();
+  const password = generateTemporaryPassword();
   const { data: created, error: criaErr } = await admin.auth.admin.createUser({
     email,
     password: password,
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         causa: undoError.message,
       });
     }
-    const planLimit = traduzirLimiteDoPlano(vinculoErr, authUser.idioma);
+    const planLimit = translatePlanLimit(vinculoErr, authUser.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     logger.error("team.users: vínculo recusado", {
       organization_id: activeOrg.orgId,
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // This person's permissions snapshot may have been assembled before the
   // membership existed (the same care as the invite acceptance, #3696).
-  invalidarUsuario(userId);
+  invalidateUser(userId);
 
   await audit({
     action: "member.created",

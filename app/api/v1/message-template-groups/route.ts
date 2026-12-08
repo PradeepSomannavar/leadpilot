@@ -9,10 +9,10 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { createGrupoSchema } from "@/lib/schemas/templates";
+import { createGroupSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { posicaoEntre } from "@/lib/templates/ordem";
+import { translate } from "@/lib/i18n/dicionario";
+import { positionBetween } from "@/lib/templates/ordem";
 
 export const dynamic = "force-dynamic";
 const COLS = "id, organization_id, name, ordem, created_at, updated_at";
@@ -44,10 +44,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (message: string) => traduzir(message, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = createGrupoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = createGroupSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .maybeSingle();
   if (lastGroupError) return fail("internal_error", "Error creating the group.", 500, { requestId });
   const highestPosition = (lastGroup as { ordem: number } | null)?.ordem ?? null;
-  const position = posicaoEntre(highestPosition, null);
+  const position = positionBetween(highestPosition, null);
 
   const { data, error } = await supabase
     .from("message_template_groups")

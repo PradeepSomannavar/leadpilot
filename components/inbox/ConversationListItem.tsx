@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -9,21 +9,21 @@ import { Check, Robot, Sparkle } from "@/lib/ui/icons";
 import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import {
-  comandoDaConversa,
-  esperaDaConversa,
-  rotuloDaEspera,
-  ROTULO_DO_COMANDO,
-  STATUS_ENCERRADOS,
+  conversationControl,
+  conversationWait,
+  waitLabel,
+  CONTROL_LABEL,
+  CLOSED_STATUSES,
 } from "@/lib/inbox/comando-da-conversa";
 import { cn } from "@/lib/utils";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
-import { rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
+import { labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
-import { horaCurta as relativeTime } from "@/lib/i18n/hora-curta";
+import { conversationChannelLabel } from "@/lib/channels/estado";
+import { shortTime as relativeTime } from "@/lib/i18n/hora-curta";
 
 interface Props {
   conversation: ConversationWithContact;
@@ -64,7 +64,7 @@ function waitingLabel(
   conversation: ConversationWithContact,
   t: (text: string) => string = (textLocal) => textLocal, locale: Locale,
 ): string {
-  return rotuloDaEspera(esperaDaConversa(conversation), new Date(), t, locale);
+  return waitLabel(conversationWait(conversation), new Date(), t, locale);
 }
 
 export function ConversationListItem({
@@ -81,10 +81,10 @@ export function ConversationListItem({
   onAlternarExemplo: onToggleExample,
   mencionado: mentioned = false,
 }: Props) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const c = conversation.contacts ?? null;
-  const displayName = rotuloParaAEquipe(c, t);
+  const displayName = labelForTeam(c, t);
   const phoneFallback = c?.phone_number ? phoneForDisplay(c.phone_number) : "??";
   const tags = c?.tags ?? [];
   const visibleTags = tags.slice(0, 2);
@@ -94,13 +94,13 @@ export function ConversationListItem({
   const truncated = preview.length > 60 ? `${preview.slice(0, 60)}…` : preview;
   const inQueue = queuePosition !== undefined;
   const timeOfOrder = inQueue
-    ? esperaDaConversa(conversation)
+    ? conversationWait(conversation)
     : conversation.last_message_at;
   const time = relativeTime(timeOfOrder, localeOfData);
   const unread = conversation.unread_count_for_assignee ?? 0;
 
 
-  const { comando: command } = comandoDaConversa({
+  const { comando: command } = conversationControl({
     status: conversation.status,
     assigned_to_user_id: conversation.assigned_to_user_id,
     assigned_to_user_name: conversation.assigned_to_user_name ?? null,
@@ -116,13 +116,13 @@ export function ConversationListItem({
   const isAi = command.quem === "automatico";
   const dot = COLOR_OF_COMMAND[command.quem] ?? COLOR_OF_COMMAND.ninguem;
   const labelOfCommand = t(
-    STATUS_ENCERRADOS.has(conversation.status)
-      ? ROTULO_DO_COMANDO.encerrada
-      : (ROTULO_DO_COMANDO[command.quem] ?? ROTULO_DO_COMANDO.ninguem),
+    CLOSED_STATUSES.has(conversation.status)
+      ? CONTROL_LABEL.encerrada
+      : (CONTROL_LABEL[command.quem] ?? CONTROL_LABEL.ninguem),
   );
 
   const channelLocal = conversation.channel_sessions ?? null;
-  const labelChannel = rotuloDoCanalDaConversa(channelLocal, t);
+  const labelChannel = conversationChannelLabel(channelLocal, t);
 
   const exampleMarked = Boolean(conversation.usable_for_rag);
   const labelExample = exampleMarked
@@ -287,7 +287,7 @@ export function ConversationListItem({
               </Badge>
             )}
             {visibleTags.map((t) => (
-              <ChipDeEtiqueta key={t} tag={t} className="h-4 px-1.5 text-[10px]" />
+              <TagChip key={t} tag={t} className="h-4 px-1.5 text-[10px]" />
             ))}
             {overflow > 0 && (
               <span className="text-[10px] text-text-muted" title={hiddenTags.join(", ")}>+{overflow}</span>

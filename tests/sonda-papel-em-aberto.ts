@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { CREDS, carimbar } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { CREDS, stamp } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const RUN = randomUUID().slice(0, 6);
 
 async function signIn() {
@@ -20,7 +20,7 @@ async function signIn() {
 }
 
 async function main(): Promise<void> {
-  carimbar(["tests/sonda-papel-em-aberto.ts"]);
+  stamp(["tests/sonda-papel-em-aberto.ts"]);
   const MINUTES = Number(process.env.MINUTOS ?? "10");
 
 

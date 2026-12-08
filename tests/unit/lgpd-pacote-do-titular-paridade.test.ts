@@ -35,14 +35,14 @@ vi.mock("@/lib/lgpd/pades-signer", () => ({
   }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: d.instalacao }));
+vi.mock("@/lib/instalacao/config", () => ({ installationValue: d.instalacao }));
 vi.mock("@/lib/branding/saida", async (importOriginal) => {
   const real = await importOriginal<typeof Saida>();
-  return { ...real, marcaDaSaida: d.marca };
+  return { ...real, outputBranding: d.marca };
 });
 vi.mock("@/lib/legal/perfil-do-pais", async (importOriginal) => {
   const real = await importOriginal<typeof PerfilDoPais>();
-  return { ...real, perfilDaOrganizacao: d.perfil };
+  return { ...real, organizationProfile: d.perfil };
 });
 
 
@@ -54,7 +54,7 @@ vi.mock("@/lib/email/roteador", () => ({
   },
 }));
 
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 import { processLgpdExport } from "@/workers/lgpd-export-worker";
 
 type Order = Record<string, unknown>;
@@ -390,7 +390,7 @@ beforeEach(() => {
   database = createAdmin();
   d.admin.valor = database.admin;
   d.collectExportData.mockImplementation(async () => payloadRico());
-  d.perfil.mockImplementation(async () => perfilDoPais("BR"));
+  d.perfil.mockImplementation(async () => countryProfile("BR"));
   d.marca.mockImplementation(async () => ({
     nome: "Bem Viver",
     logoUrl: null,
@@ -466,7 +466,7 @@ describe("the holder package takes the data.json that the PDF summarizes (#2341)
 
   it("Portugal: the PDF promises art. 15th, no. 3 and the email delivers the link", async () => {
     d.collectExportData.mockImplementation(async () => payloadOfPortugal());
-    d.perfil.mockImplementation(async () => perfilDoPais("PT"));
+    d.perfil.mockImplementation(async () => countryProfile("PT"));
 
     const result = await processLgpdExport(event());
     expect(result.status).toBe("ok");

@@ -1,9 +1,9 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
-import { FUSOS_OFERECIDOS, fusoOferecidoOuPadrao } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
 
 import {
   useAttendants,
@@ -13,7 +13,7 @@ import {
   type AttendantAvailability,
 } from "@/hooks/team/useAttendants";
 import { useAssignSector, useSectors, type Sector } from "@/hooks/team/useSectors";
-import { estaDePlantao } from "@/lib/routing/eligibility";
+import { isOnDuty } from "@/lib/routing/eligibility";
 import {
   ROUTING_MODES,
   type RoutingConfig,
@@ -63,18 +63,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CaretDown, Clock, Copy, Plus, Trash } from "@/lib/ui/icons";
 import {
-  copiarParaDiasUteis,
-  podeCopiarParaDiasUteis,
-  resumoDaJornada,
-  ROTULOS_DOS_DIAS,
+  copyToWeekdays,
+  canCopyToWeekdays,
+  workingHoursSummary,
+  DAY_LABELS,
 } from "@/lib/agenda/editor-de-jornada";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
  * resumo do que foi publicado.
  */
-const DOW_LABELS: readonly string[] = ROTULOS_DOS_DIAS;
+const DOW_LABELS: readonly string[] = DAY_LABELS;
 
 const MODE_LABELS: Record<(typeof ROUTING_MODES)[number], string> = {
   manual: "Manual (agent pulls from the queue)",
@@ -165,7 +165,7 @@ function SectorCell({
  * sistemas que a leem, e isto está medido em `lib/agenda/horarios-livres.ts:214`:
  */
 /** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
-export function fusoNoResumo(
+export function summaryTimeZone(
   windows: ScheduleWindow[],
   fusoDaPessoa: string | undefined,
   fusoDaOrganizacao: string | undefined,
@@ -184,7 +184,7 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   const t = useT();
   const a = attendant.availability;
   const ligado = !!a?.is_available;
-  if (estaDePlantao({ isAvailable: ligado, schedule: a?.schedule }, now)) {
+  if (isOnDuty({ isAvailable: ligado, schedule: a?.schedule }, now)) {
     return <Badge variant="default">{t("On duty")}</Badge>;
   }
   if (ligado) {
@@ -204,7 +204,7 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
 /** O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996). */
 function PresenceBadge({ attendant }: { attendant: Attendant }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const carimbo = attendant.availability?.last_heartbeat_at ?? null;
   const presente = !!attendant.availability?.present;
   const hora =
@@ -257,7 +257,7 @@ export function ScheduleDialog({
 }) {
   const t = useT();
   const initial = attendant.availability?.schedule;
-  const defaultTimezone = fusoOferecidoOuPadrao(organizationTimezone);
+  const defaultTimezone = offeredTimeZoneOrDefault(organizationTimezone);
   const [timezone, setTimezone] = useState(initial?.timezone || defaultTimezone);
   const [windows, setWindows] = useState<ScheduleWindow[]>(initial?.windows ?? []);
   /**
@@ -276,7 +276,7 @@ export function ScheduleDialog({
       ? gravacao.janelas
       : null;
   /** Desligado quando não há o que copiar ou quando a cópia estouraria a rota. */
-  const podeCopiar = podeCopiarParaDiasUteis(windows);
+  const podeCopiar = canCopyToWeekdays(windows);
 
   async function salvar() {
     try {
@@ -312,7 +312,7 @@ export function ScheduleDialog({
               onChange={(e) => setTimezone(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             >
-              {FUSOS_OFERECIDOS.map((f) => (
+              {OFFERED_TIME_ZONES.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
                   {f.rotulo} — {f.codigo}
                 </option>
@@ -407,7 +407,7 @@ export function ScheduleDialog({
                   ? undefined
                   : t("Limit of 50 windows per agent: remove some before copying.")
               }
-              onClick={() => setWindows((ws) => copiarParaDiasUteis(ws))}
+              onClick={() => setWindows((ws) => copyToWeekdays(ws))}
             >
               <Copy size={16} className="mr-1" />{" "}
               {t("Copy these hours to the other weekdays")}
@@ -430,7 +430,7 @@ export function ScheduleDialog({
             <div data-testid="resumo-publicado" className="space-y-1 rounded-md border p-3">
               <p className="text-sm font-medium">{t("Published")}</p>
               <ul className="text-sm text-muted-foreground">
-                {resumoDaJornada(publicado, t).map((linha) => (
+                {workingHoursSummary(publicado, t).map((linha) => (
                   <li key={linha}>{linha}</li>
                 ))}
               </ul>
@@ -594,7 +594,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
     () =>
       (avail.data?.data ?? []).map((a) => ({
         userId: a.user_id,
-        name: rotuloDoMembro({ full_name: a.name, email: a.email, user_id: a.user_id }, t),
+        name: memberLabel({ full_name: a.name, email: a.email, user_id: a.user_id }, t),
         email: a.email,
         availability: a,
         sectorIds: a.sector_ids ?? [],
@@ -752,7 +752,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                       <div className="flex items-center gap-2">
                         <span>
                           {summarizeSchedule(windows, t)}
-                          {fusoNoResumo(windows, a.availability?.schedule?.timezone, organizationTimezone)}
+                          {summaryTimeZone(windows, a.availability?.schedule?.timezone, organizationTimezone)}
                         </span>
                         {canManage ? (
                           <Button

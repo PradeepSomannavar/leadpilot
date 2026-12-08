@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { lerConteudoDoMaterial } from "@/lib/ai/knowledge/conteudo-do-material";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readMaterialContent } from "@/lib/ai/knowledge/conteudo-do-material";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +19,10 @@ export async function GET(
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
-  const leitura = await lerConteudoDoMaterial(supabase, {
+  const leitura = await readMaterialContent(supabase, {
     orgId: authz.org.orgId,
     sourceId,
   });

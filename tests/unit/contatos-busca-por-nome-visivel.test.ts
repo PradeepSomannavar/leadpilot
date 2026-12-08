@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -41,7 +41,7 @@ async function filterOfSearch(term: string, onlyContact?: string): Promise<strin
 }
 
 function homeInName(filter: string, name: string): boolean {
-  const normalizado = termoSemAcento(name);
+  const normalizado = termWithoutAccents(name);
   return [...filter.matchAll(/(busca_sem_acento(?:_sem_agenda)?)\.like\.([^,]+)/g)].some((m) =>
     patternHome(m[2]!, normalizado),
   );

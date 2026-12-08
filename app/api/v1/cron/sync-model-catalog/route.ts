@@ -2,19 +2,19 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { FONTE_MODELS_DEV, sincronizarModelosNativos } from "@/lib/ai/catalogo/models-dev";
+import { MODELS_DEV_SOURCE, syncNativeModels } from "@/lib/ai/catalogo/models-dev";
 import {
-  FONTE_OPENROUTER,
-  traduzirCatalogo,
-  type ModeloDaOpenRouter,
+  OPENROUTER_SOURCE,
+  translateCatalog,
+  type OpenRouterModel,
 } from "@/lib/ai/catalogo/openrouter";
 import {
-  CatalogoSuspeitoError,
-  planejarSincronizacao,
-  type ModeloExistente,
+  SuspectCatalogError,
+  planSync,
+  type ExistingModel,
 } from "@/lib/ai/catalogo/sincronizar";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 const ENDPOINT_DO_CATALOGO = "https://openrouter.ai/api/v1/models";
 const TIMEOUT_MS = 20_000;
 
-export interface ResultadoDaSincronizacao {
+export interface SyncResult {
   fonte: string;
   recebidos: number;
   gravados: number;
@@ -36,19 +36,19 @@ export interface ResultadoDaSincronizacao {
   * Split from the handler so the test can exercise the RULE without setting up request/auth — the
   * same pattern as `recover-stuck-messages`.
  */
-export async function sincronizarCatalogo(
+export async function syncCatalog(
   admin: ReturnType<typeof createAdminClient>,
-  fetchModels: () => Promise<ModeloDaOpenRouter[]>,
-): Promise<ResultadoDaSincronizacao> {
-  const daOrigem = traduzirCatalogo(await fetchModels());
+  fetchModels: () => Promise<OpenRouterModel[]>,
+): Promise<SyncResult> {
+  const daOrigem = translateCatalog(await fetchModels());
 
   const { data: existing, error: readError } = await admin
     .from("ai_models")
     .select("model_id, deprecated_at")
-    .eq("source", FONTE_OPENROUTER);
+    .eq("source", OPENROUTER_SOURCE);
   if (readError) throw new Error(`catalogo_leitura_falhou: ${readError.message}`);
 
-  const plano = planejarSincronizacao(daOrigem, (existing ?? []) as ModeloExistente[]);
+  const plano = planSync(daOrigem, (existing ?? []) as ExistingModel[]);
 
   const now = new Date().toISOString();
 
@@ -64,14 +64,14 @@ export async function sincronizarCatalogo(
     const { error } = await admin
       .from("ai_models")
       .update({ deprecated_at: now })
-      .eq("source", FONTE_OPENROUTER)
+      .eq("source", OPENROUTER_SOURCE)
       .in("model_id", plano.paraDepreciar);
     if (error) throw new Error(`catalogo_depreciacao_falhou: ${error.message}`);
   }
 
   // Resurrection is done by the upsert above (`deprecated_at: null`);
   return {
-    fonte: FONTE_OPENROUTER,
+    fonte: OPENROUTER_SOURCE,
     recebidos: daOrigem.length,
     gravados: plano.paraGravar.length,
     depreciados: plano.paraDepreciar.length,
@@ -79,13 +79,13 @@ export async function sincronizarCatalogo(
   };
 }
 
-async function fetchFromOpenRouter(): Promise<ModeloDaOpenRouter[]> {
+async function fetchFromOpenRouter(): Promise<OpenRouterModel[]> {
   const res = await fetch(ENDPOINT_DO_CATALOGO, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { accept: "application/json" },
   });
   if (!res.ok) throw new Error(`catalogo_origem_status_${res.status}`);
-  const json = (await res.json()) as { data?: ModeloDaOpenRouter[] };
+  const json = (await res.json()) as { data?: OpenRouterModel[] };
   if (!Array.isArray(json.data)) {
     throw new Error("catalogo_origem_shape_inesperado — the response didn't bring `data` as a list");
   }
@@ -97,14 +97,14 @@ async function fetchFromOpenRouter(): Promise<ModeloDaOpenRouter[]> {
 
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("unauthorized", "cron secret missing or invalid", 401, { requestId });
   }
   try {
     const admin = createAdminClient();
     const [openrouter, nativos] = await Promise.allSettled([
-      sincronizarCatalogo(admin, fetchFromOpenRouter),
-      sincronizarModelosNativos(admin),
+      syncCatalog(admin, fetchFromOpenRouter),
+      syncNativeModels(admin),
     ]);
     if (nativos.status === "fulfilled") {
       logger.info("[sync-model-catalog] modelos nativos", {
@@ -126,7 +126,7 @@ async function handler(req: NextRequest): Promise<Response> {
         action: "ai_models.sync_failed",
         resourceType: "ai_models",
         requestId,
-        metadata: { fonte: FONTE_MODELS_DEV, erro: String(nativos.reason).slice(0, 500) },
+        metadata: { fonte: MODELS_DEV_SOURCE, erro: String(nativos.reason).slice(0, 500) },
       });
       throw nativos.reason;
     }
@@ -135,14 +135,14 @@ async function handler(req: NextRequest): Promise<Response> {
     logger.info("[sync-model-catalog] concluído", { ...result, request_id: requestId });
     return ok(result, { requestId });
   } catch (err) {
-    if (err instanceof CatalogoSuspeitoError) {
+    if (err instanceof SuspectCatalogError) {
       // It isn't a server error: the origin answered, and we refused.
       logger.warn("[sync-model-catalog] rodada recusada pelo piso de sanidade", {
         recebidos: err.recebidos,
         conhecidos: err.conhecidos,
         request_id: requestId,
       });
-      return ok({ fonte: FONTE_OPENROUTER, recusado: true, motivo: err.message }, { requestId });
+      return ok({ fonte: OPENROUTER_SOURCE, recusado: true, motivo: err.message }, { requestId });
     }
     const detalhe = err instanceof Error ? err.message : String(err);
     logger.error("[sync-model-catalog] falhou", { error: detalhe, request_id: requestId });

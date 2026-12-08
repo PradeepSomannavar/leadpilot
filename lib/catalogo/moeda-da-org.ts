@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 
 
-export async function moedaDaOrganizacao(
+export async function organizationCurrency(
   supabase: SupabaseClient,
   orgId: string,
 ): Promise<string> {
@@ -32,5 +32,5 @@ export async function moedaDaOrganizacao(
       /* sem Sentry configurado: o console.error acima é o que resta */
     });
 
-  return MOEDA_PADRAO;
+  return DEFAULT_CURRENCY;
 }

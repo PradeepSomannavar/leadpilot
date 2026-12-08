@@ -3,9 +3,9 @@
 
 
 import {
-  carregarDepsDoLaco,
-  MARCA_LACO_CARREGADO,
-  prontidaoDoLacoDeEventLog,
+  loadLoopDeps,
+  LOOP_LOADED_MARKER,
+  eventLogLoopReadiness,
 } from "@/lib/event-log/drain-loop";
 
 const rows: string[] = [];
@@ -18,22 +18,22 @@ const sonda = {
   error: (msg: string) => rows.push("error " + msg),
   debug: () => {},
   child: () => sonda,
-} as unknown as Parameters<typeof carregarDepsDoLaco>[0];
+} as unknown as Parameters<typeof loadLoopDeps>[0];
 
 function verdict(ok: boolean, data: Record<string, unknown>): void {
   process.stdout.write(
-    JSON.stringify({ ok, marca: MARCA_LACO_CARREGADO, ...data }) + "\n",
+    JSON.stringify({ ok, marca: LOOP_LOADED_MARKER, ...data }) + "\n",
   );
   process.exit(ok ? 0 : 1);
 }
 
 async function main(): Promise<void> {
-  const deps = await carregarDepsDoLaco(sonda);
-  const readiness = prontidaoDoLacoDeEventLog();
+  const deps = await loadLoopDeps(sonda);
+  const readiness = eventLogLoopReadiness();
   const reason = readiness.motivo ?? "sem motivo registrado";
 
   if (!deps) verdict(false, { etapa: "carregarDepsDoLaco", carregado: false, motivo: reason, linhas: rows });
-  if (!rows.some((l) => l.includes(MARCA_LACO_CARREGADO))) {
+  if (!rows.some((l) => l.includes(LOOP_LOADED_MARKER))) {
     verdict(false, { etapa: "marca-ausente-no-log", carregado: readiness.carregado, motivo: reason, linhas: rows });
   }
   if (!readiness.carregado) verdict(false, { etapa: "prontidao", carregado: false, motivo: reason, linhas: rows });

@@ -12,19 +12,19 @@ vi.mock("@/lib/auth/server", () => ({
 import { createClient } from "@/lib/supabase/server";
 import {
   ORG_ID,
-  OUTRA_ORG,
+  OTHER_ORG,
   PIPE,
-  etapa,
-  funilRow,
+  stage,
+  pipelineRow,
   makeDb,
-  negocio,
+  deal,
   type DbOpts,
   type LeadRow,
 } from "@/tests/helpers/stages-db-double";
 
 function fullLine(id: string, posicao: number, over: Partial<LeadRow> = {}) {
   return {
-    ...negocio(id, "e1"),
+    ...deal(id, "e1"),
     title: `Negócio ${id}`,
     description: null,
     lost_reason: null,
@@ -58,8 +58,8 @@ function fullLine(id: string, posicao: number, over: Partial<LeadRow> = {}) {
 /** Board database: one pipeline, the stages and the declared deals. */
 function fakeDb(opts: DbOpts = {}) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
-    stages: [etapa({ id: "e1", name: "New", position: 1000 })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+    stages: [stage({ id: "e1", name: "New", position: 1000 })],
     ...opts,
   });
 }
@@ -205,7 +205,7 @@ describe("GET /board — deal reads are not silently truncated (#4321)", () => {
     // The contract above does not change: the same three keys, and nothing else.
     expect(Object.keys(body.data ?? {})).toEqual(["pipeline", "stages", "leads"]);
     expect(body.data?.pipeline?.id).toBe(PIPE);
-    expect(body.data?.stages).toEqual([etapa({ id: "e1", name: "New", position: 1000 })]);
+    expect(body.data?.stages).toEqual([stage({ id: "e1", name: "New", position: 1000 })]);
     expect(body.data?.leads).toEqual(rows);
     // No warning at all when the end was proven — the body is the usual one.
     expect(headers.get("X-Quadro-Truncado")).toBeNull();
@@ -231,7 +231,7 @@ describe("GET /board — deal reads are not silently truncated (#4321)", () => {
       leads: [
         fullLine("da-casa-1", 10),
         fullLine("da-casa-2", 20),
-        fullLine("de-fora", 30, { organization_id: OUTRA_ORG }),
+        fullLine("de-fora", 30, { organization_id: OTHER_ORG }),
       ],
     });
 

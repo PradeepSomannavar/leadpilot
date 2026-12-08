@@ -11,26 +11,26 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
-import { appDaMeta, appDaMetaDoAmbiente } from "@/lib/channels/meta/app";
+import { metaApp, environmentMetaApp } from "@/lib/channels/meta/app";
 import { metaGraphBase } from "@/lib/channels/meta/credentials";
 import {
-  ORIGEM_DO_TOKEN_MANUAL,
-  ROTULOS_DA_ORIGEM,
-  lerOrigemDaConexao,
-  registrarOrigemDaConexao,
+  MANUAL_TOKEN_SOURCE,
+  SOURCE_LABELS,
+  readConnectionSource,
+  recordConnectionSource,
 } from "@/lib/channels/meta/origem-da-conexao";
 import { validateMetaCredentials } from "@/lib/channels/meta/validate-credentials";
 import {
-  COLUNAS_DO_DESFECHO_DO_WEBHOOK,
-  registrarWebhookDaSessao,
+  WEBHOOK_OUTCOME_COLUMNS,
+  registerSessionWebhook,
 } from "@/lib/channels/meta/webhook-da-sessao";
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
+import { initialChannelMetadata } from "@/lib/ai/elegibilidade/pre-go-live";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { basePublicaDoWebhookMeta } from "@/lib/webhooks/url-publica";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { metaWebhookPublicBase } from "@/lib/webhooks/url-publica";
+import { translate } from "@/lib/i18n/dicionario";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -55,7 +55,7 @@ async function readWebhookOutcome(
 ): Promise<RecordedOutcome | null> {
   const { data, error } = await admin
     .from("channel_sessions")
-    .select(COLUNAS_DO_DESFECHO_DO_WEBHOOK)
+    .select(WEBHOOK_OUTCOME_COLUMNS)
     .eq("organization_id", orgId)
     .eq("id", channelSessionId)
     .maybeSingle();
@@ -68,9 +68,9 @@ async function verificationTokenForScreen(): Promise<{
   verifyToken: string | null;
   verifyTokenOrigem: "ambiente" | "instalacao" | null;
 }> {
-  const { verifyToken: inEffect } = await appDaMeta();
+  const { verifyToken: inEffect } = await metaApp();
   if (!inEffect) return { verifyToken: null, verifyTokenOrigem: null };
-  if (inEffect === appDaMetaDoAmbiente().verifyToken) {
+  if (inEffect === environmentMetaApp().verifyToken) {
     return { verifyToken: inEffect, verifyTokenOrigem: "ambiente" };
   }
   return { verifyToken: null, verifyTokenOrigem: "instalacao" };
@@ -96,12 +96,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     () => queryRows().maybeSingle(),
   );
 
-  const base = basePublicaDoWebhookMeta(req);
+  const base = metaWebhookPublicBase(req);
   const outcome = data?.id ? await readWebhookOutcome(admin, orgId, data.id) : null;
   // In a SEPARATE query, for the same reason as the outcome: a database predating 9328
   // would reject the entire select when it saw the origin column.
   const origem = data?.id
-    ? await lerOrigemDaConexao(admin, { organizationId: orgId, channelSessionId: data.id })
+    ? await readConnectionSource(admin, { organizationId: orgId, channelSessionId: data.id })
     : null;
   return ok({
     connected: Boolean(data),
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "channels_official" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const userId = authz.user.id;
 
@@ -259,7 +259,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       .insert({
         ...row,
         webhook_secret_encrypted: encrypted,
-        metadata: metadataInicialDoCanal(),
+        metadata: initialChannelMetadata(),
       })
       .select("id, webhook_path_token")
       .maybeSingle();
@@ -270,7 +270,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   if (error) {
     // needs BOTH:
-    const planLimit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    const planLimit = translatePlanLimit(error, authz.user.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     return fail("internal_error", error.message ?? "channel_session_write_failed", 500, {
       requestId,
@@ -281,10 +281,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // This route is the MANUALLY PASTED TOKEN path, and its origin is a code constant —
   const origem =
     sessionId !== null
-      ? await registrarOrigemDaConexao(admin, {
+      ? await recordConnectionSource(admin, {
           organizationId: orgId,
           channelSessionId: sessionId,
-          origem: ORIGEM_DO_TOKEN_MANUAL,
+          origem: MANUAL_TOKEN_SOURCE,
         })
       : null;
 
@@ -292,14 +292,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // and looks up the session by `webhook_path_token` …
   const webhook =
     sessionId && webhookPathToken
-      ? await registrarWebhookDaSessao({
+      ? await registerSessionWebhook({
           admin,
           channelSessionId: sessionId,
           phoneNumberId: phone_number_id,
           wabaId: waba_id,
           tokenCifrado: encrypted,
           webhookPathToken,
-          base: basePublicaDoWebhookMeta(req),
+          base: metaWebhookPublicBase(req),
           requestId,
         })
       : null;
@@ -310,7 +310,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     phoneNumber: row.phone_number,
     /** `false` doesn't undo the connection: a database predating 9328 lacks the column. */
     origemGravada: Boolean(origem?.gravada),
-    origem: { valor: ORIGEM_DO_TOKEN_MANUAL, rotulo: ROTULOS_DA_ORIGEM[ORIGEM_DO_TOKEN_MANUAL] },
+    origem: { valor: MANUAL_TOKEN_SOURCE, rotulo: SOURCE_LABELS[MANUAL_TOKEN_SOURCE] },
     /** `registered: false` does NOT undo the connection — the channel can send; delivery is missing. */
     webhookRegistro: webhook
       ? { registrado: webhook.registrado, url: webhook.url, erro: webhook.erro, em: webhook.em }

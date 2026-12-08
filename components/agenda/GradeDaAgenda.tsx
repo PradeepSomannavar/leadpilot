@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 
 import {
@@ -15,27 +15,27 @@ import {
 } from "date-fns";
 
 import {
-  PASSO_DA_CELULA_MIN,
-  alvoDoArraste,
-  celulaQueContem,
-  horarioNaCelula,
-  minutoSobY,
-  publicadoVizinho,
-  razaoDoBloco,
-  type HorarioPublicado,
-  type MotivoDaGradeTravada,
+  CELL_STEP_MIN,
+  dragTarget,
+  containingCell,
+  slotAtCell,
+  minuteAtY,
+  adjacentPublishedSlot,
+  blockRatio,
+  type PublishedSlot,
+  type ScheduleLockReason,
 } from "@/lib/agenda/grade-interativa";
 import {
-  SEMANAS_NA_VISAO_DE_MES,
-  primeiroDiaDaVisaoDeMes,
+  WEEKS_IN_MONTH_VIEW,
+  firstDayOfMonthView,
 } from "@/lib/agenda/recorte-da-grade";
-import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
-import { diaLocalISO, instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
+import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
+import { localDayISO, instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-import { corDaTrilha, fundoDaTrilha } from "./paleta";
-import type { Agendamento, Pessoa, VisaoDaAgenda } from "./tipos";
+import { trackColor, trackBackground } from "./paleta";
+import type { Appointment, Person, CalendarView } from "./tipos";
 
 /**
  * Altura de uma hora, em pixels. É a régua de toda a grade: posição e duração
@@ -53,11 +53,11 @@ const HORAS = Array.from(
 );
 
 /** O que transforma a grade de DESENHO em AGENDA. */
-export interface InteracaoDaGrade {
+export interface GridInteraction {
   /** `yyyy-MM-dd` → horários publicados naquele dia. */
-  horariosPorDia: Record<string, HorarioPublicado[]>;
+  horariosPorDia: Record<string, PublishedSlot[]>;
   /** Por que a grade inteira está travada, quando está. */
-  motivo: MotivoDaGradeTravada | null;
+  motivo: ScheduleLockReason | null;
   /** Duração do tipo escolhido — o tamanho do bloco que se está marcando. */
   duracaoMin: number;
   /** Clique num bloco livre. Recebe o instante PUBLICADO, nunca um calculado. */
@@ -85,19 +85,19 @@ interface PropostaDeRemarcacao {
 
 /** Minuto do dia de um INSTANTE, lido no fuso RESOLVIDO da agenda. */
 function minutosDesdeOTopo(d: Date, fuso: string): number {
-  const p = partesNoFuso(d, fuso);
+  const p = partsInTimeZone(d, fuso);
   return (p.hora - PRIMEIRA_HORA) * 60 + p.minuto;
 }
 
 /** Minuto do dia SEM deslocar da primeira hora — o que o teclado e o arraste pedem. */
 function minutoDoInstante(d: Date, fuso: string): number {
-  const p = partesNoFuso(d, fuso);
+  const p = partsInTimeZone(d, fuso);
   return p.hora * 60 + p.minuto;
 }
 
 /** Rótulo de hora de um INSTANTE na hora de parede do fuso resolvido. */
 function rotuloHora(d: Date, fuso: string): string {
-  const p = partesNoFuso(d, fuso);
+  const p = partsInTimeZone(d, fuso);
   const dois = (n: number) => String(n).padStart(2, "0");
   return `${dois(p.hora)}:${dois(p.minuto)}`;
 }
@@ -113,7 +113,7 @@ function chaveDoDia(d: Date): string {
 
 /** A chave de um INSTANTE: o dia que ele cai NO FUSO DA ORGANIZAÇÃO. */
 function chaveDoDiaDoInstante(instante: Date, fuso: string): string {
-  return diaLocalISO(instante, fuso);
+  return localDayISO(instante, fuso);
 }
 
 /** O instante de parede de um minuto do dia. */
@@ -121,7 +121,7 @@ function instanteDoMinuto(dia: Date, minuto: number, fuso: string): Date {
   // O CALENDÁRIO do dia vem da data local dele (é assim que a grade o
   // construiu);
   const [ano = 1970, mes = 1, d = 1] = format(dia, "yyyy-MM-dd").split("-").map(Number);
-  return instanteDe(
+  return instantFor(
     { ano, mes, dia: d, hora: Math.floor(minuto / 60), minuto: minuto % 60 },
     fuso,
   );
@@ -129,8 +129,8 @@ function instanteDoMinuto(dia: Date, minuto: number, fuso: string): Date {
 
 /** Os começos de célula que a camada de marcação desenha, em minutos do dia. */
 const CELULAS = Array.from(
-  { length: ((ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60) / PASSO_DA_CELULA_MIN },
-  (_, i) => PRIMEIRA_HORA * 60 + i * PASSO_DA_CELULA_MIN,
+  { length: ((ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60) / CELL_STEP_MIN },
+  (_, i) => PRIMEIRA_HORA * 60 + i * CELL_STEP_MIN,
 );
 
 function diasDaSemanaDe(ancora: Date): Date[] {
@@ -139,15 +139,15 @@ function diasDaSemanaDe(ancora: Date): Date[] {
 }
 
 /** Onde cada bloco cabe quando dois caem no mesmo horário. */
-type Posicionado = { agendamento: Agendamento; coluna: number; colunas: number };
+type Posicionado = { agendamento: Appointment; coluna: number; colunas: number };
 
-function repartirSobrepostos(agendamentos: Agendamento[]): Posicionado[] {
+function repartirSobrepostos(agendamentos: Appointment[]): Posicionado[] {
   const ordenados = [...agendamentos].sort(
     (a, b) => new Date(a.comeca).getTime() - new Date(b.comeca).getTime(),
   );
 
   const resultado: Posicionado[] = [];
-  let grupo: Array<{ agendamento: Agendamento; coluna: number }> = [];
+  let grupo: Array<{ agendamento: Appointment; coluna: number }> = [];
   let fimDoGrupo = 0;
 
   const fecharGrupo = () => {
@@ -190,20 +190,20 @@ function CamadaDeMarcacao({
   dia: Date;
   agora: Date;
   fuso: string;
-  agendamentosDoDia: Agendamento[];
-  interacao: InteracaoDaGrade;
+  agendamentosDoDia: Appointment[];
+  interacao: GridInteraction;
 }) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const chave = chaveDoDia(dia);
   const publicados = interacao.horariosPorDia[chave] ?? [];
 
   return (
     <>
       {CELULAS.map((minuto) => {
-        const livre = horarioNaCelula(publicados, minuto, fuso);
+        const livre = slotAtCell(publicados, minuto, fuso);
         const inicio = instanteDoMinuto(dia, minuto, fuso);
-        const fim = instanteDoMinuto(dia, minuto + PASSO_DA_CELULA_MIN, fuso);
+        const fim = instanteDoMinuto(dia, minuto + CELL_STEP_MIN, fuso);
         const ocupado = agendamentosDoDia.some(
           (a) =>
             a.situacao !== "cancelled" &&
@@ -212,7 +212,7 @@ function CamadaDeMarcacao({
         );
         const passado = fim.getTime() <= agora.getTime();
         const rotulo = rotuloHora(inicio, fuso);
-        const razao = t(razaoDoBloco({ motivo: interacao.motivo, ocupado, passado }));
+        const razao = t(blockRatio({ motivo: interacao.motivo, ocupado, passado }));
 
         return (
           <button
@@ -242,7 +242,7 @@ function CamadaDeMarcacao({
                 // grade de faixas cinzas e faria o que ESTÁ livre desaparecer …
                   "cursor-default",
             )}
-            style={{ top: pixelsDe(minuto - PRIMEIRA_HORA * 60), height: pixelsDe(PASSO_DA_CELULA_MIN) }}
+            style={{ top: pixelsDe(minuto - PRIMEIRA_HORA * 60), height: pixelsDe(CELL_STEP_MIN) }}
           />
         );
       })}
@@ -255,7 +255,7 @@ function CamadaDeMarcacao({
  * fuso da grade.
  */
 function trechoNoDia(
-  f: FechamentoDaGrade,
+  f: ScheduleClosure,
   dia: Date,
   fuso: string,
 ): { de: number; ate: number } | null {
@@ -291,9 +291,9 @@ function FaixaFechada({
   pessoa,
   mostrarQuem,
 }: {
-  fechamento: FechamentoDaGrade;
+  fechamento: ScheduleClosure;
   trecho: { de: number; ate: number };
-  pessoa: Pessoa | undefined;
+  pessoa: Person | undefined;
   /** Com duas pessoas ou mais na grade, a faixa diz DE QUEM é o fechamento. */
   mostrarQuem: boolean;
 }) {
@@ -322,7 +322,7 @@ function FaixaFechada({
         <span
           aria-hidden
           className="absolute inset-y-0 left-0 w-[3px]"
-          style={{ backgroundColor: corDaTrilha(pessoa.trilha) }}
+          style={{ backgroundColor: trackColor(pessoa.trilha) }}
         />
       )}
       <span className="ml-1 block truncate text-[10px] font-semibold leading-4 text-text-muted">
@@ -344,10 +344,10 @@ function BlocoDeAgendamento({
   colunas,
   arraste,
 }: {
-  agendamento: Agendamento;
-  pessoa: Pessoa | undefined;
+  agendamento: Appointment;
+  pessoa: Person | undefined;
   /** QUEM MAIS FOI CONVIDADO (#4006) — pessoas da equipe, resolvidas pelo pai. */
-  convidados?: Pessoa[];
+  convidados?: Person[];
   onAbrir?: (id: string) => void;
   fuso: string;
   coluna: number;
@@ -356,8 +356,8 @@ function BlocoDeAgendamento({
   arraste?: {
     /** Este card está com uma proposta aberta. */
     ativo: boolean;
-    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Agendamento) => void;
-    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Agendamento) => void;
+    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => void;
+    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => void;
     /** Houve arraste de verdade: o clique que vem a seguir não deve abrir nada. */
     moveu: () => boolean;
   };
@@ -428,7 +428,7 @@ function BlocoDeAgendamento({
         background: doGoogle
           ? // Hachura: diz "ocupado" sem fingir que é um agendamento nosso.
             "repeating-linear-gradient(135deg, var(--color-surface-elevated) 0 6px, var(--color-surface) 6px 12px)"
-          : fundoDaTrilha(trilha),
+          : trackBackground(trilha),
         opacity: doGoogle ? 0.75 : undefined,
       }}
     >
@@ -436,7 +436,7 @@ function BlocoDeAgendamento({
         aria-hidden
         data-testid={`faixa-${agendamento.id}`}
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-sm"
-        style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : corDaTrilha(trilha) }}
+        style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : trackColor(trilha) }}
       />
       <span className="ml-1 truncate text-[11px] font-semibold leading-4 text-text">
         {agendamento.titulo}
@@ -553,22 +553,22 @@ function ColunaDeDia({
   dia: Date;
   agora: Date;
   fuso: string;
-  agendamentos: Agendamento[];
-  fechamentos: FechamentoDaGrade[];
-  pessoas: Pessoa[];
+  agendamentos: Appointment[];
+  fechamentos: ScheduleClosure[];
+  pessoas: Person[];
   onAbrir?: (id: string) => void;
   destacado: boolean;
   /** Some abaixo de `md`. Na semana, o celular mostra UM dia por vez: */
   soNoDesktop?: boolean;
-  interacao?: InteracaoDaGrade;
+  interacao?: GridInteraction;
   proposta?: PropostaDeRemarcacao | null;
   arrasteDoCard?: {
-    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Agendamento) => void;
-    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Agendamento) => void;
+    aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => void;
+    aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => void;
     moveu: () => boolean;
   };
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const doDia = agendamentos.filter(
     (c) => chaveDoDiaDoInstante(new Date(c.comeca), fuso) === chaveDoDia(dia),
   );
@@ -646,7 +646,7 @@ function ColunaDeDia({
             pessoa={pessoas.find((p) => p.id === agendamento.responsavelId)}
             convidados={(agendamento.convidadosDaEquipe ?? [])
               .map((id) => pessoas.find((p) => p.id === id))
-              .filter((p): p is Pessoa => p !== undefined)}
+              .filter((p): p is Person => p !== undefined)}
             onAbrir={onAbrir}
             fuso={fuso}
             coluna={coluna}
@@ -682,16 +682,16 @@ function VisaoDeMes({
   ancora: Date;
   agora: Date;
   fuso: string;
-  agendamentos: Agendamento[];
-  fechamentos: FechamentoDaGrade[];
-  pessoas: Pessoa[];
+  agendamentos: Appointment[];
+  fechamentos: ScheduleClosure[];
+  pessoas: Person[];
 }) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   // O mesmo período que `_client.tsx` BUSCA — ver `lib/agenda/recorte-da-grade.ts`.
-  const primeiro = primeiroDiaDaVisaoDeMes(ancora);
+  const primeiro = firstDayOfMonthView(ancora);
   // SEIS semanas sempre, mesmo quando o mês cabe em cinco.
-  const semanas: Date[][] = Array.from({ length: SEMANAS_NA_VISAO_DE_MES }, (_, s) =>
+  const semanas: Date[][] = Array.from({ length: WEEKS_IN_MONTH_VIEW }, (_, s) =>
     Array.from({ length: 7 }, (_, d) => addDays(primeiro, s * 7 + d)),
   );
 
@@ -769,12 +769,12 @@ function VisaoDeMes({
                       // A MESMA identidade que o bloco da semana carrega.
                       data-origem={c.origem}
                       className="flex items-center gap-1 rounded-sm px-1 py-0.5"
-                      style={{ background: fundoDaTrilha(trilha, 14) }}
+                      style={{ background: trackBackground(trilha, 14) }}
                     >
                       <span
                         aria-hidden
                         className="h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: corDaTrilha(trilha) }}
+                        style={{ backgroundColor: trackColor(trilha) }}
                       />
                       <span className="truncate text-[10px] leading-4 text-text">
                         {rotuloHora(new Date(c.comeca), fuso)} {c.titulo}
@@ -791,7 +791,7 @@ function VisaoDeMes({
   );
 }
 
-export function GradeDaAgenda({
+export function CalendarGrid({
   visao,
   ancora,
   agora,
@@ -803,23 +803,23 @@ export function GradeDaAgenda({
   interacao,
   className,
 }: {
-  visao: VisaoDaAgenda;
+  visao: CalendarView;
   /** O período que a grade mostra. */
   ancora: Date;
   /** O fuso RESOLVIDO da organização — a régua de toda a grade. */
   fuso: string;
   /** O instante do "agora" — INJETADO, nunca `new Date()` aqui dentro. */
   agora: Date;
-  pessoas: Pessoa[];
-  agendamentos: Agendamento[];
+  pessoas: Person[];
+  agendamentos: Appointment[];
   /**
    * As faixas fechadas em "Dias fora da rotina", já em instantes e já filtradas
    * pela mesma pessoa que os agendamentos. Ausente = nenhuma (a vitrine).
    */
-  fechamentos?: FechamentoDaGrade[];
+  fechamentos?: ScheduleClosure[];
   onAbrirAgendamento?: (id: string) => void;
   /** Ausente = grade só de leitura, como a vitrine a monta. Ver `InteracaoDaGrade`. */
-  interacao?: InteracaoDaGrade;
+  interacao?: GridInteraction;
   className?: string;
 }) {
   const dias = visao === "dia" ? [ancora] : diasDaSemanaDe(ancora);
@@ -842,11 +842,11 @@ export function GradeDaAgenda({
   const montarProposta = React.useCallback(
     (id: string, chave: string, minutoBruto: number): PropostaDeRemarcacao => {
       const publicados = interacao?.horariosPorDia[chave] ?? [];
-      const alvo = alvoDoArraste(publicados, minutoBruto, fuso);
+      const alvo = dragTarget(publicados, minutoBruto, fuso);
       const dia = new Date(`${chave}T12:00:00`);
-      const minutoCelula = celulaQueContem(minutoBruto);
+      const minutoCelula = containingCell(minutoBruto);
       const inicio = instanteDoMinuto(dia, minutoCelula, fuso);
-      const fim = instanteDoMinuto(dia, minutoCelula + PASSO_DA_CELULA_MIN, fuso);
+      const fim = instanteDoMinuto(dia, minutoCelula + CELL_STEP_MIN, fuso);
       const ocupado = agendamentos.some(
         (a) =>
           a.id !== id &&
@@ -862,7 +862,7 @@ export function GradeDaAgenda({
         minuto: alvo ? minutoDoInstante(new Date(alvo.instante), fuso) : minutoCelula,
         minutoBruto,
         instante: alvo?.instante ?? null,
-        razao: razaoDoBloco({
+        razao: blockRatio({
           motivo: interacao?.motivo ?? null,
           ocupado,
           passado: fim.getTime() <= agora.getTime(),
@@ -893,7 +893,7 @@ export function GradeDaAgenda({
       const chave = escolhido.dataset.corpoDoDia;
       if (!chave) return null;
       const r = escolhido.getBoundingClientRect();
-      const bruto = minutoSobY({
+      const bruto = minuteAtY({
         y: clientYDoTopo - r.top,
         alturaDaHoraPx: ALTURA_DA_HORA,
         primeiraHora: PRIMEIRA_HORA,
@@ -901,14 +901,14 @@ export function GradeDaAgenda({
       return montarProposta(
         id,
         chave,
-        Math.min(Math.max(bruto, limites.primeiro), limites.ultimo - PASSO_DA_CELULA_MIN),
+        Math.min(Math.max(bruto, limites.primeiro), limites.ultimo - CELL_STEP_MIN),
       );
     },
     [montarProposta, limites.primeiro, limites.ultimo],
   );
 
   const aoApontar = React.useCallback(
-    (e: React.PointerEvent<HTMLButtonElement>, a: Agendamento) => {
+    (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => {
       if (e.button !== 0 || !interacao?.onArrastarPara) return;
       const el = e.currentTarget;
       const g = {
@@ -954,7 +954,7 @@ export function GradeDaAgenda({
    * consuma, `Esc` desfaz.
    */
   const aoTeclar = React.useCallback(
-    (e: React.KeyboardEvent<HTMLButtonElement>, a: Agendamento) => {
+    (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => {
       if (!interacao?.onArrastarPara) return;
       const atual = proposta?.id === a.id ? proposta : null;
       const comeca = new Date(a.comeca);
@@ -965,15 +965,15 @@ export function GradeDaAgenda({
         const base = atual ? atual.minutoBruto : minutoDoInstante(comeca, fuso);
         const direcao = e.key === "ArrowDown" ? 1 : -1;
         // A seta salta de VAGA em VAGA, não de meia em meia hora:
-        const vizinho = publicadoVizinho(interacao.horariosPorDia[dia] ?? [], base, direcao, fuso);
+        const vizinho = adjacentPublishedSlot(interacao.horariosPorDia[dia] ?? [], base, direcao, fuso);
         const alvo = vizinho
           ? minutoDoInstante(new Date(vizinho.instante), fuso)
-          : base + direcao * PASSO_DA_CELULA_MIN;
+          : base + direcao * CELL_STEP_MIN;
         setProposta(
           montarProposta(
             a.id,
             dia,
-            Math.min(Math.max(alvo, limites.primeiro), limites.ultimo - PASSO_DA_CELULA_MIN),
+            Math.min(Math.max(alvo, limites.primeiro), limites.ultimo - CELL_STEP_MIN),
           ),
         );
         return;
@@ -1055,5 +1055,5 @@ export function GradeDaAgenda({
   );
 }
 
-export const ALTURA_DA_HORA_PX = ALTURA_DA_HORA;
-export const JANELA_DA_GRADE = { primeira: PRIMEIRA_HORA, ultima: ULTIMA_HORA };
+export const HOUR_HEIGHT_PX = ALTURA_DA_HORA;
+export const GRID_WINDOW = { primeira: PRIMEIRA_HORA, ultima: ULTIMA_HORA };

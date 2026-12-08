@@ -1,20 +1,20 @@
-import { resumoDasTarefas, type SituacaoDaTarefa, type Tarefa } from "@/lib/tarefas/tipos";
+import { taskSummary, type TaskStatus, type Task } from "@/lib/tarefas/tipos";
 import type { Lead } from "@/lib/types/leads";
 
 
-export interface LinhaDaTarefaNoQuadro {
+export interface BoardTaskRow {
   lead_id: string | null;
   due_date: string | null;
-  status: SituacaoDaTarefa;
+  status: TaskStatus;
 }
 
 
-export function anexarTarefasAosNegocios(
+export function attachTasksToDeals(
   leads: Lead[],
-  rows: readonly LinhaDaTarefaNoQuadro[],
+  rows: readonly BoardTaskRow[],
   now: Date = new Date(),
 ): Lead[] {
-  const byDeal = new Map<string, Array<Pick<Tarefa, "due_date" | "status">>>();
+  const byDeal = new Map<string, Array<Pick<Task, "due_date" | "status">>>();
   for (const row of rows) {
     if (!row.lead_id) continue;
     const ofDeal = byDeal.get(row.lead_id);
@@ -26,7 +26,7 @@ export function anexarTarefasAosNegocios(
   return leads.map((lead) => {
     const tasks = byDeal.get(lead.id);
     if (!tasks) return lead;
-    const summary = resumoDasTarefas(tasks, now);
+    const summary = taskSummary(tasks, now);
     return summary.abertas > 0 ? { ...lead, tarefas: summary } : lead;
   });
 }

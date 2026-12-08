@@ -122,7 +122,7 @@ describe("mfaBloqueadoPorFalhas & registrarFalhaDeMfa", () => {
   });
 
   it("blocks after 3 TOTP failures on the same account, even without a cookie and with changing IP", async () => {
-    const { mfaBloqueadoPorFalhas: mfaBlockedByFailures, registrarFalhaDeMfa: recordMfaFailure } = await import("./rate-limit");
+    const { isMfaLockedByFailures: mfaBlockedByFailures, recordMfaFailure: recordMfaFailure } = await import("./rate-limit");
     const userId = "user-mfa-123";
 
     for (let i = 0; i < 3; i++) {

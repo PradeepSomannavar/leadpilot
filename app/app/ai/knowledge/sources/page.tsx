@@ -1,22 +1,22 @@
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { montarEstadoDaChave } from "@/lib/ai/embeddings/estado";
-import { listarAgentesQueUsam } from "@/lib/ai/knowledge/agentes-que-usam";
+import { buildKeyState } from "@/lib/ai/embeddings/estado";
+import { listAgentsUsingKnowledge } from "@/lib/ai/knowledge/agentes-que-usam";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
-import { AcervoClient } from "./_client";
+import { KnowledgeCollectionClient } from "./_client";
 
 export const dynamic = "force-dynamic";
 
 /** THE ORGANIZATION'S KNOWLEDGE BASE. */
-export default async function AcervoPage() {
+export default async function KnowledgeCollectionPage() {
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
   // language is resolved in `user.idioma` (the person → organization → …
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 
@@ -34,8 +34,8 @@ export default async function AcervoPage() {
       .order("created_at", { ascending: false }),
     // Who uses what. The screen needs to answer "if I archive this material,
     // who loses access to it?" Without that answer, archiving is …
-    listarAgentesQueUsam(supabase, activeOrg.orgId),
-    montarEstadoDaChave(supabase, activeOrg.orgId),
+    listAgentsUsingKnowledge(supabase, activeOrg.orgId),
+    buildKeyState(supabase, activeOrg.orgId),
   ]);
 
   const initialSources = (sourcesRaw ?? []) as unknown as SourceRow[];
@@ -51,7 +51,7 @@ export default async function AcervoPage() {
         </p>
       </header>
 
-      <AcervoClient
+      <KnowledgeCollectionClient
         initialSources={initialSources}
         initialChave={keyState}
         agentes={agentList}

@@ -2,7 +2,7 @@
 import type { Lead } from "@/lib/types/leads";
 
 
-export function marcadoresDoCard(lead: Lead): string[] {
+export function cardMarkers(lead: Lead): string[] {
   const seenItems = new Set<string>();
   const markers: string[] = [];
   for (const marker of [
@@ -18,7 +18,7 @@ export function marcadoresDoCard(lead: Lead): string[] {
 }
 
 
-export function cardTemMarcador(lead: Lead, marker: string): boolean {
+export function cardHasMarker(lead: Lead, marker: string): boolean {
   return (
     lead.tags.includes(marker) ||
     (lead.contact_tags ?? []).includes(marker) ||
@@ -27,7 +27,7 @@ export function cardTemMarcador(lead: Lead, marker: string): boolean {
 }
 
 
-export function cardTemTodasNaMesmaCaixa(lead: Lead, markers: readonly string[]): boolean {
+export function cardHasAllInSameBox(lead: Lead, markers: readonly string[]): boolean {
   if (markers.length === 0) return true;
   const boxes = [lead.tags, lead.contact_tags ?? [], lead.conversation_tags ?? []];
   return boxes.some((box) => markers.every((m) => box.includes(m)));

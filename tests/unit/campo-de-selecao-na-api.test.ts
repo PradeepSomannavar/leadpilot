@@ -25,10 +25,10 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
-  conferirCamposPersonalizados: vi.fn(async (ctxLocal: unknown, target: unknown, fieldsLocal: unknown) => ({
+  checkCustomFields: vi.fn(async (ctxLocal: unknown, target: unknown, fieldsLocal: unknown) => ({
     custom_fields: fieldsLocal,
     recusados: [],
   })),
@@ -37,7 +37,7 @@ vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { MENSAGEM_DE_FORA_DA_LISTA } from "@/lib/leads/opcao-do-campo-no-servidor";
+import { OUT_OF_LIST_MESSAGE } from "@/lib/leads/opcao-do-campo-no-servidor";
 import { crmCreateLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -231,7 +231,7 @@ describe("REST API (POST /api/v1/leads) — the option matches and writes the `v
     });
 
 
-    expect(error.message).toContain(MENSAGEM_DE_FORA_DA_LISTA);
+    expect(error.message).toContain(OUT_OF_LIST_MESSAGE);
     expect(error.message).toContain('"estado"');
     expect(error.message).toContain('"Bahia"');
     expect(inserts, "nada foi gravado torto").toHaveLength(0);

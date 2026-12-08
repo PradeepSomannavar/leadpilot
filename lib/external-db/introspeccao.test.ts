@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 
-import { colunasDaTabela, descreverTabela, listarTabelas } from "./introspeccao";
+import { tableColumns, describeTable, listTables } from "./introspeccao";
 
 interface CatalogRow {
   schema: string;
@@ -46,7 +46,7 @@ const ROWS: CatalogRow[] = [
 describe("live introspection", () => {
   it("groups table columns and maps types", async () => {
     const { pool } = poolFake(ROWS);
-    const tables = await listarTabelas(pool);
+    const tables = await listTables(pool);
     expect(tables).toHaveLength(4);
 
     const requests = tables.find((t) => t.nome === "pedidos");
@@ -67,33 +67,33 @@ describe("live introspection", () => {
 
   it("PK is ALWAYS string[]; driver array literals also convert", async () => {
     const { pool } = poolFake(ROWS);
-    const tablesLocal = await listarTabelas(pool);
+    const tablesLocal = await listTables(pool);
     expect(tablesLocal.find((t) => t.nome === "legado")?.chavePrimaria).toEqual(["id"]);
     expect(tablesLocal.find((t) => t.nome === "composta")?.chavePrimaria).toEqual(["org", "seq"]);
   });
 
   it("descreverTabela returns requested table or null", async () => {
     const { pool } = poolFake(ROWS);
-    await expect(descreverTabela(pool, "public", "pedidos")).resolves.toMatchObject({
+    await expect(describeTable(pool, "public", "pedidos")).resolves.toMatchObject({
       schema: "public",
       nome: "pedidos",
     });
 
     const empty = poolFake([]);
-    await expect(descreverTabela(empty.pool, "public", "nao_existe")).resolves.toBeNull();
+    await expect(describeTable(empty.pool, "public", "nao_existe")).resolves.toBeNull();
   });
 
   it("colunasDaTabela returns columns or null for missing tables", async () => {
     const { pool } = poolFake(ROWS);
-    await expect(colunasDaTabela(pool, "public", "pedidos")).resolves.toEqual(new Set(["id", "total"]));
+    await expect(tableColumns(pool, "public", "pedidos")).resolves.toEqual(new Set(["id", "total"]));
 
     const emptyLocal = poolFake([]);
-    await expect(colunasDaTabela(emptyLocal.pool, "public", "nao_existe")).resolves.toBeNull();
+    await expect(tableColumns(emptyLocal.pool, "public", "nao_existe")).resolves.toBeNull();
   });
 
   it("reads use read-only transactions", async () => {
     const { pool, consultas: queriesLocal } = poolFake(ROWS);
-    await listarTabelas(pool);
+    await listTables(pool);
     expect(queriesLocal[0]).toBe("begin read only");
     expect(queriesLocal[queriesLocal.length - 1]).toBe("commit");
   });

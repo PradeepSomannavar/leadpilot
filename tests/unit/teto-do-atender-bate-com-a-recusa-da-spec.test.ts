@@ -3,11 +3,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TOOL_CATALOG, deModuloDesligado } from "@/lib/mcp/tools/catalogo";
-import { IDS_DO_HARNESS } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { TOOL_CATALOG, fromDisabledModule } from "@/lib/mcp/tools/catalogo";
+import { HARNESS_IDS } from "@/lib/mcp/tools/ferramentas-do-harness";
 import {
-  TETO_TOOLS_POR_AGENTE,
-  vagasExigidasPeloPacote,
+  TOOLS_PER_AGENT_CAP,
+  requiredPackageSlots,
 } from "@/lib/mcp/tools/selecao-por-pacote";
 
 const SPEC_OF_AND_2_AND = join(process.cwd(), "tests/e2e/capacidades-do-agente.spec.ts");
@@ -27,10 +27,10 @@ function toolsDoSeedOfSpec(): string[] {
 }
 
 const CATALOG_OF_SCREEN = TOOL_CATALOG.filter(
-  (entry) => !deModuloDesligado(entry.name, []),
+  (entry) => !fromDisabledModule(entry.name, []),
 ).map((entry) => ({
   ...entry,
-  marcavel: !IDS_DO_HARNESS.has(entry.name),
+  marcavel: !HARNESS_IDS.has(entry.name),
 }));
 
 const SEED = toolsDoSeedOfSpec();
@@ -67,8 +67,8 @@ describe("call Meet with the spec seed exceeds the ceiling by exactly one slot",
   });
 
   it("the overage is 1 — the number the screen shows and e2e charges", () => {
-    const required = vagasExigidasPeloPacote(SEED, CATALOG_OF_SCREEN, "atender");
-    const excedente = required - TETO_TOOLS_POR_AGENTE;
+    const required = requiredPackageSlots(SEED, CATALOG_OF_SCREEN, "atender");
+    const excedente = required - TOOLS_PER_AGENT_CAP;
     expect(
       excedente,
       "a spec da e2e espera /faltam? 1 vaga/. Se virou 2, uma ferramenta nova entrou em " +

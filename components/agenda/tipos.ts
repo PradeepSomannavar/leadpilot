@@ -1,24 +1,24 @@
 /** Vocabulário da Agenda — em pt-br, como o resto do produto. */
 
 /** As três visões da grade. A semana é o padrão de quem atende. */
-export type VisaoDaAgenda = "dia" | "semana" | "mes" | "quadro";
+export type CalendarView = "dia" | "semana" | "mes" | "quadro";
 
 /** Índice da trilha de cor, 1..8 — casa com `--agenda-pessoa-N` no globals.css. */
-export type TrilhaDeCor = TrilhaDaAgenda;
+export type ColorTrack = CalendarTrack;
 
-export type Pessoa = {
+export type Person = {
   id: string;
   nome: string;
   /** Atribuída na entrada da pessoa na organização, não sorteada a cada render. */
-  trilha: TrilhaDeCor;
+  trilha: ColorTrack;
 };
 
 /** O VOCABULÁRIO DE BANCO NÃO MORA AQUI — é importado. */
-export type { OrigemDoAgendamento, SituacaoDoAgendamento } from "@/lib/agenda/tipos";
+export type { AppointmentOrigin, AppointmentState } from "@/lib/agenda/tipos";
 
-import type { OrigemDoAgendamento, SituacaoDoAgendamento, TrilhaDaAgenda } from "@/lib/agenda/tipos";
+import type { AppointmentOrigin, AppointmentState, CalendarTrack } from "@/lib/agenda/tipos";
 
-export type Agendamento = {
+export type Appointment = {
   revision?:number;
   id: string;
   titulo: string;
@@ -35,12 +35,12 @@ export type Agendamento = {
   /** `calendar_event_types.id` — remarcar segue o tipo DO compromisso. Ausente no Google. */
   tipoId?: string | null;
   local?: string;
-  origem: OrigemDoAgendamento;
-  situacao: SituacaoDoAgendamento;
+  origem: AppointmentOrigin;
+  situacao: AppointmentState;
 };
 
 /** Um horário oferecido pelo painel de marcação. */
-export type HorarioLivre = {
+export type AvailableSlot = {
   /** ISO-8601 do início. */
   instante: string;
   /** Rótulo já formatado no fuso de apresentação (ex.: "09:30"). */

@@ -14,14 +14,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useMergeContacts } from "@/hooks/contacts/useMergeContacts";
 import type { Contact } from "@/lib/types/contacts";
-import { ComparacaoDeFichas } from "@/components/contacts/ComparacaoDeFichas";
+import { RecordComparison } from "@/components/contacts/ComparacaoDeFichas";
 import {
-  ConfirmarJuncao,
-  avisarResultadoDaJuncao,
+  ConfirmMerge,
+  notifyMergeResult,
 } from "@/components/contacts/ConfirmarJuncao";
 
 type RecordCurrent = Pick<Contact, "id" | "name" | "display_name" | "phone_number">;
@@ -64,7 +64,7 @@ function ResultsOfSearch({
       {candidates.map((c) => (
         <li key={c.id} className="flex items-center justify-between gap-3 py-2">
           <span className="min-w-0">
-            <span className="block truncate text-sm font-medium">{rotuloDoContato(c, t)}</span>
+            <span className="block truncate text-sm font-medium">{contactLabel(c, t)}</span>
             <span className="block truncate text-xs text-muted-foreground">
               {c.phone_number ? phoneForDisplay(c.phone_number) : (c.email ?? "—")}
             </span>
@@ -78,7 +78,7 @@ function ResultsOfSearch({
   );
 }
 
-export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpenChange }: Props) {
+export function MergeWithAnotherRecord({ contatoAtual: contactCurrent, open, onOpenChange }: Props) {
   const t = useT();
   const router = useRouter();
   const merge = useMergeContacts();
@@ -110,11 +110,11 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
   }
 
   const absorbed = primary === contactCurrent.id ? chosen : contactCurrent;
-  const nameOfWhoStays = rotuloDoContato(
+  const nameOfWhoStays = contactLabel(
     primary === contactCurrent.id ? contactCurrent : chosen,
     t,
   );
-  const nameOfAbsorbed = absorbed ? rotuloDoContato(absorbed, t) : "";
+  const nameOfAbsorbed = absorbed ? contactLabel(absorbed, t) : "";
 
   async function mergeLocal() {
     if (!chosen) return;
@@ -125,7 +125,7 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
         primary_contact_id: primary,
         secondary_contact_ids: [secondary],
       });
-      avisarResultadoDaJuncao(res.data, t);
+      notifyMergeResult(res.data, t);
       close(false);
       if (secondary === contactCurrent.id) {
         router.push(`/app/contacts/${primary}`);
@@ -169,7 +169,7 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
           </div>
         ) : (
           <div className="space-y-3">
-            <ComparacaoDeFichas
+            <RecordComparison
               ids={[contactCurrent.id, chosen.id]}
               principalId={primary}
               onEscolherPrincipal={setPrimary}
@@ -182,7 +182,7 @@ export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpen
                 {merge.isPending ? t("Merging…") : t("Merge")}
               </Button>
             </div>
-            <ConfirmarJuncao
+            <ConfirmMerge
               aberto={confirming}
               onAbertoChange={setConfirming}
               nomeDeQuemFica={nameOfWhoStays}

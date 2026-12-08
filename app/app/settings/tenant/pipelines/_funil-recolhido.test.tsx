@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import type { EstadoDoMapeamento, EtapaDoFunil } from "@/hooks/pipelines/useAgentMapping";
+import type { MappingState, PipelineStage } from "@/hooks/pipelines/useAgentMapping";
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -58,7 +58,7 @@ const VAZIO = {
 };
 
 /** As etapas do funil, prefixadas para que as duas seções não colidam em testid. */
-function etapas(prefixo: string): EtapaDoFunil[] {
+function etapas(prefixo: string): PipelineStage[] {
   return [
     { id: `${prefixo}-1`, name: "New contact", is_won: false, is_lost: false },
     { id: `${prefixo}-2`, name: "Em conversa", is_won: false, is_lost: false },
@@ -66,7 +66,7 @@ function etapas(prefixo: string): EtapaDoFunil[] {
   ];
 }
 
-function estado(e: EtapaDoFunil[]): EstadoDoMapeamento {
+function estado(e: PipelineStage[]): MappingState {
   return { etapas: e, mapeamento: { ...VAZIO } };
 }
 

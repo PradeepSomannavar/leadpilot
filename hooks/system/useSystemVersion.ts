@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import type { RuntimeIdentity, RuntimeConfirmation } from "@/lib/system/runtime-identity";
-import type { RodadaDoBanco } from "@/lib/system/update-run";
+import type { DatabaseRound } from "@/lib/system/update-run";
 
 export interface SystemVersion {
   current_version: string;
@@ -39,7 +39,7 @@ export interface SystemVersion {
     finished_at?: string | null;
     volta_automatica?: boolean;
     superseded?: boolean;
-    rodada_do_banco?: RodadaDoBanco | null;
+    rodada_do_banco?: DatabaseRound | null;
   } | null;
 }
 

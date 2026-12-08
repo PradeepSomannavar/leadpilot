@@ -1,7 +1,7 @@
 "use client";
-import { usePaisDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { useActiveOrgCountry } from "@/hooks/auth/AuthProvider";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 
-export function useTelefoneExemplo(): string {
-  return perfilDoPais(usePaisDaOrgAtiva()).telefoneExemplo;
+export function useExamplePhone(): string {
+  return countryProfile(useActiveOrgCountry()).telefoneExemplo;
 }

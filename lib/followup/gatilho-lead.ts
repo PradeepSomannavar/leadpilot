@@ -3,22 +3,22 @@ import { serviceForEvent } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { eventoDaIaNoAssistido } from "@/lib/automation/parada-no-assistido";
-import { ORIGEM_DA_PLANILHA } from "@/lib/leads/planilha";
-import { normalizarTag } from "@/lib/contacts/tag-normalizada";
+import { aiEventInAssistedMode } from "@/lib/automation/parada-no-assistido";
+import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
+import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
-  decidirAgenteDoEnrollmentAutomatico,
-  noDeGatilhoDoGrafo,
+  decideAutomaticEnrollmentAgent,
+  graphTriggerNode,
   type FollowupGateDb,
-  type NoDeGatilho,
+  type TriggerNode,
 } from "./agent-followup-gate";
 
-export const EVENTO_DE_LEAD_CRIADO = "lead.created";
+export const LEAD_CREATED_EVENT = "lead.created";
 
 
-export interface FiltroDeLead {
+export interface LeadFilter {
   pipelineId?: string;
   tag?: string;
 }
@@ -27,20 +27,20 @@ export interface PointerDeLead {
   id: string;
   organization_id: string;
   active_version_id: string;
-  filtro?: FiltroDeLead;
+  filtro?: LeadFilter;
 }
 
 
-export interface CartaoDoNegocio {
+export interface DealCard {
   contactId: string | null;
   pipelineId: string | null;
   tags: string[];
 }
 
-export interface GatilhoLeadDb {
+export interface LeadTriggerDb {
   carregaPointersDeLead(orgId: string): Promise<PointerDeLead[]>;
-  carregaCartaoDoNegocio(orgId: string, leadId: string): Promise<CartaoDoNegocio | null>;
-  carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
+  carregaCartaoDoNegocio(orgId: string, leadId: string): Promise<DealCard | null>;
+  carregaNoDeGatilho(orgId: string, versionId: string): Promise<TriggerNode | null>;
   insereEnrollment(input: {
     service_origin?: unknown;
     event_id?: string;
@@ -62,7 +62,7 @@ export interface GatilhoLeadDb {
   }): Promise<void>;
 }
 
-export interface GatilhoLeadSummary {
+export interface LeadTriggerSummary {
   matched: boolean;
   pointers_armados: number;
   pointers_barrados_pelo_gate: number;
@@ -77,8 +77,8 @@ export interface GatilhoLeadSummary {
   vindos_de_planilha: number;
 }
 
-export interface GatilhoLeadDeps {
-  db: GatilhoLeadDb;
+export interface LeadTriggerDeps {
+  db: LeadTriggerDb;
   gateDb: FollowupGateDb;
   clock: () => Date;
 }
@@ -88,20 +88,20 @@ function textOrNullValue(v: unknown): string | null {
 }
 
 
-export function casaComOFiltro(
-  filter: FiltroDeLead | undefined,
-  card: CartaoDoNegocio,
+export function matchesFilter(
+  filter: LeadFilter | undefined,
+  card: DealCard,
 ): boolean {
   if (!filter) return true;
   if (filter.pipelineId && card.pipelineId !== filter.pipelineId) return false;
   if (filter.tag) {
-    const target = normalizarTag(filter.tag);
-    if (!card.tags.some((t) => normalizarTag(t) === target)) return false;
+    const target = normalizeTag(filter.tag);
+    if (!card.tags.some((t) => normalizeTag(t) === target)) return false;
   }
   return true;
 }
 
-function empty(): GatilhoLeadSummary {
+function empty(): LeadTriggerSummary {
   return {
     matched: false,
     pointers_armados: 0,
@@ -113,12 +113,12 @@ function empty(): GatilhoLeadSummary {
   };
 }
 
-export async function aplicaGatilhoDeLead(
-  deps: GatilhoLeadDeps,
+export async function applyLeadTrigger(
+  deps: LeadTriggerDeps,
   row: EventRow,
-): Promise<GatilhoLeadSummary> {
+): Promise<LeadTriggerSummary> {
   const summary = empty();
-  if (row.event_type !== EVENTO_DE_LEAD_CRIADO) return summary;
+  if (row.event_type !== LEAD_CREATED_EVENT) return summary;
   if (row.entity_kind !== "crm_lead") return summary;
 
   const dealId = textOrNullValue(row.entity_id);
@@ -129,7 +129,7 @@ export async function aplicaGatilhoDeLead(
   summary.pointers_armados = armed.length;
   if (armed.length === 0) return summary;
 
-  if (row.metadata?.via === ORIGEM_DA_PLANILHA) {
+  if (row.metadata?.via === SPREADSHEET_SOURCE) {
     summary.vindos_de_planilha = armed.length;
     return summary;
   }
@@ -142,14 +142,14 @@ export async function aplicaGatilhoDeLead(
   const contactIdLocal = cardLocal.contactId;
 
 
-  if (eventoDaIaNoAssistido(row)) {
+  if (aiEventInAssistedMode(row)) {
     summary.parados_no_assistido = armed.length;
     return summary;
   }
 
   for (const pointer of armed) {
 
-    if (!casaComOFiltro(pointer.filtro, cardLocal)) {
+    if (!matchesFilter(pointer.filtro, cardLocal)) {
       summary.fora_do_filtro = (summary.fora_do_filtro ?? 0) + 1;
       continue;
     }
@@ -157,7 +157,7 @@ export async function aplicaGatilhoDeLead(
     if (!inOfTrigger) continue;
 
 
-    const { agentId, barrado: blocked } = await decidirAgenteDoEnrollmentAutomatico(
+    const { agentId, barrado: blocked } = await decideAutomaticEnrollmentAgent(
       deps.gateDb,
       row.organization_id,
       pointer.id,
@@ -200,7 +200,7 @@ export async function aplicaGatilhoDeLead(
   return summary;
 }
 
-export function createSupabaseGatilhoLeadDb(admin: SupabaseClient): GatilhoLeadDb {
+export function createSupabaseLeadTriggerDb(admin: SupabaseClient): LeadTriggerDb {
   return {
     async carregaPointersDeLead(orgId) {
       const { data, error } = await admin
@@ -227,7 +227,7 @@ export function createSupabaseGatilhoLeadDb(admin: SupabaseClient): GatilhoLeadD
 
 
         const params = parsed.data.params;
-        const filterLocal: FiltroDeLead = {};
+        const filterLocal: LeadFilter = {};
         if (params?.pipeline_id) filterLocal.pipelineId = params.pipeline_id;
         if (params?.tag) filterLocal.tag = params.tag;
         pointers.push({
@@ -266,7 +266,7 @@ export function createSupabaseGatilhoLeadDb(admin: SupabaseClient): GatilhoLeadD
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return null;
-      return noDeGatilhoDoGrafo(flowGraphSchema.parse(data.graph));
+      return graphTriggerNode(flowGraphSchema.parse(data.graph));
     },
 
     async insereEnrollment(input) {

@@ -1,8 +1,8 @@
 import {claimOfJob,type JobClaim} from "../queue/claim";
-import {resultadoDoEnvioDoFollowup} from "../edge/crm/send-ledger";
+import {followUpSendResult} from "../edge/crm/send-ledger";
 import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 /**
  * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
  * continuidade. A F3-01 (cron persistente) dispara e a F3-02 (tool schedule_followup)
@@ -33,30 +33,30 @@ import { withFields } from '../obs/logger';
 import type { JobRow } from '../queue/queue';
 import {
   getLeadContext,
-  textoDoClienteNaUltimaMensagem,
+  customerTextInLastMessage,
   type LeadContext,
   type LeadContextMessage,
 } from '../edge/crm/get-lead-context';
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 import { applySendOutcome } from '../edge/crm/send-message';
 import { runBeforeSend } from '../guardrails/before-send';
-import { definicaoNaConexao } from '@/lib/channels/linha-do-espelho';
-import { estadoDaJanela } from '@/lib/channels/janela';
+import { connectionDefinition } from '@/lib/channels/linha-do-espelho';
+import { windowState } from '@/lib/channels/janela';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { contextoDoContato, renderizarTextoDeFollowup } from '@/lib/automation/texto-do-followup';
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import { contactContext, renderFollowupText } from '@/lib/automation/texto-do-followup';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/midia-com-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 import {
-  resolverVariaveisDoModelo,
-  variaveisDoModeloSchema,
-  type VariaveisDoModelo,
+  resolveTemplateVariables,
+  templateVariablesSchema,
+  type TemplateVariables,
 } from '@/lib/channels/meta/variaveis-do-fluxo';
-import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
-import { camadaLigada, lerCamadasDaOrg } from '../guardrails/camadas-da-org';
+import { contactName } from '@/lib/contacts/rotulo-do-contato';
+import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';
-import { janelaDeEnvioAberta, proximaAberturaDaJanela } from '../pacing/engine';
+import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
 import { loadChannelKnobs } from '../pacing/store';
 import {
   JobSettledError,
@@ -66,29 +66,29 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { AgendaPuladoError, MOTIVO_DO_PULO, decidirNoEnvio } from '@/lib/agenda/escolha-no-envio';
-import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { protecaoAgendaPg } from '@/lib/agenda/protecao-followup';
-import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
-import { liberaEnvioComODono } from '@/lib/followup/envio-com-o-dono';
-import { fusoDaOrganizacao } from './fuso-da-org';
+import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/agenda/escolha-no-envio';
+import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
+import { calendarProtectionPg } from '@/lib/agenda/protecao-followup';
+import { applyPersonInControlToTurn } from '@/lib/followup/pessoa-no-comando-no-turno';
+import { allowSendWithOwner } from '@/lib/followup/envio-com-o-dono';
+import { organizationTimeZone } from './fuso-da-org';
 import {
-  followupPublicadoDoEnrollment,
-  proximaAberturaDoFollowup,
+  enrollmentPublishedFollowUp,
+  nextFollowUpOpening,
 } from './janela-de-followup';
 import type { LeadStateRow } from './lead-state';
 import { loadReentryTemplate, pickReentryVariant } from './reentry-template';
 import {
   classifyFollowupReply,
   planFollowupTiming,
-  type EsperaParaPlanejar,
-  type PropostaDeEsperaBruta,
+  type WaitToPlan,
+  type RawWaitProposal,
 } from './followup-flow-classify';
-import { consultarJevNoFollowup } from '@/lib/ai/decisao/followup';
-import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
-import { redacaoQuePassaNaJanela } from "@/lib/followup/variacoes-do-passo";
+import { consultJevInFollowup } from '@/lib/ai/decisao/followup';
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/saida-configuravel";
+import { wordingAllowedInWindow } from "@/lib/followup/variacoes-do-passo";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
-import { carregarBlocoDoNegocio } from './negocio-do-followup';
+import { loadDealBlock } from './negocio-do-followup';
 
 
 const DAY_MS = 86_400_000;
@@ -126,7 +126,7 @@ export const followupTurnPayloadSchema = z
 
     template_id: z.string().uuid().optional(),
 
-    template_values: variaveisDoModeloSchema.optional(),
+    template_values: templateVariablesSchema.optional(),
 
     fallback_template_id: z.string().uuid().optional(),
     volta_index: z.number().int().optional(),
@@ -157,7 +157,7 @@ export type FollowupFlowTurnResult =
   | { kind: 'awaiting_reply' }
   /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. */
   | { kind: 'deferred'; until: Date; reason: string }
-  | { kind: 'planned'; propostas: PropostaDeEsperaBruta[]; modelo: string };
+  | { kind: 'planned'; propostas: RawWaitProposal[]; modelo: string };
 
 
 export interface FollowupTurnDeps extends InboundTurnDeps {
@@ -427,7 +427,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
       if (payload.purpose === 'send_message') {
         const agora = (deps.clock ?? ((): Date => new Date()))();
-        const person = await aplicarPessoaNoComandoAoTurno(
+        const person = await applyPersonInControlToTurn(
           pool,
           {
             organizationId: tenantId,
@@ -543,7 +543,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
 
     if (payload.followup_enrollment_id !== undefined && payload.purpose === 'send_message') {
-      const followup = await followupPublicadoDoEnrollment(
+      const followup = await enrollmentPublishedFollowUp(
         pool,
         tenantId,
         payload.followup_enrollment_id,
@@ -560,8 +560,8 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           enrollment_id: payload.followup_enrollment_id,
         });
         const agora = clock();
-        const fuso = await fusoDaOrganizacao(pool, tenantId, runLog);
-        const nextOpening = proximaAberturaDoFollowup(followup, fuso, agora);
+        const fuso = await organizationTimeZone(pool, tenantId, runLog);
+        const nextOpening = nextFollowUpOpening(followup, fuso, agora);
         if (nextOpening !== null) {
           const complete = deps.completeFollowupTurn;
           if (!complete || payload.node_id === undefined) {
@@ -625,7 +625,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
 
 
-        if (err instanceof OrgNaoOperanteError && payload.purpose === 'send_message') {
+        if (err instanceof InactiveOrgError && payload.purpose === 'send_message') {
           await pool.query('select public.fn_followup_turno_descartado($1, $2)', [tenantId, job.id]);
         }
         throw err;
@@ -695,13 +695,13 @@ async function runFlowDrivenTurn(
 
     fixedMediaUrl: string | undefined;
     templateId: string | undefined;
-    templateValues: VariaveisDoModelo | undefined;
+    templateValues: TemplateVariables | undefined;
     fallbackTemplateId: string | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
     classes: string[] | undefined;
     hint: string | undefined;
-    waits: EsperaParaPlanejar[] | undefined;
+    waits: WaitToPlan[] | undefined;
   },
 ): Promise<void> {
   if (input.nodeId === undefined || input.purpose === undefined) {
@@ -729,10 +729,10 @@ async function runFlowDrivenTurn(
 
 
 
-    const selectionFromCalendar = await escolhaDoFluxoPg(pool, target.tenantId, enrollmentId);
+    const selectionFromCalendar = await flowChoicePg(pool, target.tenantId, enrollmentId);
     if (selectionFromCalendar === 'nao_enviar') {
-      const decisionFromCalendar = decidirNoEnvio(
-        await protecaoAgendaPg(pool, target.tenantId, target.leadId, clock()),
+      const decisionFromCalendar = decideAtSend(
+        await calendarProtectionPg(pool, target.tenantId, target.leadId, clock()),
         selectionFromCalendar,
       );
       if (decisionFromCalendar.acao === 'pular') {
@@ -815,7 +815,7 @@ async function runFlowDrivenTurn(
 
 
 
-        if (!(err instanceof AgendaPuladoError)) throw err;
+        if (!(err instanceof CalendarSkipError)) throw err;
         runLog.info('passo do fluxo pulado na guarda do envio — o contato tem horário marcado', {
           motivo: MOTIVO_DO_PULO,
           appointment_id: err.protection.appointment_id,
@@ -878,7 +878,7 @@ async function runFlowDrivenTurn(
     }
 
 
-    const dealBlockLocal = await carregarBlocoDoNegocio(pool, target.tenantId, target.leadId, runLog);
+    const dealBlockLocal = await loadDealBlock(pool, target.tenantId, target.leadId, runLog);
     await runAgentTurn(deps, job, pool, ctx, {
       channelSessionId: target.channelSessionId,
       conversationId: target.conversationId,
@@ -892,14 +892,14 @@ async function runFlowDrivenTurn(
         );
       },
     });
-    const result = await resultadoDoEnvioDoFollowup(pool,job.organization_id,job.id);
+    const result = await followUpSendResult(pool,job.organization_id,job.id);
     await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result });
     return;
   }
 
   if (input.purpose === 'classify') {
     const classes = input.classes ?? [];
-    const fuso = await fusoDaOrganizacao(pool, target.tenantId, runLog);
+    const fuso = await organizationTimeZone(pool, target.tenantId, runLog);
     const context = await getLeadContext(pool, deps.crmCfg, { tenantId: target.tenantId, leadId: target.leadId, fuso }, {
       historyLimit: deps.knobs.historyLimit,
       maxTokens: deps.knobs.maxContextTokens,
@@ -933,14 +933,14 @@ async function runFlowDrivenTurn(
 
 
     const conversationFromReply = context.context.conversation_id;
-    const jev = consultarJevNoFollowup(
+    const jev = consultJevInFollowup(
       pool,
       {
         organizationId: target.tenantId,
         contactId: target.leadId,
         jobId: job.id,
         conversationId: conversationFromReply,
-        mensagem: textoDoClienteNaUltimaMensagem([replyLocal2]),
+        mensagem: customerTextInLastMessage([replyLocal2]),
         classes,
         ...(input.hint !== undefined ? { dica: input.hint } : {}),
         idDaMensagem: () => idFromReply(pool, target.tenantId, conversationFromReply, replyLocal2),
@@ -987,7 +987,7 @@ async function runFlowDrivenTurn(
   const context = await getLeadContext(
     pool,
     deps.crmCfg,
-    { tenantId: target.tenantId, leadId: target.leadId, fuso: await fusoDaOrganizacao(pool, target.tenantId, runLog) },
+    { tenantId: target.tenantId, leadId: target.leadId, fuso: await organizationTimeZone(pool, target.tenantId, runLog) },
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
@@ -1056,7 +1056,7 @@ function interpolateReturnOfPayload(
     index === undefined || total === undefined
       ? text
       : text.replaceAll('{{volta}}', String(index)).replaceAll('{{voltas}}', String(total));
-  return contextLocal ? renderizarTextoDeFollowup(withReturn, contextLocal) : withReturn;
+  return contextLocal ? renderFollowupText(withReturn, contextLocal) : withReturn;
 }
 
 
@@ -1064,7 +1064,7 @@ type PassoSemIa =
   | {
       tipo: 'texto';
       body: string;
-      midia?: MidiaComLegenda;
+      midia?: CaptionedMedia;
 
       variacoes?: string[];
     }
@@ -1076,7 +1076,7 @@ type PassoSemIa =
   | { tipo: 'recusado'; motivo: string };
 
 
-export type MidiaComLegenda = { url: string; type: TipoDeMidiaComLegenda; mime: string };
+export type CaptionedMedia = { url: string; type: MediaTypeWithCaption; mime: string };
 
 async function resolveFlowSendBody(
   pool: pg.Pool,
@@ -1091,7 +1091,7 @@ async function resolveFlowSendBody(
 
     fixedMediaUrl: string | undefined;
     templateId: string | undefined;
-    templateValues: VariaveisDoModelo | undefined;
+    templateValues: TemplateVariables | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
   },
@@ -1118,7 +1118,7 @@ async function resolveFlowSendBody(
     if (input.fixedMediaUrl !== undefined) {
       const url = input.fixedMediaUrl.trim();
       if (url.length === 0) return { tipo: 'texto', body, ...(variations ? { variacoes: variations } : {}) };
-      const classified = classificarMidiaComLegenda(url);
+      const classified = classifyMediaWithCaption(url);
       if (!classified.ok) return { tipo: 'recusado', motivo: classified.motivo };
       return {
         tipo: 'texto',
@@ -1137,7 +1137,7 @@ async function resolveFlowSendBody(
   const body = rows[0]?.body;
   if (body !== undefined && body.length > 0) {
 
-    const contextLocal2 = await contextoDoContato(pool, tenantId, contactId);
+    const contextLocal2 = await contactContext(pool, tenantId, contactId);
     return { tipo: 'texto', body: interpolateReturnOfPayload(body, input.voltaIndex, input.voltaTotal, contextLocal2) };
   }
 
@@ -1160,7 +1160,7 @@ async function resolveModelApproved(
   tenantId: string,
   channelSessionId: string,
   metaTemplateId: string,
-  targetOfVariables: { contactId: string; variaveis: VariaveisDoModelo | undefined },
+  targetOfVariables: { contactId: string; variaveis: TemplateVariables | undefined },
 ): Promise<PassoSemIa | null> {
   const { rows } = await pool.query<{ name: string; language: string }>(
     `select name, language from meta_templates where organization_id = $1 and id = $2 limit 1`,
@@ -1168,7 +1168,7 @@ async function resolveModelApproved(
   );
   const targetLocal = rows[0];
   if (targetLocal === undefined) return null;
-  const row = await definicaoNaConexao<{ components: unknown; parameter_format: string; status: string }>(
+  const row = await connectionDefinition<{ components: unknown; parameter_format: string; status: string }>(
     pool,
     ['components', 'parameter_format', 'status'],
     { organizationId: tenantId, name: targetLocal.name, language: targetLocal.language, channelSessionId },
@@ -1192,7 +1192,7 @@ async function resolveModelApproved(
   let values: Record<string, string> = {};
   if (contract.slots.length > 0) {
     const data = await dataForVariables(pool, tenantId, targetOfVariables.contactId);
-    const resolution = resolverVariaveisDoModelo(contract, targetOfVariables.variaveis, data);
+    const resolution = resolveTemplateVariables(contract, targetOfVariables.variaveis, data);
     if (!resolution.ok) {
       return {
         tipo: 'recusado',
@@ -1226,7 +1226,7 @@ async function dataForVariables(
     ),
   ]);
   return {
-    nomeDoContato: nomeDoContato(contacts.rows[0] ?? null),
+    nomeDoContato: contactName(contacts.rows[0] ?? null),
     camposDoNegocio: deals.rows[0]?.custom_fields ?? {},
   };
 }
@@ -1247,7 +1247,7 @@ async function windowClosed(pool: pg.Pool, target: ReentrySendTarget, agora: Dat
   const rowLocal = rows[0];
   if (rowLocal === undefined) return false;
   const last = rowLocal.last_inbound_at === null ? null : new Date(rowLocal.last_inbound_at).toISOString();
-  return estadoDaJanela(rowLocal.provider, last, agora).tipo === 'fechada';
+  return windowState(rowLocal.provider, last, agora).tipo === 'fechada';
 }
 
 /**
@@ -1294,7 +1294,7 @@ async function sendFixedOutbound(
    */
   modelo?: { name: string; language: string; values: Record<string, string> },
 
-  mediaLocal?: MidiaComLegenda,
+  mediaLocal?: CaptionedMedia,
 
   variationsLocal?: readonly string[],
 ): Promise<EnvioFixoDesfecho> {
@@ -1311,7 +1311,7 @@ async function sendFixedOutbound(
     // contato bloqueado e as janelas continuam valendo (os três primeiros pelo
     // próprio `isLeadInHandoff` + `liberaEnvioComODono`, os demais na cadeia).
     // O veto da IA não é tocado aqui — este caminho só envia texto de operador.
-    const released = await liberaEnvioComODono(pool, {
+    const released = await allowSendWithOwner(pool, {
       organizationId: tenantId,
       contactId: leadId,
       enrollmentId:
@@ -1348,7 +1348,7 @@ async function sendFixedOutbound(
   const context = await getLeadContext(
     pool,
     deps.crmCfg,
-    { tenantId, leadId, fuso: await fusoDaOrganizacao(pool, tenantId, runLog) },
+    { tenantId, leadId, fuso: await organizationTimeZone(pool, tenantId, runLog) },
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
@@ -1362,17 +1362,17 @@ async function sendFixedOutbound(
 
 
 
-  const layersFromOrg = withLayerSemantic ? await lerCamadasDaOrg(pool, tenantId) : null;
+  const layersFromOrg = withLayerSemantic ? await readOrganizationLayers(pool, tenantId) : null;
   const layerSemanticEnabled =
     layersFromOrg !== null &&
-    camadaLigada(layersFromOrg.promessa_semantica, deps.knobs.promiseSemantic?.enabled === true);
+    isLayerEnabled(layersFromOrg.promessa_semantica, deps.knobs.promiseSemantic?.enabled === true);
 
 
   let corpo = body;
   if (variationsLocal !== undefined) {
     const knobsOfNumber = await loadSpinningKnobs(pool, tenantId, channelSessionId, runLog);
     const janela = await loadRecentCopies(pool, tenantId, channelSessionId, knobsOfNumber.windowSize);
-    const selected = redacaoQuePassaNaJanela(variationsLocal, janela, knobsOfNumber);
+    const selected = wordingAllowedInWindow(variationsLocal, janela, knobsOfNumber);
     if (selected === null) {
       return deferByRepetition(pool, job, target, runLog, clock, 'mass_identical');
     }
@@ -1414,7 +1414,7 @@ async function sendFixedOutbound(
       : {}),
     send: (finalBody) =>
 
-      enviarComSaidaConfiguravel(
+      sendWithConfigurableOptOut(
         {
           db: pool,
           organizationId: tenantId,
@@ -1554,8 +1554,8 @@ async function openingFromWindowOfTrigger(
   log: Parameters<typeof loadChannelKnobs>[3],
 ): Promise<Date | null> {
   const { knobs } = await loadChannelKnobs(pool, target.tenantId, target.channelSessionId, log);
-  if (janelaDeEnvioAberta(agora, knobs, false)) return null;
-  return proximaAberturaDaJanela(agora, knobs, false);
+  if (isSendWindowOpen(agora, knobs, false)) return null;
+  return nextWindowOpening(agora, knobs, false);
 }
 
 /**

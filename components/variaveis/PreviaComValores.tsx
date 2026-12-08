@@ -3,16 +3,16 @@
 import * as React from "react";
 
 import { useT } from "@/hooks/i18n/useT";
-import type { Resolvedor } from "@/lib/variaveis/catalogo";
-import { previaDoTexto } from "@/lib/variaveis/previa";
+import type { Resolver } from "@/lib/variaveis/catalogo";
+import { textPreview } from "@/lib/variaveis/previa";
 
-export function PreviaComValores({
+export function PreviewWithValues({
   texto: text,
   fonte: source,
   rotulo: label,
 }: {
   texto: string;
-  fonte: Resolvedor;
+  fonte: Resolver;
   rotulo?: string;
 }) {
   const t = useT();
@@ -20,7 +20,7 @@ export function PreviaComValores({
   return (
     <div className="space-y-1 rounded-md border border-border bg-surface-elevated/40 p-2">
       <p className="text-xs font-medium text-muted-foreground">{label ?? t("Preview")}</p>
-      <p className="text-sm whitespace-pre-line text-text-muted">{previaDoTexto(text, source)}</p>
+      <p className="text-sm whitespace-pre-line text-text-muted">{textPreview(text, source)}</p>
     </div>
   );
 }

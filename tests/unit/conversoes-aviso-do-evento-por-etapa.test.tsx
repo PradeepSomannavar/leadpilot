@@ -8,34 +8,34 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), message: vi.fn() }),
 }));
 vi.mock("@/app/actions/settings/salvarRegrasDeConversaoMeta", () => ({
-  salvarRegrasDeConversaoMeta: vi.fn(),
+  saveMetaConversionRules: vi.fn(),
 }));
 
-import { RegrasDeConversaoMeta } from "@/app/app/settings/conversoes/_regrasMeta";
-import type { EtapaAberta } from "@/app/app/settings/conversoes/_regrasGoogle";
+import { MetaConversionRules } from "@/app/app/settings/conversoes/_regrasMeta";
+import type { OpenStage } from "@/app/app/settings/conversoes/_regrasGoogle";
 import {
-  EVENTOS_DA_META,
-  EVENTOS_DE_ETAPA_NO_CANAL,
-  eventoDaEtapaTemSaida,
-  rotuloDoEventoDaMeta,
-  type EventoDaMeta,
-  type RegraDeConversaoMeta,
+  META_EVENTS,
+  CHANNEL_STAGE_EVENTS,
+  stageEventHasOutput,
+  metaEventLabel,
+  type MetaEvent,
+  type MetaConversionRule,
 } from "@/lib/conversoes/regras-meta";
 
-const STAGE: EtapaAberta = {
+const STAGE: OpenStage = {
   id: "et1",
   nome: "Quote sent",
   funil: "Comercial",
   primeira: false,
 };
 
-const OUT_CHANNEL = "OrderCreated" as EventoDaMeta;
+const OUT_CHANNEL = "OrderCreated" as MetaEvent;
 
-const IN_CHANNEL: EventoDaMeta = "InitiateCheckout";
+const IN_CHANNEL: MetaEvent = "InitiateCheckout";
 
 const ID_DO_NOTICE = `aviso-evento-fora-do-canal-${STAGE.id}`;
 
-const rule = (goalEvent: EventoDaMeta, enabled = true): RegraDeConversaoMeta => ({
+const rule = (goalEvent: MetaEvent, enabled = true): MetaConversionRule => ({
   id: "r1",
   stageId: STAGE.id,
   eventName: `MetaEtapa:${STAGE.id}`,
@@ -44,9 +44,9 @@ const rule = (goalEvent: EventoDaMeta, enabled = true): RegraDeConversaoMeta => 
   configuredAt: "2026-01-01T00:00:00Z",
 });
 
-function open(goalEvent: EventoDaMeta, connectionDirect: boolean, enabled = true) {
+function open(goalEvent: MetaEvent, connectionDirect: boolean, enabled = true) {
   return render(
-    <RegrasDeConversaoMeta
+    <MetaConversionRules
       etapas={[STAGE]}
       regras={[rule(goalEvent, enabled)]}
       idioma="en"
@@ -87,8 +87,8 @@ describe("the event warning that does not go out through the channel (#2457)", (
     expect(text).toContain("For this stage, pick one of these");
     expect(text).toContain("Meta direct connection");
 
-    for (const event of EVENTOS_DE_ETAPA_NO_CANAL) {
-      expect(text).toContain(rotuloDoEventoDaMeta(event));
+    for (const event of CHANNEL_STAGE_EVENTS) {
+      expect(text).toContain(metaEventLabel(event));
     }
 
     expect(text).not.toContain("Purchase");
@@ -112,13 +112,13 @@ describe("the event warning that does not go out through the channel (#2457)", (
 
 describe("the decision is the same list that shipping uses", () => {
   it("⭐ every selector option goes through the channel, also without direct connection", () => {
-    for (const { valor: value } of EVENTOS_DA_META) {
-      expect(eventoDaEtapaTemSaida(value, false), `o canal repassa ${value}`).toBe(true);
+    for (const { valor: value } of META_EVENTS) {
+      expect(stageEventHasOutput(value, false), `o canal repassa ${value}`).toBe(true);
     }
   });
 
   it("the name that the channel does not know has no way out without a direct connection, and it has", () => {
-    expect(eventoDaEtapaTemSaida(OUT_CHANNEL, false)).toBe(false);
-    expect(eventoDaEtapaTemSaida(OUT_CHANNEL, true)).toBe(true);
+    expect(stageEventHasOutput(OUT_CHANNEL, false)).toBe(false);
+    expect(stageEventHasOutput(OUT_CHANNEL, true)).toBe(true);
   });
 });

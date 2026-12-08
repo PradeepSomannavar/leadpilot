@@ -1,24 +1,24 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 
 
-export async function apresentacaoDoCatalogoLigada(
+export async function catalogPresentationEnabled(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<boolean> {
-  return (await capacidadesDaOrganizacao(admin, organizationId)).includes("apresentacao_do_catalogo");
+  return (await organizationCapabilities(admin, organizationId)).includes("apresentacao_do_catalogo");
 }
 
 
-export async function apresentacaoOferecidaNoTurno(
+export async function presentationOfferedInTurn(
   admin: SupabaseClient,
   db: Queryable,
   organizationId: string,
   log: { warn: (message: string, context?: Record<string, unknown>) => void },
 ): Promise<boolean> {
-  if (!(await apresentacaoDoCatalogoLigada(admin, organizationId))) return false;
+  if (!(await catalogPresentationEnabled(admin, organizationId))) return false;
   try {
     const { rows } = await db.query<{ ativa: boolean }>(
       `select exists(

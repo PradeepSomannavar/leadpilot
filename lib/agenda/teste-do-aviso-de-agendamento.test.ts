@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";
-import type { DepsDoAvisoDeTeste } from "@/lib/escalacao/aviso-de-teste";
-import { decidirEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
+import type { NoticeChannel } from "@/lib/escalacao/aviso-ao-suporte";
+import type { TestNoticeDeps } from "@/lib/escalacao/aviso-de-teste";
+import { decideSpacing } from "@/lib/agent-engine/pacing/ledger-supabase";
 
-import { ESPERA_MAXIMA_DO_GRUPO_MS, enviarTesteDoAvisoDeAgendamento } from "./teste-do-aviso-de-agendamento";
+import { MAX_GROUP_WAIT_MS, sendAppointmentNoticeTest } from "./teste-do-aviso-de-agendamento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
@@ -12,15 +12,15 @@ const PHONE = "+5531998966398";
 const GROUP = "120363000000000001@g.us";
 const NOW = new Date("2026-10-25T12:00:00.000Z");
 
-const channel: CanalDoAviso = { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
+const channel: NoticeChannel = { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
 
-type Decision = Awaited<ReturnType<DepsDoAvisoDeTeste["pacing"]["decide"]>>;
+type Decision = Awaited<ReturnType<TestNoticeDeps["pacing"]["decide"]>>;
 
 function scenario(options: { decisoes?: Decision[]; enviaGrupo?: () => Promise<{ externalId: string | null }> } = {}) {
   const sent: string[] = [];
   let clock = NOW.getTime();
   const decisions = [...(options.decisoes ?? [])];
-  const deps: DepsDoAvisoDeTeste = {
+  const deps: TestNoticeDeps = {
     db: {
       carregaCanal: vi.fn(async () => channel),
       marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
@@ -61,7 +61,7 @@ const entry = (group: string | null) => ({
 describe("'Send test' for appointment notices also sends to the group (issue #1)", () => {
   it("without a chosen group sends only to the number and reports no group", async () => {
     const { deps, enviados: sent, esperar: wait } = scenario();
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(null), wait);
+    const r = await sendAppointmentNoticeTest(deps, entry(null), wait);
 
     expect(r.enviado).toBe(true);
     expect(r.grupo).toBeNull();
@@ -70,7 +70,7 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
 
   it("with a chosen group sends to both number and group and reports both sent", async () => {
     const { deps, enviados: sent, esperar: wait } = scenario();
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
+    const r = await sendAppointmentNoticeTest(deps, entry(GROUP), wait);
 
     expect(r.enviado).toBe(true);
     expect(r.grupo).toEqual({ enviado: true });
@@ -84,7 +84,7 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
     const { deps, enviados: sent, esperar: wait } = scenario({
       decisoes: [{ liberado: true }, { liberado: false, motivo: "espacamento", liberaEm: releaseAt } as Decision],
     });
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
+    const r = await sendAppointmentNoticeTest(deps, entry(GROUP), wait);
 
     expect(wait).toHaveBeenCalledWith(1_500);
     expect(r.grupo).toEqual({ enviado: true });
@@ -97,7 +97,7 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
     let lastSent: Date | null = null;
     const releasedAt: number[] = [];
     deps.pacing.decide = vi.fn(async (_o, _c, now: Date) => {
-      const d = decidirEspacamento({
+      const d = decideSpacing({
         agora: now,
         estado: { lastSentAt: lastSent, sentToday: 0, numberActivatedAt: null },
         throttleMs: 1_200,
@@ -114,7 +114,7 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
       lastSent = now;
     });
 
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
+    const r = await sendAppointmentNoticeTest(deps, entry(GROUP), wait);
 
     expect(r.grupo).toEqual({ enviado: true });
     expect(sent).toEqual(["5531998966398@c.us", GROUP]);
@@ -123,11 +123,11 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
   });
 
   it("does not wait excessively: the group returns a reason and the number remains sent", async () => {
-    const releaseAt = new Date(NOW.getTime() + ESPERA_MAXIMA_DO_GRUPO_MS + 1);
+    const releaseAt = new Date(NOW.getTime() + MAX_GROUP_WAIT_MS + 1);
     const { deps, esperar: wait } = scenario({
       decisoes: [{ liberado: true }, { liberado: false, motivo: "espacamento", liberaEm: releaseAt } as Decision],
     });
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
+    const r = await sendAppointmentNoticeTest(deps, entry(GROUP), wait);
 
     expect(wait).not.toHaveBeenCalled();
     expect(r.enviado).toBe(true);
@@ -140,7 +140,7 @@ describe("'Send test' for appointment notices also sends to the group (issue #1)
         throw new Error("group not found");
       },
     });
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
+    const r = await sendAppointmentNoticeTest(deps, entry(GROUP), wait);
 
     expect(r.enviado).toBe(true);
     expect(r.grupo).toEqual({ enviado: false, codigo: "falha_no_envio" });

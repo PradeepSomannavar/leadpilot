@@ -2,7 +2,7 @@
 import type pg from 'pg';
 
 import { embedText } from '@/lib/ai/embed';
-import { MODELO_DE_EMBEDDING_DO_GOOGLE } from '@/lib/ai/embeddings/chave';
+import { GOOGLE_EMBEDDING_MODEL } from '@/lib/ai/embeddings/chave';
 import type { Citation } from '@/lib/ai/citations/types';
 import type { Logger } from '../obs/logger';
 
@@ -70,7 +70,7 @@ export async function searchKnowledge(
            from fn_buscar_trechos_das_fontes($1, $2::uuid[], $3::vector, $4, $5, $6)`,
           [args.organizationId, sources, vec, args.topK, FLOOR_SIMILARITY, model],
         )
-      : model === MODELO_DE_EMBEDDING_DO_GOOGLE
+      : model === GOOGLE_EMBEDDING_MODEL
         ?
 
           { rows: [] as KnowledgeHit[] }

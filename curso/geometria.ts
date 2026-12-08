@@ -1,4 +1,4 @@
-export function caixaNaFoto(
+export function boxInScreenshot(
   b: { x: number; y: number; width: number; height: number },
   width: number,
   height: number,

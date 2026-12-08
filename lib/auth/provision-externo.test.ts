@@ -69,7 +69,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { provisionExternalTenant, slugDoProvisionamento: provisioningSlug, ProvisionConflictError, EmailJaTemContaError: EmailAlreadyHasAccountError } =
+const { provisionExternalTenant, provisioningSlug: provisioningSlug, ProvisionConflictError, EmailAlreadyHasAccountError: EmailAlreadyHasAccountError } =
   await import(
   "./provision"
 );

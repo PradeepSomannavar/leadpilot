@@ -10,17 +10,17 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: () => ({ status: "SUBSCRIBED", ultimaEntrega: null }),
 }));
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
-  useRefetchDeSeguranca: () => undefined,
+  useSafetyRefetch: () => undefined,
 }));
 
-import { chaveDoQuadro, useBoard } from "@/hooks/kanban/useBoard";
+import { boardKey, useBoard } from "@/hooks/kanban/useBoard";
 import { makeQueryClient } from "@/lib/query/client";
 
 const PIPE = "pipe-1";
 
 function clientWithFreshBoard(): QueryClient {
   const qc = makeQueryClient();
-  qc.setQueryData(chaveDoQuadro(PIPE), { pipeline: { id: PIPE }, stages: [], leads: [] });
+  qc.setQueryData(boardKey(PIPE), { pipeline: { id: PIPE }, stages: [], leads: [] });
   return qc;
 }
 

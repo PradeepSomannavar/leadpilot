@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
+import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
 
 function scriptOf(html: string): string {
   return html.match(/<script>(.*?)<\/script>/)![1]!;
@@ -10,7 +10,7 @@ function scriptOf(html: string): string {
 
 describe("a ponte de volta", () => {
   it("delivers 200 same-origin, without `Location`, with the destination in the script and fallback", async () => {
-    const response = respostaDePonte("/app/inbox?aba=1", "Central de Teste", "Voltando para o sistema…");
+    const response = bridgeResponse("/app/inbox?aba=1", "Central de Teste", "Voltando para o sistema…");
     const html = await response.text();
     const script = scriptOf(html);
 
@@ -33,7 +33,7 @@ describe("a ponte de volta", () => {
   });
 
   it("escapes tag, message and destination — nothing from outside gets in like HTML", async () => {
-    const response = respostaDePonte(
+    const response = bridgeResponse(
       '/app/a"><img src=x onerror=1>',
       "Marca <b>& Cia</b>",
       "Voltando & voltando",
@@ -51,7 +51,7 @@ describe("a ponte de volta", () => {
 
   it("destination with `</script>` does not close the script: just one, and the hash remains valid", async () => {
     const sujo = "/app/</script><script>alert(1)</script>";
-    const response = respostaDePonte(sujo, "Central de Teste", "Voltando para o sistema…");
+    const response = bridgeResponse(sujo, "Central de Teste", "Voltando para o sistema…");
     const html = await response.text();
     const script = scriptOf(html);
 

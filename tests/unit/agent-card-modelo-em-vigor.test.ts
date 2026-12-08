@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { modeloEmVigor } from "@/app/app/ai/agents/_components/AgentCard";
+import { activeTemplate } from "@/app/app/ai/agents/_components/AgentCard";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
 function agent(over: Partial<AgentRow>): AgentRow {
@@ -28,7 +28,7 @@ function agent(over: Partial<AgentRow>): AgentRow {
 describe("model shown on the agent card", () => {
   it("does not repeat the model in place of the provider", () => {
 
-    expect(modeloEmVigor(agent({ model: "claude-sonnet-4-6" }))).toBe("claude-sonnet-4-6");
+    expect(activeTemplate(agent({ model: "claude-sonnet-4-6" }))).toBe("claude-sonnet-4-6");
   });
 
   it("shows the model of the PUBLISHED version, not the one in the registration", () => {
@@ -39,15 +39,15 @@ describe("model shown on the agent card", () => {
       published_version_id: "v7",
       versao_publicada: { provider: "anthropic", model: "claude-sonnet-5" },
     });
-    expect(modeloEmVigor(a)).toBe("anthropic · claude-sonnet-5");
+    expect(activeTemplate(a)).toBe("anthropic · claude-sonnet-5");
   });
 
   it("maintains provider · model for legacy rag_bot, where column is the source", () => {
     const a = agent({ kind: "rag_bot", model: "anthropic/claude-sonnet-4-6" });
-    expect(modeloEmVigor(a)).toBe("anthropic · claude-sonnet-4-6");
+    expect(activeTemplate(a)).toBe("anthropic · claude-sonnet-4-6");
   });
 
   it("an agent with no model does not invent one", () => {
-    expect(modeloEmVigor(agent({ model: "" }))).toBe("—");
+    expect(activeTemplate(agent({ model: "" }))).toBe("—");
   });
 });

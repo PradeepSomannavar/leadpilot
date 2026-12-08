@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { montarContextoDaRevisao } from "./contexto-da-revisao";
+import { buildReviewContext } from "./contexto-da-revisao";
 
 describe("contexto de elegibilidade do revisor", () => {
   it("conserva quem declarou requisito e pergunta seguinte, sem misturar regra/perfil", () => {
-    const c = montarContextoDaRevisao([
+    const c = buildReviewContext([
       { direction: "inbound", body: "Sou da categoria A do programa." },
       { direction: "outbound", body: "Vamos verificar condições da demonstração." },
       { direction: "inbound", body: "Quantas sessões posso fazer?" },
@@ -17,7 +17,7 @@ describe("contexto de elegibilidade do revisor", () => {
   });
   it("preserva perfil inicial e pergunta atual de histórico colado sem ultrapassar orçamento", () => {
     const body = "Cliente: pertenço à categoria A.\n" + "Resposta anterior. ".repeat(6000) + "\nCliente: qual a oferta aplicável?";
-    const c = montarContextoDaRevisao([{ direction: "inbound", body }], null, "2026-01-01T10:00:00Z", "UTC");
+    const c = buildReviewContext([{ direction: "inbound", body }], null, "2026-01-01T10:00:00Z", "UTC");
     expect(c.mensagens[0]?.texto).toContain("categoria A");
     expect(c.mensagens[0]?.texto).toContain("qual a oferta aplicável");
     expect(c.mensagens[0]?.texto.length).toBeLessThanOrEqual(48000);
@@ -26,7 +26,7 @@ describe("contexto de elegibilidade do revisor", () => {
   it("limita histórico/resumo sem modificar mensagens do chamador", () => {
     const input = Array.from({ length: 20 }, (_, i) => ({ direction: "inbound", body: `${i}: ` + "z".repeat(10000) }));
     const original = JSON.stringify(input);
-    const c = montarContextoDaRevisao(input, "r".repeat(5000), "2026-01-01T10:00:00Z", "UTC");
+    const c = buildReviewContext(input, "r".repeat(5000), "2026-01-01T10:00:00Z", "UTC");
     expect(c.mensagens.length).toBeLessThanOrEqual(100);
     expect(c.mensagens.reduce((n, m) => n + m.texto.length, 0)).toBeLessThanOrEqual(48000);
     expect(c.mensagens.at(-1)?.texto).toContain("19:");
@@ -36,7 +36,7 @@ describe("contexto de elegibilidade do revisor", () => {
   });
   it("mantém inteira uma conversa na janela de vinte mensagens, inclusive o perfil inicial", () => {
     const input = Array.from({ length: 20 }, (_, i) => ({ direction: i % 2 ? "outbound" : "inbound", body: `${i}: ` + "x".repeat(1000) }));
-    const c = montarContextoDaRevisao(input, "Resumo conhecido", "2026-01-01T10:00:00Z", "UTC");
+    const c = buildReviewContext(input, "Resumo conhecido", "2026-01-01T10:00:00Z", "UTC");
     expect(c.mensagens.map(m => m.texto)).toEqual(input.map(m => m.body));
     expect(c.limitado).toBe(false);
   });

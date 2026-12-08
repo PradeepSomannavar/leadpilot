@@ -2,7 +2,7 @@ import { assertAgentOperationPg, type AgentOperationContext } from "@/lib/ai/age
 import { assertApprovedReplyPg } from "@/lib/ai/replies/delivery";
 import { assertMeetingDeliveryPg } from "@/lib/agenda/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
-import { withAgendaEffect, guardAgendaEffect } from "@/lib/agenda/efeito";
+import { withCalendarEffect, guardCalendarEffect } from "@/lib/agenda/efeito";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Queryable, JobRow } from "@/lib/agent-engine/queue/queue";
 import type { ToolSet } from "@/lib/agent-engine/edge/llm/run-model-call";
@@ -48,7 +48,7 @@ export async function requireCurrentServiceBoundary(
   );
 }
 
-export function foraDaFronteira<T>(action: () => Promise<T>): Promise<T> {
+export function isOutsideBoundary<T>(action: () => Promise<T>): Promise<T> {
   return execution.exit(action);
 }
 export function currentExecutionBoundary(): ServiceBoundary | null {
@@ -110,7 +110,7 @@ export async function guardServiceEffect(): Promise<void> {
       jobClaim: claim!,
     });
   }
-  await guardAgendaEffect();
+  await guardCalendarEffect();
 }
 
 export async function withServiceBoundary<T>(
@@ -149,7 +149,7 @@ export async function withServiceJob<T>(
   await requireCurrentAutonomousTurn(db, job);
   return execution.run({ db, boundary, job }, () =>
     job.kind === "followup_turn" && job.contact_id
-      ? withAgendaEffect(
+      ? withCalendarEffect(
           db,
           {
             organizationId: job.organization_id,

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "02910000-0000-4000-8000-000000000001";
 
@@ -119,7 +119,7 @@ describe("0291 — the passage respects the visibility of the conversation", () 
           values ('${ORG}', '${CONTACT}', '${CONVERSATION}', 'engine', 'pedido_explicito',
                   'requested_human', 'forjado');`);
       } catch (err) {
-        error = motivoDoErro(err);
+        error = errorReason(err);
       }
       expect(error, `${who} inseriu na tabela SEM erro — a escrita está exposta`).not.toBeNull();
       expect(error).toContain("permission denied");
@@ -138,7 +138,7 @@ describe("0291 — the passage respects the visibility of the conversation", () 
         try {
           sql(`${member(who)}\n${command}`);
         } catch (err) {
-          error = motivoDoErro(err);
+          error = errorReason(err);
         }
         expect(error, `${who} executou "${command.slice(0, 40)}…" sem erro`).not.toBeNull();
         expect(error).toContain("permission denied");
@@ -160,7 +160,7 @@ describe("0291 — the passage respects the visibility of the conversation", () 
              set reconhecido_por = '${ATTENDANT}', reconhecido_em = null
            where id = '${HANDOFF}';`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "o banco aceitou dono sem data de reconhecimento").not.toBeNull();
     expect(error).toContain("passagens_reconhecimento_coerente");
@@ -180,7 +180,7 @@ describe("0291 — the passage respects the visibility of the conversation", () 
              set tentativas = '{"o_que":"isto nao e uma lista"}'::jsonb
            where id = '${HANDOFF}';`);
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "o banco aceitou `tentativas` que não é array").not.toBeNull();
     expect(error).toContain("tentativas");

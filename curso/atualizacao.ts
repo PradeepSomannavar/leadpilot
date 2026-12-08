@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 
 const Language = z.enum(["pt-BR", "es"]);
-export type IdiomaDoPlano = z.infer<typeof Language>;
+export type PlanLanguage = z.infer<typeof Language>;
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const id = z.string().regex(/^[a-z0-9-]+$/);
 const Publication = z.object({
@@ -25,14 +25,14 @@ type MapModule = z.infer<typeof MapModule>;
 type MapNiche = z.infer<typeof MapNiche>;
 type Reason = { arquivo: string | null; motivo: string };
 
-export type PlanoDeAtualizacao = {
+export type UpdatePlan = {
   versao: 1;
   base: string | null;
   head: string;
   origem_base: "publicacao_versionada" | "informada" | "ausente";
   modo: "completa" | "candidatos" | "sem-recaptura";
-  idiomas: IdiomaDoPlano[];
-  idiomas_sem_publicacao: IdiomaDoPlano[];
+  idiomas: PlanLanguage[];
+  idiomas_sem_publicacao: PlanLanguage[];
   arquivos_alterados: string[];
   arquivos_sem_impacto_visual_direto: string[];
   modulos_candidatos: Array<{ id: string; tela: string; licoes: string[]; razoes: Reason[] }>;
@@ -102,19 +102,19 @@ function withoutDirectVisualImpact(file: string): boolean {
     || /^curso\/(saida\/|publicacao\.json$|atualizacao\.ts$|planejar-atualizacao\.ts$)/.test(file);
 }
 
-export function planejarAtualizacao(options: {
+export function planUpdate(options: {
   repositorio: string;
   head?: string;
   base?: string;
-  idiomas?: IdiomaDoPlano[];
-}): PlanoDeAtualizacao {
+  idiomas?: PlanLanguage[];
+}): UpdatePlan {
   const { repositorio: repository } = options;
   const head = commit(repository, options.head ?? "HEAD", "head");
   const languages = [...new Set(z.array(Language).min(1).parse(options.idiomas ?? ["pt-BR", "es"]))].sort();
   const { modulos: modules, nichos: niches } = catalog(repository, head);
   let base: string | null = null;
-  let origin: PlanoDeAtualizacao["origem_base"] = "ausente";
-  let published: IdiomaDoPlano[] = [];
+  let origin: UpdatePlan["origem_base"] = "ausente";
+  let published: PlanLanguage[] = [];
   const fullRun: string[] = [];
   let incompleteReceipt = false;
   const courseFiles = git(repository, ["ls-tree", "-z", "--name-only", head, "--", "curso/publicacao.json"]);

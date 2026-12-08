@@ -1,5 +1,5 @@
 
-export interface PedidoDeNegocioNovo {
+export interface NewDealRequest {
 
   modo: string | null | undefined;
 
@@ -8,11 +8,11 @@ export interface PedidoDeNegocioNovo {
   donoDaCarteira: string | null;
 }
 
-export function recusaNegocioNaCarteiraDeOutro(entry: PedidoDeNegocioNovo): boolean {
+export function rejectDealInAnotherPortfolio(entry: NewDealRequest): boolean {
   if (entry.modo !== "own") return false;
   if (!entry.donoDaCarteira) return false;
   return entry.donoDaCarteira !== entry.criadorId;
 }
 
 
-export const MOTIVO_DA_RECUSA = "This client belongs to another rep's portfolio. A new deal is born with the portfolio owner.";
+export const REJECTION_REASON = "This client belongs to another rep's portfolio. A new deal is born with the portfolio owner.";

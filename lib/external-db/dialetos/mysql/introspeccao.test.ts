@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { consultarMock: queryMock } = vi.hoisted(() => ({ consultarMock: vi.fn() }));
-vi.mock("./conexao", () => ({ consultarMysql: queryMock }));
+vi.mock("./conexao", () => ({ queryMysql: queryMock }));
 
-import { colunasDaTabelaMysql, descreverTabelaMysql, listarTabelasMysql } from "./introspeccao";
+import { mysqlTableColumns, describeMysqlTable, listMysqlTables } from "./introspeccao";
 import type { PoolMysql } from "./conexao";
 
 const POOL = {} as PoolMysql;
@@ -28,7 +28,7 @@ beforeEach(() => queryMock.mockReset());
 describe("listarTabelasMysql", () => {
   it("pins database using parameters, never concatenation, with lowercase aliases", async () => {
     queryMock.mockResolvedValue({ rows: [], fields: [] });
-    await listarTabelasMysql(POOL, "wp");
+    await listMysqlTables(POOL, "wp");
     const [, sql, values] = queryMock.mock.calls[0]!;
     expect(values).toEqual(["wp", "wp"]);
     expect(sql).toContain("c.table_schema = ?");
@@ -47,7 +47,7 @@ describe("listarTabelasMysql", () => {
       ],
       fields: [],
     });
-    const tables = await listarTabelasMysql(POOL, "wp");
+    const tables = await listMysqlTables(POOL, "wp");
     expect(tables).toHaveLength(2);
     expect(tables[0]).toEqual({
       schema: "wp",
@@ -65,27 +65,27 @@ describe("listarTabelasMysql", () => {
 
   it("comma-separated composite PK becomes a list in index order", async () => {
     queryMock.mockResolvedValue({ rows: [row({ chave_primaria: "org_id,id" })], fields: [] });
-    const [t] = await listarTabelasMysql(POOL, "wp");
+    const [t] = await listMysqlTables(POOL, "wp");
     expect(t!.chavePrimaria).toEqual(["org_id", "id"]);
   });
 });
 
 describe("descreverTabelaMysql / colunasDaTabelaMysql", () => {
   it("schemas different from connection database are absent without querying", async () => {
-    await expect(descreverTabelaMysql(POOL, "wp", "mysql", "user")).resolves.toBeNull();
+    await expect(describeMysqlTable(POOL, "wp", "mysql", "user")).resolves.toBeNull();
     expect(queryMock).not.toHaveBeenCalled();
   });
 
   it("describes existing database tables; missing returns null; columns become Set", async () => {
     queryMock.mockResolvedValueOnce({ rows: [row(), row({ coluna: "total", posicao: 2 })], fields: [] });
-    const d = await descreverTabelaMysql(POOL, "wp", "wp", "pedidos");
+    const d = await describeMysqlTable(POOL, "wp", "wp", "pedidos");
     expect(d?.nome).toBe("pedidos");
     expect(queryMock.mock.calls[0]![2]).toEqual(["wp", "wp", "pedidos"]);
 
     queryMock.mockResolvedValueOnce({ rows: [], fields: [] });
-    await expect(descreverTabelaMysql(POOL, "wp", "wp", "nada")).resolves.toBeNull();
+    await expect(describeMysqlTable(POOL, "wp", "wp", "nada")).resolves.toBeNull();
 
     queryMock.mockResolvedValueOnce({ rows: [row(), row({ coluna: "total", posicao: 2 })], fields: [] });
-    await expect(colunasDaTabelaMysql(POOL, "wp", "wp", "pedidos")).resolves.toEqual(new Set(["id", "total"]));
+    await expect(mysqlTableColumns(POOL, "wp", "wp", "pedidos")).resolves.toEqual(new Set(["id", "total"]));
   });
 });

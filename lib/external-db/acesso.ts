@@ -1,33 +1,33 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 
-import { carregarConexao, type MotivoSemConexao } from "./credenciais";
-import type { Dialeto } from "./dialeto";
-import { abrirDialeto } from "./drivers";
-import { validarHostDeBanco } from "./guardas";
-import type { ConexaoExterna } from "./types";
+import { loadConnection, type NoConnectionReason } from "./credenciais";
+import type { Dialect } from "./dialeto";
+import { openDialect } from "./drivers";
+import { validateDatabaseHost } from "./guardas";
+import type { ExternalConnection } from "./types";
 
-export type MotivoAcesso = MotivoSemConexao | "host_bloqueado" | "dns_falhou" | "modulo_desligado";
+export type AccessReason = NoConnectionReason | "host_bloqueado" | "dns_falhou" | "modulo_desligado";
 
-export type Acesso =
-  | { ok: true; conexao: ConexaoExterna; dialeto: Dialeto }
-  | { ok: false; motivo: MotivoAcesso };
+export type Access =
+  | { ok: true; conexao: ExternalConnection; dialeto: Dialect }
+  | { ok: false; motivo: AccessReason };
 
-export async function abrirAcesso(
+export async function openAccess(
   admin: SupabaseClient,
   organizationId: string,
   connectionId: string,
-): Promise<Acesso> {
+): Promise<Access> {
 
 
-  if (!(await moduloLigado(admin, "banco_externo"))) return { ok: false, motivo: "modulo_desligado" };
+  if (!(await isModuleEnabled(admin, "banco_externo"))) return { ok: false, motivo: "modulo_desligado" };
 
-  const leitura = await carregarConexao(admin, organizationId, connectionId);
+  const leitura = await loadConnection(admin, organizationId, connectionId);
   if (!leitura.ok) return { ok: false, motivo: leitura.motivo };
 
-  const target = await validarHostDeBanco(leitura.conexao.host);
+  const target = await validateDatabaseHost(leitura.conexao.host);
 
 
   if (!target.ok) {
@@ -40,6 +40,6 @@ export async function abrirAcesso(
   return {
     ok: true,
     conexao: leitura.conexao,
-    dialeto: abrirDialeto(leitura.conexao),
+    dialeto: openDialect(leitura.conexao),
   };
 }

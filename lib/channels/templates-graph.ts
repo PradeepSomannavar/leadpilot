@@ -17,14 +17,14 @@ interface RawTemplate {
   error?: { message?: string; code?: number | string; type?: string };
 }
 
-export interface CredencialDosModelos {
+export interface TemplateCredential {
   wabaId: string;
   token: string;
 }
 
 type Scope = ChannelTenantScope & { sessionRef: string };
 
-export class ErroDeModelosDaGraph extends Error {
+export class GraphTemplateError extends Error {
   constructor(
     message: string,
     readonly status: number | null,
@@ -35,9 +35,9 @@ export class ErroDeModelosDaGraph extends Error {
   }
 }
 
-export interface FonteDosModelos {
+export interface SourceOfTemplates {
   base: () => string;
-  credencial: (scope: Scope) => Promise<CredencialDosModelos>;
+  credencial: (scope: Scope) => Promise<TemplateCredential>;
   rotulo: string;
 }
 
@@ -66,16 +66,16 @@ function errorOfGraph(
   res: Response,
   json: RawTemplate | null,
   action: string,
-): ErroDeModelosDaGraph {
+): GraphTemplateError {
   const codeLocal2 = json?.error?.code === undefined || json?.error?.code === null ? null : String(json.error.code);
-  return new ErroDeModelosDaGraph(
+  return new GraphTemplateError(
     `${label}_${action}: ${res.status} ${json?.error?.message ?? ""}`.trim(),
     res.status,
     codeLocal2,
   );
 }
 
-export function operacoesDeModelos(source: FonteDosModelos): ChannelTemplateOps {
+export function templateOperations(source: SourceOfTemplates): ChannelTemplateOps {
   const { base, credencial: credential, rotulo: labelLocal } = source;
 
   function sameSource(url: string, baseOfSource: string): boolean {
@@ -87,7 +87,7 @@ export function operacoesDeModelos(source: FonteDosModelos): ChannelTemplateOps 
   }
 
   async function scanTemplates(
-    c: CredencialDosModelos,
+    c: TemplateCredential,
     fields: string,
     inEach: (t: RawTemplate) => boolean,
     nameLocal?: string,
@@ -111,7 +111,7 @@ export function operacoesDeModelos(source: FonteDosModelos): ChannelTemplateOps 
   }
 
   async function idOfVariant(
-    c: CredencialDosModelos,
+    c: TemplateCredential,
     name: string,
     language: string,
   ): Promise<string> {
@@ -130,7 +130,7 @@ export function operacoesDeModelos(source: FonteDosModelos): ChannelTemplateOps 
     );
     const id = matches[0];
     if (!id) {
-      throw new ErroDeModelosDaGraph(
+      throw new GraphTemplateError(
         `${labelLocal}_variante_ausente: ${name} (${language}) isn't on this account.`,
         null,
         null,
@@ -140,7 +140,7 @@ export function operacoesDeModelos(source: FonteDosModelos): ChannelTemplateOps 
   }
 
   async function post(
-    c: CredencialDosModelos,
+    c: TemplateCredential,
     path: string,
     body: Record<string, unknown>,
   ): Promise<ChannelTemplate> {
@@ -202,8 +202,8 @@ export function operacoesDeModelos(source: FonteDosModelos): ChannelTemplateOps 
   };
 }
 
-export function erroDePermissaoDeGestao(err: unknown): boolean {
-  if (err instanceof ErroDeModelosDaGraph) {
+export function managementPermissionError(err: unknown): boolean {
+  if (err instanceof GraphTemplateError) {
     if (err.status === 403) return true;
     if (err.codigo === "200" || err.codigo === "10") return true;
   }

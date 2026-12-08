@@ -3,10 +3,10 @@ import { describe, it, expect } from "vitest";
 import { computeDueAt } from "@/lib/lgpd/sla";
 import {
   HOLIDAYS_BR_ISO,
-  PRIMEIRO_ANO_COBERTO,
-  PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA,
-  ULTIMO_ANO_COBERTO,
-  feriadosDoBrasilDoAno,
+  FIRST_COVERED_YEAR,
+  FIRST_BLACK_AWARENESS_DAY_YEAR,
+  LAST_COVERED_YEAR,
+  brazilHolidaysForYear,
 } from "@/lib/lgpd/holidays-br";
 
 /** Parse a YYYY-MM-DD string as a UTC Date */
@@ -68,8 +68,8 @@ describe("computeDueAt — business day SLA calculator", () => {
   });
 
   it("HOLIDAYS_BR_ISO covers 12 holidays per year until 2023 and 13 from 2024 onwards (#2413, #2421)", () => {
-    const yearsOf12 = PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA - PRIMEIRO_ANO_COBERTO;
-    const yearsOf13 = ULTIMO_ANO_COBERTO - PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA + 1;
+    const yearsOf12 = FIRST_BLACK_AWARENESS_DAY_YEAR - FIRST_COVERED_YEAR;
+    const yearsOf13 = LAST_COVERED_YEAR - FIRST_BLACK_AWARENESS_DAY_YEAR + 1;
     expect(HOLIDAYS_BR_ISO).toHaveLength(12 * yearsOf12 + 13 * yearsOf13);
 
     for (const data of ["2026-01-01", "2026-04-21", "2026-09-07", "2026-12-25"]) {
@@ -88,7 +88,7 @@ describe("computeDueAt — business day SLA calculator", () => {
       [2030, "2030-03-04", "2030-03-05", "2030-04-19", "2030-06-20"],
     ];
     for (const [year, second, tuesday, fridaySaint, bodyOfDeus] of known) {
-      const holidays = feriadosDoBrasilDoAno(year);
+      const holidays = brazilHolidaysForYear(year);
       expect(holidays).toHaveLength(13);
       expect(holidays).toContain(second);
       expect(holidays).toContain(tuesday);
@@ -104,15 +104,15 @@ describe("computeDueAt — business day SLA calculator", () => {
 
   it("coverage reaches the current year + 2 — otherwise the term counts without holidays (#2413)", () => {
     const target = new Date().getFullYear() + 2;
-    expect(ULTIMO_ANO_COBERTO).toBeGreaterThanOrEqual(target);
+    expect(LAST_COVERED_YEAR).toBeGreaterThanOrEqual(target);
     expect(HOLIDAYS_BR_ISO).toContain(`${target}-12-25`);
-    expect(feriadosDoBrasilDoAno(target)).toHaveLength(13);
+    expect(brazilHolidaysForYear(target)).toHaveLength(13);
   });
 
   it("11/20 is a holiday from 2024 onwards, not before (#2421)", () => {
-    expect(PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA).toBe(2024);
+    expect(FIRST_BLACK_AWARENESS_DAY_YEAR).toBe(2024);
     expect(HOLIDAYS_BR_ISO).not.toContain("2023-11-20");
-    expect(feriadosDoBrasilDoAno(2023)).toHaveLength(12);
+    expect(brazilHolidaysForYear(2023)).toHaveLength(12);
     for (const year of [2024, 2026, 2030, 2100]) {
       expect(HOLIDAYS_BR_ISO).toContain(`${year}-11-20`);
     }
@@ -143,7 +143,7 @@ describe("computeDueAt — business day SLA calculator", () => {
       for (const day of [`${year}-01-01`, second, tuesday, fridaySaint, bodyOfDeus]) {
         expect(HOLIDAYS_BR_ISO).toContain(day);
       }
-      const holidays = feriadosDoBrasilDoAno(year);
+      const holidays = brazilHolidaysForYear(year);
       expect(holidays).toContain(second);
       expect(holidays).toContain(tuesday);
       expect(holidays).toContain(fridaySaint);

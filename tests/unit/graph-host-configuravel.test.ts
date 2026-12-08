@@ -115,8 +115,8 @@ describe("with FALSE host pointed out, nothing goes out to graph.facebook.com", 
   it("the AD axis obeys its own knob and does not inherit that of the channel", async () => {
 
     process.env.META_ADS_GRAPH_BASE_URL = HOST_FALSE;
-    const { transporteMeta: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
-    const { montarUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+    const { metaTransport: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
+    const { buildUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
 
     const outcome = await transportGoal.enviar(
       { datasetId: "dataset-de-prova", accessToken: "token-de-anuncio", testEventCode: null } as never,
@@ -164,7 +164,7 @@ describe("without configuration, the behavior is as before — the ruler", () =>
 
   it("the ad axis, without the variable, talks to the real host in HIS version", async () => {
     delete process.env.META_ADS_GRAPH_BASE_URL;
-    const { montarUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+    const { buildUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
     expect(buildUrl("act_123/insights", { fields: "cpm" }).startsWith("https://graph.facebook.com/v22.0/")).toBe(true);
   });
 });

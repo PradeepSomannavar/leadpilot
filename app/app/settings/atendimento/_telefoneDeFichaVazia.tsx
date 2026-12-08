@@ -8,11 +8,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirTelefoneDeFichaVazia } from "@/app/actions/settings/definirTelefoneDeFichaVazia";
+import { setEmptyRecordPhone } from "@/app/actions/settings/definirTelefoneDeFichaVazia";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -22,7 +22,7 @@ const ERRO: Record<string, string> = {
   mfa_required: "Confirm your second factor to save this change.",
 };
 
-export function TelefoneDeFichaVazia({
+export function EmptyRecordPhone({
   ligada,
   idioma,
   podeMudar,
@@ -32,7 +32,7 @@ export function TelefoneDeFichaVazia({
   /** Espelha o `admin` que a action cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligada);
   const [isPending, startTransition] = useTransition();
@@ -40,7 +40,7 @@ export function TelefoneDeFichaVazia({
   function mudar(novo: boolean) {
     setValor(novo);
     startTransition(async () => {
-      const r = await definirTelefoneDeFichaVazia(novo);
+      const r = await setEmptyRecordPhone(novo);
       if (r.ok) {
         setValor(r.ligado);
         toast.success(t("Option saved."));

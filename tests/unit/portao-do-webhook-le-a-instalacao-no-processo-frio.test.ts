@@ -79,8 +79,8 @@ vi.mock("@/lib/waha/ingest", async (original) => ({
 
 import { POST as postSemToken } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postComToken } from "@/app/api/v1/webhooks/waha/[token]/route";
-import { comportamentoEmVigor, esquecerComportamento } from "@/lib/instalacao/comportamento";
-import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
+import { currentBehavior, forgetBehavior } from "@/lib/instalacao/comportamento";
+import { clearSessionCache } from "@/lib/waha/sessao-do-webhook";
 
 const BODY = { event: "message", session: "default", payload: { id: "wamid.X" } };
 
@@ -100,20 +100,20 @@ const row = (require: boolean | null) => ({
 
 beforeEach(() => {
 
-  esquecerComportamento();
+  forgetBehavior();
   readingsOfInstallation.n = 0;
   readingsOfSession.n = 0;
   decifragens.n = 0;
   despachados.length = 0;
 
-  limparMemoriaDeSessoes();
+  clearSessionCache();
 });
 
 describe("tokenless route — cold process", () => {
   it("the screen REQUIRES a signature and the .env does not: delivery without signature is refused", async () => {
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "false";
     rowOfInstallation.atual = row(true);
-    expect(comportamentoEmVigor(), "a memória devia começar vazia").toBeNull();
+    expect(currentBehavior(), "a memória devia começar vazia").toBeNull();
 
     const response = await postSemToken(withoutSignature());
 
@@ -154,7 +154,7 @@ describe("route by token — cold process", () => {
   it("the screen REQUIRES a signature and the .env does not: delivery without signature is refused", async () => {
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "false";
     rowOfInstallation.atual = row(true);
-    expect(comportamentoEmVigor(), "a memória devia começar vazia").toBeNull();
+    expect(currentBehavior(), "a memória devia começar vazia").toBeNull();
 
     const response = await postComToken(withoutSignature(), ctx);
 

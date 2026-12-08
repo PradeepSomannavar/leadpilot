@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 type Row = Record<string, unknown>;
 type Filter = (l: Row) => boolean;
 
-export interface BancoEmMemoria {
+export interface InMemoryDatabase {
   tabelas: Record<string, Row[]>;
   cliente: unknown;
 }
@@ -17,7 +17,7 @@ const EMBEDS: Record<string, { tabela: string; chave: string }> = {
   ai_agent_mcp_servers: { tabela: "ai_agent_mcp_servers", chave: "servidor_id" },
 };
 
-export function bancoEmMemoria(initial: Record<string, Row[]> = {}): BancoEmMemoria {
+export function inMemoryDatabase(initial: Record<string, Row[]> = {}): InMemoryDatabase {
   const tables: Record<string, Row[]> = {};
   for (const [t, rows] of Object.entries(initial)) tables[t] = rows.map((l) => ({ ...l }));
 

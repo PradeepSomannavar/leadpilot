@@ -17,8 +17,8 @@ vi.mock("@/components/inbox/composer/TemplateMenu", () => ({
   TemplateMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/MentionMenu", () => ({
-  resolverMencao: () => null,
-  opcoesDeMencao: () => [],
+  resolveMention: () => null,
+  mentionOptions: () => [],
   MentionMenu: () => null,
 }));
 vi.mock("@/components/inbox/composer/AttachMenu", () => ({ AttachMenu: () => null }));
@@ -30,7 +30,7 @@ vi.mock("@/components/inbox/composer/ContactPickerDialog", () => ({
 }));
 vi.mock("@/components/inbox/composer/AudioRecorder", () => ({ AudioRecorder: () => null }));
 vi.mock("@/components/inbox/composer/EmojiButton", () => ({ EmojiButton: () => null }));
-vi.mock("@/components/inbox/composer/BarraDeRecursos", () => ({ BarraDeRecursos: () => null }));
+vi.mock("@/components/inbox/composer/BarraDeRecursos", () => ({ ToolsBar: () => null }));
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -42,16 +42,16 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
-vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: () => null }));
+vi.mock("@/lib/inbox/clipboard-image", () => ({ clipboardImage: () => null }));
 vi.mock("@/lib/notifications/mentions", () => ({
-  embutirMencoes: (body: string) => body,
-  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
-  podarMencoes: (_text: string, m: unknown) => m,
+  embedMentions: (body: string) => body,
+  pruneMentionsAfterEdit: vi.fn((_before: string, _after: string, m: unknown) => m),
+  pruneMentions: (_text: string, m: unknown) => m,
   resolverMencao: () => null,
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));

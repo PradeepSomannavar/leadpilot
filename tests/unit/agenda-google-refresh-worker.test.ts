@@ -96,7 +96,7 @@ describe("renovarAgendasDoGoogle", () => {
     rows = [connection()];
     links = [{ organization_id: "org-1", user_id: "user-1", revoked_at: "2026-08-01T00:00:00.000Z" }];
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const r = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(r.examinadas).toBe(0);
@@ -109,7 +109,7 @@ describe("renovarAgendasDoGoogle", () => {
     rows = [connection()];
     links = [];
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const r = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(r.examinadas).toBe(0);
@@ -119,7 +119,7 @@ describe("renovarAgendasDoGoogle", () => {
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary).toMatchObject({ examinadas: 1, renovadas: 1, falhas: 0 });
@@ -134,7 +134,7 @@ describe("renovarAgendasDoGoogle", () => {
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(updates[0]?.campos).not.toHaveProperty("oauth_refresh_token_encrypted");
@@ -147,7 +147,7 @@ describe("renovarAgendasDoGoogle", () => {
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answerHttp({ error: "invalid_grant" }, 400));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary.reautenticar).toBe(1);
@@ -162,7 +162,7 @@ describe("renovarAgendasDoGoogle", () => {
       .mockRejectedValueOnce(new Error("fetch failed"))
       .mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary.examinadas).toBe(3);
@@ -172,7 +172,7 @@ describe("renovarAgendasDoGoogle", () => {
 
   it("connection without saved key goes straight to reconnect, without calling Google", async () => {
     rows = [connection({ oauth_refresh_token_encrypted: null })];
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary.reautenticar).toBe(1);
@@ -184,7 +184,7 @@ describe("renovarAgendasDoGoogle", () => {
     rows = [connection()];
     vi.mocked(decryptWebhookSecret).mockResolvedValue(null);
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(summary.falhas).toBe(1);
@@ -195,7 +195,7 @@ describe("renovarAgendasDoGoogle", () => {
   it("EMPTY round does not audit — cron that did nothing is not a mutation", async () => {
 
     rows = [];
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
     expect(summary.examinadas).toBe(0);
     expect(audit).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe("renovarAgendasDoGoogle", () => {
   it("round WITH audit effect, with the count within", async () => {
     rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker();
     await renewSchedulesOfGoogle(admin(), { agora: NOW });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -216,7 +216,7 @@ describe("renovarAgendasDoGoogle", () => {
 
   it("installation without OAuth app does nothing and does not audit", async () => {
 
-    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker({ GOOGLE_CALENDAR_CLIENT_ID: "" });
+    const { renewGoogleCalendars: renewSchedulesOfGoogle } = await loadWorker({ GOOGLE_CALENDAR_CLIENT_ID: "" });
     const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
     expect(summary.semAppOAuth).toBe(true);
     expect(audit).not.toHaveBeenCalled();

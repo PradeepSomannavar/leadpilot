@@ -1,11 +1,11 @@
 
 import { logger } from "@/lib/logger";
 
-import { baseDaGraphDeAnuncio } from "./graph-base";
+import { adsGraphBase } from "./graph-base";
 import type {
-  ContaDeAnuncio,
-  FalhaDeLeitura,
-  ResultadoDeLeitura,
+  AdAccount,
+  ReadFailure,
+  ReadResult,
 } from "../types";
 
 const TIME_LIMIT_MS = 20_000;
@@ -52,22 +52,22 @@ const FIELDS_OF_CAMPAIGN = [
 
 
 
-export interface MetricaIndicada {
+export interface IndicatedMetric {
   indicator?: string;
 
   values?: { value?: string }[];
 }
 
 
-export interface AcaoDaPlataforma {
+export interface PlatformAction {
   action_type?: string;
   value?: string;
 }
 
 
-export type AcaoDeVideo = AcaoDaPlataforma;
+export type VideoAction = PlatformAction;
 
-export interface LinhaDeInsightCrua {
+export interface RawInsightRow {
   campaign_id?: string;
   campaign_name?: string;
   spend?: string;
@@ -77,17 +77,17 @@ export interface LinhaDeInsightCrua {
   ctr?: string;
   frequency?: string;
   cpc?: string;
-  results?: MetricaIndicada[];
-  cost_per_result?: MetricaIndicada[];
-  video_play_actions?: AcaoDaPlataforma[];
-  video_thruplay_watched_actions?: AcaoDaPlataforma[];
+  results?: IndicatedMetric[];
+  cost_per_result?: IndicatedMetric[];
+  video_play_actions?: PlatformAction[];
+  video_thruplay_watched_actions?: PlatformAction[];
 
-  actions?: AcaoDaPlataforma[];
+  actions?: PlatformAction[];
 
   inline_link_clicks?: string;
 }
 
-export interface CampanhaCrua {
+export interface RawCampaign {
   id?: string;
   name?: string;
   status?: string;
@@ -133,10 +133,10 @@ const CODES_OF_PERMISSION = new Set([10, 200, 272, 294]);
  */
 const CODES_OF_QUOTA = new Set([4, 17, 32, 613, 80000, 80001, 80002, 80003, 80004]);
 
-export function classificarErroGraph(
+export function classifyGraphError(
   status: number,
   code: number | null,
-): FalhaDeLeitura {
+): ReadFailure {
   if (code !== null) {
     if (CODES_OF_TOKEN.has(code)) return "token_invalido";
     if (CODES_OF_PERMISSION.has(code)) return "permissao_insuficiente";
@@ -158,7 +158,7 @@ async function searchPaginated<T>(
   urlInitial: string,
   token: string,
   context: string,
-): Promise<ResultadoDeLeitura<T[]>> {
+): Promise<ReadResult<T[]>> {
   const accumulated: T[] = [];
   let url: string | null = urlInitial;
   let page = 0;
@@ -196,7 +196,7 @@ async function searchPaginated<T>(
       } catch {
         // Corpo não-JSON num erro é gateway/WAF no meio. Fica o texto cru.
       }
-      const failure = classificarErroGraph(response.status, code);
+      const failure = classifyGraphError(response.status, code);
       // A mensagem da plataforma entra no log; o token, nunca — nem o `url`,
 
       logger.warn("[ads.meta.insights] leitura recusada", {
@@ -223,8 +223,8 @@ async function searchPaginated<T>(
 }
 
 
-export function montarUrl(path: string, parameters: Record<string, string>): string {
-  const url = new URL(`${baseDaGraphDeAnuncio()}/${path}`);
+export function buildUrl(path: string, parameters: Record<string, string>): string {
+  const url = new URL(`${adsGraphBase()}/${path}`);
   for (const [key, value] of Object.entries(parameters)) {
     url.searchParams.set(key, value);
   }
@@ -232,10 +232,10 @@ export function montarUrl(path: string, parameters: Record<string, string>): str
 }
 
 /** As contas de anúncio que o token alcança. */
-export async function listarContas(
+export async function listAccounts(
   token: string,
-): Promise<ResultadoDeLeitura<ContaDeAnuncio[]>> {
-  const url = montarUrl("me/adaccounts", {
+): Promise<ReadResult<AdAccount[]>> {
+  const url = buildUrl("me/adaccounts", {
     fields: "account_id,name,currency,account_status",
     limit: "200",
   });
@@ -263,28 +263,28 @@ export async function listarContas(
 }
 
 
-export async function lerCampanhas(
+export async function readCampaigns(
   token: string,
   accountId: string,
-): Promise<ResultadoDeLeitura<CampanhaCrua[]>> {
-  const url = montarUrl(`${encodeURIComponent(accountId)}/campaigns`, {
+): Promise<ReadResult<RawCampaign[]>> {
+  const url = buildUrl(`${encodeURIComponent(accountId)}/campaigns`, {
     fields: FIELDS_OF_CAMPAIGN,
     limit: "500",
   });
-  return searchPaginated<CampanhaCrua>(url, token, "campaigns");
+  return searchPaginated<RawCampaign>(url, token, "campaigns");
 }
 
 
-export const AVISO_DO_CONNECT_RATE_AUSENTE =
+export const MISSING_CONNECT_RATE_NOTICE =
   "The platform didn't return the Connect rate metrics in this reading: the column was left without a number (empty isn't zero) and the rest of the table is complete.";
 
 
-export async function lerInsights(
+export async function readInsights(
   token: string,
   accountId: string,
   from: string,
   until: string,
-): Promise<ResultadoDeLeitura<LinhaDeInsightCrua[]>> {
+): Promise<ReadResult<RawInsightRow[]>> {
   const path = `${encodeURIComponent(accountId)}/insights`;
   const parameters = {
     level: "campaign",
@@ -292,8 +292,8 @@ export async function lerInsights(
     limit: "500",
   };
 
-  const reading = await searchPaginated<LinhaDeInsightCrua>(
-    montarUrl(path, { ...parameters, fields: FIELDS_OF_INSIGHTS }),
+  const reading = await searchPaginated<RawInsightRow>(
+    buildUrl(path, { ...parameters, fields: FIELDS_OF_INSIGHTS }),
     token,
     "insights",
   );
@@ -308,13 +308,13 @@ export async function lerInsights(
     detalhe: reading.detalhe,
   });
 
-  const repeated = await searchPaginated<LinhaDeInsightCrua>(
-    montarUrl(path, { ...parameters, fields: FIELDS_OF_INSIGHTS_WITHOUT_CONNECT_RATE }),
+  const repeated = await searchPaginated<RawInsightRow>(
+    buildUrl(path, { ...parameters, fields: FIELDS_OF_INSIGHTS_WITHOUT_CONNECT_RATE }),
     token,
     "insights",
   );
 
 
   if (!repeated.ok) return repeated;
-  return { ...repeated, aviso: AVISO_DO_CONNECT_RATE_AUSENTE };
+  return { ...repeated, aviso: MISSING_CONNECT_RATE_NOTICE };
 }

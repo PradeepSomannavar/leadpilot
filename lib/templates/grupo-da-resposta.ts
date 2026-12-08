@@ -1,6 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 
-export async function grupoDaOrganizacao(
+export async function organizationGroup(
   db: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
   groupId: string | null | undefined,

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // `honorarios_parcelas` got its own column (`currency`, migration 0770)
   // instead of inheriting currency at READ time:
-  const currency = await moedaDaOrganizacao(supabase, authz.org.orgId);
+  const currency = await organizationCurrency(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
     .from("honorarios_parcelas")

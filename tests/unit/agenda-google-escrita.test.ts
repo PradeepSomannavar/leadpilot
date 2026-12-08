@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { ehEventoNosso, idDeEventoDoGoogle } from "@/lib/agenda/google/escrita";
+import { isOurEvent, googleEventId } from "@/lib/agenda/google/escrita";
 import { googleTransport } from "@/lib/agenda/google/transport";
 const appointment = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";
 
 
 describe("identity preserved in writing", () => {
   it("is stable, accepted by Google and distinguishable by UUID", () => {
-    expect(idDeEventoDoGoogle(appointment)).toMatch(/^[a-v0-9]{5,1024}$/);
-    expect(idDeEventoDoGoogle(appointment)).toBe(idDeEventoDoGoogle(appointment.toUpperCase()));
-    expect(idDeEventoDoGoogle(appointment)).not.toBe(
-      idDeEventoDoGoogle(appointment.replace(/e$/, "f")),
+    expect(googleEventId(appointment)).toMatch(/^[a-v0-9]{5,1024}$/);
+    expect(googleEventId(appointment)).toBe(googleEventId(appointment.toUpperCase()));
+    expect(googleEventId(appointment)).not.toBe(
+      googleEventId(appointment.replace(/e$/, "f")),
     );
-    expect(ehEventoNosso(idDeEventoDoGoogle(appointment))).toBe(true);
-    expect(ehEventoNosso("thirdparty")).toBe(false);
+    expect(isOurEvent(googleEventId(appointment))).toBe(true);
+    expect(isOurEvent("thirdparty")).toBe(false);
   });
   it.each([404, 410])(
     "DELETE %i only completes after proving accessible calendar",
@@ -47,7 +47,7 @@ describe("identity preserved in writing", () => {
       await expect(
         googleTransport("token", transport).write(
           "calendar",
-          idDeEventoDoGoogle(appointment),
+          googleEventId(appointment),
           "POST",
           {},
           null,

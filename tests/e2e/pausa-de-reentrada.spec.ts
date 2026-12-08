@@ -1,5 +1,5 @@
 import { expect, test } from "./helpers/test";
-import { admin, captura, creds, insere, login, registra, type Creds } from "./qa-l12-comum";
+import { admin, capture, creds, insertQaRecord, login, recordQaEvidence, type Creds } from "./qa-l12-comum";
 
 const SUFFIX = `${Date.now()}`.slice(-7);
 
@@ -16,7 +16,7 @@ test.describe("Silence trigger re-entry pause", () => {
 
   test.beforeAll(async () => {
     c = creds();
-    flowId = await insere("followup_flow_pointers", {
+    flowId = await insertQaRecord("followup_flow_pointers", {
       organization_id: c.org_id,
       name: `Remarketing pausa ${SUFFIX}`,
       trigger_config: { kind: "silence", params: { threshold_minutes: 60 }, cancel_on_reply: true },
@@ -40,13 +40,13 @@ test.describe("Silence trigger re-entry pause", () => {
     const pause = panel.getByTestId("trigger-reentry-pause");
     await expect(pause).toHaveValue("0");
     await pause.fill("48");
-    await captura(page, "pausa-01-campo-preenchido");
+    await capture(page, "pausa-01-campo-preenchido");
     await panel.getByTestId("trigger-config-save").click();
 
     await expect(button).toHaveText(/pausa de 48 h/, { timeout: 30_000 });
     await expect.poll(async () => (await triggerRecorded()).params).toMatchObject({ reentry_pause_minutes: 2880 });
-    registra(`pausa · gravado = ${JSON.stringify(await triggerRecorded())}`);
-    await captura(page, "pausa-02-rotulo-com-pausa");
+    recordQaEvidence(`pausa · gravado = ${JSON.stringify(await triggerRecorded())}`);
+    await capture(page, "pausa-02-rotulo-com-pausa");
 
     await button.click();
     await expect(pause).toHaveValue("48");
@@ -64,7 +64,7 @@ test.describe("Silence trigger re-entry pause", () => {
     await expect
       .poll(async () => Object.keys((await triggerRecorded()).params as Record<string, unknown>))
       .not.toContain("reentry_pause_minutes");
-    registra(`pausa · depois de zerar = ${JSON.stringify(await triggerRecorded())}`);
+    recordQaEvidence(`pausa · depois de zerar = ${JSON.stringify(await triggerRecorded())}`);
   });
 
   test("the ceiling of silence: refuses a ceiling lower than the minimum, and records and shows the track", async ({ page }) => {
@@ -85,13 +85,13 @@ test.describe("Silence trigger re-entry pause", () => {
     await expect(ceiling).toHaveAttribute("aria-invalid", "false");
     await expect(panel.locator("#trigger-threshold")).toHaveAttribute("aria-invalid", "false");
     await expect(panel.getByTestId("trigger-config-save")).toBeEnabled();
-    await captura(page, "silencio-01-teto-de-60");
+    await capture(page, "silencio-01-teto-de-60");
     await panel.getByTestId("trigger-config-save").click();
     await expect(button).toHaveText(/10–60 min/, { timeout: 30_000 });
     await expect
       .poll(async () => (await triggerRecorded()).params)
       .toMatchObject({ threshold_minutes: 10, max_silence_minutes: 60 });
-    registra(`teto · gravado = ${JSON.stringify(await triggerRecorded())}`);
+    recordQaEvidence(`teto · gravado = ${JSON.stringify(await triggerRecorded())}`);
   });
 
   test("the pause counted from the last sending: turns on, records the base, and disconnects the strip", async ({ page }) => {
@@ -111,14 +111,14 @@ test.describe("Silence trigger re-entry pause", () => {
     await expect(base).not.toBeChecked();
     await base.click();
     await expect(base).toBeChecked();
-    await captura(page, "pausa-03-base-do-ultimo-envio");
+    await capture(page, "pausa-03-base-do-ultimo-envio");
     await panel.getByTestId("trigger-config-save").click();
 
     await expect(button).toHaveText(/no máximo 1× a cada 24 h/, { timeout: 30_000 });
     await expect
       .poll(async () => (await triggerRecorded()).params)
       .toMatchObject({ reentry_pause_minutes: 1440, reentry_pause_basis: "ultimo_envio" });
-    registra(`base · gravado = ${JSON.stringify(await triggerRecorded())}`);
+    recordQaEvidence(`base · gravado = ${JSON.stringify(await triggerRecorded())}`);
 
     await button.click();
     await expect(base).toBeChecked();

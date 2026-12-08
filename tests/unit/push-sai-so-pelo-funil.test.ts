@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const PIPELINE = "lib/notifications/web_push.ts";
-const files = arquivosDeCodigo(["app", "lib", "workers", "hooks", "components", "scripts"]).map((a) => ({
-  caminho: caminhoRelativo(a),
+const files = sourceFiles(["app", "lib", "workers", "hooks", "components", "scripts"]).map((a) => ({
+  caminho: relativePath(a),
   texto: readFileSync(a, "utf8"),
 }));
 
@@ -28,7 +28,7 @@ describe("the push only comes out through the funnel", () => {
 
   it("what goes to the push service is the newsroom's output, never the raw payload", () => {
     const pipeline = files.find((a) => a.caminho === PIPELINE)!.texto;
-    expect(pipeline).toMatch(/JSON\.stringify\(\s*redigirParaATelaBloqueada\(/);
+    expect(pipeline).toMatch(/JSON\.stringify\(\s*redactForLockScreen\(/);
     expect(pipeline.match(/JSON\.stringify\(/g)).toHaveLength(1);
   });
 });
@@ -47,9 +47,9 @@ describe("the local tray only comes out through the delivery funnelNotice", () =
 
   it("the local funnel delivers newsroom output to the tray, with no shortcut to skip it", () => {
     const pipeline = files.find((a) => a.caminho === PIPELINE_LOCAL)!.texto;
-    expect(pipeline).toMatch(/const bandeja = redigirParaATelaBloqueada\(/);
+    expect(pipeline).toMatch(/const bandeja = redactForLockScreen\(/);
     expect(pipeline.match(/emitNotification\(/g)).toHaveLength(1);
-    expect(pipeline).toMatch(/title: traduzir\(bandeja\.title, idioma\)/);
-    expect(pipeline).toMatch(/body: traduzir\(bandeja\.body, idioma\)/);
+    expect(pipeline).toMatch(/title: translate\(bandeja\.title, idioma\)/);
+    expect(pipeline).toMatch(/body: translate\(bandeja\.body, idioma\)/);
   });
 });

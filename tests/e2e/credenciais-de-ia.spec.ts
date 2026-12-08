@@ -1,14 +1,14 @@
 import { test, expect } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
-let creds = lerCreds();
+let creds = readCredentials();
 
 test.describe("AI access keys", () => {
   test.setTimeout(60_000);
 
   test("[P0] invalid key becomes a readable phrase, and the screen tells you where to get another one", async ({ page }) => {
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginAsAdmin(page, creds);
     await page.goto("/app/ai/credentials");
 
     const label = `E2E ${Date.now()}`;

@@ -4,9 +4,9 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { loadCrmExtensions } from "@/lib/extensions/service";
 import { logger } from "@/lib/logger";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { modulosLigados } from "@/lib/instalacao/modulos";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { translate } from "@/lib/i18n/dicionario";
+import { enabledModules } from "@/lib/instalacao/modulos";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export default async function CrmHubPage() {
   }
 
   const enabledCapabilities = activeOrg
-    ? await capacidadesDaOrganizacao(createAdminClient(), activeOrg.orgId)
+    ? await organizationCapabilities(createAdminClient(), activeOrg.orgId)
     : [];
 
   return (
@@ -46,9 +46,9 @@ export default async function CrmHubPage() {
       isPlatformAdmin={user.is_platform_admin && !user.support}
       role={activeOrg?.role ?? null}
       interfaceSettings={activeOrg?.interface_settings}
-      modulosLigados={await modulosLigados(createAdminClient())}
-      title={traduzir("CRM", language)}
-      subtitle={traduzir(
+      modulosLigados={await enabledModules(createAdminClient())}
+      title={translate("CRM", language)}
+      subtitle={translate(
         "Where the sale happens — and what you set up once to make it work.",
         language,
       )}

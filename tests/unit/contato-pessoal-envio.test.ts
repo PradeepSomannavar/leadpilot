@@ -7,7 +7,7 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import type { SendMessageInput } from "@/lib/schemas";
-import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
+import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
 const ROOT = process.cwd();
 const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
@@ -46,7 +46,7 @@ const text = (): SendMessageInput =>
   ({ conversation_id: CONV, type: "text", body: "oi" }) as SendMessageInput;
 
 async function errorSend(actor: HandlerCtx["actor"], personal: boolean) {
-  const { supabase } = criarDubleDoHandler({ conversation: conversation(personal) });
+  const { supabase } = createHandlerDouble({ conversation: conversation(personal) });
   const ctx: HandlerCtx = { organization_id: ORG, actor, requestId: "req-1" };
   return sendMessageHandler(supabase, ctx, text()).catch((e: unknown) => e);
 }

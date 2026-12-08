@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveTurnAgent } from '@/lib/agent-engine/agent/resolve-turn-agent';
-import type { EscolhaDoNumero, PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
+import type { NumberChoice, PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
 import type { IntentVerdict } from '@/lib/agent-engine/agent/intent-classifier';
-import type { FatosDoContato, PublicoDoAgente } from '@/lib/agent-engine/agent/publico-do-gatilho';
+import type { ContactFacts, AgentAudience } from '@/lib/agent-engine/agent/publico-do-gatilho';
 import type { LoadedRouter, RouterMember } from '@/lib/agent-engine/agent/router-config';
 
 
@@ -58,7 +58,7 @@ const input = {
 };
 
 
-const CHOICE_WITH_TRACE: EscolhaDoNumero = {
+const CHOICE_WITH_TRACE: NumberChoice = {
   config: fakeConfig('suporte'),
   motivo: 'publico_liberou',
   rastro: {
@@ -85,7 +85,7 @@ const CHOICE_WITH_TRACE: EscolhaDoNumero = {
   },
 };
 
-function depsWith(choice: EscolhaDoNumero) {
+function depsWith(choice: NumberChoice) {
   const info = vi.fn();
   return {
     deps: {
@@ -150,7 +150,7 @@ describe('audience trail in turn resolution (#3722)', () => {
   });
 
   it('number with no public declared: no trace, no new lines in the log', async () => {
-    const withoutTrace: EscolhaDoNumero = { config: fakeConfig('unico'), motivo: 'primeiro_da_fila' };
+    const withoutTrace: NumberChoice = { config: fakeConfig('unico'), motivo: 'primeiro_da_fila' };
     const { deps, info } = depsWith(withoutTrace);
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
@@ -161,7 +161,7 @@ describe('audience trail in turn resolution (#3722)', () => {
 });
 
 
-function publicWith(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
+function publicWith(over: Partial<AgentAudience> = {}): AgentAudience {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -173,7 +173,7 @@ function publicWith(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   };
 }
 
-function member(agentId: string, intentName: string, pub: PublicoDoAgente | null = null): RouterMember {
+function member(agentId: string, intentName: string, pub: AgentAudience | null = null): RouterMember {
   return { agentId, intentName, intentDescription: intentName, examples: [], publico: pub } as RouterMember;
 }
 
@@ -192,16 +192,16 @@ function routerWith(members: RouterMember[], over: Partial<LoadedRouter> = {}): 
 }
 
 
-function configWith(agentId: string, pub: PublicoDoAgente | null = null): PublishedAgentConfig {
+function configWith(agentId: string, pub: AgentAudience | null = null): PublishedAgentConfig {
   return { ...fakeConfig(agentId), publico: pub } as PublishedAgentConfig;
 }
 
-const WITHOUT_LEAD_OPEN: FatosDoContato = { etiquetas: [], funisAbertos: [], origem: 'whatsapp' };
+const WITHOUT_LEAD_OPEN: ContactFacts = { etiquetas: [], funisAbertos: [], origem: 'whatsapp' };
 
 function scenario(op: {
   router: LoadedRouter;
   verdict?: IntentVerdict | null;
-  fatos?: FatosDoContato | Error;
+  fatos?: ContactFacts | Error;
   configs?: Record<string, PublishedAgentConfig | null>;
 
   sessao?: PublishedAgentConfig | null;
@@ -250,7 +250,7 @@ function membersOfferedToClassifier(classifyIntent: ReturnType<typeof vi.fn>): s
   return entryLocal.router.members.map((m) => m.agentId);
 }
 
-const WITH_CUSTOMER_ACTIVE: FatosDoContato = { etiquetas: ['cliente ativo'], funisAbertos: [], origem: 'whatsapp' };
+const WITH_CUSTOMER_ACTIVE: ContactFacts = { etiquetas: ['cliente ativo'], funisAbertos: [], origem: 'whatsapp' };
 
 describe('agent public in ROUTER (#3722, slice 2)', () => {
   it('1. member barred by the public is NOT offered to the classifier (question assembled without it)', async () => {

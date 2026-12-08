@@ -5,11 +5,11 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { conversasVisiveisDosCasos, listarChamados } from "@/lib/escalacao/chamados";
+import { visibleCaseConversations, listTickets } from "@/lib/escalacao/chamados";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(
@@ -37,8 +37,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     // Order matters: the scope is resolved through the SESSION client (RLS
     // applied) BEFORE the privileged read.
-    const visibleTo = await conversasVisiveisDosCasos(await createClient(), org.orgId);
-    const { chamados: cases, abertos } = await listarChamados(createAdminClient(), org.orgId, {
+    const visibleTo = await visibleCaseConversations(await createClient(), org.orgId);
+    const { chamados: cases, abertos } = await listTickets(createAdminClient(), org.orgId, {
       estado: parsed.data.status === "open" ? "abertos" : "fechados",
       visiveisPara: visibleTo,
     });

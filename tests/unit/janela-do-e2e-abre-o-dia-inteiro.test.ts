@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
-import { janelaDeEnvioAberta } from "@/lib/agent-engine/pacing/engine";
+import { isSendWindowOpen } from "@/lib/agent-engine/pacing/engine";
 import { pacingKnobsUpdateSchema, windowIsValid } from "@/lib/ai/pacing-knobs";
 
 
@@ -33,7 +33,7 @@ describe("the window that e2e sets opens all day", () => {
       allowSunday: true,
     };
 
-    const closed = vinteAndFourHours().filter((t) => !janelaDeEnvioAberta(t, knobs));
+    const closed = vinteAndFourHours().filter((t) => !isSendWindowOpen(t, knobs));
 
     expect(
       closed.map((t) => t.toISOString()),
@@ -43,7 +43,7 @@ describe("the window that e2e sets opens all day", () => {
 
   it("CONTROL: with defaults (7am–10pm) the window closes for part of the day", () => {
     const closed = vinteAndFourHours().filter(
-      (t) => !janelaDeEnvioAberta(t, { ...PACING_DEFAULTS, allowSunday: true }),
+      (t) => !isSendWindowOpen(t, { ...PACING_DEFAULTS, allowSunday: true }),
     );
 
     expect(

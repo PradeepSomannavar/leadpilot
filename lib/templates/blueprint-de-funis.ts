@@ -1,28 +1,28 @@
 import { z } from "zod";
 
-import { chaveDeNome } from "@/lib/leads/stage-editing";
+import { nameKey } from "@/lib/leads/stage-editing";
 import {
-  FORMATO_DO_BLUEPRINT,
-  TETO_DE_ITENS_DO_BLUEPRINT,
-  VERSAO_DO_BLUEPRINT,
-  type MotivoDeRecusa,
+  BLUEPRINT_FORMAT,
+  BLUEPRINT_ITEM_CAP,
+  BLUEPRINT_VERSION,
+  type RejectionReason,
 } from "@/lib/templates/blueprint";
 
-export const TIPO_FUNIS = "funis";
+export const PIPELINES_TYPE = "funis";
 
-export const LIMITE_DO_NOME_DO_FUNIL = 80;
-export const LIMITE_DA_DESCRICAO_DO_FUNIL = 280;
-export const LIMITE_DO_NOME_DA_ETAPA = 80;
+export const PIPELINE_NAME_LIMIT = 80;
+export const PIPELINE_DESCRIPTION_LIMIT = 280;
+export const STAGE_NAME_LIMIT = 80;
 
-export const PASSO_DA_POSICAO_DA_ETAPA = 1000;
+export const STAGE_POSITION_STEP = 1000;
 
-export interface FunilExportavel {
+export interface ExportablePipeline {
   id: string;
   name: string;
   description: string | null;
 }
 
-export interface EtapaExportavel {
+export interface ExportableStage {
   pipeline_id: string;
   name: string;
   color: string | null;
@@ -30,37 +30,37 @@ export interface EtapaExportavel {
   is_lost: boolean;
 }
 
-export interface EtapaDoBlueprintDeFunil {
+export interface PipelineBlueprintStage {
   nome: string;
   cor: string | null;
   is_won: boolean;
   is_lost: boolean;
 }
 
-export interface ItemDeFunil {
+export interface PipelineItem {
   nome: string;
   descricao: string | null;
-  etapas: EtapaDoBlueprintDeFunil[];
+  etapas: PipelineBlueprintStage[];
 }
 
-export interface BlueprintDeFunis {
-  formato: typeof FORMATO_DO_BLUEPRINT;
-  versao: typeof VERSAO_DO_BLUEPRINT;
-  tipo: typeof TIPO_FUNIS;
+export interface PipelineBlueprint {
+  formato: typeof BLUEPRINT_FORMAT;
+  versao: typeof BLUEPRINT_VERSION;
+  tipo: typeof PIPELINES_TYPE;
   gerado_em: string;
-  itens: ItemDeFunil[];
+  itens: PipelineItem[];
 }
 
-export type LeituraDoBlueprintDeFunis =
-  | { ok: true; itens: ItemDeFunil[] }
-  | { ok: false; motivo: MotivoDeRecusa; detalhes?: unknown };
+export type PipelineBlueprintReadResult =
+  | { ok: true; itens: PipelineItem[] }
+  | { ok: false; motivo: RejectionReason; detalhes?: unknown };
 
-export function blueprintDeFunis(
-  pipelines: readonly FunilExportavel[],
-  stages: readonly EtapaExportavel[],
+export function pipelineBlueprint(
+  pipelines: readonly ExportablePipeline[],
+  stages: readonly ExportableStage[],
   now: Date = new Date(),
-): BlueprintDeFunis {
-  const byPipeline = new Map<string, EtapaDoBlueprintDeFunil[]>();
+): PipelineBlueprint {
+  const byPipeline = new Map<string, PipelineBlueprintStage[]>();
   for (const stage of stages) {
     const list = byPipeline.get(stage.pipeline_id) ?? [];
     list.push({
@@ -73,9 +73,9 @@ export function blueprintDeFunis(
   }
 
   return {
-    formato: FORMATO_DO_BLUEPRINT,
-    versao: VERSAO_DO_BLUEPRINT,
-    tipo: TIPO_FUNIS,
+    formato: BLUEPRINT_FORMAT,
+    versao: BLUEPRINT_VERSION,
+    tipo: PIPELINES_TYPE,
     gerado_em: now.toISOString(),
     itens: pipelines.map((pipeline) => ({
       nome: pipeline.name,
@@ -85,7 +85,7 @@ export function blueprintDeFunis(
   };
 }
 
-export function nomeDoArquivoDeFunis(nowLocal: Date = new Date()): string {
+export function pipelineFileName(nowLocal: Date = new Date()): string {
   return `funis-${nowLocal.toISOString().slice(0, 10)}.json`;
 }
 
@@ -105,7 +105,7 @@ const colorSchema = z
 
 const stageSchema = z
   .object({
-    nome: z.string().trim().min(1).max(LIMITE_DO_NOME_DA_ETAPA),
+    nome: z.string().trim().min(1).max(STAGE_NAME_LIMIT),
     cor: colorSchema,
     is_won: z.boolean().default(false),
     is_lost: z.boolean().default(false),
@@ -115,20 +115,20 @@ const stageSchema = z
   });
 
 const pipelineSchema = z.object({
-  nome: z.string().trim().min(1).max(LIMITE_DO_NOME_DO_FUNIL),
+  nome: z.string().trim().min(1).max(PIPELINE_NAME_LIMIT),
   descricao: z
     .string()
     .trim()
-    .max(LIMITE_DA_DESCRICAO_DO_FUNIL)
+    .max(PIPELINE_DESCRIPTION_LIMIT)
     .nullish()
     .transform((valueLocal) => (valueLocal === undefined ? null : valueLocal)),
-  etapas: z.array(stageSchema).min(1).max(TETO_DE_ITENS_DO_BLUEPRINT),
+  etapas: z.array(stageSchema).min(1).max(BLUEPRINT_ITEM_CAP),
 });
 
 const itemsSchema = z
   .array(pipelineSchema)
   .min(1)
-  .max(TETO_DE_ITENS_DO_BLUEPRINT)
+  .max(BLUEPRINT_ITEM_CAP)
   .superRefine((pipelinesLocal, ctx) => {
     pipelinesLocal.forEach((pipelineLocal, index) => {
       if (pipelineLocal.etapas.filter((stageLocal2) => stageLocal2.is_won).length > 1) {
@@ -148,12 +148,12 @@ const itemsSchema = z
     });
   });
 
-export function lerBlueprintDeFunis(raw: unknown): LeituraDoBlueprintDeFunis {
+export function readPipelineBlueprint(raw: unknown): PipelineBlueprintReadResult {
   const header = headerSchema.safeParse(raw);
   if (!header.success) return { ok: false, motivo: "formato" };
-  if (header.data.formato !== FORMATO_DO_BLUEPRINT) return { ok: false, motivo: "formato" };
-  if (header.data.versao !== VERSAO_DO_BLUEPRINT) return { ok: false, motivo: "versao" };
-  if (header.data.tipo !== TIPO_FUNIS) return { ok: false, motivo: "tipo" };
+  if (header.data.formato !== BLUEPRINT_FORMAT) return { ok: false, motivo: "formato" };
+  if (header.data.versao !== BLUEPRINT_VERSION) return { ok: false, motivo: "versao" };
+  if (header.data.tipo !== PIPELINES_TYPE) return { ok: false, motivo: "tipo" };
 
   const items = itemsSchema.safeParse(header.data.itens);
   if (!items.success) {
@@ -173,10 +173,10 @@ export function lerBlueprintDeFunis(raw: unknown): LeituraDoBlueprintDeFunis {
 
 const SUFFIX_OF_COPY = " (importado)";
 
-export function nomeDeCopia(nameLocal: string, namesExisting: readonly string[]): string {
-  const occupiedItems = new Set(namesExisting.map((existing) => chaveDeNome(existing)));
+export function copyName(nameLocal: string, namesExisting: readonly string[]): string {
+  const occupiedItems = new Set(namesExisting.map((existing) => nameKey(existing)));
   for (const candidate of namesOfChain(nameLocal)) {
-    if (!occupiedItems.has(chaveDeNome(candidate))) return candidate;
+    if (!occupiedItems.has(nameKey(candidate))) return candidate;
   }
   throw new Error("unreachable: the chain of names is infinite");
 }
@@ -186,20 +186,20 @@ function* namesOfChain(nameLocal2: string): Generator<string> {
   yield clean;
   for (let n = 1; ; n++) {
     const suffix = n === 1 ? SUFFIX_OF_COPY : ` (importado ${n})`;
-    yield `${clean.slice(0, LIMITE_DO_NOME_DO_FUNIL - suffix.length).trimEnd()}${suffix}`;
+    yield `${clean.slice(0, PIPELINE_NAME_LIMIT - suffix.length).trimEnd()}${suffix}`;
   }
 }
 
-export interface FunilDoDestino {
+export interface DestinationPipeline {
   name: string;
   is_archived: boolean;
-  etapas: readonly EtapaDoBlueprintDeFunil[];
+  etapas: readonly PipelineBlueprintStage[];
 }
 
-function subscriptionOfStages(stagesLocal: readonly EtapaDoBlueprintDeFunil[]): string {
+function subscriptionOfStages(stagesLocal: readonly PipelineBlueprintStage[]): string {
   return JSON.stringify(
     stagesLocal.map((stageLocal4) => [
-      chaveDeNome(stageLocal4.nome),
+      nameKey(stageLocal4.nome),
       stageLocal4.cor?.toLowerCase() ?? null,
       stageLocal4.is_won,
       stageLocal4.is_lost,
@@ -207,14 +207,14 @@ function subscriptionOfStages(stagesLocal: readonly EtapaDoBlueprintDeFunil[]): 
   );
 }
 
-export function funilJaAplicado(
-  item: ItemDeFunil,
-  existingLocal: readonly FunilDoDestino[],
+export function isPipelineAlreadyApplied(
+  item: PipelineItem,
+  existingLocal: readonly DestinationPipeline[],
 ): boolean {
   const subscription = subscriptionOfStages(item.etapas);
   for (const candidateLocal of namesOfChain(item.nome)) {
-    const key = chaveDeNome(candidateLocal);
-    const occupants = existingLocal.filter((pipelineLocal2) => chaveDeNome(pipelineLocal2.name) === key);
+    const key = nameKey(candidateLocal);
+    const occupants = existingLocal.filter((pipelineLocal2) => nameKey(pipelineLocal2.name) === key);
     if (occupants.length === 0) return false;
     if (
       occupants.some(

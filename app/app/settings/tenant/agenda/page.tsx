@@ -1,29 +1,29 @@
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
-import { tituloDaAgenda } from "@/lib/agenda/apresentacao";
+import { SubpageHeader } from "@/components/settings/CabecalhoDaSubTela";
+import { calendarTitle } from "@/lib/agenda/apresentacao";
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { clientePelaAgendaLigado, colegasPodemMexerNaAgendaLigado, meetAbertoLigado } from "@/lib/schemas/settings";
+import { isCustomerByCalendarEnabled, isCalendarEditingByTeammatesEnabled, isOpenMeetEnabled } from "@/lib/schemas/settings";
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
-import { rotulosDosResponsaveisDaAgenda } from "@/lib/agenda/rotulos-dos-responsaveis";
-import { rotuloDoResponsavel } from "@/lib/agenda/identidade-do-responsavel";
-import { modelosQueOLembreteEnvia } from "@/lib/agenda/lembrete-por-modelo";
-import { COLUNAS_DO_TIPO_DE_AGENDAMENTO } from "@/lib/agenda/consulta";
+import { channelStateLabel } from "@/lib/channels/estado";
+import { calendarOwnerLabels } from "@/lib/agenda/rotulos-dos-responsaveis";
+import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
+import { reminderSendTemplates } from "@/lib/agenda/lembrete-por-modelo";
+import { APPOINTMENT_TYPE_COLUMNS } from "@/lib/agenda/consulta";
 
-import { TiposDeAgendamentoClient, type TipoRow } from "./_client";
+import { AppointmentTypesClient, type AppointmentTypeRow } from "./_client";
 
 export const dynamic = "force-dynamic";
 
 /** TIPOS DE AGENDAMENTO — a configuração que o produto prometia e não tinha. */
-export default async function TiposDeAgendamentoPage() {
+export default async function AppointmentTypesPage() {
   const user = await requireAuth();
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
   // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   // `viewer` vê a lista (é informação de operação: quanto dura uma consulta);
@@ -41,7 +41,7 @@ export default async function TiposDeAgendamentoPage() {
   ] = await Promise.all([
     supabase
       .from("calendar_event_types")
-      .select(COLUNAS_DO_TIPO_DE_AGENDAMENTO)
+      .select(APPOINTMENT_TYPE_COLUMNS)
       .eq("organization_id", activeOrg.orgId)
       .order("is_active", { ascending: false })
       .order("name"),
@@ -60,7 +60,7 @@ export default async function TiposDeAgendamentoPage() {
         error: { message: error instanceof Error ? error.message : String(error) },
       })),
     // Os modelos aprovados que o lembrete consegue mandar fora da janela de 24 h.
-    modelosQueOLembreteEnvia(supabase, activeOrg.orgId)
+    reminderSendTemplates(supabase, activeOrg.orgId)
       .then((data) => ({ data, error: null }))
       .catch((error: unknown) => ({
         data: [],
@@ -70,24 +70,24 @@ export default async function TiposDeAgendamentoPage() {
 
   // A consulta acima já restringiu os IDs à organização ativa e a membros não revogados.
   // Nome válido primeiro; sem nome, e-mail do mesmo usuário. Não chamar a rota ampla da equipe.
-  const identidades = await rotulosDosResponsaveisDaAgenda((pessoas ?? []).map((p) => String(p.user_id)), t);
+  const identidades = await calendarOwnerLabels((pessoas ?? []).map((p) => String(p.user_id)), t);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={tituloDaAgenda(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
+      <SubpageHeader titulo={calendarTitle(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
         <p className="mt-1 text-sm text-text-muted">
           {t(
             "What can be booked, how long it takes, and who attends. This is what the booking screen and the AI agent offer the client.",
           )}
         </p>
-      </CabecalhoDaSubTela>
-      <TiposDeAgendamentoClient
-        tituloDaAgenda={tituloDaAgenda(org?.settings)}
-        tiposIniciais={(tipos ?? []) as TipoRow[]}
+      </SubpageHeader>
+      <AppointmentTypesClient
+        tituloDaAgenda={calendarTitle(org?.settings)}
+        tiposIniciais={(tipos ?? []) as AppointmentTypeRow[]}
         erroCanais={erroCanais ? erroCanais.message : null}
         canais={canais.map((c) => ({
           id: c.id,
-          nome: `${t(c.display_name)}${c.phone_number && c.display_name !== c.phone_number ? ` · ${c.phone_number}` : ""}${c.status === "WORKING" ? "" : ` · ${rotuloDoEstadoDoCanal(c.status, t)}`}`,
+          nome: `${t(c.display_name)}${c.phone_number && c.display_name !== c.phone_number ? ` · ${c.phone_number}` : ""}${c.status === "WORKING" ? "" : ` · ${channelStateLabel(c.status, t)}`}`,
         }))}
         erroModelos={erroModelos ? erroModelos.message : null}
         // O rótulo leva o número dono: o modelo só sai por ele. Modelo de número
@@ -102,15 +102,15 @@ export default async function TiposDeAgendamentoPage() {
           id: String(p.user_id),
           papel: String(p.role),
           nome:
-            rotuloDoResponsavel(String(p.user_id), identidades.get(String(p.user_id))?.display_label, null, t),
+            ownerLabel(String(p.user_id), identidades.get(String(p.user_id))?.display_label, null, t),
         }))}
         usuarioAtualId={user.id}
         podeConfigurarGoogle={ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent}
         podeEditar={podeEditar}
-        clientePelaAgendaLigado={clientePelaAgendaLigado(org?.settings)}
+        clientePelaAgendaLigado={isCustomerByCalendarEnabled(org?.settings)}
         // A OPÇÃO DA AGENDA (migration 0343, issue #978): LIGADA por padrão, e a
         // régua de "ligado" é a ausência da chave — quem já instalou está no …
-        colegasPodemMexerNaAgendaLigado={colegasPodemMexerNaAgendaLigado(org?.settings)}
+        colegasPodemMexerNaAgendaLigado={isCalendarEditingByTeammatesEnabled(org?.settings)}
         // `manager` aqui, e não o `admin` de clientes: esta é regra da AGENDA, a
         // mesma tela dos prazos, e não reescreve dado nenhum. A RPC cobra de novo.
         podeMudarAgendaDosColegas={ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager}
@@ -119,7 +119,7 @@ export default async function TiposDeAgendamentoPage() {
         podeLigarClientePelaAgenda={ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin}
         // A opção da issue #2063 (migration 0648): DESLIGADA por padrão, e
         // só o `true` explícito liga — a mesma régua de `meetAbertoLigado`.
-        meetAbertoLigado={meetAbertoLigado(org?.settings)}
+        meetAbertoLigado={isOpenMeetEnabled(org?.settings)}
         // `manager` como a irmã ao lado: é regra da AGENDA e não reescreve
         // dado nenhum. A RPC cobra de novo.
         podeMudarMeetAberto={ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager}

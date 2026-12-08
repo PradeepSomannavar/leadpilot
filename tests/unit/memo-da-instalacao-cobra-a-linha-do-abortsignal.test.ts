@@ -4,8 +4,8 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { ehClienteDeServico, nomesDoClienteAdmin } from "./helpers/cliente-admin";
-import { RAIZ_DO_REPO } from "./helpers/varrer-codigo";
+import { isServiceClient, adminClientNames } from "./helpers/cliente-admin";
+import { REPO_ROOT } from "./helpers/varrer-codigo";
 
 
 const ROW_EXPECTED = ".abortSignal(new AbortController().signal)";
@@ -110,7 +110,7 @@ function isSignalNew(inValue: ts.Expression | undefined): boolean {
 }
 
 function readingsMemoizadas(source: ts.SourceFile): Reading[] {
-  const admins = nomesDoClienteAdmin(source);
+  const admins = adminClientNames(source);
   const readings: Reading[] = [];
 
   const visitar = (inValue: ts.Node): void => {
@@ -118,7 +118,7 @@ function readingsMemoizadas(source: ts.SourceFile): Reading[] {
       ts.isCallExpression(inValue) &&
       ts.isPropertyAccessExpression(inValue.expression) &&
       inValue.expression.name.text === "maybeSingle" &&
-      ehClienteDeServico(inValue.expression, admins)
+      isServiceClient(inValue.expression, admins)
     ) {
       const ofInside = [...stepsOfOutToInside(inValue)].reverse();
       const doFrom = ofInside[0];
@@ -149,7 +149,7 @@ const sourcesRead = new Map<string, ts.SourceFile>();
 function sourceDoFile(relativo: string): ts.SourceFile {
   const known = sourcesRead.get(relativo);
   if (known !== undefined) return known;
-  const absoluto = path.join(RAIZ_DO_REPO, relativo);
+  const absoluto = path.join(REPO_ROOT, relativo);
   const source = ts.createSourceFile(
     absoluto,
     readFileSync(absoluto, "utf8"),
@@ -243,7 +243,7 @@ describe("every reading that feeds the installation memo carries the opt-out", (
 
 
     expect(
-      readFileSync(path.join(RAIZ_DO_REPO, sitio.arquivoDoMemo), "utf8"),
+      readFileSync(path.join(REPO_ROOT, sitio.arquivoDoMemo), "utf8"),
       `${sitio.arquivoDoMemo} não declara "${sitio.marcadorDoMemo}"`,
     ).toContain(sitio.marcadorDoMemo);
   });

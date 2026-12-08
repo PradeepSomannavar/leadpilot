@@ -1,13 +1,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { linhaDoEspelho, modelosDaConexao } from "@/lib/channels/linha-do-espelho";
+import { mirrorRow, connectionTemplates } from "@/lib/channels/linha-do-espelho";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract, type TemplateContract } from "@/lib/channels/meta/template-contract";
 
-import { problemasDoMapa, type VariaveisDaCampanha } from "./modelo";
+import { mappingIssues, type CampaignVariables } from "./modelo";
 
-export interface DefinicaoDoModelo {
+export interface TemplateDefinition {
   name: string;
   language: string;
   status: string;
@@ -30,7 +30,7 @@ interface MirrorRow {
   saved_values: unknown;
 }
 
-function toDefinition(l: MirrorRow): DefinicaoDoModelo {
+function toDefinition(l: MirrorRow): TemplateDefinition {
   const saved: Record<string, string> = {};
   if (l.saved_values && typeof l.saved_values === "object" && !Array.isArray(l.saved_values)) {
     for (const [k, v] of Object.entries(l.saved_values as Record<string, unknown>)) {
@@ -48,7 +48,7 @@ function toDefinition(l: MirrorRow): DefinicaoDoModelo {
   };
 }
 
-export function contratoDe(d: DefinicaoDoModelo): TemplateContract {
+export function contractFor(d: TemplateDefinition): TemplateContract {
   return deriveTemplateContract({
     name: d.name,
     language: d.language,
@@ -58,35 +58,35 @@ export function contratoDe(d: DefinicaoDoModelo): TemplateContract {
 }
 
 
-export async function listarModelosDaConexao(
+export async function listConnectionTemplates(
   db: SupabaseClient,
   key: { organizationId: string; channelSessionId: string },
-): Promise<DefinicaoDoModelo[]> {
-  const { data, error } = await modelosDaConexao<MirrorRow>(db, COLUMNS, key);
+): Promise<TemplateDefinition[]> {
+  const { data, error } = await connectionTemplates<MirrorRow>(db, COLUMNS, key);
   if (error) throw new Error(`connection templates: ${error.message}`);
   return data.map(toDefinition);
 }
 
-export async function definicaoDaCampanha(
+export async function campaignDefinition(
   db: SupabaseClient,
   key: { organizationId: string; channelSessionId: string; name: string; language: string },
-): Promise<DefinicaoDoModelo | null> {
-  const { data, error } = await linhaDoEspelho<MirrorRow>(db, COLUMNS, key);
+): Promise<TemplateDefinition | null> {
+  const { data, error } = await mirrorRow<MirrorRow>(db, COLUMNS, key);
   if (error) throw new Error(`campaign template: ${error.message}`);
   return data ? toDefinition(data) : null;
 }
 
-export type ConferenciaDoModelo =
-  | { ok: true; definicao: DefinicaoDoModelo; contrato: TemplateContract }
+export type TemplateCheck =
+  | { ok: true; definicao: TemplateDefinition; contrato: TemplateContract }
   | { ok: false; codigo: "campanha_modelo_inexistente" | "campanha_modelo_nao_aprovado" | "campanha_modelo_variaveis"; mensagem: string };
 
 
-export async function conferirModeloDaCampanha(
+export async function verifyCampaignTemplate(
   db: SupabaseClient,
   key: { organizationId: string; channelSessionId: string; name: string; language: string },
-  variables: VariaveisDaCampanha,
-): Promise<ConferenciaDoModelo> {
-  const definition = await definicaoDaCampanha(db, key);
+  variables: CampaignVariables,
+): Promise<TemplateCheck> {
+  const definition = await campaignDefinition(db, key);
   if (!definition) {
     return {
       ok: false,
@@ -101,8 +101,8 @@ export async function conferirModeloDaCampanha(
       mensagem: `The template "${key.name}" is ${definition.status} on the platform — only an approved template can be sent.`,
     };
   }
-  const contract = contratoDe(definition);
-  const problems = problemasDoMapa(contract, variables);
+  const contract = contractFor(definition);
+  const problems = mappingIssues(contract, variables);
   if (problems.length > 0) {
     return { ok: false, codigo: "campanha_modelo_variaveis", mensagem: problems.join("; ") };
   }

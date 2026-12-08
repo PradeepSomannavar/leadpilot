@@ -16,7 +16,7 @@ function allTheHexEqual(value: string, digit: string): boolean {
 }
 
 /** Este uuid é a forma que um modelo usa para dizer "não sei"? */
-export function ehUuidDeAterro(value: unknown): boolean {
+export function isPlaceholderUuid(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const v = value.trim().toLowerCase();
   if (v === NIL || v === MAX) return true;
@@ -27,7 +27,7 @@ export function ehUuidDeAterro(value: unknown): boolean {
  * Apaga do payload as chaves em que o modelo pôs um uuid de aterro — e SÓ as
  * que o schema permite estarem ausentes.
  */
-export function higienizarUuidsDeAterro(
+export function sanitizePlaceholderUuids(
   shape: Record<string, { safeParse: (v: unknown) => { success: boolean } }>,
   args: Record<string, unknown>,
 ): { limpos: Record<string, unknown>; descartados: string[] } {
@@ -35,7 +35,7 @@ export function higienizarUuidsDeAterro(
   const discarded: string[] = [];
 
   for (const [field, value] of Object.entries(args)) {
-    if (!ehUuidDeAterro(value)) continue;
+    if (!isPlaceholderUuid(value)) continue;
     const schemaOfField = shape[field];
     // Campo que o schema não conhece: o Zod vai recusá-lo de qualquer forma.
     if (schemaOfField === undefined) continue;

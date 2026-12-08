@@ -1,6 +1,6 @@
-import type { EventoDeNegocio } from "./aviso-de-negocio";
+import type { DealEvent } from "./aviso-de-negocio";
 
-function isEvent(v: unknown): v is EventoDeNegocio {
+function isEvent(v: unknown): v is DealEvent {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const event = v as Record<string, unknown>;
   const id = event.entity_id;
@@ -14,7 +14,7 @@ function isEvent(v: unknown): v is EventoDeNegocio {
   );
 }
 
-export async function buscaEventosDoNegocio(leadId: string): Promise<EventoDeNegocio[]> {
+export async function fetchDealEvents(leadId: string): Promise<DealEvent[]> {
   try {
     const r = await fetch(`/api/v1/leads/${encodeURIComponent(leadId)}/eventos`, {
       credentials: "include",

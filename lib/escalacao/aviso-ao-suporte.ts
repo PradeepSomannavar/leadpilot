@@ -2,55 +2,55 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
-import { canalDesativado } from "@/lib/channels/desativado";
+import { channelDisabled } from "@/lib/channels/desativado";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
-import type { DestinoDoAviso } from "./destino-do-aviso";
-import { resolveDestinoDoEnvio, type MundoDoAviso } from "./membros-do-aviso";
-import type { AvaliacaoDoModelo, ModeloDoAviso } from "./modelo-do-aviso";
-import { montarAvisoDeCaso } from "./texto-do-aviso";
-import { linkDoCaso, urlPublicaUsavel } from "./url-publica";
+import type { NoticeDestination } from "./destino-do-aviso";
+import { resolveSendDestination, type NoticeContextData } from "./membros-do-aviso";
+import type { TemplateAssessment, NoticeTemplate } from "./modelo-do-aviso";
+import { buildCaseNotice } from "./texto-do-aviso";
+import { caseLink, usablePublicUrl } from "./url-publica";
 import {
-  FRASE_DO_ERRO_DO_AVISO,
-  type ErroDaEntregaDeAviso,
-  type StatusDaEntregaDeAviso,
+  NOTICE_ERROR_PHRASE,
+  type NoticeDeliveryError,
+  type NoticeDeliveryStatus,
 } from "./vocabulario-do-aviso";
 
 
-export const EVENTO_CASO_ABERTO = "ai.case_opened";
-export const EVENTO_CASO_FECHADO = "ai.case_closed";
-export const EVENTO_CASO_ATUALIZADO = "ai.case_updated";
+export const CASE_OPENED_EVENT = "ai.case_opened";
+export const CASE_CLOSED_EVENT = "ai.case_closed";
+export const CASE_UPDATED_EVENT = "ai.case_updated";
 
 
-export const IDADE_MAXIMA_DO_EVENTO_MS = 30 * 60 * 1000;
+export const MAX_EVENT_AGE_MS = 30 * 60 * 1000;
 
 
-export const VALIDADE_DA_ENTREGA_MS = 24 * 60 * 60 * 1000;
+export const DELIVERY_TTL_MS = 24 * 60 * 60 * 1000;
 
 
-export const JANELA_DE_REIVINDICACAO_MS = 2 * 60 * 1000;
+export const CLAIM_WINDOW_MS = 2 * 60 * 1000;
 
 
-export const TETO_DE_TENTATIVAS_DO_CANAL = 6;
+export const CHANNEL_ATTEMPT_CAP = 6;
 
-export const TETO_DE_TENTATIVAS_DE_ENVIO = 3;
+export const SEND_ATTEMPT_CAP = 3;
 
-export const TETO_ABSOLUTO_DE_TENTATIVAS = 10;
+export const ABSOLUTE_ATTEMPT_CAP = 10;
 
 
-export const ADIAMENTO_DO_DRENO_EM_REQUEST_MS = 15 * 1000;
+export const REQUEST_DRAIN_DEFERRAL_MS = 15 * 1000;
 
-export const ADIAMENTO_DO_CANAL_MS = 5 * 60 * 1000;
+export const CHANNEL_DEFERRAL_MS = 5 * 60 * 1000;
 
 
 const ORIGINS_ACCEPTED = new Set(["agent", "guardrail_autofallback"]);
 
 const STATUS_OPEN = new Set(["awaiting_human", "awaiting_lead"]);
 
-export interface ConfigDoAviso {
+export interface NoticeConfig {
   organization_id: string;
   channel_session_id: string | null;
   telefone_destino: string;
@@ -63,7 +63,7 @@ export interface ConfigDoAviso {
   modelo_id?: string | null;
 }
 
-export interface CasoDoAviso {
+export interface NoticeCase {
   id: string;
   organization_id: string;
   conversation_id: string | null;
@@ -75,18 +75,18 @@ export interface CasoDoAviso {
   blocker: string | null;
 }
 
-export interface EntregaDoAviso {
+export interface NoticeDelivery {
   id: string;
   organization_id: string;
   case_id: string;
   destino: string;
-  status: StatusDaEntregaDeAviso | string;
+  status: NoticeDeliveryStatus | string;
   tentativas: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface CanalDoAviso {
+export interface NoticeChannel {
   id: string;
   status: string;
   archived_at: string | null;
@@ -96,22 +96,22 @@ export interface CanalDoAviso {
   desativado?: boolean;
 }
 
-export interface PatchDaEntrega {
-  status?: StatusDaEntregaDeAviso;
+export interface DeliveryPatch {
+  status?: NoticeDeliveryStatus;
   tentativas?: number;
-  erro_codigo?: ErroDaEntregaDeAviso | null;
+  erro_codigo?: NoticeDeliveryError | null;
   erro_detalhe?: string | null;
   external_id?: string | null;
   corpo_hash?: string | null;
   enviado_em?: string | null;
 }
 
-export interface AvisoDb {
-  carregaConfig(orgId: string): Promise<ConfigDoAviso | null>;
-  cancelaAtualizacao?(orgId: string, caseId: string, eventId: string, errorLocal?: ErroDaEntregaDeAviso): Promise<void>;
+export interface NoticeDb {
+  carregaConfig(orgId: string): Promise<NoticeConfig | null>;
+  cancelaAtualizacao?(orgId: string, caseId: string, eventId: string, errorLocal?: NoticeDeliveryError): Promise<void>;
   /** Relê o fato/ciclo/configuração/fronteira canônicos; nunca usa texto do payload. */
   carregaAtualizacao?(orgId: string, caseId: string, eventId: string, configRevision: string): Promise<{ info: string; ask: string; contactId: string; conversationId: string } | null>;
-  carregaCaso(orgId: string, caseId: string): Promise<CasoDoAviso | null>;
+  carregaCaso(orgId: string, caseId: string): Promise<NoticeCase | null>;
   contatoAnonimizado(orgId: string, contactId: string): Promise<boolean>;
 
   reivindicaEntrega(input: {
@@ -120,11 +120,11 @@ export interface AvisoDb {
     destino: string;
     channelSessionId: string | null;
     caseEventId?: string;
-  }): Promise<{ criada: boolean; reivindicada?: boolean; entrega: EntregaDoAviso | null }>;
-  atualizaEntrega(orgId: string, deliveryId: string, patch: PatchDaEntrega): Promise<void>;
+  }): Promise<{ criada: boolean; reivindicada?: boolean; entrega: NoticeDelivery | null }>;
+  atualizaEntrega(orgId: string, deliveryId: string, patch: DeliveryPatch): Promise<void>;
 
   cancelaPendentesDoCaso(orgId: string, caseId: string): Promise<number>;
-  carregaCanal(orgId: string, channelSessionId: string): Promise<CanalDoAviso | null>;
+  carregaCanal(orgId: string, channelSessionId: string): Promise<NoticeChannel | null>;
 
   destinoEhDaPropriaOrganizacao(orgId: string, phone: string): Promise<boolean>;
 
@@ -132,7 +132,7 @@ export interface AvisoDb {
     organizationId: string;
     conversationId: string | null;
     contactId: string | null;
-  }): Promise<MundoDoAviso>;
+  }): Promise<NoticeContextData>;
   avisaNaCentral(inputLocal2: {
     organizationId: string;
     caseId: string;
@@ -154,46 +154,46 @@ export interface AvisoDb {
     orgId: string,
     channelSessionId: string,
     modelId: string,
-  ): Promise<AvaliacaoDoModelo>;
+  ): Promise<TemplateAssessment>;
 }
 
 
-export interface TransporteDoAviso {
-  configurado(organizationId: string, channel: CanalDoAviso): Promise<boolean>;
+export interface NoticeTransport {
+  configurado(organizationId: string, channel: NoticeChannel): Promise<boolean>;
 
   resolveDestino(
     organizationId: string,
-    channelLocal: CanalDoAviso,
+    channelLocal: NoticeChannel,
     phoneLocal: string,
   ): Promise<string | null>;
 
   envia(
     organizationId: string,
-    channelLocal2: CanalDoAviso,
+    channelLocal2: NoticeChannel,
     to: string,
     body: string,
-    options?: OpcoesDoEnvioDoAviso,
+    options?: NoticeSendOptions,
   ): Promise<{ externalId: string | null }>;
 }
 
 
-export interface OpcoesDoEnvioDoAviso {
-  modelo?: ModeloDoAviso | null;
+export interface NoticeSendOptions {
+  modelo?: NoticeTemplate | null;
 }
 
 export type DecisaoDePacing =
   | { liberado: true }
   | { liberado: false; motivo: "espacamento" | "teto_diario"; liberaEm: Date };
 
-export interface PacingDoAviso {
+export interface NoticePacing {
   decide(orgId: string, channelSessionId: string, nowLocal: Date): Promise<DecisaoDePacing>;
   registraEnvio(orgId: string, channelSessionId: string, when: Date): Promise<void>;
 }
 
-export interface AvisoDeps {
-  db: AvisoDb;
-  transporte: TransporteDoAviso;
-  pacing: PacingDoAviso;
+export interface NoticeDeps {
+  db: NoticeDb;
+  transporte: NoticeTransport;
+  pacing: NoticePacing;
   clock: () => Date;
 
   urlPublica: string;
@@ -207,17 +207,17 @@ export interface AvisoDeps {
   }) => void;
 }
 
-export interface DesfechoDoAviso {
+export interface NoticeOutcome {
 
   status: "ok" | "skipped" | "retry";
   detail: string;
   retry_at?: string;
 }
 
-function skipped(detail: string): DesfechoDoAviso {
+function skipped(detail: string): NoticeOutcome {
   return { status: "skipped", detail };
 }
-function retry(whenLocal: Date, detail: string): DesfechoDoAviso {
+function retry(whenLocal: Date, detail: string): NoticeOutcome {
   return { status: "retry", detail, retry_at: whenLocal.toISOString() };
 }
 function textOrNullValue(v: unknown): string | null {
@@ -226,13 +226,13 @@ function textOrNullValue(v: unknown): string | null {
 
 
 async function destinationOfSend(
-  deps: AvisoDeps,
+  deps: NoticeDeps,
   orgId: string,
-  cfg: ConfigDoAviso,
+  cfg: NoticeConfig,
   conversationId: string | null,
   contactId: string | null,
-): Promise<DestinoDoAviso> {
-  return resolveDestinoDoEnvio({
+): Promise<NoticeDestination> {
+  return resolveSendDestination({
     config: { destino_modo: cfg.destino_modo, telefone_destino: cfg.telefone_destino },
     organizationId: orgId,
     conversationId,
@@ -247,33 +247,33 @@ function passedOfCap(row: EventRow, nowLocal2: Date): boolean {
   if (!row.created_at) return false;
   const emitted = Date.parse(row.created_at);
   if (Number.isNaN(emitted)) return false;
-  return nowLocal2.getTime() - emitted > IDADE_MAXIMA_DO_EVENTO_MS;
+  return nowLocal2.getTime() - emitted > MAX_EVENT_AGE_MS;
 }
 
 
-function phraseOfError(codeLocal: ErroDaEntregaDeAviso): string {
-  return FRASE_DO_ERRO_DO_AVISO[codeLocal];
+function phraseOfError(codeLocal: NoticeDeliveryError): string {
+  return NOTICE_ERROR_PHRASE[codeLocal];
 }
 
 
-export async function aplicaAvisoDeCaso(
-  deps: AvisoDeps,
+export async function applyCaseNotice(
+  deps: NoticeDeps,
   row: EventRow,
-): Promise<DesfechoDoAviso> {
+): Promise<NoticeOutcome> {
   const nowLocal3 = deps.clock();
   const orgId = row.organization_id;
   const caseId = textOrNullValue(row.payload.case_id);
 
 
-  if (row.event_type === EVENTO_CASO_FECHADO) {
+  if (row.event_type === CASE_CLOSED_EVENT) {
     if (!caseId) return skipped("payload_incompleto");
     const canceled = await deps.db.cancelaPendentesDoCaso(orgId, caseId);
     return canceled > 0
       ? { status: "ok", detail: `cancelado=${canceled}` }
       : skipped("nada_pendente");
   }
-  const updateLocal = row.event_type === EVENTO_CASO_ATUALIZADO;
-  if (row.event_type !== EVENTO_CASO_ABERTO && !updateLocal) return skipped("evento_ignorado");
+  const updateLocal = row.event_type === CASE_UPDATED_EVENT;
+  if (row.event_type !== CASE_OPENED_EVENT && !updateLocal) return skipped("evento_ignorado");
   const caseEventId = updateLocal ? textOrNullValue(row.payload.case_event_id) : null;
   const configRevision = updateLocal ? textOrNullValue(row.payload.config_revision) : null;
   if (updateLocal && (!caseEventId || !configRevision)) return skipped("atualizacao_sem_vinculo");
@@ -282,7 +282,7 @@ export async function aplicaAvisoDeCaso(
 
   if (deps.origemDoDreno() === "request") {
     return retry(
-      new Date(nowLocal3.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS),
+      new Date(nowLocal3.getTime() + REQUEST_DRAIN_DEFERRAL_MS),
       "adiado: dreno dentro do webhook",
     );
   }
@@ -322,7 +322,7 @@ export async function aplicaAvisoDeCaso(
 
 
   const contactId = textOrNullValue(row.payload.contact_id);
-  const destination: DestinoDoAviso = await destinationOfSend(deps, orgId, cfg, caseValue.conversation_id, contactId);
+  const destination: NoticeDestination = await destinationOfSend(deps, orgId, cfg, caseValue.conversation_id, contactId);
 
 
   if (!destination.telefone) {
@@ -344,13 +344,13 @@ export async function aplicaAvisoDeCaso(
   if (!created) {
 
     if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
-    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
+    if (delivery.tentativas >= ABSOLUTE_ATTEMPT_CAP) {
       return await condena(deps, orgId, caseValue, delivery, "indeterminado", null, nowLocal3);
     }
     const sinceOTouch = nowLocal3.getTime() - Date.parse(delivery.updated_at);
-    if (!claimed && sinceOTouch >= 0 && sinceOTouch < JANELA_DE_REIVINDICACAO_MS) {
+    if (!claimed && sinceOTouch >= 0 && sinceOTouch < CLAIM_WINDOW_MS) {
       return retry(
-        new Date(nowLocal3.getTime() + JANELA_DE_REIVINDICACAO_MS),
+        new Date(nowLocal3.getTime() + CLAIM_WINDOW_MS),
         "another round is sending this notification",
       );
     }
@@ -358,7 +358,7 @@ export async function aplicaAvisoDeCaso(
 
 
   const ageFromDelivery = nowLocal3.getTime() - Date.parse(delivery.created_at);
-  if (Number.isFinite(ageFromDelivery) && ageFromDelivery > VALIDADE_DA_ENTREGA_MS) {
+  if (Number.isFinite(ageFromDelivery) && ageFromDelivery > DELIVERY_TTL_MS) {
     return await condena(deps, orgId, caseValue, delivery, "expirou", null, nowLocal3, "cancelado");
   }
 
@@ -385,18 +385,18 @@ export async function aplicaAvisoDeCaso(
   }
 
 
-  let model: ModeloDoAviso | null = null;
+  let model: NoticeTemplate | null = null;
   if (!channelLocal3.aceitaMensagemLivre) {
     if (cfg.modelo_id && deps.db.carregaModeloDoAviso) {
       const evaluation = await deps.db.carregaModeloDoAviso(orgId, channelSessionId, cfg.modelo_id);
 
 
       if (!evaluation.ok && evaluation.motivo === "indeterminado") {
-        if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) {
+        if (attempts >= SEND_ATTEMPT_CAP) {
           return await condena(deps, orgId, caseValue, delivery, "indeterminado", null, nowLocal3);
         }
         await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "indeterminado" });
-        return retry(new Date(nowLocal3.getTime() + ADIAMENTO_DO_CANAL_MS), "notification template not checked");
+        return retry(new Date(nowLocal3.getTime() + CHANNEL_DEFERRAL_MS), "notification template not checked");
       }
       model = evaluation.ok ? evaluation.modelo : null;
     }
@@ -405,25 +405,25 @@ export async function aplicaAvisoDeCaso(
     }
   }
   if (channelLocal3.status !== "WORKING") {
-    if (attempts >= TETO_DE_TENTATIVAS_DO_CANAL) {
+    if (attempts >= CHANNEL_ATTEMPT_CAP) {
       return await condena(deps, orgId, caseValue, delivery, "canal_desconectado", channelLocal3.status, nowLocal3);
     }
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "canal_desconectado" });
-    return retry(new Date(nowLocal3.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${channelLocal3.status}`);
+    return retry(new Date(nowLocal3.getTime() + CHANNEL_DEFERRAL_MS), `canal ${channelLocal3.status}`);
   }
 
 
-  if (!urlPublicaUsavel(deps.urlPublica)) {
+  if (!usablePublicUrl(deps.urlPublica)) {
     return await condena(deps, orgId, caseValue, delivery, "sem_endereco_publico", null, nowLocal3);
   }
 
 
   if (!(await deps.transporte.configurado(orgId, channelLocal3))) {
-    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) {
+    if (attempts >= SEND_ATTEMPT_CAP) {
       return await condena(deps, orgId, caseValue, delivery, "transporte_ausente", null, nowLocal3);
     }
     await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "transporte_ausente" });
-    return retry(new Date(nowLocal3.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
+    return retry(new Date(nowLocal3.getTime() + CHANNEL_DEFERRAL_MS), "transport down");
   }
 
 
@@ -460,7 +460,7 @@ export async function aplicaAvisoDeCaso(
 
   const mark = await deps.db.marcaDaOrganizacao(orgId);
   const name = contactId ? await deps.db.nomeDoContato(orgId, contactId) : null;
-  const body = montarAvisoDeCaso({
+  const body = buildCaseNotice({
     marca: mark.nome,
     idioma: mark.idioma,
     kind: caseValue.kind,
@@ -470,7 +470,7 @@ export async function aplicaAvisoDeCaso(
     blocker: caseValue.blocker,
     caseId: caseValue.id,
     nomeDoCliente: name,
-    link: linkDoCaso(deps.urlPublica, caseValue.id),
+    link: caseLink(deps.urlPublica, caseValue.id),
 
 
     respostaWhatsappHabilitada: cfg.resposta_whatsapp_habilitada && destination.origem === "numero_da_empresa",
@@ -501,7 +501,7 @@ export async function aplicaAvisoDeCaso(
     externalId = reply.externalId;
   } catch (err) {
     const cause = err instanceof Error ? err.message : String(err);
-    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) {
+    if (attempts >= SEND_ATTEMPT_CAP) {
       return await condena(deps, orgId, caseValue, delivery, "falha_no_envio", cause, nowLocal3);
     }
     await deps.db.atualizaEntrega(orgId, delivery.id, {
@@ -509,7 +509,7 @@ export async function aplicaAvisoDeCaso(
       erro_codigo: "falha_no_envio",
       erro_detalhe: cause.slice(0, 300),
     });
-    return retry(new Date(nowLocal3.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
+    return retry(new Date(nowLocal3.getTime() + CHANNEL_DEFERRAL_MS), "sending refused");
   }
 
 
@@ -542,11 +542,11 @@ export async function aplicaAvisoDeCaso(
 
 
 async function afterOfSend(
-  deps: AvisoDeps,
+  deps: NoticeDeps,
   orgId: string,
   channelSessionId: string,
-  caseValueLocal: CasoDoAviso,
-  deliveryLocal: EntregaDoAviso,
+  caseValueLocal: NoticeCase,
+  deliveryLocal: NoticeDelivery,
   to: string,
   nowLocal4: Date,
   optionsLocal: { registraJid: boolean },
@@ -578,7 +578,7 @@ async function afterOfSend(
       actorKind: "system",
 
 
-      metadata: { entrega_id: deliveryLocal.id, destino_mascarado: mascara(deliveryLocal.destino) },
+      metadata: { entrega_id: deliveryLocal.id, destino_mascarado: mask(deliveryLocal.destino) },
     });
   } catch (err) {
     logger.warn("[aviso-de-caso] linha do tempo do caso não registrou o aviso", {
@@ -589,22 +589,22 @@ async function afterOfSend(
 }
 
 
-export function mascara(phoneLocal2: string): string {
+export function mask(phoneLocal2: string): string {
   const d = phoneLocal2.replace(/\D/g, "");
   return d.length <= 4 ? "••••" : `••••${d.slice(-4)}`;
 }
 
 
 async function condena(
-  deps: AvisoDeps,
+  deps: NoticeDeps,
   orgId: string,
-  caseValueLocal2: CasoDoAviso,
-  deliveryLocal2: EntregaDoAviso,
-  codeLocal2: ErroDaEntregaDeAviso,
+  caseValueLocal2: NoticeCase,
+  deliveryLocal2: NoticeDelivery,
+  codeLocal2: NoticeDeliveryError,
   detailLocal: string | null,
   nowLocal5: Date,
   status: "falhou" | "cancelado" = "falhou",
-): Promise<DesfechoDoAviso> {
+): Promise<NoticeOutcome> {
   await deps.db.atualizaEntrega(orgId, deliveryLocal2.id, {
     status,
     tentativas: deliveryLocal2.tentativas + 1,
@@ -637,7 +637,7 @@ async function condena(
     metadata: {
       entrega_id: deliveryLocal2.id,
       erro_codigo: codeLocal2,
-      destino_mascarado: mascara(deliveryLocal2.destino),
+      destino_mascarado: mask(deliveryLocal2.destino),
       quando: nowLocal5.toISOString(),
     },
   });
@@ -651,7 +651,7 @@ async function condena(
  * ⚠️ TODA consulta filtra `organization_id` À MÃO. O client é o de service
  * role, que BYPASSA a RLS:
  */
-export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
+export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
   return {
     async carregaConfig(orgId) {
       const { data, error } = await admin
@@ -662,12 +662,12 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .eq("organization_id", orgId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      return (data as ConfigDoAviso | null) ?? null;
+      return (data as NoticeConfig | null) ?? null;
     },
 
 
     async carregaMundoDoAviso({ organizationId, conversationId, contactId }) {
-      const { carregaMundoDoAviso: loadsWorldOfNotice } = await import("@/lib/escalacao/membros-do-aviso");
+      const { loadNoticeContext: loadsWorldOfNotice } = await import("@/lib/escalacao/membros-do-aviso");
       return loadsWorldOfNotice(admin, { organizationId, conversationId, contactId });
     },
 
@@ -679,7 +679,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .eq("id", caseId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      return (data as CasoDoAviso | null) ?? null;
+      return (data as NoticeCase | null) ?? null;
     },
 
     async contatoAnonimizado(orgId, contactId) {
@@ -696,7 +696,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
     },
 
     async cancelaAtualizacao(orgId, caseId, eventId, errorLocal2) {
-      const pending = (patch: PatchDaEntrega) => admin.from("entregas_de_aviso_de_caso")
+      const pending = (patch: DeliveryPatch) => admin.from("entregas_de_aviso_de_caso")
         .update(patch)
         .eq("organization_id", orgId).eq("case_id", caseId)
         .eq("update_event_id", eventId).eq("status", "pendente");
@@ -732,7 +732,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .select("id, organization_id, case_id, destino, status, tentativas, created_at, updated_at")
         .maybeSingle();
 
-      if (!error) return { criada: true, entrega: (data as EntregaDoAviso | null) ?? null };
+      if (!error) return { criada: true, entrega: (data as NoticeDelivery | null) ?? null };
 
 
       if (error.code !== "23505") throw new Error(error.message);
@@ -745,16 +745,16 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .eq("destino", destinationLocal);
       const reread = await (caseEventId ? query.eq("update_event_id", caseEventId) : query.is("update_event_id", null)).maybeSingle();
       if (reread.error) throw new Error(reread.error.message);
-      const previous = (reread.data as EntregaDoAviso | null) ?? null;
+      const previous = (reread.data as NoticeDelivery | null) ?? null;
 
-      if (previous?.status === "pendente" && Date.now() - Date.parse(previous.updated_at) >= JANELA_DE_REIVINDICACAO_MS) {
+      if (previous?.status === "pendente" && Date.now() - Date.parse(previous.updated_at) >= CLAIM_WINDOW_MS) {
         const resumption = await admin.from("entregas_de_aviso_de_caso")
           .update({ updated_at: new Date().toISOString() })
           .eq("organization_id", organizationId).eq("id", previous.id)
           .eq("status", "pendente").eq("updated_at", previous.updated_at)
           .select("id, organization_id, case_id, destino, status, tentativas, created_at, updated_at").maybeSingle();
         if (resumption.error) throw new Error(resumption.error.message);
-        if (resumption.data) return { criada: false, reivindicada: true, entrega: resumption.data as EntregaDoAviso };
+        if (resumption.data) return { criada: false, reivindicada: true, entrega: resumption.data as NoticeDelivery };
         return { criada: false, entrega: { ...previous, updated_at: new Date().toISOString() } };
       }
       return { criada: false, entrega: previous };
@@ -799,7 +799,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
       };
 
 
-      const { capabilitiesOf, transportaMensagem: transportsMessage } = await import("@/lib/channels/capabilities");
+      const { capabilitiesOf, carriesMessages: transportsMessage } = await import("@/lib/channels/capabilities");
       let accepted = false;
       if (transportsMessage(rowLocal.provider)) {
         try {
@@ -813,13 +813,13 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         status: rowLocal.status,
         archived_at: rowLocal.archived_at,
         aceitaMensagemLivre: accepted,
-        desativado: canalDesativado(rowLocal.metadata),
+        desativado: channelDisabled(rowLocal.metadata),
       };
     },
 
 
     async carregaModeloDoAviso(orgId, channelSessionId, modelIdLocal) {
-      const { carregarModeloDoAviso: loadModelOfNotice } = await import("./modelo-do-aviso");
+      const { loadNoticeTemplate: loadModelOfNotice } = await import("./modelo-do-aviso");
       return loadModelOfNotice(admin, { organizationId: orgId, channelSessionId, modeloId: modelIdLocal });
     },
 
@@ -900,12 +900,12 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return null;
-      const { nomeDoContato: nameOfContact } = await import("@/lib/contacts/rotulo-do-contato");
+      const { contactName: nameOfContact } = await import("@/lib/contacts/rotulo-do-contato");
       return nameOfContact(data as never);
     },
 
     async marcaDaOrganizacao(orgId) {
-      const [{ marcaDaSaida: markFromOutput }, { normalizarIdioma: normalizeLanguage }] = await Promise.all([
+      const [{ outputBranding: markFromOutput }, { normalizeLanguage: normalizeLanguage }] = await Promise.all([
         import("@/lib/branding/saida"),
         import("@/lib/i18n/idiomas"),
       ]);

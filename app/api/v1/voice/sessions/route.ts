@@ -4,11 +4,11 @@ import { randomUUID } from "node:crypto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { despareaVoz } from "@/lib/voice/desparear";
+import { unpairVoice } from "@/lib/voice/desparear";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function DELETE(): Promise<Response> {
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const wacalls = getWacallsClient();
@@ -44,7 +44,7 @@ export async function DELETE(): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const result = await despareaVoz(supabase, wacalls, org.orgId);
+    const result = await unpairVoice(supabase, wacalls, org.orgId);
 
     if (result.desapareado) {
       void audit({

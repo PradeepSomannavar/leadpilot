@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidirVersao, decidirRevisao } from "./versao";
+import { decideVersion, decideReview } from "./versao";
 import type { ProposalRow } from "./tipos";
 
 function proposal(over: Partial<ProposalRow> = {}): ProposalRow {
@@ -13,37 +13,37 @@ function proposal(over: Partial<ProposalRow> = {}): ProposalRow {
 
 describe("decidirVersao (edição — PATCH e envio)", () => {
   it("rascunho: patch no mesmo registro", () => {
-    expect(decidirVersao(proposal({ status: "rascunho" }))).toEqual({ tipo: "patch_no_mesmo" });
+    expect(decideVersion(proposal({ status: "rascunho" }))).toEqual({ tipo: "patch_no_mesmo" });
   });
 
   it("enviada: NÃO cria mais v2 aqui — lança (C4, D4: isso agora é revisar, não enviar)", () => {
-    expect(() => decidirVersao(proposal({ status: "enviada", numero: 1, ano: 2026 }))).toThrow(/status_nao_editavel/);
+    expect(() => decideVersion(proposal({ status: "enviada", numero: 1, ano: 2026 }))).toThrow(/status_nao_editavel/);
   });
 
   it("qualquer outro status: lança", () => {
     for (const status of ["aceita", "recusada", "vencida", "cancelada", "substituida", "enviando"] as const) {
-      expect(() => decidirVersao(proposal({ status }))).toThrow(/status_nao_editavel/);
+      expect(() => decideVersion(proposal({ status }))).toThrow(/status_nao_editavel/);
     }
   });
 });
 
 describe("decidirRevisao (D4 — só proposta ENVIADA pode virar v2 em rascunho)", () => {
   it("enviada com numero/ano: devolve o que a v2 precisa herdar", () => {
-    const r = decidirRevisao(proposal({ status: "enviada", numero: 42, ano: 2026, versao: 1, id: "v1-id" }));
+    const r = decideReview(proposal({ status: "enviada", numero: 42, ano: 2026, versao: 1, id: "v1-id" }));
     expect(r).toEqual({ herdaNumero: 42, herdaAno: 2026, novaVersao: 2, substituiId: "v1-id" });
   });
 
   it("rascunho: lança (já é editável pela PATCH, não precisa de revisão)", () => {
-    expect(() => decidirRevisao(proposal({ status: "rascunho" }))).toThrow(/nao_pode_revisar/);
+    expect(() => decideReview(proposal({ status: "rascunho" }))).toThrow(/nao_pode_revisar/);
   });
 
   it("qualquer status que não seja enviada: lança", () => {
     for (const status of ["aceita", "recusada", "vencida", "cancelada", "substituida", "enviando"] as const) {
-      expect(() => decidirRevisao(proposal({ status }))).toThrow(/nao_pode_revisar/);
+      expect(() => decideReview(proposal({ status }))).toThrow(/nao_pode_revisar/);
     }
   });
 
   it("enviada sem numero/ano (estado inconsistente): lança, não inventa número", () => {
-    expect(() => decidirRevisao(proposal({ status: "enviada", numero: null, ano: null }))).toThrow(/estado_inconsistente/);
+    expect(() => decideReview(proposal({ status: "enviada", numero: null, ano: null }))).toThrow(/estado_inconsistente/);
   });
 });

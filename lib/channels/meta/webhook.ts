@@ -4,7 +4,7 @@ import { parseMetaInboundContact } from "@/lib/channels/meta/contact-card";
 import type { SharedContact } from "@/lib/messaging/contact-card";
 import type { MetaWebhookEnvelope } from "./envelope";
 
-export function metaPodeReceber(
+export function metaCanReceive(
   source: Record<string, string | undefined> = process.env,
 ): boolean {
   const full = (nameLocal: string): boolean => (source[nameLocal] ?? "").trim() !== "";

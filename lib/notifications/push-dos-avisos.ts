@@ -1,23 +1,23 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PAPEL_MINIMO_DA_CENTRAL, REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
+import { INBOX_MINIMUM_ROLE, NOTICE_REFERENCES } from "@/lib/ai/inbox-destino";
 import type { VisibilityMode } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 import {
-  entradasDeHoje,
-  inicioDoDia,
-  linhaDoDia,
-  modoDeVisibilidade,
-  tituloComValor,
-  valorDoNegocio,
+  todaysEntries,
+  startOfDay,
+  dayRow,
+  visibilityMode,
+  titleWithValue,
+  dealValue,
 } from "./push-de-venda";
-import { truncar, type PushPayload } from "./push_payload";
-import { responsaveisDaConversa } from "./destinatarios-da-mensagem";
-import { somDoAviso } from "./sons-da-org";
-import type { DestinoDoPush } from "./web_push";
+import { truncate, type PushPayload } from "./push_payload";
+import { conversationAssignees } from "./destinatarios-da-mensagem";
+import { noticeSound } from "./sons-da-org";
+import type { PushDestination } from "./web_push";
 
 
 const CENTRAL = "/app/ai/inbox";
@@ -26,7 +26,7 @@ const CENTRAL = "/app/ai/inbox";
  * Idioma, fuso e visibilidade da organização: o push sai sem ninguém logado, o
  * fuso diz onde começa o "hoje" da soma do dia, e o `visibility_mode` decide …
  */
-export async function organizacaoDoPush(
+export async function pushOrganization(
   admin: SupabaseClient,
   orgId: string,
 ): Promise<{ idioma: Idioma; fuso: string | null; visibilidade: VisibilityMode }> {
@@ -37,9 +37,9 @@ export async function organizacaoDoPush(
     .maybeSingle();
   const org = data as { locale?: string | null; timezone?: string | null; settings?: unknown } | null;
   return {
-    idioma: normalizarIdioma(org?.locale ?? null),
+    idioma: normalizeLanguage(org?.locale ?? null),
     fuso: org?.timezone ?? null,
-    visibilidade: modoDeVisibilidade(org?.settings ?? null),
+    visibilidade: visibilityMode(org?.settings ?? null),
   };
 }
 
@@ -54,32 +54,32 @@ type Notice = {
 };
 
 
-export type PushDoAviso = {
+export type NoticePush = {
   payload: PushPayload;
-  para: DestinoDoPush;
+  para: PushDestination;
 
-  seNinguemRecebeu?: DestinoDoPush;
+  seNinguemRecebeu?: PushDestination;
   etapa?: { leadId: string; daCarteira: PushPayload; semValor: PushPayload };
 };
 
-type Assembly = { payload: PushPayload; etapa?: PushDoAviso["etapa"] };
+type Assembly = { payload: PushPayload; etapa?: NoticePush["etapa"] };
 
 function destinationOfHandoff(item: Notice): string {
   if (!item.ref_id) return CENTRAL;
-  if (item.ref_kind === "conversation") return REFERENCIAS_DE_AVISO.conversation.href(item.ref_id);
-  if (item.ref_kind === "contact") return REFERENCIAS_DE_AVISO.contact.href(item.ref_id);
+  if (item.ref_kind === "conversation") return NOTICE_REFERENCES.conversation.href(item.ref_id);
+  if (item.ref_kind === "contact") return NOTICE_REFERENCES.contact.href(item.ref_id);
 
 
-  if (item.ref_kind === "proposal") return REFERENCIAS_DE_AVISO.proposal.href(item.ref_id);
+  if (item.ref_kind === "proposal") return NOTICE_REFERENCES.proposal.href(item.ref_id);
   return CENTRAL;
 }
 
 
-export async function pushDoAvisoDaCentral(
+export async function centralNoticePush(
   admin: SupabaseClient,
   orgId: string,
   itemId: string,
-): Promise<PushDoAviso | null> {
+): Promise<NoticePush | null> {
   // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
   const { data, error } = await admin
     .from("agent_inbox_items")
@@ -99,15 +99,15 @@ export async function pushDoAvisoDaCentral(
   if (item.para_user_id) {
     return {
       payload: assembly.etapa?.semValor ?? assembly.payload,
-      para: { papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: item.para_user_id },
+      para: { papelMinimo: INBOX_MINIMUM_ROLE, soUsuario: item.para_user_id },
     };
   }
-  const ofTime: DestinoDoPush = { papelMinimo: PAPEL_MINIMO_DA_CENTRAL };
+  const ofTime: PushDestination = { papelMinimo: INBOX_MINIMUM_ROLE };
   const assignees = await assigneesOfHandoff(admin, orgId, item);
   if (assignees.length > 0) {
     return {
       ...assembly,
-      para: { papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: assignees },
+      para: { papelMinimo: INBOX_MINIMUM_ROLE, soUsuarios: assignees },
       seNinguemRecebeu: ofTime,
     };
   }
@@ -132,7 +132,7 @@ async function assigneesOfHandoff(admin: SupabaseClient, orgId: string, item: No
   } | null;
   if (!conversation || conversation.is_group) return [];
   if (conversation.assigned_to_user_id || !conversation.contact_id) {
-    return responsaveisDaConversa({ atribuidoA: conversation.assigned_to_user_id, donosDeNegocioAberto: [] });
+    return conversationAssignees({ atribuidoA: conversation.assigned_to_user_id, donosDeNegocioAberto: [] });
   }
   const { data: deals, error: errorOfDeals } = await admin
     .from("crm_leads")
@@ -141,29 +141,29 @@ async function assigneesOfHandoff(admin: SupabaseClient, orgId: string, item: No
     .eq("contact_id", conversation.contact_id)
     .eq("status", "open");
   if (errorOfDeals) throw new Error(`Couldn't read the notification's deals: ${errorOfDeals.message}`);
-  return responsaveisDaConversa({
+  return conversationAssignees({
     atribuidoA: null,
     donosDeNegocioAberto: ((deals ?? []) as Array<{ owner_user_id: string | null }>).map((n) => n.owner_user_id),
   });
 }
 
 async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Promise<Assembly | null> {
-  const sound = somDoAviso(item);
+  const sound = noticeSound(item);
   if (sound === null) return null;
-  const { idioma: language, fuso: timezone, visibilidade: visibility } = await organizacaoDoPush(admin, orgId);
+  const { idioma: language, fuso: timezone, visibilidade: visibility } = await pushOrganization(admin, orgId);
   const tag = `aviso:${item.id}`;
 
   // Sem saldo no provedor: o título já nasceu no idioma da organização
 
   if (item.kind === "other" && item.ref_kind === "ai_provider_credential") {
-    const body = traduzir("Top up the balance in the provider's account: replies will go out on their own once it's back.", language);
+    const body = translate("Top up the balance in the provider's account: replies will go out on their own once it's back.", language);
     return {
       payload: {
-        title: truncar(item.title),
+        title: truncate(item.title),
         body,
         corpoSemPrevia: body,
         tag,
-        href: REFERENCIAS_DE_AVISO.ai_provider_credential.href(),
+        href: NOTICE_REFERENCES.ai_provider_credential.href(),
       },
     };
   }
@@ -171,10 +171,10 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
 
 
   if (item.kind === "proposta_pronta_para_revisao") {
-    const body = traduzir("The AI prepared a proposal. Check it before sending.", language);
+    const body = translate("The AI prepared a proposal. Check it before sending.", language);
     return {
       payload: {
-        title: truncar(item.title),
+        title: truncate(item.title),
         body,
         corpoSemPrevia: body,
         tag,
@@ -184,10 +184,10 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
   }
 
   if (sound === "pessoa") {
-    const body = traduzir("Open the conversation to reply to the client.", language);
+    const body = translate("Open the conversation to reply to the client.", language);
     return {
       payload: {
-        title: traduzir("The AI handed a conversation to the team", language),
+        title: translate("The AI handed a conversation to the team", language),
         body,
         corpoSemPrevia: body,
         tag,
@@ -200,7 +200,7 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
   // Etapa que avisa: título e corpo já nasceram no idioma da organização, só
 
   let href = CENTRAL;
-  let value: ReturnType<typeof valorDoNegocio> = null;
+  let value: ReturnType<typeof dealValue> = null;
   if (item.ref_kind === "lead" && item.ref_id) {
     const { data: lead } = await admin
       .from("crm_leads")
@@ -209,20 +209,20 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
       .eq("id", item.ref_id)
       .maybeSingle();
     const row = lead as { pipeline_id?: string | null; value_cents?: number | null; currency?: string | null } | null;
-    if (row?.pipeline_id) href = REFERENCIAS_DE_AVISO.lead.href(item.ref_id, row.pipeline_id);
-    value = valorDoNegocio(row);
+    if (row?.pipeline_id) href = NOTICE_REFERENCES.lead.href(item.ref_id, row.pipeline_id);
+    value = dealValue(row);
   }
-  const fixed = truncar(item.body ?? "");
-  const withoutValue: PushPayload = { title: truncar(item.title), body: fixed, corpoSemPrevia: fixed, tag, href, tipo: "stage_alert" };
+  const fixed = truncate(item.body ?? "");
+  const withoutValue: PushPayload = { title: truncate(item.title), body: fixed, corpoSemPrevia: fixed, tag, href, tipo: "stage_alert" };
 
 
   if (item.ref_kind !== "lead" || !item.ref_id) return { payload: withoutValue };
   const currency = value?.moeda ?? null;
-  const today = await entradasDeHoje(admin, orgId, item.title, currency, inicioDoDia(new Date(), timezone));
-  const day = linhaDoDia(traduzir("Today in this stage: {quantidade}", language), today, currency);
+  const today = await todaysEntries(admin, orgId, item.title, currency, startOfDay(new Date(), timezone));
+  const day = dayRow(translate("Today in this stage: {quantidade}", language), today, currency);
   const broad: PushPayload = {
-    title: truncar(tituloComValor(item.title, value)),
-    body: day ? truncar(day) : fixed,
+    title: truncate(titleWithValue(item.title, value)),
+    body: day ? truncate(day) : fixed,
     corpoSemPrevia: fixed,
     tag,
     href,

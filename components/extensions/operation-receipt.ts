@@ -1,8 +1,8 @@
 import type { ExtensionOperationView } from "@/lib/extensions/view";
 import {
-  ehEstadoDeOperacao,
-  ehOperacaoDaPlataforma,
-  ehTipoDeOperacao,
+  isOperationStatus,
+  isPlatformOperation,
+  isOperationType,
   type ExtensionOperationKind,
 } from "@/lib/extensions/vocabulario";
 
@@ -29,8 +29,8 @@ export function parseExtensionOperationView(value: unknown): ExtensionOperationV
     !(typeof operation.organization_id === "string" || operation.organization_id === null) ||
     (typeof operation.organization_id === "string" && !UUID.test(operation.organization_id)) ||
     !(operation.actor_id === null || (typeof operation.actor_id === "string" && UUID.test(operation.actor_id))) ||
-    !ehTipoDeOperacao(operation.kind) ||
-    !ehEstadoDeOperacao(operation.status) ||
+    !isOperationType(operation.kind) ||
+    !isOperationStatus(operation.status) ||
     !nullableString(operation.catalog_id) ||
     !nullableString(operation.installation_id) ||
     !nullableString(operation.publisher) ||
@@ -54,7 +54,7 @@ export function operationMatchesOrganization(
   operation: ExtensionOperationView,
   organizationId: string,
 ): boolean {
-  if (!ehOperacaoDaPlataforma(operation.kind)) return operation.organization_id === organizationId;
+  if (!isPlatformOperation(operation.kind)) return operation.organization_id === organizationId;
   return operation.organization_id === null;
 }
 

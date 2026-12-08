@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { falhaDeExecucaoParaRecibo, resultadoParaRecibo } from "./resultado-para-recibo";
+import { executionFailureForReceipt, resultForReceipt } from "./resultado-para-recibo";
 import type { ActionResultDetail } from "./types";
 
 const PERSONAL = "Joana Sintética pessoa.sintetica@example.test +5511999990000";
@@ -20,7 +20,7 @@ describe("technical automation receipts do not retain provider messages", () => 
           response_status: 503,
         },
       };
-      const safe = resultadoParaRecibo(original);
+      const safe = resultForReceipt(original);
       expect(JSON.stringify(safe)).not.toContain(PERSONAL);
       expect(safe.detail).toMatchObject({
         delivery_id: "entrega-sintetica",
@@ -34,7 +34,7 @@ describe("technical automation receipts do not retain provider messages", () => 
   );
 
   it("protects top-level error and nested detail.error objects", () => {
-    const safe = resultadoParaRecibo({
+    const safe = resultForReceipt({
       type: "send_email",
       status: "failed",
       error: PERSONAL,
@@ -65,7 +65,7 @@ describe("technical automation receipts do not retain provider messages", () => 
       "pessoa_sintetica_example_test",
     ]) {
       expect(
-        resultadoParaRecibo({ type: "send_email", status: "failed", error: value }).error,
+        resultForReceipt({ type: "send_email", status: "failed", error: value }).error,
       ).toBe("internal_error");
     }
   });
@@ -89,7 +89,7 @@ describe("technical automation receipts do not retain provider messages", () => 
         detail: { delivery_id: "entrega-sintetica", attempt: 2, response_status: 503 },
       },
     ];
-    for (const example of examples) expect(resultadoParaRecibo(example)).toEqual(example);
+    for (const example of examples) expect(resultForReceipt(example)).toEqual(example);
   });
 
   it("set_lead_date_field reason reaches the receipt with its own code", () => {
@@ -98,12 +98,12 @@ describe("technical automation receipts do not retain provider messages", () => 
       status: "skipped",
       detail: { reason: "sem_negocio_aberto" },
     };
-    expect(resultadoParaRecibo(skipped).detail?.reason).toBe("sem_negocio_aberto");
+    expect(resultForReceipt(skipped).detail?.reason).toBe("sem_negocio_aberto");
   });
 
   it("thrown failures preserve known code and class without reading the message", () => {
     const error = Object.assign(new TypeError(PERSONAL), { code: "ECONNREFUSED" });
-    expect(falhaDeExecucaoParaRecibo("call_webhook", error)).toEqual({
+    expect(executionFailureForReceipt("call_webhook", error)).toEqual({
       type: "call_webhook",
       status: "failed",
       error: "ECONNREFUSED",
@@ -114,13 +114,13 @@ describe("technical automation receipts do not retain provider messages", () => 
   it("arbitrary names/codes and primitive values also stay outside the receipt", () => {
     const error = Object.assign(new Error(PERSONAL), { name: PERSONAL, code: PERSONAL });
     for (const entry of [error, PERSONAL, { message: PERSONAL, code: PERSONAL }, null]) {
-      const safe = falhaDeExecucaoParaRecibo("send_email", entry);
+      const safe = executionFailureForReceipt("send_email", entry);
       expect(safe.error).toBe("internal_error");
       expect(JSON.stringify(safe)).not.toContain(PERSONAL);
     }
   });
   it("known causes remain readable in Activity and MCP without private text", () => {
-    const safe = resultadoParaRecibo({
+    const safe = resultForReceipt({
       type: "notify_team",
       status: "failed",
       detail: { reason: "whatsapp_falhou", error: PERSONAL },
@@ -135,28 +135,28 @@ describe("technical automation receipts do not retain provider messages", () => 
   it("numeric codes gain no technical precedence; known string codes do", () => {
     const entry = (code: unknown): ActionResultDetail => ({ type: "send_email", status: "failed",
       detail: { error_code: code, reason: "http_503", error: PERSONAL } });
-    const numeric = resultadoParaRecibo(entry(131026));
+    const numeric = resultForReceipt(entry(131026));
     expect(numeric.error).toBe("http_503");
     expect(numeric.detail?.error_code).toBe("http_503");
-    const text = resultadoParaRecibo(entry("131026"));
+    const text = resultForReceipt(entry("131026"));
     expect(text.error).toBe("131026");
     expect(text.detail?.error_code).toBe("131026");
   });
 
   it("sanitizing again leaves an already-protected receipt unchanged", () => {
-    const safe = resultadoParaRecibo({
+    const safe = resultForReceipt({
       type: "send_email",
       status: "failed",
       error: PERSONAL,
       detail: { error: PERSONAL, delivery_id: "entrega-sintetica", attempt: 2 },
     });
-    expect(resultadoParaRecibo(safe)).toEqual(safe);
+    expect(resultForReceipt(safe)).toEqual(safe);
   });
 
   it.each(["carteira_nao_passou", "conversas_nao_passaram"])(
     "partial assign_owner handoff (%s) records the code, not the database message",
     (code) => {
-      const safe = resultadoParaRecibo({
+      const safe = resultForReceipt({
         type: "assign_owner",
         status: "failed",
         error: code,
@@ -170,7 +170,7 @@ describe("technical automation receipts do not retain provider messages", () => 
   );
 
   it("lost-reason rejection reaches Activity with its own code", () => {
-    const safe = resultadoParaRecibo({
+    const safe = resultForReceipt({
       type: "create_or_move_lead",
       status: "failed",
       error: "lost_reason_required",
@@ -181,7 +181,7 @@ describe("technical automation receipts do not retain provider messages", () => 
   it.each(["lost_reason_invalid", "required_fields_missing", "stage_pipeline_mismatch"])(
     "other deal-path business rejections also survive (%s)",
     (code) => {
-      expect(resultadoParaRecibo({ type: "create_or_move_lead", status: "failed", error: code }).error).toBe(
+      expect(resultForReceipt({ type: "create_or_move_lead", status: "failed", error: code }).error).toBe(
         code,
       );
     },
@@ -194,7 +194,7 @@ describe("technical automation receipts do not retain provider messages", () => 
       "motivo_da_perda_do_cliente",
       PERSONAL,
     ]) {
-      expect(resultadoParaRecibo({ type: "create_or_move_lead", status: "failed", error: value }).error).toBe(
+      expect(resultForReceipt({ type: "create_or_move_lead", status: "failed", error: value }).error).toBe(
         "internal_error",
       );
     }

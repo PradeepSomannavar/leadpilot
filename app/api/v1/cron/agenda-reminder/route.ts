@@ -7,41 +7,41 @@ import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ensureConversation } from "@/lib/automation/start-conversation";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { espacarEnvio } from "@/lib/automation/throttle";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { spaceOutSend } from "@/lib/automation/throttle";
 import { tagDeIdioma } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { IDIOMA_PADRAO, normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { translate } from "@/lib/i18n/dicionario";
+import { IDIOMA_PADRAO, normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolverRemetenteDoLembrete, type CanalDoLembrete } from "@/lib/agenda/remetente-do-lembrete";
+import { resolveReminderSender, type ReminderChannel } from "@/lib/agenda/remetente-do-lembrete";
 import {
-  lerModeloDoLembrete,
-  valoresDoModeloDoLembrete,
-  type ModeloDoLembrete,
+  readReminderTemplate,
+  reminderTemplateValues,
+  type ReminderTemplate,
 } from "@/lib/agenda/lembrete-por-modelo";
-import { atualizarAvisoDeRemetente } from "@/lib/agenda/aviso-de-remetente";
-import { moldeDoDegrau } from "@/lib/agenda/lembretes";
+import { updateSenderNotice } from "@/lib/agenda/aviso-de-remetente";
+import { reminderStepTemplate } from "@/lib/agenda/lembretes";
 import {
-  esperaPeloLink,
-  estaNaHora,
-  linkDaReuniao,
-  vencidoNaMarcacao,
-  type LinkDaReuniao,
+  waitForLink,
+  isDue,
+  meetingLink,
+  overdueAtBooking,
+  type MeetingLink,
 } from "@/lib/agenda/degraus-do-lembrete";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import {
-  OrgNaoOperanteError,
-  STATUS_OPERANTE,
-  ehOperante,
-  statusDaOrgEmbutida,
+  InactiveOrgError,
+  OPERATING_STATUS,
+  isOperating,
+  embeddedOrgStatus,
 } from "@/lib/organizacao/operante";
 
 // The rules lived here until the owner's reminder was added; callers importing them
 // from this route still import them (see `lib/agenda/degraus-do-lembrete.ts`).
-export { estaNaHora, vencidoNaMarcacao };
+export { isDue, overdueAtBooking };
 
 export const dynamic = "force-dynamic";
 
@@ -100,7 +100,7 @@ function getType(row: AppointmentDue): AppointmentType | null {
 }
 
 /** The reminder text. */
-export function aplicarMoldeDoLembrete(messageTemplate: string, parts: Record<string, string>): string {
+export function applyReminderTemplate(messageTemplate: string, parts: Record<string, string>): string {
   return messageTemplate.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (literal, raw: string) => {
     const v = parts[raw.toLowerCase()];
     return v === undefined ? literal : v;
@@ -111,7 +111,7 @@ export function aplicarMoldeDoLembrete(messageTemplate: string, parts: Record<st
   * Reminder placeholders — shared by free text and the approved template
   * (`lib/agenda/lembrete-por-modelo.ts`), so both outputs give the same day …
  */
-export function pecasDoLembrete(input: {
+export function reminderParts(input: {
   nomeDoContato: string | null;
   titulo: string;
   quando: Date;
@@ -123,7 +123,7 @@ export function pecasDoLembrete(input: {
   link?: string | null;
 }): Record<string, string> {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
-  const t = (text: string) => traduzir(text, idioma);
+  const t = (text: string) => translate(text, idioma);
   const label = tagDeIdioma(idioma);
 
   const day = new Intl.DateTimeFormat(label, {
@@ -154,13 +154,13 @@ export function pecasDoLembrete(input: {
 }
 
 /** Placeholders for the approved template: `{{1}}` is never empty (the platform rejects empty parameters). */
-function partsForTemplate(input: Parameters<typeof pecasDoLembrete>[0]): Record<string, string> {
-  const parts = pecasDoLembrete(input);
-  if (!parts.primeiro_nome) parts.primeiro_nome = traduzir("cliente", input.idioma ?? IDIOMA_PADRAO);
+function partsForTemplate(input: Parameters<typeof reminderParts>[0]): Record<string, string> {
+  const parts = reminderParts(input);
+  if (!parts.primeiro_nome) parts.primeiro_nome = translate("cliente", input.idioma ?? IDIOMA_PADRAO);
   return parts;
 }
 
-export function montarLembrete(input: {
+export function buildReminder(input: {
   nomeDoContato: string | null;
   titulo: string;
   quando: Date;
@@ -176,12 +176,12 @@ export function montarLembrete(input: {
       * Meeting-link state (`linkDaReuniao`). When the link is ready, it ALWAYS
       * goes in the message — even with custom text that doesn't use `{{link}}` …
    */
-  linkDaReuniao?: LinkDaReuniao | null;
+  linkDaReuniao?: MeetingLink | null;
 }): string {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
-  const t = (text: string) => traduzir(text, idioma);
+  const t = (text: string) => translate(text, idioma);
   const link = input.linkDaReuniao ?? null;
-  const parts = pecasDoLembrete({ ...input, link: link?.url ?? null });
+  const parts = reminderParts({ ...input, link: link?.url ?? null });
   const { nome: name = "", dia: day = "", hora: time = "" } = parts;
   const linkLine = link?.url
     ? `${t("Meeting link:")} ${link.url}`
@@ -191,7 +191,7 @@ export function montarLembrete(input: {
 
   const messageTemplate = input.molde?.trim();
   if (messageTemplate) {
-    const text = aplicarMoldeDoLembrete(messageTemplate, parts);
+    const text = applyReminderTemplate(messageTemplate, parts);
     const usedTheLink = /\{\{\s*link\s*\}\}/i.test(messageTemplate);
     return linkLine && !(usedTheLink && link?.url) ? `${text}\n${linkLine}` : text;
   }
@@ -209,7 +209,7 @@ export function montarLembrete(input: {
 
 
 /** An eve-of appointment that falls on the SAME LOCAL DAY it was scheduled, in the organization's timezone. */
-export function vesperaNoDiaDaMarcacao(
+export function isAdvanceReminderOnBookingDay(
   starts: Date,
   offsetMinutes: number,
   scheduledAt: Date | null | undefined,
@@ -227,7 +227,7 @@ export function vesperaNoDiaDaMarcacao(
 }
 
 /** Which reminder steps are overdue and have not been sent yet. */
-export function degrausPendentes(input: {
+export function pendingReminderOffsets(input: {
   agora: Date;
   comeca: Date;
   principal: number;
@@ -270,9 +270,9 @@ export function degrausPendentes(input: {
     .filter(
       (step) =>
         !sentOffsets.has(step) &&
-        estaNaHora(input.agora, input.comeca, step) &&
-        !vencidoNaMarcacao(input.comeca, step, scheduledAt) &&
-        !vesperaNoDiaDaMarcacao(input.comeca, step, scheduledAt, input.timezone),
+        isDue(input.agora, input.comeca, step) &&
+        !overdueAtBooking(input.comeca, step, scheduledAt) &&
+        !isAdvanceReminderOnBookingDay(input.comeca, step, scheduledAt, input.timezone),
     )
     .sort((a, b) => b - a);
 }
@@ -302,12 +302,12 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
     // IDLE FLOOR (#3731): without a future appointment, there is no calendar reminder to decide.
-  if (await recursoOcioso("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const agora = new Date();
@@ -328,7 +328,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .eq("status", "confirmed")
     // Stopped organizations are excluded in the database, BEFORE `limit`: filtering only in memory
     // would let them occupy the scan window while still stopped.
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizations.status", OPERATING_STATUS)
     .eq("calendar_event_types.reminder_enabled", true)
     .not("contact_id", "is", null)
     // ⚠️ DO NOT filter by `reminder_sent_at is null` here; its absence is the
@@ -384,7 +384,7 @@ async function handle(req: NextRequest): Promise<Response> {
       pular("sem_tipo");
       continue;
     }
-    const pending = degrausPendentes({
+    const pending = pendingReminderOffsets({
       agora: agora,
       comeca: new Date(linha.starts_at),
       principal: appointmentType.reminder_minutes_before,
@@ -406,8 +406,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
         // MEET LINK STILL IN PROGRESS: hold the reminder step WITHOUT stamping it — the next run
         // finds it pending again.
-    const link = linkDaReuniao(linha);
-    if (esperaPeloLink(link, new Date(linha.starts_at), agora)) {
+    const link = meetingLink(linha);
+    if (waitForLink(link, new Date(linha.starts_at), agora)) {
       pular("link_da_reuniao_pendente");
       continue;
     }
@@ -417,7 +417,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
         // Before looking up the contact or conversation: a stopped org must not open a conversation or stamp
         // the appointment (the later check handles the race after stamping, at the gate …
-    if (!ehOperante(statusDaOrgEmbutida(linha.organizations))) {
+    if (!isOperating(embeddedOrgStatus(linha.organizations))) {
       pular("org_nao_operante");
       continue;
     }
@@ -444,7 +444,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
         // Explicit type configuration → appointment conversation → only eligible channel.
         // An unavailable link does not authorize switching to another number.
-    const escolha = await resolverRemetenteDoLembrete(
+    const escolha = await resolveReminderSender(
       admin,
       linha,
       appointmentType.reminder_channel_session_id ?? null,
@@ -454,27 +454,27 @@ async function handle(req: NextRequest): Promise<Response> {
         // Outside the 24-hour window, with ONE correct number and its approved template on the
         // type, send the reminder using that template (`lib/agenda/lembrete-por-modelo.ts`). …
     const numberOutsideWindow = escolha.canal ? undefined : escolha.foraDaJanela;
-    const templateDefinition: ModeloDoLembrete | null =
+    const templateDefinition: ReminderTemplate | null =
       numberOutsideWindow && appointmentType.reminder_meta_template_id
-        ? await lerModeloDoLembrete(admin, org, appointmentType.reminder_meta_template_id, numberOutsideWindow.id)
+        ? await readReminderTemplate(admin, org, appointmentType.reminder_meta_template_id, numberOutsideWindow.id)
         : null;
 
     const organization = await organizacaoDe(org);
     const reminderData = {
-      nomeDoContato: nomeDoContato(contact),
+      nomeDoContato: contactName(contact),
       titulo: linha.title,
       quando: new Date(linha.starts_at),
       timezone: organization?.timezone ?? "America/Sao_Paulo",
       local: linha.location_details ?? appointmentType.location_details ?? null,
-      idioma: normalizarIdioma(organization?.locale),
+      idioma: normalizeLanguage(organization?.locale),
       tipoNome: appointmentType.name,
     };
 
         // Resolve template values BEFORE the alert and stamp: a template that can't be completed
         // (requires an address that the appointment doesn't have) doesn't consume the step, and the team …
-    const byTemplate = templateDefinition ? valoresDoModeloDoLembrete(templateDefinition, partsForTemplate(reminderData)) : null;
+    const byTemplate = templateDefinition ? reminderTemplateValues(templateDefinition, partsForTemplate(reminderData)) : null;
 
-    await atualizarAvisoDeRemetente(admin, org, linha.id, escolha.canal || byTemplate ? null : escolha.motivo);
+    await updateSenderNotice(admin, org, linha.id, escolha.canal || byTemplate ? null : escolha.motivo);
     if (!escolha.canal && !byTemplate) {
       logger.warn("[agenda-reminder] lembrete sem remetente seguro", {
         appointmentId: linha.id,
@@ -496,16 +496,16 @@ async function handle(req: NextRequest): Promise<Response> {
       pular(escolha.motivo);
       continue;
     }
-    const channel: CanalDoLembrete | undefined = escolha.canal ?? numberOutsideWindow;
+    const channel: ReminderChannel | undefined = escolha.canal ?? numberOutsideWindow;
     if (!channel) continue; // unreachable: when a template is used, `numeroForaDaJanela` exists
 
-    const outsideWindow = await adiarAteAJanelaAbrir(admin, org, channel.id);
+    const outsideWindow = await deferUntilWindowOpens(admin, org, channel.id);
     if (outsideWindow) {
       pular("fora_da_janela");
       continue;
     }
 
-    let messageTemplate = moldeDoDegrau(appointmentType, Math.min(...pending));
+    let messageTemplate = reminderStepTemplate(appointmentType, Math.min(...pending));
     if (!messageTemplate && appointmentType.reminder_template_name) {
       const { data: textTemplate } = await admin
         .from("message_templates")
@@ -517,7 +517,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (textTemplate?.body) messageTemplate = textTemplate.body;
     }
 
-    const body = montarLembrete({ ...reminderData, molde: messageTemplate, linkDaReuniao: link });
+    const body = buildReminder({ ...reminderData, molde: messageTemplate, linkDaReuniao: link });
 
         // Stamp ALL overdue steps, not only the one that produced this message:
     const { error: stampError } = await admin
@@ -541,7 +541,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
 
     try {
-      await espacarEnvio(channel.id);
+      await spaceOutSend(channel.id);
       const conversationId = await ensureConversation(admin, org, contact.id, channel.id);
             // `webhook_source` is the actor this codebase assigns to worker-originated sends —
             // same as `lib/followup/enviar-texto-fixo.ts`.
@@ -570,7 +570,7 @@ async function handle(req: NextRequest): Promise<Response> {
     } catch (err) {
             // The org stopped between the run's read and send: this isn't an error, it's
             // suspension (the outbound gate throws `OrgNaoOperanteError`).
-      if (err instanceof OrgNaoOperanteError) {
+      if (err instanceof InactiveOrgError) {
         pular("org_nao_operante");
         continue;
       }

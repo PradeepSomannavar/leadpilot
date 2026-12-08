@@ -53,7 +53,7 @@ describe("whoever writes telemetry writes in one place", () => {
 
 describe("the model-derived provider", () => {
   it("recognizes the four supported providers", async () => {
-    const { providerDoModelo: providerTemplate } = await import("@/lib/ai/log-invocation");
+    const { modelProvider: providerTemplate } = await import("@/lib/ai/log-invocation");
     expect(providerTemplate("anthropic/claude-sonnet-5")).toBe("anthropic");
     expect(providerTemplate("claude-haiku-4-5")).toBe("anthropic");
     expect(providerTemplate("openai/text-embedding-3-small")).toBe("openai");
@@ -64,7 +64,7 @@ describe("the model-derived provider", () => {
   it("id with unknown bar becomes openrouter, not a manufacturer's guess", () => {
 
 
-    return import("@/lib/ai/log-invocation").then(({ providerDoModelo: providerTemplate }) => {
+    return import("@/lib/ai/log-invocation").then(({ modelProvider: providerTemplate }) => {
       expect(providerTemplate("meta-llama/llama-3.3-70b-instruct")).toBe("openrouter");
       expect(providerTemplate("qwen/qwen3-max")).toBe("openrouter");
     });
@@ -73,7 +73,7 @@ describe("the model-derived provider", () => {
   it("Jev is typesafe, not OpenRouter — even with the slash in the id", async () => {
 
 
-    const { providerDoModelo: providerTemplate } = await import("@/lib/ai/log-invocation");
+    const { modelProvider: providerTemplate } = await import("@/lib/ai/log-invocation");
     expect(providerTemplate("typesafe/jev-1.13.0")).toBe("typesafe");
     expect(providerTemplate("jev-1.13.0")).toBe("typesafe");
   });
@@ -81,7 +81,7 @@ describe("the model-derived provider", () => {
   it("what cannot be known becomes 'unknown', never a guess", async () => {
 
 
-    const { providerDoModelo: providerTemplate } = await import("@/lib/ai/log-invocation");
+    const { modelProvider: providerTemplate } = await import("@/lib/ai/log-invocation");
     expect(providerTemplate("modelo-sem-fabricante")).toBe("desconhecido");
     expect(providerTemplate("")).toBe("desconhecido");
   });

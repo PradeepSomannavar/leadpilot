@@ -6,11 +6,11 @@ import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/auth/safe-next";
 import { z } from "zod";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { hashRecoveryCode, normalizeRecoveryCode } from "@/lib/auth/recovery-codes";
-import { esquecerDispositivosConfiaveis } from "@/lib/auth/dispositivo-confiavel";
+import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
 
 export type UseRecoveryCodeResult =
   | { ok: false; error: "invalid_or_used" }
@@ -31,7 +31,7 @@ export async function useRecoveryCode(
 ): Promise<UseRecoveryCodeResult | void> {
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const parsed = inputSchema.safeParse({
@@ -103,7 +103,7 @@ export async function useRecoveryCode(
     }
     // The database already rejects trust for a removed factor; deleting the rows
     // keeps Security from showing stale devices when the factor is re-enrolled.
-    await esquecerDispositivosConfiaveis(targetUser.id);
+    await forgetTrustedDevices(targetUser.id);
   } catch (err) {
     console.error("[useRecoveryCode] failed to delete factors", err);
     // Non-fatal: user still gets a recovery_used redirect; on next login the

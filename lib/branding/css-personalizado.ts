@@ -1,25 +1,25 @@
 import postcss, { type Root } from "postcss";
 
-import { ESCOPO_DA_INSTALACAO } from "@/lib/extensions/tema";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { INSTALLATION_SCOPE } from "@/lib/extensions/tema";
+import { installationValue } from "@/lib/instalacao/config";
 
-export const CHAVE_CSS_PERSONALIZADO = "APP_CUSTOM_CSS";
+export const CUSTOM_CSS_KEY = "APP_CUSTOM_CSS";
 
-export const CHAVE_CSS_PERSONALIZADO_ESCURO = "APP_CUSTOM_CSS_DARK";
-export const CSS_PERSONALIZADO_MAX_BYTES = 16 * 1024;
-
-
-export type EscopoDoCssPersonalizado = "claro" | "escuro";
+export const CUSTOM_DARK_CSS_KEY = "APP_CUSTOM_CSS_DARK";
+export const MAX_CUSTOM_CSS_BYTES = 16 * 1024;
 
 
-const SCOPE_PREFIX: Record<EscopoDoCssPersonalizado, string> = {
-  claro: ESCOPO_DA_INSTALACAO[0][0],
-  escuro: ESCOPO_DA_INSTALACAO[1][0],
+export type CustomCssScope = "claro" | "escuro";
+
+
+const SCOPE_PREFIX: Record<CustomCssScope, string> = {
+  claro: INSTALLATION_SCOPE[0][0],
+  escuro: INSTALLATION_SCOPE[1][0],
 };
 
 const TTL_MEMO_MS = 30_000;
 
-export const PROPRIEDADES_VISUAIS: ReadonlySet<string> = new Set([
+export const VISUAL_PROPERTIES: ReadonlySet<string> = new Set([
   "color",
   "background-color",
   "border-color",
@@ -70,7 +70,7 @@ type CssResult = {
   readonly declaracoes: number;
 };
 
-export type ValidacaoCssPersonalizado = CssResult;
+export type CustomCssValidation = CssResult;
 
 function onlyFunctionsAllowed(value: string): boolean {
   for (const [, name = ""] of value.matchAll(FUNCTION_CALL)) {
@@ -84,13 +84,13 @@ function refuse(error: string): CssResult {
 }
 
 
-export function validarCssPersonalizado(
+export function validateCustomCss(
   entry: string,
-  scope: EscopoDoCssPersonalizado = "claro",
+  scope: CustomCssScope = "claro",
 ): CssResult {
   const source = entry.trim();
   if (!source) return { css: null, erro: null, regras: 0, declaracoes: 0 };
-  if (new TextEncoder().encode(source).byteLength > CSS_PERSONALIZADO_MAX_BYTES) {
+  if (new TextEncoder().encode(source).byteLength > MAX_CUSTOM_CSS_BYTES) {
     return refuse("The CSS exceeded the 16 KB limit.");
   }
   if (CHARACTERS_NOT_ALLOWED.test(source)) {
@@ -146,7 +146,7 @@ export function validarCssPersonalizado(
         error = "The CSS can have at most 500 declarations.";
         return false;
       }
-      if (!PROPRIEDADES_VISUAIS.has(child.prop.toLowerCase())) {
+      if (!VISUAL_PROPERTIES.has(child.prop.toLowerCase())) {
         error = "That property isn't allowed; use only visual properties.";
         return false;
       }
@@ -195,7 +195,7 @@ type GlobalState = typeof globalThis & {
 
 async function readOfInstallation(
   key: string,
-  scope: EscopoDoCssPersonalizado,
+  scope: CustomCssScope,
   slot: "__cssPersonalizadoDaInstalacao" | "__cssPersonalizadoEscuroDaInstalacao",
 ): Promise<CacheCss> {
   const global = globalThis as GlobalState;
@@ -203,11 +203,11 @@ async function readOfInstallation(
   if (current && current.expiraEm > Date.now()) return current;
 
   const generation = global.__geracaoCssPersonalizadoDaInstalacao ?? 0;
-  const { valor: value } = await valorDaInstalacao(key);
+  const { valor: value } = await installationValue(key);
   const css = value ?? "";
   const read: CacheCss = {
     valor: css,
-    validacao: validarCssPersonalizado(css, scope),
+    validacao: validateCustomCss(css, scope),
     expiraEm: Date.now() + TTL_MEMO_MS,
   };
   if ((global.__geracaoCssPersonalizadoDaInstalacao ?? 0) === generation) {
@@ -217,22 +217,22 @@ async function readOfInstallation(
 }
 
 
-export async function cssPersonalizadoDaInstalacao(): Promise<string> {
-  return (await readOfInstallation(CHAVE_CSS_PERSONALIZADO, "claro", "__cssPersonalizadoDaInstalacao"))
+export async function installationCustomCss(): Promise<string> {
+  return (await readOfInstallation(CUSTOM_CSS_KEY, "claro", "__cssPersonalizadoDaInstalacao"))
     .valor;
 }
 
 
-export async function validacaoDoCssDaInstalacao(): Promise<CssResult> {
-  return (await readOfInstallation(CHAVE_CSS_PERSONALIZADO, "claro", "__cssPersonalizadoDaInstalacao"))
+export async function installationCssValidation(): Promise<CssResult> {
+  return (await readOfInstallation(CUSTOM_CSS_KEY, "claro", "__cssPersonalizadoDaInstalacao"))
     .validacao;
 }
 
 
-export async function cssPersonalizadoEscuroDaInstalacao(): Promise<string> {
+export async function installationCustomDarkCss(): Promise<string> {
   return (
     await readOfInstallation(
-      CHAVE_CSS_PERSONALIZADO_ESCURO,
+      CUSTOM_DARK_CSS_KEY,
       "escuro",
       "__cssPersonalizadoEscuroDaInstalacao",
     )
@@ -240,17 +240,17 @@ export async function cssPersonalizadoEscuroDaInstalacao(): Promise<string> {
 }
 
 
-export async function validacaoDoCssEscuroDaInstalacao(): Promise<CssResult> {
+export async function installationDarkCssValidation(): Promise<CssResult> {
   return (
     await readOfInstallation(
-      CHAVE_CSS_PERSONALIZADO_ESCURO,
+      CUSTOM_DARK_CSS_KEY,
       "escuro",
       "__cssPersonalizadoEscuroDaInstalacao",
     )
   ).validacao;
 }
 
-export function invalidarCssPersonalizadoDaInstalacao(): void {
+export function invalidateInstallationCustomCss(): void {
   const global = globalThis as GlobalState;
   global.__geracaoCssPersonalizadoDaInstalacao =
     (global.__geracaoCssPersonalizadoDaInstalacao ?? 0) + 1;

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { readStopFlags } from "@/lib/agent-engine/guardrails/before-send";
-import { ehContatoInterno } from "@/lib/contacts/tags-internas";
+import { isInternalContact } from "@/lib/contacts/tags-internas";
 
 
 const PORT = process.env.TEST_DB_PORT ?? "54329";
@@ -71,12 +71,12 @@ describe("isLeadInHandoff — the guard that the fixed worker send reads first",
 
     await expect(isLeadInHandoff(pool, ORG_INTERNAL, CONTACTMISTA)).resolves.toBe(true);
 
-    expect(ehContatoInterno(await labelsOf(CONTACTMISTA), LIST_INTERNAL)).toBe(true);
+    expect(isInternalContact(await labelsOf(CONTACTMISTA), LIST_INTERNAL)).toBe(true);
   });
 
   it("tag that is not on the list does not block anything (negative control)", async () => {
     await expect(isLeadInHandoff(pool, ORG_INTERNAL, CONTACTALHEIO)).resolves.toBe(false);
-    expect(ehContatoInterno(await labelsOf(CONTACTALHEIO), LIST_INTERNAL)).toBe(false);
+    expect(isInternalContact(await labelsOf(CONTACTALHEIO), LIST_INTERNAL)).toBe(false);
   });
 
   it("the list belongs to the ORGANIZATION: the same label does not apply to those who have not configured it", async () => {

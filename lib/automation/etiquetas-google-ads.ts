@@ -1,16 +1,16 @@
 import {
-  CHAVES_DE_METADADOS_GOOGLE,
-  normalizarMetadadosGoogle,
+  GOOGLE_METADATA_KEYS,
+  normalizeGoogleMetadata,
 } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
 
 
-export const CAMPOS_DE_ETIQUETA_GOOGLE_ADS = [
+export const GOOGLE_ADS_LABEL_FIELDS = [
   "campaign", "adgroup", "ad", "keyword", "account",
 ] as const;
 
-export type CampoDeEtiquetaGoogleAds = (typeof CAMPOS_DE_ETIQUETA_GOOGLE_ADS)[number];
+export type GoogleAdsLabelField = (typeof GOOGLE_ADS_LABEL_FIELDS)[number];
 
-export const ROTULOS_DE_ETIQUETA_GOOGLE_ADS: Record<CampoDeEtiquetaGoogleAds, string> = {
+export const GOOGLE_ADS_LABEL_FIELD_NAMES: Record<GoogleAdsLabelField, string> = {
   campaign: "Campaign", adgroup: "Ad group", ad: "Ad", keyword: "Keyword", account: "Google Ads account",
 };
 
@@ -29,17 +29,17 @@ function object(value: unknown): Record<string, unknown> | null {
 }
 
 
-export function etiquetasGoogleAds(context: Record<string, unknown>, fields: unknown): string[] {
+export function googleAdsLabels(context: Record<string, unknown>, fields: unknown): string[] {
   if (!Array.isArray(fields) || fields.length === 0) return [];
   const lead = object(context.lead);
   const metadata = object(lead?.source_metadata);
   if (!metadata || (lead?.source !== "google_ads" && metadata.ad_platform !== "google_ads")) return [];
 
-  const data = normalizarMetadadosGoogle(Object.fromEntries(
-    CHAVES_DE_METADADOS_GOOGLE.map((key) => [key, metadata[key]]),
+  const data = normalizeGoogleMetadata(Object.fromEntries(
+    GOOGLE_METADATA_KEYS.map((key) => [key, metadata[key]]),
   ));
   const result: string[] = [];
-  for (const field of CAMPOS_DE_ETIQUETA_GOOGLE_ADS) {
+  for (const field of GOOGLE_ADS_LABEL_FIELDS) {
     if (!fields.includes(field)) continue;
     const dimension = DIMENSIONS[field];
     const name = ("nome" in dimension ? data[dimension.nome] : undefined)

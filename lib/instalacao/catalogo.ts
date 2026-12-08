@@ -1,8 +1,8 @@
 
 
-import { CHAVES_DE_CANAL_DA_INSTALACAO } from "@/lib/channels/chaves-da-instalacao";
+import { INSTALLATION_CHANNEL_KEYS } from "@/lib/channels/chaves-da-instalacao";
 
-export type GrupoDaInstalacao =
+export type InstallationGroup =
   | "email"
   | "ia"
   | "whatsapp"
@@ -12,10 +12,10 @@ export type GrupoDaInstalacao =
   | "retencao"
   | "integracao";
 
-export type NaturezaDoValor = "segredo" | "texto" | "numero" | "liga_desliga";
+export type ValueNature = "segredo" | "texto" | "numero" | "liga_desliga";
 
 
-export type MotivoDeDiagnostico =
+export type DiagnosticReason =
 
   | "de_partida"
   /** É a chave que tranca as outras; guardá-la cifrada por si mesma é circular. */
@@ -27,7 +27,7 @@ export type MotivoDeDiagnostico =
 
   | "lida_no_boot_de_outro_processo";
 
-export interface ChaveDaInstalacao {
+export interface InstallationKey {
 
   readonly chave: string;
 
@@ -37,18 +37,18 @@ export interface ChaveDaInstalacao {
   readonly rotulo: string;
 
   readonly explicacao: string;
-  readonly grupo: GrupoDaInstalacao;
-  readonly natureza: NaturezaDoValor;
+  readonly grupo: InstallationGroup;
+  readonly natureza: ValueNature;
   readonly controle: "edita" | "diagnostico";
 
-  readonly motivo?: MotivoDeDiagnostico;
+  readonly motivo?: DiagnosticReason;
 
   readonly comoTrocar?: string;
 }
 
 
 
-const OF_CHANNEL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map((c) =>
+const OF_CHANNEL: readonly InstallationKey[] = INSTALLATION_CHANNEL_KEYS.map((c) =>
   c.comoTrocar
     ? {
         chave: c.chave,
@@ -70,7 +70,7 @@ const OF_CHANNEL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.m
       },
 );
 
-export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
+export const INSTALLATION_CATALOG: readonly InstallationKey[] = [
   ...OF_CHANNEL,
   {
     chave: "RESEND_API_KEY",
@@ -262,14 +262,14 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
 ] as const;
 
-export function chavesDoGrupo(group: GrupoDaInstalacao): readonly ChaveDaInstalacao[] {
-  return CATALOGO_DA_INSTALACAO.filter((c) => c.grupo === group);
+export function groupKeys(group: InstallationGroup): readonly InstallationKey[] {
+  return INSTALLATION_CATALOG.filter((c) => c.grupo === group);
 }
 
-export function chavesEditaveis(): readonly ChaveDaInstalacao[] {
-  return CATALOGO_DA_INSTALACAO.filter((c) => c.controle === "edita");
+export function editableKeys(): readonly InstallationKey[] {
+  return INSTALLATION_CATALOG.filter((c) => c.controle === "edita");
 }
 
-export function acharChave(key: string): ChaveDaInstalacao | undefined {
-  return CATALOGO_DA_INSTALACAO.find((c) => c.chave === key);
+export function findKey(key: string): InstallationKey | undefined {
+  return INSTALLATION_CATALOG.find((c) => c.chave === key);
 }

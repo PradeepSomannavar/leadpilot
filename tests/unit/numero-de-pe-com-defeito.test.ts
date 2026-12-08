@@ -16,12 +16,12 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 }));
 
 import {
-  DETALHE_NAO_RECEBE,
-  PREFIXO_ENVIO_RESTRITO,
-  avisoDaConexao,
-  defeitoDoNumero,
-  motivoParaGravar,
-  sincronizarSaudeDaConexao,
+  CANNOT_RECEIVE_DETAIL,
+  RESTRICTED_SEND_PREFIX,
+  connectionNotice,
+  numberDefect,
+  reasonToWrite,
+  synchronizeConnectionHealth,
 } from "@/lib/channels/health";
 
 function respondeWith(body: unknown) {
@@ -70,7 +70,7 @@ describe("the probe reads both fields", () => {
       issues: ["inbound webhook not subscribed"],
       platformConnection: { ...MEASUREMENT.platformConnection, inboundWebhookSubscribed: false },
     });
-    expect(await health()).toEqual({ reachable: true, status: "WORKING", detail: DETALHE_NAO_RECEBE });
+    expect(await health()).toEqual({ reachable: true, status: "WORKING", detail: CANNOT_RECEIVE_DETAIL });
   });
 
   it("`null` is 'the Meta did not inform' — it is not evidence, it does not become a defect", async () => {
@@ -102,7 +102,7 @@ describe("the probe reads both fields", () => {
         messagingRestriction: { code, subcode: null, message: "texto livre da plataforma", firstSeenAt: "x", lastSeenAt: "y" },
       });
       const r = await health();
-      expect(r).toEqual({ reachable: true, status: "WORKING", detail: `${PREFIXO_ENVIO_RESTRITO}${code}` });
+      expect(r).toEqual({ reachable: true, status: "WORKING", detail: `${RESTRICTED_SEND_PREFIX}${code}` });
       expect(r.detail, "a mensagem crua da plataforma não entra no detalhe").not.toContain("texto livre");
     },
   );
@@ -113,12 +113,12 @@ describe("the probe reads both fields", () => {
       messagingRestriction: { code: 131042 },
       platformConnection: { ...MEASUREMENT.platformConnection, inboundWebhookSubscribed: false },
     });
-    expect((await health()).detail).toBe(DETALHE_NAO_RECEBE);
+    expect((await health()).detail).toBe(CANNOT_RECEIVE_DETAIL);
   });
 
   it("constraint without `platformConnection` is also read", async () => {
     globalThis.fetch = respondeWith({ status: "warning", messagingRestriction: { code: 368 } });
-    expect(await health()).toEqual({ reachable: true, status: "WORKING", detail: `${PREFIXO_ENVIO_RESTRITO}368` });
+    expect(await health()).toEqual({ reachable: true, status: "WORKING", detail: `${RESTRICTED_SEND_PREFIX}368` });
   });
 
   it("the fallen link remains FAILED — the defect does not mask the fall", async () => {
@@ -131,24 +131,24 @@ describe("the probe reads both fields", () => {
   });
 });
 
-const NOT_RECEIVES = { reachable: true, status: "WORKING", detail: DETALHE_NAO_RECEBE };
-const RESTRICTED = { reachable: true, status: "WORKING", detail: `${PREFIXO_ENVIO_RESTRITO}131042` };
+const NOT_RECEIVES = { reachable: true, status: "WORKING", detail: CANNOT_RECEIVE_DETAIL };
+const RESTRICTED = { reachable: true, status: "WORKING", detail: `${RESTRICTED_SEND_PREFIX}131042` };
 const WHOLE = { reachable: true, status: "WORKING", detail: null };
 
 const WITHOUT_MEASUREMENT = { ...WHOLE, defeitosSemMedida: ["nao_recebe" as const] };
 
 describe("the vocabulary of the defect", () => {
   it("the defect vocabulary is closed: code out of format becomes `desconhecido`", () => {
-    expect(defeitoDoNumero(`${PREFIXO_ENVIO_RESTRITO}131042`)).toEqual({ tipo: "envio_restrito", codigo: "131042" });
-    expect(defeitoDoNumero(`${PREFIXO_ENVIO_RESTRITO}<script>`)).toEqual({ tipo: "envio_restrito", codigo: "desconhecido" });
-    expect(defeitoDoNumero("connection_repair_required")).toBeNull();
-    expect(defeitoDoNumero(null)).toBeNull();
+    expect(numberDefect(`${RESTRICTED_SEND_PREFIX}131042`)).toEqual({ tipo: "envio_restrito", codigo: "131042" });
+    expect(numberDefect(`${RESTRICTED_SEND_PREFIX}<script>`)).toEqual({ tipo: "envio_restrito", codigo: "desconhecido" });
+    expect(numberDefect("connection_repair_required")).toBeNull();
+    expect(numberDefect(null)).toBeNull();
   });
 });
 
 describe("the notice in the Central", () => {
   it("⭐ does not receive: critical, number, with WHAT connection in the title", () => {
-    const a = avisoDaConexao(NOT_RECEIVES, "Loja Centro");
+    const a = connectionNotice(NOT_RECEIVES, "Loja Centro");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "NAO_RECEBE" });
     expect(a?.title).toBe('The number "Loja Centro" is not receiving messages');
     expect(a?.body).toContain("Reconnect the number in Connections.");
@@ -156,17 +156,17 @@ describe("the notice in the Central", () => {
 
 
   it("restricted shipping: why the code, and why the warning closes by itself", () => {
-    const a = avisoDaConexao(RESTRICTED, "Sales");
+    const a = connectionNotice(RESTRICTED, "Sales");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "ENVIO_RESTRITO_131042" });
     expect(a?.title).toBe('Meta restricted sending from the number "Sales"');
     expect(a?.body).toContain("Meta refused messages because of a payment or eligibility issue with the WhatsApp Business account (code 131042).");
     expect(a?.body).toContain("This notice closes on its own once a message is delivered again.");
-    expect(avisoDaConexao({ ...RESTRICTED, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Sales")?.body).toContain("policy");
-    expect(avisoDaConexao({ ...RESTRICTED, detail: `${PREFIXO_ENVIO_RESTRITO}999` }, "Sales")?.body).toContain("code 999");
+    expect(connectionNotice({ ...RESTRICTED, detail: `${RESTRICTED_SEND_PREFIX}368` }, "Sales")?.body).toContain("policy");
+    expect(connectionNotice({ ...RESTRICTED, detail: `${RESTRICTED_SEND_PREFIX}999` }, "Sales")?.body).toContain("code 999");
   });
 
   it("control: the whole number does not warn anything", () => {
-    expect(avisoDaConexao(WHOLE, "Sales")).toBeNull();
+    expect(connectionNotice(WHOLE, "Sales")).toBeNull();
   });
 });
 
@@ -213,61 +213,61 @@ describe("once per episode, and closes when the probe comes back clear", () => {
 
   it("the next round, with the same defect, does not repeat", async () => {
     escalado = "NAO_RECEBE";
-    expect(await sincronizarSaudeDaConexao(admin, session, NOT_RECEIVES, "Sales")).toBe("ja_avisado");
+    expect(await synchronizeConnectionHealth(admin, session, NOT_RECEIVES, "Sales")).toBe("ja_avisado");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 
   it("⭐ the probe comes back clean: the warning is resolved", async () => {
     escalado = "ENVIO_RESTRITO_131042";
-    expect(await sincronizarSaudeDaConexao(admin, session, WHOLE, "Sales")).toBe("resolvido");
+    expect(await synchronizeConnectionHealth(admin, session, WHOLE, "Sales")).toBe("resolvido");
     expect(ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update")?.payload).toMatchObject({ status: "resolved" });
   });
 
   it("⭐ the probe did not report receipt: the critic of those who do not receive it remains open", async () => {
     escalado = "NAO_RECEBE";
-    const open = { ...session, status_reason: DETALHE_NAO_RECEBE };
-    expect(await sincronizarSaudeDaConexao(admin, open, WITHOUT_MEASUREMENT, "Sales")).toBe("sem_mudanca");
+    const open = { ...session, status_reason: CANNOT_RECEIVE_DETAIL };
+    expect(await synchronizeConnectionHealth(admin, open, WITHOUT_MEASUREMENT, "Sales")).toBe("sem_mudanca");
     expect(ops.some((o) => o.op === "update" || o.op === "upsert"), "fechou sem medir").toBe(false);
   });
 
   it("a hiccup of the probe in the middle doesn't change that: the recorded motif is the one who says what remains open", async () => {
     escalado = "UNREACHABLE";
-    const open = { ...session, status_reason: DETALHE_NAO_RECEBE };
-    expect(await sincronizarSaudeDaConexao(admin, open, WITHOUT_MEASUREMENT, "Sales")).toBe("sem_mudanca");
+    const open = { ...session, status_reason: CANNOT_RECEIVE_DETAIL };
+    expect(await synchronizeConnectionHealth(admin, open, WITHOUT_MEASUREMENT, "Sales")).toBe("sem_mudanca");
   });
 
   it("not reporting receipt does not impose the restriction, which was a clean measure", async () => {
     escalado = "ENVIO_RESTRITO_131042";
-    const open = { ...session, status_reason: `${PREFIXO_ENVIO_RESTRITO}131042` };
-    expect(await sincronizarSaudeDaConexao(admin, open, WITHOUT_MEASUREMENT, "Sales")).toBe("resolvido");
+    const open = { ...session, status_reason: `${RESTRICTED_SEND_PREFIX}131042` };
+    expect(await synchronizeConnectionHealth(admin, open, WITHOUT_MEASUREMENT, "Sales")).toBe("resolvido");
   });
 });
 
 describe("why the Connections screen shows (`status_reason`)", () => {
   it("⭐ records foot number defect", () => {
-    expect(motivoParaGravar(NOT_RECEIVES, null)).toBe(DETALHE_NAO_RECEBE);
-    expect(motivoParaGravar(RESTRICTED, DETALHE_NAO_RECEBE)).toBe(`${PREFIXO_ENVIO_RESTRITO}131042`);
+    expect(reasonToWrite(NOT_RECEIVES, null)).toBe(CANNOT_RECEIVE_DETAIL);
+    expect(reasonToWrite(RESTRICTED, CANNOT_RECEIVE_DETAIL)).toBe(`${RESTRICTED_SEND_PREFIX}131042`);
   });
 
   it("does not re-record the same motif each round", () => {
-    expect(motivoParaGravar(NOT_RECEIVES, DETALHE_NAO_RECEBE)).toBeUndefined();
+    expect(reasonToWrite(NOT_RECEIVES, CANNOT_RECEIVE_DETAIL)).toBeUndefined();
   });
 
   it("⭐ cleans the defect that it recorded itself when the probe comes back clean", () => {
-    expect(motivoParaGravar(WHOLE, DETALHE_NAO_RECEBE)).toBeNull();
+    expect(reasonToWrite(WHOLE, CANNOT_RECEIVE_DETAIL)).toBeNull();
   });
 
   it("⭐ without measures, the reason remains: the card does not return to «Connected» due to lack of information", () => {
-    expect(motivoParaGravar(WITHOUT_MEASUREMENT, DETALHE_NAO_RECEBE)).toBeUndefined();
+    expect(reasonToWrite(WITHOUT_MEASUREMENT, CANNOT_RECEIVE_DETAIL)).toBeUndefined();
 
-    expect(motivoParaGravar(WITHOUT_MEASUREMENT, `${PREFIXO_ENVIO_RESTRITO}131042`)).toBeNull();
+    expect(reasonToWrite(WITHOUT_MEASUREMENT, `${RESTRICTED_SEND_PREFIX}131042`)).toBeNull();
   });
 
   it("does not touch on the reason for another owner, not even when it was not possible to ask or the number dropped", () => {
-    expect(motivoParaGravar(WHOLE, "connection_repair_required")).toBeUndefined();
-    expect(motivoParaGravar(WHOLE, null)).toBeUndefined();
-    expect(motivoParaGravar({ reachable: false, status: null, detail: "ECONNRESET" }, DETALHE_NAO_RECEBE)).toBeUndefined();
-    expect(motivoParaGravar({ reachable: true, status: "FAILED", detail: null }, DETALHE_NAO_RECEBE)).toBeUndefined();
+    expect(reasonToWrite(WHOLE, "connection_repair_required")).toBeUndefined();
+    expect(reasonToWrite(WHOLE, null)).toBeUndefined();
+    expect(reasonToWrite({ reachable: false, status: null, detail: "ECONNRESET" }, CANNOT_RECEIVE_DETAIL)).toBeUndefined();
+    expect(reasonToWrite({ reachable: true, status: "FAILED", detail: null }, CANNOT_RECEIVE_DETAIL)).toBeUndefined();
   });
 
 

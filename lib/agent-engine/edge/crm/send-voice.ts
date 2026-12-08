@@ -1,24 +1,24 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { bodyHash, resolverChaveDoLedger, type Intent, type LedgerStore } from "./send-ledger";
-import { mimeDoCaminhoDeVoz } from "@/lib/ai/voz/formato";
-import { sintetizarVoz, type SintetizarVozInput } from "@/lib/ai/voz/sintetizar";
-import { custoDeVozCents } from "@/lib/agent-engine/edge/llm/pricing";
+import { bodyHash, resolveLedgerKey, type Intent, type LedgerStore } from "./send-ledger";
+import { mimeFromVoicePath } from "@/lib/ai/voz/formato";
+import { synthesizeVoice, type SynthesizeVoiceInput } from "@/lib/ai/voz/sintetizar";
+import { voiceCostCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 
-export interface ResolverCaminhoDeVozInput {
+export interface ResolveVoicePathInput {
   store: LedgerStore;
 
   identidade: Omit<Intent, "body">;
 
   textoFalado: string;
-  voz: Omit<SintetizarVozInput, "texto">;
+  voz: Omit<SynthesizeVoiceInput, "texto">;
 
   upload: (audio: Buffer, mimeType: string) => Promise<string>;
 }
 
-export interface ResolverCaminhoDeVozResultado {
+export interface ResolveVoicePathResult {
   mediaStoragePath: string;
   mimeType: string;
 
@@ -27,17 +27,17 @@ export interface ResolverCaminhoDeVozResultado {
   sintetizouAgora: boolean;
 }
 
-export async function resolverCaminhoDeVoz(
-  input: ResolverCaminhoDeVozInput,
-): Promise<ResolverCaminhoDeVozResultado> {
+export async function resolveVoicePath(
+  input: ResolveVoicePathInput,
+): Promise<ResolveVoicePathResult> {
   const intent: Intent = { ...input.identidade, body: input.textoFalado };
   const hash = bodyHash(input.textoFalado);
-  const resolution = await resolverChaveDoLedger(input.store, intent, hash);
+  const resolution = await resolveLedgerKey(input.store, intent, hash);
 
   if (resolution.kind === "already_sent" || resolution.kind === "blocked") {
 
 
-    throw new VozLedgerTerminalError(
+    throw new VoiceLedgerTerminalError(
       resolution.kind,
       resolution.key,
       resolution.kind === "already_sent" ? resolution.crmMessageId : null,
@@ -50,13 +50,13 @@ export async function resolverCaminhoDeVoz(
       mediaStoragePath: existingPath,
 
 
-      mimeType: mimeDoCaminhoDeVoz(existingPath),
+      mimeType: mimeFromVoicePath(existingPath),
       caracteres: input.textoFalado.length,
       sintetizouAgora: false,
     };
   }
 
-  const { audio, mimeType, caracteres: characters } = await sintetizarVoz({
+  const { audio, mimeType, caracteres: characters } = await synthesizeVoice({
     ...input.voz,
     texto: input.textoFalado,
   });
@@ -76,7 +76,7 @@ export async function resolverCaminhoDeVoz(
 
 
 
-export function registrarCustoDeVoz(params: {
+export function recordVoiceCost(params: {
   supabase: SupabaseClient;
   organizationId: string;
 
@@ -95,7 +95,7 @@ export function registrarCustoDeVoz(params: {
           model: params.modelId,
           input_tokens: 0,
           output_tokens: 0,
-          cost_cents: custoDeVozCents(params.caracteres),
+          cost_cents: voiceCostCents(params.caracteres),
         });
         if (error) {
           logger.warn("[send-voice] custo de síntese não gravado em llm_calls", {
@@ -113,7 +113,7 @@ export function registrarCustoDeVoz(params: {
   });
 }
 
-export class VozLedgerTerminalError extends Error {
+export class VoiceLedgerTerminalError extends Error {
   constructor(
     public readonly kind: "already_sent" | "blocked",
     public readonly key: string,

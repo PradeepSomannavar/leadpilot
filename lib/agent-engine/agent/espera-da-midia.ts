@@ -1,17 +1,17 @@
 
 import type pg from 'pg';
 
-import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
-import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
+import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
+import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
 
-import { midiaDerivavelPendente } from '../edge/crm/midia-derivavel';
+import { pendingDerivableMedia } from '../edge/crm/midia-derivavel';
 import type { Logger } from '../obs/logger';
 
 
-export const INTERVALO_DA_ESPERA_MS = 1_500;
+export const WAIT_INTERVAL_MS = 1_500;
 
 
-export type DesfechoDaEsperaDaMidia =
+export type MediaWaitOutcome =
 
   | 'sem_midia_pendente'
   /** Esperou e a mídia virou texto antes do teto. */
@@ -19,8 +19,8 @@ export type DesfechoDaEsperaDaMidia =
   /** Estourou o teto: o turno segue SEM o texto, e o log diz que foi isso. */
   | 'teto_da_espera';
 
-export interface ResultadoDaEsperaDaMidia {
-  desfecho: DesfechoDaEsperaDaMidia;
+export interface MediaWaitResult {
+  desfecho: MediaWaitOutcome;
 
   tipo: string | null;
   esperou_ms: number;
@@ -28,7 +28,7 @@ export interface ResultadoDaEsperaDaMidia {
   recheques: number;
 }
 
-export interface EsperaDaMidiaInput {
+export interface MediaWaitInput {
   organizationId: string;
   conversationId: string;
 
@@ -43,25 +43,25 @@ export interface EsperaDaMidiaInput {
 }
 
 
-export async function esperarMidiaDerivavel(
+export async function waitForDerivableMedia(
   pool: pg.Pool,
-  input: EsperaDaMidiaInput,
-): Promise<ResultadoDaEsperaDaMidia> {
+  input: MediaWaitInput,
+): Promise<MediaWaitResult> {
   const nowLocal = input.agoraMs ?? Date.now;
   const sleepLocal =
     input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const interval = input.intervaloMs ?? INTERVALO_DA_ESPERA_MS;
+  const interval = input.intervaloMs ?? WAIT_INTERVAL_MS;
   const start = nowLocal();
-  const deadline = Math.min(input.prazoMs, start + TETO_DA_ESPERA_DA_DERIVACAO_MS);
+  const deadline = Math.min(input.prazoMs, start + DERIVATION_WAIT_CAP_MS);
   // Rede de segurança contra relógio parado/para trás (teste com clock fixo):
   // a espera é limitada por TEMPO **e** por número de reconsultas.
-  const limitOfRechecks = Math.ceil(TETO_DA_ESPERA_DA_DERIVACAO_MS / interval) + 1;
+  const limitOfRechecks = Math.ceil(DERIVATION_WAIT_CAP_MS / interval) + 1;
 
   let typeLocal: string | null = null;
   let rechecks = 0;
 
   for (;;) {
-    const pending = await midiaDerivavelPendente(pool, {
+    const pending = await pendingDerivableMedia(pool, {
       organizationId: input.organizationId,
       conversationId: input.conversationId,
     });
@@ -85,11 +85,11 @@ export async function esperarMidiaDerivavel(
 
 
 
-    if (ageMs >= TETO_DA_ESPERA_DA_DERIVACAO_MS) {
+    if (ageMs >= DERIVATION_WAIT_CAP_MS) {
       input.log.warn('turno: mídia derivável além do teto da espera desde a âncora — seguindo sem o texto', {
         tipo: typeLocal,
         idade_ms: ageMs,
-        teto_ms: TETO_DA_ESPERA_DA_DERIVACAO_MS,
+        teto_ms: DERIVATION_WAIT_CAP_MS,
         desfecho: 'teto_da_espera',
       });
       return { desfecho: 'teto_da_espera', tipo: typeLocal, esperou_ms: nowLocal() - start, recheques: rechecks };
@@ -116,7 +116,7 @@ export async function esperarMidiaDerivavel(
     });
 
 
-    acordarLacoDeEventLog();
+    wakeEventLogLoop();
     await sleepLocal(Math.min(interval, remaining));
   }
 }

@@ -15,14 +15,14 @@ import {
 import { useChannelSessions, type ChannelSession } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  candidatosParaConversaNova,
-  elegiveisParaConversaNova,
-  rotuloDoTipoDeCanal,
+  candidatesForNewConversation,
+  eligibleForNewConversation,
+  channelTypeLabel,
 } from "@/lib/channels/conversa-nova";
-import { lerEstadoDoCanal, nomeDoCanal, rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
+import { readChannelState, channelName, channelStateLabel } from "@/lib/channels/estado";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
-export interface AlvoDeConversa {
+export interface ConversationTarget {
   contact_id?: string;
   phone_number?: string;
   name?: string;
@@ -54,10 +54,10 @@ function OptionOfChannel({
   aoMudar: () => void;
 }) {
   const t = useT();
-  const nameLocal = nomeDoCanal(channel, t);
+  const nameLocal = channelName(channel, t);
   const number = phoneForDisplay(channel.phone_number);
-  const typeLocal = rotuloDoTipoDeCanal(channel.provider);
-  const state = lerEstadoDoCanal(channel.status);
+  const typeLocal = channelTypeLabel(channel.provider);
+  const state = readChannelState(channel.status);
 
   return (
     <label
@@ -84,7 +84,7 @@ function OptionOfChannel({
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
           {typeLocal && <span className="text-xs text-muted-foreground">{typeLocal}</span>}
           <Badge variant={TONE[state.tom] ?? "neutral"} className="text-[11px] font-normal">
-            {rotuloDoEstadoDoCanal(channel.status, t)}
+            {channelStateLabel(channel.status, t)}
           </Badge>
         </span>
       </span>
@@ -92,14 +92,14 @@ function OptionOfChannel({
   );
 }
 
-export function SeletorDeCanalParaConversa({
+export function ConversationChannelPicker({
   candidatos: candidates,
   abrindo: opening,
   aoEscolher: onChoose,
   aoCancelar: onCancel,
 }: PropsOfSelector) {
   const t = useT();
-  const eligibleItems = elegiveisParaConversaNova(candidates);
+  const eligibleItems = eligibleForNewConversation(candidates);
   const [marked, setMarked] = useState<string | null>(null);
 
   const active =
@@ -144,15 +144,15 @@ export function SeletorDeCanalParaConversa({
   );
 }
 
-export function useConversaNovaComEscolhaDeCanal(opts: {
+export function useNewConversationWithChannelChoice(opts: {
   aoAbrir: (conversationId: string) => Promise<void> | void;
 }) {
   const t = useT();
   const channels = useChannelSessions();
-  const [pending, setPending] = useState<AlvoDeConversa | null>(null);
+  const [pending, setPending] = useState<ConversationTarget | null>(null);
   const [openingLocal, setOpening] = useState(false);
 
-  const candidatesLocal = candidatosParaConversaNova(channels.data);
+  const candidatesLocal = candidatesForNewConversation(channels.data);
 
   async function listOfChannels(): Promise<ChannelSession[] | undefined> {
     if (channels.data) return channels.data;
@@ -160,7 +160,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     return channels.refetch();
   }
 
-  async function execute(target: AlvoDeConversa, channelSessionId?: string) {
+  async function execute(target: ConversationTarget, channelSessionId?: string) {
     try {
       const res = await fetch("/api/v1/conversations/open-with-contact", {
         method: "POST",
@@ -183,12 +183,12 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     }
   }
 
-  async function startConversation(targetLocal: AlvoDeConversa) {
+  async function startConversation(targetLocal: ConversationTarget) {
     if (openingLocal) return;
     setOpening(true);
     try {
       const list = await listOfChannels();
-      const eligibleItemsLocal = elegiveisParaConversaNova(candidatosParaConversaNova(list));
+      const eligibleItemsLocal = eligibleForNewConversation(candidatesForNewConversation(list));
       if (eligibleItemsLocal.length > 1) {
         setPending(targetLocal);
         return;
@@ -215,7 +215,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     iniciarConversa: startConversation,
     abrindo: openingLocal,
     seletor: pending ? (
-      <SeletorDeCanalParaConversa
+      <ConversationChannelPicker
         candidatos={candidatesLocal}
         abrindo={openingLocal}
         aoEscolher={choose}

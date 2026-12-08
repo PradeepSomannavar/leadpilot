@@ -1,18 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  lerTelefoneDeFichaVazia,
-  registrarTelefoneAplicadoNaTimeline,
+  readPhoneFromEmptyRecord,
+  recordAppliedPhoneOnTimeline,
 } from "@/lib/contacts/telefone-aplicado";
 import { logger } from "@/lib/logger";
 import { PHONE_REGEX } from "@/lib/schemas/contacts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
 
-export const CAMPOS_PROPONIVEIS = ["email", "name", "phone_number", "birthdate"] as const;
-export type CampoProponivel = (typeof CAMPOS_PROPONIVEIS)[number];
+export const PROPOSABLE_FIELDS = ["email", "name", "phone_number", "birthdate"] as const;
+export type ProposableField = (typeof PROPOSABLE_FIELDS)[number];
 
-export type MotivoSemProposta =
+export type NoProposalReason =
   | "contato_nao_encontrado"
   | "contato_anonimizado"
   | "valor_invalido"
@@ -20,15 +20,15 @@ export type MotivoSemProposta =
   | "ja_existe_proposta"
   | "erro";
 
-export type ResultadoDaProposta =
+export type ProposalResult =
   | { criada: true; id: string; valorAnterior: string | null }
-  | { criada: false; motivo: MotivoSemProposta; detalhe?: string }
+  | { criada: false; motivo: NoProposalReason; detalhe?: string }
   | { criada: false; motivo: "aplicado_automaticamente"; telefone: string };
 
-export interface DadosDaProposta {
+export interface ProposalData {
   organizationId: string;
   contactId: string;
-  campo: CampoProponivel;
+  campo: ProposableField;
   valor: string;
   trecho?: string | null;
   conversationId?: string | null;
@@ -39,7 +39,7 @@ export interface DadosDaProposta {
 
 const DEADLINE_DEFAULT_DAYS = 7;
 
-export function valorAceitavel(field: CampoProponivel, value: string): boolean {
+export function acceptableValue(field: ProposableField, value: string): boolean {
   const v = value.trim();
   if (v === "" || v.length > 200) return false;
 
@@ -69,26 +69,26 @@ export function valorAceitavel(field: CampoProponivel, value: string): boolean {
  * O telefone que a pessoa escreveu, em **E.164** — ou `null` quando não dá
  * para gravar com segurança (issue #2593).
  */
-export function telefoneE164(valueLocal: string): string | null {
+export function phoneE164(valueLocal: string): string | null {
   const e164 = normalizePhoneBR(valueLocal);
   if (!e164 || !PHONE_REGEX.test(e164)) return null;
   return e164;
 }
 
-function normalize(fieldLocal: CampoProponivel, valueLocal2: string): string {
+function normalize(fieldLocal: ProposableField, valueLocal2: string): string {
   const v = valueLocal2.trim();
   if (fieldLocal === "email") return v.toLowerCase();
   if (fieldLocal === "phone_number") return `+${v.replace(/\D/g, "")}`;
   return v;
 }
 
-export async function proporDadoDoContato(
+export async function proposeContactData(
   db: SupabaseClient,
-  dataLocal: DadosDaProposta,
-): Promise<ResultadoDaProposta> {
+  dataLocal: ProposalData,
+): Promise<ProposalResult> {
   const { organizationId, contactId, campo: fieldLocal2 } = dataLocal;
 
-  if (!valorAceitavel(fieldLocal2, dataLocal.valor)) {
+  if (!acceptableValue(fieldLocal2, dataLocal.valor)) {
     return { criada: false, motivo: "valor_invalido" };
   }
   const valueLocal3 = normalize(fieldLocal2, dataLocal.valor);
@@ -113,8 +113,8 @@ export async function proporDadoDoContato(
   }
 
   if (fieldLocal2 === "phone_number" && !current?.trim()) {
-    const e164 = telefoneE164(dataLocal.valor);
-    if (e164 && (await lerTelefoneDeFichaVazia(db, organizationId))) {
+    const e164 = phoneE164(dataLocal.valor);
+    if (e164 && (await readPhoneFromEmptyRecord(db, organizationId))) {
       const stored = await savePhoneOfRecordEmpty(db, {
         organizationId,
         contactId,
@@ -122,7 +122,7 @@ export async function proporDadoDoContato(
         consentAtual: ((contact as Record<string, unknown>).consent as Record<string, unknown> | null) ?? null,
       });
       if (stored) {
-        await registrarTelefoneAplicadoNaTimeline(db, {
+        await recordAppliedPhoneOnTimeline(db, {
           organizationId,
           contactId,
           telefone: e164,
@@ -230,17 +230,17 @@ async function emitPhoneAdded(p: {
 }
 
 
-export interface ResultadoDoVencimento {
+export interface ExpirationResult {
   vencidas: number;
   itensDeCaixa: number;
 }
 
-export async function vencePropostasDeDado(
+export async function expireDataProposals(
   db: SupabaseClient,
   organizationId: string,
   nowLocal: Date,
-): Promise<ResultadoDoVencimento> {
-  const r: ResultadoDoVencimento = { vencidas: 0, itensDeCaixa: 0 };
+): Promise<ExpirationResult> {
+  const r: ExpirationResult = { vencidas: 0, itensDeCaixa: 0 };
 
   const { data, error } = await db
     .from("contact_field_proposals")

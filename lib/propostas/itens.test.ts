@@ -1,6 +1,6 @@
 // lib/propostas/itens.test.ts
 import { describe, expect, it, vi } from "vitest";
-import { resolverItensDaProposta } from "./itens";
+import { resolveProposalItems } from "./itens";
 
 function buildSupabase(priceOfCatalog: number | null, currencyOfCatalog = "BRL") {
   const chain = {
@@ -26,7 +26,7 @@ const itemOfCatalog = (over: Record<string, unknown> = {}) => ({
 describe("resolverItensDaProposta", () => {
   it("item manual (without product_id): mantém the preçthe of the input", async () => {
     const db = buildSupabase(null);
-    const r = await resolverItensDaProposta(db, "org-1", [itemManual()], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [itemManual()], "BRL");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.itens[0]?.preco_unitario_cents).toBe(1500);
@@ -37,7 +37,7 @@ describe("resolverItensDaProposta", () => {
 
   it("item with product_id: preçthe vem of the catálogo, NEVER of the that the cliente mandou", async () => {
     const db = buildSupabase(2500);
-    const r = await resolverItensDaProposta(db, "org-1", [itemOfCatalog()], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [itemOfCatalog()], "BRL");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.itens[0]?.preco_unitario_cents).toBe(2500);
@@ -48,14 +48,14 @@ describe("resolverItensDaProposta", () => {
 
   it("product_id that nãthe resolve in the organizaçãthe (outra org, apagado, inativo): item inteiro recusado", async () => {
     const db = buildSupabase(null);
-    const r = await resolverItensDaProposta(db, "org-1", [itemOfCatalog()], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [itemOfCatalog()], "BRL");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toContain("Product for item \"Ignorado — preço vem do catálogo\" not found in this organization's catalog.");
   });
 
   it("item without product_id and without preçthe: aceito how 'the definir' (missing)", async () => {
     const db = buildSupabase(null);
-    const r = await resolverItensDaProposta(db, "org-1", [itemManual({ preco_unitario_cents: null })], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [itemManual({ preco_unitario_cents: null })], "BRL");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.itens[0]?.preco_unitario_cents).toBeNull();
@@ -66,7 +66,7 @@ describe("resolverItensDaProposta", () => {
 
   it("lista vazia: ok, pricing_status missing, total zero", async () => {
     const db = buildSupabase(null);
-    const r = await resolverItensDaProposta(db, "org-1", [], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [], "BRL");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.itens).toEqual([]);
@@ -77,14 +77,14 @@ describe("resolverItensDaProposta", () => {
 
   it("item of catálogo in moeda DIFERENTE of the proposta: recusado with message clara (D11)", async () => {
     const db = buildSupabase(5000, "USD");
-    const r = await resolverItensDaProposta(db, "org-1", [itemOfCatalog()], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [itemOfCatalog()], "BRL");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toContain("Product for item \"Ignorado — preço vem do catálogo\" is in currency USD, but this proposal is in");
   });
 
   it("item of catálogo in the MESMA moeda of the proposta: aceito normalmente", async () => {
     const db = buildSupabase(5000, "BRL");
-    const r = await resolverItensDaProposta(db, "org-1", [itemOfCatalog()], "BRL");
+    const r = await resolveProposalItems(db, "org-1", [itemOfCatalog()], "BRL");
     expect(r.ok).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_ATENDIMENTO = declararTools([
+export const TOOLS_CUSTOMER_SERVICE = declareTools([
   // Medido contra a convenção que JÁ EXISTE, em `RISCOS`
 
   {

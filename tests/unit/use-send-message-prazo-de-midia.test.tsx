@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PRAZO_DO_ENVIO_DE_MIDIA_MS, useSendMessage } from "@/hooks/inbox/useSendMessage";
-import { TETO_DE_MIDIA_MS } from "@/lib/waha/teto-de-midia";
+import { MEDIA_SEND_TIMEOUT_MS, useSendMessage } from "@/hooks/inbox/useSendMessage";
+import { MEDIA_TIMEOUT_CAP_MS } from "@/lib/waha/teto-de-midia";
 
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
@@ -55,7 +55,7 @@ afterEach(() => {
 
 describe("sending media via inbox: the browser waits for the server", () => {
   it("browser deadline is above server ceiling", () => {
-    expect(PRAZO_DO_ENVIO_DE_MIDIA_MS).toBeGreaterThan(TETO_DE_MIDIA_MS);
+    expect(MEDIA_SEND_TIMEOUT_MS).toBeGreaterThan(MEDIA_TIMEOUT_CAP_MS);
   });
 
   it("video whose server responds at the ceiling limit arrives as sent, without abort", async () => {
@@ -66,7 +66,7 @@ describe("sending media via inbox: the browser waits for the server", () => {
         media_mime: "video/mp4",
         media_size_bytes: 40 * 1024 * 1024,
       },
-      TETO_DE_MIDIA_MS,
+      MEDIA_TIMEOUT_CAP_MS,
     );
     expect(result, "o navegador desistiu antes do servidor e a tela convidaria a reenviar").toBe("enviou");
   });

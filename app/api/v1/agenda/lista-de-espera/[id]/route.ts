@@ -4,15 +4,15 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { alterarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
-import { aceitarEncaixe, recusarEncaixe } from "@/lib/agenda/encaixe";
-import { portaSupabase } from "@/lib/agenda/encaixe-supabase";
+import { updateAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
+import { acceptWaitlistOffer, declineWaitlistOffer } from "@/lib/agenda/encaixe";
+import { supabasePort } from "@/lib/agenda/encaixe-supabase";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const authz = await requireRole("agent", { requestId, resource: "calendar_waitlist" });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "lista_de_espera"))) return fail("not_found", "Not found.", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "lista_de_espera"))) return fail("not_found", "Not found.", 404, { requestId });
 
   const { id } = await context.params;
   const body = bodySchema.safeParse(await req.json().catch(() => null));
@@ -43,16 +43,16 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   }
 
   const organizationId = authz.org.orgId;
-  const porta = portaSupabase(admin);
+  const porta = supabasePort(admin);
   const entrada = { organizationId, esperaId: id, agora: new Date() };
   const { acao: action } = body.data;
 
   try {
     if (action === "aceitar") {
       const supabase = await createClient();
-      const result = await aceitarEncaixe(porta, entrada, async (appointmentId) => {
+      const result = await acceptWaitlistOffer(porta, entrada, async (appointmentId) => {
         try {
-          await alterarAgendamentoHandler(
+          await updateAppointmentHandler(
             supabase,
             { organization_id: organizationId, actor: { type: "user", id: authz.user.id, role: authz.org.role }, requestId },
             { id: appointmentId, status: "confirmed" },
@@ -68,9 +68,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         return fail("conflict", FRASE_DA_RECUSA[result.motivo] ?? "Offer unavailable.", 409, { requestId });
       }
     } else if (action === "recusar") {
-      await recusarEncaixe(porta, { ...entrada, definitivo: false });
+      await declineWaitlistOffer(porta, { ...entrada, definitivo: false });
     } else {
-      await recusarEncaixe(porta, { ...entrada, definitivo: true });
+      await declineWaitlistOffer(porta, { ...entrada, definitivo: true });
     }
   } catch (operationError) {
     if (operationError instanceof ApiError) return fail(operationError.code, operationError.message, operationError.status, { requestId });

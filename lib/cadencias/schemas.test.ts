@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { cadenciaDeExemplo, configuracaoPadrao } from "./exemplos";
+import { sampleCadence, defaultConfig } from "./exemplos";
 import {
-  configuracaoDaCadenciaSchema,
-  criarCadenciaSchema,
-  editarCadenciaSchema,
-  inscreverLeadSchema,
-  mudarStatusDaCadenciaSchema,
-  passoSchema,
+  cadenceConfigSchema,
+  createCadenceSchema,
+  editCadenceSchema,
+  enrollLeadSchema,
+  changeCadenceStatusSchema,
+  stepSchema,
 } from "./schemas";
 
 describe("passoSchema", () => {
   it("accepts every step type, including branches with children", () => {
-    const example = cadenciaDeExemplo();
+    const example = sampleCadence();
     for (const step of example.passos) {
-      expect(passoSchema.safeParse(step).success).toBe(true);
+      expect(stepSchema.safeParse(step).success).toBe(true);
     }
   });
 
   it("rejects steps without the `tipo` discriminant", () => {
-    expect(passoSchema.safeParse({ id: "x", assunto: "a", corpo: "b" }).success).toBe(false);
+    expect(stepSchema.safeParse({ id: "x", assunto: "a", corpo: "b" }).success).toBe(false);
   });
 
   it("rejects branches containing an invalid step on the yes side", () => {
@@ -30,50 +30,50 @@ describe("passoSchema", () => {
       sim: [{ id: "e1", tipo: "email" }],
       nao: [],
     };
-    expect(passoSchema.safeParse(branchWithChildInvalid).success).toBe(false);
+    expect(stepSchema.safeParse(branchWithChildInvalid).success).toBe(false);
   });
 });
 
 describe("configuracaoDaCadenciaSchema", () => {
   it("accepts default configuration", () => {
-    expect(configuracaoDaCadenciaSchema.safeParse(configuracaoPadrao()).success).toBe(true);
+    expect(cadenceConfigSchema.safeParse(defaultConfig()).success).toBe(true);
   });
 
   it("rejects times outside HH:MM format", () => {
-    const invalid = { ...configuracaoPadrao(), janela: { ...configuracaoPadrao().janela, inicio: "8h" } };
-    expect(configuracaoDaCadenciaSchema.safeParse(invalid).success).toBe(false);
+    const invalid = { ...defaultConfig(), janela: { ...defaultConfig().janela, inicio: "8h" } };
+    expect(cadenceConfigSchema.safeParse(invalid).success).toBe(false);
   });
 });
 
 describe("criarCadenciaSchema", () => {
   it("rejects empty names", () => {
-    expect(criarCadenciaSchema.safeParse({ name: "" }).success).toBe(false);
+    expect(createCadenceSchema.safeParse({ name: "" }).success).toBe(false);
   });
 
   it("accepts optional name and tag", () => {
-    expect(criarCadenciaSchema.safeParse({ name: "Papel e celulose" }).success).toBe(true);
+    expect(createCadenceSchema.safeParse({ name: "Papel e celulose" }).success).toBe(true);
   });
 });
 
 describe("editarCadenciaSchema", () => {
   it("rejects empty bodies with nothing to update", () => {
-    expect(editarCadenciaSchema.safeParse({}).success).toBe(false);
+    expect(editCadenceSchema.safeParse({}).success).toBe(false);
   });
 
   it("accepts name-only updates", () => {
-    expect(editarCadenciaSchema.safeParse({ name: "New name" }).success).toBe(true);
+    expect(editCadenceSchema.safeParse({ name: "New name" }).success).toBe(true);
   });
 });
 
 describe("mudarStatusDaCadenciaSchema", () => {
   it("rejects statuses outside the vocabulary", () => {
-    expect(mudarStatusDaCadenciaSchema.safeParse({ status: "arquivada" }).success).toBe(false);
+    expect(changeCadenceStatusSchema.safeParse({ status: "arquivada" }).success).toBe(false);
   });
 });
 
 describe("inscreverLeadSchema", () => {
   it("requires UUID-format lead_id", () => {
-    expect(inscreverLeadSchema.safeParse({ lead_id: "não-é-uuid" }).success).toBe(false);
-    expect(inscreverLeadSchema.safeParse({ lead_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6" }).success).toBe(true);
+    expect(enrollLeadSchema.safeParse({ lead_id: "não-é-uuid" }).success).toBe(false);
+    expect(enrollLeadSchema.safeParse({ lead_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6" }).success).toBe(true);
   });
 });

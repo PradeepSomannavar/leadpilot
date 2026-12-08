@@ -9,7 +9,7 @@ import { useSetStyleAdjustment, useStyleAdjustments } from "@/hooks/ai/useStyleA
  * ORGANIZATION configuration, although it appears alongside the agent's security
  * role: all published agents pass through the same send boundary.
  */
-export function AjustesDeEstilo() {
+export function StyleSettings() {
   const t = useT();
   const query = useStyleAdjustments();
   const save = useSetStyleAdjustment();

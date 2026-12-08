@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
-  MOTIVO_API_INCOMPATIVEL,
-  MOTIVO_PACOTE_ILEGIVEL,
-  lerManifestoAdmitido,
-  montarAnterior,
-  montarInstalada,
+  INCOMPATIBLE_API_REASON,
+  UNREADABLE_PACKAGE_REASON,
+  readAcceptedManifest,
+  buildPrevious,
+  buildInstalled,
 } from "./instalada";
 
 const INSTALLATION = "00000000-0000-4000-8000-000000000031";
@@ -75,7 +75,7 @@ const active = {
 
 describe("montarInstalada", () => {
   it("readable packages produce views matching manifest display", () => {
-    const view = montarInstalada({ item, artifact: artifactLocal(), catalog: catalogLocal, binding: active });
+    const view = buildInstalled({ item, artifact: artifactLocal(), catalog: catalogLocal, binding: active });
     expect(view.compatible).toBe(true);
     expect(view.compatibility_reason).toBeNull();
     expect(view.display.title).toEqual({ "pt-BR": "Tarefas práticas" });
@@ -89,31 +89,31 @@ describe("montarInstalada", () => {
   });
 
   it("removed installations never offer undo, even with a previous version", () => {
-    const previousLocal = montarAnterior(artifactLocal(), item, []);
+    const previousLocal = buildPrevious(artifactLocal(), item, []);
     const removed = { ...item, removed_at: "2026-09-16T10:00:00.000Z" };
-    expect(montarInstalada({ item, artifact: artifactLocal(), catalog: catalogLocal, binding: active, previous: previousLocal }).previous).toEqual(previousLocal);
+    expect(buildInstalled({ item, artifact: artifactLocal(), catalog: catalogLocal, binding: active, previous: previousLocal }).previous).toEqual(previousLocal);
     expect(
-      montarInstalada({ item: removed, artifact: artifactLocal(), catalog: catalogLocal, binding: active, previous: previousLocal }),
+      buildInstalled({ item: removed, artifact: artifactLocal(), catalog: catalogLocal, binding: active, previous: previousLocal }),
     ).toMatchObject({ previous: null, removed_at: removed.removed_at });
   });
 
   it("recorded-hash mismatch becomes incompatible without crashing the list", () => {
     const tampered = artifactLocal(JSON.stringify({ ...manifestLocal, version: "9.9.9" }), JSON.stringify(manifestLocal));
-    const view = montarInstalada({ item, artifact: tampered, catalog: catalogLocal, binding: active });
+    const view = buildInstalled({ item, artifact: tampered, catalog: catalogLocal, binding: active });
     expect(view.compatible).toBe(false);
-    expect(view.compatibility_reason).toBe(MOTIVO_PACOTE_ILEGIVEL);
+    expect(view.compatibility_reason).toBe(UNREADABLE_PACKAGE_REASON);
     expect(view.display.title).toEqual({ "pt-BR": "acme/tarefas-praticas" });
   });
 
   it("intact packages unsupported by this version become incompatible without throwing", () => {
     const documentLocal2 = JSON.stringify({ ...manifestLocal, profile: "executable" });
-    const view = montarInstalada({ item, artifact: artifactLocal(documentLocal2), catalog: catalogLocal, binding: active });
+    const view = buildInstalled({ item, artifact: artifactLocal(documentLocal2), catalog: catalogLocal, binding: active });
     expect(view.compatible).toBe(false);
-    expect(view.compatibility_reason).toBe(MOTIVO_PACOTE_ILEGIVEL);
+    expect(view.compatibility_reason).toBe(UNREADABLE_PACKAGE_REASON);
   });
 
   it("missing artifacts remain linked and incompatible, allowing deactivation", () => {
-    const view = montarInstalada({ item, artifact: undefined, catalog: undefined, binding: active });
+    const view = buildInstalled({ item, artifact: undefined, catalog: undefined, binding: active });
     expect(view).toMatchObject({ compatible: false, enabled: true, revision: 3, origin: "" });
     expect(view.configuration).toEqual(active.configuration);
   });
@@ -121,9 +121,9 @@ describe("montarInstalada", () => {
 
 describe("lerManifestoAdmitido", () => {
   it("returns reasons instead of throwing", () => {
-    expect(lerManifestoAdmitido(artifactLocal()).ok).toBe(true);
+    expect(readAcceptedManifest(artifactLocal()).ok).toBe(true);
     const tamperedLocal = artifactLocal("{}", JSON.stringify(manifestLocal));
-    expect(lerManifestoAdmitido(tamperedLocal)).toEqual({ ok: false, code: "extension_storage_failed" });
+    expect(readAcceptedManifest(tamperedLocal)).toEqual({ ok: false, code: "extension_storage_failed" });
   });
 });
 
@@ -138,33 +138,33 @@ describe("montarAnterior", () => {
     permissions: ["navigation.tasks"],
     sha256,
     byte_length: 1,
-  }) as unknown as Parameters<typeof montarAnterior>[2][number];
+  }) as unknown as Parameters<typeof buildPrevious>[2][number];
 
   it("reports version, compatibility and whether IDENTICAL bytes remain cataloged", () => {
     const previousLocal2 = artifactLocal();
-    expect(montarAnterior(previousLocal2, item, [input(previousLocal2.sha256)])).toEqual({
+    expect(buildPrevious(previousLocal2, item, [input(previousLocal2.sha256)])).toEqual({
       version: "1.2.3",
       compatible: true,
       compatibility_reason: null,
       in_catalog: true,
     });
-    expect(montarAnterior(previousLocal2, item, [input("f".repeat(64))]).in_catalog).toBe(false);
-    expect(montarAnterior(previousLocal2, item, [input(previousLocal2.sha256, "1.2.4")]).in_catalog).toBe(false);
+    expect(buildPrevious(previousLocal2, item, [input("f".repeat(64))]).in_catalog).toBe(false);
+    expect(buildPrevious(previousLocal2, item, [input(previousLocal2.sha256, "1.2.4")]).in_catalog).toBe(false);
   });
 
   it("unreadable or cross-API previous versions retain version and reason without throwing", () => {
     const unreadable = artifactLocal(JSON.stringify({ ...manifestLocal, profile: "executable" }));
-    expect(montarAnterior(unreadable, item, [])).toMatchObject({
+    expect(buildPrevious(unreadable, item, [])).toMatchObject({
       version: "1.2.3",
       compatible: false,
-      compatibility_reason: MOTIVO_PACOTE_ILEGIVEL,
+      compatibility_reason: UNREADABLE_PACKAGE_REASON,
     });
     const otherApi = artifactLocal(JSON.stringify({ ...manifestLocal, host_api: { min: 3, max: 3 } }));
-    expect(montarAnterior(otherApi, item, [])).toMatchObject({
+    expect(buildPrevious(otherApi, item, [])).toMatchObject({
       version: "1.2.3",
       compatible: false,
-      compatibility_reason: MOTIVO_API_INCOMPATIVEL,
+      compatibility_reason: INCOMPATIBLE_API_REASON,
     });
-    expect(montarAnterior(undefined, item, [])).toMatchObject({ version: "", compatible: false, in_catalog: false });
+    expect(buildPrevious(undefined, item, [])).toMatchObject({ version: "", compatible: false, in_catalog: false });
   });
 });

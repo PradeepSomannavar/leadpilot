@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 
-import { updateDestinosInternos } from "@/app/actions/settings/updateDestinosInternos";
+import { updateInternalDestinations } from "@/app/actions/settings/updateDestinosInternos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 interface Props {
   readonly listaInicial: readonly string[];
@@ -20,7 +20,7 @@ interface Props {
  * One entry per line, with a save button — NOT a toggle that saves while typing,
  * as in `/admin/cadastro`.
  */
-export function FormularioDeDestinosInternos({ listaInicial: initialList, vemDoPiso: comesFromEnv }: Props) {
+export function InternalDestinationsForm({ listaInicial: initialList, vemDoPiso: comesFromEnv }: Props) {
   const t = useT();
   const [text, setText] = useState(initialList.join("\n"));
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function FormularioDeDestinosInternos({ listaInicial: initialList, vemDoP
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const r = await updateDestinosInternos({ destinos: text });
+      const r = await updateInternalDestinations({ destinos: text });
       if (r.ok) {
         setSaved(true);
         return;
@@ -42,7 +42,7 @@ export function FormularioDeDestinosInternos({ listaInicial: initialList, vemDoP
         setError(`${t("I didn't understand these lines:")} ${r.invalidas.join(", ")}`);
         return;
       }
-      setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+      setError(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : "Couldn't save. Try again in a moment."));
     });
   }
 

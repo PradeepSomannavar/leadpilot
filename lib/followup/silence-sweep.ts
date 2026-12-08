@@ -1,4 +1,4 @@
-import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBoundary, type ServiceBoundary } from "@/lib/atendimento/fronteira";
 
@@ -6,25 +6,25 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import {
-  decidirElegibilidade,
-  montarEstadoDeElegibilidade,
-  ttlDaAutorizacaoMs,
+  decideEligibility,
+  buildEligibilityState,
+  authorizationTtlMs,
 } from "@/lib/ai/elegibilidade/gate";
 import { logger } from "@/lib/logger";
 
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
-  decidirAgenteDoEnrollmentAutomatico,
-  noDeGatilhoDoGrafo,
+  decideAutomaticEnrollmentAgent,
+  graphTriggerNode,
   type FollowupGateDb,
-  type NoDeGatilho,
+  type TriggerNode,
 } from "./agent-followup-gate";
-import { emPausaDeReentrada, type BaseDaPausa, type FatosDaReentrada } from "./pausa-de-reentrada";
-import { contatosQueORetornoSegura, folgaDepoisDoRetorno } from "./retorno-segura-o-fluxo";
-import { contatosQueSoResponderamAAutomacao, type CandidatoDoSilencio } from "./resposta-a-automacao";
+import { inReentryPause, type PauseBasis, type ReentryFacts } from "./pausa-de-reentrada";
+import { contactsHeldByCallback, graceAfterCallback } from "./retorno-segura-o-fluxo";
+import { contactsWhoOnlyRepliedToAutomation, type SilenceCandidate } from "./resposta-a-automacao";
 
-import { LOTE_DE_CONTATOS, lerContatosComInscricaoViva, STATUS_VIVOS } from "./inscricao-viva";
+import { CONTACT_BATCH, readContactsWithLiveEnrollment, STATUS_VIVOS } from "./inscricao-viva";
 
 export interface SilencePointer {
   id: string;
@@ -37,7 +37,7 @@ export interface SilencePointer {
 
   max_silence_minutes?: number;
 
-  reentry_pause_basis?: BaseDaPausa;
+  reentry_pause_basis?: PauseBasis;
 
   exige_resposta_da_equipe?: boolean;
 
@@ -60,7 +60,7 @@ export interface SilenceSweepDb {
 
   loadContatosComRetornoVivo(orgId: string, slackMs: number): Promise<Set<string>>;
 
-  loadEncerramentosDoFluxo(orgId: string, pointerId: string, contactIds: string[]): Promise<Map<string, FatosDaReentrada>>;
+  loadEncerramentosDoFluxo(orgId: string, pointerId: string, contactIds: string[]): Promise<Map<string, ReentryFacts>>;
 
   loadContatosComPessoaNoComando(orgId: string, contactIds: string[]): Promise<Set<string>>;
 
@@ -70,7 +70,7 @@ export interface SilenceSweepDb {
 
   loadContagemDeInscricoes?(orgId: string, pointerId: string, contactIds: string[]): Promise<Map<string, number>>;
 
-  loadTriggerNode(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
+  loadTriggerNode(orgId: string, versionId: string): Promise<TriggerNode | null>;
 
   loadContactIdsEmCooldown(
     orgId: string,
@@ -156,7 +156,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     const key = `${orgId}:${pointerId}:${requestsAgent ? "1" : "0"}:${channel ?? "-"}`;
     let hit = agentCache.get(key);
     if (!hit) {
-      hit = decidirAgenteDoEnrollmentAutomatico(gateDb, orgId, pointerId, requestsAgent, channel);
+      hit = decideAutomaticEnrollmentAgent(gateDb, orgId, pointerId, requestsAgent, channel);
       agentCache.set(key, hit);
     }
     return hit;
@@ -204,13 +204,13 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
       const nextEvalAt = clock().toISOString();
       const withReturn = await db.loadContatosComRetornoVivo(
         pointer.organization_id,
-        folgaDepoisDoRetorno(pointer.threshold_minutes),
+        graceAfterCallback(pointer.threshold_minutes),
       );
       const pauseMinutes = pointer.reentry_pause_minutes ?? 0;
       const closures =
         pauseMinutes > 0
           ? await db.loadEncerramentosDoFluxo(pointer.organization_id, pointer.id, contactIds)
-          : new Map<string, FatosDaReentrada>();
+          : new Map<string, ReentryFacts>();
       const withPerson =
         pointer.handoff_policy !== "allow"
           ? await db.loadContatosComPessoaNoComando(pointer.organization_id, contactIds)
@@ -264,7 +264,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
           summary.skipped_cooldown++;
           continue;
         }
-        if (emPausaDeReentrada(closures.get(contactId), pauseMinutes, clock(), pointer.reentry_pause_basis)) {
+        if (inReentryPause(closures.get(contactId), pauseMinutes, clock(), pointer.reentry_pause_basis)) {
           summary.skipped_reentry_pause++;
           continue;
         }
@@ -427,7 +427,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       const cutoff = new Date(cutoffIso).getTime();
       const since = sinceIsoLocal2 ? new Date(sinceIsoLocal2).getTime() : null;
       const now = new Date();
-      const ttlMs = ttlDaAutorizacaoMs(process.env);
+      const ttlMs = authorizationTtlMs(process.env);
       const latest = new Map<
         string,
         {
@@ -455,8 +455,8 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         const prev = latest.get(row.contact_id);
         if (!prev || at > prev.at) {
           const metadata = row.sessao?.metadata ?? {};
-          const access = decidirElegibilidade(
-            montarEstadoDeElegibilidade({
+          const access = decideEligibility(
+            buildEligibilityState({
               orgStatus: row.organizations?.status ?? null,
               canalDesativado: metadata.disabled,
               aiGate: metadata.ai_gate,
@@ -524,14 +524,14 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     async loadEncerramentosDoFluxo(orgId, pointerId, contactIds) {
       const closedIn = new Map<string, number>();
-      for (let i = 0; i < contactIds.length; i += LOTE_DE_CONTATOS) {
+      for (let i = 0; i < contactIds.length; i += CONTACT_BATCH) {
         const { data, error } = await admin
           .from("followup_enrollments")
           .select("contact_id, completed_at, updated_at")
           .eq("organization_id", orgId)
           .eq("pointer_id", pointerId)
           .in("status", [...STATUS_CLOSED])
-          .in("contact_id", contactIds.slice(i, i + LOTE_DE_CONTATOS));
+          .in("contact_id", contactIds.slice(i, i + CONTACT_BATCH));
         if (error) throw new Error(error.message);
         for (const row of (data ?? []) as Array<{ contact_id: string; completed_at: string | null; updated_at: string | null }>) {
 
@@ -539,7 +539,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
           if (end > (closedIn.get(row.contact_id) ?? 0)) closedIn.set(row.contact_id, end);
         }
       }
-      const facts = new Map<string, FatosDaReentrada>();
+      const facts = new Map<string, ReentryFacts>();
       for (const [contactId, endLocal] of closedIn) {
         facts.set(contactId, { encerradaEm: endLocal, ultimaMensagemEm: lastMessage.get(`${orgId}:${contactId}`) ?? null });
       }
@@ -566,7 +566,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
     async loadContatosQueSoResponderamAAutomacao(orgId, contactIds) {
 
 
-      const candidates: CandidatoDoSilencio[] = [];
+      const candidates: SilenceCandidate[] = [];
       for (const contactId of contactIds) {
         const boundary = origins.get(`${orgId}:${contactId}`);
         const inboundAt = lastMessage.get(`${orgId}:${contactId}`);
@@ -577,21 +577,21 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
           inboundAt: new Date(inboundAt).toISOString(),
         });
       }
-      return contatosQueSoResponderamAAutomacao(admin, orgId, candidates);
+      return contactsWhoOnlyRepliedToAutomation(admin, orgId, candidates);
     },
 
     async loadContagemDeInscricoes(orgId, pointerId, contactIds) {
 
 
       const count = new Map<string, number>();
-      for (let i = 0; i < contactIds.length; i += LOTE_DE_CONTATOS) {
+      for (let i = 0; i < contactIds.length; i += CONTACT_BATCH) {
         for (let of = 0; ; of += ENROLLMENTS_PAGE) {
           const { data, error } = await admin
             .from("followup_enrollments")
             .select("contact_id")
             .eq("organization_id", orgId)
             .eq("pointer_id", pointerId)
-            .in("contact_id", contactIds.slice(i, i + LOTE_DE_CONTATOS))
+            .in("contact_id", contactIds.slice(i, i + CONTACT_BATCH))
             .order("id")
             .range(of, of + ENROLLMENTS_PAGE - 1);
           if (error) throw new Error(error.message);
@@ -608,11 +608,11 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
 
     loadContatosComInscricaoViva(orgId, contactIds) {
-      return lerContatosComInscricaoViva(admin, orgId, contactIds);
+      return readContactsWithLiveEnrollment(admin, orgId, contactIds);
     },
 
     loadContatosComRetornoVivo(orgId, slackMsLocal) {
-      return contatosQueORetornoSegura(admin, orgId, slackMsLocal);
+      return contactsHeldByCallback(admin, orgId, slackMsLocal);
     },
 
     async loadTriggerNode(orgId, versionId) {
@@ -624,7 +624,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return null;
-      return noDeGatilhoDoGrafo(flowGraphSchema.parse(data.graph));
+      return graphTriggerNode(flowGraphSchema.parse(data.graph));
     },
 
     async loadContactIdsEmCooldown(orgId, pointerId, contactIds, cutoffIso) {
@@ -649,7 +649,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       try { await assertServiceBoundarySupabase(admin, boundary); } catch (error) {
         if (error instanceof StaleServiceBoundaryError) return { inserted: false }; throw error;
       }
-      const protection=(await protecaoAgendaSupabase(admin,input.organization_id,[input.contact_id])).get(input.contact_id);
+      const protection=(await calendarProtectionSupabase(admin,input.organization_id,[input.contact_id])).get(input.contact_id);
       if(protection?.motivo==="leitura_indisponivel") throw new Error("agenda_read_failed");
       if(protection?.adiar) return {inserted:false};
       const { error } = await admin.from("followup_enrollments").insert({ ...input, conversation_id: boundary.conversation_id, service_boundary: boundary });

@@ -1,7 +1,7 @@
 
 
 
-export interface AtritoRaw {
+export interface RawFriction {
   escopo: {
     demandas: number; de: string; ate: string;
     abandono_horas: number; repeticao_min: number; espera_horas: number;
@@ -43,86 +43,86 @@ export interface AtritoRaw {
   eficiencia: { ganhos: number; perdidos: number };
 }
 
-export type Unidade = "contagem" | "segundos" | "razao" | "media";
+export type Unit = "contagem" | "segundos" | "razao" | "media";
 
-export interface Medida {
+export interface Measurement {
   chave: string;
   rotulo: string;
   valor: number | null;
-  unidade: Unidade;
+  unidade: Unit;
 
   nota?: string;
 }
 
-export interface Par {
+export interface Pair {
   chave: string;
   titulo: string;
 
-  eficiencia: Medida;
+  eficiencia: Measurement;
   /** O custo disso. Nunca vazio — o teste reprova. */
-  danos: Medida[];
+  danos: Measurement[];
 }
 
 
-export const ABANDONO_HORAS_DEFAULT = 72;
+export const DEFAULT_ABANDONMENT_HOURS = 72;
 const ABANDONMENT_HOURS_MIN = 1;
 const ABANDONMENT_HOURS_MAX = 24 * 90;
 
 
-export function lerAbandonoHoras(settings: unknown): number {
+export function readAbandonmentHours(settings: unknown): number {
   const s = settings as { atrito?: { abandono_horas?: unknown } } | null | undefined;
   const rawLocal = s?.atrito?.abandono_horas;
-  if (typeof rawLocal !== "number" && typeof rawLocal !== "string") return ABANDONO_HORAS_DEFAULT;
+  if (typeof rawLocal !== "number" && typeof rawLocal !== "string") return DEFAULT_ABANDONMENT_HOURS;
   const rawLocal1 = Number(rawLocal);
-  if (!Number.isFinite(rawLocal1) || !Number.isInteger(rawLocal1)) return ABANDONO_HORAS_DEFAULT;
-  if (rawLocal1 < ABANDONMENT_HOURS_MIN || rawLocal1 > ABANDONMENT_HOURS_MAX) return ABANDONO_HORAS_DEFAULT;
+  if (!Number.isFinite(rawLocal1) || !Number.isInteger(rawLocal1)) return DEFAULT_ABANDONMENT_HOURS;
+  if (rawLocal1 < ABANDONMENT_HOURS_MIN || rawLocal1 > ABANDONMENT_HOURS_MAX) return DEFAULT_ABANDONMENT_HOURS;
   return rawLocal1;
 }
 
 
-export function razao(numerator: number, denominator: number): number | null {
+export function ratio(numerator: number, denominator: number): number | null {
   if (!Number.isFinite(numerator) || !Number.isFinite(denominator)) return null;
   if (denominator <= 0) return null;
   return numerator / denominator;
 }
 
 
-export function taxaDeAutomacao(e: AtritoRaw["empresa"]): number | null {
-  return razao(e.envios_por_ia, e.envios_por_ia + e.envios_humano_no_sistema + e.envios_humano_fora);
+export function automationRate(e: RawFriction["empresa"]): number | null {
+  return ratio(e.envios_por_ia, e.envios_por_ia + e.envios_humano_no_sistema + e.envios_humano_fora);
 }
 
 
-export function taxaDeContorno(e: AtritoRaw["empresa"]): number | null {
-  return razao(e.envios_humano_fora, e.envios_humano_no_sistema + e.envios_humano_fora);
+export function workaroundRate(e: RawFriction["empresa"]): number | null {
+  return ratio(e.envios_humano_fora, e.envios_humano_no_sistema + e.envios_humano_fora);
 }
 
 
-export function taxaDeAbandono(c: AtritoRaw["cliente"]): number | null {
-  return razao(c.abandonos, c.conversas_com_fala_nossa);
+export function abandonmentRate(c: RawFriction["cliente"]): number | null {
+  return ratio(c.abandonos, c.conversas_com_fala_nossa);
 }
 
 
-export function taxaDeRepergunta(c: AtritoRaw["cliente"]): number | null {
-  return razao(c.reperguntas, c.perguntas_com_resposta);
+export function repeatQuestionRate(c: RawFriction["cliente"]): number | null {
+  return ratio(c.reperguntas, c.perguntas_com_resposta);
 }
 
 
-export function taxaDeEsperaCalada(c: AtritoRaw["cliente"]): number | null {
-  return razao(c.esperas_caladas, c.esperas_medidas);
+export function silentWaitRate(c: RawFriction["cliente"]): number | null {
+  return ratio(c.esperas_caladas, c.esperas_medidas);
 }
 
 
-export function vetosPorExecucao(e: AtritoRaw["empresa"]): number | null {
-  return razao(e.vetos, e.execucoes_medidas);
+export function vetoesPerExecution(e: RawFriction["empresa"]): number | null {
+  return ratio(e.vetos, e.execucoes_medidas);
 }
 
 const SCOPE_PARTIAL = "About cases closed in the period.";
 
 
-export function montarPares(
-  raw: AtritoRaw,
+export function buildPairs(
+  raw: RawFriction,
   t: (text: string) => string = (text) => text,
-): Par[] {
+): Pair[] {
   const { cliente: customer, empresa: company, eficiencia: efficiency, escopo: scope } = raw;
 
   return [
@@ -171,7 +171,7 @@ export function montarPares(
         {
           chave: "taxa_de_abandono",
           rotulo: `${t("Conversations that died in silence (after")} ${scope.abandono_horas}h)`,
-          valor: taxaDeAbandono(customer),
+          valor: abandonmentRate(customer),
           unidade: "razao",
           nota: `${customer.abandonos} ${t("of")} ${customer.conversas_com_fala_nossa} ${t("conversations where we sent a message: the person didn't reply and no one closed it.")}`,
         },
@@ -183,7 +183,7 @@ export function montarPares(
       eficiencia: {
         chave: "taxa_automacao",
         rotulo: t("Replies given by the agent"),
-        valor: taxaDeAutomacao(company),
+        valor: automationRate(company),
         unidade: "razao",
       },
       danos: [
@@ -197,7 +197,7 @@ export function montarPares(
         {
           chave: "taxa_de_contorno",
           rotulo: t("Human replies outside the system"),
-          valor: taxaDeContorno(company),
+          valor: workaroundRate(company),
           unidade: "razao",
           nota: t("The team replied from their phone, bypassing the tool."),
         },
@@ -206,7 +206,7 @@ export function montarPares(
         {
           chave: "repeticao_pos_passagem",
           rotulo: t("Clients who came back after the handoff"),
-          valor: razao(customer.repeticao_pos_passagem, customer.passagens_medidas),
+          valor: ratio(customer.repeticao_pos_passagem, customer.passagens_medidas),
           unidade: "razao",
 
 
@@ -217,7 +217,7 @@ export function montarPares(
         {
           chave: "taxa_de_repergunta",
           rotulo: t("Questions the person had to repeat"),
-          valor: taxaDeRepergunta(customer),
+          valor: repeatQuestionRate(customer),
           unidade: "razao",
           nota: `${t("Floor:")} ${customer.reperguntas} ${t("of")} ${customer.perguntas_com_resposta}. ${t("Only counts the near-literal repeated question — rephrased in other words, it escapes this metric.")}`,
         },
@@ -279,7 +279,7 @@ export function montarPares(
         {
           chave: "taxa_de_espera_calada",
           rotulo: `${t("Waits with no response for more than")} ${scope.espera_horas}h`,
-          valor: taxaDeEsperaCalada(customer),
+          valor: silentWaitRate(customer),
           unidade: "razao",
           nota: `${customer.esperas_caladas} ${t("of")} ${customer.esperas_medidas} ${t("client messages. Those who know they'll wait, wait; those who don't, give up.")}`,
         },
@@ -298,7 +298,7 @@ export function montarPares(
         {
           chave: "vetos_por_execucao",
           rotulo: t("Vetoes per execution"),
-          valor: vetosPorExecucao(company),
+          valor: vetoesPerExecution(company),
           unidade: "media",
           nota: t("How much the system had to hold itself back before speaking."),
         },
@@ -327,13 +327,13 @@ export function montarPares(
 }
 
 /** Formatação para tela. `null` é "—" — nunca "0". */
-export function formatarMedida(m: Medida): string {
+export function formatMeasurement(m: Measurement): string {
   if (m.valor === null || !Number.isFinite(m.valor)) return "—";
   switch (m.unidade) {
     case "razao":
       return `${(m.valor * 100).toFixed(1)}%`;
     case "segundos":
-      return formatarDuracao(m.valor);
+      return formatDuration(m.valor);
     case "media":
       return m.valor.toFixed(1);
     case "contagem":
@@ -341,7 +341,7 @@ export function formatarMedida(m: Medida): string {
   }
 }
 
-export function formatarDuracao(seconds: number): string {
+export function formatDuration(seconds: number): string {
   const s = Math.round(seconds);
   if (s < 60) return `${s}s`;
   const min = Math.floor(s / 60);

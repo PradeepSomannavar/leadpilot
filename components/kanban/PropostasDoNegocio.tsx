@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useT } from "@/hooks/i18n/useT";
-import { usePropostasDoLead } from "@/hooks/kanban/usePropostasDoLead";
+import { useLeadProposals } from "@/hooks/kanban/usePropostasDoLead";
 import { formatCents } from "@/lib/money";
 
 const LABEL_OF_STATUS: Record<string, string> = {
@@ -17,9 +17,9 @@ interface Props {
   podeCriar?: boolean;
 }
 
-export function PropostasDoNegocio({ leadId, podeCriar: canCreate = false }: Props): React.ReactElement | null {
+export function DealProposals({ leadId, podeCriar: canCreate = false }: Props): React.ReactElement | null {
   const t = useT();
-  const { data: proposals, isLoading, isError } = usePropostasDoLead(leadId);
+  const { data: proposals, isLoading, isError } = useLeadProposals(leadId);
 
   if (isError) return null;
 

@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 
-import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
-import { ListaDeTarefas } from "@/app/app/tasks/_components/ListaDeTarefas";
+import { TaskForm } from "@/app/app/tasks/_components/FormularioDeTarefa";
+import { TaskList } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { Separator } from "@/components/ui/separator";
 import { useUser } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
-import { resumoDasTarefas, type NovaTarefa, type Tarefa } from "@/lib/tarefas/tipos";
+import { taskSummary, type NewTask, type Task } from "@/lib/tarefas/tipos";
 import { Plus } from "@/lib/ui/icons";
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
   podeEditar: boolean;
 }
 
-export function TarefasDaDemanda({ demandaId: requestId, contactId, leadId, podeEditar: canEdit }: Props) {
+export function RequestTasks({ demandaId: requestId, contactId, leadId, podeEditar: canEdit }: Props) {
   if (!requestId && !contactId) return null;
   return (
     <>
@@ -37,7 +37,7 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
   const t = useT();
   const user = useUser();
   const [formOpen, setFormOpen] = useState(false);
-  const [inEditing, setInEditing] = useState<Tarefa | null>(null);
+  const [inEditing, setInEditing] = useState<Task | null>(null);
   const [openings, setOpenings] = useState(0);
 
   const { tarefas: tasks, carregando: loading, falhou: failed, criarTarefa: createTask, editarTarefa: editTask, apagarTarefa: deleteTask, alternarConcluida: toggleCompleted } =
@@ -48,7 +48,7 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
       { enabled: true },
     );
 
-  const summary = resumoDasTarefas(tasks);
+  const summary = taskSummary(tasks);
 
   function openNew() {
     setInEditing(null);
@@ -56,13 +56,13 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
     setFormOpen(true);
   }
 
-  function openEditing(task: Tarefa) {
+  function openEditing(task: Task) {
     setInEditing(task);
     setOpenings((n) => n + 1);
     setFormOpen(true);
   }
 
-  async function save(entry: NovaTarefa) {
+  async function save(entry: NewTask) {
     if (inEditing) await editTask(inEditing.id, entry);
     else await createTask(entry);
   }
@@ -111,7 +111,7 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
             : t("No tasks for this contact. Note the agreed next step, with a due date and owner.")}
         </p>
       ) : (
-        <ListaDeTarefas
+        <TaskList
           tarefas={tasks}
           podeEditar={canEditLocal}
           aoAlternarConcluida={toggleCompleted}
@@ -121,7 +121,7 @@ function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId,
         />
       )}
 
-      <FormularioDeTarefa
+      <TaskForm
         key={openings}
         aberto={formOpen}
         aoMudarAbertura={setFormOpen}

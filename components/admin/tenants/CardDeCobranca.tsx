@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { CopiarLinkDePagamento } from "@/components/admin/cobranca/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/cobranca/CopiarLinkDePagamento";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,20 +14,20 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { documentoDoPagador } from "@/lib/cobranca/documento";
-import { ROTULO_DO_ESTADO } from "@/lib/cobranca/rotulos";
-import type { EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
+import { payerDocument } from "@/lib/cobranca/documento";
+import { STATE_LABEL } from "@/lib/cobranca/rotulos";
+import type { SubscriptionState } from "@/lib/cobranca/vocabulario";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
-export interface PlanoDoCard {
+export interface CardPlan {
   id: string;
   nome: string;
   arquivado_em: string | null;
 }
 
-export interface AssinaturaDoCard {
+export interface CardSubscription {
   plano_id: string;
-  estado: EstadoDaAssinatura;
+  estado: SubscriptionState;
   trial_ate: string | null;
   prazo_extra_ate: string | null;
   provedor: string | null;
@@ -36,26 +36,26 @@ export interface AssinaturaDoCard {
 }
 
 /** `YYYY-MM-DD` do campo de data → fim daquele dia no fuso de quem clicou, em ISO UTC. */
-export function fimDoDia(dia: string): string {
+export function endOfDay(dia: string): string {
   return new Date(`${dia}T23:59:59`).toISOString();
 }
 
 /** A frase de cada recurso que passa do plano; `{n}` é quanto remover. */
-export const FRASE_DO_EXCEDENTE = {
+export const OVERAGE_MESSAGE = {
   assentos: "Revoke access for {n} person(s) in Team.",
   canais: "Delete {n} number(s) in Connections.",
 } as const;
-type RecursoExcedente = keyof typeof FRASE_DO_EXCEDENTE;
+type RecursoExcedente = keyof typeof OVERAGE_MESSAGE;
 
 /**
  * D-4 (spec da cobrança §7e): o 409 `plan_limit_reached` da troca/atribuição
  * traz `details.excedente = { assentos?, canais? }` (Task 25).
  */
-export function oQueRemover(err: unknown): Array<{ recurso: RecursoExcedente; n: number }> {
+export function whatToRemove(err: unknown): Array<{ recurso: RecursoExcedente; n: number }> {
   if (!(err instanceof ApiError) || err.code !== "plan_limit_reached") return [];
   const excedente = err.details?.excedente;
   if (typeof excedente !== "object" || excedente === null) return [];
-  return (Object.keys(FRASE_DO_EXCEDENTE) as RecursoExcedente[]).flatMap((recurso) => {
+  return (Object.keys(OVERAGE_MESSAGE) as RecursoExcedente[]).flatMap((recurso) => {
     const n = (excedente as Record<string, unknown>)[recurso];
     return typeof n === "number" && n > 0 ? [{ recurso, n }] : [];
   });
@@ -65,7 +65,7 @@ export function oQueRemover(err: unknown): Array<{ recurso: RecursoExcedente; n:
  * O card Cobrança do painel da empresa (spec da cobrança §7g, §9). Só é montado
  * com a chave ligada (a página decide). Cada botão é uma rota do dono;
  */
-export function CardDeCobranca({
+export function BillingCard({
   orgId,
   planos,
   assinatura,
@@ -75,8 +75,8 @@ export function CardDeCobranca({
   documentoDoCadastro = null,
 }: {
   orgId: string;
-  planos: readonly PlanoDoCard[];
-  assinatura: AssinaturaDoCard | null;
+  planos: readonly CardPlan[];
+  assinatura: CardSubscription | null;
   suspensaPorCobranca: boolean;
   rotuloAntigo: string | null;
   /** O link vai criar o cliente no Asaas: o documento de quem paga é obrigatório. */
@@ -92,10 +92,10 @@ export function CardDeCobranca({
   const [escolhido, setEscolhido] = useState(ativos[0]?.id ?? "");
   const [prazo, setPrazo] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [remover, setRemover] = useState<ReturnType<typeof oQueRemover>>([]);
+  const [remover, setRemover] = useState<ReturnType<typeof whatToRemove>>([]);
   const [documento, setDocumento] = useState(documentoDoCadastro ?? "");
   const [link, setLink] = useState<string | null>(null);
-  const documentoNormalizado = documentoDoPagador(documento);
+  const documentoNormalizado = payerDocument(documento);
   const documentoErrado = documento.trim() !== "" && documentoNormalizado === null;
   const base = `/api/v1/admin/tenants/${orgId}/assinatura`;
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
@@ -113,7 +113,7 @@ export function CardDeCobranca({
       // O refresh só renova o servidor; ações e banner leem o cache do react-query.
       await queryClient.invalidateQueries({ queryKey: ["admin", "tenant", orgId] });
     } catch (err) {
-      const lista = oQueRemover(err);
+      const lista = whatToRemove(err);
       if (lista.length > 0) setRemover(lista);
       else showApiError(err);
     } finally {
@@ -161,7 +161,7 @@ export function CardDeCobranca({
             </>
           )}
           <dt className="text-muted-foreground">{t("Status")}</dt>
-          <dd>{t(ROTULO_DO_ESTADO[assinatura.estado])}</dd>
+          <dd>{t(STATE_LABEL[assinatura.estado])}</dd>
           {assinatura.trial_ate && (
             <>
               <dt className="text-muted-foreground">{t("Free trial until")}</dt>
@@ -217,7 +217,7 @@ export function CardDeCobranca({
               <Label htmlFor="link-de-pagamento">{t("Payment link")}</Label>
               <div className="flex flex-wrap items-center gap-2">
                 <Input id="link-de-pagamento" className="max-w-md" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
-                <CopiarLinkDePagamento link={link} />
+                <CopyPaymentLink link={link} />
               </div>
               <p className="text-xs text-muted-foreground">{t("Send it to the company. If the link expires, generate it again.")}</p>
             </div>
@@ -230,7 +230,7 @@ export function CardDeCobranca({
           <p className="font-medium">{t("Current usage doesn't fit in the chosen plan. To change, first:")}</p>
           <ul className="mt-1 list-disc pl-5">
             {remover.map(({ recurso, n }) => (
-              <li key={recurso}>{t(FRASE_DO_EXCEDENTE[recurso]).replace("{n}", String(n))}</li>
+              <li key={recurso}>{t(OVERAGE_MESSAGE[recurso]).replace("{n}", String(n))}</li>
             ))}
           </ul>
         </div>
@@ -297,7 +297,7 @@ export function CardDeCobranca({
               <Button
                 variant="outline"
                 disabled={ocupado || !prazo}
-                onClick={() => agir(() => apiClient.post(`${base}/prazo`, { ate: fimDoDia(prazo) }), t("Extension granted."))}
+                onClick={() => agir(() => apiClient.post(`${base}/prazo`, { ate: endOfDay(prazo) }), t("Extension granted."))}
               >
                 {t("Give extension")}
               </Button>

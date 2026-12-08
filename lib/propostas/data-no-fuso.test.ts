@@ -1,34 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dataIsoNoFuso, anoNoFuso, somarDiasNoFuso, fusoDaOrganizacao } from "./data-no-fuso";
+import { isoDateInTimeZone, yearInTimeZone, addDaysInTimeZone, organizationTimeZone } from "./data-no-fuso";
 
 describe("dataIsoNoFuso (pura)", () => {
   it("23h59 of 31/12 in UTC still é 01/01 in Lisboa (mesma virada of ano, fuso diferente)", () => {
 
 
     const instant = new Date("2026-01-01T01:30:00Z");
-    expect(dataIsoNoFuso(instant, "America/Sao_Paulo")).toBe("2025-12-31");
-    expect(dataIsoNoFuso(instant, "UTC")).toBe("2026-01-01");
+    expect(isoDateInTimeZone(instant, "America/Sao_Paulo")).toBe("2025-12-31");
+    expect(isoDateInTimeZone(instant, "UTC")).toBe("2026-01-01");
   });
 
   it("fuso inválido/vazio: degrada for FUSO_PADRAO, NEVER lançthe", () => {
     const instant = new Date("2026-06-15T12:00:00Z");
-    expect(() => dataIsoNoFuso(instant, "Nao/Existe")).not.toThrow();
+    expect(() => isoDateInTimeZone(instant, "Nao/Existe")).not.toThrow();
   });
 });
 
 describe("anoNoFuso (pura)", () => {
   it("virada of ano: the ano muda in the fuso, same instante in UTC still é the ano anterior", () => {
     const instant = new Date("2027-01-01T01:30:00Z");
-    expect(anoNoFuso(instant, "America/Sao_Paulo")).toBe(2026);
-    expect(anoNoFuso(instant, "UTC")).toBe(2027);
+    expect(yearInTimeZone(instant, "America/Sao_Paulo")).toBe(2026);
+    expect(yearInTimeZone(instant, "UTC")).toBe(2027);
   });
 });
 
 describe("somarDiasNoFuso (pura)", () => {
   it("soma N days and returns the data in the fuso pedido", () => {
     const instant = new Date("2026-01-01T12:00:00Z");
-    expect(somarDiasNoFuso(instant, 15, "America/Sao_Paulo")).toBe("2026-01-16");
+    expect(addDaysInTimeZone(instant, 15, "America/Sao_Paulo")).toBe("2026-01-16");
   });
 
   it.each([
@@ -39,7 +39,7 @@ describe("somarDiasNoFuso (pura)", () => {
   ])("conta dias de calendário na %s", (_case, iso, days, expected) => {
 
 
-    expect(somarDiasNoFuso(new Date(iso), days, "Europe/Lisbon")).toBe(expected);
+    expect(addDaysInTimeZone(new Date(iso), days, "Europe/Lisbon")).toBe(expected);
   });
 
   it.each([
@@ -49,7 +49,7 @@ describe("somarDiasNoFuso (pura)", () => {
     ["America/Sao_Paulo", "2027-01-01T01:30:00Z", 1, "2027-01-01"],
     ["Europe/Lisbon", "2028-02-28T12:00:00Z", 1, "2028-02-29"],
   ])("preserva o calendário de %s a partir de %s", (timezone, iso, days, expected) => {
-    expect(somarDiasNoFuso(new Date(iso), days, timezone)).toBe(expected);
+    expect(addDaysInTimeZone(new Date(iso), days, timezone)).toBe(expected);
   });
 });
 
@@ -61,7 +61,7 @@ describe("fusoDaOrganizacao", () => {
       maybeSingle: vi.fn(async () => ({ data: { timezone: "Europe/Lisbon" }, error: null })),
     };
     const db = { from: vi.fn(() => chain) } as unknown as SupabaseClient;
-    expect(await fusoDaOrganizacao(db, "org-1")).toBe("Europe/Lisbon");
+    expect(await organizationTimeZone(db, "org-1")).toBe("Europe/Lisbon");
   });
 
   it("timezone nula/torta or error of reading: cai in the padrãthe, NEVER lançthe", async () => {
@@ -71,6 +71,6 @@ describe("fusoDaOrganizacao", () => {
       maybeSingle: vi.fn(async () => ({ data: { timezone: "São Paulo" }, error: null })),
     };
     const db = { from: vi.fn(() => chain) } as unknown as SupabaseClient;
-    expect(await fusoDaOrganizacao(db, "org-1")).toBe("America/Sao_Paulo");
+    expect(await organizationTimeZone(db, "org-1")).toBe("America/Sao_Paulo");
   });
 });

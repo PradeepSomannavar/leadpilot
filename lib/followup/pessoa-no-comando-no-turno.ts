@@ -2,12 +2,12 @@
 import type pg from 'pg';
 
 import { isLeadInHandoff } from '@/lib/agent-engine/agent/human-handoff';
-import { lerEstadoDoComando, opcaoLiberaEnvio } from './envio-com-o-dono';
+import { readControlStatus, optionAllowsSend } from './envio-com-o-dono';
 import { ACTION_RECHECK_MAX_MS } from './node-handlers';
 
-export type DesfechoDaPessoaNoComando = { kind: 'adiada'; ate: Date } | { kind: 'cancelada' } | null;
+export type PersonInControlOutcome = { kind: 'adiada'; ate: Date } | { kind: 'cancelada' } | null;
 
-export async function aplicarPessoaNoComandoAoTurno(
+export async function applyPersonInControlToTurn(
   pool: pg.Pool,
   target: {
     organizationId: string;
@@ -18,7 +18,7 @@ export async function aplicarPessoaNoComandoAoTurno(
     passoDeTexto: boolean;
   },
   now: Date,
-): Promise<DesfechoDaPessoaNoComando> {
+): Promise<PersonInControlOutcome> {
   if (!(await isLeadInHandoff(pool, target.organizationId, target.contactId))) return null;
 
   const { rows } = await pool.query<{
@@ -48,8 +48,8 @@ export async function aplicarPessoaNoComandoAoTurno(
 
 
   if (row.send_when_assigned === true && target.passoDeTexto) {
-    const state = await lerEstadoDoComando(pool, target);
-    if (opcaoLiberaEnvio(true, state)) return null;
+    const state = await readControlStatus(pool, target);
+    if (optionAllowsSend(true, state)) return null;
   }
 
   if (policy === 'pause') {

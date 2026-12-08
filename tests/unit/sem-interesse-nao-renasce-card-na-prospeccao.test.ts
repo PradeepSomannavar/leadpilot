@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
-  origemDeCampanhaDaConversa: vi.fn(async () => null),
-  marcaDaOrigem: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
+  conversationCampaignOrigin: vi.fn(async () => null),
+  originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({ lerClientePelaAgenda: vi.fn(async () => false) }));
+vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({ readCustomerFromAddressBook: vi.fn(async () => false) }));
 
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
-import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { consentWithNotInterested } from "@/lib/lgpd/sem-interesse";
 
 interface Scene {
   consent: unknown;
@@ -72,7 +72,7 @@ function adminFake(c: Scene) {
 }
 
 const refusalAgo = (ms: number) =>
-  consentComSemInteresse({}, { agora: new Date(Date.now() - ms).toISOString(), origem: "conversa_de_prospeccao" });
+  consentWithNotInterested({}, { agora: new Date(Date.now() - ms).toISOString(), origem: "conversa_de_prospeccao" });
 const REFUSAL = refusalAgo(60 * 1000);
 const DATA = { organizationId: "org-1", contactId: "contato-1", conversationId: "conv-1", nomeDoContato: "Oficina do Zé" };
 
@@ -89,19 +89,19 @@ beforeEach(() => {
 
 describe("D3 · the prospecting card is not reborn", () => {
   it("'no interest' refusal + prospecting conversation → no card", async () => {
-    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
+    const r = await ensureConversationLead(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "sem_interesse_na_prospeccao" });
     expect(scene.nascimentos).toBe(0);
   });
 
   it("the same refusal in a conversation that is NOT prospecting → the card is born as always", async () => {
     scene.metadataDaConversa = { origem: "inbox" };
-    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
+    const r = await ensureConversationLead(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: true });
   });
 
   it("every reading of the conversation leads to about the organization and the id", async () => {
-    await garantirLeadDaConversa(adminFake(scene), DATA);
+    await ensureConversationLead(adminFake(scene), DATA);
     expect(scene.leiturasDaConversa.length).toBeGreaterThan(0);
     for (const filters of scene.leiturasDaConversa) {
       expect(filters).toEqual(
@@ -115,20 +115,20 @@ describe("D3 · the prospecting card is not reborn", () => {
 
   it("within the farewell window (5 hours later), the 'ok, thank you' still doesn't open the card", async () => {
     scene.consent = refusalAgo(5 * 60 * 60 * 1000);
-    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
+    const r = await ensureConversationLead(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "sem_interesse_na_prospeccao" });
   });
 
   it("whoever comes back weeks later to buy, in the SAME prospecting conversation, gets a card", async () => {
     scene.consent = refusalAgo(20 * 24 * 60 * 60 * 1000);
-    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
+    const r = await ensureConversationLead(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: true });
     expect(scene.nascimentos).toBe(1);
   });
 
   it("without refusal, the prospecting conversation opens the card as always (the guard does not extend)", async () => {
     scene.consent = {};
-    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
+    const r = await ensureConversationLead(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: true });
   });
 });

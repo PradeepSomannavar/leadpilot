@@ -1,11 +1,11 @@
 
 
 
-export const ESCRITAS_QUE_REGISTRAM_O_INTERESSE: readonly string[] = ["crm_create_lead"];
+export const INTEREST_RECORDING_WRITES: readonly string[] = ["crm_create_lead"];
 
 
-export function ferramentasDeRegistroDoAgente(toolIds: readonly string[]): string[] {
-  return ESCRITAS_QUE_REGISTRAM_O_INTERESSE.filter((t) => toolIds.includes(t));
+export function agentRecordTools(toolIds: readonly string[]): string[] {
+  return INTEREST_RECORDING_WRITES.filter((t) => toolIds.includes(t));
 }
 
 
@@ -80,7 +80,7 @@ function someClaim(text: string, defaultValue: Default): boolean {
 }
 
 
-export function detectarAfirmacaoDeRegistro(body: string): boolean {
+export function detectRecordClaim(body: string): boolean {
   if (body.trim() === "") return false;
   const text = normalize(body);
   return GLOBAL_PATTERNS.some((defaultValue) => someClaim(text, defaultValue));

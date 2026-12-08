@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
+import { messageFailureReason } from "@/lib/inbox/motivo-da-falha";
 import { randomId } from "@/lib/random-id";
 import type { Message } from "@/lib/types/messaging";
 
@@ -22,7 +22,7 @@ interface Intent {
   emVoo: boolean;
 }
 
-export function useEncaminharMensagem() {
+export function useForwardMessage() {
   const qc = useQueryClient();
   const t = useT();
 
@@ -57,7 +57,7 @@ export function useEncaminharMensagem() {
         toast.error(
           t("Couldn't forward: {motivo}").replace(
             "{motivo}",
-            motivoDaFalhaDaMensagem(row, t),
+            messageFailureReason(row, t),
           ),
         );
         return;

@@ -1,7 +1,7 @@
 
 
 
-export interface ModeloDaOpenRouter {
+export interface OpenRouterModel {
   id: string;
   name?: string | null;
   description?: string | null;
@@ -17,7 +17,7 @@ export interface ModeloDaOpenRouter {
 }
 
 
-export interface LinhaDeCatalogo {
+export interface CatalogRow {
   provider: string;
   model_id: string;
   display_name: string;
@@ -30,10 +30,10 @@ export interface LinhaDeCatalogo {
   source: string;
 }
 
-export const FONTE_OPENROUTER = "openrouter";
+export const OPENROUTER_SOURCE = "openrouter";
 
 
-export function precoParaCentavosPorMilhao(value: string | null | undefined): number | null {
+export function priceToCentsPerMillion(value: string | null | undefined): number | null {
   if (value === null || value === undefined || value.trim() === "") return null;
   const dollarsPerToken = Number(value);
   if (!Number.isFinite(dollarsPerToken) || dollarsPerToken < 0) return null;
@@ -44,7 +44,7 @@ export function precoParaCentavosPorMilhao(value: string | null | undefined): nu
 }
 
 
-export function traduzirModelo(m: ModeloDaOpenRouter): LinhaDeCatalogo | null {
+export function translateModel(m: OpenRouterModel): CatalogRow | null {
   const id = (m.id ?? "").trim();
   if (id === "") return null;
 
@@ -52,26 +52,26 @@ export function traduzirModelo(m: ModeloDaOpenRouter): LinhaDeCatalogo | null {
   const modalities = m.architecture?.input_modalities ?? [];
 
   return {
-    provider: FONTE_OPENROUTER,
+    provider: OPENROUTER_SOURCE,
     model_id: id,
 
 
     display_name: (m.name ?? "").trim() || id,
     description: firstPhrase(m.description),
     context_window: Number.isFinite(m.context_length) ? (m.context_length as number) : null,
-    input_price_per_million_cents: precoParaCentavosPorMilhao(m.pricing?.prompt),
-    output_price_per_million_cents: precoParaCentavosPorMilhao(m.pricing?.completion),
+    input_price_per_million_cents: priceToCentsPerMillion(m.pricing?.prompt),
+    output_price_per_million_cents: priceToCentsPerMillion(m.pricing?.completion),
     supports_tools: parameters.includes("tools"),
     supports_vision: modalities.includes("image"),
-    source: FONTE_OPENROUTER,
+    source: OPENROUTER_SOURCE,
   };
 }
 
 
-export function traduzirCatalogo(models: readonly ModeloDaOpenRouter[]): LinhaDeCatalogo[] {
-  const byId = new Map<string, LinhaDeCatalogo>();
+export function translateCatalog(models: readonly OpenRouterModel[]): CatalogRow[] {
+  const byId = new Map<string, CatalogRow>();
   for (const m of models) {
-    const row = traduzirModelo(m);
+    const row = translateModel(m);
     if (row === null) continue;
     byId.set(row.model_id, row);
   }

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 
 const ORG = "02920000-0000-4000-8000-000000000001";
@@ -183,7 +183,7 @@ describe("0292 — `authenticated` does not write to either", () => {
       try {
         sql(`${member(ADMIN)}\n${command};`);
       } catch (e) {
-        error = motivoDoErro(e);
+        error = errorReason(e);
       }
       expect(error, `${name} passou — a tabela ganhou uma porta de escrita`).not.toBe("");
       expect(error).toMatch(/permission denied|row-level security|violates/i);
@@ -199,7 +199,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ATTENDANT)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONA}', '+5531977776666', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/aviso_de_caso_forbidden|permission denied/i);
   });
@@ -211,7 +211,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(READER)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONA}', '+5531977776666', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/aviso_de_caso_forbidden|permission denied/i);
   });
@@ -232,7 +232,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ADMIN_B)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONA}', '+5531977775555', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/aviso_de_caso_forbidden/i);
   });
@@ -244,7 +244,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ADMIN)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONB}', '+5531977774444', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/aviso_de_caso_canal_invalido/i);
   });
@@ -257,7 +257,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ADMIN)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONA}', '+5531955554444', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/aviso_de_caso_numero_da_propria_org/i);
     sql(`update public.channel_sessions set phone_number = null where id = '${SESSIONA}';`);
@@ -271,7 +271,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ADMIN)}\nselect public.fn_definir_aviso_de_caso('${ORG}', null, '+5531966665555', null, true, false);`,
       );
     } catch (e) {
-      active = motivoDoErro(e);
+      active = errorReason(e);
     }
     expect(active, "a conexão ATIVA deixou de bloquear — o laço voltou a ser possível").toMatch(
       /aviso_de_caso_numero_da_propria_org/i,
@@ -299,7 +299,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ADMIN)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONA}', '+5531944443333', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/aviso_de_caso_numero_de_cliente/i);
 
@@ -320,7 +320,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
         `${member(ADMIN)}\nselect public.fn_definir_aviso_de_caso('${ORG}', '${SESSIONA}', '+5531993333222', null, true, false);`,
       );
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(
       error,
@@ -345,7 +345,7 @@ describe("0292 — fn_definir_aviso_de_caso is the only port, and it checks the 
       try {
         define(grafia);
       } catch (e) {
-        error = motivoDoErro(e);
+        error = errorReason(e);
       }
       expect(error, `o número conectado ${grafia} foi aceito como WhatsApp da pessoa`).toMatch(
         /aviso_de_caso_numero_da_propria_org/i,
@@ -394,7 +394,7 @@ describe("0292 — B4: deleting the pointed connection CANNOT fail", () => {
     try {
       sql(`delete from public.channel_sessions where id = '${SESSIONDESCARTAVEL}';`);
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error, "apagar a conexão falhou por causa da configuração de aviso").toBe("");
 

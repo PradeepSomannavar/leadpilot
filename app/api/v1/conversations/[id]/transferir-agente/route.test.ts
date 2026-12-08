@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type pg from "pg";
 
 import { loadPublishedAgentConfigById, type PublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
-import { agenteDaCampanhaDaConversa } from "@/lib/agent-engine/agent/agente-da-campanha";
+import { conversationCampaignAgent } from "@/lib/agent-engine/agent/agente-da-campanha";
 import { loadActiveRouter, type LoadedRouter } from "@/lib/agent-engine/agent/router-config";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/agent-engine/agent/router-config", () => ({ loadActiveRouter: vi.fn() }));
-vi.mock("@/lib/agent-engine/agent/agente-da-campanha", () => ({ agenteDaCampanhaDaConversa: vi.fn() }));
+vi.mock("@/lib/agent-engine/agent/agente-da-campanha", () => ({ conversationCampaignAgent: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/agent-config", () => ({ loadPublishedAgentConfigById: vi.fn() }));
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -87,7 +87,7 @@ function poolFake(options: {
         }
       : options.roteador;
   vi.mocked(loadActiveRouter).mockResolvedValue(router);
-  vi.mocked(agenteDaCampanhaDaConversa).mockResolvedValue(null);
+  vi.mocked(conversationCampaignAgent).mockResolvedValue(null);
   const published: Partial<PublishedAgentConfig> = { agentId: TARGET_AGENT, pausedAt: null };
   vi.mocked(loadPublishedAgentConfigById).mockResolvedValue(
     options.destinoPublicado === false ? null : (published as PublishedAgentConfig),

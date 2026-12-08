@@ -5,16 +5,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import {
-  encontrarContatosDuplicados,
-  encontrarParecidosPorNome,
-  principalSugerido,
-  type ContatoParaDeduplicar,
+  findDuplicateContacts,
+  findSimilarByName,
+  suggestedPrimary,
+  type ContactForDeduplication,
 } from "@/lib/contacts/duplicados";
-import { lerParesDispensados } from "@/lib/contacts/dispensar-par";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { duplicadosPorNomeLigado } from "@/lib/schemas/settings";
+import { readDismissedPairs } from "@/lib/contacts/dispensar-par";
+import { translate } from "@/lib/i18n/dicionario";
+import { isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,8 +36,8 @@ const ID_BATCH_SIZE = 100;
 async function withCpfHashes(
   admin: SupabaseClient,
   orgId: string,
-  rows: Omit<ContatoParaDeduplicar, "cpf_hash">[],
-): Promise<ContatoParaDeduplicar[]> {
+  rows: Omit<ContactForDeduplication, "cpf_hash">[],
+): Promise<ContactForDeduplication[]> {
   const hashById = new Map<string, string>();
   for (let start = 0; start < rows.length; start += ID_BATCH_SIZE) {
     const { data, error } = await admin
@@ -59,11 +59,11 @@ export async function GET(): Promise<Response> {
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const activeOrganization = await orgAtivaDaApi(user, requestId);
+  const activeOrganization = await apiActiveOrganization(user, requestId);
   if (!activeOrganization.ok) return activeOrganization.response;
   const org = activeOrganization.org;
   if (!org) {
-    const t = (text: string) => traduzir(text, user.idioma);
+    const t = (text: string) => translate(text, user.idioma);
     return fail("forbidden_tenant", t("Active organization not resolved."), 403, { requestId });
   }
 
@@ -71,7 +71,7 @@ export async function GET(): Promise<Response> {
 
   // Scan PAGES with `range` in stable order (`created_at`, `id`); stop when
   // the exact `count` is reached or a page is EMPTY.
-  const rows: Omit<ContatoParaDeduplicar, "cpf_hash">[] = [];
+  const rows: Omit<ContactForDeduplication, "cpf_hash">[] = [];
   let totalActive: number | null = null;
   let finished = false;
   for (let page = 0; rows.length <= SCAN_LIMIT && !finished; page++) {
@@ -90,7 +90,7 @@ export async function GET(): Promise<Response> {
       return fail("internal_error", error.message, 500, { requestId });
     }
     if (page === 0) totalActive = count;
-    const batch = (data ?? []) as unknown as Omit<ContatoParaDeduplicar, "cpf_hash">[];
+    const batch = (data ?? []) as unknown as Omit<ContactForDeduplication, "cpf_hash">[];
     rows.push(...batch);
     finished = batch.length === 0 || (totalActive !== null && rows.length >= totalActive);
   }
@@ -101,7 +101,7 @@ export async function GET(): Promise<Response> {
   // Read dismissals and CPF data with the admin client, filtered by the
   // SESSION organization (never the request):
   let dismissedPairs: Set<string>;
-  let scannedContacts: ContatoParaDeduplicar[];
+  let scannedContacts: ContactForDeduplication[];
   let suggestByName: boolean;
   try {
     const admin = createAdminClient();
@@ -111,8 +111,8 @@ export async function GET(): Promise<Response> {
       .eq("id", org.orgId)
       .maybeSingle();
     if (organizationError) throw new Error(organizationError.message);
-    suggestByName = duplicadosPorNomeLigado(organization?.settings);
-    dismissedPairs = suggestByName ? await lerParesDispensados(admin, org.orgId) : new Set<string>();
+    suggestByName = isDuplicateDetectionByNameEnabled(organization?.settings);
+    dismissedPairs = suggestByName ? await readDismissedPairs(admin, org.orgId) : new Set<string>();
     scannedContacts = await withCpfHashes(admin, org.orgId, rows.slice(0, SCAN_LIMIT));
   } catch {
     // Omit error details from the response: the database message isn't for the operator.
@@ -124,15 +124,15 @@ export async function GET(): Promise<Response> {
   // Strong matches always come first in the same format. Name matches follow in
   // pairs — suggestions to review, not proof — ONLY if the company enabled them.
   const groups = [
-    ...encontrarContatosDuplicados(scannedContacts),
-    ...(suggestByName ? encontrarParecidosPorNome(scannedContacts, { dispensados: dismissedPairs }) : []),
+    ...findDuplicateContacts(scannedContacts),
+    ...(suggestByName ? findSimilarByName(scannedContacts, { dispensados: dismissedPairs }) : []),
   ];
 
   return ok(
     groups.map((group) => ({
       chave: group.chave,
       motivos: group.motivos,
-      principal_sugerido: principalSugerido(group),
+      principal_sugerido: suggestedPrimary(group),
       contatos: group.contatos.map((c) => ({
         id: c.id,
         name: c.name,

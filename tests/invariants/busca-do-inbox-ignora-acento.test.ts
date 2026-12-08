@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 
 import { lastLine, sql } from "./gov-helpers";
 
@@ -55,7 +55,7 @@ const CONTACTS: Array<{
 const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
 function padraoOfHandler(term: string): string {
-  return `%${termoSemAcento(term).replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  return `%${termWithoutAccents(term).replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
 }
 
 
@@ -178,7 +178,7 @@ describe("inbox search without accent — the bank", () => {
       const inDatabase = lastLine(
         sql(`select encode(convert_to(lower(public.f_unaccent(${lit(name)})), 'UTF8'), 'hex');`),
       );
-      const inTs = Buffer.from(termoSemAcento(name), "utf8").toString("hex");
+      const inTs = Buffer.from(termWithoutAccents(name), "utf8").toString("hex");
       if (inDatabase !== inTs) {
         divergentes.push(`${JSON.stringify(name)} → banco ${inDatabase} × TS ${inTs}`);
       }

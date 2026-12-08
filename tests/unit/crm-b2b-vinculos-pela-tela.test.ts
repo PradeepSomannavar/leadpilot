@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({ modulo: true }));
 
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => state.modulo),
+  isModuleEnabled: vi.fn(async () => state.modulo),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/types";
 import { toast } from "sonner";
 
-import { ChannelHistorico } from "./ChannelHistorico";
+import { ChannelHistory } from "./ChannelHistorico";
 
 const get = vi.fn();
 const post = vi.fn();
@@ -19,7 +19,7 @@ function screenLocal() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <ChannelHistorico channelId="c1" />
+      <ChannelHistory channelId="c1" />
     </QueryClientProvider>,
   );
 }

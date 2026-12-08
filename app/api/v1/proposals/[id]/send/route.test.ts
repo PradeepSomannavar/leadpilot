@@ -2,16 +2,16 @@ import { NextRequest } from "next/server";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MODELOS_BASE } from "@/lib/propostas/modelos/catalogo-base";
+import { BASE_TEMPLATES } from "@/lib/propostas/modelos/catalogo-base";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mocks: Record<string, any> = vi.hoisted(() => ({
   requireRole: vi.fn(),
   requireSupportWrite: vi.fn(),
   createAdminClient: vi.fn(),
-  adiarAteAJanelaAbrir: vi.fn(),
+  deferUntilWindowOpens: vi.fn(),
   checkDailyLimit: vi.fn(),
-  espacarEnvio: vi.fn(),
+  spaceOutSend: vi.fn(),
   alocarNumero: vi.fn(),
   decidirVersao: vi.fn(),
   renderDocumentoPdf: vi.fn(),
@@ -28,27 +28,27 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   traduzir: vi.fn((txt: string) => txt),
 }));
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/propostas/porta", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.requireSupportWrite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
-vi.mock("@/lib/automation/janela-do-canal", () => ({ adiarAteAJanelaAbrir: mocks.adiarAteAJanelaAbrir }));
-vi.mock("@/lib/automation/throttle", () => ({ checkDailyLimit: mocks.checkDailyLimit, espacarEnvio: mocks.espacarEnvio }));
-vi.mock("@/lib/propostas/numeracao", () => ({ alocarNumero: mocks.alocarNumero }));
-vi.mock("@/lib/propostas/versao", () => ({ decidirVersao: mocks.decidirVersao }));
-vi.mock("@/lib/propostas/documento/pdf-do-documento", () => ({ renderDocumentoPdf: mocks.renderDocumentoPdf }));
-vi.mock("@/lib/propostas/storage", () => ({ salvarPdfDaProposta: mocks.salvarPdfDaProposta }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: mocks.marcaDaSaida }));
-vi.mock("@/lib/propostas/marca-da-organizacao-para-pdf", () => ({ marcaDaOrganizacaoParaPdf: mocks.marcaDaOrganizacaoParaPdf }));
+vi.mock("@/lib/automation/janela-do-canal", () => ({ deferUntilWindowOpens: mocks.deferUntilWindowOpens }));
+vi.mock("@/lib/automation/throttle", () => ({ checkDailyLimit: mocks.checkDailyLimit, spaceOutSend: mocks.spaceOutSend }));
+vi.mock("@/lib/propostas/numeracao", () => ({ allocateNumber: mocks.alocarNumero }));
+vi.mock("@/lib/propostas/versao", () => ({ decideVersion: mocks.decidirVersao }));
+vi.mock("@/lib/propostas/documento/pdf-do-documento", () => ({ renderPdfDocument: mocks.renderDocumentoPdf }));
+vi.mock("@/lib/propostas/storage", () => ({ saveProposalPdf: mocks.salvarPdfDaProposta }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marcaDaSaida }));
+vi.mock("@/lib/propostas/marca-da-organizacao-para-pdf", () => ({ organizationBrandForPdf: mocks.marcaDaOrganizacaoParaPdf }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: mocks.emitLeadActivity }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: mocks.sendMessageHandler }));
 vi.mock("@/lib/followup/retorno-crm", () => ({ agendaRetornoNoCrm: mocks.agendaRetornoNoCrm }));
-vi.mock("@/lib/propostas/padroes-da-organizacao", () => ({ buscarPadroesDaOrganizacao: mocks.buscarPadroesDaOrganizacao }));
-vi.mock("@/lib/propostas/modelos/resolver", () => ({ resolverModelo: mocks.resolverModelo }));
-vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ resolverAvisoDeRevisaoSeProntaOuEncerrada: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
+vi.mock("@/lib/propostas/padroes-da-organizacao", () => ({ fetchOrganizationDefaults: mocks.buscarPadroesDaOrganizacao }));
+vi.mock("@/lib/propostas/modelos/resolver", () => ({ resolveTemplate: mocks.resolverModelo }));
+vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ resolveReviewNoticeIfReadyOrClosed: mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: mocks.traduzir }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: mocks.traduzir }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -379,8 +379,8 @@ function buildSendWorld(opts: SendWorldOptions = {}) {
     },
   });
 
-  mocks.adiarAteAJanelaAbrir.mockImplementation(async () => {
-    callOrder.push("adiarAteAJanelaAbrir");
+  mocks.deferUntilWindowOpens.mockImplementation(async () => {
+    callOrder.push("deferUntilWindowOpens");
     return opts.foraDaJanela ? "2026-09-18T22:00:00Z" : null;
   });
 
@@ -389,8 +389,8 @@ function buildSendWorld(opts: SendWorldOptions = {}) {
     return { allowed: !opts.limiteDiarioAtingido };
   });
 
-  mocks.espacarEnvio.mockImplementation(async () => {
-    callOrder.push("espacarEnvio");
+  mocks.spaceOutSend.mockImplementation(async () => {
+    callOrder.push("spaceOutSend");
   });
 
   mocks.alocarNumero.mockImplementation(async (_admin: unknown, params: unknown) => {
@@ -574,12 +574,12 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     expect(world.propostaEnviada?.status).toBe("enviada");
   });
 
-  it("throttle: adiarAteAJanelaAbrir and checkDailyLimit run BEFORE allocating a number or generating a PDF", async () => {
+  it("throttle: deferUntilWindowOpens and checkDailyLimit run BEFORE allocating a number or generating a PDF", async () => {
     const world = buildSendWorld({ papel: "manager" });
     await world.POST();
-    expect(world.ordemDeChamadas).toContain("adiarAteAJanelaAbrir");
+    expect(world.ordemDeChamadas).toContain("deferUntilWindowOpens");
     expect(world.ordemDeChamadas).toContain("checkDailyLimit");
-    expect(world.ordemDeChamadas).toContain("espacarEnvio");
+    expect(world.ordemDeChamadas).toContain("spaceOutSend");
     expect(world.ordemDeChamadas).toContain("sendMessageHandler");
   });
 
@@ -923,7 +923,7 @@ describe("P1 — the document reaches the customer", () => {
     const world = buildSendWorld({
       propostaOriginal: { template_slug: "site_institucional", prazo_dias_uteis: 30, briefing_json: COMPLETE_BRIEFING },
     });
-    mocks.resolverModelo.mockImplementation(async () => ({ ...MODELOS_BASE.site_institucional!, origem: "base" }));
+    mocks.resolverModelo.mockImplementation(async () => ({ ...BASE_TEMPLATES.site_institucional!, origem: "base" }));
     const res = await world.POST();
     expect(res.status).toBe(200);
     expect(world.propostaEnviada?.status).toBe("enviada");
@@ -936,14 +936,14 @@ describe("P1 — the document reaches the customer", () => {
   it("sending no longer imports the legacy PDF generator", () => {
     const source = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
     expect(source).not.toMatch(/propostas\/pdf"/);
-    expect(source).not.toMatch(/renderPropostaPdf\(/);
+    expect(source).not.toMatch(/renderProposalPdf\(/);
   });
 
   // C2: preview and send generate the PDF with the SAME function. Two copies
   // would diverge, and that divergence would be invisible in the UI.
   it("the sent PDF is generated by the function shared with the preview", () => {
     const source = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
-    expect(source).toMatch(/montarPdfDaProposta/);
+    expect(source).toMatch(/buildProposalPdf/);
   });
 
   it("without a confirmed template, the legacy PDF is not generated — the customer never receives a file missing template sections (C1)", async () => {

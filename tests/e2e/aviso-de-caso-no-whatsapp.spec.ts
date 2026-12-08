@@ -5,7 +5,7 @@ import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence", "casos-vivos", "aviso");
@@ -22,7 +22,7 @@ interface credentials {
 }
 
 const credentialsLocal1 = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -79,7 +79,7 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 function secretInternal(): string {
-  const secret = carregarEnvLocal().INTERNAL_SECRET?.trim();
+  const secret = loadEnvLocal().INTERNAL_SECRET?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado no ambiente");
   return secret;
 }

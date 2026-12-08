@@ -1,8 +1,8 @@
-import type { ChannelCapabilities, ChannelProvider, ProviderDeMensagem } from "./types";
+import type { ChannelCapabilities, ChannelProvider, MessageProvider } from "./types";
 
-export type { ChannelProvider, ChannelCapabilities, ProviderDeMensagem };
+export type { ChannelProvider, ChannelCapabilities, MessageProvider };
 
-export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilities> = {
+export const CHANNEL_CAPABILITIES: Record<MessageProvider, ChannelCapabilities> = {
   waha: {
     freeformOutsideWindow: true,
     requiresTemplates: false,
@@ -107,65 +107,65 @@ export const CHANNEL_PROVIDER_WAHA: ChannelProvider = "waha";
 export const CHANNEL_PROVIDER_META: ChannelProvider = "meta_cloud";
 export const CHANNEL_PROVIDER_SOCIAL: ChannelProvider = "zernio_social";
 export const CHANNEL_PROVIDER_ZERNIO: ChannelProvider = "zernio";
-export const CANAIS_QUE_RESPONDEM_ANTES: readonly string[] = [CHANNEL_PROVIDER_ZERNIO];
+export const REPLY_FIRST_CHANNELS: readonly string[] = [CHANNEL_PROVIDER_ZERNIO];
 export const CHANNEL_PROVIDER_DATAFY: ChannelProvider = "datafy";
 export const CHANNEL_PROVIDER_WACALLS: ChannelProvider = "wacalls";
 export const CHANNEL_PROVIDER_TELEGRAM: ChannelProvider = "telegram";
 
-export const PROVIDER_EM_QUE_O_NUMERO_E_A_CONEXAO: ChannelProvider = CHANNEL_PROVIDER_WAHA;
+export const PROVIDER_WHERE_NUMBER_IS_CONNECTION: ChannelProvider = CHANNEL_PROVIDER_WAHA;
 
-export const PROVIDERS_DE_MENSAGEM = [
+export const MESSAGE_PROVIDERS = [
   "waha",
   "meta_cloud",
   "zernio",
   "zernio_social",
   "datafy",
   "telegram",
-] as const satisfies readonly ProviderDeMensagem[];
+] as const satisfies readonly MessageProvider[];
 
-export const PROVIDERS_DE_TELEFONE = [
+export const PHONE_PROVIDERS = [
   "waha",
   "meta_cloud",
   "zernio",
   "datafy",
-] as const satisfies readonly Exclude<(typeof PROVIDERS_DE_MENSAGEM)[number], "zernio_social" | "telegram">[];
+] as const satisfies readonly Exclude<(typeof MESSAGE_PROVIDERS)[number], "zernio_social" | "telegram">[];
 
-export function transportaMensagem(provider: string | null | undefined): boolean {
-  return (PROVIDERS_DE_MENSAGEM as readonly string[]).includes(provider ?? "");
+export function carriesMessages(provider: string | null | undefined): boolean {
+  return (MESSAGE_PROVIDERS as readonly string[]).includes(provider ?? "");
 }
 
-export function recusaNotaDeVoz(provider: string | null | undefined): boolean {
-  if (!transportaMensagem(provider)) return false;
-  return CHANNEL_CAPABILITIES[provider as ProviderDeMensagem].voiceNote === "none";
+export function rejectsVoiceNote(provider: string | null | undefined): boolean {
+  if (!carriesMessages(provider)) return false;
+  return CHANNEL_CAPABILITIES[provider as MessageProvider].voiceNote === "none";
 }
 
-export const PROVIDERS_SEM_MENSAGEM = ["wacalls"] as const;
+export const NON_MESSAGING_PROVIDERS = ["wacalls"] as const;
 
 type ProviderNotClassified = Exclude<
   ChannelProvider,
-  (typeof PROVIDERS_DE_MENSAGEM)[number] | (typeof PROVIDERS_SEM_MENSAGEM)[number]
+  (typeof MESSAGE_PROVIDERS)[number] | (typeof NON_MESSAGING_PROVIDERS)[number]
 >;
 const _everyProviderWasClassified: ProviderNotClassified extends never ? true : never = true;
 void _everyProviderWasClassified;
 
-export function canalConhecidoSemMensagem(provider: string | null | undefined): boolean {
-  return (PROVIDERS_SEM_MENSAGEM as readonly string[]).includes(provider ?? "");
+export function isKnownNonMessagingChannel(provider: string | null | undefined): boolean {
+  return (NON_MESSAGING_PROVIDERS as readonly string[]).includes(provider ?? "");
 }
 
-const PROVIDERS_WITHOUT_CAMPAIGN = ["telegram"] as const satisfies readonly ProviderDeMensagem[];
+const PROVIDERS_WITHOUT_CAMPAIGN = ["telegram"] as const satisfies readonly MessageProvider[];
 
-export const CANAL_DE_CAMPANHA_EMAIL = "email";
+export const EMAIL_CAMPAIGN_CHANNEL = "email";
 
-export type ModoDeCampanha = "text" | "template" | "email";
+export type CampaignMode = "text" | "template" | "email";
 
-export function modoDeCampanhaDoCanal(
+export function channelCampaignMode(
   provider: string | null | undefined,
-): ModoDeCampanha | null {
-  if (provider === CANAL_DE_CAMPANHA_EMAIL) return "email";
-  if (!transportaMensagem(provider)) return null;
+): CampaignMode | null {
+  if (provider === EMAIL_CAMPAIGN_CHANNEL) return "email";
+  if (!carriesMessages(provider)) return null;
   if ((PROVIDERS_WITHOUT_CAMPAIGN as readonly string[]).includes(provider ?? "")) return null;
   try {
-    const caps = capabilitiesOf(provider as ProviderDeMensagem);
+    const caps = capabilitiesOf(provider as MessageProvider);
     if (caps.freeformOutsideWindow) return "text";
     if (caps.requiresTemplates) return "template";
     return null;
@@ -174,26 +174,26 @@ export function modoDeCampanhaDoCanal(
   }
 }
 
-export function canalTemRiscoDeBanimento(provider: string | null | undefined): boolean {
-  if (!transportaMensagem(provider)) return true;
+export function channelHasBanRisk(provider: string | null | undefined): boolean {
+  if (!carriesMessages(provider)) return true;
   try {
-    return capabilitiesOf(provider as ProviderDeMensagem).banRisk;
+    return capabilitiesOf(provider as MessageProvider).banRisk;
   } catch {
     return true;
   }
 }
 
-export function canalTemTransmissao(provider: string | null | undefined): boolean {
-  if (!transportaMensagem(provider)) return false;
+export function channelSupportsBroadcast(provider: string | null | undefined): boolean {
+  if (!carriesMessages(provider)) return false;
   try {
-    return capabilitiesOf(provider as ProviderDeMensagem).transmissao;
+    return capabilitiesOf(provider as MessageProvider).transmissao;
   } catch {
     return false;
   }
 }
 
 export function capabilitiesOf(provider: ChannelProvider): ChannelCapabilities {
-  const caps = CHANNEL_CAPABILITIES[provider as ProviderDeMensagem];
+  const caps = CHANNEL_CAPABILITIES[provider as MessageProvider];
   // Fail-closed: provider fora da matriz não herda o default do WAHA. O tipo
   // barra em compilação; isto barra o que vem do banco em runtime.
   if (!caps) throw new Error(`unknown_channel_provider: ${provider}`);

@@ -16,9 +16,9 @@ function source(file: string): string {
 describe("the filter lives in the single renderer", () => {
   it("CustomFieldsEditor decides visibility with Visible fields, over the entire list", () => {
     const text = source("components/contacts/CustomFieldsEditor.tsx");
-    expect(text, "CustomFieldsEditor não chama camposVisiveis").toMatch(/camposVisiveis\(/);
+    expect(text, "CustomFieldsEditor não chama camposVisiveis").toMatch(/visibleFields\(/);
     expect(text, "o filtro precisa olhar o valor atual, não uma lista fixa").toMatch(
-      /camposVisiveis\(fields,\s*value\)/,
+      /visibleFields\(fields,\s*value\)/,
     );
   });
 

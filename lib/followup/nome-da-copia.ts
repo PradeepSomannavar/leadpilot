@@ -4,7 +4,7 @@ export const MAX_FOLLOWUP_FLOW_NAME = 80;
 
 const SUFFIX_OF_COPY = / \((?:cópia|copy)(?: \d+)?\)$/;
 
-export type OpcoesDeNomeDaCopia = {
+export type CopyNameOptions = {
 
   teto?: number;
 
@@ -16,10 +16,10 @@ function withoutHalfOfEmoji(text: string): string {
   return /[\uD800-\uDBFF]$/.test(text) ? text.slice(0, -1) : text;
 }
 
-export function nomeDaCopia(
+export function copyName(
   original: string,
   occupied: Iterable<string>,
-  options: OpcoesDeNomeDaCopia = {},
+  options: CopyNameOptions = {},
 ): string {
   const cap = options.teto ?? MAX_FOLLOWUP_FLOW_NAME;
   const taken = new Set(

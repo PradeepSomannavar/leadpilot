@@ -2,19 +2,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
-import { linkDoNegocio, urlPublicaUsavel } from "@/lib/escalacao/url-publica";
+import { dealLink, usablePublicUrl } from "@/lib/escalacao/url-publica";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 
 import {
-  montarResumoParaAEquipe,
-  type ContatoDoResumo,
-  type LeadDoResumo,
+  buildTeamSummary,
+  type SummaryContact,
+  type SummaryLead,
 } from "./resumo-para-a-equipe";
 
 type Admin = SupabaseClient;
 
 
-export function leadDoContexto(raw: unknown): (LeadDoResumo & { id: string }) | null {
+export function leadFromContext(raw: unknown): (SummaryLead & { id: string }) | null {
   if (typeof raw !== "object" || raw === null) return null;
   const l = raw as Record<string, unknown>;
   if (typeof l.id !== "string" || l.id === "") return null;
@@ -25,7 +25,7 @@ export function leadDoContexto(raw: unknown): (LeadDoResumo & { id: string }) | 
   };
 }
 
-export function contatoDoContexto(raw: unknown): ContatoDoResumo | null {
+export function contactFromContext(raw: unknown): SummaryContact | null {
   if (typeof raw !== "object" || raw === null) return null;
   const c = raw as Record<string, unknown>;
   return {
@@ -57,7 +57,7 @@ async function leadScore(admin: Admin, organizationId: string, leadId: string): 
 }
 
 
-export async function carregarResumoParaAEquipe(entry: {
+export async function loadTeamSummary(entry: {
   admin: Admin;
   organizationId: string;
 
@@ -66,18 +66,18 @@ export async function carregarResumoParaAEquipe(entry: {
   contexto: Record<string, unknown>;
 }): Promise<string | null> {
   const { admin, organizationId, contexto: context } = entry;
-  const lead = leadDoContexto(context.lead);
+  const lead = leadFromContext(context.lead);
   if (lead === null) return null;
 
 
 
   const base = env.NEXT_PUBLIC_APP_URL;
-  return montarResumoParaAEquipe({
+  return buildTeamSummary({
     idioma: await organizationLanguage(admin, organizationId),
     regra: entry.regra,
     lead,
-    contato: contatoDoContexto(context.contact),
+    contato: contactFromContext(context.contact),
     pontuacao: await leadScore(admin, organizationId, lead.id),
-    link: urlPublicaUsavel(base) ? linkDoNegocio(base, lead.id) : null,
+    link: usablePublicUrl(base) ? dealLink(base, lead.id) : null,
   });
 }

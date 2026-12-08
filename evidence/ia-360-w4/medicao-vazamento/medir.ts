@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { detectarVazamentoInterno } from '@/lib/agent-engine/guardrails/vazamento-interno';
+import { detectInternalLeak } from '@/lib/agent-engine/guardrails/vazamento-interno';
 
 const SHIFTS = path.join(process.cwd(), 'evidence', 'ia-360-w4', 'medicao-vazamento', 'turnos');
 
@@ -43,7 +43,7 @@ for (const t of shifts) {
     rows.push({ t, achou: false, termos: [], categorias: [] });
     continue;
   }
-  const r = detectarVazamentoInterno(t.final_text ?? '');
+  const r = detectInternalLeak(t.final_text ?? '');
   rows.push({ t, achou: r.achou, termos: r.termos, categorias: r.categorias });
 }
 

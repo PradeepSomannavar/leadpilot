@@ -2,9 +2,9 @@
 import type pg from 'pg';
 
 import type { PacingKnobs } from '../../pacing/defaults';
-import { janelaDeEnvioAberta, proximaAberturaDaJanela } from '../../pacing/engine';
+import { isSendWindowOpen, nextWindowOpening } from '../../pacing/engine';
 import { loadChannelKnobs } from '../../pacing/store';
-import { CANAL_DO_JOB_SQL as CANAL_DO_JOB, type Queryable } from '../../queue/queue';
+import { JOB_CHANNEL_SQL as CANAL_DO_JOB, type Queryable } from '../../queue/queue';
 
 
 export const SESSION_HEALTHY_STATUS = 'WORKING';
@@ -25,20 +25,20 @@ const PROACTIVE_SEND_JOB_KIND = 'followup_turn';
 const HELD_JOB_CHANNEL = `coalesce(j.payload->>'held_channel_session_id', j.payload->>'channel_session_id')`;
 
 
-export const INTERVALO_ENTRE_RETIDOS_MS = 5 * 60_000;
+export const HELD_JOB_INTERVAL_MS = 5 * 60_000;
 
 
-export function espacarRetidos(
+export function spaceHeldJobs(
   dueItems: Date[],
   now: Date,
   knobs: PacingKnobs,
-  intervalMs: number = INTERVALO_ENTRE_RETIDOS_MS,
+  intervalMs: number = HELD_JOB_INTERVAL_MS,
 ): Date[] {
   let available = now.getTime();
   return dueItems.map((due) => {
     let when = new Date(Math.max(due.getTime(), available));
-    if (!janelaDeEnvioAberta(when, knobs)) {
-      when = proximaAberturaDaJanela(when, knobs, false, () => 0);
+    if (!isSendWindowOpen(when, knobs)) {
+      when = nextWindowOpening(when, knobs, false, () => 0);
     }
     available = when.getTime() + intervalMs;
     return when;
@@ -69,7 +69,7 @@ async function spaceReleased(db: Queryable, released: ReleasedJob[]): Promise<vo
     const [org, channel] = key.split(':') as [string, string];
     jobs.sort((a, b) => a.devido.getTime() - b.devido.getTime() || a.id.localeCompare(b.id));
     const { knobs } = await loadChannelKnobs(db, org, channel);
-    const calendar = espacarRetidos(jobs.map((j) => j.devido), released[0]!.agora, knobs);
+    const calendar = spaceHeldJobs(jobs.map((j) => j.devido), released[0]!.agora, knobs);
     jobs.forEach((job, i) => {
       const at = calendar[i]!;
       if (at.getTime() === job.devido.getTime()) return;

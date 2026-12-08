@@ -5,41 +5,41 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  AJUSTES_DESLIGADOS,
-  aplicarAjustesDeEstilo,
-  lerAjustesDeEstiloDaOrg,
-  removerTravessaoLongo,
+  DISABLED_ADJUSTMENTS,
+  applyStyleAdjustments,
+  readOrganizationStyleAdjustments,
+  removeEmDash,
 } from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 describe("organization style adjustments", () => {
   it("it starts off and does not change the text", () => {
     const text = "Olá — posso te ajudar — agora";
-    expect(aplicarAjustesDeEstilo(text, AJUSTES_DESLIGADOS)).toBe(text);
+    expect(applyStyleAdjustments(text, DISABLED_ADJUSTMENTS)).toBe(text);
   });
 
   it("replace long dash in the middle with comma + space", () => {
-    expect(removerTravessaoLongo("Olá — posso te ajudar")).toBe("Olá, posso te ajudar");
-    expect(removerTravessaoLongo("Olá—posso te ajudar")).toBe("Olá, posso te ajudar");
-    expect(removerTravessaoLongo("A — B — C")).toBe("A, B, C");
+    expect(removeEmDash("Olá — posso te ajudar")).toBe("Olá, posso te ajudar");
+    expect(removeEmDash("Olá—posso te ajudar")).toBe("Olá, posso te ajudar");
+    expect(removeEmDash("A — B — C")).toBe("A, B, C");
   });
 
   it("does not leave an orphan comma when the dash is on the edge", () => {
-    expect(removerTravessaoLongo("— Olá")).toBe("Olá");
-    expect(removerTravessaoLongo("Até amanhã —")).toBe("Até amanhã");
+    expect(removeEmDash("— Olá")).toBe("Olá");
+    expect(removeEmDash("Até amanhã —")).toBe("Até amanhã");
   });
 
   it("preserves line breaks and treats edges of each line", () => {
-    expect(removerTravessaoLongo("Primeiro\n— Segundo")).toBe("Primeiro\nSegundo");
-    expect(removerTravessaoLongo("Primeiro —\nSegundo")).toBe("Primeiro\nSegundo");
-    expect(removerTravessaoLongo("Primeiro\nA — B\nTerceiro")).toBe(
+    expect(removeEmDash("Primeiro\n— Segundo")).toBe("Primeiro\nSegundo");
+    expect(removeEmDash("Primeiro —\nSegundo")).toBe("Primeiro\nSegundo");
+    expect(removeEmDash("Primeiro\nA — B\nTerceiro")).toBe(
       "Primeiro\nA, B\nTerceiro",
     );
   });
 
   it("turn on the rule by organization configuration", () => {
     expect(
-      aplicarAjustesDeEstilo("Olá — tudo bem?", { sem_travessao_longo: true }),
+      applyStyleAdjustments("Olá — tudo bem?", { sem_travessao_longo: true }),
     ).toBe("Olá, tudo bem?");
   });
 
@@ -58,7 +58,7 @@ describe("organization style adjustments", () => {
       },
     } as unknown as Queryable;
 
-    await expect(lerAjustesDeEstiloDaOrg(db, "org-1")).resolves.toEqual({
+    await expect(readOrganizationStyleAdjustments(db, "org-1")).resolves.toEqual({
       ajustes: { sem_travessao_longo: true },
       leituraFalhou: false,
     });
@@ -75,20 +75,20 @@ describe("organization style adjustments", () => {
     } as unknown as Queryable;
 
 
-    await expect(lerAjustesDeEstiloDaOrg(db, "org-1")).resolves.toEqual({
-      ajustes: AJUSTES_DESLIGADOS,
+    await expect(readOrganizationStyleAdjustments(db, "org-1")).resolves.toEqual({
+      ajustes: DISABLED_ADJUSTMENTS,
       leituraFalhou: true,
     });
   });
 
   it("punctuation borders: the dash does not become double punctuation or an orphan comma", () => {
-    expect(removerTravessaoLongo("Olá: — tudo bem?")).toBe("Olá: tudo bem?");
-    expect(removerTravessaoLongo("Oi, — tudo bem?")).toBe("Oi, tudo bem?");
-    expect(removerTravessaoLongo("Isso — — aquilo")).toBe("Isso, aquilo");
-    expect(removerTravessaoLongo("Fim da linha —\r\n")).toBe("Fim da linha\r\n");
-    expect(removerTravessaoLongo("Linha —\r\nSegunda")).toBe("Linha\r\nSegunda");
+    expect(removeEmDash("Olá: — tudo bem?")).toBe("Olá: tudo bem?");
+    expect(removeEmDash("Oi, — tudo bem?")).toBe("Oi, tudo bem?");
+    expect(removeEmDash("Isso — — aquilo")).toBe("Isso, aquilo");
+    expect(removeEmDash("Fim da linha —\r\n")).toBe("Fim da linha\r\n");
+    expect(removeEmDash("Linha —\r\nSegunda")).toBe("Linha\r\nSegunda");
 
-    expect(removerTravessaoLongo("Primeiro—segundo—terceiro")).toBe("Primeiro, segundo, terceiro");
+    expect(removeEmDash("Primeiro—segundo—terceiro")).toBe("Primeiro, segundo, terceiro");
   });
 });
 
@@ -113,6 +113,6 @@ describe("wiring before before_send", () => {
       "utf8",
     );
     expect(source).toContain("args.enforceInternalVocabulary !== undefined");
-    expect(source).not.toContain("args.enforceInternalVocabulary === true\n        ? aplicarAjustesDeEstilo");
+    expect(source).not.toContain("args.enforceInternalVocabulary === true\n        ? applyStyleAdjustments");
   });
 });

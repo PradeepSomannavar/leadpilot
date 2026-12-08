@@ -3,12 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { abrirArquivoDoWebhook, fecharArquivoDoWebhook } from "@/lib/channels/arquivo-de-webhook";
-import { aceitarEntrada, processarDepoisDaResposta } from "@/lib/channels/entrada-aceita";
+import { openWebhookArchive, closeWebhookArchive } from "@/lib/channels/arquivo-de-webhook";
+import { acceptInbound, processAfterResponse } from "@/lib/channels/entrada-aceita";
 import {
   handleInboundWebhook,
   inboundPayloadBelongsToSession,
-  processaDepoisDeResponder,
+  processAfterReply,
   verifyInboundWebhookSignature,
   type InboundWebhookInput,
 } from "@/lib/channels/inbound";
@@ -33,7 +33,7 @@ function schedule(task: () => Promise<void>): void {
   });
 }
 
-export async function processarEntradaDoCanal(
+export async function processChannelInbound(
   admin: SupabaseClient,
   entrada: {
     sessao: InboundWebhookInput["session"];
@@ -47,7 +47,7 @@ export async function processarEntradaDoCanal(
   const req = { headers: entrada.headers };
   // If the process dies halfway — exception, OOM, deploy at the wrong instant — the
   // payload stays recorded, which is exactly when someone will want to read it. …
-  const archive = await abrirArquivoDoWebhook(admin, {
+  const archive = await openWebhookArchive(admin, {
     organizationId: session.organization_id,
     channelSessionId: session.id,
     provider: session.provider,
@@ -56,7 +56,7 @@ export async function processarEntradaDoCanal(
   });
 
   if (!verifyInboundWebhookSignature(session.provider, rawBody, req.headers, secret)) {
-    await fecharArquivoDoWebhook(admin, archive, {
+    await closeWebhookArchive(admin, archive, {
       status: "error",
       validSignature: false,
       erro: "bad_signature",
@@ -81,7 +81,7 @@ export async function processarEntradaDoCanal(
     }))
   ) {
     // GOOD signature, wrong account: `validSignature: true` on purpose.
-    await fecharArquivoDoWebhook(admin, archive, {
+    await closeWebhookArchive(admin, archive, {
       status: "error",
       validSignature: true,
       erro: "evento_de_outra_conta",
@@ -91,11 +91,11 @@ export async function processarEntradaDoCanal(
 
   // The provider counts as a failure the delivery that does not answer within a few seconds and
   // redelivers;
-  if (processaDepoisDeResponder(session.provider, rawBody)) {
+  if (processAfterReply(session.provider, rawBody)) {
     const archiveId = archive;
-    if (archiveId === null || !(await aceitarEntrada(admin, archiveId))) {
+    if (archiveId === null || !(await acceptInbound(admin, archiveId))) {
       // The row that opened and did not let itself be claimed closes as refused:
-      await fecharArquivoDoWebhook(admin, archiveId, {
+      await closeWebhookArchive(admin, archiveId, {
         status: "error",
         validSignature: true,
         erro: "nao_aceita_reentrega_pedida",
@@ -111,7 +111,7 @@ export async function processarEntradaDoCanal(
       });
     }
     schedule(async () => {
-      await processarDepoisDaResposta(admin, { sessao: session, rawBody, arquivoId: archiveId, requestId });
+      await processAfterResponse(admin, { sessao: session, rawBody, arquivoId: archiveId, requestId });
     });
     return ok({ status: "accepted" }, { requestId });
   }
@@ -125,7 +125,7 @@ export async function processarEntradaDoCanal(
     });
 
     if (r.ok) {
-      await fecharArquivoDoWebhook(admin, archive, {
+      await closeWebhookArchive(admin, archive, {
         status: "processed",
         validSignature: true,
         // The seam's outcome goes along: it is what distinguishes "ingested" from
@@ -136,7 +136,7 @@ export async function processarEntradaDoCanal(
     }
 
     const status = r.code === "unauthorized" ? 401 : 400;
-    await fecharArquivoDoWebhook(admin, archive, {
+    await closeWebhookArchive(admin, archive, {
       status: "error",
       // `false` ONLY when the refusal was for signature. A well-signed payload
       // that the parser refused is not a secret problem, and marking it as if …
@@ -148,7 +148,7 @@ export async function processarEntradaDoCanal(
     });
   } catch (err) {
     const detalhe = err instanceof Error ? err.message : "ingest_failed";
-    await fecharArquivoDoWebhook(admin, archive, {
+    await closeWebhookArchive(admin, archive, {
       status: "error",
       validSignature: null,
       erro: detalhe,

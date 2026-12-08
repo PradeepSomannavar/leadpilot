@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { interpolarDestino, recorteDaResposta } from "./persistir-resposta";
+import { interpolarDestino, responseExcerpt } from "./persistir-resposta";
 
 describe("recorteDaResposta", () => {
   it("trims and keeps short text", () => {
-    expect(recorteDaResposta("  Ana  ")).toBe("Ana");
+    expect(responseExcerpt("  Ana  ")).toBe("Ana");
   });
 });
 

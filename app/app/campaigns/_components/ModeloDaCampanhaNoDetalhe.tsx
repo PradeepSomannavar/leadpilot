@@ -3,15 +3,15 @@
  * An official campaign's template details: which template, its category,
  * each variable's source and the preview. Read-only — changes belong in draft editing.
  */
-import { PreviaDoModelo } from "@/components/channels/PreviaDoModelo";
-import { useModelosDaCampanha, type CampanhaDetalhada } from "@/hooks/campanhas/useCampanhas";
+import { TemplatePreview } from "@/components/channels/PreviaDoModelo";
+import { useCampaignTemplates, type CampaignDetails } from "@/hooks/campanhas/useCampanhas";
 import { useT } from "@/hooks/i18n/useT";
 
-import { ROTULO_DA_CATEGORIA, ROTULO_DA_ORIGEM, previaDaEscolha } from "./ModeloDaCampanha";
+import { CATEGORY_LABEL, SOURCE_LABEL, choicePreview } from "./ModeloDaCampanha";
 
-export function ModeloDaCampanhaNoDetalhe({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
+export function CampaignDetailTemplate({ campanha: campaign }: { campanha: CampaignDetails }) {
   const t = useT();
-  const channelData = useModelosDaCampanha(campaign.channel_session_id);
+  const channelData = useCampaignTemplates(campaign.channel_session_id);
   const campaignName = campaign.provider_template_name ?? "";
   const language = campaign.provider_template_language ?? "";
   const variables = campaign.provider_template_variables ?? {};
@@ -26,7 +26,7 @@ export function ModeloDaCampanhaNoDetalhe({ campanha: campaign }: { campanha: Ca
     <div className="space-y-2" data-testid="modelo-no-detalhe">
       <p className="text-sm">
         {t("Approved template")}: <strong>{campaignName}</strong> ({language})
-        {template?.category ? ` · ${t(ROTULO_DA_CATEGORIA[template.category] ?? template.category)}` : ""}
+        {template?.category ? ` · ${t(CATEGORY_LABEL[template.category] ?? template.category)}` : ""}
       </p>
       {template && !template.aprovado && (
         <p className="text-sm text-warning-fg">
@@ -40,7 +40,7 @@ export function ModeloDaCampanhaNoDetalhe({ campanha: campaign }: { campanha: Ca
             return (
               <li key={v.chave}>
                 <span className="font-mono text-xs">{v.rotulo}</span> —{" "}
-                {f ? t(ROTULO_DA_ORIGEM[f.kind]) : t("no source")}
+                {f ? t(SOURCE_LABEL[f.kind]) : t("no source")}
                 {f?.kind === "fixed"
                   ? `: ${f.value}`
                   : f?.kind === "lead_custom"
@@ -51,7 +51,7 @@ export function ModeloDaCampanhaNoDetalhe({ campanha: campaign }: { campanha: Ca
           })}
         </ul>
       )}
-      {template && <PreviaDoModelo previa={previaDaEscolha(template, variables, t)} tom="neutro" />}
+      {template && <TemplatePreview previa={choicePreview(template, variables, t)} tom="neutro" />}
     </div>
   );
 }

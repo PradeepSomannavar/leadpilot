@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/instalacao/modulos", async (original) => ({
   ...(await original<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: vi.fn(async () => true),
+  isModuleEnabled: vi.fn(async () => true),
 }));
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
@@ -142,14 +142,14 @@ function session(role: Role, db: ReturnType<typeof makeDb>) {
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const getReq = () => new NextRequest("http://localhost/api/v1/ai/followup-flows/x/export");
 const postReq = (body: unknown) =>
-  pedidoComTamanho("http://localhost/api/v1/ai/followup-flows/import", {
+  requestWithSize("http://localhost/api/v1/ai/followup-flows/import", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(moduloLigado).mockResolvedValue(true);
+  vi.mocked(isModuleEnabled).mockResolvedValue(true);
 });
 
 describe("GET /api/v1/ai/followup-flows/:id/export", () => {
@@ -350,7 +350,7 @@ describe("POST /api/v1/ai/followup-flows/import", () => {
   });
 
   it("customer-service script with module disabled → 422 module_disabled", async () => {
-    vi.mocked(moduloLigado).mockResolvedValue(false);
+    vi.mocked(isModuleEnabled).mockResolvedValue(false);
     const db = makeDb({});
     session("manager", db);
     const script = fileLocal(randomUUID());

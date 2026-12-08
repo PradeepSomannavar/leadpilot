@@ -1,39 +1,39 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { listarManifestacoesDaOuvidoria } from "@/app/actions/ouvidoria/listar-manifestacoes";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import { statusPedido } from "@/lib/ouvidoria/tela";
-import { ouvidoriaLigada } from "@/lib/schemas/settings";
+import { listOmbudsmanReports } from "@/app/actions/ouvidoria/listar-manifestacoes";
+import { translate } from "@/lib/i18n/dicionario";
+import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
+import { requestedStatus } from "@/lib/ouvidoria/tela";
+import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { EntradaDaOuvidoria } from "./_entrada";
-import { TabelaDeManifestacoes } from "./_tabela";
+import { OmbudsmanInput } from "./_entrada";
+import { OmbudsmanReportsTable } from "./_tabela";
 
 /** A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações. */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 
-export default async function OuvidoriaPage({
+export default async function OmbudsmanPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const acesso = await acessoDaOuvidoria();
+  const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
     // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }
 
-  const t = (texto: string) => traduzir(texto, acesso.user.idioma);
+  const t = (texto: string) => translate(texto, acesso.user.idioma);
   const parametros = await searchParams;
-  const status = statusPedido(parametros.status);
+  const status = requestedStatus(parametros.status);
 
   const supabase = await createClient();
   const [resultado, { data: organizacao }] = await Promise.all([
-    listarManifestacoesDaOuvidoria({
+    listOmbudsmanReports({
       status: parametros.status ?? null,
       pagina: parametros.pagina ?? null,
     }),
@@ -48,12 +48,12 @@ export default async function OuvidoriaPage({
           {t("Submissions received by the company. Only those the organization authorizes can read the account.")}
         </p>
         <div className="mt-3">
-          <EntradaDaOuvidoria ligada={ouvidoriaLigada(organizacao?.settings)} />
+          <OmbudsmanInput ligada={isOmbudsmanEnabled(organizacao?.settings)} />
         </div>
       </header>
 
       {resultado.ok ? (
-        <TabelaDeManifestacoes
+        <OmbudsmanReportsTable
           manifestacoes={resultado.pagina.manifestacoes}
           pagina={resultado.pagina.pagina}
           total={resultado.pagina.total}
@@ -62,7 +62,7 @@ export default async function OuvidoriaPage({
           idioma={acesso.user.idioma}
         />
       ) : (
-        <TabelaDeManifestacoes
+        <OmbudsmanReportsTable
           manifestacoes={[]}
           pagina={1}
           total={0}

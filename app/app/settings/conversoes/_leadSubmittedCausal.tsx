@@ -4,11 +4,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirLeadSubmittedCausal } from "@/app/actions/settings/definirLeadSubmittedCausal";
+import { setCausalLeadSubmitted } from "@/app/actions/settings/definirLeadSubmittedCausal";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -19,7 +19,7 @@ const ERRO: Record<string, string> = {
 };
 
 export function LeadSubmittedCausal({ ligado, idioma }: { ligado: boolean; idioma: Idioma }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligado);
   const [isPending, startTransition] = useTransition();
@@ -27,7 +27,7 @@ export function LeadSubmittedCausal({ ligado, idioma }: { ligado: boolean; idiom
   function mudar(novo: boolean) {
     setValor(novo);
     startTransition(async () => {
-      const r = await definirLeadSubmittedCausal(novo);
+      const r = await setCausalLeadSubmitted(novo);
       if (r.ok) {
         toast.success(t("Connection saved."));
         router.refresh();

@@ -2,9 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { TaxaDaEtapa } from "@/lib/metrics/taxa-da-etapa";
+import type { StageRate } from "@/lib/metrics/taxa-da-etapa";
 
-export interface LinhaDeTempoNaEtapa {
+export interface TimeInStageRow {
   etapa_id: string;
   quantidade: number;
   horas_media: number | null;
@@ -13,34 +13,34 @@ export interface LinhaDeTempoNaEtapa {
   sem_carimbo: number;
 }
 
-export interface BlocoDeTempoNaEtapa {
+export interface TimeInStageBlock {
   medida: "etapa atual";
   ancora: string;
   base: string;
   amostra: number;
   limite: number;
   truncado: boolean;
-  etapas: LinhaDeTempoNaEtapa[];
+  etapas: TimeInStageRow[];
 }
 
-export interface RespostaDasTaxas {
+export interface RatesResponse {
   inicio: string;
   fim: string;
   dias: number;
   truncado: boolean;
   minimo_de_casos: number;
-  taxas: TaxaDaEtapa[];
-  tempo_na_etapa?: BlocoDeTempoNaEtapa;
+  taxas: StageRate[];
+  tempo_na_etapa?: TimeInStageBlock;
 }
 
-export const chaveDasTaxas = (pipelineId: string) => ["stage-win-rates", pipelineId];
+export const ratesKey = (pipelineId: string) => ["stage-win-rates", pipelineId];
 
 const route = (pipelineId: string) =>
   `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/stages/win-rates`;
 
-export function useTaxasDasEtapas(pipelineId: string) {
+export function useStageRates(pipelineId: string) {
   return useQuery({
-    queryKey: chaveDasTaxas(pipelineId),
-    queryFn: () => apiClient.get<{ data: RespostaDasTaxas }>(route(pipelineId)).then((r) => r.data),
+    queryKey: ratesKey(pipelineId),
+    queryFn: () => apiClient.get<{ data: RatesResponse }>(route(pipelineId)).then((r) => r.data),
   });
 }

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { ok, fail } from "@/lib/api/wrappers";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { idleResource } from "@/lib/cron/piso-ocioso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tickProspecting } from "@/lib/prospecting/worker";
 import { logger } from "@/lib/logger";
@@ -17,11 +17,11 @@ void PASSOS_DEPOIS_DO_PORTAO;
 
 async function handle(req: NextRequest) {
   const requestId = randomUUID();
-  if (!autorizaCron(req))
+  if (!authorizeCron(req))
     return fail("forbidden", "Invalid execution credential.", 403, { requestId });
   // THE IDLE FLOOR (#3731). With no prospecting campaign in the installation — the
   // usual case of whoever never turned the feature on —, the run left the database with the same …
-  if (await recursoOcioso("prospeccao")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  if (await idleResource("prospeccao")) return ok({ pulado: "recurso_ocioso" }, { requestId });
   try {
     return ok(await tickProspecting(getRequestPool(), createAdminClient()), { requestId });
   } catch (err) {

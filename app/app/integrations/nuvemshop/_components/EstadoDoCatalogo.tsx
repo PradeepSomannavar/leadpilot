@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SourceStatusBadge } from "@/components/ai/SourceStatusBadge";
 import { useKnowledgeSources, useReindexSource } from "@/hooks/ai/useKnowledgeSources";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -17,9 +17,9 @@ interface Props {
   podePreparar: boolean;
 }
 
-export function EstadoDoCatalogo({ podePreparar: canPrepare }: Props) {
+export function CatalogState({ podePreparar: canPrepare }: Props) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const sources = useKnowledgeSources();
   const reindex = useReindexSource();
 

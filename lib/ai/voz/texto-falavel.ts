@@ -65,7 +65,7 @@ function groupOfThree(n: number): string {
 }
 
 
-export function porExtenso(n: number): string {
+export function spellOut(n: number): string {
   if (n === 0) return "zero";
   const millions = Math.floor(n / 1_000_000);
   const thousands = Math.floor((n % 1_000_000) / 1000);
@@ -86,16 +86,16 @@ export function porExtenso(n: number): string {
 
 function currencyInWords(integers: string, centsStr: string | undefined): string {
   const value = Number(integers.replace(/\./g, ""));
-  const reais = value === 1 ? "one Brazilian real" : `${porExtenso(value)} Brazilian reals`;
+  const reais = value === 1 ? "one Brazilian real" : `${spellOut(value)} Brazilian reals`;
   if (centsStr === undefined) return reais;
   const cents = Number(centsStr);
   if (cents === 0) return reais;
-  const centsText = cents === 1 ? "one cent" : `${porExtenso(cents)} cents`;
+  const centsText = cents === 1 ? "one cent" : `${spellOut(cents)} cents`;
   return `${reais} and ${centsText}`;
 }
 
 
-export const TETO_DE_CARACTERES_FALADOS = 600;
+export const SPOKEN_CHARACTER_LIMIT = 600;
 
 
 function truncate(text: string, cap: number): string {
@@ -106,7 +106,7 @@ function truncate(text: string, cap: number): string {
 }
 
 
-export function textoFalavel(text: string, cap: number = TETO_DE_CARACTERES_FALADOS): string {
+export function speakableText(text: string, cap: number = SPOKEN_CHARACTER_LIMIT): string {
   let t = text;
   t = t.replace(BRL_CURRENCY, (_m, integers: string, cents: string | undefined) =>
     currencyInWords(integers, cents),
@@ -128,9 +128,9 @@ export function textoFalavel(text: string, cap: number = TETO_DE_CARACTERES_FALA
 const HAS_LINK = /https?:\/\/\S|\[[^\]]+\]\([^)]+\)/i;
 
 
-export function textoParaFalar(text: string): string | null {
+export function textToSpeak(text: string): string | null {
   if (HAS_LINK.test(text)) return null;
-  const spoken = textoFalavel(text, Infinity);
-  if (spoken.length === 0 || spoken.length > TETO_DE_CARACTERES_FALADOS) return null;
+  const spoken = speakableText(text, Infinity);
+  if (spoken.length === 0 || spoken.length > SPOKEN_CHARACTER_LIMIT) return null;
   return spoken;
 }

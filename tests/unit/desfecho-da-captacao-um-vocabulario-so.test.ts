@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { DESFECHOS_DA_CAPTACAO } from "@/lib/schemas/lead-captures";
+import { LEAD_CAPTURE_OUTCOMES } from "@/lib/schemas/lead-captures";
 
 const ROOT = join(__dirname, "..", "..");
 
@@ -58,13 +58,13 @@ function valuesDoCheck(path = join(ROOT, "supabase", "baseline.sql")): string[] 
 
 describe("the outcome vocabulary is one (#2316, migration 0683)", () => {
   it("control: the fence found both sides", () => {
-    expect(DESFECHOS_DA_CAPTACAO.length).toBeGreaterThanOrEqual(3);
+    expect(LEAD_CAPTURE_OUTCOMES.length).toBeGreaterThanOrEqual(3);
     expect(valuesDoCheck().length).toBeGreaterThanOrEqual(3);
   });
 
   it("⭐ the bank accepts ALL outcomes that the route can record", () => {
     const database = new Set(valuesDoCheck());
-    const missing = DESFECHOS_DA_CAPTACAO.filter((d) => !database.has(d));
+    const missing = LEAD_CAPTURE_OUTCOMES.filter((d) => !database.has(d));
     expect(
       missing,
       `o CHECK da coluna não conhece ${missing.join(", ")} — a rota grava um valor que o banco recusa`,
@@ -72,7 +72,7 @@ describe("the outcome vocabulary is one (#2316, migration 0683)", () => {
   });
 
   it("⭐ and the screen does not know an outcome that the bank does not have", () => {
-    const ofScreen = new Set<string>(DESFECHOS_DA_CAPTACAO);
+    const ofScreen = new Set<string>(LEAD_CAPTURE_OUTCOMES);
     const sobrando = valuesDoCheck().filter((d) => !ofScreen.has(d));
     expect(
       sobrando,
@@ -84,7 +84,7 @@ describe("the outcome vocabulary is one (#2316, migration 0683)", () => {
 
 
     expect(valuesDoCheck()).toContain("atualizado");
-    expect(DESFECHOS_DA_CAPTACAO).toContain("atualizado");
+    expect(LEAD_CAPTURE_OUTCOMES).toContain("atualizado");
   });
 
   it("there is no CHECK bridge back at `registrarCaptacao`", () => {

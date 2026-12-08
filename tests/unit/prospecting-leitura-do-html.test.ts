@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  conteudoDoTitulo,
-  conteudosDeH1H2,
-  descricaoComConteudoAntes,
-  descricaoComNomeAntes,
-  semBlocosDeScript,
-  semTags,
-  temDescricaoLonga,
-  temLinkComHrefHttp,
+  titleContent,
+  h1h2Contents,
+  descriptionWithContentFirst,
+  descriptionWithNameFirst,
+  withoutScriptBlocks,
+  withoutTags,
+  hasLongDescription,
+  hasLinkWithHttpHref,
 } from "@/lib/prospecting/leitura-do-html";
-import { montarChecklist, type ItemDoRaioX, type RaioXDoSite } from "@/lib/prospecting/site-classify";
-import { auditarSite, textoVisivel, type VerificadorDeHost } from "@/lib/prospecting/site-fetch";
+import { buildChecklist, type AuditItem, type SiteAudit } from "@/lib/prospecting/site-classify";
+import { auditSite, visibleText, type HostVerifier } from "@/lib/prospecting/site-fetch";
 
 const old = {
   semTags: (t: string) => t.replace(/<[^>]+>/g, " "),
@@ -66,11 +66,11 @@ function textVisibleOld(html: string): string {
 }
 
 const TITLES_EMPTY = new Set(["home", "index", "start", "inicio", "untitled"]);
-function buildChecklistOld(html: string): RaioXDoSite {
+function buildChecklistOld(html: string): SiteAudit {
   const source = html || "";
   const minusculo = source.toLowerCase();
   const hasWhatsapp = minusculo.includes("wa.me/") || minusculo.includes("api.whatsapp.com");
-  const present: Array<[ItemDoRaioX, boolean]> = [
+  const present: Array<[AuditItem, boolean]> = [
     ["whatsapp", hasWhatsapp || minusculo.includes("whatsapp")],
     ["tel", minusculo.includes('href="tel:') || minusculo.includes("href='tel:") || hasWhatsapp],
     ["mailto", minusculo.includes("mailto:")],
@@ -104,7 +104,7 @@ function buildChecklistOld(html: string): RaioXDoSite {
 }
 
 const NOW = "2026-10-10T12:00:00.000Z";
-const RELEASED: VerificadorDeHost = async () => {};
+const RELEASED: HostVerifier = async () => {};
 const responde = (body: string) =>
   (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
 
@@ -147,10 +147,10 @@ body{font-family:serif}.a>.b{color:red}${".x{margin:0}".repeat(500)}</style>
 describe("HTML reading: same result as previous reading", () => {
   for (const [name, html] of Object.entries(PAGES)) {
     it(`normal page (${name}): summary, visible text and checklist the same`, async () => {
-      const v = await auditarSite("https://site.test/", NOW, responde(html), RELEASED);
+      const v = await auditSite("https://site.test/", NOW, responde(html), RELEASED);
       expect(v.conteudo_resumo).toBe(buildSummaryOld(html));
-      expect(textoVisivel(html)).toBe(textVisibleOld(html));
-      expect(montarChecklist(html)).toEqual(buildChecklistOld(html));
+      expect(visibleText(html)).toBe(textVisibleOld(html));
+      expect(buildChecklist(html)).toEqual(buildChecklistOld(html));
       expect(v.problemas.includes("conteudo-misto")).toBe(old.conteudoMisto(html));
     });
   }
@@ -187,14 +187,14 @@ describe("HTML reading: same result as previous reading", () => {
       let h = "";
       for (let i = 0; i < n; i++) h += PIECES[Math.floor(acaso() * PIECES.length)];
       const ctx = { rodada: round, h };
-      expect({ ...ctx, r: semTags(h) }).toEqual({ ...ctx, r: old.semTags(h) });
-      expect({ ...ctx, r: semBlocosDeScript(h) }).toEqual({ ...ctx, r: old.semBlocos(h) });
-      expect({ ...ctx, r: conteudoDoTitulo(h) }).toEqual({ ...ctx, r: old.titulo(h) });
-      expect({ ...ctx, r: conteudosDeH1H2(h) }).toEqual({ ...ctx, r: old.h1h2(h) });
-      expect({ ...ctx, r: descricaoComNomeAntes(h) }).toEqual({ ...ctx, r: old.nomeAntes(h) });
-      expect({ ...ctx, r: descricaoComConteudoAntes(h) }).toEqual({ ...ctx, r: old.conteudoAntes(h) });
-      expect({ ...ctx, r: temDescricaoLonga(h) }).toEqual({ ...ctx, r: old.descricaoLonga(h) });
-      expect({ ...ctx, r: /\ssrc=["']http:\/\//i.test(h) || temLinkComHrefHttp(h) }).toEqual({
+      expect({ ...ctx, r: withoutTags(h) }).toEqual({ ...ctx, r: old.semTags(h) });
+      expect({ ...ctx, r: withoutScriptBlocks(h) }).toEqual({ ...ctx, r: old.semBlocos(h) });
+      expect({ ...ctx, r: titleContent(h) }).toEqual({ ...ctx, r: old.titulo(h) });
+      expect({ ...ctx, r: h1h2Contents(h) }).toEqual({ ...ctx, r: old.h1h2(h) });
+      expect({ ...ctx, r: descriptionWithNameFirst(h) }).toEqual({ ...ctx, r: old.nomeAntes(h) });
+      expect({ ...ctx, r: descriptionWithContentFirst(h) }).toEqual({ ...ctx, r: old.conteudoAntes(h) });
+      expect({ ...ctx, r: hasLongDescription(h) }).toEqual({ ...ctx, r: old.descricaoLonga(h) });
+      expect({ ...ctx, r: /\ssrc=["']http:\/\//i.test(h) || hasLinkWithHttpHref(h) }).toEqual({
         ...ctx,
         r: old.conteudoMisto(h),
       });
@@ -224,9 +224,9 @@ describe("HTML reading: time proportional to page size", () => {
   for (const [name, html] of Object.entries(FORMS)) {
     it(`reads large, malformed page in time proportional to size (${name})`, async () => {
       const t0 = performance.now();
-      await auditarSite("https://site.test/", NOW, responde(html), RELEASED);
-      textoVisivel(html);
-      montarChecklist(html);
+      await auditSite("https://site.test/", NOW, responde(html), RELEASED);
+      visibleText(html);
+      buildChecklist(html);
       expect(performance.now() - t0).toBeLessThan(200);
     }, 5000);
   }

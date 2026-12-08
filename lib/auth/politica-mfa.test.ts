@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { empresaExigeMfa, exigeCadastroDeMfa, type PoliticaDeMfa } from "@/lib/auth/politica-mfa";
+import { companyRequiresMfa, requiresMfaEnrollment, type MfaPolicy } from "@/lib/auth/politica-mfa";
 
-const BASE: PoliticaDeMfa = {
+const BASE: MfaPolicy = {
   role: "admin",
   isPlatformAdmin: false,
   plataformaExige: null,
@@ -11,16 +11,16 @@ const BASE: PoliticaDeMfa = {
 
 describe("exigeCadastroDeMfa", () => {
   it("default does NOT require MFA, even for admins", () => {
-    expect(exigeCadastroDeMfa(BASE)).toBe(false);
+    expect(requiresMfaEnrollment(BASE)).toBe(false);
   });
 
   it("the company may require its administrators to enroll", () => {
-    expect(exigeCadastroDeMfa({ ...BASE, empresaExige: true })).toBe(true);
+    expect(requiresMfaEnrollment({ ...BASE, empresaExige: true })).toBe(true);
   });
 
   it("but only ADMINISTRATORS: nonadministrators are not required", () => {
     for (const role of ["manager", "agent", "viewer"] as const) {
-      expect(exigeCadastroDeMfa({ ...BASE, role, empresaExige: true }), role).toBe(false);
+      expect(requiresMfaEnrollment({ ...BASE, role, empresaExige: true }), role).toBe(false);
     }
   });
 
@@ -28,7 +28,7 @@ describe("exigeCadastroDeMfa", () => {
 
 
     expect(
-      exigeCadastroDeMfa({
+      requiresMfaEnrollment({
         ...BASE,
         role: "viewer",
         isPlatformAdmin: true,
@@ -42,7 +42,7 @@ describe("exigeCadastroDeMfa", () => {
 
 
     expect(
-      exigeCadastroDeMfa({
+      requiresMfaEnrollment({
         ...BASE,
         role: "viewer",
         isPlatformAdmin: true,
@@ -53,7 +53,7 @@ describe("exigeCadastroDeMfa", () => {
 
   it("still required if THEIR COMPANY requires MFA and they administer it", () => {
     expect(
-      exigeCadastroDeMfa({
+      requiresMfaEnrollment({
         ...BASE,
         role: "admin",
         isPlatformAdmin: true,
@@ -64,7 +64,7 @@ describe("exigeCadastroDeMfa", () => {
   });
 
   it("without a resolved role, no role-based requirement", () => {
-    expect(exigeCadastroDeMfa({ ...BASE, role: undefined, empresaExige: true })).toBe(false);
+    expect(requiresMfaEnrollment({ ...BASE, role: undefined, empresaExige: true })).toBe(false);
   });
 });
 
@@ -72,23 +72,23 @@ describe("empresaExigeMfa", () => {
   it("an organization without the key does not require MFA: existing state for ALL organizations", () => {
 
 
-    expect(empresaExigeMfa(null)).toBe(false);
-    expect(empresaExigeMfa({})).toBe(false);
-    expect(empresaExigeMfa({ llm: { provider: "anthropic" } })).toBe(false);
-    expect(empresaExigeMfa({ security: {} })).toBe(false);
+    expect(companyRequiresMfa(null)).toBe(false);
+    expect(companyRequiresMfa({})).toBe(false);
+    expect(companyRequiresMfa({ llm: { provider: "anthropic" } })).toBe(false);
+    expect(companyRequiresMfa({ security: {} })).toBe(false);
   });
 
   it("only boolean true requires MFA, not a string", () => {
 
 
-    expect(empresaExigeMfa({ security: { mfa_required: true } })).toBe(true);
-    expect(empresaExigeMfa({ security: { mfa_required: "true" } })).toBe(false);
-    expect(empresaExigeMfa({ security: { mfa_required: false } })).toBe(false);
+    expect(companyRequiresMfa({ security: { mfa_required: true } })).toBe(true);
+    expect(companyRequiresMfa({ security: { mfa_required: "true" } })).toBe(false);
+    expect(companyRequiresMfa({ security: { mfa_required: false } })).toBe(false);
   });
 
   it("handles garbage without exploding", () => {
-    expect(empresaExigeMfa("nada")).toBe(false);
-    expect(empresaExigeMfa(42)).toBe(false);
-    expect(empresaExigeMfa({ security: "sim" })).toBe(false);
+    expect(companyRequiresMfa("nada")).toBe(false);
+    expect(companyRequiresMfa(42)).toBe(false);
+    expect(companyRequiresMfa({ security: "sim" })).toBe(false);
   });
 });

@@ -4,20 +4,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-import { cabecalhosSeguros } from "../arquivo-de-webhook";
+import { safeHeaders } from "../arquivo-de-webhook";
 import { CHANNEL_PROVIDER_META } from "../capabilities";
 import type { MetaWebhookSession } from "./session";
 
-export const MOTIVO_DO_CONTRATO_VIOLADO = "contrato_violado";
+export const CONTRACT_VIOLATION_REASON = "contrato_violado";
 
-export const TITULO_DO_AVISO_DE_CONTRATO = "Meta's webhook received a payload outside the contract";
+export const CONTRACT_NOTICE_TITLE = "Meta's webhook received a payload outside the contract";
 
-export const CORPO_DO_AVISO_DE_CONTRATO =
+export const CONTRACT_NOTICE_BODY =
   "The Cloud API delivered a body that doesn't follow the channel's contract. The event was filed as an error and Meta got a 200, so there's no redelivery: if this repeats, the webhook format changed and messages may be failing to come in. Check the events with error status in webhook_events_log and the Meta webhook route's log.";
 
 const KIND_OF_NOTICE = "other";
 
-export interface RecusaRegistradaDoWebhookMeta {
+export interface RecordedMetaWebhookRejection {
   logId: string;
   arquivo: "novo" | "ja_existia" | "falhou";
   aviso: "aberto" | "ja_aberto" | "falhou";
@@ -50,7 +50,7 @@ function asObject(rawBody: string): Record<string, unknown> | null {
   }
 }
 
-export async function registrarRecusaDoWebhookMeta(
+export async function recordMetaWebhookRejection(
   admin: SupabaseClient,
   entry: {
     sessao: MetaWebhookSession;
@@ -60,11 +60,11 @@ export async function registrarRecusaDoWebhookMeta(
     campos: readonly string[];
     requestId: string;
   },
-): Promise<RecusaRegistradaDoWebhookMeta> {
+): Promise<RecordedMetaWebhookRejection> {
   const id = idOfDelivery(entry.sessao.organizationId, entry.token, entry.rawBody);
-  const reason = `${MOTIVO_DO_CONTRATO_VIOLADO}: ${entry.campos.join(", ")}`;
+  const reason = `${CONTRACT_VIOLATION_REASON}: ${entry.campos.join(", ")}`;
 
-  let file: RecusaRegistradaDoWebhookMeta["arquivo"] = "falhou";
+  let file: RecordedMetaWebhookRejection["arquivo"] = "falhou";
   try {
     const { error } = await admin
       .from("webhook_events_log")
@@ -75,7 +75,7 @@ export async function registrarRecusaDoWebhookMeta(
         provider: CHANNEL_PROVIDER_META,
         webhook_path_token: entry.token,
         http_method: "POST",
-        headers: cabecalhosSeguros(entry.headers),
+        headers: safeHeaders(entry.headers),
         raw_body: entry.rawBody,
         payload_parsed: asObject(entry.rawBody),
         signature_header: entry.headers.get("x-hub-signature-256"),
@@ -117,14 +117,14 @@ export async function registrarRecusaDoWebhookMeta(
 async function openNoticeOfRejection(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<RecusaRegistradaDoWebhookMeta["aviso"]> {
+): Promise<RecordedMetaWebhookRejection["aviso"]> {
   try {
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: organizationId,
       kind: KIND_OF_NOTICE,
       severity: "warn",
-      title: TITULO_DO_AVISO_DE_CONTRATO,
-      body: CORPO_DO_AVISO_DE_CONTRATO,
+      title: CONTRACT_NOTICE_TITLE,
+      body: CONTRACT_NOTICE_BODY,
       ref_kind: null,
       ref_id: null,
     });

@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { alternarGrupo, criarDepsDeGrupos, definirIaDoGrupo, GrupoError, listarGruposDoNumero } from "@/lib/grupos/servico";
+import { toggleGroup, createGroupDeps, setGroupAi, GroupError, listGroupsForNumber } from "@/lib/grupos/servico";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,7 +34,7 @@ const bodySchema = z
     message: "change one key at a time",
   });
 
-const STATUS: Record<GrupoError["code"], number> = {
+const STATUS: Record<GroupError["code"], number> = {
   sessao_nao_encontrada: 404,
   canal_sem_grupos: 409,
   filtro_nao_confirmado: 502,
@@ -44,7 +44,7 @@ const STATUS: Record<GrupoError["code"], number> = {
 };
 
 function groupFailure(err: unknown, requestId: string): Response {
-  if (err instanceof GrupoError) return fail(err.code, err.code, STATUS[err.code], { requestId });
+  if (err instanceof GroupError) return fail(err.code, err.code, STATUS[err.code], { requestId });
   // The rest is transport: session not WORKING, provider unavailable, or missing
   // configuration.
   logger.warn("grupos: o transporte do canal não respondeu", {
@@ -66,7 +66,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const id = idSchema.safeParse((await ctx.params).id);
   if (!id.success) return fail("validation_error", "invalid id", 400, { requestId });
   try {
-    const groups = await listarGruposDoNumero(criarDepsDeGrupos(createAdminClient()), {
+    const groups = await listGroupsForNumber(createGroupDeps(createAdminClient()), {
       organizationId: authz.org.orgId,
       channelSessionId: id.data,
     });
@@ -86,11 +86,11 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const body = bodySchema.safeParse(await req.json().catch(() => null));
   if (!id.success || !body.success) return fail("validation_error", "invalid data", 400, { requestId });
   try {
-    const deps = criarDepsDeGrupos(createAdminClient());
+    const deps = createGroupDeps(createAdminClient());
     // #2729 — the AI setting is checked FIRST because it is the exception: the body carries ONE
     // of the two (the schema rejects both together), and the organization always comes from …
     if (body.data.ia_responde !== undefined) {
-      const r = await definirIaDoGrupo(deps, {
+      const r = await setGroupAi(deps, {
         organizationId: authz.org.orgId,
         channelSessionId: id.data,
         groupChatId: body.data.group_chat_id,
@@ -100,7 +100,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
       });
       return ok(r, { requestId });
     }
-    const r = await alternarGrupo(deps, {
+    const r = await toggleGroup(deps, {
       organizationId: authz.org.orgId,
       channelSessionId: id.data,
       groupChatId: body.data.group_chat_id,

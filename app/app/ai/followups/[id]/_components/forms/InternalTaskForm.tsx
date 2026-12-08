@@ -14,12 +14,12 @@ import {
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { internalTaskConfigSchema } from "@/lib/followup/graph-schema";
-import { PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tarefas/tipos";
 
 import type { ConfigOf } from "./shared";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
-const PRIORITY_LABEL: Record<(typeof PRIORIDADES_DA_TAREFA)[number], string> = {
+const PRIORITY_LABEL: Record<(typeof TASK_PRIORITIES)[number], string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
@@ -82,13 +82,13 @@ export function InternalTaskForm({
         <Label htmlFor="internal-task-prioridade">{t("Priority")}</Label>
         <Select
           value={config.prioridade}
-          onValueChange={(v) => save({ ...config, prioridade: v as PrioridadeDaTarefa })}
+          onValueChange={(v) => save({ ...config, prioridade: v as TaskPriority })}
         >
           <SelectTrigger id="internal-task-prioridade">
             <SelectValue placeholder={t("Priority")} />
           </SelectTrigger>
           <SelectContent>
-            {PRIORIDADES_DA_TAREFA.map((value) => (
+            {TASK_PRIORITIES.map((value) => (
               <SelectItem key={value} value={value}>
                 {t(PRIORITY_LABEL[value])}
               </SelectItem>
@@ -114,7 +114,7 @@ export function InternalTaskForm({
             <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
-                {rotuloDoMembro(m, t)}
+                {memberLabel(m, t)}
               </SelectItem>
             ))}
           </SelectContent>

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
 import {
   parseZernioInbound,
   resolveZernioIdentity,
@@ -189,7 +189,7 @@ describe("click ad (Click for WhatsApp)", () => {
   it("reads the metadata referral — this is where Zernio delivers it", () => {
     const r = parseZernioInbound(payload({ metadata: { referral } }));
     expect(r?.referral).toEqual(referral);
-    expect(extrairAtribuicaoMeta(r?.referral)).toMatchObject({
+    expect(extractMetaAttribution(r?.referral)).toMatchObject({
       sourceId: "ARAkZ_sintetico",
       adId: "120200000000000001",
       titulo: "FRETE GRÁTIS",

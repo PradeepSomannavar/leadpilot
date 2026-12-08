@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectarPromessaDeRetornoDoAssistente } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
+import { detectAssistantCallbackPromise } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
 
 
 const RETURN_ASSISTANT: readonly string[] = [
@@ -72,15 +72,15 @@ const NOT_AND_RETURN_ASSISTANT: readonly string[] = [
 
 describe("detectAssistantReturnPromise — calibration (issue #2916)", () => {
   it.each(RETURN_ASSISTANT)("DETECTS the assistant's own return: %s", (body) => {
-    expect(detectarPromessaDeRetornoDoAssistente(body)).toBe(true);
+    expect(detectAssistantCallbackPromise(body)).toBe(true);
   });
 
   it.each(NOT_AND_RETURN_ASSISTANT)("DOES NOT detect (legitimate speech/other layer): %s", (body) => {
-    expect(detectarPromessaDeRetornoDoAssistente(body)).toBe(false);
+    expect(detectAssistantCallbackPromise(body)).toBe(false);
   });
 
   it("no-op on empty string or just spaces", () => {
-    expect(detectarPromessaDeRetornoDoAssistente("")).toBe(false);
-    expect(detectarPromessaDeRetornoDoAssistente("   \n  ")).toBe(false);
+    expect(detectAssistantCallbackPromise("")).toBe(false);
+    expect(detectAssistantCallbackPromise("   \n  ")).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { audioPertenceAoProduto, BUCKET_DA_APRESENTACAO } from "@/lib/catalogo/apresentacao";
+import { audioBelongsToProduct, PRESENTATION_BUCKET } from "@/lib/catalogo/apresentacao";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -10,9 +10,9 @@ export async function removeCatalogPresentationAudio(
   path: string | null | undefined,
   requestId: string,
 ): Promise<void> {
-  if (!path || !audioPertenceAoProduto(path, organizationId, productId)) return;
+  if (!path || !audioBelongsToProduct(path, organizationId, productId)) return;
   const { error } = await createAdminClient()
-    .storage.from(BUCKET_DA_APRESENTACAO)
+    .storage.from(PRESENTATION_BUCKET)
     .remove([path]);
   if (error) {
     logger.warn("[products/ai-presentation/audio] remoção do arquivo falhou", {

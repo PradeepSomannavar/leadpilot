@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   AGENT_TOOL_DEFS,
-  SCHEDULE_FOLLOWUP_COM_NEGOCIO,
+  SCHEDULE_FOLLOWUP_WITH_DEAL,
 } from "@/lib/agent-engine/agent/inbound-turn";
-import { esquemaParaOProvedor } from "@/lib/agent-engine/edge/llm/stable-prefix";
+import { schemaForProvider } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
-import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
+import { COVERED_BY_NATIVE_TOOL } from "@/lib/mcp/tools/ferramentas-do-harness";
 
 const TOOLS: ReadonlyArray<{
   nome: string;
@@ -28,8 +28,8 @@ const TOOLS: ReadonlyArray<{
   })),
   {
     nome: "schedule_followup",
-    description: SCHEDULE_FOLLOWUP_COM_NEGOCIO.description,
-    schema: SCHEDULE_FOLLOWUP_COM_NEGOCIO.inputSchema,
+    description: SCHEDULE_FOLLOWUP_WITH_DEAL.description,
+    schema: SCHEDULE_FOLLOWUP_WITH_DEAL.inputSchema,
   },
 ];
 
@@ -46,9 +46,9 @@ describe("no tool mentions one that leaves the shift by name", () => {
     for (const f of TOOLS) {
       const text = JSON.stringify({
         description: f.description,
-        schema: await esquemaParaOProvedor(f.schema, { semPadrao: false }),
+        schema: await schemaForProvider(f.schema, { semPadrao: false }),
       });
-      for (const coberta of Object.keys(COBERTA_PELA_NATIVA)) {
+      for (const coberta of Object.keys(COVERED_BY_NATIVE_TOOL)) {
         if (coberta !== f.nome && text.includes(coberta)) quotes.push(`${f.nome} → ${coberta}`);
       }
     }

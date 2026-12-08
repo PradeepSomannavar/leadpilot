@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { expect, test, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
 const WAIT = 20_000;
 const OBJECT = "marcacao";
@@ -26,7 +26,7 @@ function readCreds(): {
 }
 
 function database(): SupabaseClient {
-  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+  const { url, serviceRole } = testSupabaseCredentials();
   return createClient(url, serviceRole, { auth: { persistSession: false } });
 }
 

@@ -47,7 +47,7 @@ beforeEach(() => {
 
 describe("the raw body archive", () => {
   async function open(rawBody: string, headers: Headers) {
-    const { abrirArquivoDoWebhook: openFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    const { openWebhookArchive: openFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
     return openFileDoWebhook(admin, {
       organizationId: "org-1",
       channelSessionId: "sessao-1",
@@ -107,7 +107,7 @@ describe("the raw body archive", () => {
   });
 
   it("close without id is no-op, not exception", async () => {
-    const { fecharArquivoDoWebhook: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    const { closeWebhookArchive: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
     await expect(
       closeFileDoWebhook(admin, null, { status: "processed", validSignature: true }),
     ).resolves.toBeUndefined();
@@ -115,7 +115,7 @@ describe("the raw body archive", () => {
   });
 
   it("the outcome closes the line", async () => {
-    const { fecharArquivoDoWebhook: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    const { closeWebhookArchive: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
     await closeFileDoWebhook(admin, "log-1", {
       status: "error",
       validSignature: false,
@@ -133,21 +133,21 @@ describe("the route calls the file on both sides", () => {
   it("open BEFORE processing", () => {
 
 
-    const opening = ROUTE.indexOf("abrirArquivoDoWebhook");
+    const opening = ROUTE.indexOf("openWebhookArchive");
     const processing = ROUTE.indexOf("await handleInboundWebhook");
     expect(opening).toBeGreaterThan(-1);
     expect(opening, "o arquivo abre depois do processamento").toBeLessThan(processing);
   });
 
   it("closes on ALL outcomes — success, decline, exception, invalid signature and other account", () => {
-    const fechamentos = [...ROUTE.matchAll(/await fecharArquivoDoWebhook\(/g)];
+    const fechamentos = [...ROUTE.matchAll(/await closeWebhookArchive\(/g)];
     expect(fechamentos.length, "algum desfecho deixa a linha eternamente 'received'").toBe(6);
   });
 });
 
 describe("the pre-flight of the definition", () => {
   async function check(values: Record<string, string> = {}) {
-    const { conferirDefinicao: checkDefinition } = await import("@/lib/channels/conferir-definicao");
+    const { verifyDefinition: checkDefinition } = await import("@/lib/channels/conferir-definicao");
     return checkDefinition(admin, {
       organizationId: "org-1",
       channelSessionId: "sessao-1",
@@ -207,7 +207,7 @@ describe("the pre-flight of the definition", () => {
   });
 
   it("requires name and language", async () => {
-    const { conferirDefinicao: checkDefinition } = await import("@/lib/channels/conferir-definicao");
+    const { verifyDefinition: checkDefinition } = await import("@/lib/channels/conferir-definicao");
     await expect(
       checkDefinition(admin, {
         organizationId: "org-1",
@@ -226,7 +226,7 @@ describe("pre-flight runs before choosing transportation", () => {
   it("applies to BOTH model submission paths", () => {
 
 
-    const preVoo = HANDLER.indexOf("await conferirDefinicao(");
+    const preVoo = HANDLER.indexOf("await verifyDefinition(");
     const choice = HANDLER.indexOf("externalId = adapter.sendTemplate");
     expect(preVoo).toBeGreaterThan(-1);
     expect(preVoo, "o pré-voo ficou depois da escolha de transporte").toBeLessThan(choice);

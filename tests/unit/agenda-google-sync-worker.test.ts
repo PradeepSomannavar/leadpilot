@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncCalendar } from "@/lib/agenda/google/calendar-executor";
 import { reconcileAppointment, tokenForConnection } from "@/lib/agenda/google/sync-executor";
-import { idDeEventoDoGoogle } from "@/lib/agenda/google/escrita";
+import { googleEventId } from "@/lib/agenda/google/escrita";
 vi.mock("@/lib/agenda/google/sync-executor", () => ({
   reconcileAppointment: vi.fn(),
   tokenForConnection: vi.fn(),
@@ -146,7 +146,7 @@ describe("paginated reading under original claim", () => {
   it("prefix without tuple is visible problem, never silence due to anti-echo", async () => {
     transport.mockResolvedValue(
       new Response(
-        JSON.stringify({ items: [{ ...event, id: idDeEventoDoGoogle(id) }], nextSyncToken: "new" }),
+        JSON.stringify({ items: [{ ...event, id: googleEventId(id) }], nextSyncToken: "new" }),
       ),
     );
     expect(await syncCalendar(db(), org, id, transport)).toBe("failed");

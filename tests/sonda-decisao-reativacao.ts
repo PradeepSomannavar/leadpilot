@@ -4,10 +4,10 @@ import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { BASE, login } from "./qa-helpers";
-import { propoeReativacao, venceReativacoes } from "@/lib/leads/reactivation";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { proposeReactivation, expireReactivations } from "@/lib/leads/reactivation";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
 
 
   const l1 = await createsLead();
-  const p1 = await propoeReativacao(admin, { organizationId: ORG, leadId: l1, coldHours: 24 });
+  const p1 = await proposeReactivation(admin, { organizationId: ORG, leadId: l1, coldHours: 24 });
 
 
   await admin.from("cron_jobs").update({ enabled: false })
@@ -76,18 +76,18 @@ async function main(): Promise<void> {
 
 
   const l2 = await createsLead();
-  const p2 = await propoeReativacao(admin, { organizationId: ORG, leadId: l2, coldHours: 24 });
+  const p2 = await proposeReactivation(admin, { organizationId: ORG, leadId: l2, coldHours: 24 });
   const r2 = await decide(l2, p2!.id, "dismiss");
   console.info(`2. RECUSAR → http ${r2.http} · timeline: ${JSON.stringify(await rows(l2))}`);
 
 
   const l3 = await createsLead();
-  const p3 = await propoeReativacao(admin, { organizationId: ORG, leadId: l3, coldHours: 24 });
+  const p3 = await proposeReactivation(admin, { organizationId: ORG, leadId: l3, coldHours: 24 });
   await admin.from("crm_lead_reactivations").update({
     proposed_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
     expires_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
   }).eq("id", p3!.id);
-  await venceReativacoes(admin, ORG);
+  await expireReactivations(admin, ORG);
   const r3 = await decide(l3, p3!.id, "accept");
   const code = (() => { try { return JSON.parse(r3.corpo).error?.code; } catch { return "?"; } })();
   console.info(`3. CORRIDA (venceu antes do clique) → http ${r3.http} · code=${code}`);
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
 
 
   const l4 = await createsLead();
-  const p4 = await propoeReativacao(admin, { organizationId: ORG, leadId: l4, coldHours: 24 });
+  const p4 = await proposeReactivation(admin, { organizationId: ORG, leadId: l4, coldHours: 24 });
   await decide(l4, p4!.id, "accept");
   const r4B = await decide(l4, p4!.id, "accept");
   console.info(`4. SEGUNDO CLIQUE → http ${r4B.http} (tem que ser 409) · linhas: ${(await rows(l4)).length} (tem que ser 1)`);

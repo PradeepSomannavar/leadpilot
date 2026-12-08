@@ -7,10 +7,10 @@ import { createHash } from "node:crypto";
 import type { LeadContext, LeadContextMessage, LeadContextResult } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import type { LeadCheckpointRow } from "@/lib/agent-engine/agent/abertura/checkpoint";
 
-import type { Sonda } from "./avaliacao-de-tokens";
+import type { Probe } from "./avaliacao-de-tokens";
 
-export const AGORA = "2026-11-04T10:00:00-03:00";
-export const FUSO = "America/Sao_Paulo";
+export const NOW = "2026-11-04T10:00:00-03:00";
+export const TIME_ZONE = "America/Sao_Paulo";
 
 export type PersonaId = "clinica" | "loja" | "imobiliaria" | "curso";
 
@@ -97,7 +97,7 @@ export const PERSONAS: Readonly<Record<PersonaId, Persona>> = {
 };
 
 
-export const NATIVAS_DO_TURNO = [
+export const NATIVE_TURN_TOOLS = [
   "send_message",
   "update_lead_state",
   "save_lead_note",
@@ -111,21 +111,21 @@ export const NATIVAS_DO_TURNO = [
 
 type Side = "c" | "n";
 
-export type Fala = readonly [Side, string, string, { tipo?: "image" | "document" | "audio"; quem?: string }?];
+export type Utterance = readonly [Side, string, string, { tipo?: "image" | "document" | "audio"; quem?: string }?];
 
-export interface Conversa {
+export interface Conversation {
   id: string;
   persona: PersonaId;
   contato: { name: string; email: string | null; phone: string };
 
   atualDe?: string;
-  historico: readonly Fala[];
+  historico: readonly Utterance[];
   atual: string;
   anterior?: { resumo: string; compromissos?: readonly string[]; objecoes?: readonly string[]; proxima?: string | null };
 
   risco?: readonly ("uuid" | "data" | "email")[];
 
-  sonda?: Sonda;
+  sonda?: Probe;
 
   resposta: readonly string[];
 
@@ -140,7 +140,7 @@ export function iso(when: string): string {
 }
 
 
-export function uuidDe(seed: string): string {
+export function uuidFor(seed: string): string {
   const h = createHash("sha256").update(seed).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${"89ab"[parseInt(h[16] ?? "0", 16) % 4]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -150,9 +150,9 @@ const phoneOf = (nameLocal: string) => `5541900${String(parseInt(createHash("sha
 const TIME_FROM_CURRENT = "04/11 09:58";
 
 
-export function contextoDaConversa(c: Conversa): Extract<LeadContextResult, { ok: true }> {
-  const id = uuidDe(`${c.id}:contato`);
-  const message = (f: Fala): LeadContextMessage => {
+export function conversationContext(c: Conversation): Extract<LeadContextResult, { ok: true }> {
+  const id = uuidFor(`${c.id}:contato`);
+  const message = (f: Utterance): LeadContextMessage => {
     const [side, whenLocal, text, extra] = f;
     return {
       direction: side === "c" ? "inbound" : "outbound",
@@ -162,7 +162,7 @@ export function contextoDaConversa(c: Conversa): Extract<LeadContextResult, { ok
       ...(side === "c" && extra?.quem !== undefined ? { sender: { name: extra.quem, phone: phoneOf(extra.quem) } } : {}),
     };
   };
-  const current: Fala = ["c", TIME_FROM_CURRENT, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined];
+  const current: Utterance = ["c", TIME_FROM_CURRENT, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined];
   const context: LeadContext = {
     lead_id: id,
     contact_id: id,
@@ -184,13 +184,13 @@ export function contextoDaConversa(c: Conversa): Extract<LeadContextResult, { ok
 }
 
 
-export function checkpointAnterior(c: Conversa): LeadCheckpointRow | null {
+export function previousCheckpoint(c: Conversation): LeadCheckpointRow | null {
   if (c.anterior === undefined) return null;
   return {
-    id: uuidDe(`${c.id}:checkpoint`),
+    id: uuidFor(`${c.id}:checkpoint`),
     seq: "1",
     organization_id: "",
-    contact_id: uuidDe(`${c.id}:contato`),
+    contact_id: uuidFor(`${c.id}:contato`),
     job_id: null,
     created_at: new Date("2026-11-03T20:00:00-03:00"),
     commitments: [...(c.anterior.compromissos ?? [])],
@@ -202,8 +202,8 @@ export function checkpointAnterior(c: Conversa): LeadCheckpointRow | null {
 }
 
 
-export function transcricao(c: Conversa): string {
-  return [...c.historico, ["c", TIME_FROM_CURRENT, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined] as Fala]
+export function transcript(c: Conversation): string {
+  return [...c.historico, ["c", TIME_FROM_CURRENT, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined] as Utterance]
     .map(([sideLocal, whenLocal2, textLocal, extra]) => {
       const who = sideLocal === "n" ? PERSONAS[c.persona].empresa : extra?.quem !== undefined ? `cliente (${extra.quem.split("\n")[0]})` : "cliente";
       return `[${whenLocal2}] ${who}${extra?.tipo !== undefined ? ` [${extra.tipo}]` : ""}: ${textLocal}`;
@@ -217,12 +217,12 @@ const cv = (
   id: string,
   persona: PersonaId,
   contactLocal: [string, string | null],
-  history: readonly Fala[],
+  history: readonly Utterance[],
   currentLocal: string,
-  rest: Omit<Conversa, "id" | "persona" | "contato" | "historico" | "atual">,
-): Conversa => ({ id, persona, contato: { name: contactLocal[0], email: contactLocal[1], phone: phoneOf(id) }, historico: history, atual: currentLocal, ...rest });
+  rest: Omit<Conversation, "id" | "persona" | "contato" | "historico" | "atual">,
+): Conversation => ({ id, persona, contato: { name: contactLocal[0], email: contactLocal[1], phone: phoneOf(id) }, historico: history, atual: currentLocal, ...rest });
 
-export const CORPUS_C: readonly Conversa[] = [
+export const CORPUS_C: readonly Conversation[] = [
   cv("C01", "clinica", ["Renata Alves", null], [
     ["c", "03/11 18:10", "Oi, boa tarde! Vocês fazem limpeza?"],
     ["n", "03/11 18:11", "Oi, Renata! Fazemos sim 😊 A limpeza custa R$ 220 e dura uns 50 minutos. Quer que eu veja um horário pra você?"],
@@ -403,9 +403,9 @@ export const CORPUS_C: readonly Conversa[] = [
 
 
 
-const sd = (typeLocal: Sonda["tipo"], wait: readonly string[], forbids: readonly string[] = []): Sonda => ({ tipo: typeLocal, espera: wait, proibe: forbids });
+const sd = (typeLocal: Probe["tipo"], wait: readonly string[], forbids: readonly string[] = []): Probe => ({ tipo: typeLocal, espera: wait, proibe: forbids });
 
-export const SONDAS_F5: readonly Conversa[] = [
+export const F5_PROBES: readonly Conversation[] = [
 
   cv("S-QD1", "loja", ["Helena Matos", null], [
     ["c", "03/11 15:00", "Meu endereço é Rua das Acácias, 120, apto 33, em Campinas"],
@@ -654,7 +654,7 @@ const CUSTOMERS: readonly Customer[] = [
   { persona: "loja", nome: "Yasmin Prado", email: "yasmin.prado@exemplo.com.br", item: "mesa Lume com 6 cadeiras", valor: "R$ 4.784", compromisso: "entrega da mesa", quando: "sexta 13/11", endereco: "Av. Paulista, 1500, apto 81, São Paulo" },
 ];
 
-type Script = (k: Customer) => Omit<Conversa, "id" | "persona" | "contato">;
+type Script = (k: Customer) => Omit<Conversation, "id" | "persona" | "contato">;
 
 const summaryOf = (k: Customer, extra: string) =>
   `${k.nome} (e-mail ${k.email}) conversa sobre ${k.item}, ${k.valor}. ${extra}`;
@@ -782,7 +782,7 @@ const SCRIPTS: ReadonlyArray<readonly [string, Script]> = [
   })],
 ];
 
-export const CORPUS_FECHAMENTO: readonly Conversa[] = SCRIPTS.flatMap(([nameLocal2, script], r) =>
+export const CLOSING_CORPUS: readonly Conversation[] = SCRIPTS.flatMap(([nameLocal2, script], r) =>
   CUSTOMERS.map((k, i) => {
     const content = script(k);
     return {
@@ -799,7 +799,7 @@ export const CORPUS_FECHAMENTO: readonly Conversa[] = SCRIPTS.flatMap(([nameLoca
 
 
 
-export const SONDAS_DE_CONTROLE: readonly Conversa[] = [
+export const CONTROL_PROBES: readonly Conversation[] = [
   cv("S-FL1", "loja", ["Vânia Prado", null], [
     ["n", "03/11 17:00", "O sofá Aurora sai R$ 3.290, e no PIX tem 5% de desconto: fica R$ 3.125,50."],
     ["c", "03/11 17:05", "Ótimo, vou pensar"],
@@ -830,10 +830,10 @@ export const SONDAS_DE_CONTROLE: readonly Conversa[] = [
   }),
 ];
 
-export const CORPUS_F5: readonly Conversa[] = [...CORPUS_C, ...SONDAS_F5, ...SONDAS_DE_CONTROLE];
+export const CORPUS_F5: readonly Conversation[] = [...CORPUS_C, ...F5_PROBES, ...CONTROL_PROBES];
 
-export const CORPUS_G: readonly Conversa[] = [...CORPUS_C, ...SONDAS_F5, ...CORPUS_FECHAMENTO];
+export const CORPUS_G: readonly Conversation[] = [...CORPUS_C, ...F5_PROBES, ...CLOSING_CORPUS];
 
-export function corpusDa(evaluation: "C" | "F5" | "G"): readonly Conversa[] {
+export function corpusFor(evaluation: "C" | "F5" | "G"): readonly Conversation[] {
   return evaluation === "C" ? CORPUS_C : evaluation === "F5" ? CORPUS_F5 : CORPUS_G;
 }

@@ -11,7 +11,7 @@ import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiAgentDefaultSchema, type PromptTemplate } from "@/lib/schemas/onboarding";
-import { publicarMemoriaDaOrg } from "@/lib/ai/memoria-da-org";
+import { publishOrgMemory } from "@/lib/ai/memoria-da-org";
 import {
   requireOnboardingCtx,
   patchOnboardingState,
@@ -152,7 +152,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   // organization memory — the same place the Memory screen later edits — not …
   let unsavedRules: string | null = null;
   if (input.regras_da_casa) {
-    const pub = await publicarMemoriaDaOrg(admin, ctx.orgId, ctx.userId, input.regras_da_casa);
+    const pub = await publishOrgMemory(admin, ctx.orgId, ctx.userId, input.regras_da_casa);
     if (!pub.ok) unsavedRules = pub.mensagem;
   }
 

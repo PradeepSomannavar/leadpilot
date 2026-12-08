@@ -2,24 +2,24 @@
 
 import { z } from "zod";
 
-import { ehFormaDeValorPermitida, ehNomeDeToken } from "@/lib/branding/formas-de-valor";
+import { isAllowedValueForm, isTokenName } from "@/lib/branding/formas-de-valor";
 
 /**
  * As paletas que uma extensão pode oferecer como tema. São as MESMAS cinco do
  * laboratório `app/design/lib/tokens.ts` (PALETTES), vertidas para cá como a …
  */
-export const PALETAS_DE_TEMA = ["sage", "clay", "mist", "plum", "olive"] as const;
-export type PaletaDeTema = (typeof PALETAS_DE_TEMA)[number];
+export const THEME_PALETTES = ["sage", "clay", "mist", "plum", "olive"] as const;
+export type ThemePalette = (typeof THEME_PALETTES)[number];
 
-export function ehPaletaDeTema(valor: unknown): valor is PaletaDeTema {
-  return (PALETAS_DE_TEMA as readonly unknown[]).includes(valor);
+export function isThemePalette(valor: unknown): valor is ThemePalette {
+  return (THEME_PALETTES as readonly unknown[]).includes(valor);
 }
 
 /**
  * A allowlist de CHAVE do tema de extensão: só estes tokens podem ser
  * sobrescritos.
  */
-export const CHAVES_DE_TOKEN_DO_TEMA = [
+export const THEME_TOKEN_KEYS = [
   "--color-bg",
   "--color-surface",
   "--color-surface-elevated",
@@ -44,20 +44,20 @@ export const CHAVES_DE_TOKEN_DO_TEMA = [
   "--color-accent-soft",
   "--color-accent-hover",
 ] as const;
-export type ChaveDeTokenDoTema = (typeof CHAVES_DE_TOKEN_DO_TEMA)[number];
+export type ThemeTokenKey = (typeof THEME_TOKEN_KEYS)[number];
 
-type TokenMap = Partial<Record<ChaveDeTokenDoTema, string>>;
+type TokenMap = Partial<Record<ThemeTokenKey, string>>;
 
 const mapOfTokens = () =>
   z
     .object(
       Object.fromEntries(
-        CHAVES_DE_TOKEN_DO_TEMA.map((key) => [
+        THEME_TOKEN_KEYS.map((key) => [
           key,
           z
             .string()
             .min(1)
-            .refine(ehFormaDeValorPermitida, {
+            .refine(isAllowedValueForm, {
               message: "token value outside the allowed forms (#rrggbb, rgb(), rgba(), var(--…))",
             })
             .optional(),
@@ -68,7 +68,7 @@ const mapOfTokens = () =>
 
 
 
-export function chavesSemParNoEscuro(tema: {
+export function keysWithoutDarkCounterpart(tema: {
   readonly claro: Readonly<Record<string, unknown>>;
   readonly escuro: Readonly<Record<string, unknown>>;
 }): string[] {
@@ -77,15 +77,15 @@ export function chavesSemParNoEscuro(tema: {
   );
 }
 
-export const esquemaDaContribuicaoDeTema = z
+export const themeContributionSchema = z
   .object({
-    palette: z.enum(PALETAS_DE_TEMA),
+    palette: z.enum(THEME_PALETTES),
     claro: mapOfTokens(),
     escuro: mapOfTokens(),
   })
   .strict()
   .superRefine((tema, ctx) => {
-    const withoutPair = chavesSemParNoEscuro(tema);
+    const withoutPair = keysWithoutDarkCounterpart(tema);
     if (withoutPair.length > 0) {
       ctx.addIssue({
         code: "custom",
@@ -95,17 +95,17 @@ export const esquemaDaContribuicaoDeTema = z
     }
   });
 
-export type TemaDeExtensao = z.infer<typeof esquemaDaContribuicaoDeTema>;
+export type ExtensionTheme = z.infer<typeof themeContributionSchema>;
 
-export function ehTemaDeExtensao(valor: unknown): valor is TemaDeExtensao {
-  return esquemaDaContribuicaoDeTema.safeParse(valor).success;
+export function isExtensionTheme(valor: unknown): valor is ExtensionTheme {
+  return themeContributionSchema.safeParse(valor).success;
 }
 
 /**
  * O escopo do tema da ORGANIZAÇÃO: o mesmo padrão de `ESCOPO_DA_ORGANIZACAO`
  * (`lib/branding/css.ts`), com o marcador próprio `[data-tema-extensao]` …
  */
-export const ESCOPO_DO_TEMA_DA_ORGANIZACAO = [
+export const ORGANIZATION_THEME_SCOPE = [
   [":root:has([data-tema-extensao]), body:has([data-tema-extensao])", "claro"],
   [
     ':root[data-theme="dark"]:has([data-tema-extensao]), [data-theme="dark"] body:has([data-tema-extensao])',
@@ -114,7 +114,7 @@ export const ESCOPO_DO_TEMA_DA_ORGANIZACAO = [
 ] as const;
 
 
-export const ESCOPO_DA_INSTALACAO = [
+export const INSTALLATION_SCOPE = [
   [":root:root", "claro"],
   [':root:root[data-theme="dark"]', "escuro"],
 ] as const;
@@ -126,7 +126,7 @@ export const ESCOPO_DA_INSTALACAO = [
 const ACTION_COLOR_PREFIX = "--color-accent";
 
 
-export function semAsChavesDaCorDeAcao(tema: TemaDeExtensao | null): TemaDeExtensao | null {
+export function withoutActionColorKeys(tema: ExtensionTheme | null): ExtensionTheme | null {
   if (tema === null) return null;
   const filterLocal = (mapLocal: TokenMap): TokenMap =>
     Object.fromEntries(
@@ -143,7 +143,7 @@ function forDiagnostics(valor: string): string {
   return short.replace(/#[0-9a-fA-F]{3,8}/g, "#…");
 }
 
-export type MotivoDoTema = {
+export type ThemeReason = {
   readonly codigo:
     | "chave_fora_da_allowlist"
     | "valor_fora_da_régua"
@@ -153,10 +153,10 @@ export type MotivoDoTema = {
   readonly detalhe: string;
 };
 
-export type CssDoTemaDeExtensao = {
+export type ExtensionThemeCss = {
 
   readonly css: string | null;
-  readonly motivos: readonly MotivoDoTema[];
+  readonly motivos: readonly ThemeReason[];
 };
 
 function block(selector: string, decls: readonly (readonly [string, string])[]): string {
@@ -171,14 +171,14 @@ function declarationsOf(mapLocal2: TokenMap): Array<[string, string]> {
 }
 
 
-export function cssDaExtensaoDeTema(
-  tema: TemaDeExtensao | null,
-  scope: readonly (readonly [string, string])[] = ESCOPO_DO_TEMA_DA_ORGANIZACAO,
-): CssDoTemaDeExtensao {
-  const reasons: MotivoDoTema[] = [];
+export function extensionThemeCss(
+  tema: ExtensionTheme | null,
+  scope: readonly (readonly [string, string])[] = ORGANIZATION_THEME_SCOPE,
+): ExtensionThemeCss {
+  const reasons: ThemeReason[] = [];
   if (tema === null) return { css: null, motivos: reasons };
 
-  const withoutPairLocal = chavesSemParNoEscuro(tema);
+  const withoutPairLocal = keysWithoutDarkCounterpart(tema);
   if (withoutPairLocal.length > 0) {
     reasons.push({
       codigo: "sem_par_no_escuro",
@@ -208,7 +208,7 @@ export function cssDaExtensaoDeTema(
       return { css: null, motivos: reasons };
     }
     for (const [nome, valor] of decls) {
-      if (!ehNomeDeToken(nome)) {
+      if (!isTokenName(nome)) {
         reasons.push({
           codigo: "chave_fora_da_allowlist",
           alvo: forDiagnostics(nome),
@@ -216,7 +216,7 @@ export function cssDaExtensaoDeTema(
         });
         return { css: null, motivos: reasons };
       }
-      if (!(CHAVES_DE_TOKEN_DO_TEMA as readonly string[]).includes(nome)) {
+      if (!(THEME_TOKEN_KEYS as readonly string[]).includes(nome)) {
         reasons.push({
           codigo: "chave_fora_da_allowlist",
           alvo: forDiagnostics(nome),
@@ -224,7 +224,7 @@ export function cssDaExtensaoDeTema(
         });
         return { css: null, motivos: reasons };
       }
-      if (!ehFormaDeValorPermitida(valor)) {
+      if (!isAllowedValueForm(valor)) {
         reasons.push({
           codigo: "valor_fora_da_régua",
           alvo: nome,
@@ -252,20 +252,20 @@ export function cssDaExtensaoDeTema(
 }
 
 
-export type LeituraDeTemaDaOrganizacao = {
+export type OrganizationThemeRead = {
   readonly configuracao: { readonly theme?: unknown };
   readonly contribuicao: unknown;
 };
 
 
-export function temaAplicavel(
-  rowsLocal: readonly LeituraDeTemaDaOrganizacao[],
-): TemaDeExtensao | null {
-  const candidates: TemaDeExtensao[] = [];
+export function applicableTheme(
+  rowsLocal: readonly OrganizationThemeRead[],
+): ExtensionTheme | null {
+  const candidates: ExtensionTheme[] = [];
   for (const row of rowsLocal) {
     const themeRaw = (row.contribuicao as { theme?: unknown } | null)?.theme;
     if (themeRaw === undefined) continue;
-    const tema = esquemaDaContribuicaoDeTema.safeParse(themeRaw);
+    const tema = themeContributionSchema.safeParse(themeRaw);
     if (!tema.success) continue;
 
     if (row.configuracao.theme !== tema.data.palette) continue;
@@ -278,7 +278,7 @@ export function temaAplicavel(
  * Normaliza UMA linha do select aninhado de `organization_extensions` para a
  * forma que `temaAplicavel` entende, sem confiar no formato exato que o …
  */
-export function linhaBrutaDeTema(rowLocal: unknown): LeituraDeTemaDaOrganizacao | null {
+export function rawThemeRow(rowLocal: unknown): OrganizationThemeRead | null {
   if (typeof rowLocal !== "object" || rowLocal === null) return null;
   const r = rowLocal as Record<string, unknown>;
   const config =

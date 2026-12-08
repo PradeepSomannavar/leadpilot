@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTenantHealth } from "@/hooks/useTenantHealth";
@@ -17,7 +17,7 @@ interface TenantHealthClientProps {
 // Component
 
 export function TenantHealthClient({ id }: TenantHealthClientProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { data, isLoading, isError, isFetching, dataUpdatedAt } = useTenantHealth(id);
 

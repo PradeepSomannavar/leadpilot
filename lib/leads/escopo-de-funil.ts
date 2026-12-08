@@ -1,10 +1,10 @@
 
 
 
-export const ESCOPO_VAZIO: readonly string[] = [];
+export const EMPTY_SCOPE: readonly string[] = [];
 
 
-export type AlvoDeFunil =
+export type PipelineTarget =
 
   | "pipeline_no_argumento"
 
@@ -19,7 +19,7 @@ export type AlvoDeFunil =
    */
   | "sem_funil";
 
-export const ALVO_DE_FUNIL: Record<string, AlvoDeFunil> = {
+export const PIPELINE_TARGET: Record<string, PipelineTarget> = {
 
   crm_create_lead: "pipeline_no_argumento",
   crm_update_lead: "funil_vem_do_lead",
@@ -92,14 +92,14 @@ export const ALVO_DE_FUNIL: Record<string, AlvoDeFunil> = {
 };
 
 
-export type ResolucaoDeContato =
+export type ContactResolution =
   | { tipo: "lead"; leadId: string }
 
   | { tipo: "sem_lead" }
 
   | { tipo: "ambiguo"; quantos: number };
 
-export type VereditoDoEscopo =
+export type ScopeVerdict =
   | { permitido: true }
   /** O funil existe e não está marcado: restrição DELIBERADA de quem configurou. */
   | { permitido: false; motivo: "funil_fora_do_escopo"; pipelineId: string }
@@ -110,11 +110,11 @@ export type VereditoDoEscopo =
 
   | { permitido: false; motivo: "indisponivel"; detalhe?: string };
 
-export function podeOperarNoFunil(
+export function canOperateInPipeline(
   scope: readonly string[] | null | undefined,
   pipelineId: string | null | undefined,
-): VereditoDoEscopo {
-  const markedItems = scope ?? ESCOPO_VAZIO;
+): ScopeVerdict {
+  const markedItems = scope ?? EMPTY_SCOPE;
   if (markedItems.length === 0) return { permitido: false, motivo: "escopo_vazio" };
   if (!pipelineId) {
     // Sem saber o funil não há como autorizar — mas isto é falta de INFORMAÇÃO,
@@ -127,20 +127,20 @@ export function podeOperarNoFunil(
 }
 
 
-export async function podeChamarFerramenta(entry: {
+export async function canCallTool(entry: {
   ferramenta: string;
   argumentos: Record<string, unknown>;
   escopo: readonly string[] | null | undefined;
   ehEscrita: boolean;
   resolvePipelineDoLead: (leadId: string) => Promise<string | null>;
 
-  resolveLeadDoContato?: (contactId: string) => Promise<ResolucaoDeContato>;
-}): Promise<VereditoDoEscopo> {
+  resolveLeadDoContato?: (contactId: string) => Promise<ContactResolution>;
+}): Promise<ScopeVerdict> {
 
 
   if (!entry.ehEscrita) return { permitido: true };
 
-  const target = ALVO_DE_FUNIL[entry.ferramenta];
+  const target = PIPELINE_TARGET[entry.ferramenta];
   if (target === undefined) {
 
 
@@ -158,7 +158,7 @@ export async function podeChamarFerramenta(entry: {
 
     case "pipeline_no_argumento": {
       const p = entry.argumentos.pipeline_id;
-      return podeOperarNoFunil(entry.escopo, typeof p === "string" ? p : null);
+      return canOperateInPipeline(entry.escopo, typeof p === "string" ? p : null);
     }
 
     case "alvo_polimorfico": {
@@ -190,7 +190,7 @@ export async function podeChamarFerramenta(entry: {
         return { permitido: false, motivo: "indisponivel", detalhe: "resolvedor de contato ausente" };
       }
 
-      let r: ResolucaoDeContato;
+      let r: ContactResolution;
       try {
         r = await entry.resolveLeadDoContato(contactId);
       } catch (e) {
@@ -236,7 +236,7 @@ async function resolveByLead(
     resolvePipelineDoLead: (leadId: string) => Promise<string | null>;
   },
   leadId: string,
-): Promise<VereditoDoEscopo> {
+): Promise<ScopeVerdict> {
   let pipelineId: string | null;
   try {
     pipelineId = await entry.resolvePipelineDoLead(leadId);
@@ -252,11 +252,11 @@ async function resolveByLead(
   if (pipelineId === null) {
     return { permitido: false, motivo: "indisponivel", detalhe: "lead not found" };
   }
-  return podeOperarNoFunil(entry.escopo, pipelineId);
+  return canOperateInPipeline(entry.escopo, pipelineId);
 }
 
 
-export function recusaParaOModelo(v: VereditoDoEscopo): string | null {
+export function rejectionForModel(v: ScopeVerdict): string | null {
   if (v.permitido) return null;
   switch (v.motivo) {
     case "escopo_vazio":

@@ -3,8 +3,8 @@ const mocks = vi.hoisted(() => ({ marca: vi.fn(), linha: vi.fn(), lingua: { valo
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(mocks.lingua.valor ? { "accept-language": mocks.lingua.valor } : {}),
 }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: mocks.marca }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: mocks.linha }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: mocks.marca }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: mocks.linha }));
 import manifest, { dynamic } from "@/app/manifest";
 beforeEach(() => {
   mocks.lingua.valor = null;

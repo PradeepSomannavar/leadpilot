@@ -4,10 +4,10 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { InboxLayout } from "@/components/inbox/InboxLayout";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { lerRascunho, type AvisoDeRascunho } from "@/lib/inbox/rascunho-sugerido";
-import { carregarModulosDaLateral } from "@/app/actions/inbox/modulosDaLateral";
+import { readDraft, type DraftNotice } from "@/lib/inbox/rascunho-sugerido";
+import { loadSidebarModules } from "@/app/actions/inbox/modulosDaLateral";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox" };
@@ -27,13 +27,13 @@ export default async function InboxPage({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
         <p>
-          {traduzir(
+          {translate(
             "You don't have any active organization. Set up your organization or accept an invite.",
             language,
           )}
         </p>
         <Link className="text-primary underline underline-offset-4" href="/get-started">
-          {traduzir("Set up my organization", language)}
+          {translate("Set up my organization", language)}
         </Link>
       </div>
     );
@@ -43,15 +43,15 @@ export default async function InboxPage({
   // same reason as `sidebar_collapsed` (`app/app/layout.tsx`):
   const panelCollapsed = (await cookies()).get("inbox_painel_recolhido")?.value === "1";
   // THIS PERSON'S SIDEBAR (#3008): which modules and in what order.
-  const { modulos: sidebarModules } = await carregarModulosDaLateral();
+  const { modulos: sidebarModules } = await loadSidebarModules();
   // ?rascunho= is the inbox endpoint of issue #1611: the text lives on the
   // server, and the URL carries only the ID.
-  let draftNotice: AvisoDeRascunho | null = null;
+  let draftNotice: DraftNotice | null = null;
   if (draft && id) {
     const db = await createClient();
     draftNotice = {
       conversationId: id,
-      leitura: await lerRascunho(db, {
+      leitura: await readDraft(db, {
         organizationId: activeOrg.orgId,
         conversationId: id,
         draftId: draft,

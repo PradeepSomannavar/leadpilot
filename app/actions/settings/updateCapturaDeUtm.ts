@@ -1,21 +1,21 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Saves WHERE the UTM capture address sends whoever clicked the landing page
  * button — the WhatsApp number and the pre-filled text.
  */
-export type UpdateCapturaDeUtmResult =
+export type UpdateUtmCaptureResult =
   | { ok: true }
   | {
       ok: false;
@@ -50,11 +50,11 @@ const entradaSchema = z.object({
   enabled: z.boolean(),
 });
 
-export type CapturaDeUtmInput = z.input<typeof entradaSchema>;
+export type UtmCaptureInput = z.input<typeof entradaSchema>;
 
-export async function updateCapturaDeUtm(
-  input: CapturaDeUtmInput,
-): Promise<UpdateCapturaDeUtmResult> {
+export async function updateUtmCapture(
+  input: UtmCaptureInput,
+): Promise<UpdateUtmCaptureResult> {
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
@@ -65,10 +65,10 @@ export async function updateCapturaDeUtm(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
@@ -97,7 +97,7 @@ export async function updateCapturaDeUtm(
     resourceType: table,
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     // The number goes into the record because it decides where paid traffic
     // is sent — who changed it, and to which number, is the audit question.

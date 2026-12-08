@@ -5,7 +5,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { lerAcervoDoCanal, salvarAcervoDoCanal } from "@/lib/channels/acervo-do-historico";
+import { readChannelArchive, saveChannelArchive } from "@/lib/channels/acervo-do-historico";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -19,7 +19,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
-  const value = await lerAcervoDoCanal(createAdminClient(), auth.org.orgId, id);
+  const value = await readChannelArchive(createAdminClient(), auth.org.orgId, id);
   if (value === null) return fail("not_found", "Channel not found.", 404, { requestId });
   return ok({ guardar_historico: value }, { requestId });
 }
@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   if (!parsed.success) return fail("validation_failed", "Say whether this number's history should be kept.", 422, { requestId });
   // Save and immediately try to apply it to the existing session. If the channel does not respond, the
   // option remains saved and takes effect the next time the session starts:
-  const saved = await salvarAcervoDoCanal(createAdminClient(), auth.org.orgId, id, parsed.data.guardar_historico);
+  const saved = await saveChannelArchive(createAdminClient(), auth.org.orgId, id, parsed.data.guardar_historico);
   if (!saved) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
     action: "channel.acervo_updated",

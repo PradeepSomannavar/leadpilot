@@ -1,9 +1,9 @@
 /** GET /api/v1/webhooks/cadencia-pixel/:token — the open tracking pixel. */
 import type { NextRequest } from "next/server";
 
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
-import { registrarFalhaDeToken, tokenFailureLimited } from "@/lib/auth/rate-limit";
-import { verifyCadenciaLink } from "@/lib/cadencias/token";
+import { cadencesOn } from "@/lib/cadencias/modulo";
+import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
+import { verifyCadenceLink } from "@/lib/cadencias/token";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -34,12 +34,12 @@ export async function GET(
 ): Promise<Response> {
   const { token } = await ctx.params;
   if (await tokenFailureLimited(token)) return pixelResponse();
-  const payload = verifyCadenciaLink(token, "abertura");
-  if (!payload) { await registrarFalhaDeToken(token); return pixelResponse(); }
+  const payload = verifyCadenceLink(token, "abertura");
+  if (!payload) { await recordTokenFailure(token); return pixelResponse(); }
 
   const admin = createAdminClient();
   try {
-    if (!(await cadenciasLigadas(admin, payload.organization_id))) return pixelResponse();
+    if (!(await cadencesOn(admin, payload.organization_id))) return pixelResponse();
     const { data: enrollment, error: readError } = await admin.from("email_cadence_enrollments")
       .select("id, rastreio_consentido").eq("id", payload.enrollment_id)
       .eq("organization_id", payload.organization_id).maybeSingle();

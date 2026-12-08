@@ -7,24 +7,24 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
-import { fail, ok, comIdDaRequisicao } from "@/lib/api/wrappers";
+import { fail, ok, withRequestId } from "@/lib/api/wrappers";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
-import { appDaMeta } from "@/lib/channels/meta/app";
+import { metaApp } from "@/lib/channels/meta/app";
 import { verificationChallenge } from "@/lib/channels/meta/webhook";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { registrarCaptacao, type MotivoDaRecusa } from "@/lib/webhooks/captacao";
+import { recordLeadCapture, type RejectionReason } from "@/lib/webhooks/captacao";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { CABECALHO_DA_ASSINATURA_DA_META, assinaturaDaMetaConfere, idadeDoSinal } from "@/lib/leads/lead-ads/assinatura";
-import { entradaDoLeadDoFormulario, type FonteDoLeadAds } from "@/lib/leads/lead-ads/entrada";
+import { META_SIGNATURE_HEADER, isMetaSignatureValid, signalAge } from "@/lib/leads/lead-ads/assinatura";
+import { entradaDoLeadDoFormulario, type LeadAdsSource } from "@/lib/leads/lead-ads/entrada";
 import {
-  leadComRespostas,
-  lerLeadsDoFormularioMeta,
+  leadWithAnswers,
+  readMetaFormLeads,
   type LeadDoFormulario,
-  type MotivoDoDescarte,
+  type DiscardReason,
 } from "@/lib/leads/lead-ads/payload";
-import { buscarRespostasDoLead, type ResultadoDaBusca } from "@/lib/leads/lead-ads/respostas-na-meta";
+import { fetchLeadAnswers, type SearchResult } from "@/lib/leads/lead-ads/respostas-na-meta";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,7 +49,7 @@ const DELIVERIES_PER_MINUTE = 300;
  * The reason an ignored lead appears in the "Leads received" screen. Only the
  * ignored ones that HAVE a owning source get in there:
  */
-const REASON_ON_SCREEN: Partial<Record<string, MotivoDaRecusa>> = {
+const REASON_ON_SCREEN: Partial<Record<string, RejectionReason>> = {
   sem_field_data: "lead_ads_sem_respostas",
   sem_respostas_na_meta: "lead_ads_busca_falhou",
   pagina_desligada: "lead_ads_fonte_pausada",
@@ -89,7 +89,7 @@ function doorSource(row: Record<string, unknown>): DoorSource {
   };
 }
 
-function asLeadAdsSource(source: DoorSource): FonteDoLeadAds {
+function asLeadAdsSource(source: DoorSource): LeadAdsSource {
   return {
     id: source.id,
     organizationId: source.organizationId,
@@ -104,7 +104,7 @@ function asLeadAdsSource(source: DoorSource): FonteDoLeadAds {
  * parser's: this is where the decision that depends on the source configuration lives.
  */
 type IgnoredReason =
-  | MotivoDoDescarte
+  | DiscardReason
   /** The notification did not bring the answers and fetching is off on this source. */
   | "sem_field_data"
   /** Fetching is on and returned no answers: see `detalhe`. */
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
   // `ctx.params` is read even unused: in App Router the path parameter composes the
   // route, and ignoring it would leave an implicit `await` for whoever reads later.
   await ctx.params;
-  const { verifyToken } = await appDaMeta();
+  const { verifyToken } = await metaApp();
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
   // The refusal goes out through `fail()` (X-Request-Id in the log, #3971): the platform only
   // checks the body of the 200 response, so the JSON envelope changes nothing for it.
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
 
   // Plain text, without our API's `{data:…}` wrapper: the platform compares the
   // body with the challenge it sent, and a JSON envelope fails the URL. …
-  return comIdDaRequisicao(
+  return withRequestId(
     new NextResponse(challenge, {
       status: 200,
       headers: { "content-type": "text/plain" },
@@ -189,10 +189,10 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
 
   // The signature comes FIRST and over the RAW body — before any parse,
   // because parsing an untrusted body only to refuse it later is work for free. …
-  const { appSecret } = await appDaMeta();
-  const signatureRefusal = assinaturaDaMetaConfere(
+  const { appSecret } = await metaApp();
+  const signatureRefusal = isMetaSignatureValid(
     body,
-    req.headers.get(CABECALHO_DA_ASSINATURA_DA_META),
+    req.headers.get(META_SIGNATURE_HEADER),
     appSecret ?? null,
   );
   if (signatureRefusal !== null) {
@@ -216,7 +216,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
     return fail("unauthorized", signatureRefusal, 401, { requestId });
   }
 
-  const leitura = lerLeadsDoFormularioMeta(body);
+  const leitura = readMetaFormLeads(body);
   if (!leitura.ok) {
     // 400 and not 200: JSON outside the contract is not "an event that does not interest us",
     // it is the wire having changed — and this route's generous 200 exists for the second …
@@ -285,10 +285,10 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
         });
         continue;
       }
-      complete = leadComRespostas(lead, busca.respostas);
+      complete = leadWithAnswers(lead, busca.respostas);
     }
 
-    const age = idadeDoSinal(lead.entradaEm, now);
+    const age = signalAge(lead.entradaEm, now);
     if (age.atrasada) {
       logger.info("[lead-ads] entrega recebida com atraso — entra e fica marcada", {
         request_id: requestId,
@@ -305,7 +305,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   for (const { lead, fonte: source, ignorado: ignoredLead } of withOwner) {
     // Whoever operates the source sees the lead the platform announced and that did not come in, with the
     // reason, in the "Leads received" screen — without opening a server log.
-    await registrarCaptacao(admin, {
+    await recordLeadCapture(admin, {
       organizationId: source.organizationId,
       webhookSourceId: source.id,
       sourceName: source.nome,
@@ -423,7 +423,7 @@ async function completeAnswers(
   source: DoorSource,
   lead: LeadDoFormulario,
   cache: Map<string, string | null>,
-): Promise<ResultadoDaBusca> {
+): Promise<SearchResult> {
   if (!source.buscaLigada) return { ok: false, motivo: "busca_desligada" };
   if (!source.tokenCifrado) return { ok: false, motivo: "sem_token_da_pagina" };
 
@@ -436,5 +436,5 @@ async function completeAnswers(
     // outcome as "has none": nothing comes in, and the reason says which of the two it was.
   if (!token) return { ok: false, motivo: "token_indecifravel" };
 
-  return buscarRespostasDoLead({ leadgenId: lead.leadgenId, token });
+  return fetchLeadAnswers({ leadgenId: lead.leadgenId, token });
 }

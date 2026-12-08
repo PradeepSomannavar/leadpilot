@@ -4,29 +4,29 @@ import {
   readResults as readResultsDaApify,
   readSearch as readSearchDaApify,
   startSearch as startSearchDaApify,
-  type OpcoesDaBusca,
+  type SearchOptions,
 } from "./provider";
-import { provedorLocalHttp, validarCredencialLocalHttp } from "./provedor-local-http";
-import { provedorScavio, validarCredencialScavio } from "./provedor-scavio";
-import { provedorDeTeste } from "./provedor-teste";
+import { localHttpProvider, validateLocalHttpCredential } from "./provedor-local-http";
+import { scavioProvider, validateScavioCredential } from "./provedor-scavio";
+import { testProvider } from "./provedor-teste";
 import type { SearchInput } from "./schema";
 
-export interface DadosDaExecucao {
+export interface ExecutionData {
   id: string;
   status: string;
   defaultDatasetId?: string;
   usageTotalUsd?: number;
 }
 
-export interface ProvedorDeBusca {
-  startSearch(key: string, input: SearchInput, options?: OpcoesDaBusca): Promise<DadosDaExecucao>;
-  readSearch(keyLocal: string, id: string): Promise<DadosDaExecucao>;
+export interface SearchProvider {
+  startSearch(key: string, input: SearchInput, options?: SearchOptions): Promise<ExecutionData>;
+  readSearch(keyLocal: string, id: string): Promise<ExecutionData>;
   readResults(keyLocal2: string, dataset: string, limit: number): Promise<Record<string, unknown>[]>;
 }
 
 /** Cada escolha traz o provedor E a régua de credencial daquela fonte. */
 interface RecordOfProvider {
-  provedor: ProvedorDeBusca;
+  provedor: SearchProvider;
   validarCredencial: (keyLocal3: string) => Promise<void>;
   /**
    * Esta escolha exige uma credencial SALVA por organização (`credential()`,
@@ -35,7 +35,7 @@ interface RecordOfProvider {
   exigeCredencialDaOrganizacao: boolean;
 }
 
-export const PROVEDOR_PADRAO = "apify";
+export const DEFAULT_PROVIDER = "apify";
 
 const RECORD: Record<string, RecordOfProvider> = {
   apify: {
@@ -50,7 +50,7 @@ const RECORD: Record<string, RecordOfProvider> = {
     exigeCredencialDaOrganizacao: true,
   },
   teste: {
-    provedor: provedorDeTeste,
+    provedor: testProvider,
     validarCredencial: async (keyLocal5) => {
       if (!keyLocal5.trim())
         throw new ProspectingError("Enter the test provider's search key.");
@@ -58,18 +58,18 @@ const RECORD: Record<string, RecordOfProvider> = {
     exigeCredencialDaOrganizacao: true,
   },
   "local-http": {
-    provedor: provedorLocalHttp,
-    validarCredencial: validarCredencialLocalHttp,
+    provedor: localHttpProvider,
+    validarCredencial: validateLocalHttpCredential,
     exigeCredencialDaOrganizacao: false,
   },
   scavio: {
-    provedor: provedorScavio,
-    validarCredencial: validarCredencialScavio,
+    provedor: scavioProvider,
+    validarCredencial: validateScavioCredential,
     exigeCredencialDaOrganizacao: true,
   },
 };
 
-export interface FonteDeSettings {
+export interface SettingsSource {
   query(sql: string, params?: unknown[]): Promise<{ rows: { settings?: unknown }[] }>;
 }
 
@@ -81,11 +81,11 @@ function choiceInSettings(settings: unknown): string | null {
   return typeof provider === "string" && provider.trim() ? provider.trim() : null;
 }
 
-async function choice(database: FonteDeSettings, organization: string): Promise<string> {
+async function choice(database: SettingsSource, organization: string): Promise<string> {
   const { rows } = await database.query("select settings from organizations where id=$1", [
     organization,
   ]);
-  return choiceInSettings(rows[0]?.settings) ?? PROVEDOR_PADRAO;
+  return choiceInSettings(rows[0]?.settings) ?? DEFAULT_PROVIDER;
 }
 
 function availableInThisEnvironment(name: string): boolean {
@@ -101,10 +101,10 @@ function recordOfChoice(nameLocal: string): RecordOfProvider {
   return record;
 }
 
-export async function provedorDaOrganizacao(
-  databaseLocal: FonteDeSettings,
+export async function organizationProvider(
+  databaseLocal: SettingsSource,
   organizationLocal: string,
-): Promise<ProvedorDeBusca> {
+): Promise<SearchProvider> {
   return recordOfChoice(await choice(databaseLocal, organizationLocal)).provedor;
 }
 
@@ -112,16 +112,16 @@ export async function provedorDaOrganizacao(
  * A escolha desta organização exige uma credencial salva (`credential()`,
  * `store.ts`)? `false` só para o `local-http` (#2942), cuja URL vem da …
  */
-export async function provedorExigeCredencialDaOrganizacao(
-  databaseLocal2: FonteDeSettings,
+export async function providerRequiresOrganizationCredential(
+  databaseLocal2: SettingsSource,
   organizationLocal2: string,
 ): Promise<boolean> {
   return recordOfChoice(await choice(databaseLocal2, organizationLocal2)).exigeCredencialDaOrganizacao;
 }
 
 /** A régua de credencial do provedor escolhido — sem escolha, a Apify de sempre (`users/me`). */
-export async function validarCredencialDaOrganizacao(
-  databaseLocal3: FonteDeSettings,
+export async function validateOrganizationCredential(
+  databaseLocal3: SettingsSource,
   organizationLocal3: string,
   keyLocal6: string,
 ): Promise<void> {

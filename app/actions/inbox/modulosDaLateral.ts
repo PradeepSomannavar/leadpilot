@@ -5,15 +5,15 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 import {
-  CHAVE_DOS_MODULOS,
-  lerModulosDaLateral,
-  modulosDaLateralSchema,
-  normalizarModulos,
-  type ModuloDaLateral,
+  MODULES_KEY,
+  readSidebarModules,
+  sidebarModulesSchema,
+  normalizeModules,
+  type SidebarModule,
 } from "@/lib/inbox/modulos-da-lateral";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -22,18 +22,18 @@ import { createClient } from "@/lib/supabase/server";
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
  * settings actions.
  */
-export type ErroDosModulosDaLateral = "sessao" | "somente_leitura" | "validacao" | "falha";
+export type SidebarModulesError = "sessao" | "somente_leitura" | "validacao" | "falha";
 
-export type RespostaDosModulosDaLateral =
-  | { ok: true; modulos: ModuloDaLateral[] }
-  | { ok: false; erro: ErroDosModulosDaLateral };
+export type SidebarModulesResponse =
+  | { ok: true; modulos: SidebarModule[] }
+  | { ok: false; erro: SidebarModulesError };
 
-export async function salvarModulosDaLateral(
-  input: ModuloDaLateral[],
-): Promise<RespostaDosModulosDaLateral> {
+export async function saveSidebarModules(
+  input: SidebarModule[],
+): Promise<SidebarModulesResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach
   // the server, and what we save here is read on every Inbox load.
-  const parsed = modulosDaLateralSchema.safeParse(input);
+  const parsed = sidebarModulesSchema.safeParse(input);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 
   const authUser = await loadAuthUser();
@@ -42,14 +42,14 @@ export async function salvarModulosDaLateral(
 
   // Normalize BEFORE saving, using the same rule as on read. Metadata then
   // always stores the full list, with missing IDs appended — and a …
-  const modules = normalizarModulos(parsed.data);
+  const modules = normalizeModules(parsed.data);
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
-    data: { [CHAVE_DOS_MODULOS]: modules },
+    data: { [MODULES_KEY]: modules },
   });
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
-  invalidarUsuario(authUser.id);
+  invalidateUser(authUser.id);
   if (error) {
     logger.error("[inbox-modulos] updateUser falhou", {
       user_id: authUser.id,
@@ -80,12 +80,12 @@ export async function salvarModulosDaLateral(
 }
 
 /** What the sidebar renders on open — the saved preference, already normalized. */
-export async function carregarModulosDaLateral(): Promise<{
+export async function loadSidebarModules(): Promise<{
   ok: boolean;
-  modulos: ModuloDaLateral[];
+  modulos: SidebarModule[];
 }> {
   const authUser = await loadAuthUser();
-  if (!authUser) return { ok: false, modulos: lerModulosDaLateral(undefined) };
+  if (!authUser) return { ok: false, modulos: readSidebarModules(undefined) };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
@@ -96,7 +96,7 @@ export async function carregarModulosDaLateral(): Promise<{
       user_id: authUser.id,
       error: error.message,
     });
-    return { ok: false, modulos: lerModulosDaLateral(undefined) };
+    return { ok: false, modulos: readSidebarModules(undefined) };
   }
-  return { ok: true, modulos: lerModulosDaLateral(data.user?.user_metadata ?? undefined) };
+  return { ok: true, modulos: readSidebarModules(data.user?.user_metadata ?? undefined) };
 }

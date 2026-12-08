@@ -35,15 +35,15 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/webhooks/secrets", () => ({ encryptWebhookSecret: async () => "cifrado" }));
 vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
-  CAMINHO_DO_CALLBACK: "/api/v1/plataformas-de-anuncio/google/callback",
-  configuracaoDoGoogleAds: () => ({ clientId: "id", clientSecret: "s", redirectUri: "http://localhost:3000/cb" }),
+  CALLBACK_PATH: "/api/v1/plataformas-de-anuncio/google/callback",
+  googleAdsConfig: () => ({ clientId: "id", clientSecret: "s", redirectUri: "http://localhost:3000/cb" }),
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/oauth", () => ({
-  montarUrlDeConsentimento: (app: unknown, { state }: { state: string }) =>
+  buildConsentUrl: (app: unknown, { state }: { state: string }) =>
     `https://consentimento.exemplo/o?state=${encodeURIComponent(state)}`,
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({
-  trocarCodigoPorToken: async () => {
+  exchangeCodeForToken: async () => {
     fake.trocas += 1;
     return { ok: true, token: { refresh_token: "r" } };
   },

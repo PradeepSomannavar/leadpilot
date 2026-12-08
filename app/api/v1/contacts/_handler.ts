@@ -2,32 +2,32 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { revogarAcessosDoContato } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
+import { revokeContactAccess } from "@/lib/mcp/servidor-externo/do-agente/revogacao";
 import { logger } from "@/lib/logger";
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
 import { ApiError } from "@/lib/api/types";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { roleAtLeast } from "@/lib/auth/types";
-import { ehRecusaSemInteresse } from "@/lib/lgpd/sem-interesse";
+import { isNotInterestedRejection } from "@/lib/lgpd/sem-interesse";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
+import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
 import {
-  INDICE_CPF,
-  INDICE_EMAIL,
-  encontrarContatoPorCpfHash,
-  encontrarContatoPorEmail,
-  nomeDoIndiceUnico,
+  CPF_INDEX,
+  EMAIL_INDEX,
+  findContactByCpfHash,
+  findContactByEmail,
+  uniqueIndexName,
 } from "@/lib/contacts/conflito-unico";
-import { camposCpfParaGravar, hashCpf } from "@/lib/contacts/cpf";
+import { cpfFieldsToWrite, hashCpf } from "@/lib/contacts/cpf";
 import type { Contact } from "@/lib/types/contacts";
-import { abrirConversaDoContatoNovo, type PortaDaCriacao } from "@/lib/contacts/conversa-ao-criar";
+import { openNewContactConversation, type ContactCreationPort } from "@/lib/contacts/conversa-ao-criar";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { listaLegivel } from "@/lib/leads/activity-vocabulary";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
-import { atribuirConversaDoCadastroAoCriador } from "@/lib/contacts/conversa-do-criador";
+import { readableList } from "@/lib/leads/activity-vocabulary";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
+import { assignSignupConversationToCreator } from "@/lib/contacts/conversa-do-criador";
 import type {
   ContactCreate,
   ContactPatch,
@@ -35,20 +35,20 @@ import type {
   ContactListQueryParams,
 } from "@/lib/schemas";
 import { contactListQuerySchema } from "@/lib/schemas";
-import { arrayDeUmValorParaOr } from "@/lib/inbox/marcador-da-conversa";
+import { singleValueArrayForOr } from "@/lib/inbox/marcador-da-conversa";
 import {
-  buscaValeConsulta,
-  normalizarTermoDeBusca,
-  termoSeguroParaOr,
-  termoSemAcento,
+  isSearchWorthQuerying,
+  normalizeSearchTerm,
+  termSafeForOr,
+  termWithoutAccents,
 } from "@/lib/inbox/termo-de-busca";
 import {
-  camposQueMudaram,
+  fieldsThatChanged,
   defsDoPadraoDaOrg,
-  erroDePadrao,
-  recusasDePadrao,
+  patternError,
+  patternRejections,
 } from "@/lib/leads/padrao-do-campo";
-import { testaComPrazo } from "@/lib/leads/padrao-do-campo-no-servidor";
+import { testWithTimeout } from "@/lib/leads/padrao-do-campo-no-servidor";
 
 type SB = SupabaseClient;
 
@@ -150,7 +150,7 @@ export async function listContactsHandler(
   // `?search=a` built `name.ilike.%a%` and returned the ENTIRE LIST.
   // Returning the full list for a search is noise that LOOKS like an answer.
   const searchText = q.search ? q.search.replace(/[()]/g, " ") : undefined;
-  if (searchText !== undefined && !buscaValeConsulta(searchText)) {
+  if (searchText !== undefined && !isSearchWorthQuerying(searchText)) {
     return { contacts: [], cursor: null, has_more: false };
   }
 
@@ -192,7 +192,7 @@ export async function listContactsHandler(
   if (q.search && searchText !== undefined) {
     // This used to use `name.imatch.*…*`, `display_name.imatch.*…*`, and
     // `address_book_name.imatch.*…*`.
-    const s = termoSemAcento(termoSeguroParaOr(normalizarTermoDeBusca(searchText)));
+    const s = termWithoutAccents(termSafeForOr(normalizeSearchTerm(searchText)));
 
     // The NAME column depends on `onlyContact`: `busca_sem_acento` also includes
     // the phone's address book name (#2439), which is TEAM-ONLY.
@@ -246,7 +246,7 @@ export async function listContactsHandler(
   // operator, following the Inbox rules (`lib/inbox/marcador-da-conversa.ts`), with …
   if (q.tag && q.tag.length > 1 && q.modo === "ou") {
     query = query.or(
-      q.tag.map((marcador) => `tags.ov.${arrayDeUmValorParaOr(marcador)}`).join(","),
+      q.tag.map((marcador) => `tags.ov.${singleValueArrayForOr(marcador)}`).join(","),
     );
   } else if (q.tag) {
     query = query.contains("tags", q.tag);
@@ -269,7 +269,7 @@ export async function listContactsHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
+        translate("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     const op = asc ? "gt" : "lt";
@@ -391,7 +391,7 @@ export async function getContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   const contact = mapContactResponse(data as ContactRow);
@@ -472,33 +472,33 @@ async function uniqueConflictError(
 
   // 1) CPF and email, only when the error NAMES the index (#3084). This comes
   // BEFORE phone:
-  const index = nomeDoIndiceUnico(error);
-  if (index === INDICE_CPF) {
+  const index = uniqueIndexName(error);
+  if (index === CPF_INDEX) {
     const hash = typeof fields.cpf_hash === "string" ? fields.cpf_hash : null;
     if (hash) {
-      const existingContact = await encontrarContatoPorCpfHash(createAdminClient(), ctx.organization_id, hash);
+      const existingContact = await findContactByCpfHash(createAdminClient(), ctx.organization_id, hash);
       if (existingContact) {
         return new ApiError(
           409,
           "contact_exists",
           { contact_id: existingContact.id },
           ctx.requestId,
-          traduzir("A contact with this CPF already exists.", language),
+          translate("A contact with this CPF already exists.", language),
         );
       }
     }
   }
-  if (index === INDICE_EMAIL) {
+  if (index === EMAIL_INDEX) {
     const email = typeof fields.email === "string" ? fields.email : null;
     if (email) {
-      const existingContact = await encontrarContatoPorEmail(supabase, ctx.organization_id, email);
+      const existingContact = await findContactByEmail(supabase, ctx.organization_id, email);
       if (existingContact) {
         return new ApiError(
           409,
           "contact_exists",
           { contact_id: existingContact.id },
           ctx.requestId,
-          traduzir("A contact with this email already exists.", language),
+          translate("A contact with this email already exists.", language),
         );
       }
     }
@@ -506,17 +506,17 @@ async function uniqueConflictError(
 
   // 2) Phone — as before (slice S1 of #852), the second lookup decides unless
   // the error already identified CPF or email.
-  if (index === INDICE_CPF || index === INDICE_EMAIL) return null;
+  if (index === CPF_INDEX || index === EMAIL_INDEX) return null;
   const phone = typeof fields.phone_number === "string" ? fields.phone_number : null;
   if (phone) {
-    const existingContact = await encontrarContatoPorTelefone(supabase, ctx.organization_id, phone);
+    const existingContact = await findContactByPhone(supabase, ctx.organization_id, phone);
     if (existingContact && existingContact.id !== excludeId) {
       return new ApiError(
         409,
         "contact_exists",
         { contact_id: existingContact.id },
         ctx.requestId,
-        traduzir("A contact with this phone number already exists.", language),
+        translate("A contact with this phone number already exists.", language),
       );
     }
   }
@@ -536,7 +536,7 @@ export interface CreateContactOptions {
    * Who is creating the contact, for the rule that creation opens a conversation
    * (`lib/contacts/conversa-ao-criar.ts`). Defaults to `manual`:
    */
-  porta?: Extract<PortaDaCriacao, "manual" | "prospeccao">;
+  porta?: Extract<ContactCreationPort, "manual" | "prospeccao">;
 }
 
 export async function createContactHandler(
@@ -551,8 +551,8 @@ export async function createContactHandler(
     // Scope `contato` (#2852): the contact record only receives CONTACT fields
     // and can write only those.
     const defs = await defsDoPadraoDaOrg(supabase, ctx.organization_id, "contato");
-    const rejections = recusasDePadrao(defs, input.custom_fields, testaComPrazo);
-    if (rejections.length > 0) throw erroDePadrao(rejections, ctx.requestId, ctx.idioma);
+    const rejections = patternRejections(defs, input.custom_fields, testWithTimeout);
+    if (rejections.length > 0) throw patternError(rejections, ctx.requestId, ctx.idioma);
   }
 
   const a = actorAuditPayload(ctx.actor);
@@ -584,7 +584,7 @@ export async function createContactHandler(
   if (input.cpf) {
     // #2522: BOTH fields or NEITHER. The `contacts_cpf_consistency` CHECK
     // rejects the whole row if only the hash is written.
-    Object.assign(insertRow, await camposCpfParaGravar(supabase, input.cpf));
+    Object.assign(insertRow, await cpfFieldsToWrite(supabase, input.cpf));
   }
 
   const { data: created, error: insErr } = linkedLeadId
@@ -603,7 +603,7 @@ export async function createContactHandler(
         "conflict",
         undefined,
         ctx.requestId,
-        traduzir("This deal already has a linked contact. Refresh the profile.", ctx.idioma ?? "en"),
+        translate("This deal already has a linked contact. Refresh the profile.", ctx.idioma ?? "en"),
       );
     if (insErr.code === "42501") throw new ApiError(403, "forbidden", undefined, ctx.requestId);
     // 409 when the value already belongs to an active contact in this organization (#3084).
@@ -616,7 +616,7 @@ export async function createContactHandler(
   const contact = linkedLeadId ? (created as Contact) : mapContactResponse(created as ContactRow);
   // One source of truth for the rule that this entry point opens a conversation but CSV import does not:
   // `lib/contacts/conversa-ao-criar.ts`.
-  const conversation = await abrirConversaDoContatoNovo(createAdminClient(), {
+  const conversation = await openNewContactConversation(createAdminClient(), {
     porta: options.porta ?? "manual",
     organizationId: ctx.organization_id,
     contactId: contact.id,
@@ -627,7 +627,7 @@ export async function createContactHandler(
   // In "Only yours" mode, agents can't see unassigned conversations (0035),
   // and the conversation opened by contact creation used to start unassigned.
   if (conversation.aberta) {
-    await atribuirConversaDoCadastroAoCriador(supabase, {
+    await assignSignupConversationToCreator(supabase, {
       organizationId: ctx.organization_id,
       conversationId: conversation.conversationId,
       actor: ctx.actor,
@@ -674,11 +674,11 @@ export async function createContactHandler(
       sourceModule: "crm",
       sourceId: linkedLeadId,
       actor: ctx.actor,
-      reason: `Alterou ${listaLegivel(["contact_id"])}`,
+      reason: `Alterou ${readableList(["contact_id"])}`,
       payload: { fields: ["contact_id"] },
     });
     if (!activity.ok) {
-      await registraFalhaDeAtividade(supabase, {
+      await recordActivityFailure(supabase, {
         organizationId: ctx.organization_id,
         leadId: linkedLeadId,
         tipo: "lead_edited",
@@ -735,7 +735,7 @@ export async function patchContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   if (existing.is_anonymized) {
@@ -744,21 +744,21 @@ export async function patchContactHandler(
       "lgpd_anonymization_irreversible",
       undefined,
       ctx.requestId,
-      traduzir("Anonymized contact — editing blocked (LGPD).", ctx.idioma ?? "en"),
+      translate("Anonymized contact — editing blocked (LGPD).", ctx.idioma ?? "en"),
     );
   }
 
   // Same rules and reads as creation (all pipelines, scope `contato`, since a
   // contact has no pipeline of its own), but now CHECK THE DIFF.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
-    const changedFields = camposQueMudaram(
+    const changedFields = fieldsThatChanged(
       input.custom_fields,
       (existing as { custom_fields?: unknown }).custom_fields,
     );
     if (Object.keys(changedFields).length > 0) {
       const defs = await defsDoPadraoDaOrg(supabase, ctx.organization_id, "contato");
-      const rejections = recusasDePadrao(defs, changedFields, testaComPrazo);
-      if (rejections.length > 0) throw erroDePadrao(rejections, ctx.requestId, ctx.idioma);
+      const rejections = patternRejections(defs, changedFields, testWithTimeout);
+      if (rejections.length > 0) throw patternError(rejections, ctx.requestId, ctx.idioma);
     }
   }
 
@@ -802,7 +802,7 @@ export async function patchContactHandler(
     // The "not interested" opt-out (decision D3) can only be undone through its own route:
     if (
       "marketing" in input.consent &&
-      ehRecusaSemInteresse(previous) &&
+      isNotInterestedRejection(previous) &&
       JSON.stringify(input.consent.marketing) !== JSON.stringify(previous.marketing)
     ) {
       throw new ApiError(
@@ -810,7 +810,7 @@ export async function patchContactHandler(
         "state_conflict",
         { campo: "consent.marketing" },
         ctx.requestId,
-        traduzir(
+        translate(
           "This contact said they are not interested. Only an administrator can undo this refusal, in the LGPD tab of the contact record.",
           ctx.idioma ?? "en",
         ),
@@ -821,7 +821,7 @@ export async function patchContactHandler(
   if (input.cpf !== undefined) {
     // Same rule as create (#2522): BOTH fields or NEITHER. If encryption fails
     // here, the OLD pair stays intact (hash and ciphertext are still from the …
-    Object.assign(patch, await camposCpfParaGravar(supabase, input.cpf));
+    Object.assign(patch, await cpfFieldsToWrite(supabase, input.cpf));
   }
 
   if (Object.keys(patch).length === 0) {
@@ -830,7 +830,7 @@ export async function patchContactHandler(
       "invalid_request",
       undefined,
       ctx.requestId,
-      traduzir("No field to update.", ctx.idioma ?? "en"),
+      translate("No field to update.", ctx.idioma ?? "en"),
     );
   }
 
@@ -852,7 +852,7 @@ export async function patchContactHandler(
         "primary_phone_has_extras",
         undefined,
         ctx.requestId,
-        traduzir("Make another number primary before removing this one.", ctx.idioma ?? "en"),
+        translate("Make another number primary before removing this one.", ctx.idioma ?? "en"),
       );
     }
   }
@@ -883,7 +883,7 @@ export async function patchContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found after update.", ctx.idioma ?? "en"),
+      translate("Contact not found after update.", ctx.idioma ?? "en"),
     );
   }
 
@@ -982,7 +982,7 @@ function throwOnDbError(
       "state_conflict",
       undefined,
       requestId,
-      traduzir("Couldn't delete: the contact still has linked records.", language),
+      translate("Couldn't delete: the contact still has linked records.", language),
     );
   }
   throw new ApiError(500, "internal_error", undefined, requestId, err.message);
@@ -1017,7 +1017,7 @@ async function requireExistingContact(supabase: SB, ctx: HandlerCtx, contactId: 
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
 }
@@ -1058,7 +1058,7 @@ async function countRestrictLinks(
  * Check what deletion WILL find without deleting anything. The "Delete contact?"
  * dialog runs this precheck before the click (issue #1925).
  */
-export async function vinculosDoContatoHandler(
+export async function contactRelationshipsHandler(
   supabase: SB,
   ctx: HandlerCtx,
   contactId: string,
@@ -1095,7 +1095,7 @@ export async function deleteContactHandler(
       "state_conflict",
       { vinculos: links, por_tabela: countsByTable },
       ctx.requestId,
-      traduzir(
+      translate(
         "Couldn't delete: the contact still has linked records.",
         ctx.idioma ?? "en",
       ),
@@ -1103,7 +1103,7 @@ export async function deleteContactHandler(
   }
 
   // ONE function, ONE transaction (issue #1862).
-  await revogarAcessosDoContato(createAdminClient(), ctx.organization_id, contactId).catch(
+  await revokeContactAccess(createAdminClient(), ctx.organization_id, contactId).catch(
     (err: unknown) => {
       logger.warn("revogacao dos acessos MCP do contato falhou antes da exclusao", {
         organization_id: ctx.organization_id,
@@ -1142,7 +1142,7 @@ export async function deleteContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", ctx.idioma ?? "en"),
+      translate("Contact not found.", ctx.idioma ?? "en"),
     );
   }
 

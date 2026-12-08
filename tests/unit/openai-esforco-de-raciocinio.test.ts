@@ -3,8 +3,8 @@ import { generateText, type LanguageModel } from "ai";
 
 import {
   createDefaultRegistry,
-  esforcoDeRaciocinioOpenAI,
-  modeloOpenAIRaciocina,
+  openAIReasoningEffort,
+  isOpenAIReasoningModel,
 } from "@/lib/agent-engine/edge/llm/providers";
 
 afterEach(() => {
@@ -104,19 +104,19 @@ describe("knob off or out of scope: nothing is injected", () => {
 
 describe("what models reason", () => {
   it("o*, gpt-5* and gpt-6* families yes; -chat and gpt-4.x do not", () => {
-    for (const m of ["gpt-6-luna", "gpt-5.4-mini", "o3", "o4-mini"]) expect(modeloOpenAIRaciocina(m)).toBe(true);
-    for (const m of ["gpt-4.1-nano", "gpt-4o-mini", "gpt-5-chat-latest", "gpt-5.2-chat-latest"]) expect(modeloOpenAIRaciocina(m)).toBe(false);
+    for (const m of ["gpt-6-luna", "gpt-5.4-mini", "o3", "o4-mini"]) expect(isOpenAIReasoningModel(m)).toBe(true);
+    for (const m of ["gpt-4.1-nano", "gpt-4o-mini", "gpt-5-chat-latest", "gpt-5.2-chat-latest"]) expect(isOpenAIReasoningModel(m)).toBe(false);
   });
 });
 
 describe("validation when reading the knob", () => {
   it("accepts API values, case-insensitive", () => {
-    expect(esforcoDeRaciocinioOpenAI(" None ")).toBe("none");
-    expect(esforcoDeRaciocinioOpenAI("xhigh")).toBe("xhigh");
-    expect(esforcoDeRaciocinioOpenAI(undefined)).toBeNull();
+    expect(openAIReasoningEffort(" None ")).toBe("none");
+    expect(openAIReasoningEffort("xhigh")).toBe("xhigh");
+    expect(openAIReasoningEffort(undefined)).toBeNull();
   });
 
   it("wrong spelling fails immediately, with the list of what is worth", () => {
-    expect(() => esforcoDeRaciocinioOpenAI("nenhum")).toThrow(/invalid OPENAI_REASONING_EFFORT/);
+    expect(() => openAIReasoningEffort("nenhum")).toThrow(/invalid OPENAI_REASONING_EFFORT/);
   });
 });

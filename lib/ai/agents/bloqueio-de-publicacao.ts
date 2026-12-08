@@ -1,24 +1,24 @@
 
 
 
-export type EstadoDaCredencial =
+export type CredentialState =
   "validated" | "validating" | "unvalidated" | "invalid" | "inactive";
 
-export interface ChaveDaVersao {
+export interface VersionKey {
 
   daInstalacao: boolean;
 
   instalacaoTemChaveDoProvedor: boolean;
 
-  estadoDaCredencialDaOrg: EstadoDaCredencial | null;
+  estadoDaCredencialDaOrg: CredentialState | null;
 }
 
-export interface NumeroDaVersao {
+export interface VersionNumber {
 
   estado: string | null;
 }
 
-export interface EntradaDoBloqueio {
+export interface PublicationBlockInput {
 
   temRascunhoVigente: boolean;
 
@@ -26,19 +26,19 @@ export interface EntradaDoBloqueio {
 
   alteracoesNaoSalvas: boolean;
   provedor: string;
-  chave: ChaveDaVersao;
-  numero: NumeroDaVersao;
+  chave: VersionKey;
+  numero: VersionNumber;
 
   roteador?: { estadoDoCanal: string | null } | null;
 }
 
-export type MotivoDeBloqueio =
+export type BlockReason =
   | { codigo: "sem_rascunho" }
   | { codigo: "formulario_invalido" }
   | { codigo: "alteracoes_nao_salvas" }
   | { codigo: "instalacao_sem_chave_do_provedor"; provedor: string }
   | { codigo: "sem_chave"; provedor: string }
-  | { codigo: "chave_nao_utilizavel"; provedor: string; estado: EstadoDaCredencial }
+  | { codigo: "chave_nao_utilizavel"; provedor: string; estado: CredentialState }
   | { codigo: "sem_numero" }
   | { codigo: "numero_desconectado"; estado: string };
 
@@ -48,7 +48,7 @@ function liveChannel(state: string): boolean {
 }
 
 
-export function bloqueioDePublicacao(e: EntradaDoBloqueio): MotivoDeBloqueio | null {
+export function publicationBlock(e: PublicationBlockInput): BlockReason | null {
   if (!e.temRascunhoVigente) return { codigo: "sem_rascunho" };
   if (!e.formularioValido) return { codigo: "formulario_invalido" };
   if (e.alteracoesNaoSalvas) return { codigo: "alteracoes_nao_salvas" };

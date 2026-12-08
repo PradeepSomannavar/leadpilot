@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-export const secaoSchema = z.object({
+export const sectionSchema = z.object({
   id: z.string().max(60),
   title: z.string().max(200),
   body: z.string().max(20000),
@@ -11,7 +11,7 @@ export const secaoSchema = z.object({
 });
 
 
-export function secoesParaGravar(sections: Array<{ id: string; title: string; body: string; required: boolean; conditional: boolean }>) {
+export function sectionsToSave(sections: Array<{ id: string; title: string; body: string; required: boolean; conditional: boolean }>) {
   return sections.map((s) => ({
     id: s.id,
     title: s.title.trim(),
@@ -27,7 +27,7 @@ export function secoesParaGravar(sections: Array<{ id: string; title: string; bo
  * `max(version) + 1` do slug na organização — o índice único é
  * (organization_id, slug, version), e personalizar/desativar/personalizar …
  */
-export async function proximaVersao(db: SupabaseClient, orgId: string, slug: string): Promise<number> {
+export async function nextVersion(db: SupabaseClient, orgId: string, slug: string): Promise<number> {
   const { data } = await db
     .from("proposal_templates")
     .select("version")

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { protecaoAgendaPg, protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
-import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
+import { calendarProtectionPg, calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
 import { logger } from "@/lib/logger";
 const now = new Date("2026-09-06T12:00:00Z");
 it("páginas truncadas abaixo do limit são lidas até vazio; protetor após 1000 coincide com PG e barra efeito", async () => {
@@ -41,17 +41,17 @@ it("páginas truncadas abaixo do limit são lidas até vazio; protetor após 100
       return q;
     },
   };
-  const a = (await protecaoAgendaSupabase(db as never, "org", ["contact"], now)).get("contact");
+  const a = (await calendarProtectionSupabase(db as never, "org", ["contact"], now)).get("contact");
   const pg = {
     query: async (sql: string) => ({
       rows: sql.includes("calendar_appointments") ? rows : [{ settings: {} }],
     }),
   };
-  expect(a).toEqual(await protecaoAgendaPg(pg as never, "org", "contact", now));
+  expect(a).toEqual(await calendarProtectionPg(pg as never, "org", "contact", now));
   expect(a).toMatchObject({ adiar: true, appointment_id: "01100" });
   expect(cursors.at(-1)).toBe("01100");
   await expect(
-    assertAgendaEffectSupabase(db as never, { organizationId: "org", contactId: "contact" }),
+    assertCalendarEffectSupabase(db as never, { organizationId: "org", contactId: "contact" }),
   ).rejects.toMatchObject({ protection: { adiar: true, appointment_id: "01100" } });
 });
 it("falha de página posterior não transforma leitura parcial em ausência", async () => {
@@ -75,7 +75,7 @@ it("falha de página posterior não transforma leitura parcial em ausência", as
       ).then(resolve),
   };
   expect(
-    (await protecaoAgendaSupabase({ from: () => q } as never, "org", ["c"], now)).get("c"),
+    (await calendarProtectionSupabase({ from: () => q } as never, "org", ["c"], now)).get("c"),
   ).toMatchObject({ adiar: true, motivo: "leitura_indisponivel" });
   expect(warn).toHaveBeenCalledOnce();
   warn.mockRestore();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { listaAgendamentos } from "@/lib/agenda/consulta";
+import { listAppointments } from "@/lib/agenda/consulta";
 import { crmListAppointments } from "@/lib/mcp/tools/agendamento";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -39,7 +39,7 @@ describe("listAgendamentos — id that is not a lead does not become 'nothing ma
   it("⭐ CONTACT ID passed as lead_id becomes a refusal that teaches, not an empty list", async () => {
     const { supabase } = db({ ehLead: false, vinculos: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, { leadId: ID, limite: 10 } as never);
+    const r = await listAppointments(supabase, ORG, { leadId: ID, limite: 10 } as never);
 
     expect(
       r.ok,
@@ -55,7 +55,7 @@ describe("listAgendamentos — id that is not a lead does not become 'nothing ma
   it("⭐ REAL lead with nothing marked keeps returning an empty list — and should", async () => {
     const { supabase } = db({ ehLead: true, vinculos: [] });
 
-    const r = await listaAgendamentos(supabase, ORG, { leadId: ID, limite: 10 } as never);
+    const r = await listAppointments(supabase, ORG, { leadId: ID, limite: 10 } as never);
 
     expect(r.ok, "recusou um lead legítimo que simplesmente não tem compromissos").toBe(true);
     if (!r.ok) return;
@@ -66,7 +66,7 @@ describe("listAgendamentos — id that is not a lead does not become 'nothing ma
 
     const { supabase, consultas: queries } = db({ ehLead: true, vinculos: ["ag-1"] });
 
-    await listaAgendamentos(supabase, ORG, { leadId: ID, limite: 10 } as never);
+    await listAppointments(supabase, ORG, { leadId: ID, limite: 10 } as never);
 
     expect(queries.filter((t) => t === "crm_leads")).toEqual([]);
   });
@@ -74,7 +74,7 @@ describe("listAgendamentos — id that is not a lead does not become 'nothing ma
   it("search by contact_id is not touched by the fix", async () => {
     const { supabase } = db({ ehLead: false });
 
-    const r = await listaAgendamentos(supabase, ORG, { contactId: ID, limite: 10 } as never);
+    const r = await listAppointments(supabase, ORG, { contactId: ID, limite: 10 } as never);
 
     expect(r.ok).toBe(true);
   });

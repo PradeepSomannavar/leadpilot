@@ -4,39 +4,39 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { PreviaDaDefinicao } from "./PreviaDaDefinicao";
+import { DefinitionPreview } from "./PreviaDaDefinicao";
 import {
-  contarVariaveis,
-  IDIOMAS_DA_DEFINICAO,
-  idiomaInicialDaDefinicao,
-  lerConteudo,
-  LIMITE_BOTOES,
-  LIMITE_CORPO,
-  LIMITE_RODAPE,
-  montarComponents,
-  paraFormulario,
-  type BotaoDaDefinicao,
+  countVariables,
+  DEFINITION_LANGUAGES,
+  initialDefinitionLanguage,
+  readContent,
+  BUTTON_LIMIT,
+  BODY_LIMIT,
+  FOOTER_LIMIT,
+  buildComponents,
+  toForm,
+  type DefinitionButton,
 } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
 import {
-  LIMITES_DO_MODELO,
-  problemasDoModelo,
-  textoDoProblema,
-  type CampoDoModelo,
-  type ProblemaDoModelo,
+  TEMPLATE_LIMITS,
+  templateIssues,
+  issueText,
+  type TemplateField,
+  type TemplateIssue,
 } from "@/lib/channels/limites-do-modelo";
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDaOrgAtiva } from "@/hooks/auth/AuthProvider";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useActiveOrgLocale } from "@/hooks/auth/AuthProvider";
+import { useExamplePhone } from "@/hooks/contacts/useTelefoneExemplo";
 
-export interface ModeloEmEdicao {
+export interface TemplateBeingEdited {
   name: string;
   language: string;
   category: string | null;
   components: unknown[];
 }
 
-export interface CorpoDoModelo {
+export interface TemplateBody {
   acao: "criar" | "editar";
   name: string;
   language: string;
@@ -44,47 +44,47 @@ export interface CorpoDoModelo {
   components: unknown[];
 }
 
-export function FormularioDaDefinicao({
+export function DefinitionForm({
   editando: editing = null,
   salvando: saving = false,
   rotaDeMidia: routeOfMedia = "/api/v1/channels/partner/templates/media",
   onEnviar: onSend,
 }: {
-  editando?: ModeloEmEdicao | null;
+  editando?: TemplateBeingEdited | null;
   salvando?: boolean;
   rotaDeMidia?: string;
-  onEnviar: (bodyLocal: CorpoDoModelo) => void;
+  onEnviar: (bodyLocal: TemplateBody) => void;
 }) {
   const t = useT();
-  const phoneExample = useTelefoneExemplo();
+  const phoneExample = useExamplePhone();
 
-  const initial = editing ? paraFormulario(lerConteudo(editing.components)) : null;
+  const initial = editing ? toForm(readContent(editing.components)) : null;
 
   const [nameLocal, setName] = useState(editing?.name ?? "");
-  const localeOfOrg = useLocaleDaOrgAtiva();
-  const [languageLocal, setLanguage] = useState(editing?.language ?? idiomaInicialDaDefinicao(localeOfOrg));
+  const localeOfOrg = useActiveOrgLocale();
+  const [languageLocal, setLanguage] = useState(editing?.language ?? initialDefinitionLanguage(localeOfOrg));
   const [categoria, setCategory] = useState(editing?.category ?? "UTILITY");
   const [bodyLocal2, setBody] = useState(initial?.corpo ?? "");
   const [footerLocal, setFooter] = useState(initial?.rodape ?? "");
   const [exemplos, setExamples] = useState<string[]>(initial?.exemplos ?? []);
   const [cabecalho, setCabecalho] = useState(initial?.cabecalho ?? "");
   const [mediaUrl, setMidiaUrl] = useState(initial?.midiaUrl ?? "");
-  const [buttons, setButtons] = useState<BotaoDaDefinicao[]>(initial?.botoes ?? []);
+  const [buttons, setButtons] = useState<DefinitionButton[]>(initial?.botoes ?? []);
   const [uploading, setUploading] = useState(false);
 
-  const nVariaveis = contarVariaveis(bodyLocal2);
+  const nVariaveis = countVariables(bodyLocal2);
 
-  const problemas = problemasDoModelo({
+  const problemas = templateIssues({
     corpo: bodyLocal2,
     cabecalhoTexto: cabecalho,
     rodape: footerLocal,
     botoes: buttons,
     exemplos,
   });
-  const problemOf = (field: CampoDoModelo, buttonLocal?: number): ProblemaDoModelo | undefined =>
+  const problemOf = (field: TemplateField, buttonLocal?: number): TemplateIssue | undefined =>
     problemas.find((p) => p.campo === field && (buttonLocal === undefined || p.botao === buttonLocal));
 
-  const counter = (fieldLocal: CampoDoModelo, current: number, limit: number) => {
+  const counter = (fieldLocal: TemplateField, current: number, limit: number) => {
     const exceeded = current > limit;
     return (
       <span
@@ -100,26 +100,26 @@ export function FormularioDaDefinicao({
     );
   };
 
-  const errorOfField = (fieldLocal2: CampoDoModelo, problem: ProblemaDoModelo | undefined) =>
+  const errorOfField = (fieldLocal2: TemplateField, problem: TemplateIssue | undefined) =>
     problem ? (
       <p
         data-erro-do-campo={fieldLocal2}
         role="alert"
         className="basis-full text-[11px] font-medium text-destructive"
       >
-        {textoDoProblema(problem, t)}
+        {issueText(problem, t)}
       </p>
     ) : null;
 
   const counterOfHeader = counter(
     "cabecalhoTexto",
     cabecalho.length,
-    LIMITES_DO_MODELO.cabecalhoTexto,
+    TEMPLATE_LIMITS.cabecalhoTexto,
   );
   const errorOfHeader = errorOfField("cabecalhoTexto", problemOf("cabecalhoTexto"));
-  const counterOfBody = counter("corpo", bodyLocal2.length, LIMITE_CORPO);
+  const counterOfBody = counter("corpo", bodyLocal2.length, BODY_LIMIT);
   const errorOfBody = errorOfField("corpo", problemOf("corpo"));
-  const counterOfFooter = counter("rodape", footerLocal.length, LIMITE_RODAPE);
+  const counterOfFooter = counter("rodape", footerLocal.length, FOOTER_LIMIT);
   const errorOfFooter = errorOfField("rodape", problemOf("rodape"));
   const temProblema = problemas.length > 0;
 
@@ -153,7 +153,7 @@ export function FormularioDaDefinicao({
             disabled={!!editing}
             className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60 sm:w-56"
           >
-            {IDIOMAS_DA_DEFINICAO.map((i) => (
+            {DEFINITION_LANGUAGES.map((i) => (
               <option key={i.codigo} value={i.codigo}>
                 {t(i.rotulo)} ({i.codigo})
               </option>
@@ -268,7 +268,7 @@ export function FormularioDaDefinicao({
             const counterOfText = counter(
               "textoDoBotao",
               b.texto.length,
-              LIMITES_DO_MODELO.textoDoBotao,
+              TEMPLATE_LIMITS.textoDoBotao,
             );
             const errorOfText = errorOfField("textoDoBotao", problemOf("textoDoBotao", i + 1));
             const errorOfUrl = errorOfField("urlDoBotao", problemOf("urlDoBotao", i + 1));
@@ -278,7 +278,7 @@ export function FormularioDaDefinicao({
                 value={b.tipo}
                 onChange={(e) => {
                   const p = [...buttons];
-                  p[i] = { ...b, tipo: e.target.value as BotaoDaDefinicao["tipo"] };
+                  p[i] = { ...b, tipo: e.target.value as DefinitionButton["tipo"] };
                   setButtons(p);
                 }}
                 aria-label={`${t("Button type")} ${i + 1}`}
@@ -342,13 +342,13 @@ export function FormularioDaDefinicao({
             </div>
             );
           })}
-          {buttons.length < LIMITE_BOTOES && (
+          {buttons.length < BUTTON_LIMIT && (
             <button
               type="button"
               onClick={() => setButtons([...buttons, { tipo: "quick_reply", texto: "" }])}
               className="self-start text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
-              + {t("Add button")} ({buttons.length}/{LIMITE_BOTOES})
+              + {t("Add button")} ({buttons.length}/{BUTTON_LIMIT})
             </button>
           )}
         </div>
@@ -393,7 +393,7 @@ export function FormularioDaDefinicao({
                   role="alert"
                   className="text-[11px] font-medium text-destructive"
                 >
-                  {textoDoProblema(p, t)}
+                  {issueText(p, t)}
                 </p>
               ))}
           </div>
@@ -414,7 +414,7 @@ export function FormularioDaDefinicao({
             size="sm"
             disabled={!nameLocal.trim() || !bodyLocal2.trim() || saving || temProblema}
             onClick={() => {
-              const components = montarComponents({
+              const components = buildComponents({
                 body: bodyLocal2,
                 footer: footerLocal,
                 exemplos,
@@ -441,7 +441,7 @@ export function FormularioDaDefinicao({
       </div>
 
       <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-        <PreviaDaDefinicao
+        <DefinitionPreview
           cabecalho={cabecalho}
           midiaUrl={mediaUrl}
           corpo={bodyLocal2}

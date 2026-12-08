@@ -7,23 +7,23 @@ import { pathToFileURL } from "node:url";
 import type * as PdfjsDist from "pdfjs-dist";
 
 
-export type MotivoDaFalhaDePdf = "sem_texto" | "falha";
+export type PdfFailureReason = "sem_texto" | "falha";
 
 export class PdfExtractError extends Error {
   constructor(
     message: string,
     public readonly cause?: unknown,
-    public readonly motivo: MotivoDaFalhaDePdf = "falha",
+    public readonly motivo: PdfFailureReason = "falha",
   ) {
     super(message);
     this.name = "PdfExtractError";
   }
 }
 
-export type EstrategiaDeExtracao = "em-processo" | "processo-a-parte";
+export type ExtractionStrategy = "em-processo" | "processo-a-parte";
 
-export interface OpcoesDeExtracao {
-  estrategia?: EstrategiaDeExtracao;
+export interface ExtractionOptions {
+  estrategia?: ExtractionStrategy;
 
   heapMb?: number;
 
@@ -35,9 +35,9 @@ const CHILD_HEAP_MB = 160;
 const MAX_DURATION_MS = 60_000;
 
 
-export function estrategiaPadrao(
+export function defaultStrategy(
   execArgv: readonly string[] = process.execArgv,
-): EstrategiaDeExtracao {
+): ExtractionStrategy {
   return execArgv.some((arg) => /(^|[\\/=])tsx([\\/]|$)/.test(arg))
     ? "processo-a-parte"
     : "em-processo";
@@ -46,9 +46,9 @@ export function estrategiaPadrao(
 
 export async function extractPdfText(
   buffer: Buffer,
-  options: OpcoesDeExtracao = {},
+  options: ExtractionOptions = {},
 ): Promise<string> {
-  const strategy = options.estrategia ?? estrategiaPadrao();
+  const strategy = options.estrategia ?? defaultStrategy();
   if (strategy === "processo-a-parte") return extractInSeparateProcess(buffer, options);
   return extractInProcess(buffer);
 }
@@ -144,7 +144,7 @@ interface ChildOutput {
 
 async function extractInSeparateProcess(
   buffer: Buffer,
-  options: OpcoesDeExtracao,
+  options: ExtractionOptions,
 ): Promise<string> {
   const heapMb = options.heapMb ?? CHILD_HEAP_MB;
   const timeoutMs = options.timeoutMs ?? MAX_DURATION_MS;

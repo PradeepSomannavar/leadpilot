@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hrefDoCompromisso, puloDaAgendaDaMensagem } from "./pulo-da-agenda";
+import { appointmentHref, calendarJumpFromMessage } from "./pulo-da-agenda";
 
 const row = (over: Record<string, unknown> = {}) =>
   ({
@@ -8,24 +8,24 @@ const row = (over: Record<string, unknown> = {}) =>
     error_code: "compromisso_na_agenda",
     metadata: {},
     ...over,
-  }) as Parameters<typeof puloDaAgendaDaMensagem>[0];
+  }) as Parameters<typeof calendarJumpFromMessage>[0];
 
 describe("puloDaAgendaDaMensagem", () => {
   it("failed + skip code is a skip even without a snapshot", () => {
-    expect(puloDaAgendaDaMensagem(row())).toEqual({ appointment_id: null, motivo: null, titulo: null });
+    expect(calendarJumpFromMessage(row())).toEqual({ appointment_id: null, motivo: null, titulo: null });
   });
 
   it("other outcomes are not skips: actual failure, sent message, queued row", () => {
-    expect(puloDaAgendaDaMensagem(row({ error_code: "storage_sign_failed" }))).toBeNull();
-    expect(puloDaAgendaDaMensagem(row({ status: "sent" }))).toBeNull();
-    expect(puloDaAgendaDaMensagem(row({ status: "queued", error_code: null }))).toBeNull();
+    expect(calendarJumpFromMessage(row({ error_code: "storage_sign_failed" }))).toBeNull();
+    expect(calendarJumpFromMessage(row({ status: "sent" }))).toBeNull();
+    expect(calendarJumpFromMessage(row({ status: "queued", error_code: null }))).toBeNull();
   });
 
   it("reads existing snapshot and does not invent a message for unknown reasons", () => {
     const withSnapshot = row({
       metadata: { pulo_da_agenda: { appointment_id: "ap-1", motivo: "em_atendimento", titulo: "Avaliação" } },
     });
-    expect(puloDaAgendaDaMensagem(withSnapshot)).toEqual({
+    expect(calendarJumpFromMessage(withSnapshot)).toEqual({
       appointment_id: "ap-1",
       motivo: "em_atendimento",
       titulo: "Avaliação",
@@ -33,7 +33,7 @@ describe("puloDaAgendaDaMensagem", () => {
     const reasonUnknown = row({
       metadata: { pulo_da_agenda: { appointment_id: "ap-1", motivo: "outra_coisa", titulo: " " } },
     });
-    expect(puloDaAgendaDaMensagem(reasonUnknown)).toEqual({
+    expect(calendarJumpFromMessage(reasonUnknown)).toEqual({
       appointment_id: "ap-1",
       motivo: null,
       titulo: null,
@@ -42,7 +42,7 @@ describe("puloDaAgendaDaMensagem", () => {
 
   it("malformed snapshot (string, list, null) does not throw: only loses appointment", () => {
     for (const invalid of ["texto", ["ap-1"], null, 42]) {
-      expect(puloDaAgendaDaMensagem(row({ metadata: { pulo_da_agenda: invalid } }))).toEqual({
+      expect(calendarJumpFromMessage(row({ metadata: { pulo_da_agenda: invalid } }))).toEqual({
         appointment_id: null,
         motivo: null,
         titulo: null,
@@ -51,9 +51,9 @@ describe("puloDaAgendaDaMensagem", () => {
   });
 
   it("destination uses the existing calendar route; no invented link without id", () => {
-    expect(hrefDoCompromisso({ appointment_id: "ap-1", motivo: null, titulo: null })).toBe(
+    expect(appointmentHref({ appointment_id: "ap-1", motivo: null, titulo: null })).toBe(
       "/app/agenda?compromisso=ap-1",
     );
-    expect(hrefDoCompromisso({ appointment_id: null, motivo: null, titulo: null })).toBeNull();
+    expect(appointmentHref({ appointment_id: null, motivo: null, titulo: null })).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { PROVEDORES_DE_AGENDA } from "@/lib/agenda/tipos";
+import { CALENDAR_PROVIDERS } from "@/lib/agenda/tipos";
 
 const ROOT = process.cwd();
 
@@ -15,7 +15,7 @@ const COLUMNS_CLOSED: ReadonlyArray<{
   {
     tabela: "calendar_connections",
     coluna: "provider",
-    valores: PROVEDORES_DE_AGENDA,
+    valores: CALENDAR_PROVIDERS,
     simbolo: "PROVEDORES_DE_AGENDA",
   },
 ];
@@ -79,16 +79,16 @@ describe("query filters by value that the column can have", () => {
   it("the scan knows the vocabulary and sees the files", () => {
 
 
-    expect(PROVEDORES_DE_AGENDA.length).toBeGreaterThan(0);
-    expect(PROVEDORES_DE_AGENDA).toContain("google_calendar");
+    expect(CALENDAR_PROVIDERS.length).toBeGreaterThan(0);
+    expect(CALENDAR_PROVIDERS).toContain("google_calendar");
     expect(files(path.join(ROOT, "app")).length).toBeGreaterThan(100);
   });
 
   it("the probe distinguishes the wrong literal from the right one, and does not invade another table", () => {
     const pattern = /\.eq\(\s*"provider"\s*,\s*"([a-z0-9_]+)"/;
     expect(pattern.exec('.eq("provider", "google")')?.[1]).toBe("google");
-    expect(PROVEDORES_DE_AGENDA.includes("google" as never)).toBe(false);
-    expect(PROVEDORES_DE_AGENDA.includes("google_calendar")).toBe(true);
+    expect(CALENDAR_PROVIDERS.includes("google" as never)).toBe(false);
+    expect(CALENDAR_PROVIDERS.includes("google_calendar")).toBe(true);
   });
 
   it("no query filters by value that CHECK prohibits", () => {

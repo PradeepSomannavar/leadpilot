@@ -10,16 +10,16 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  ABANDONO_HORAS_DEFAULT,
-  lerAbandonoHoras,
-  montarPares,
-  type AtritoRaw,
+  DEFAULT_ABANDONMENT_HOURS,
+  readAbandonmentHours,
+  buildPairs,
+  type RawFriction,
 } from "@/lib/metrics/atrito";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ const querySchema = z.object({
  * Empty shape for an org with no data in the period. The fields that depend on
  * a denominator are born `null`, never `0` — the screen shows "—".
  */
-const EMPTY: Omit<AtritoRaw, "escopo"> = {
+const EMPTY: Omit<RawFriction, "escopo"> = {
   cliente: {
     turnos_p50: null,
     turnos_p90: null,
@@ -77,8 +77,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
   const { org: activeOrg, user } = authz;
-  const idioma = normalizarIdioma(user.locale);
-  const t = (text: string) => traduzir(text, idioma);
+  const idioma = normalizeLanguage(user.locale);
+  const t = (text: string) => translate(text, idioma);
 
   const url = new URL(req.url);
   const parsed = querySchema.safeParse({
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("settings")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const abandonmentHours = lerAbandonoHoras(orgRow?.settings);
+  const abandonmentHours = readAbandonmentHours(orgRow?.settings);
 
   const { data, error } = await supabase.rpc("fn_atrito_metrics", {
     p_org: activeOrg.orgId,
@@ -137,14 +137,14 @@ export async function GET(req: NextRequest): Promise<Response> {
       demandas_abertas: 0,
       denominador: "demandas",
     },
-  }) as unknown as AtritoRaw;
+  }) as unknown as RawFriction;
 
   return ok(
     {
       window: { from: from.toISOString(), to: to.toISOString() },
       escopo: raw.escopo,
-      regua: { abandono_horas: abandonmentHours, default: ABANDONO_HORAS_DEFAULT },
-      pares: montarPares(raw, t),
+      regua: { abandono_horas: abandonmentHours, default: DEFAULT_ABANDONMENT_HOURS },
+      pares: buildPairs(raw, t),
       // The raw components travel along: doctrine §3.4 rule 2 forbids
       // an aggregate without detail, and the drill-down comes out of here.
       componentes: { cliente: raw.cliente, empresa: raw.empresa },
@@ -166,7 +166,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg, user } = authz;
 
   let body: unknown;

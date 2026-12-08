@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mock.admin }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
-import { copiaDoTitular } from "@/lib/lgpd/copia-do-titular";
+import { dataSubjectCopy } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
 type Row = Record<string, unknown>;
@@ -274,7 +274,7 @@ describe("LGPD: export of the holder brings the AI memory and the status of the 
   it("the planted texts appear in the generated file (JSON that the worker uploads)", async () => {
     const payload = await collectExportData(request);
 
-    const json = JSON.stringify(copiaDoTitular(payload, "BR"));
+    const json = JSON.stringify(dataSubjectCopy(payload, "BR"));
     expect(json).toContain(TEXTS_DO_TITULAR[0]!);
     expect(json).toContain(TEXTS_DO_TITULAR[1]!);
     expect(json).toContain('"next_action":"ligar segunda"');

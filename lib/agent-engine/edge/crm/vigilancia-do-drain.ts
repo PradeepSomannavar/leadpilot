@@ -4,17 +4,17 @@ import type pg from "pg";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 
-export const TITULO_DRAIN_PARADO = "The AI's automatic replies have stopped";
+export const STALLED_DRAIN_TITLE = "The AI's automatic replies have stopped";
 
 const STOPPED_DRAIN_BODY =
   "The processing that turns incoming messages into AI replies has stopped moving. Messages keep arriving and being recorded, but the AI doesn't reply until processing resumes. Whoever administers the installation should review the worker service (log and /healthz) and restart it if it doesn't come back on its own.";
 
-export type EstadoDoDrain = "parado" | "saudavel";
+export type DrainState = "parado" | "saudavel";
 
 
-export async function sincronizarAvisoDoDrain(
+export async function syncDrainNotice(
   pool: pg.Pool,
-  state: EstadoDoDrain,
+  state: DrainState,
   log: Logger,
 ): Promise<void> {
   try {
@@ -23,7 +23,7 @@ export async function sincronizarAvisoDoDrain(
         `update agent_inbox_items
             set status = 'resolved', resolved_at = now()
           where kind = 'other' and title = $1 and status = 'open'`,
-        [TITULO_DRAIN_PARADO],
+        [STALLED_DRAIN_TITLE],
       );
       return;
     }
@@ -37,7 +37,7 @@ export async function sincronizarAvisoDoDrain(
           select 1 from agent_inbox_items i
            where i.organization_id = o.id and i.kind = 'other' and i.title = $1 and i.status = 'open'
         )`,
-      [TITULO_DRAIN_PARADO, STOPPED_DRAIN_BODY],
+      [STALLED_DRAIN_TITLE, STOPPED_DRAIN_BODY],
     );
   } catch (err) {
     log.warn("drain: falhei ao sincronizar o aviso de laço parado na Central", {

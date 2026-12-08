@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
+import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
 import { signInviteToken, verifyInviteToken } from "@/lib/auth/invite-token";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -23,17 +23,17 @@ describe("decidirConviteDoSignup", () => {
   });
 
   it("without an invitation in metadata, the normal path creates its own organization", () => {
-    expect(decidirConviteDoSignup({ email: "novo@empresa.test" })).toEqual({
+    expect(decideSignupInvitation({ email: "novo@empresa.test" })).toEqual({
       tipo: "provisionar",
     });
-    expect(decidirConviteDoSignup({ email: "novo@empresa.test", user_metadata: {} })).toEqual({
+    expect(decideSignupInvitation({ email: "novo@empresa.test", user_metadata: {} })).toEqual({
       tipo: "provisionar",
     });
   });
 
   it("a valid same-email invitation does NOT provision: goes to acceptance", () => {
     const t = token("convidado@empresa.test");
-    const d = decidirConviteDoSignup({
+    const d = decideSignupInvitation({
       email: "convidado@empresa.test",
       user_metadata: { invite_token: t },
     });
@@ -45,7 +45,7 @@ describe("decidirConviteDoSignup", () => {
   });
 
   it("case and whitespace do not matter: the email is the same", () => {
-    const d = decidirConviteDoSignup({
+    const d = decideSignupInvitation({
       email: "  Convidado@Empresa.Test ",
       user_metadata: { invite_token: token("convidado@empresa.test") },
     });
@@ -53,7 +53,7 @@ describe("decidirConviteDoSignup", () => {
   });
 
   it("ANOTHER person token is rejected: never joins their organization", () => {
-    const d = decidirConviteDoSignup({
+    const d = decideSignupInvitation({
       email: "atacante@outro.test",
       user_metadata: { invite_token: token("vitima@empresa.test") },
     });
@@ -63,7 +63,7 @@ describe("decidirConviteDoSignup", () => {
   it("an expired token is rejected and NEVER falls through to provisioning", () => {
 
 
-    const d = decidirConviteDoSignup({
+    const d = decideSignupInvitation({
       email: "convidado@empresa.test",
       user_metadata: { invite_token: token("convidado@empresa.test", 1) },
     });
@@ -73,7 +73,7 @@ describe("decidirConviteDoSignup", () => {
   it("a tampered token is rejected and NEVER falls through to provisioning", () => {
     const t = token("convidado@empresa.test");
     const tampered = `${t.slice(0, -3)}xyz`;
-    const d = decidirConviteDoSignup({
+    const d = decideSignupInvitation({
       email: "convidado@empresa.test",
       user_metadata: { invite_token: tampered },
     });
@@ -82,7 +82,7 @@ describe("decidirConviteDoSignup", () => {
 
   it("garbage metadata instead of a token neither becomes an invitation nor crashes", () => {
     for (const garbage of [42, null, {}, [], "   "]) {
-      expect(decidirConviteDoSignup({ email: "a@b.test", user_metadata: { invite_token: garbage } })).toEqual(
+      expect(decideSignupInvitation({ email: "a@b.test", user_metadata: { invite_token: garbage } })).toEqual(
         { tipo: "provisionar" },
       );
     }

@@ -1,7 +1,7 @@
 
 
 
-export interface ConferenciaDeSaida {
+export interface OutputCheck {
 
   nome: string;
   rotulo: string;
@@ -18,7 +18,7 @@ export interface ConferenciaDeSaida {
 }
 
 
-export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
+export const OUTPUT_CHECKS: readonly OutputCheck[] = [
   {
     nome: "stop",
     rotulo: "Respect those who asked to stop",
@@ -203,7 +203,7 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
 ];
 
 
-export const CONFERENCIA_DE_ENTRADA: ConferenciaDeSaida = {
+export const INPUT_CHECK: OutputCheck = {
   nome: "jailbreak_detect",
   rotulo: "Detect attempts to manipulate the assistant",
   oQueProtege:

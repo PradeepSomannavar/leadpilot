@@ -5,7 +5,7 @@ import type pg from 'pg';
 const CAP_MS = 500;
 
 
-export async function agenteDaCampanhaDaConversa(
+export async function conversationCampaignAgent(
   db: pg.Pool,
   tenantId: string,
   conversationId: string,

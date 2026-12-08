@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { salvarLinkRastreavel } from "@/app/actions/settings/linksRastreaveis";
+import { saveTrackableLink } from "@/app/actions/settings/linksRastreaveis";
 const m = vi.hoisted(() => ({
   user: vi.fn(),
   org: vi.fn(),
@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: m.user,
   resolveActiveOrg: m.org,
-  mfaEmDivida: m.mfa,
+  isMfaOutstanding: m.mfa,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: m.support }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: m.admin }));
@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 describe("gravação de links", () => {
   it("ignora organization_id vindo do cliente, filtra UTMs e audita", async () => {
-    expect(await salvarLinkRastreavel({ ...input, ...{ organization_id: "org-b" } })).toEqual({
+    expect(await saveTrackableLink({ ...input, ...{ organization_id: "org-b" } })).toEqual({
       ok: true,
       id,
     });
@@ -56,7 +56,7 @@ describe("gravação de links", () => {
     );
   });
   it("edição/desativação filtra id e tenant sem apagar histórico", async () => {
-    await salvarLinkRastreavel({ ...input, id, enabled: false });
+    await saveTrackableLink({ ...input, id, enabled: false });
     expect(q.eq).toHaveBeenCalledWith("organization_id", "org-a");
     expect(q.eq).toHaveBeenCalledWith("id", id);
     expect(q.update).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
@@ -73,14 +73,14 @@ describe("gravação de links", () => {
         m.user.mockResolvedValue({ id: "u", is_platform_admin: true, support: {} });
         m.org.mockResolvedValue({ orgId: "org-a", role: "viewer" });
       }
-      expect((await salvarLinkRastreavel(input)).ok).toBe(false);
+      expect((await saveTrackableLink(input)).ok).toBe(false);
       expect(m.admin).not.toHaveBeenCalled();
       expect(m.audit).not.toHaveBeenCalled();
     },
   );
   it("nenhuma linha alterada é erro, não sucesso", async () => {
     q.maybeSingle.mockResolvedValue({ data: null, error: null });
-    expect((await salvarLinkRastreavel({ ...input, id })).ok).toBe(false);
+    expect((await saveTrackableLink({ ...input, id })).ok).toBe(false);
     expect(m.audit).not.toHaveBeenCalled();
   });
 });

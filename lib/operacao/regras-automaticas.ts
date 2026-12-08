@@ -1,15 +1,15 @@
 
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { contarCondicoes, type Conditions } from "@/lib/automation/conditions";
+import { countConditions, type Conditions } from "@/lib/automation/conditions";
 import {
-  MENSAGEM_CAMPO_DE_DATA_DO_CONTATO,
-  campoDoGatilhoDeDataEhDoContato,
+  CONTACT_DATE_FIELD_MESSAGE,
+  isDateTriggerFieldOnContact,
 } from "@/lib/automation/campo-do-gatilho-de-data";
-import { autoriaDaMudanca } from "@/lib/operacao/autoria";
-import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
+import { changeAuthorship } from "@/lib/operacao/autoria";
+import type { OperationsDeps } from "@/lib/operacao/entradas-automaticas";
 
-export interface RegraVisivel {
+export interface VisibleRule {
   id: string;
   name: string;
   is_active: boolean;
@@ -28,12 +28,12 @@ const COLUMNS =
   "id, name, is_active, trigger_event, conditions, actions, last_run_at, run_count, " +
   "last_change_actor_kind, last_change_at";
 
-function withoutConfig(row: Record<string, unknown>): RegraVisivel {
+function withoutConfig(row: Record<string, unknown>): VisibleRule {
   const actions = Array.isArray(row.actions)
     ? (row.actions as Array<{ type?: unknown }>).map((a) => String(a?.type ?? "desconhecida"))
     : [];
 
-  const conditions = contarCondicoes((row.conditions ?? []) as Conditions);
+  const conditions = countConditions((row.conditions ?? []) as Conditions);
   return {
     id: row.id as string,
     name: row.name as string,
@@ -48,10 +48,10 @@ function withoutConfig(row: Record<string, unknown>): RegraVisivel {
   };
 }
 
-export async function listarRegrasAutomaticas(
-  deps: DepsDaOperacao,
+export async function listAutomaticRules(
+  deps: OperationsDeps,
   opts: { apenasAtivas?: boolean } = {},
-): Promise<RegraVisivel[]> {
+): Promise<VisibleRule[]> {
   let q = deps.supabase
     .from("automation_rules")
     .select(COLUMNS)
@@ -65,7 +65,7 @@ export async function listarRegrasAutomaticas(
 }
 
 async function ruleOfOrg(
-  deps: DepsDaOperacao,
+  deps: OperationsDeps,
   id: string,
 ): Promise<{ id: string; name: string; is_active: boolean; trigger_event: string; trigger_config: unknown }> {
   const { data, error } = await deps.supabase
@@ -88,16 +88,16 @@ async function ruleOfOrg(
 }
 
 /** Liga ou desliga a regra. Ver o aviso do topo antes de afrouxar o risco disto. */
-export async function definirRegraAtiva(
-  deps: DepsDaOperacao,
+export async function setRuleActive(
+  deps: OperationsDeps,
   input: { id: string; ativa: boolean },
-): Promise<RegraVisivel> {
+): Promise<VisibleRule> {
   const before = await ruleOfOrg(deps, input.id);
 
 
 
   if (input.ativa) {
-    const fieldOfDate = await campoDoGatilhoDeDataEhDoContato(
+    const fieldOfDate = await isDateTriggerFieldOnContact(
       deps.supabase,
       deps.organizationId,
       before.trigger_event,
@@ -107,7 +107,7 @@ export async function definirRegraAtiva(
       throw new ApiError(500, "internal_error", undefined, deps.requestId, fieldOfDate.erro);
     }
     if (fieldOfDate.doContato) {
-      throw new ApiError(422, "invalid_request", undefined, deps.requestId, MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
+      throw new ApiError(422, "invalid_request", undefined, deps.requestId, CONTACT_DATE_FIELD_MESSAGE);
     }
   }
 
@@ -116,7 +116,7 @@ export async function definirRegraAtiva(
     .update({
       is_active: input.ativa,
       updated_at: new Date().toISOString(),
-      ...autoriaDaMudanca(deps.actor),
+      ...changeAuthorship(deps.actor),
     })
     .eq("id", input.id)
     .eq("organization_id", deps.organizationId)
@@ -150,7 +150,7 @@ export async function definirRegraAtiva(
   return withoutConfig(updated as unknown as Record<string, unknown>);
 }
 
-export interface ExecucaoVisivel {
+export interface VisibleExecution {
   id: string;
   regra: string | null;
   status: string;
@@ -160,10 +160,10 @@ export interface ExecucaoVisivel {
 }
 
 
-export async function execucoesDasRegras(
-  deps: DepsDaOperacao,
+export async function ruleExecutions(
+  deps: OperationsDeps,
   input: { ruleId?: string; limite: number; apenasFalhas?: boolean },
-): Promise<ExecucaoVisivel[]> {
+): Promise<VisibleExecution[]> {
   if (input.ruleId) await ruleOfOrg(deps, input.ruleId);
 
   let q = deps.supabase

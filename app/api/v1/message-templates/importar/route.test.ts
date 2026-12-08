@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
 
 const h = vi.hoisted(() => ({
@@ -16,13 +16,13 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.guard }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.apoio }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: h.marca }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ from: h.from, rpc: h.rpc }),
 }));
 
 import { POST } from "@/app/api/v1/message-templates/importar/route";
-import { FORMATO_DO_BLUEPRINT, TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
+import { BLUEPRINT_FORMAT, BLUEPRINT_ITEM_CAP } from "@/lib/templates/blueprint";
 
 const ORG = "c7d40000-0000-4000-8000-000000000011";
 const USER = "c7d40000-0000-4000-8000-000000000012";
@@ -136,7 +136,7 @@ function fakeDb(initial: Row[] = []) {
 function blueprint(entries: Row[], header: Row = {}) {
   return {
     // The constant, not the literal: the file and the test must move together.
-    formato: FORMATO_DO_BLUEPRINT,
+    formato: BLUEPRINT_FORMAT,
     versao: 1,
     tipo: "respostas_rapidas",
     gerado_em: "2026-10-27T12:00:00.000Z",
@@ -146,7 +146,7 @@ function blueprint(entries: Row[], header: Row = {}) {
 }
 
 function request(body: unknown): Promise<NextRequest> {
-  return pedidoComTamanho("http://localhost/api/v1/message-templates/importar", {
+  return requestWithSize("http://localhost/api/v1/message-templates/importar", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
@@ -378,7 +378,7 @@ describe("POST /message-templates/importar", () => {
 
   it("a list above the ceiling is refused with the sentence citing the limit, without inserting", async () => {
     const db = fakeDb();
-    const entries = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+    const entries = Array.from({ length: BLUEPRINT_ITEM_CAP + 1 }, (_, i) => ({
       titulo: `R${i}`,
       corpo: "x",
     }));
@@ -387,7 +387,7 @@ describe("POST /message-templates/importar", () => {
 
     expect(res.status).toBe(422);
     // The sentence carries the ceiling number: whoever has 201 replies reads the right cause.
-    expect((await res.json()).error.message).toContain(`de 1 a ${TETO_DE_ITENS_DO_BLUEPRINT}`);
+    expect((await res.json()).error.message).toContain(`de 1 a ${BLUEPRINT_ITEM_CAP}`);
     expect(db.inserts).toHaveLength(0);
     expect(h.rpc).not.toHaveBeenCalled();
   });

@@ -51,9 +51,9 @@ vi.mock("@/lib/supabase/server", () => ({
 
 // The full page is client-side and loads dossier blocks: the subject here is the
 // ROUTE (what it finds, what it returns), not the layout.
-vi.mock("./_pagina", () => ({ PaginaDoNegocio: pageMock }));
+vi.mock("./_pagina", () => ({ DealPage: pageMock }));
 
-import { CHAVE_PROVA_NASCIMENTO_META } from "@/lib/leads/prova-meta-lead-submitted";
+import { META_CREATION_PROOF_KEY } from "@/lib/leads/prova-meta-lead-submitted";
 
 import LeadPage from "./page";
 
@@ -122,7 +122,7 @@ describe("#4151 — the full deal page route RENDERS", () => {
           id: "l-1",
           title: "Viagem Rio",
           pipeline_id: "p-1",
-          source_metadata: { campanha: "ads", [CHAVE_PROVA_NASCIMENTO_META]: { interno: true } },
+          source_metadata: { campanha: "ads", [META_CREATION_PROOF_KEY]: { interno: true } },
         },
       })
       .mockResolvedValueOnce({ data: { id: "p-1", name: "Comercial", settings: {} } })
@@ -134,7 +134,7 @@ describe("#4151 — the full deal page route RENDERS", () => {
 
     // Business data stays; the internal key does not cross into the browser.
     expect(el.props.lead.source_metadata).toEqual({ campanha: "ads" });
-    expect(JSON.stringify(el.props)).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
+    expect(JSON.stringify(el.props)).not.toContain(META_CREATION_PROOF_KEY);
   });
 
   it("filters by the active ORGANIZATION — another org's deal is not found", async () => {

@@ -5,24 +5,24 @@ import { useQuery } from "@tanstack/react-query";
 import type { AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 import { apiClient } from "@/lib/api/client";
 import { playSound } from "@/lib/notifications/sounds";
-import { SOM_PADRAO, sonsNovos, type TipoDeSom } from "@/lib/notifications/sons-da-org";
+import { DEFAULT_SOUND, newSounds, type SoundType } from "@/lib/notifications/sons-da-org";
 
-type SoundUrls = Record<TipoDeSom, string | null>;
+type SoundUrls = Record<SoundType, string | null>;
 
-function play(type: TipoDeSom, url: string | null): void {
+function play(type: SoundType, url: string | null): void {
   if (!url) {
-    playSound(SOM_PADRAO[type]);
+    playSound(DEFAULT_SOUND[type]);
     return;
   }
   try {
     const audio = new Audio(url);
-    void audio.play().catch(() => playSound(SOM_PADRAO[type]));
+    void audio.play().catch(() => playSound(DEFAULT_SOUND[type]));
   } catch {
-    playSound(SOM_PADRAO[type]);
+    playSound(DEFAULT_SOUND[type]);
   }
 }
 
-export function useSonsDaCentral(notices: ReadonlyArray<AgentInboxItem> | undefined): void {
+export function useCentralSounds(notices: ReadonlyArray<AgentInboxItem> | undefined): void {
   const seen = useRef<Set<string> | null>(null);
   const { data: urls } = useQuery({
     queryKey: ["settings-sons"],
@@ -37,7 +37,7 @@ export function useSonsDaCentral(notices: ReadonlyArray<AgentInboxItem> | undefi
 
   useEffect(() => {
     if (!notices) return;
-    const types = sonsNovos(seen.current, notices);
+    const types = newSounds(seen.current, notices);
     seen.current = new Set([...(seen.current ?? []), ...notices.map((a) => a.id)]);
     for (const type of types) play(type, urlsRef.current?.[type] ?? null);
   }, [notices]);

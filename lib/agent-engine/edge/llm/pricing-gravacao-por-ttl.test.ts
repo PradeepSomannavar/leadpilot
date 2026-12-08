@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { costCents, gravacaoDeUmaHora } from "./pricing";
-import { usosCrusDosPassos } from "./run-model-call";
+import { costCents, oneHourCacheWriteTokens } from "./pricing";
+import { rawStepUsages } from "./run-model-call";
 
 const SONNET_5 = "claude-sonnet-5";
 
@@ -51,7 +51,7 @@ describe("costCents with cache-write splitting by TTL", () => {
 
 
     const recorded = 7_626_010;
-    const oneHour = gravacaoDeUmaHora(
+    const oneHour = oneHourCacheWriteTokens(
       [{ cache_creation: { ephemeral_5m_input_tokens: 6_164_000, ephemeral_1h_input_tokens: 1_492_500 } }],
       recorded,
     );
@@ -75,18 +75,18 @@ describe("gravacaoDeUmaHora — split read from each step raw usage", () => {
       { cache_creation: { ephemeral_5m_input_tokens: 300, ephemeral_1h_input_tokens: 100 } },
       { cache_creation: { ephemeral_5m_input_tokens: 500, ephemeral_1h_input_tokens: 100 } },
     ];
-    expect(gravacaoDeUmaHora(steps, 1000)).toBe(200);
+    expect(oneHourCacheWriteTokens(steps, 1000)).toBe(200);
 
-    expect(gravacaoDeUmaHora(steps, 500)).toBe(100);
+    expect(oneHourCacheWriteTokens(steps, 500)).toBe(100);
   });
 
   it("without a split in any step (another provider): undefined, cost falls back to TTL", () => {
-    expect(gravacaoDeUmaHora([{ input_tokens: 10 }, undefined, null], 1000)).toBeUndefined();
-    expect(gravacaoDeUmaHora([], 1000)).toBeUndefined();
+    expect(oneHourCacheWriteTokens([{ input_tokens: 10 }, undefined, null], 1000)).toBeUndefined();
+    expect(oneHourCacheWriteTokens([], 1000)).toBeUndefined();
   });
 
   it("a present zero split (nothing written): zero", () => {
-    expect(gravacaoDeUmaHora([{ cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } }], 0)).toBe(0);
+    expect(oneHourCacheWriteTokens([{ cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } }], 0)).toBe(0);
   });
 });
 
@@ -94,11 +94,11 @@ describe("usosCrusDosPassos — where the engine reads the split", () => {
   it("raw usage of each tool-loop step", () => {
     const a = { cache_creation: { ephemeral_5m_input_tokens: 1 } };
     const b = { cache_creation: { ephemeral_1h_input_tokens: 2 } };
-    expect(usosCrusDosPassos({ usage: {}, steps: [{ usage: { raw: a } }, { usage: { raw: b } }] })).toEqual([a, b]);
+    expect(rawStepUsages({ usage: {}, steps: [{ usage: { raw: a } }, { usage: { raw: b } }] })).toEqual([a, b]);
   });
 
   it("without steps, result usage", () => {
     const raw = { cache_creation: { ephemeral_5m_input_tokens: 3 } };
-    expect(usosCrusDosPassos({ usage: { raw: raw }, steps: [] })).toEqual([raw]);
+    expect(rawStepUsages({ usage: { raw: raw }, steps: [] })).toEqual([raw]);
   });
 });

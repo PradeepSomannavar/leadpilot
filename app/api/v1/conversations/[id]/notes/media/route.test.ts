@@ -11,11 +11,11 @@ import { validateBearerToken } from "@/lib/mcp/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
-  arquivosForaDaOrganizacao,
-  cadeiasDeEscrita,
-  cadeiasForaDaOrganizacao,
-  criarClienteAdminFalso,
-  rpcsForaDaOrganizacao,
+  filesOutsideOrganization,
+  writeChains,
+  chainsOutsideOrganization,
+  createFakeAdminClient,
+  rpcsOutsideOrganization,
 } from "@/tests/unit/helpers/cliente-admin-falso";
 
 import { POST } from "./route";
@@ -64,13 +64,13 @@ const TABLES_WITHOUT_ORGANIZATION: readonly string[] = [];
 const AS_ORG_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
 const AS_ORG_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
 
-type Fake = ReturnType<typeof criarClienteAdminFalso>;
+type Fake = ReturnType<typeof createFakeAdminClient>;
 
 let fake: Fake;
 
 /** One conversation for A and one for B in the same table. */
 function createFake(): Fake {
-  return criarClienteAdminFalso({
+  return createFakeAdminClient({
     orgDona: ORG_A,
     linhas: {
       conversations: [
@@ -153,7 +153,7 @@ describe("POST /api/v1/conversations/[id]/notes/media — integration token", ()
     expect(fake.uploads[0]).toMatchObject({ bucket: "internal-media", operacao: "upload" });
     expect(fake.uploads[0]?.caminho.startsWith(`${ORG_A}/`)).toBe(true);
     expect(fake.uploads[0]?.caminho).toBe(body.data?.storage_path);
-    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_A)).toEqual([]);
+    expect(filesOutsideOrganization(fake.uploads, ORG_A)).toEqual([]);
 
     // One query: the conversation, filtered by the path ID AND the token's organization.
     expect(fake.cadeias).toHaveLength(1);
@@ -161,11 +161,11 @@ describe("POST /api/v1/conversations/[id]/notes/media — integration token", ()
     expect(fake.cadeias[0]?.filtros).toContainEqual(["id", CONV_A]);
     expect(fake.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
     expect(
-      cadeiasForaDaOrganizacao(fake.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(fake.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_A)).toEqual([]);
+    expect(rpcsOutsideOrganization(fake.rpcs, ORG_A)).toEqual([]);
     // No table rows are written: the attachment is uploaded to the bucket only.
-    expect(cadeiasDeEscrita(fake.cadeias)).toEqual([]);
+    expect(writeChains(fake.cadeias)).toEqual([]);
     expect(requireRole).not.toHaveBeenCalled();
   });
 
@@ -179,11 +179,11 @@ describe("POST /api/v1/conversations/[id]/notes/media — integration token", ()
     // The route stops at the conversation query: it uses B's filter and does not match A's row.
     expect(fake.cadeias).toHaveLength(1);
     expect(fake.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_B]);
-    expect(cadeiasDeEscrita(fake.cadeias)).toEqual([]);
+    expect(writeChains(fake.cadeias)).toEqual([]);
     expect(
-      cadeiasForaDaOrganizacao(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_B)).toEqual([]);
+    expect(rpcsOutsideOrganization(fake.rpcs, ORG_B)).toEqual([]);
     expect(fake.uploads).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
@@ -197,7 +197,7 @@ describe("POST /api/v1/conversations/[id]/notes/media — integration token", ()
     expect(body.data?.storage_path?.startsWith(`${ORG_B}/${CONV_B}/note-`)).toBe(true);
     expect(fake.uploads).toHaveLength(1);
     expect(fake.uploads[0]).toMatchObject({ bucket: "internal-media" });
-    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_B)).toEqual([]);
+    expect(filesOutsideOrganization(fake.uploads, ORG_B)).toEqual([]);
     expect(fake.uploads[0]?.caminho.includes(ORG_A)).toBe(false);
   });
 
@@ -236,7 +236,7 @@ describe("POST /api/v1/conversations/[id]/notes/media — integration token", ()
 
 describe("POST /api/v1/conversations/[id]/notes/media — browser session", () => {
   it("keeps the same gate: requireRole agent, session client reads the conversation, and no token limit", async () => {
-    const session = criarClienteAdminFalso({
+    const session = createFakeAdminClient({
       orgDona: ORG_A,
       linhas: { conversations: [{ id: CONV_A, organization_id: ORG_A }] },
       tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION,
@@ -262,12 +262,12 @@ describe("POST /api/v1/conversations/[id]/notes/media — browser session", () =
     expect(session.cadeias).toHaveLength(1);
     expect(session.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
     expect(
-      cadeiasForaDaOrganizacao(session.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(session.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
     // Upload uses the admin client under the session's organization; admin did not query any tables.
     expect(fake.cadeias).toEqual([]);
     expect(fake.uploads).toHaveLength(1);
     expect(fake.uploads[0]).toMatchObject({ bucket: "internal-media", operacao: "upload" });
-    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_A)).toEqual([]);
+    expect(filesOutsideOrganization(fake.uploads, ORG_A)).toEqual([]);
   });
 });

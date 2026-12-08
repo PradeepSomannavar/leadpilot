@@ -1,21 +1,21 @@
 
 import type pg from "pg";
 
-import { anexarCamposDoFunil } from "./campos-do-render";
-import { anexarOpcoesDoRender } from "./opcoes-do-render";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
-import { fusoDaOrganizacao } from "./cron-de-data";
-import { resolverVariaveis, saudacaoDaHora, type InstanteDoEnvio } from "@/lib/variaveis/resolvedor";
+import { attachPipelineFields } from "./campos-do-render";
+import { attachRenderOptions } from "./opcoes-do-render";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
+import { organizationTimeZone } from "./cron-de-data";
+import { resolveVariables, timeBasedGreeting, type SendInstant } from "@/lib/variaveis/resolvedor";
 
 
-export function renderizarTextoDeFollowup(
+export function renderFollowupText(
   text: string,
   context: Record<string, unknown>,
-  now?: InstanteDoEnvio,
+  now?: SendInstant,
 ): string {
 
 
-  return resolverVariaveis(text, context, {
+  return resolveVariables(text, context, {
     fonte: "automacao",
     quandoVazio: "remover",
     agora: now,
@@ -23,7 +23,7 @@ export function renderizarTextoDeFollowup(
 }
 
 
-export async function contextoDoContato(
+export async function contactContext(
   pool: pg.Pool,
   organizationId: string,
   contactId: string,
@@ -45,7 +45,7 @@ export async function contextoDoContato(
     ),
   ]);
   const context: Record<string, unknown> = {};
-  anexarOpcoesDoRender(context, {
+  attachRenderOptions(context, {
     idioma: organization.rows[0]?.locale,
     fuso: organization.rows[0]?.timezone,
   });
@@ -54,9 +54,9 @@ export async function contextoDoContato(
 
 
 
-  context.saudacao = saudacaoDaHora(
+  context.saudacao = timeBasedGreeting(
     new Date(),
-    fusoDaOrganizacao(organization.rows[0]?.timezone),
+    organizationTimeZone(organization.rows[0]?.timezone),
   );
 
 
@@ -71,7 +71,7 @@ export async function contextoDoContato(
       `select settings from crm_pipelines where organization_id = $1 and id = $2 limit 1`,
       [organizationId, lead.pipeline_id],
     );
-    anexarCamposDoFunil(context, camposDoFunil(rows[0]?.settings ?? null));
+    attachPipelineFields(context, pipelineFields(rows[0]?.settings ?? null));
   }
 
   return context;

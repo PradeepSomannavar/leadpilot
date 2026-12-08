@@ -6,7 +6,7 @@ import {
   handleRouteError,
   ok,
   requestIdOf,
-  seModuloB2bDesligado,
+  ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,7 +16,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const moduleDisabledResponse = await seModuloB2bDesligado(requestId);
+  const moduleDisabledResponse = await ifB2bModuleDisabled(requestId);
   if (moduleDisabledResponse) return moduleDisabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "imports" });
   if (!authz.ok) return authz.response;

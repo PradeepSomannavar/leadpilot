@@ -2,12 +2,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
-import { ehContatoInterno, sqlContatoInterno } from "@/lib/contacts/tags-internas";
-import { tagsInternasDaOrg } from "@/lib/schemas/settings";
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { isInternalContact, internalContactSql } from "@/lib/contacts/tags-internas";
+import { organizationInternalTags } from "@/lib/schemas/settings";
+import { databaseInstant } from "@/lib/tempo/agora";
 
 
-export interface EstadoDoComando {
+export interface ControlStatus {
   /** `force_human`, `ai_opt_out`, `is_blocked` ou etiqueta de contato interno. A opção NÃO vence. */
   contatoVetado: boolean;
 
@@ -17,7 +17,7 @@ export interface EstadoDoComando {
 }
 
 
-export function opcaoLiberaEnvio(option: boolean, state: EstadoDoComando | null): boolean {
+export function optionAllowsSend(option: boolean, state: ControlStatus | null): boolean {
   if (!option || state === null) return false;
   return (
     !state.contatoVetado && state.conversaComDono && !state.conversaSilenciadaSemDono
@@ -25,7 +25,7 @@ export function opcaoLiberaEnvio(option: boolean, state: EstadoDoComando | null)
 }
 
 
-export async function lerOpcaoDaInscricao(
+export async function readEnrollmentOption(
   pool: pg.Pool,
   p: { organizationId: string; enrollmentId: string | null | undefined },
 ): Promise<boolean> {
@@ -42,17 +42,17 @@ export async function lerOpcaoDaInscricao(
 }
 
 
-export async function lerEstadoDoComando(
+export async function readControlStatus(
   db: pg.Pool,
   p: { organizationId: string; contactId: string },
-): Promise<EstadoDoComando | null> {
+): Promise<ControlStatus | null> {
   const { rows } = await db.query<{
     contato_vetado: boolean;
     com_dono: boolean;
     outro_silenciado: boolean;
   }>(
     `select
-       (c.force_human or c.ai_opt_out or c.is_blocked or ${sqlContatoInterno("c")}) as contato_vetado,
+       (c.force_human or c.ai_opt_out or c.is_blocked or ${internalContactSql("c")}) as contato_vetado,
        exists (
          select 1 from conversations v
           where v.organization_id = c.organization_id and v.contact_id = c.id
@@ -80,16 +80,16 @@ export async function lerEstadoDoComando(
 }
 
 
-export async function liberaEnvioComODono(
+export async function allowSendWithOwner(
   pool: pg.Pool,
   p: { organizationId: string; contactId: string; enrollmentId: string | null | undefined },
 ): Promise<boolean> {
-  if (!(await lerOpcaoDaInscricao(pool, p))) return false;
-  return opcaoLiberaEnvio(true, await lerEstadoDoComando(pool, { ...p }));
+  if (!(await readEnrollmentOption(pool, p))) return false;
+  return optionAllowsSend(true, await readControlStatus(pool, { ...p }));
 }
 
 
-export async function lerOpcaoDaInscricaoViaSupabase(
+export async function readEnrollmentOptionViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   p: { organizationId: string; enrollmentId: string | null | undefined },
 ): Promise<boolean> {
@@ -115,10 +115,10 @@ export async function lerOpcaoDaInscricaoViaSupabase(
 }
 
 
-export async function lerEstadoDoComandoViaSupabase(
+export async function readControlStatusViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   p: { organizationId: string; contactId: string },
-): Promise<EstadoDoComando | null> {
+): Promise<ControlStatus | null> {
   const { data: contact, error: errorOfContact } = await admin
     .from("contacts")
     .select("force_human, ai_opt_out, is_blocked, tags, organizations:organization_id(settings)")
@@ -162,7 +162,7 @@ export async function lerEstadoDoComandoViaSupabase(
     if (until === null || conversation.assigned_to_user_id !== null) continue;
 
 
-    const end = instanteDoBanco(until);
+    const end = databaseInstant(until);
     if (until === "infinity" || (end !== null && new Date(end).getTime() > nowLocal)) conversationMutedWithoutOwner = true;
   }
 
@@ -171,7 +171,7 @@ export async function lerEstadoDoComandoViaSupabase(
       rowLocal.force_human === true ||
       rowLocal.ai_opt_out === true ||
       rowLocal.is_blocked === true ||
-      ehContatoInterno(rowLocal.tags, tagsInternasDaOrg(rowLocal.organizations?.settings)),
+      isInternalContact(rowLocal.tags, organizationInternalTags(rowLocal.organizations?.settings)),
     conversaComDono: conversationWithOwner,
     conversaSilenciadaSemDono: conversationMutedWithoutOwner,
   };
@@ -181,10 +181,10 @@ export async function lerEstadoDoComandoViaSupabase(
  * A decisão completa pelo `supabase-js` do atalho inline. Falha de leitura SOBE
  * — quem chama trata como "não libera" (fail-closed), a mesma disciplina do …
  */
-export async function liberaEnvioComODonoViaSupabase(
+export async function allowSendWithOwnerViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   p: { organizationId: string; contactId: string; enrollmentId: string | null | undefined },
 ): Promise<boolean> {
-  if (!(await lerOpcaoDaInscricaoViaSupabase(admin, p))) return false;
-  return opcaoLiberaEnvio(true, await lerEstadoDoComandoViaSupabase(admin, p));
+  if (!(await readEnrollmentOptionViaSupabase(admin, p))) return false;
+  return optionAllowsSend(true, await readControlStatusViaSupabase(admin, p));
 }

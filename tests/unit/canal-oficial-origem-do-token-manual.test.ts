@@ -102,12 +102,12 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => null),
 }));
 vi.mock("@/lib/channels/meta/app", () => ({
-  appDaMeta: vi.fn(async () => ({ appSecret: null, verifyToken: null })),
-  appDaMetaDoAmbiente: vi.fn(() => ({ appSecret: null, verifyToken: null })),
+  metaApp: vi.fn(async () => ({ appSecret: null, verifyToken: null })),
+  environmentMetaApp: vi.fn(() => ({ appSecret: null, verifyToken: null })),
 }));
 vi.mock("@/lib/channels/meta/webhook-da-sessao", () => ({
-  registrarWebhookDaSessao: vi.fn(async () => null),
-  COLUNAS_DO_DESFECHO_DO_WEBHOOK: "meta_webhook_override_uri",
+  registerSessionWebhook: vi.fn(async () => null),
+  WEBHOOK_OUTCOME_COLUMNS: "meta_webhook_override_uri",
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },

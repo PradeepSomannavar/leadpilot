@@ -1,7 +1,7 @@
 
-export const NAMESPACE_DESTE_REPO = "ghcr.io/melgarafael";
+export const THIS_REPO_NAMESPACE = "ghcr.io/melgarafael";
 
-export function donoDo(namespace: string): string {
+export function ownerOf(namespace: string): string {
   const parts = namespace.split("/");
   if (parts.length !== 2 || !parts[1]) {
     throw new Error(`namespace precisa ter a forma <registry>/<dono>; recebido: ${namespace}`);
@@ -10,9 +10,9 @@ export function donoDo(namespace: string): string {
 }
 
 
-export const DONO_DESTE_REPO = donoDo(NAMESPACE_DESTE_REPO);
+export const THIS_REPO_OWNER = ownerOf(THIS_REPO_NAMESPACE);
 
-export function donoConfiavelDoRunner(): string | null {
+export function trustedRunnerOwner(): string | null {
   if (process.env.GITHUB_ACTIONS !== "true") return null;
   const owner = process.env.GITHUB_REPOSITORY_OWNER?.trim();
   if (!owner) {
@@ -25,8 +25,8 @@ export function donoConfiavelDoRunner(): string | null {
   return owner;
 }
 
-export function corridaInternaDeFork(): boolean {
-  const owner = donoConfiavelDoRunner();
+export function internalForkRun(): boolean {
+  const owner = trustedRunnerOwner();
   if (owner === null) return false;
-  return owner.toLowerCase() !== DONO_DESTE_REPO.toLowerCase();
+  return owner.toLowerCase() !== THIS_REPO_OWNER.toLowerCase();
 }

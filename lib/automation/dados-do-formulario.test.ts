@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { dadosDoFormularioDoContexto } from "@/lib/automation/dados-do-formulario";
+import { formDataFromContext } from "@/lib/automation/dados-do-formulario";
 import type { ActionCtx } from "@/lib/automation/types";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
@@ -55,7 +55,7 @@ describe("dadosDoFormularioDoContexto — pipeline labels replace raw keys", () 
       },
       crm_pipelines: pipeline,
     });
-    const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
+    const r = await formDataFromContext(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
     expect(r.dados).toMatchObject({
       Name: "Maria Teste",
       "Serviço que precisa": "projeto_customizado",
@@ -68,7 +68,7 @@ describe("dadosDoFormularioDoContexto — pipeline labels replace raw keys", () 
 
   it("fallback without a capture also uses labels", async () => {
     const admin = adminFake({ crm_pipelines: pipeline });
-    const r = await dadosDoFormularioDoContexto(
+    const r = await formDataFromContext(
       ctx(admin, { id: "l1", pipeline_id: PIPELINE, custom_fields: { servico: "consultoria" } }),
     );
     expect(r.dados["Serviço que precisa"]).toBe("consultoria");
@@ -80,7 +80,7 @@ describe("dadosDoFormularioDoContexto — pipeline labels replace raw keys", () 
       webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Website" },
       crm_pipelines: { settings: {} },
     });
-    const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
+    const r = await formDataFromContext(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
     expect(r.dados.servico).toBe("x");
   });
 
@@ -88,14 +88,14 @@ describe("dadosDoFormularioDoContexto — pipeline labels replace raw keys", () 
     const admin = adminFake({
       webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Website" },
     });
-    const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1" }));
+    const r = await formDataFromContext(ctx(admin, { id: "l1" }));
     expect(r.dados.servico).toBe("x");
   });
 
   it("pipeline reads filter organization: service role cannot trust a bare ID", async () => {
     const filters: Array<[string, string, unknown]> = [];
     const admin = adminFake({ crm_pipelines: pipeline }, filters);
-    await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
+    await formDataFromContext(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
     expect(filters).toContainEqual(["crm_pipelines", "organization_id", ORG]);
     expect(filters).toContainEqual(["crm_pipelines", "id", PIPELINE]);
   });
@@ -107,7 +107,7 @@ describe("dadosDoFormularioDoContexto — pipeline labels replace raw keys", () 
         settings: { fields: [{ key: "nome_do_cliente", label: "Name", type: "text" }] },
       },
     });
-    const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
+    const r = await formDataFromContext(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
     expect(r.dados.Name).toBe("Maria Teste");
   });
 });

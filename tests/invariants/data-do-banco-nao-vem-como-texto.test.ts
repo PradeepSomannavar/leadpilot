@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { instanteDoBanco } from "@/lib/tempo/agora";
-import { midiaDerivavelPendente } from "@/lib/agent-engine/edge/crm/midia-derivavel";
+import { databaseInstant } from "@/lib/tempo/agora";
+import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -32,7 +32,7 @@ const REGUAS: ReadonlyArray<{
 
 
     exercitar: async () => {
-      const pending = await midiaDerivavelPendente(pool, {
+      const pending = await pendingDerivableMedia(pool, {
         organizationId: ORG,
         conversationId: CONV,
       });
@@ -40,10 +40,10 @@ const REGUAS: ReadonlyArray<{
     },
   },
   {
-    nome: "instanteDoBanco",
+    nome: "databaseInstant",
 
 
-    exercitar: (valueRaw) => instanteDoBanco(valueRaw) === ARRIVAL,
+    exercitar: (valueRaw) => databaseInstant(valueRaw) === ARRIVAL,
   },
 ];
 

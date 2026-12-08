@@ -2,16 +2,16 @@
 const PRIMARY_ADDRESS = "https://www.googleapis.com/calendar/v3/calendars/primary";
 const DEADLINE_MS = 10_000;
 
-export interface ContaDaAgenda {
+export interface CalendarAccount {
   email: string;
   fuso: string | null;
 }
 
-export type LeituraDaConta =
-  | { ok: true; conta: ContaDaAgenda }
+export type CalendarAccountRead =
+  | { ok: true; conta: CalendarAccount }
   | { ok: false; erro: unknown; detalhe: string };
 
-export async function contaDaAgendaPrimaria(accessToken: string): Promise<LeituraDaConta> {
+export async function primaryCalendarAccount(accessToken: string): Promise<CalendarAccountRead> {
   let response: Response;
   try {
     response = await fetch(PRIMARY_ADDRESS, {

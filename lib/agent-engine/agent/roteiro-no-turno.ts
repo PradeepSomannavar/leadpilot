@@ -1,24 +1,24 @@
 
 import type { Logger } from '../obs/logger';
-import type { LeituraDaResposta, MensagemDoContexto, PerguntaDoFluxo } from './flow-validate';
+import type { ReplyInterpretation, ContextMessage, FlowQuestion } from './flow-validate';
 import type { EndFinish } from '@/lib/followup/graph-schema';
 import {
-  carregarEstadoDeAtendimento,
-  escolherFluxoDoTurno,
-  iniciarFluxoDeAtendimento,
-  lerLoteParaORoteiro,
-  processarInboundDoFluxo,
-  reivindicarMensagemDoRoteiro,
-  registrarEventoDoRoteiro,
-  renderBlocoDeAtendimento,
-  type BancoDoRoteiro,
-  type EstadoDeAtendimento,
-  type MensagemDoLote,
+  loadCustomerServiceState,
+  chooseTurnFlow,
+  startCustomerServiceFlow,
+  readBatchForScript,
+  processFlowInbound,
+  claimScriptMessage,
+  recordScriptEvent,
+  renderCustomerServiceBlock,
+  type ScriptDb,
+  type CustomerServiceState,
+  type BatchMessage,
 } from '@/lib/followup/atendimento';
-import { perguntaSaiuNosTextos, textoDaPergunta } from '@/lib/followup/captura-do-fluxo';
+import { wasQuestionSentInTexts, questionText } from '@/lib/followup/captura-do-fluxo';
 
-export interface RoteiroDoTurno {
-  estado: EstadoDeAtendimento;
+export interface TurnScript {
+  estado: CustomerServiceState;
 
   finalizacao?: EndFinish;
 
@@ -28,29 +28,29 @@ export interface RoteiroDoTurno {
   iniciadoNesteTurno: boolean;
 }
 
-export type ValidarResposta = (args: {
-  perguntas: readonly PerguntaDoFluxo[];
+export type ValidateReply = (args: {
+  perguntas: readonly FlowQuestion[];
   preenchidos: readonly {
     key: string;
     label: string;
     valor: string;
-    type?: PerguntaDoFluxo['type'];
+    type?: FlowQuestion['type'];
     options?: string[] | undefined;
   }[];
-  esgotados?: readonly PerguntaDoFluxo[];
-  mensagens: readonly MensagemDoContexto[];
+  esgotados?: readonly FlowQuestion[];
+  mensagens: readonly ContextMessage[];
   textoAtual?: string | null;
   perguntaAtual?: string | null;
-}) => Promise<LeituraDaResposta>;
+}) => Promise<ReplyInterpretation>;
 
-export interface DepsDoRoteiro {
-  pool: BancoDoRoteiro;
+export interface ScriptDeps {
+  pool: ScriptDb;
   moduloLigado: () => Promise<boolean>;
-  validar: ValidarResposta;
+  validar: ValidateReply;
   log: Logger;
 }
 
-export interface TurnoDoRoteiro {
+export interface ScriptTurn {
   organizationId: string;
   contactId: string;
   conversationId: string | null;
@@ -60,18 +60,18 @@ export interface TurnoDoRoteiro {
 
   flowPointerDoRoteador: string | null;
 
-  mensagens: readonly MensagemDoContexto[];
+  mensagens: readonly ContextMessage[];
 }
 
 function errorShort(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 160);
 }
 
-function build(state: EstadoDeAtendimento, started: boolean, completion?: EndFinish): RoteiroDoTurno {
+function build(state: CustomerServiceState, started: boolean, completion?: EndFinish): TurnScript {
   return {
     estado: state,
     ...(completion !== undefined ? { finalizacao: completion } : {}),
-    bloco: renderBlocoDeAtendimento(state, completion),
+    bloco: renderCustomerServiceBlock(state, completion),
     skills: [
       ...state.situacao.skills,
       ...(completion?.tipo === 'skill' ? [completion.skill_name] : []),
@@ -81,32 +81,32 @@ function build(state: EstadoDeAtendimento, started: boolean, completion?: EndFin
 }
 
 
-export async function prepararRoteiroDoTurno(
-  deps: DepsDoRoteiro,
-  t: TurnoDoRoteiro,
-): Promise<RoteiroDoTurno | null> {
+export async function prepareTurnScript(
+  deps: ScriptDeps,
+  t: ScriptTurn,
+): Promise<TurnScript | null> {
   if (!(await deps.moduloLigado())) return null;
 
-  let stateLocal: EstadoDeAtendimento | null;
+  let stateLocal: CustomerServiceState | null;
   let startedLocal = false;
 
 
-  let batch: MensagemDoLote[] | null = null;
-  const textOf = (messages: readonly MensagemDoLote[]): string | null => {
+  let batch: BatchMessage[] | null = null;
+  const textOf = (messages: readonly BatchMessage[]): string | null => {
     const readable = messages.flatMap((m) => (m.texto === null ? [] : [m.texto]));
     return readable.length === 0 ? null : readable.join('\n');
   };
   let text = t.texto;
   try {
     if (t.messageId !== null && t.conversationId !== null) {
-      batch = await lerLoteParaORoteiro(deps.pool, {
+      batch = await readBatchForScript(deps.pool, {
         organizationId: t.organizationId,
         conversationId: t.conversationId,
         messageId: t.messageId,
       });
       text = textOf(batch);
     }
-    stateLocal = await carregarEstadoDeAtendimento(deps.pool, {
+    stateLocal = await loadCustomerServiceState(deps.pool, {
       organizationId: t.organizationId,
       contactId: t.contactId,
     });
@@ -115,7 +115,7 @@ export async function prepararRoteiroDoTurno(
       let target: string | null = t.flowPointerDoRoteador;
       let origin: "roteador" | "gatilho" | "etapa" = "roteador";
       if (target === null) {
-        const byPortOfEngine = await escolherFluxoDoTurno(deps.pool, {
+        const byPortOfEngine = await chooseTurnFlow(deps.pool, {
           organizationId: t.organizationId,
           contactId: t.contactId,
           texto: text,
@@ -126,14 +126,14 @@ export async function prepararRoteiroDoTurno(
         }
       }
       if (target !== null) {
-        await iniciarFluxoDeAtendimento(deps.pool, {
+        await startCustomerServiceFlow(deps.pool, {
           organizationId: t.organizationId,
           contactId: t.contactId,
           flowPointerId: target,
           conversationId: t.conversationId,
           origem: origin,
         });
-        stateLocal = await carregarEstadoDeAtendimento(deps.pool, {
+        stateLocal = await loadCustomerServiceState(deps.pool, {
           organizationId: t.organizationId,
           contactId: t.contactId,
         });
@@ -154,9 +154,9 @@ export async function prepararRoteiroDoTurno(
   try {
 
 
-    const newValue: MensagemDoLote[] = [];
+    const newValue: BatchMessage[] = [];
     for (const m of messagesOfBatch) {
-      const firstTime = await reivindicarMensagemDoRoteiro(deps.pool, {
+      const firstTime = await claimScriptMessage(deps.pool, {
         organizationId: t.organizationId,
         enrollmentId: current.enrollment.id,
         messageId: m.id,
@@ -181,7 +181,7 @@ export async function prepararRoteiroDoTurno(
         ? firstPending
         : null;
 
-    const questions: PerguntaDoFluxo[] = current.situacao.pendentes.map((n) => ({
+    const questions: FlowQuestion[] = current.situacao.pendentes.map((n) => ({
       key: n.config.key,
       label: n.config.label,
       type: n.config.type,
@@ -204,7 +204,7 @@ export async function prepararRoteiroDoTurno(
     );
 
 
-    const exhausted: PerguntaDoFluxo[] = current.situacao.esgotadas.map((n) => ({
+    const exhausted: FlowQuestion[] = current.situacao.esgotadas.map((n) => ({
       key: n.config.key,
       label: n.config.label,
       type: n.config.type,
@@ -237,7 +237,7 @@ export async function prepararRoteiroDoTurno(
     const hasValidation = validations !== undefined && validations.length > 0;
     if (startedLocal && !hasValidation) return build(current, startedLocal);
 
-    const r = await processarInboundDoFluxo(deps.pool, {
+    const r = await processFlowInbound(deps.pool, {
       organizationId: t.organizationId,
       estado: current,
       texto: text,
@@ -249,7 +249,7 @@ export async function prepararRoteiroDoTurno(
 
 
 
-    const next = await carregarEstadoDeAtendimento(deps.pool, {
+    const next = await loadCustomerServiceState(deps.pool, {
       organizationId: t.organizationId,
       contactId: t.contactId,
     });
@@ -267,7 +267,7 @@ export async function prepararRoteiroDoTurno(
 }
 
 
-export function perguntaDoRoteiroPodeSair(args: {
+export function canSendScriptQuestion(args: {
 
   turnoDescartado: boolean;
 
@@ -280,11 +280,11 @@ export function perguntaDoRoteiroPodeSair(args: {
 }
 
 
-export async function garantirPerguntaDoRoteiro(
-  deps: { pool: BancoDoRoteiro; log: Logger },
+export async function ensureScriptQuestion(
+  deps: { pool: ScriptDb; log: Logger },
   t: {
     organizationId: string;
-    roteiro: RoteiroDoTurno;
+    roteiro: TurnScript;
     corposEnviados: readonly string[];
     enviar: (textLocal: string) => Promise<boolean>;
   },
@@ -293,7 +293,7 @@ export async function garantirPerguntaDoRoteiro(
   const pending = stateLocal2.situacao.pendentes[0];
   if (pending === undefined) return;
   const cfg = pending.config;
-  const questionLocal = textoDaPergunta({
+  const questionLocal = questionText({
     key: cfg.key,
     label: cfg.label,
     type: cfg.type,
@@ -302,10 +302,10 @@ export async function garantirPerguntaDoRoteiro(
   });
   try {
     let originLocal: 'modelo' | 'motor' | null = null;
-    if (perguntaSaiuNosTextos(questionLocal, t.corposEnviados)) originLocal = 'modelo';
+    if (wasQuestionSentInTexts(questionLocal, t.corposEnviados)) originLocal = 'modelo';
     else if (await t.enviar(questionLocal)) originLocal = 'motor';
     if (originLocal === null) return;
-    await registrarEventoDoRoteiro(deps.pool, {
+    await recordScriptEvent(deps.pool, {
       organizationId: t.organizationId,
       enrollmentId: stateLocal2.enrollment.id,
       tipo: 'roteiro_pergunta_feita',

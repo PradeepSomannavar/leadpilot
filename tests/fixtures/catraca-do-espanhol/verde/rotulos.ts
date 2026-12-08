@@ -1,4 +1,4 @@
-export const ROTULO_DA_ETAPA = {
+export const STAGE_LABEL = {
   concluida: "Completed",
   etapas: "Pipeline stages",
 };

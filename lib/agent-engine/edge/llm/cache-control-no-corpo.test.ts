@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { loadEnv } from "../../env";
 import { createDefaultRegistry, OPENROUTER_ENDPOINT } from "./providers";
-import { cacheDaCauda } from "./run-model-call";
+import { tailCache } from "./run-model-call";
 import { buildStablePrefix } from "./stable-prefix";
 
 const REPLY = {
@@ -45,7 +45,7 @@ async function bodyOf(modelId: string): Promise<Record<string, unknown>> {
     messages: [{ role: "user", content: "oi" }],
     tools: prefix.tools,
     maxOutputTokens: 64,
-    ...cacheDaCauda("anthropic", 4),
+    ...tailCache("anthropic", 4),
   });
   return body;
 }

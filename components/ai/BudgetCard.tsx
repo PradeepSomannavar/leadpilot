@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PISO_DE_TETO_CENTS } from "@/lib/agent-engine/edge/llm/orcamento";
+import { MIN_CAP_CENTS } from "@/lib/agent-engine/edge/llm/orcamento";
 import { useAiBudget, useUpdateBudget, type BudgetStatus } from "@/hooks/ai/useAiBudget";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -92,7 +92,7 @@ const NOTICE_OF_MEASUREMENT =
   "Part of what the AI spent this month isn't included in this total: the product doesn't know the price of the model in use yet, so the number below is LOWER than the real one and the stop at the limit may not happen. In the meantime, track the spend directly on your AI provider's dashboard.";
 
 export function BudgetCard({ initialData, isAdmin }: Props) {
-  const tagOfLanguageLocal = useTagDeIdioma();
+  const tagOfLanguageLocal = useLanguageTag();
   const t = useT();
   const q = useAiBudget({ initialData });
   const status = q.data;
@@ -269,7 +269,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
   const limitToCopy = centsValidItems ? centsTyped : status.monthly_limit_cents;
 
   const skipStep = status.enforcement_mode === "off";
-  const limitInsufficient = mode !== "off" && centsValidItems && centsTyped < PISO_DE_TETO_CENTS;
+  const limitInsufficient = mode !== "off" && centsValidItems && centsTyped < MIN_CAP_CENTS;
   const arming = mode === "bloquear" && status.enforcement_mode !== "bloquear";
   const thresholdEffective = Number.isFinite(thresholdPct)
     ? clamp(Math.round(thresholdPct), 50, 99)
@@ -364,7 +364,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
             {limitInsufficient && (
               <p className="text-xs text-destructive">
                 {t("To notify or stop at the limit, it needs to be at least")}{" "}
-                {fmtCents(PISO_DE_TETO_CENTS)} {t("per month. Below that it isn't a budget of")}{" "}
+                {fmtCents(MIN_CAP_CENTS)} {t("per month. Below that it isn't a budget of")}{" "}
                 {t(
                   'a conversation — it\'s a typo. If you just want to track spending with no limit, choose "Just track".',
                 )}

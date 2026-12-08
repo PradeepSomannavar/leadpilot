@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChannelConversionInput } from "@/lib/channels/types";
 
-export const EVENTOS_DA_META = [
+export const META_EVENTS = [
   { valor: "LeadSubmitted", rotulo: "Lead submitted" },
   { valor: "QualifiedLead", rotulo: "Qualified lead" },
   { valor: "InitiateCheckout", rotulo: "Checkout started (quote)" },
@@ -9,69 +9,69 @@ export const EVENTOS_DA_META = [
   { valor: "ViewContent", rotulo: "Viewed content" },
 ] as const;
 
-export type EventoDaMeta = (typeof EVENTOS_DA_META)[number]["valor"];
+export type MetaEvent = (typeof META_EVENTS)[number]["valor"];
 
-export const VALORES_DE_EVENTO_DA_META = EVENTOS_DA_META.map((e) => e.valor) as [
-  EventoDaMeta,
-  ...EventoDaMeta[],
+export const META_EVENT_VALUES = META_EVENTS.map((e) => e.valor) as [
+  MetaEvent,
+  ...MetaEvent[],
 ];
 
-export const EVENTOS_DE_ETAPA_NO_CANAL = [
+export const CHANNEL_STAGE_EVENTS = [
   "InitiateCheckout",
   "LeadSubmitted",
   "AddToCart",
   "QualifiedLead",
   "ViewContent",
-] as const satisfies readonly (ChannelConversionInput["event"] & EventoDaMeta)[];
+] as const satisfies readonly (ChannelConversionInput["event"] & MetaEvent)[];
 
-export function eventoDaEtapaTemSaida(
+export function stageEventHasOutput(
   metaEvent: string,
   connectionDirectConfigured: boolean,
 ): boolean {
   return (
     connectionDirectConfigured ||
-    (EVENTOS_DE_ETAPA_NO_CANAL as readonly string[]).includes(metaEvent)
+    (CHANNEL_STAGE_EVENTS as readonly string[]).includes(metaEvent)
   );
 }
 
-export function ehEventoDaMeta(value: unknown): value is EventoDaMeta {
+export function isMetaEvent(value: unknown): value is MetaEvent {
   return (
-    typeof value === "string" && (VALORES_DE_EVENTO_DA_META as readonly string[]).includes(value)
+    typeof value === "string" && (META_EVENT_VALUES as readonly string[]).includes(value)
   );
 }
 
-export function rotuloDoEventoDaMeta(valueLocal: string): string {
-  return EVENTOS_DA_META.find((e) => e.valor === valueLocal)?.rotulo ?? valueLocal;
+export function metaEventLabel(valueLocal: string): string {
+  return META_EVENTS.find((e) => e.valor === valueLocal)?.rotulo ?? valueLocal;
 }
 
-export function eventoRecomendadoParaMeta(
+export function recommendedMetaEvent(
   nameOfStage: string,
   connectionDirectConfiguredLocal: boolean,
-): EventoDaMeta | null {
+): MetaEvent | null {
   const name = nameOfStage.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (/orcament|propost|proposal|cotac/.test(name)) return "InitiateCheckout";
   if (/agend|consulta|visita|reuniao/.test(name)) return "LeadSubmitted";
   if (/qualific|qualified|interess|interest|diagnost|diagnos/.test(name)) {
-    return eventoDaEtapaTemSaida("QualifiedLead", connectionDirectConfiguredLocal) ? "QualifiedLead" : null;
+    return stageEventHasOutput("QualifiedLead", connectionDirectConfiguredLocal) ? "QualifiedLead" : null;
   }
   return null;
 }
 
 const DEFAULT_OF_EVENT_OF_STAGE_META = /^MetaEtapa:[0-9a-f-]{36}$/;
 
-export function eventoDaEtapaMeta(stageId: string): `MetaEtapa:${string}` {
+export function metaStageEvent(stageId: string): `MetaEtapa:${string}` {
   return `MetaEtapa:${stageId}`;
 }
 
-export function ehEventoDeEtapaMeta(nameLocal: unknown): nameLocal is `MetaEtapa:${string}` {
+export function isMetaStageEvent(nameLocal: unknown): nameLocal is `MetaEtapa:${string}` {
   return typeof nameLocal === "string" && DEFAULT_OF_EVENT_OF_STAGE_META.test(nameLocal);
 }
 
-export interface RegraDeConversaoMeta {
+export interface MetaConversionRule {
   id: string;
   stageId: string;
   eventName: string;
-  metaEvent: EventoDaMeta;
+  metaEvent: MetaEvent;
   enabled: boolean;
   configuredAt: string;
 }
@@ -87,8 +87,8 @@ interface RowOfRule {
 
 const COLUMNS = "id, stage_id, event_name, meta_event, enabled, configured_at";
 
-function toRule(l: RowOfRule): RegraDeConversaoMeta | null {
-  if (!ehEventoDaMeta(l.meta_event)) return null;
+function toRule(l: RowOfRule): MetaConversionRule | null {
+  if (!isMetaEvent(l.meta_event)) return null;
   return {
     id: l.id,
     stageId: l.stage_id,
@@ -99,10 +99,10 @@ function toRule(l: RowOfRule): RegraDeConversaoMeta | null {
   };
 }
 
-export async function listarRegrasMeta(
+export async function listMetaRules(
   admin: SupabaseClient,
   organizationId: string,
-): Promise<RegraDeConversaoMeta[]> {
+): Promise<MetaConversionRule[]> {
   const { data, error } = await admin
     .from("meta_ads_conversion_rules")
     .select(COLUMNS)
@@ -110,14 +110,14 @@ export async function listarRegrasMeta(
   if (error) throw new Error("Couldn't read the Meta conversion rules.");
   return ((data ?? []) as RowOfRule[])
     .map(toRule)
-    .filter((r): r is RegraDeConversaoMeta => r !== null);
+    .filter((r): r is MetaConversionRule => r !== null);
 }
 
-export async function lerRegraMetaDaEtapa(
+export async function readMetaStageRule(
   admin: SupabaseClient,
   organizationId: string,
   stageId: string,
-): Promise<RegraDeConversaoMeta | null> {
+): Promise<MetaConversionRule | null> {
   const { data, error } = await admin
     .from("meta_ads_conversion_rules")
     .select(COLUMNS)

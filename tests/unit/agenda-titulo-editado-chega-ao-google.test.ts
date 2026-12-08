@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AgendamentoParaGoogle } from "@/lib/agenda/google/evento";
+import type { AppointmentForGoogle } from "@/lib/agenda/google/evento";
 import {
   checkpoint,
   compare,
@@ -10,7 +10,7 @@ import {
   remoteProjection,
 } from "@/lib/agenda/google/sync-model";
 
-const APPOINTMENT: AgendamentoParaGoogle & { guest_email: string | null } = {
+const APPOINTMENT: AppointmentForGoogle & { guest_email: string | null } = {
   id: "a1",
   organization_id: "o1",
   title: "Avaliação inicial",

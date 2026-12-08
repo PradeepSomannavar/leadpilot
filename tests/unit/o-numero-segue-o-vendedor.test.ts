@@ -2,13 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import {
-  avisoDaContinua,
-  CODIGO_NUMERO_DE_OUTRO,
-  MENSAGEM_DO_NUMERO,
-  modeloDaContinua,
-  quadroDoNumero,
-  vereditoDoNumero,
-  type QuadroDoNumero,
+  continuationNotice,
+  ANOTHER_NUMBER_CODE,
+  NUMBER_MESSAGE,
+  continuationTemplate,
+  numberOverview,
+  numberVerdict,
+  type NumberOverview,
 } from "@/lib/channels/numero-do-atendente";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -85,17 +85,17 @@ function withNumberOwn(session: Row = {}, errorIn?: "channel_sessions") {
 
 describe("#3642 — the decision: can anyone answering to this number send it?", () => {
   it("organization without a number per salesperson: release (control — nothing changes)", () => {
-    const board: QuadroDoNumero = {
+    const board: NumberOverview = {
       roteamentoPorVendedor: false,
       atendenteRespondePelaSessao: false,
       atendenteTemNumero: false,
     };
-    expect(vereditoDoNumero(board)).toEqual({ ok: true });
+    expect(numberVerdict(board)).toEqual({ ok: true });
   });
 
   it("whoever responds to this number sends (including to the SHARED number)", () => {
     expect(
-      vereditoDoNumero({
+      numberVerdict({
         roteamentoPorVendedor: true,
         atendenteRespondePelaSessao: true,
         atendenteTemNumero: true,
@@ -105,17 +105,17 @@ describe("#3642 — the decision: can anyone answering to this number send it?",
 
   it("seller with his own number DOES NOT respond for the conversation on his colleague's number", () => {
     expect(
-      vereditoDoNumero({
+      numberVerdict({
         roteamentoPorVendedor: true,
         atendenteRespondePelaSessao: false,
         atendenteTemNumero: true,
       }),
-    ).toEqual({ ok: false, codigo: CODIGO_NUMERO_DE_OUTRO });
+    ).toEqual({ ok: false, codigo: ANOTHER_NUMBER_CODE });
   });
 
   it("doc 237, 1-B: those who DO NOT have their own number respond as they do today, even when not on the list", () => {
     expect(
-      vereditoDoNumero({
+      numberVerdict({
         roteamentoPorVendedor: true,
         atendenteRespondePelaSessao: false,
         atendenteTemNumero: false,
@@ -124,15 +124,15 @@ describe("#3642 — the decision: can anyone answering to this number send it?",
   });
 
   it("refusal tells you what to do, without promising someone else's number", () => {
-    expect(MENSAGEM_DO_NUMERO[CODIGO_NUMERO_DE_OUTRO]).toMatch(/This conversation is on another agent's number, and you have your own number\./);
-    expect(MENSAGEM_DO_NUMERO[CODIGO_NUMERO_DE_OUTRO]).toMatch(/Reply to the customer from the conversation on your number, or ask for this one to be transferred to you\./);
+    expect(NUMBER_MESSAGE[ANOTHER_NUMBER_CODE]).toMatch(/This conversation is on another agent's number, and you have your own number\./);
+    expect(NUMBER_MESSAGE[ANOTHER_NUMBER_CODE]).toMatch(/Reply to the customer from the conversation on your number, or ask for this one to be transferred to you\./);
   });
 });
 
 describe("#3642 — reading the routing (frameOfNumero)", () => {
   it("number without policy: the installation does not separate numbers by seller", async () => {
     const db = databaseFalse({ policies: [], responsibles: [] });
-    const r = await quadroDoNumero(db, READING);
+    const r = await numberOverview(db, READING);
     expect(r).toEqual({
       leitura: "ok",
       quadro: { roteamentoPorVendedor: false, atendenteRespondePelaSessao: true, atendenteTemNumero: false },
@@ -141,7 +141,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
 
   it("conversation without session: there is no number to check", async () => {
     const db = databaseFalse({ policies: [], responsibles: [] });
-    const r = await quadroDoNumero(db, { ...READING, channelSessionId: null });
+    const r = await numberOverview(db, { ...READING, channelSessionId: null });
     expect(r).toEqual({
       leitura: "ok",
       quadro: { roteamentoPorVendedor: false, atendenteRespondePelaSessao: true, atendenteTemNumero: false },
@@ -156,7 +156,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
         { policy_id: POLICY, user_id: COLLEAGUE, organization_id: ORG },
       ],
     });
-    const r = await quadroDoNumero(db, READING);
+    const r = await numberOverview(db, READING);
     expect(r).toEqual({
       leitura: "ok",
       quadro: { roteamentoPorVendedor: true, atendenteRespondePelaSessao: true, atendenteTemNumero: true },
@@ -164,7 +164,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
   });
 
   it("outside the list, with its own number CONNECTED from the same channel: the number belongs to ANOTHER", async () => {
-    const r = await quadroDoNumero(withNumberOwn(), READING);
+    const r = await numberOverview(withNumberOwn(), READING);
     expect(r).toEqual({
       leitura: "ok",
       quadro: { roteamentoPorVendedor: true, atendenteRespondePelaSessao: false, atendenteTemNumero: true },
@@ -178,7 +178,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
       { metadata: { disabled: true } },
       { provider: "zernio_social" },
     ]) {
-      const r = await quadroDoNumero(withNumberOwn(session), READING);
+      const r = await numberOverview(withNumberOwn(session), READING);
       expect(r, JSON.stringify(session)).toEqual({
         leitura: "ok",
         quadro: { roteamentoPorVendedor: true, atendenteRespondePelaSessao: false, atendenteTemNumero: false },
@@ -187,7 +187,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
   });
 
   it("reading sessions that fail also does not release", async () => {
-    expect(await quadroDoNumero(withNumberOwn({}, "channel_sessions"), READING)).toEqual({
+    expect(await numberOverview(withNumberOwn({}, "channel_sessions"), READING)).toEqual({
       leitura: "indisponivel",
     });
   });
@@ -197,7 +197,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
       policies: [{ id: POLICY, organization_id: ORG, channel_session_id: SESSION }],
       responsibles: [{ policy_id: POLICY, user_id: COLLEAGUE, organization_id: ORG }],
     });
-    const r = await quadroDoNumero(db, READING);
+    const r = await numberOverview(db, READING);
     expect(r).toEqual({
       leitura: "ok",
       quadro: { roteamentoPorVendedor: true, atendenteRespondePelaSessao: false, atendenteTemNumero: false },
@@ -209,7 +209,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
       policies: [{ id: POLICY, organization_id: ORG, channel_session_id: SESSION }],
       responsibles: [],
     });
-    const r = await quadroDoNumero(db, READING);
+    const r = await numberOverview(db, READING);
     expect(r).toEqual({
       leitura: "ok",
       quadro: { roteamentoPorVendedor: false, atendenteRespondePelaSessao: true, atendenteTemNumero: false },
@@ -222,7 +222,7 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
       responsibles: [],
       erroEm: "channel_routing_policies",
     });
-    expect(await quadroDoNumero(db, READING)).toEqual({ leitura: "indisponivel" });
+    expect(await numberOverview(db, READING)).toEqual({ leitura: "indisponivel" });
   });
 
   it("reading by those responsible that fails also does not release", async () => {
@@ -231,52 +231,52 @@ describe("#3642 — reading the routing (frameOfNumero)", () => {
       responsibles: [],
       erroEm: "channel_routing_responsibles",
     });
-    expect(await quadroDoNumero(db, READING)).toEqual({ leitura: "indisponivel" });
+    expect(await numberOverview(db, READING)).toEqual({ leitura: "indisponivel" });
   });
 });
 
 describe("#3732 — the warning of the conversation that continues (pure, without bank)", () => {
   it("the number belongs to WHOEVER ANSWERS: the phrase names the person", () => {
-    expect(modeloDaContinua({ nome: "Ana Lima", propria: false })).toMatch(/This conversation continues on \{nome\}'s number, in another conversation with the same contact\./);
-    expect(modeloDaContinua({ nome: "Ana Lima", propria: false })).toMatch(/Open that conversation to reply\./i);
+    expect(continuationTemplate({ nome: "Ana Lima", propria: false })).toMatch(/This conversation continues on \{nome\}'s number, in another conversation with the same contact\./);
+    expect(continuationTemplate({ nome: "Ana Lima", propria: false })).toMatch(/Open that conversation to reply\./i);
   });
 
   it("when the new conversation is on the sender's number, the sentence is that of the number itself", () => {
-    const template = modeloDaContinua({ nome: "Ana Lima", propria: true });
+    const template = continuationTemplate({ nome: "Ana Lima", propria: true });
     expect(template).toMatch(/This conversation continues on your number, in another conversation with the same contact\./);
 
     expect(template).not.toMatch(/\{nome\}/);
   });
 
   it("without a recorded name, the phrase does not invent a name", () => {
-    const template = modeloDaContinua({ nome: null, propria: false });
+    const template = continuationTemplate({ nome: null, propria: false });
     expect(template).not.toMatch(/\{nome\}/);
     expect(template).toMatch(/another agent/);
   });
 
   it("the detail of the refusal becomes a warning on the screen, with the ID of the new conversation", () => {
-    const notice = avisoDaContinua(CODIGO_NUMERO_DE_OUTRO, {
+    const notice = continuationNotice(ANOTHER_NUMBER_CODE, {
       channel_session_id: SESSION,
       conversa_que_continua: { id: NEW, nome: "Ana Lima", propria: false },
     });
     expect(notice).toEqual({
       conversaId: NEW,
-      modelo: modeloDaContinua({ nome: "Ana Lima", propria: false }),
+      modelo: continuationTemplate({ nome: "Ana Lima", propria: false }),
       nome: "Ana Lima",
     });
   });
 
   it("CONTROL: without the conversation that continues, the detail does not become a warning (the usual phrase remains)", () => {
-    expect(avisoDaContinua(CODIGO_NUMERO_DE_OUTRO, { channel_session_id: SESSION })).toBeNull();
+    expect(continuationNotice(ANOTHER_NUMBER_CODE, { channel_session_id: SESSION })).toBeNull();
 
     expect(
-      avisoDaContinua(CODIGO_NUMERO_DE_OUTRO, { conversa_que_continua: { id: "" } }),
+      continuationNotice(ANOTHER_NUMBER_CODE, { conversa_que_continua: { id: "" } }),
     ).toBeNull();
   });
 
   it("CONTROL: another refusal (from another code) does not become a continuation warning", () => {
     expect(
-      avisoDaContinua("janela_fechada", { conversa_que_continua: { id: NEW } }),
+      continuationNotice("janela_fechada", { conversa_que_continua: { id: NEW } }),
     ).toBeNull();
   });
 });

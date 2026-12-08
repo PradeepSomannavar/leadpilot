@@ -6,28 +6,28 @@ import { loadConversationAgentConfig, type PublishedAgentConfig } from '../../ag
 import { insertInboxItem } from '../../db/repository';
 import type { Logger } from '../../obs/logger';
 import { enqueueJob } from '../../queue/queue';
-import { janelaDeRespostaAberta, soltarAdiadoPelaJanela } from '../../pacing/adiados-da-janela';
-import { decidirRajada, debounceEfetivo } from './debounce';
+import { isReplyWindowOpen, releaseWindowDeferredJob } from '../../pacing/adiados-da-janela';
+import { decideBurst, effectiveDebounce } from './debounce';
 import {
-  intervaloEfetivo,
-  runAfterComIntervalo,
-  ultimaRespostaDaIa,
+  effectiveInterval,
+  runAfterWithInterval,
+  lastAiReply,
 } from './intervalo-entre-respostas';
-import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU } from '@/lib/event-log/aviso-de-evento-morto';
-import { acordarLacoDeEventLog } from '@/lib/event-log/sinal-de-trabalho';
-import { canalDesativado } from '@/lib/channels/desativado';
-import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
+import { deadEventNotice, AI_DID_NOT_RESPOND } from '@/lib/event-log/aviso-de-evento-morto';
+import { wakeEventLogLoop } from '@/lib/event-log/sinal-de-trabalho';
+import { channelDisabled } from '@/lib/channels/desativado';
+import { DERIVATION_WAIT_CAP_MS } from '@/lib/messaging/media/derivable';
 import {
-  haLeitorDaDescricao,
-  LOTE_DE_REABERTURA,
-  reabrirLeituraAdiada,
+  hasDescriptionReader,
+  REOPEN_BATCH_SIZE,
+  reopenDeferredRead,
 } from '@/lib/messaging/media/leitura-adiada';
-import { midiaDerivavelPendente } from './midia-derivavel';
-import { haQuemAtendaASessao } from '@/lib/ai/agents/quem-atende-a-sessao';
-import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
-import { deveCederTurnoAoRetorno } from '@/lib/followup/ceder-turno-ao-retorno';
-import { grupoLiberaIa } from '@/lib/grupos/ia-no-grupo';
-import { ehOperante } from '@/lib/organizacao/operante';
+import { pendingDerivableMedia } from './midia-derivavel';
+import { hasSessionCoverage } from '@/lib/ai/agents/quem-atende-a-sessao';
+import { decideConversationEligibility } from '@/lib/ai/elegibilidade/consulta-pg';
+import { shouldYieldTurnToCallback } from '@/lib/followup/ceder-turno-ao-retorno';
+import { groupAllowsAi } from '@/lib/grupos/ia-no-grupo';
+import { isOperating } from '@/lib/organizacao/operante';
 
 const DRAIN_CONSUMER = 'agent-engine';
 
@@ -143,12 +143,12 @@ async function notifyDeadDispatch(
   reason: string,
   log: Logger,
 ): Promise<void> {
-  const { title, body } = avisoDeEventoMorto({
+  const { title, body } = deadEventNotice({
     eventType: 'ai_agent.dispatch_requested',
 
     tentativas: event.attempts,
     motivo: reason,
-    efeito: IA_QUE_NAO_RESPONDEU,
+    efeito: AI_DID_NOT_RESPOND,
   });
   try {
     await insertInboxItem(
@@ -211,7 +211,7 @@ async function processEvent(
     `select settings->>'ai_dispatch_mode' as mode, status from organizations where id = $1`,
     [event.organization_id],
   );
-  if (!ehOperante(modeRows[0]?.status)) {
+  if (!isOperating(modeRows[0]?.status)) {
     log.info('drain: organização não operante — evento consumido sem job', { event_id: event.id });
     return 'processado';
   }
@@ -230,7 +230,7 @@ async function processEvent(
       [event.organization_id, p.channel_session_id],
     );
     const meta = channelRows[0]?.metadata;
-    if (canalDesativado(meta)) {
+    if (channelDisabled(meta)) {
       log.info('drain: canal desativado — evento consumido sem job', { event_id: event.id });
       return 'processado';
     }
@@ -249,7 +249,7 @@ async function processEvent(
     [event.organization_id, p.conversation_id],
   );
   if (convRows[0]?.is_group !== false) {
-    if (!grupoLiberaIa(convRows[0]?.ia_responde)) {
+    if (!groupAllowsAi(convRows[0]?.ia_responde)) {
       log.info('drain: conversa de grupo sem a chave da IA liberada — evento pulado', { event_id: event.id });
       return 'processado';
     }
@@ -260,7 +260,7 @@ async function processEvent(
 
 
 
-  const hasReader = await haQuemAtendaASessao(pool, event.organization_id, p.channel_session_id);
+  const hasReader = await hasSessionCoverage(pool, event.organization_id, p.channel_session_id);
   if (hasReader === false) {
     log.info('drain: nenhum agente publicado para a sessão — turno pulado (sem gasto)', {
       event_id: event.id,
@@ -290,7 +290,7 @@ async function processEvent(
 
 
   if (
-    await deveCederTurnoAoRetorno(pool, {
+    await shouldYieldTurnToCallback(pool, {
       organizationId: event.organization_id,
       contactId: p.contact_id,
       conversationId: p.conversation_id,
@@ -311,7 +311,7 @@ async function processEvent(
     and(v.channel_session_id=$2 or exists(select 1 from ai_routers r where r.organization_id=a.organization_id and r.channel_session_id=$2 and r.is_active and(r.fallback_agent_id=a.id or exists(select 1 from ai_router_members m where m.organization_id=r.organization_id and m.router_id=r.id and m.agent_id=a.id))))) as available`,[event.organization_id,p.channel_session_id]);
   const canAssist=assistance[0]?.available===true;
   try {
-    const eligibility = await decidirElegibilidadeDaConversa(pool, {
+    const eligibility = await decideConversationEligibility(pool, {
       organizationId: event.organization_id,
       conversationId: p.conversation_id,
       agora: new Date(),
@@ -341,10 +341,10 @@ async function processEvent(
 
 
   try {
-    if (agentSees || (await haLeitorDaDescricao(pool, event.organization_id))) {
-      const n = await reabrirLeituraAdiada(pool, event.organization_id, {
+    if (agentSees || (await hasDescriptionReader(pool, event.organization_id))) {
+      const n = await reopenDeferredRead(pool, event.organization_id, {
         conversationId: p.conversation_id,
-        limite: agentSees ? agentConfig.historyMessageWindow : LOTE_DE_REABERTURA,
+        limite: agentSees ? agentConfig.historyMessageWindow : REOPEN_BATCH_SIZE,
       });
       if (n > 0) log.info('drain: leitura de mídia adiada pedida antes do turno', { event_id: event.id, reabertas: n });
     }
@@ -357,13 +357,13 @@ async function processEvent(
 
 
 
-  const media = await midiaDerivavelPendente(pool, {
+  const media = await pendingDerivableMedia(pool, {
     organizationId: event.organization_id,
     conversationId: p.conversation_id,
   });
   if (media !== null) {
     const waitingSince = Date.now() - new Date(media.quando).getTime();
-    if (waitingSince < TETO_DA_ESPERA_DA_DERIVACAO_MS) {
+    if (waitingSince < DERIVATION_WAIT_CAP_MS) {
       log.info('drain: mídia ainda sendo transcrita — turno adiado', {
         event_id: event.id,
         tipo: media.type,
@@ -371,7 +371,7 @@ async function processEvent(
       });
 
 
-      acordarLacoDeEventLog();
+      wakeEventLogLoop();
       return 'adiar';
     }
     log.warn('drain: derivação não concluiu no teto — seguindo sem o texto', {
@@ -384,11 +384,11 @@ async function processEvent(
 
 
   const adjustments = {
-    debounceMs: debounceEfetivo(agentConfig?.inboundDebounceMs ?? null, knobs.debounceMs),
+    debounceMs: effectiveDebounce(agentConfig?.inboundDebounceMs ?? null, knobs.debounceMs),
 
-    intervaloEntreRespostasMs: intervaloEfetivo(agentConfig?.replyMinIntervalMs ?? null),
+    intervaloEntreRespostasMs: effectiveInterval(agentConfig?.replyMinIntervalMs ?? null),
   };
-  const burst = await decidirRajada(
+  const burst = await decideBurst(
     pool,
     { organizationId: event.organization_id, contactId: p.contact_id },
     adjustments.debounceMs,
@@ -396,7 +396,7 @@ async function processEvent(
 
 
     () =>
-      janelaDeRespostaAberta(pool, {
+      isReplyWindowOpen(pool, {
         organizationId: event.organization_id,
         channelSessionId: p.channel_session_id,
         agora: knobs.clock?.() ?? new Date(),
@@ -415,7 +415,7 @@ async function processEvent(
   if (burst.caronaRecusadaEm !== undefined) {
     let awakened = false;
     try {
-      awakened = await soltarAdiadoPelaJanela(pool, burst.caronaRecusadaEm);
+      awakened = await releaseWindowDeferredJob(pool, burst.caronaRecusadaEm);
     } catch (err) {
       log.warn('drain: não consegui acordar o job adiado com a janela aberta', {
         event_id: event.id,
@@ -435,11 +435,11 @@ async function processEvent(
   let runAfter = burst.runAfter;
   if (adjustments.intervaloEntreRespostasMs > 0) {
     try {
-      const last = await ultimaRespostaDaIa(pool, {
+      const last = await lastAiReply(pool, {
         organizationId: event.organization_id,
         conversationId: p.conversation_id,
       });
-      runAfter = runAfterComIntervalo(runAfter, last, adjustments.intervaloEntreRespostasMs);
+      runAfter = runAfterWithInterval(runAfter, last, adjustments.intervaloEntreRespostasMs);
     } catch (err) {
       log.warn('drain: não consegui medir o intervalo entre respostas — turno sem espera extra', {
         event_id: event.id,
@@ -468,7 +468,7 @@ async function processEvent(
 }
 
 
-export const TICKS_PARA_PARADO = 20;
+export const STALL_TICKS = 20;
 
 
 interface DrainWatch {
@@ -478,7 +478,7 @@ interface DrainWatch {
 const watch: DrainWatch = { ultimoTickEm: null, limiteMs: null };
 
 
-export interface ProntidaoDoDrainDaIa {
+export interface AiDrainReadiness {
 
   ultimo_tick_ha_ms: number | null;
 
@@ -488,7 +488,7 @@ export interface ProntidaoDoDrainDaIa {
 }
 
 
-export function prontidaoDoDrainDaIa(nowMs: number = Date.now()): ProntidaoDoDrainDaIa {
+export function aiDrainReadiness(nowMs: number = Date.now()): AiDrainReadiness {
   const { ultimoTickEm: lastTickAt, limiteMs: limitMs } = watch;
   if (lastTickAt === null || limitMs === null) {
     return { ultimo_tick_ha_ms: null, limite_ms: limitMs, parado: false };
@@ -498,7 +498,7 @@ export function prontidaoDoDrainDaIa(nowMs: number = Date.now()): ProntidaoDoDra
 }
 
 
-export function _reiniciarVigilanciaDoDrain(): void {
+export function _resetDrainWatch(): void {
   watch.ultimoTickEm = null;
   watch.limiteMs = null;
 }
@@ -512,7 +512,7 @@ export async function runDrainLoop(
 ): Promise<void> {
 
 
-  watch.limiteMs = knobs.idleIntervalMs * TICKS_PARA_PARADO;
+  watch.limiteMs = knobs.idleIntervalMs * STALL_TICKS;
   watch.ultimoTickEm = Date.now();
   while (!signal.aborted) {
     let drained = 0;

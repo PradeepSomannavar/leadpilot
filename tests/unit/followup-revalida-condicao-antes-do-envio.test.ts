@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { condicaoQueGoverna, desvioAntesDoEnvio } from "../../lib/followup/condicao-antes-do-envio";
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "../../lib/followup/engine";
+import { governingCondition, preSendDeviation } from "../../lib/followup/condicao-antes-do-envio";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "../../lib/followup/engine";
 import type { EnrollmentRow, LeadFacts } from "../../lib/followup/node-handlers";
 import type { FlowEdge, FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
@@ -66,19 +66,19 @@ function lead(stage: string | null): LeadFacts {
 
 describe("condicaoQueGoverna — climbs the edges, crossing waits", () => {
   it("finds the condition through waiting, and knows that the path was Yes", () => {
-    const governa = condicaoQueGoverna(NODES, EDGES, "act-1");
+    const governa = governingCondition(NODES, EDGES, "act-1");
     expect(governa?.condicao.id).toBe("cond-1");
     expect(governa?.esperado).toBe(true);
   });
 
   it("condition directly linked to shipping is also found", () => {
     const edges = [edge("cond-1", "act-1", { type: "cond_result", value: true })];
-    expect(condicaoQueGoverna([conditionLocal(), SEND], edges, "act-1")?.esperado).toBe(true);
+    expect(governingCondition([conditionLocal(), SEND], edges, "act-1")?.esperado).toBe(true);
   });
 
   it("sending reached by TWO paths returns null (there is no condition that governs it)", () => {
     const edges = [...EDGES, edge("fim", "act-1", { type: "always" })];
-    expect(condicaoQueGoverna(NODES, edges, "act-1")).toBeNull();
+    expect(governingCondition(NODES, edges, "act-1")).toBeNull();
   });
 
   it("classification on path returns null (own and most recent decision)", () => {
@@ -93,32 +93,32 @@ describe("condicaoQueGoverna — climbs the edges, crossing waits", () => {
       edge("cond-1", "cls", { type: "cond_result", value: true }),
       edge("cls", "act-1", { type: "always" }),
     ];
-    expect(condicaoQueGoverna([conditionLocal(), classify, SEND], edges, "act-1")).toBeNull();
+    expect(governingCondition([conditionLocal(), classify, SEND], edges, "act-1")).toBeNull();
   });
 
   it("per_check mode returns null (the edge routes by rule, not by boolean)", () => {
     const edges = [edge("cond-1", "act-1", { type: "cond_result", value: true })];
-    expect(condicaoQueGoverna([conditionLocal("cond-1", "per_check"), SEND], edges, "act-1")).toBeNull();
+    expect(governingCondition([conditionLocal("cond-1", "per_check"), SEND], edges, "act-1")).toBeNull();
   });
 
   it("escape (always) of the condition is not a promise of anything: null", () => {
     const edges = [edge("cond-1", "act-1", { type: "always" })];
-    expect(condicaoQueGoverna([conditionLocal(), SEND], edges, "act-1")).toBeNull();
+    expect(governingCondition([conditionLocal(), SEND], edges, "act-1")).toBeNull();
   });
 });
 
 describe("desvioAntesDoEnvio", () => {
   it("lead continues in the step returns null (sends)", () => {
-    expect(desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(STAGE), NOW)).toBeNull();
+    expect(preSendDeviation(NODES, EDGES, "act-1", lead(STAGE), NOW)).toBeNull();
   });
 
   it("lead left the stage during the wait: diverts to the Nao branch", () => {
-    const desvio = desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(OTHER), NOW);
+    const desvio = preSendDeviation(NODES, EDGES, "act-1", lead(OTHER), NOW);
     expect(desvio).toEqual({ proximo: "fim", esperado: true, agora: false });
   });
 
   it("lead without any opportunity also diverts (absence does not authorize sending)", () => {
-    expect(desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(null), NOW)?.proximo).toBe("fim");
+    expect(preSendDeviation(NODES, EDGES, "act-1", lead(null), NOW)?.proximo).toBe("fim");
   });
 
   it("without an edge drawn for the new result, returns to the condition and DOES NOT send", () => {
@@ -126,7 +126,7 @@ describe("desvioAntesDoEnvio", () => {
       edge("cond-1", "wait-1", { type: "cond_result", value: true }),
       edge("wait-1", "act-1", { type: "always" }),
     ];
-    expect(desvioAntesDoEnvio(NODES, edges, "act-1", lead(OTHER), NOW)?.proximo).toBe("cond-1");
+    expect(preSendDeviation(NODES, edges, "act-1", lead(OTHER), NOW)?.proximo).toBe("cond-1");
   });
 });
 
@@ -198,7 +198,7 @@ describe("the engine does not start when the condition is no longer valid", () =
   it("lead left the stage: no shift queued, event recorded and flow diverted", async () => {
     const { deps, eventos: events, patches, enqueueJob } = databaseFalse(OTHER);
 
-    await avancarEnrollmentAtivo(deps, enrollment());
+    await advanceActiveEnrollment(deps, enrollment());
 
     expect(enqueueJob).not.toHaveBeenCalled();
     expect(events.some((e) => e.event_type === "condition_revalidated")).toBe(true);
@@ -208,7 +208,7 @@ describe("the engine does not start when the condition is no longer valid", () =
   it("lead continues in the stage: shipping continues normally", async () => {
     const { deps, eventos: events, enqueueJob } = databaseFalse(STAGE);
 
-    await avancarEnrollmentAtivo(deps, enrollment());
+    await advanceActiveEnrollment(deps, enrollment());
 
     expect(enqueueJob).toHaveBeenCalled();
     expect(events.some((e) => e.event_type === "condition_revalidated")).toBe(false);
@@ -260,7 +260,7 @@ function engineWith(opts: {
   };
   const enqueueJob = vi.fn(async () => {});
   const deps = { db: db as unknown as AdminClient, clock: () => NOW, enqueueJob } as TickDeps;
-  return { run: () => avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: opts.steps }), eventos: events, enqueueJob };
+  return { run: () => advanceActiveEnrollment(deps, { ...enrollment(), steps_taken: opts.steps }), eventos: events, enqueueJob };
 }
 
 const YES_WAIT_SEND = [

@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  deveRecusarChamadaPessoal,
+  shouldRejectPersonalCall,
   END_REASON_CONTACT_PERSONAL,
 } from "@/workers/voice-agent/recusa-bloqueado";
 
@@ -15,10 +15,10 @@ const withoutComments = (src: string) =>
 
 describe("pure personnel decision", () => {
   it("only true positive refuses (fail-open: null continues as today)", () => {
-    expect(deveRecusarChamadaPessoal(true)).toBe(true);
-    expect(deveRecusarChamadaPessoal(false)).toBe(false);
-    expect(deveRecusarChamadaPessoal(null)).toBe(false);
-    expect(deveRecusarChamadaPessoal(undefined)).toBe(false);
+    expect(shouldRejectPersonalCall(true)).toBe(true);
+    expect(shouldRejectPersonalCall(false)).toBe(false);
+    expect(shouldRejectPersonalCall(null)).toBe(false);
+    expect(shouldRejectPersonalCall(undefined)).toBe(false);
   });
 
   it("the recorded motif is your own, never the blocking motif", () => {
@@ -29,7 +29,7 @@ describe("pure personnel decision", () => {
 describe("the thread uses the decision (not orphan function)", () => {
   it("the worker calls mustRefusePersonalCall before the dialplan", () => {
     const src = withoutComments(source("workers", "voice-agent", "index.ts"));
-    expect(src).toMatch(/deveRecusarChamadaPessoal\(contatoDeQuemLiga\?\.is_personal\)/);
+    expect(src).toMatch(/shouldRejectPersonalCall\(contatoDeQuemLiga\?\.is_personal\)/);
     expect(src).toMatch(/END_REASON_CONTACT_PERSONAL/);
   });
 

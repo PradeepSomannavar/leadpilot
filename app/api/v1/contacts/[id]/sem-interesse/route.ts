@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { desfazerSemInteresse, registrarSemInteresse } from "@/lib/lgpd/registrar-sem-interesse";
+import { undoNotInterested, recordNotInterested } from "@/lib/lgpd/registrar-sem-interesse";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -23,14 +23,14 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
-  const result = await registrarSemInteresse(createAdminClient(), {
+  const result = await recordNotInterested(createAdminClient(), {
     // The organization comes from the session, never from the body (CLAUDE.md, anti-pattern 10).
     organizationId: authz.org.orgId,
     contactId: id,
@@ -71,14 +71,14 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
-  const result = await desfazerSemInteresse(createAdminClient(), {
+  const result = await undoNotInterested(createAdminClient(), {
     organizationId: authz.org.orgId,
     contactId: id,
     actor: { type: "user", id: authz.user.id },

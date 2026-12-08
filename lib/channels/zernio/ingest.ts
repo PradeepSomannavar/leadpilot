@@ -1,34 +1,34 @@
 import type { SocialMessage } from "../social/parser";
-import { ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
+import { isConversationChannel } from "@/lib/channels/canais-de-conversa";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { audit } from "@/lib/audit";
-import { corpoDaLocalizacao } from "@/lib/messaging/localizacao";
-import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
+import { locationBody } from "@/lib/messaging/localizacao";
+import { findContactByPhone } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
-import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
-import { emitirTelefoneGanho } from "@/lib/contacts/telefone-ganho";
+import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
+import { emitPhoneAcquired } from "@/lib/contacts/telefone-ganho";
 
-import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
-import { estamparAtribuicaoDoContato, metadataDoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
-import { ancoraCtwaDaMensagem } from "@/lib/leads/prova-meta-lead-submitted";
+import { extractMetaAttribution } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { stampContactAttribution, adMetadata } from "@/lib/leads/atribuicao-de-anuncio";
+import { messageCtwaAnchor } from "@/lib/leads/prova-meta-lead-submitted";
 import {
-  pausarIaPorAtendimentoManual,
-  type FalhaDaPausa,
-  type MotivoDaPausaNaoGravada,
+  pauseAiForManualCustomerService,
+  type PauseFailure,
+  type UnsavedPauseReason,
 } from "@/lib/escalacao/atendimento-manual";
 import {
-  ecoDaTransmissao,
-  ligarEcoAoDestinatario,
-  metadataDoEco,
-  type EcoDaTransmissao,
+  broadcastEcho,
+  linkEchoToRecipient,
+  echoMetadata,
+  type BroadcastEcho,
 } from "@/lib/campanhas/transmissao";
-import { consumirRespostaDoSuporteNoWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
+import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 
-import { aplicarEfeitosPosEntrada } from "../pos-entrada";
+import { applyPostInboundEffects } from "../pos-entrada";
 
-import { completarLocalizacao, pedirNovaBuscaDoPino, pinoFicouSemCoordenadas } from "./localizacao";
+import { completeLocation, requestPinRefetch, pinHasNoCoordinates } from "./localizacao";
 import { parseZernioInbound, type ZernioIdentity, type ZernioInboundMessage } from "./webhook";
 
 export interface ZernioIngestResult {
@@ -36,10 +36,10 @@ export interface ZernioIngestResult {
   conversationId?: string;
   messageId?: string;
   reason?: string;
-  pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
+  pausaDaIANaoGravada?: UnsavedPauseReason;
 }
 
-function notifyPauseNotStored(failure: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failure: PauseFailure): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
     organizationId: failure.organizationId,
@@ -72,7 +72,7 @@ export async function ingestZernioInbound(
 ): Promise<ZernioIngestResult> {
   const read = input.socialMessage ?? parseZernioInbound(input.payload);
   if (!read) return { status: "ignored", reason: "evento_sem_interesse" };
-  const msg = input.socialMessage ? read : await completarLocalizacao(admin, input.organizationId, read);
+  const msg = input.socialMessage ? read : await completeLocation(admin, input.organizationId, read);
 
   if (msg.kind === "status") {
     const { data } = await admin
@@ -94,7 +94,7 @@ export async function ingestZernioInbound(
   }
 
   if (
-    await consumirRespostaDoSuporteNoWhatsApp(admin, {
+    await consumeSupportReplyOnWhatsApp(admin, {
       organizationId: input.organizationId,
       channelSessionId: input.channelSessionId,
       identidade: {
@@ -117,9 +117,9 @@ export async function ingestZernioInbound(
     input.channelSessionId,
   );
   if (existingLocal) {
-    let pauseOfAiNotStored: MotivoDaPausaNaoGravada | undefined;
+    let pauseOfAiNotStored: UnsavedPauseReason | undefined;
     if (input.socialMessage) {
-      if (!ehCanalDeConversa(input.socialMessage.platform)) {
+      if (!isConversationChannel(input.socialMessage.platform)) {
         logger.error("zernio: rede sem canal correspondente no banco — conversa não atualizada", {
           organization_id: input.organizationId,
           platform: input.socialMessage.platform,
@@ -152,7 +152,7 @@ export async function ingestZernioInbound(
         .is("phone_number", null)
         .select("id");
       if (((affectedLocal as { id: string }[] | null) ?? []).length > 0) {
-        await emitirTelefoneGanho(admin, {
+        await emitPhoneAcquired(admin, {
           organizationId: input.organizationId,
           contactId: existingLocal.contact_id,
           telefone: phoneLocal,
@@ -170,8 +170,8 @@ export async function ingestZernioInbound(
           inseridaNaExistente,
         );
       }
-      if (!input.socialMessage && pinoFicouSemCoordenadas(msg)) {
-        await pedirNovaBuscaDoPino(admin, input.organizationId, inseridaNaExistente, msg);
+      if (!input.socialMessage && pinHasNoCoordinates(msg)) {
+        await requestPinRefetch(admin, input.organizationId, inseridaNaExistente, msg);
       }
       await efeitosDaEntrada(
         admin,
@@ -182,14 +182,14 @@ export async function ingestZernioInbound(
         inseridaNaExistente,
       );
       if (echoInExisting) {
-        await ligarEcoAoDestinatario(admin, echoInExisting, {
+        await linkEchoToRecipient(admin, echoInExisting, {
           id: inseridaNaExistente,
           conversationId: existingLocal.id,
           enviadaEm: msg.sentAt,
         });
       }
       if (input.socialMessage && msg.direction === "outbound" && !isOfBroadcast(msg)) {
-        await pausarIaPorAtendimentoManual(admin, {
+        await pauseAiForManualCustomerService(admin, {
           organizationId: input.organizationId,
           conversationId: existingLocal.id,
           canal: "zernio",
@@ -231,7 +231,7 @@ export async function ingestZernioInbound(
   });
   if (!conversationId) return { status: "ignored", reason: "conversa_nao_resolvida" };
   if (input.socialMessage) {
-    if (!ehCanalDeConversa(input.socialMessage.platform)) {
+    if (!isConversationChannel(input.socialMessage.platform)) {
       logger.error("zernio: rede sem canal correspondente no banco — conversa não atualizada", {
         organization_id: input.organizationId,
         platform: input.socialMessage.platform,
@@ -263,17 +263,17 @@ export async function ingestZernioInbound(
   if (msg.attachments[0]?.url) {
     await pedirPersistenciaDaMidia(admin, input.organizationId, conversationId, inserted);
   }
-  if (!input.socialMessage && pinoFicouSemCoordenadas(msg)) {
-    await pedirNovaBuscaDoPino(admin, input.organizationId, inserted, msg);
+  if (!input.socialMessage && pinHasNoCoordinates(msg)) {
+    await requestPinRefetch(admin, input.organizationId, inserted, msg);
   }
   await efeitosDaEntrada(admin, input, msg, contactId, conversationId, inserted);
   if (echo) {
-    await ligarEcoAoDestinatario(admin, echo, { id: inserted, conversationId, enviadaEm: msg.sentAt });
+    await linkEchoToRecipient(admin, echo, { id: inserted, conversationId, enviadaEm: msg.sentAt });
   }
 
-  let pauseOfAiNotStoredLocal: MotivoDaPausaNaoGravada | undefined;
+  let pauseOfAiNotStoredLocal: UnsavedPauseReason | undefined;
   if (msg.direction === "outbound" && !isOfBroadcast(msg)) {
-    await pausarIaPorAtendimentoManual(admin, {
+    await pauseAiForManualCustomerService(admin, {
       organizationId: input.organizationId,
       conversationId,
       canal: "zernio",
@@ -325,7 +325,7 @@ async function resumeEffectsOfEntry(
   } | null;
   if (stored?.direction !== "inbound") return false;
 
-  if (await despachoJaPedido(admin, input.organizationId, stored.id)) return false;
+  if (await dispatchAlreadyRequested(admin, input.organizationId, stored.id)) return false;
 
   const { data: conversation, error: errorOfConversation } = await admin
     .from("conversations")
@@ -342,14 +342,14 @@ async function resumeEffectsOfEntry(
   if (msg.attachments[0]?.url) {
     await pedirPersistenciaDaMidia(admin, input.organizationId, stored.conversation_id, stored.id);
   }
-  if (pinoFicouSemCoordenadas(msg)) {
-    await pedirNovaBuscaDoPino(admin, input.organizationId, stored.id, msg);
+  if (pinHasNoCoordinates(msg)) {
+    await requestPinRefetch(admin, input.organizationId, stored.id, msg);
   }
   await efeitosDaEntrada(admin, input, msg, stored.contact_id, stored.conversation_id, stored.id);
   return true;
 }
 
-export async function despachoJaPedido(
+export async function dispatchAlreadyRequested(
   admin: SupabaseClient,
   organizationId: string,
   messageId: string,
@@ -367,7 +367,7 @@ export async function despachoJaPedido(
   return data !== null;
 }
 
-export async function contatoConhecidoDaEntrada(
+export async function knownInboundContact(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string | null,
@@ -378,7 +378,7 @@ export async function contatoConhecidoDaEntrada(
     : null;
   if (conversationLocal) return { contactId: conversationLocal.contact_id, conversationId: conversationLocal.id };
   const contact = msg.identity.phone
-    ? await encontrarContatoPorTelefone(admin, organizationId, msg.identity.phone)
+    ? await findContactByPhone(admin, organizationId, msg.identity.phone)
     : null;
   return contact ? { contactId: contact.id, conversationId: null } : null;
 }
@@ -398,10 +398,10 @@ async function efeitosDaEntrada(
 ): Promise<void> {
   if (msg.direction !== "inbound") return;
 
-  const assignment = extrairAtribuicaoMeta(msg.referral);
-  if (assignment) await estamparAtribuicaoDoContato(admin, input.organizationId, contactId, assignment);
+  const assignment = extractMetaAttribution(msg.referral);
+  if (assignment) await stampContactAttribution(admin, input.organizationId, contactId, assignment);
 
-  await aplicarEfeitosPosEntrada(admin, {
+  await applyPostInboundEffects(admin, {
     organizationId: input.organizationId,
     contactId,
     conversationId,
@@ -421,7 +421,7 @@ async function markConversation(
   conversationId: string,
   msg: ZernioInboundMessage,
 ): Promise<void> {
-  await marcarConversaComMensagem(admin, {
+  await markConversationWithMessage(admin, {
     organizationId,
     conversationId,
     direction: msg.direction,
@@ -485,7 +485,7 @@ async function upsertContact(
   const valueLocal = identity.slice(identity.indexOf(":") + 1);
   const phoneRaw = kind === "phone" ? valueLocal : msg.identity.phone;
   const existingLocal2 = phoneRaw
-    ? await encontrarContatoPorTelefone(admin, organizationId, phoneRaw)
+    ? await findContactByPhone(admin, organizationId, phoneRaw)
     : null;
   const phone = existingLocal2?.phone_number
     ? canonicalPhoneBR(existingLocal2.phone_number)
@@ -514,7 +514,7 @@ async function upsertContact(
       .is("phone_number", null)
       .select("id");
     if (((affectedLocal2 as { id: string }[] | null) ?? []).length > 0) {
-      await emitirTelefoneGanho(admin, {
+      await emitPhoneAcquired(admin, {
         organizationId,
         contactId,
         telefone: phoneLocal2,
@@ -560,14 +560,14 @@ async function insertMessage(
     contactId: string;
     channelSessionId: string;
     msg: ZernioInboundMessage;
-    eco?: EcoDaTransmissao | null;
+    eco?: BroadcastEcho | null;
   },
 ): Promise<string | "duplicate"> {
   const { msg, eco: echoLocal } = input;
   const temAnexo = msg.attachments.length > 0;
   const primeiro = msg.attachments[0];
   const ad =
-    msg.direction === "inbound" ? metadataDoAnuncio(extrairAtribuicaoMeta(msg.referral)) : {};
+    msg.direction === "inbound" ? adMetadata(extractMetaAttribution(msg.referral)) : {};
 
   const { data, error } = await admin
     .from("messages")
@@ -581,7 +581,7 @@ async function insertMessage(
       sent_via: echoLocal ? "automation" : "external_device",
       status: msg.direction === "outbound" ? (msg.status ?? "sent") : "delivered",
       type: echoLocal ? "template" : temAnexo ? typeOfAttachment(primeiro?.type) : msg.location ? "location" : "text",
-      body: echoLocal?.corpo ?? (msg.location ? corpoDaLocalizacao(msg.location) : msg.text),
+      body: echoLocal?.corpo ?? (msg.location ? locationBody(msg.location) : msg.text),
       ...(echoLocal ? { template_name: echoLocal.modelo, template_language: echoLocal.idioma } : {}),
       ...(temAnexo && primeiro?.url
         ? { media_url: primeiro.url, media_mime: mimeDoAnexo(primeiro.type) }
@@ -593,8 +593,8 @@ async function insertMessage(
             ? { location: msg.location }
             : {}),
         ...ad,
-        ...(echoLocal ? metadataDoEco(echoLocal) : {}),
-        ...(msg.direction === "inbound" ? ancoraCtwaDaMensagem(extrairAtribuicaoMeta(msg.referral)) : {}),
+        ...(echoLocal ? echoMetadata(echoLocal) : {}),
+        ...(msg.direction === "inbound" ? messageCtwaAnchor(extractMetaAttribution(msg.referral)) : {}),
       },
       ...(msg.sentAt ? { sent_at: msg.sentAt } : {}),
     })
@@ -616,9 +616,9 @@ async function echoOfBroadcast(
   organizationId: string,
   msg: ZernioInboundMessage,
   contactId: string,
-): Promise<EcoDaTransmissao | null> {
+): Promise<BroadcastEcho | null> {
   if (msg.direction !== "outbound" || msg.kind !== "message" || !msg.broadcastId) return null;
-  return ecoDaTransmissao(admin, {
+  return broadcastEcho(admin, {
     organizationId,
     transmissaoId: msg.broadcastId,
     contactId,
@@ -654,7 +654,7 @@ function typeOfAttachment(typeLocal2: string | undefined): string {
   }
 }
 
-export async function aplicarEdicaoZernio(
+export async function applyZernioEdit(
   admin: SupabaseClient,
   organizationId: string,
   editing: { externalId: string; tipo: "edited" | "deleted"; body: string | null },

@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE = path.join(process.cwd(), "evidence/ia-360-w3");
@@ -29,7 +29,7 @@ interface Creds {
 }
 
 function loadEnv(): Record<string, string> {
-  return carregarEnvLocal();
+  return loadEnvLocal();
 }
 
 const env = loadEnv();

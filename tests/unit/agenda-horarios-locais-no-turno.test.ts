@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ModelMessage } from "ai";
 
-import { renderCompromissos } from "@/lib/agent-engine/agent/compromissos-do-contato";
-import { agendaNoFechamento } from "@/lib/agent-engine/agent/abertura/agenda-no-fechamento";
+import { renderAppointments } from "@/lib/agent-engine/agent/compromissos-do-contato";
+import { calendarAtClose } from "@/lib/agent-engine/agent/abertura/agenda-no-fechamento";
 
 const reserve = {
   id: "reserva-1",
@@ -34,7 +34,7 @@ describe("the reserve reaches the AI in the spindle itself", () => {
     ["UTC", "17:00", "2030-07-03T17:00:00+00:00"],
     ["Pacific/Auckland", "05:00", "2030-07-04T05:00:00+12:00"],
   ])("%s preserves the instant and presents %s local", (time_zone, hour, iso) => {
-    const text = renderCompromissos([{ ...reserve, time_zone }]);
+    const text = renderAppointments([{ ...reserve, time_zone }]);
     expect(text).toContain(`às ${hour}`);
     expect(text).toContain(iso);
     expect(new Date(iso).getTime()).toBe(reserve.starts_at.getTime());
@@ -43,18 +43,18 @@ describe("the reserve reaches the AI in the spindle itself", () => {
 
   it("does not convert back a string that already has a local offset", () => {
     expect(
-      renderCompromissos([
+      renderAppointments([
         {
           ...reserve,
           starts_at: "2030-07-03T14:00:00-03:00",
           ends_at: "2030-07-03T14:30:00-03:00",
         },
       ]),
-    ).toBe(renderCompromissos([reserve]));
+    ).toBe(renderAppointments([reserve]));
   });
 
   it("Daylight saving time depends on the booking date and zone", () => {
-    const inverno = renderCompromissos([
+    const inverno = renderAppointments([
       {
         ...reserve,
         starts_at: "2030-01-03T17:00:00Z",
@@ -77,7 +77,7 @@ describe("closure reads state after actions", () => {
     return {
       chamadas: calls,
       executar: () =>
-        agendaNoFechamento({
+        calendarAtClose({
           db: {
             query: async (...args: unknown[]) => {
               calls.push(args);
@@ -129,7 +129,7 @@ describe("closure reads state after actions", () => {
 
   it("read error is not converted into no reservation", async () => {
     await expect(
-      agendaNoFechamento({
+      calendarAtClose({
         db: {
           query: async () => {
             throw new Error("banco indisponível");

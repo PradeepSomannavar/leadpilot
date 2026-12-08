@@ -1,11 +1,11 @@
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { redirect } from "next/navigation";
 import { loadAuthUser } from "@/lib/auth/server";
 import { ImpersonateBanner } from "@/components/app/ImpersonateBanner";
 export default async function SupportEndedPage() {
   const user = await loadAuthUser();
   if (!user) redirect("/login");
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
   if (!user.support) redirect("/app/inbox");
   return (
     <main className="min-h-screen bg-background">

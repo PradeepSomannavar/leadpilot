@@ -19,7 +19,7 @@ vi.stubGlobal("window", new Proxy(realWindow, {
   },
 }));
 
-import { OutrasOrganizacoes } from "@/app/onboarding/_components/OutrasOrganizacoes";
+import { OtherOrganizations } from "@/app/onboarding/_components/OutrasOrganizacoes";
 
 afterEach(cleanup);
 afterAll(() => vi.unstubAllGlobals());
@@ -30,21 +30,21 @@ beforeEach(() => {
 
 describe("the wizard output", () => {
   it("does not exist for those who only have this organization", () => {
-    render(<OutrasOrganizacoes outras={[]} />);
+    render(<OtherOrganizations outras={[]} />);
     expect(screen.queryByTestId("sair-do-onboarding")).toBeNull();
   });
 
   it("with an organization, the label says WHERE you are going", () => {
 
 
-    render(<OutrasOrganizacoes outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
+    render(<OtherOrganizations outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
     expect(screen.getByTestId("sair-do-onboarding")).toHaveTextContent("Back to Clínica Vida");
   });
 
   it("clicking changes the organization AND NAVIGATE — both", async () => {
 
 
-    render(<OutrasOrganizacoes outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
+    render(<OtherOrganizations outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
     fireEvent.click(screen.getByTestId("sair-do-onboarding"));
 
     await waitFor(() => expect(setActiveOrg).toHaveBeenCalledWith("o1"));
@@ -54,7 +54,7 @@ describe("the wizard output", () => {
   it("with several, it becomes a menu — and each organization is a destination", async () => {
     const user = userEvent.setup();
     render(
-      <OutrasOrganizacoes
+      <OtherOrganizations
         outras={[
           { id: "o1", nome: "Clínica Vida" },
           { id: "o2", nome: "Studio Norte" },

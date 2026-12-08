@@ -3,10 +3,10 @@ import { expect, vi } from "vitest";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import type { EspecieDeAutor } from "@/lib/operacao/autoria";
+import type { AuthorKind } from "@/lib/operacao/autoria";
 
 export const ORG_ID = "22222222-2222-4222-8222-222222222222";
-export const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+export const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 export const USER_ID = "11111111-1111-4111-8111-111111111111";
 export const PIPE = "44444444-4444-4444-8444-444444444444";
 
@@ -26,7 +26,7 @@ export interface StageRow {
   avisar_na_central?: boolean;
 }
 
-export function grafoDeFluxo({ gatilho: trigger = true, pedeIA: askIA = false }: { gatilho?: boolean; pedeIA?: boolean } = {}) {
+export function flowGraph({ gatilho: trigger = true, pedeIA: askIA = false }: { gatilho?: boolean; pedeIA?: boolean } = {}) {
   const post = { x: 0, y: 0 };
   const nodes: Array<Record<string, unknown>> = [];
   if (trigger) nodes.push({ id: "inicio", type: "trigger", label: "Start", position: post, config: {} });
@@ -39,7 +39,7 @@ export function grafoDeFluxo({ gatilho: trigger = true, pedeIA: askIA = false }:
   return { nodes, edges: [] };
 }
 
-export function etapa(over: Partial<StageRow> & { id: string; name: string }): StageRow {
+export function stage(over: Partial<StageRow> & { id: string; name: string }): StageRow {
   return {
     slug: over.id,
     position: 1,
@@ -79,7 +79,7 @@ export interface LeadRow {
   tags?: string[];
 }
 
-export function negocio(id: string, stageId: string, over: Partial<LeadRow> = {}): LeadRow {
+export function deal(id: string, stageId: string, over: Partial<LeadRow> = {}): LeadRow {
   return {
     id,
     stage_id: stageId,
@@ -103,7 +103,7 @@ export interface PipelineRow {
   organization_id: string;
 }
 
-export function funilRow(over: Partial<PipelineRow> & { id: string; name: string }): PipelineRow {
+export function pipelineRow(over: Partial<PipelineRow> & { id: string; name: string }): PipelineRow {
   return {
     slug: over.id,
     description: null,
@@ -115,7 +115,7 @@ export function funilRow(over: Partial<PipelineRow> & { id: string; name: string
   };
 }
 
-export interface Escrita {
+export interface Write {
   tipo: "update" | "insert" | "delete";
   table: string;
   patch: Record<string, unknown> | Record<string, unknown>[];
@@ -148,13 +148,13 @@ export interface DbOpts {
 
 type Row = Record<string, unknown>;
 
-export interface Registro {
+interface StageRecord {
   client: {
     from: (table: string) => unknown;
     rpc: (name: string, args: unknown) => Promise<unknown>;
     auth: { getUser: () => Promise<{ data: { user: { id: string } | null }; error: null }> };
   };
-  escritas: Escrita[];
+  escritas: Write[];
   eventos: string[];
   rpcs: Array<{ nome: string; args: unknown }>;
   leituras: string[];
@@ -176,6 +176,8 @@ export interface Registro {
     ouvidoria_manifestacoes: Row[];
   };
 }
+
+export type { StageRecord as Record };
 
 interface Clause {
   coluna: string;
@@ -204,9 +206,9 @@ function home(row: Row, clause: Clause): boolean {
   return value !== null && value !== undefined && value !== clause.valor;
 }
 
-export function makeDb(opts: DbOpts = {}): Registro {
-  const record: Registro = {
-    client: null as unknown as Registro["client"],
+export function makeDb(opts: DbOpts = {}): StageRecord {
+  const record: StageRecord = {
+    client: null as unknown as StageRecord["client"],
     escritas: [],
     eventos: [],
     rpcs: [],
@@ -229,7 +231,7 @@ export function makeDb(opts: DbOpts = {}): Registro {
       ai_agent_versions: (opts.agentVersions ?? []) as Row[],
       organizations: [
         { id: ORG_ID, settings: opts.organizationSettings ?? null },
-        { id: OUTRA_ORG, settings: opts.organizationSettings ?? null },
+        { id: OTHER_ORG, settings: opts.organizationSettings ?? null },
       ],
       ouvidoria_manifestacoes: (opts.manifestacoes ?? []) as Row[],
     },
@@ -315,7 +317,7 @@ export function makeDb(opts: DbOpts = {}): Registro {
     };
 
     async function writes(
-      type: Escrita["tipo"],
+      type: Write["tipo"],
       body: Record<string, unknown> | Record<string, unknown>[],
       applies: () => void,
     ): Promise<{ data: unknown; error: unknown; count: number | null }> {
@@ -342,7 +344,7 @@ export function makeDb(opts: DbOpts = {}): Registro {
         const r = await writes("delete", {}, () => {
           const restantes = (tables[table] ?? []).filter((l) => !alvos.includes(l));
           tables[table] = restantes;
-          record.tabelas[table as keyof Registro["tabelas"]] = restantes;
+          record.tabelas[table as keyof StageRecord["tabelas"]] = restantes;
         });
         return r.error ? r : { ...r, data: alvos.map((l) => ({ ...l })) };
       }
@@ -470,14 +472,14 @@ export function makeDb(opts: DbOpts = {}): Registro {
     getUser: async () => ({ data: { user: session }, error: null }),
   };
 
-  record.client = { from: builder, rpc, auth } as unknown as Registro["client"];
+  record.client = { from: builder, rpc, auth } as unknown as StageRecord["client"];
   vi.mocked(createClient).mockResolvedValue(record.client as never);
   return record;
 }
 
-export function comAutoria(
+export function withAttribution(
   patch: Record<string, unknown>,
-  who: EspecieDeAutor = "user",
+  who: AuthorKind = "user",
 ): Record<string, unknown> {
   return { ...patch, last_change_actor_kind: who, last_change_at: expect.any(String) };
 }
@@ -499,11 +501,11 @@ export function authOk(role: "manager" | "admin" = "manager"): void {
   });
 }
 
-export function funil(): StageRow[] {
+export function pipeline(): StageRow[] {
   return [
-    etapa({ id: "e3", name: "Pago", slug: "pago", position: 3000, is_won: true }),
-    etapa({ id: "e1", name: "New", slug: "novo", position: 1000 }),
-    etapa({ id: "e4", name: "Canceled", slug: "cancelado", position: 4000, is_lost: true }),
-    etapa({ id: "e2", name: "Proposal", slug: "proposta", position: 2000 }),
+    stage({ id: "e3", name: "Pago", slug: "pago", position: 3000, is_won: true }),
+    stage({ id: "e1", name: "New", slug: "novo", position: 1000 }),
+    stage({ id: "e4", name: "Canceled", slug: "cancelado", position: 4000, is_lost: true }),
+    stage({ id: "e2", name: "Proposal", slug: "proposta", position: 2000 }),
   ];
 }

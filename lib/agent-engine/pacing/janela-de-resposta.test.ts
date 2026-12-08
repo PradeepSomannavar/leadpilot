@@ -5,8 +5,8 @@ import { effectiveKnobs, type ChannelKnobsRow } from '@/lib/ai/pacing-knobs';
 import { PACING_DEFAULTS, type PacingKnobs } from './defaults';
 import {
   decidePacing,
-  janelaDeEnvioAberta,
-  proximaAberturaDaJanela,
+  isSendWindowOpen,
+  nextWindowOpening,
 } from './engine';
 
 
@@ -34,8 +34,8 @@ describe("reply window separate from send window (0495)", () => {
   it("at 3h replies are allowed and proactive sends blocked", () => {
     const k = knobs({ respostaStartHour: 0, respostaEndHour: 24 });
 
-    expect(janelaDeEnvioAberta(AT_3H, k, true)).toBe(true);
-    expect(janelaDeEnvioAberta(AT_3H, k, false)).toBe(false);
+    expect(isSendWindowOpen(AT_3H, k, true)).toBe(true);
+    expect(isSendWindowOpen(AT_3H, k, false)).toBe(false);
   });
 
   it("the same knob values decide differently by send type", () => {
@@ -56,14 +56,14 @@ describe("reply window separate from send window (0495)", () => {
   it("omitting `resposta` means PROACTIVE SEND: the direction that closes the number", () => {
     const k = knobs({ respostaStartHour: 0, respostaEndHour: 24 });
 
-    expect(janelaDeEnvioAberta(AT_3H, k)).toBe(false);
+    expect(isSendWindowOpen(AT_3H, k)).toBe(false);
     expect(decidePacing({ now: AT_3H, knobs: k, state: state, crmDailyLimit: null }).allow).toBe(false);
   });
 
   it("during business hours both are allowed", () => {
     const k = knobs({ respostaStartHour: 0, respostaEndHour: 24 });
-    expect(janelaDeEnvioAberta(AT_10H, k, true)).toBe(true);
-    expect(janelaDeEnvioAberta(AT_10H, k, false)).toBe(true);
+    expect(isSendWindowOpen(AT_10H, k, true)).toBe(true);
+    expect(isSendWindowOpen(AT_10H, k, false)).toBe(true);
   });
 
   it("empty database column: reply inherits the send window", () => {
@@ -74,8 +74,8 @@ describe("reply window separate from send window (0495)", () => {
       resposta_start_hour: null, resposta_end_hour: null,
     });
     expect([k.respostaStartHour, k.respostaEndHour]).toEqual([9, 18]);
-    expect(janelaDeEnvioAberta(AT_3H, k, true)).toBe(false);
-    expect(janelaDeEnvioAberta(AT_10H, k, true)).toBe(true);
+    expect(isSendWindowOpen(AT_3H, k, true)).toBe(false);
+    expect(isSendWindowOpen(AT_10H, k, true)).toBe(true);
   });
 
   it("fallback is column by column, matching the screen placeholder", () => {
@@ -131,7 +131,7 @@ describe("reply window separate from send window (0495)", () => {
   it("disabling Sunday also silences replies (single knob, no pair)", () => {
     const k = knobs({ respostaStartHour: 0, respostaEndHour: 24, allowSunday: false });
     const sunday = new Date('2026-10-04T12:00:00-03:00');
-    expect(janelaDeEnvioAberta(sunday, k, true)).toBe(false);
+    expect(isSendWindowOpen(sunday, k, true)).toBe(false);
   });
 
   it("the repository default still mirrors the send window", () => {
@@ -144,15 +144,15 @@ describe("reply window separate from send window (0495)", () => {
   it("proximaAberturaDaJanela follows the send-type window", () => {
     const k = knobs({ respostaStartHour: 0, respostaEndHour: 24 });
 
-    const forSend = proximaAberturaDaJanela(AT_21H, k, false, () => 0);
-    const forReply = proximaAberturaDaJanela(AT_21H, k, true, () => 0);
+    const forSend = nextWindowOpening(AT_21H, k, false, () => 0);
+    const forReply = nextWindowOpening(AT_21H, k, true, () => 0);
     expect(hourInTimezone(forSend)).toBe(7);
     expect(hourInTimezone(forReply)).toBe(0);
   });
 });
 describe("reply-window readers (0495)", () => {
   it("only a turn reacting to someone who wrote is a reply", async () => {
-    const { eTurnoDeResposta: isReplyTurn } = await import('@/lib/agent-engine/agent/inbound-turn');
+    const { isReplyTurn: isReplyTurn } = await import('@/lib/agent-engine/agent/inbound-turn');
     expect(isReplyTurn({ kind: 'inbound_turn' })).toBe(true);
     expect(isReplyTurn({ kind: 'case_reply_turn' })).toBe(true);
 

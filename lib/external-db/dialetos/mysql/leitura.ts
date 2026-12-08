@@ -2,25 +2,25 @@
  * Leitura paginada do MySQL. A montagem do SELECT e o vocabulário de filtros são
  * os de `lib/external-db/montagem.ts` (comuns aos motores);
  */
-import { LeituraInvalidaError, SINTAXE_MYSQL, montarConsultaCom, serializarLinha } from "../../montagem";
-import type { ResultadoDeLeitura } from "../../leitura";
-import type { PedidoDeLeitura } from "../../types";
-import { consultarMysql, type PoolMysql } from "./conexao";
+import { InvalidReadError, MYSQL_SYNTAX, buildQueryWith, serializeRow } from "../../montagem";
+import type { ReadResult } from "../../leitura";
+import type { ReadRequest } from "../../types";
+import { queryMysql, type PoolMysql } from "./conexao";
 
-export async function lerTabelaMysql(
+export async function readMysqlTable(
   pool: PoolMysql,
   database: string,
-  pedido: PedidoDeLeitura,
+  pedido: ReadRequest,
   allowed: ReadonlySet<string>,
   options: { limiteMax?: number } = {},
-): Promise<ResultadoDeLeitura> {
+): Promise<ReadResult> {
 
-  if (pedido.schema !== database) throw new LeituraInvalidaError("schema_inexistente");
-  const { text, values, limite: limit, offset } = montarConsultaCom(SINTAXE_MYSQL, pedido, allowed, options);
-  const resultado = await consultarMysql<Record<string, unknown>>(pool, text, values);
+  if (pedido.schema !== database) throw new InvalidReadError("schema_inexistente");
+  const { text, values, limite: limit, offset } = buildQueryWith(MYSQL_SYNTAX, pedido, allowed, options);
+  const resultado = await queryMysql<Record<string, unknown>>(pool, text, values);
   return {
     colunas: resultado.fields.map((f) => f.name),
-    linhas: resultado.rows.map((l) => serializarLinha(l, "0x")),
+    linhas: resultado.rows.map((l) => serializeRow(l, "0x")),
     limite: limit,
     offset,
   };
@@ -33,11 +33,11 @@ export async function executarReceitaMysql(
   query: { sql: string; valores: unknown[]; tabelas: string[]; colunasPorTabela: Record<string, string[]> },
   maxResponseBytes: number,
   optionsLocal: { limiteMax: number },
-): Promise<ResultadoDeLeitura & { truncado: boolean }> {
-  const resultado = await consultarMysql<Record<string, unknown>>(pool, query.sql, query.valores);
+): Promise<ReadResult & { truncado: boolean }> {
+  const resultado = await queryMysql<Record<string, unknown>>(pool, query.sql, query.valores);
 
   const columns = resultado.fields.map((f) => f.name);
-  let linhas = resultado.rows.map((l) => serializarLinha(l, "0x"));
+  let linhas = resultado.rows.map((l) => serializeRow(l, "0x"));
 
 
   const limitMax = Math.max(1, Math.floor(optionsLocal.limiteMax) || 1);

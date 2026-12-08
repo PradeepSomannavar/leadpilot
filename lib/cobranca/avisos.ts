@@ -1,11 +1,11 @@
-import type { OrigemDaDivida } from "@/lib/cobranca/regua";
-import type { AvisoDaRegua } from "@/lib/cobranca/vocabulario";
-import { traduzir } from "@/lib/i18n/dicionario";
+import type { DebtSource } from "@/lib/cobranca/regua";
+import type { DunningNotice } from "@/lib/cobranca/vocabulario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-export type AssuntoDoAviso = AvisoDaRegua | "liberada";
+export type NoticeSubject = DunningNotice | "liberada";
 
-export interface TextoDoAviso {
+export interface NoticeText {
   readonly titulo: string;
   readonly corpo: string;
   readonly severidade: "info" | "warn" | "critical";
@@ -13,7 +13,7 @@ export interface TextoDoAviso {
 
 const TIMEZONE_DEFAULT = "America/Sao_Paulo";
 
-export function diaEMes(data: Date, language: Idioma, timezone: string | null): string {
+export function dayAndMonth(data: Date, language: Idioma, timezone: string | null): string {
   const format = (tz: string) => {
     const parts = new Intl.DateTimeFormat(language, { day: "2-digit", month: "2-digit", timeZone: tz }).formatToParts(data);
     const of = (typeLocal: string) => (parts.find((p) => p.type === typeLocal)?.value ?? "").padStart(2, "0");
@@ -26,12 +26,12 @@ export function diaEMes(data: Date, language: Idioma, timezone: string | null): 
   }
 }
 
-export function textoDoAviso(
-  subject: AssuntoDoAviso,
-  o: { data: Date | null; origem: OrigemDaDivida; idioma: Idioma; fuso: string | null },
-): TextoDoAviso {
-  const t = (text: string) => traduzir(text, o.idioma);
-  const withData = (textLocal: string) => t(textLocal).replace("{data}", o.data === null ? "" : diaEMes(o.data, o.idioma, o.fuso));
+export function noticeText(
+  subject: NoticeSubject,
+  o: { data: Date | null; origem: DebtSource; idioma: Idioma; fuso: string | null },
+): NoticeText {
+  const t = (text: string) => translate(text, o.idioma);
+  const withData = (textLocal: string) => t(textLocal).replace("{data}", o.data === null ? "" : dayAndMonth(o.data, o.idioma, o.fuso));
   switch (subject) {
     case "trial_acabando":
       return {

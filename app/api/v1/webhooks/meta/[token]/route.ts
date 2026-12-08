@@ -2,13 +2,13 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
-import { appDaMeta } from "@/lib/channels/meta/app";
-import { avisarStatusDoModelo, desfechoDoAviso } from "@/lib/channels/meta/aviso-do-modelo";
-import { lerEnvelopeMeta } from "@/lib/channels/meta/envelope";
+import { withRequestId, fail } from "@/lib/api/wrappers";
+import { metaApp } from "@/lib/channels/meta/app";
+import { notifyTemplateStatus, noticeOutcome } from "@/lib/channels/meta/aviso-do-modelo";
+import { readMetaEnvelope } from "@/lib/channels/meta/envelope";
 import {
-  MOTIVO_DO_CONTRATO_VIOLADO,
-  registrarRecusaDoWebhookMeta,
+  CONTRACT_VIOLATION_REASON,
+  recordMetaWebhookRejection,
 } from "@/lib/channels/meta/recusa-do-webhook";
 import { parseMetaWebhook, verificationChallenge, verifyMetaSignature } from "@/lib/channels/meta/webhook";
 import { statusUpdate } from "@/lib/channels/meta/status-update";
@@ -20,16 +20,16 @@ import {
 } from "@/lib/channels/meta/ingest";
 import { metaSessionByWebhookToken } from "@/lib/channels/meta/session";
 import {
-  MOTIVO_CONTATO_ANONIMIZADO,
-  MOTIVO_TITULAR_APAGADO,
-  perguntarTitularesApagadosNoLote,
-  type ApagadosNoLote,
+  ANONYMIZED_CONTACT_REASON,
+  DELETED_DATA_SUBJECT_REASON,
+  askDeletedBatchDataSubjects,
+  type BatchDeleted,
 } from "@/lib/channels/meta/titular-apagado";
 import { logger } from "@/lib/logger";
 import {
-  emitirFalhaDeEntrega,
-  telefoneDoEmbed,
-  type EmbedDoContato,
+  emitDeliveryFailure,
+  embedPhone,
+  type ContactEmbed,
 } from "@/lib/messaging/falha-de-entrega";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -43,15 +43,15 @@ interface RouteCtx {
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   const { token } = await ctx.params;
   const session = await metaSessionByWebhookToken(token);
-  if (!session) return comIdDaRequisicao(new NextResponse("not found", { status: 404 }), req);
+  if (!session) return withRequestId(new NextResponse("not found", { status: 404 }), req);
 
   // From the DATABASE (platform_meta_app, migration 0257), with `.env` as the floor:
-  const { verifyToken } = await appDaMeta();
+  const { verifyToken } = await metaApp();
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
-  if (challenge === null) return comIdDaRequisicao(new NextResponse("forbidden", { status: 403 }), req);
+  if (challenge === null) return withRequestId(new NextResponse("forbidden", { status: 403 }), req);
 
   // Plain text, no wrapper — see the header.
-  return comIdDaRequisicao(new NextResponse(challenge, {
+  return withRequestId(new NextResponse(challenge, {
     status: 200,
     headers: { "content-type": "text/plain" },
   }), req);
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   const rawBody = await req.text();
   // From the same place as the handshake: DATABASE first, `.env` as the floor (0257).
-  const { appSecret } = await appDaMeta();
+  const { appSecret } = await metaApp();
   if (!verifyMetaSignature(rawBody, req.headers.get("x-hub-signature-256"), appSecret ?? "")) {
     return fail("unauthorized", "invalid_signature", 401, { requestId });
   }
@@ -76,12 +76,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   // This used to be `JSON.parse(rawBody)` followed by an `as`: a cast, which checks
   // nothing at runtime.
-  const leitura = lerEnvelopeMeta(rawBody);
+  const leitura = readMetaEnvelope(rawBody);
   if (!leitura.ok) {
     if (leitura.motivo === "json_invalido") {
       return fail("invalid_request", "invalid_json", 400, { requestId });
     }
-    const recusa = await registrarRecusaDoWebhookMeta(admin, {
+    const recusa = await recordMetaWebhookRejection(admin, {
       sessao: session,
       token,
       rawBody,
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       {
         received: 0,
         accepted: false,
-        outcomes: [`recusado:${MOTIVO_DO_CONTRATO_VIOLADO}`],
+        outcomes: [`recusado:${CONTRACT_VIOLATION_REASON}`],
         reason: "payload_fora_do_contrato",
         // Same sentence as the dictionary: nothing new to translate, and the operational
         // detail goes in the machine fields below.
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
    * The question about erased data subjects is asked ONCE per batch, not per contact
    * (`perguntarTitularesApagadosNoLote`, migration 9321).
    */
-  let erasedInBatch: ApagadosNoLote | null | undefined;
+  let erasedInBatch: BatchDeleted | null | undefined;
   /** How many agenda contacts were left out for LGPD — it goes to the log at the end. */
   let skippedForErasedSubject = 0;
   let skippedForAnonymizedContact = 0;
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       // Coexistence: contact created/edited at the app's ADDRESS. It enters the CRM with
       // the mobile's name — no conversation, no message and without touching the AI, because …
       if (erasedInBatch === undefined) {
-        const batch = await perguntarTitularesApagadosNoLote(
+        const batch = await askDeletedBatchDataSubjects(
           admin,
           session.organizationId,
           events.filter((x) => x.kind === "app_contact_sync").map((x) => x.phone),
@@ -217,10 +217,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         erasedInBatch ?? undefined,
       );
       outcomes.push(`contato:${r.status}`);
-      if (r.status === "ignored" && r.reason === MOTIVO_TITULAR_APAGADO) {
+      if (r.status === "ignored" && r.reason === DELETED_DATA_SUBJECT_REASON) {
         skippedForErasedSubject += 1;
       }
-      if (r.status === "ignored" && r.reason === MOTIVO_CONTATO_ANONIMIZADO) {
+      if (r.status === "ignored" && r.reason === ANONYMIZED_CONTACT_REASON) {
         skippedForAnonymizedContact += 1;
       }
       if (r.status === "failed" || r.status === "no_session") {
@@ -250,8 +250,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       // screen by chance.
       let outcome = "modelo_nao_atualizado";
       if (!mirrorError && (espelhados?.length ?? 0) > 0) {
-        outcome = desfechoDoAviso(
-          await avisarStatusDoModelo(
+        outcome = noticeOutcome(
+          await notifyTemplateStatus(
             admin,
             { organizationId: session.organizationId, channelSessionId: session.id },
             e,
@@ -282,9 +282,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           error_message: string | null;
           // FK of N to 1: PostgREST returns an OBJECT at runtime,
           // although the generated typing says list. `telefoneDoEmbed` accepts both.
-          contacts: EmbedDoContato;
+          contacts: ContactEmbed;
         };
-        await emitirFalhaDeEntrega(admin, {
+        await emitDeliveryFailure(admin, {
           organizationId: session.organizationId,
           source: "meta-status-webhook",
           requestId,
@@ -292,7 +292,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
             message_id: failure.id,
             conversation_id: failure.conversation_id,
             contact_id: failure.contact_id,
-            contact: telefoneDoEmbed(failure.contacts),
+            contact: embedPhone(failure.contacts),
             sent_via: failure.sent_via,
             erro: { codigo: failure.error_code ?? "", titulo: failure.error_message },
           },
@@ -328,7 +328,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   // 200 ALWAYS when the signature checks out, including for an event that does not
   // interest us:
-  return comIdDaRequisicao(NextResponse.json(
+  return withRequestId(NextResponse.json(
     { received: events.length, outcomes: outcomes },
     { status: 200 },
   ), requestId);

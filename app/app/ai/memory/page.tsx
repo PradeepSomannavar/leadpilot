@@ -4,12 +4,12 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { supportWriteError } from "@/lib/impersonate/support";
-import { dataIsoNoFuso } from "@/lib/propostas/data-no-fuso";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { limiteDoPesoDaMemoria } from "@/lib/schemas/settings";
-import { OrgMemoryClient, type FalhasDeLeitura } from "./_client";
+import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { memoryWeightLimit } from "@/lib/schemas/settings";
+import { OrgMemoryClient, type ReadFailures } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +73,7 @@ export default async function OrgMemoryPage() {
     .maybeSingle();
 
   // If the pointer cannot be read, whether a version was published is unknown, not empty.
-  const readFailures: FalhasDeLeitura = {
+  const readFailures: ReadFailures = {
     documento: Boolean(pointerError) || activeVersionError,
     versoes: Boolean(versionHistoryError),
     aprendizados: Boolean(entriesError),
@@ -91,9 +91,9 @@ export default async function OrgMemoryPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Memory", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI Memory", locale)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
+          {translate(
             "Rules and learnings that ALL AI agents in this organization follow in any conversation — this isn't a setting for one specific agent.",
             locale,
           )}
@@ -102,8 +102,8 @@ export default async function OrgMemoryPage() {
       <OrgMemoryClient
         initialState={initialState}
         falhasDeLeitura={readFailures}
-        hoje={dataIsoNoFuso(new Date(), fusoUtilizavel(activeOrg.timezone))}
-        limiteDoAviso={limiteDoPesoDaMemoria(org?.settings)}
+        hoje={isoDateInTimeZone(new Date(), isUsableTimeZone(activeOrg.timezone))}
+        limiteDoAviso={memoryWeightLimit(org?.settings)}
         podeEditarOLimite={canEditLimit}
       />
     </div>

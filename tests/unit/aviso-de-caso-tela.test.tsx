@@ -13,21 +13,21 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-import type { EstadoDoAviso } from "@/hooks/ai/useAvisoDeCaso";
+import type { NoticeState } from "@/hooks/ai/useAvisoDeCaso";
 
 const query = vi.fn();
 const saveRegistered = vi.fn(async (body: Record<string, unknown>) => undefined);
 vi.mock("@/hooks/ai/useAvisoDeCaso", () => ({
-  CHAVE_DO_AVISO: ["ai-aviso-de-caso"],
-  useAvisoDeCaso: () => query(),
-  useSalvarAvisoDeCaso: () => ({ mutateAsync: saveRegistered, isPending: false }),
-  useRemoverAvisoDeCaso: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useTestarAvisoDeCaso: () => ({ mutateAsync: vi.fn(), isPending: false, data: undefined }),
+  NOTICE_KEY: ["ai-aviso-de-caso"],
+  useCaseNotice: () => query(),
+  useSaveCaseNotice: () => ({ mutateAsync: saveRegistered, isPending: false }),
+  useRemoveCaseNotice: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTestCaseNotice: () => ({ mutateAsync: vi.fn(), isPending: false, data: undefined }),
 }));
 
 beforeEach(() => saveRegistered.mockClear());
 
-import { AvisoNoWhatsApp } from "@/app/app/ai/cases/avisos/_components/AvisoNoWhatsApp";
+import { WhatsAppNotice } from "@/app/app/ai/cases/avisos/_components/AvisoNoWhatsApp";
 
 const CHANNEL_QR = "11111111-1111-4111-8111-111111111111";
 const CHANNEL_OFFICIAL = "22222222-2222-4222-8222-222222222222";
@@ -38,7 +38,7 @@ const LOOP_EMPTY = {
   medianaAteOAvisoMinutos: null,
 };
 
-function state(patch: Partial<EstadoDoAviso> = {}): EstadoDoAviso {
+function state(patch: Partial<NoticeState> = {}): NoticeState {
   return {
     config: {
       channel_session_id: CHANNEL_QR,
@@ -64,11 +64,11 @@ function state(patch: Partial<EstadoDoAviso> = {}): EstadoDoAviso {
   };
 }
 
-function build(date: EstadoDoAviso | undefined, extra: { isLoading?: boolean; error?: unknown } = {}) {
+function build(date: NoticeState | undefined, extra: { isLoading?: boolean; error?: unknown } = {}) {
   query.mockReturnValue({ data: date, isLoading: extra.isLoading ?? false, error: extra.error ?? null });
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AvisoNoWhatsApp />
+      <WhatsAppNotice />
     </QueryClientProvider>,
   );
 }
@@ -448,7 +448,7 @@ describe("team WhatsApp when there is no saved configuration yet (#3935)", () =>
   const NUMBER_OF_ATTENDANT = "+5531988883935";
   const NUMBER_OF_NOTICE = "+5531977773935";
 
-  function withoutConfiguration(patch: Partial<EstadoDoAviso> = {}) {
+  function withoutConfiguration(patch: Partial<NoticeState> = {}) {
     return build(
       state({
         config: null,

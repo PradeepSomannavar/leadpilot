@@ -3,40 +3,40 @@ import type pg from "pg";
 
 import {
   flowGraphSchema,
-  type DestinoDaResposta,
+  type ResponseDestination,
   type EndFinish,
   type FlowGraph,
   type FlowNode,
 } from "./graph-schema";
-import { classificarInbound, type CampoPendenteParaCaptura } from "./captura-do-fluxo";
-import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
+import { classifyInbound, type PendingCaptureField } from "./captura-do-fluxo";
+import { scheduleNextReviewFromWorkflow } from "@/lib/revisao-por-km/pelo-fluxo";
 import { logger } from "@/lib/logger";
 import {
-  fixarNegocioDoRoteiro,
-  lerCandidatosAoNegocio,
-  lerNegocioFixado,
-  resolverVinculoDoNegocio,
-  type VinculoDoNegocio,
+  pinScriptDeal,
+  readDealCandidates,
+  readPinnedDeal,
+  resolveDealLink,
+  type DealLink,
 } from "./negocio-do-roteiro";
 
-export type PassoDeAtendimento =
+export type CustomerServiceStep =
   | { kind: "collect"; node: Extract<FlowNode, { type: "collect" }> }
   | { kind: "skill"; node: Extract<FlowNode, { type: "skill" }> };
 
-export interface ChecklistDeAtendimento {
-  passos: PassoDeAtendimento[];
+export interface CustomerServiceChecklist {
+  passos: CustomerServiceStep[];
   fim: Extract<FlowNode, { type: "end" }>;
 }
 
-export type ResultadoDoChecklist =
-  | { ok: true; checklist: ChecklistDeAtendimento }
+export type ChecklistResult =
+  | { ok: true; checklist: CustomerServiceChecklist }
   | { ok: false; erro: string };
 
 const MAX_STEPS = 100;
 const MAX_ATTEMPTS_DEFAULT = 3;
 
 
-export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
+export function mapChecklist(graph: FlowGraph): ChecklistResult {
   const triggers = graph.nodes.filter((n) => n.type === "trigger");
   if (triggers.length !== 1) {
     return { ok: false, erro: "the flow needs exactly one start node" };
@@ -50,7 +50,7 @@ export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
     outputs.set(e.source, list);
   }
 
-  const steps: PassoDeAtendimento[] = [];
+  const steps: CustomerServiceStep[] = [];
   const visited = new Set<string>();
   let current: FlowNode | undefined = triggers[0];
 
@@ -87,7 +87,7 @@ export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
   return { ok: false, erro: "the flow doesn't end at an End node" };
 }
 
-export interface SituacaoDoChecklist {
+export interface ChecklistStatus {
 
   pendentes: Array<Extract<FlowNode, { type: "collect" }>>;
 
@@ -100,16 +100,16 @@ export interface SituacaoDoChecklist {
   completo: boolean;
 }
 
-export function situacaoDoChecklist(
-  checklist: ChecklistDeAtendimento,
+export function checklistStatus(
+  checklist: CustomerServiceChecklist,
   values: ReadonlySet<string>,
   opts: { tentativas?: Record<string, number>; maxTentativas?: number } = {},
-): SituacaoDoChecklist {
+): ChecklistStatus {
   const attempts = opts.tentativas ?? {};
   const maxAttempts = opts.maxTentativas ?? MAX_ATTEMPTS_DEFAULT;
-  const pending: SituacaoDoChecklist["pendentes"] = [];
-  const requiredPending: SituacaoDoChecklist["obrigatoriosPendentes"] = [];
-  const exhausted: SituacaoDoChecklist["esgotadas"] = [];
+  const pending: ChecklistStatus["pendentes"] = [];
+  const requiredPending: ChecklistStatus["obrigatoriosPendentes"] = [];
+  const exhausted: ChecklistStatus["esgotadas"] = [];
   const skills: string[] = [];
 
   for (const step of checklist.passos) {
@@ -138,8 +138,8 @@ export function situacaoDoChecklist(
   };
 }
 
-export function campoPorChave(
-  checklist: ChecklistDeAtendimento,
+export function fieldByKey(
+  checklist: CustomerServiceChecklist,
   key: string,
 ): Extract<FlowNode, { type: "collect" }> | null {
   for (const stepLocal of checklist.passos) {
@@ -156,20 +156,20 @@ function normalizeText(s: string): string {
     .trim();
 }
 
-export interface FluxoComGatilhos {
+export interface FlowWithTriggers {
   id: string;
   nome: string;
   gatilhos: string[];
 }
 
 
-export function melhorFluxoPorGatilho(
-  flows: readonly FluxoComGatilhos[],
+export function bestFlowByTrigger(
+  flows: readonly FlowWithTriggers[],
   texto: string,
-): FluxoComGatilhos | null {
+): FlowWithTriggers | null {
   const targetLocal = normalizeText(texto);
   if (targetLocal === "") return null;
-  let best: FluxoComGatilhos | null = null;
+  let best: FlowWithTriggers | null = null;
   let bestHits = 0;
   for (const f of flows) {
     const hits = f.gatilhos.filter((g) => {
@@ -187,7 +187,7 @@ export function melhorFluxoPorGatilho(
 
 
 
-export const EVENTOS_DO_ROTEIRO = [
+export const SCRIPT_EVENTS = [
   "roteiro_iniciado",
   "roteiro_mensagem",
   "roteiro_resposta",
@@ -205,10 +205,10 @@ export const EVENTOS_DO_ROTEIRO = [
 
   "roteiro_negocio",
 ] as const;
-export type EventoDoRoteiro = (typeof EVENTOS_DO_ROTEIRO)[number];
+export type ScriptEvent = (typeof SCRIPT_EVENTS)[number];
 
 
-export interface PayloadDoEvento {
+export interface EventPayload {
   campo?: string;
   origem?:
     | "validador"
@@ -230,7 +230,7 @@ export interface PayloadDoEvento {
 }
 
 
-function rowsOfDeal(deal: VinculoDoNegocio | undefined): string[] {
+function rowsOfDeal(deal: DealLink | undefined): string[] {
   if (deal === undefined) return [];
   if (deal.tipo === "fixado") {
     const nome = deal.titulo === null ? "of this run" : `"${deal.titulo}"`;
@@ -252,8 +252,8 @@ function rowsOfDeal(deal: VinculoDoNegocio | undefined): string[] {
 }
 
 
-export function renderBlocoDeAtendimento(
-  state: EstadoDeAtendimento,
+export function renderCustomerServiceBlock(
+  state: CustomerServiceState,
   completion?: EndFinish,
 ): string {
 
@@ -299,9 +299,9 @@ ${note}`;
 // Banco
 
 
-export type BancoDoRoteiro = Pick<pg.Pool, "query">;
+export type ScriptDb = Pick<pg.Pool, "query">;
 
-export interface EnrollmentDeAtendimento {
+export interface CustomerServiceEnrollment {
   id: string;
   pointer_id: string;
   version_id: string;
@@ -310,14 +310,14 @@ export interface EnrollmentDeAtendimento {
   status: string;
 }
 
-export interface EstadoDeAtendimento {
-  enrollment: EnrollmentDeAtendimento;
+export interface CustomerServiceState {
+  enrollment: CustomerServiceEnrollment;
   nomeDoFluxo: string;
-  checklist: ChecklistDeAtendimento;
+  checklist: CustomerServiceChecklist;
 
   valores: Record<string, string>;
 
-  negocio?: VinculoDoNegocio;
+  negocio?: DealLink;
   tentativas: Record<string, number>;
   /**
    * Chaves das perguntas que JÁ FORAM FEITAS ao cliente nesta execução (evento
@@ -325,7 +325,7 @@ export interface EstadoDeAtendimento {
    */
   perguntasFeitas: ReadonlySet<string>;
   maxTentativas: number;
-  situacao: SituacaoDoChecklist;
+  situacao: ChecklistStatus;
 
   notaAnterior?: string;
 }
@@ -346,25 +346,25 @@ function asObject(v: unknown): Record<string, unknown> {
 }
 
 
-export type { DestinoDaResposta };
+export type { ResponseDestination };
 
 
-export function destinoDaResposta(
+export function responseDestination(
   config: Extract<FlowNode, { type: "collect" }>["config"],
-): DestinoDaResposta {
+): ResponseDestination {
   return config.destino === "negocio" ? "negocio" : "contato";
 }
 
 
-function hasQuestionInDeal(checklist: ChecklistDeAtendimento): boolean {
+function hasQuestionInDeal(checklist: CustomerServiceChecklist): boolean {
   return checklist.passos.some(
-    (p) => p.kind === "collect" && destinoDaResposta(p.node.config) === "negocio",
+    (p) => p.kind === "collect" && responseDestination(p.node.config) === "negocio",
   );
 }
 
 
-export function valoresDoChecklist(
-  checklist: ChecklistDeAtendimento,
+export function checklistValues(
+  checklist: CustomerServiceChecklist,
   customFields: unknown,
   customFieldsOfDeal: unknown = {},
 ): Record<string, string> {
@@ -373,7 +373,7 @@ export function valoresDoChecklist(
   const valuesLocal: Record<string, string> = {};
   for (const stepLocal2 of checklist.passos) {
     if (stepLocal2.kind !== "collect") continue;
-    const sourceLocal = destinoDaResposta(stepLocal2.node.config) === "negocio" ? cfDeal : cf;
+    const sourceLocal = responseDestination(stepLocal2.node.config) === "negocio" ? cfDeal : cf;
     const texto = asText(sourceLocal[stepLocal2.node.config.key]);
     if (texto !== null) valuesLocal[stepLocal2.node.config.key] = texto;
   }
@@ -381,7 +381,7 @@ export function valoresDoChecklist(
 }
 
 async function readFieldsOfContact(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   organizationId: string,
   contactId: string,
 ): Promise<unknown> {
@@ -394,7 +394,7 @@ async function readFieldsOfContact(
 
 
 async function readFieldsOfDeal(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: { organizationId: string; leadId: string },
 ): Promise<unknown> {
   const { rows } = await db.query<{ custom_fields: unknown }>(
@@ -408,11 +408,11 @@ async function readFieldsOfDeal(
 
 
 async function resolveDealFromExecution(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: { organizationId: string; contactId: string; enrollmentId: string },
-): Promise<VinculoDoNegocio> {
-  const candidates = await lerCandidatosAoNegocio(db, args);
-  const pinned = await lerNegocioFixado(db, {
+): Promise<DealLink> {
+  const candidates = await readDealCandidates(db, args);
+  const pinned = await readPinnedDeal(db, {
     organizationId: args.organizationId,
     enrollmentId: args.enrollmentId,
   });
@@ -423,9 +423,9 @@ async function resolveDealFromExecution(
       titulo: candidates.find((c) => c.id === pinned)?.titulo ?? null,
     };
   }
-  const resolvido = resolverVinculoDoNegocio(candidates);
+  const resolvido = resolveDealLink(candidates);
   if (resolvido.tipo !== "fixado") return resolvido;
-  const winner = await fixarNegocioDoRoteiro(db, {
+  const winner = await pinScriptDeal(db, {
     organizationId: args.organizationId,
     enrollmentId: args.enrollmentId,
     leadId: resolvido.leadId,
@@ -438,10 +438,10 @@ async function resolveDealFromExecution(
 }
 
 
-export async function carregarEstadoDeAtendimento(
-  db: BancoDoRoteiro,
+export async function loadCustomerServiceState(
+  db: ScriptDb,
   args: { organizationId: string; contactId: string },
-): Promise<EstadoDeAtendimento | null> {
+): Promise<CustomerServiceState | null> {
   const { rows } = await db.query<{
     id: string;
     pointer_id: string;
@@ -472,13 +472,13 @@ export async function carregarEstadoDeAtendimento(
 
   const parsed = flowGraphSchema.safeParse(row.graph);
   if (!parsed.success) return null;
-  const checklist = mapearChecklist(parsed.data);
+  const checklist = mapChecklist(parsed.data);
   if (!checklist.ok) return null;
 
   const fieldsOfContact = await readFieldsOfContact(db, args.organizationId, args.contactId);
 
 
-  let dealLocal: VinculoDoNegocio | undefined;
+  let dealLocal: DealLink | undefined;
   let fieldsOfDeal: unknown = {};
   if (hasQuestionInDeal(checklist.checklist)) {
     dealLocal = await resolveDealFromExecution(db, {
@@ -493,7 +493,7 @@ export async function carregarEstadoDeAtendimento(
       });
     }
   }
-  const valuesLocal2 = valoresDoChecklist(checklist.checklist, fieldsOfContact, fieldsOfDeal);
+  const valuesLocal2 = checklistValues(checklist.checklist, fieldsOfContact, fieldsOfDeal);
 
   const { rows: count } = await db.query<{ tipo: string; campo: string | null; n: number }>(
     `select event_type as tipo, payload->>'campo' as campo, count(*)::int as n
@@ -534,7 +534,7 @@ export async function carregarEstadoDeAtendimento(
     tentativas: attemptsLocal,
     perguntasFeitas: questionsAsked,
     maxTentativas: maxAttemptsLocal,
-    situacao: situacaoDoChecklist(checklist.checklist, new Set(Object.keys(valuesLocal2)), {
+    situacao: checklistStatus(checklist.checklist, new Set(Object.keys(valuesLocal2)), {
       tentativas: attemptsLocal,
       maxTentativas: maxAttemptsLocal,
     }),
@@ -544,7 +544,7 @@ export async function carregarEstadoDeAtendimento(
 
 
 async function summaryOfScriptPrevious(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: { organizationId: string; contactId: string; enrollmentAtual: string },
 ): Promise<string | null> {
   const { rows } = await db.query<{ nome: string; graph: unknown }>(
@@ -565,18 +565,18 @@ async function summaryOfScriptPrevious(
   if (!row) return null;
   const parsed = flowGraphSchema.safeParse(row.graph);
   if (!parsed.success) return null;
-  const checklist = mapearChecklist(parsed.data);
+  const checklist = mapChecklist(parsed.data);
   if (!checklist.ok) return null;
-  const valuesLocal3 = valoresDoChecklist(
+  const valuesLocal3 = checklistValues(
     checklist.checklist,
     await readFieldsOfContact(db, args.organizationId, args.contactId),
   );
-  return montarResumoDoRoteiro({ nomeDoFluxo: row.nome, checklist: checklist.checklist, valores: valuesLocal3 });
+  return buildScriptSummary({ nomeDoFluxo: row.nome, checklist: checklist.checklist, valores: valuesLocal3 });
 }
 
 
-export async function gravarRespostaNoContato(
-  db: BancoDoRoteiro,
+export async function saveResponseOnContact(
+  db: ScriptDb,
   args: { organizationId: string; contactId: string; campo: string; valor: string },
 ): Promise<boolean> {
   const r = await db.query(
@@ -593,8 +593,8 @@ export async function gravarRespostaNoContato(
  * Grava a resposta NO CARD DO VÍNCULO (`crm_leads.custom_fields`) — o que o card
  * da tela, os campos obrigatórios da etapa do funil e as automações por data do …
  */
-export async function gravarRespostaNoNegocio(
-  db: BancoDoRoteiro,
+export async function saveResponseOnDeal(
+  db: ScriptDb,
   args: { organizationId: string; contactId: string; leadId: string; campo: string; valor: string },
 ): Promise<boolean> {
   const r = await db.query(
@@ -616,7 +616,7 @@ export async function gravarRespostaNoNegocio(
   // A resposta a "quantos km?" pelo WhatsApp cai aqui. Com o km no card
   // e a data de retirada ao lado, a conta do passo 2 (ritmo → marco de 10 mil → …
   try {
-    const arming = await armarProximaRevisaoPeloFluxo(db, {
+    const arming = await scheduleNextReviewFromWorkflow(db, {
       organizationId: args.organizationId,
       leadId: args.leadId,
       campoGravado: args.campo,
@@ -642,33 +642,33 @@ export async function gravarRespostaNoNegocio(
 
 
 async function recordReply(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: {
     organizationId: string;
     contactId: string;
     campo: string;
     valor: string;
-    destino: DestinoDaResposta;
-    negocio: VinculoDoNegocio | undefined;
+    destino: ResponseDestination;
+    negocio: DealLink | undefined;
   },
 ): Promise<boolean> {
-  if (args.destino !== "negocio") return gravarRespostaNoContato(db, args);
+  if (args.destino !== "negocio") return saveResponseOnContact(db, args);
   if (args.negocio?.tipo !== "fixado") return false;
-  return gravarRespostaNoNegocio(db, { ...args, leadId: args.negocio.leadId });
+  return saveResponseOnDeal(db, { ...args, leadId: args.negocio.leadId });
 }
 
 /**
  * Registra um evento na trilha. Devolve se a linha entrou — com
  * `idempotencyKey`, uma chave repetida não entra (índice único …
  */
-export async function registrarEventoDoRoteiro(
-  db: BancoDoRoteiro,
+export async function recordScriptEvent(
+  db: ScriptDb,
   args: {
     organizationId: string;
     enrollmentId: string;
-    tipo: EventoDoRoteiro;
+    tipo: ScriptEvent;
     nodeId?: string | null;
-    payload?: PayloadDoEvento;
+    payload?: EventPayload;
     idempotencyKey?: string;
   },
 ): Promise<boolean> {
@@ -690,11 +690,11 @@ export async function registrarEventoDoRoteiro(
 }
 
 
-export async function reivindicarMensagemDoRoteiro(
-  db: BancoDoRoteiro,
+export async function claimScriptMessage(
+  db: ScriptDb,
   args: { organizationId: string; enrollmentId: string; messageId: string },
 ): Promise<boolean> {
-  return registrarEventoDoRoteiro(db, {
+  return recordScriptEvent(db, {
     organizationId: args.organizationId,
     enrollmentId: args.enrollmentId,
     tipo: "roteiro_mensagem",
@@ -703,16 +703,16 @@ export async function reivindicarMensagemDoRoteiro(
 }
 
 
-export interface MensagemDoLote {
+export interface BatchMessage {
   id: string;
   texto: string | null;
 }
 
 
-export async function lerLoteParaORoteiro(
-  db: BancoDoRoteiro,
+export async function readBatchForScript(
+  db: ScriptDb,
   args: { organizationId: string; conversationId: string; messageId: string },
-): Promise<MensagemDoLote[]> {
+): Promise<BatchMessage[]> {
   const { rows } = await db.query<{ id: string; body: string | null; media_derived_text: string | null }>(
     `select m.id, m.body, m.media_derived_text
        from messages m
@@ -734,15 +734,15 @@ export async function lerLoteParaORoteiro(
 }
 
 
-export async function registrarTentativaDoTurno(
-  db: BancoDoRoteiro,
-  args: { organizationId: string; estado: EstadoDeAtendimento; messageId?: string | null },
-): Promise<{ estado: EstadoDeAtendimento; concluiu: boolean }> {
+export async function recordTurnAttempt(
+  db: ScriptDb,
+  args: { organizationId: string; estado: CustomerServiceState; messageId?: string | null },
+): Promise<{ estado: CustomerServiceState; concluiu: boolean }> {
   const { estado: stateLocal } = args;
   const primeira = stateLocal.situacao.pendentes[0];
   if (!primeira) return { estado: stateLocal, concluiu: stateLocal.situacao.completo };
 
-  await registrarEventoDoRoteiro(db, {
+  await recordScriptEvent(db, {
     organizationId: args.organizationId,
     enrollmentId: stateLocal.enrollment.id,
     tipo: "roteiro_tentativa",
@@ -756,7 +756,7 @@ export async function registrarTentativaDoTurno(
   };
   const updated = recomputeSituation(stateLocal, new Set(Object.keys(stateLocal.valores)), attemptsLocal2);
   if (!updated.situacao.completo) return { estado: updated, concluiu: false };
-  await finalizarFluxoDeAtendimento(db, {
+  await finalizeCustomerServiceFlow(db, {
     organizationId: args.organizationId,
     estado: updated,
     messageId: args.messageId ?? null,
@@ -766,14 +766,14 @@ export async function registrarTentativaDoTurno(
 
 
 function recomputeSituation(
-  stateLocal2: EstadoDeAtendimento,
+  stateLocal2: CustomerServiceState,
   valuesLocal4: ReadonlySet<string>,
   attemptsLocal3: Record<string, number> = stateLocal2.tentativas,
-): EstadoDeAtendimento {
+): CustomerServiceState {
   return {
     ...stateLocal2,
     tentativas: attemptsLocal3,
-    situacao: situacaoDoChecklist(stateLocal2.checklist, valuesLocal4, {
+    situacao: checklistStatus(stateLocal2.checklist, valuesLocal4, {
       tentativas: attemptsLocal3,
       maxTentativas: stateLocal2.maxTentativas,
     }),
@@ -783,7 +783,7 @@ function recomputeSituation(
 
 function asFieldForCapture(
   no: Extract<FlowNode, { type: "collect" }>,
-): CampoPendenteParaCaptura {
+): PendingCaptureField {
   return {
     key: no.config.key,
     label: no.config.label,
@@ -793,8 +793,8 @@ function asFieldForCapture(
   };
 }
 
-export interface ResultadoDoInbound {
-  estado: EstadoDeAtendimento;
+export interface InboundResult {
+  estado: CustomerServiceState;
 
   concluiu: boolean;
 
@@ -802,21 +802,21 @@ export interface ResultadoDoInbound {
 }
 
 
-export async function processarInboundDoFluxo(
-  db: BancoDoRoteiro,
+export async function processFlowInbound(
+  db: ScriptDb,
   args: {
     organizationId: string;
-    estado: EstadoDeAtendimento;
+    estado: CustomerServiceState;
     texto: string | null;
     messageId?: string | null;
     validacoes?: ReadonlyArray<{ campo: string; valor: string }> | undefined;
   },
-): Promise<ResultadoDoInbound> {
+): Promise<InboundResult> {
   const { estado: stateLocal3 } = args;
   const contactId = stateLocal3.enrollment.contact_id;
 
   if (args.messageId !== undefined && args.messageId !== null) {
-    const firstTime = await reivindicarMensagemDoRoteiro(db, {
+    const firstTime = await claimScriptMessage(db, {
       organizationId: args.organizationId,
       enrollmentId: stateLocal3.enrollment.id,
       messageId: args.messageId,
@@ -830,7 +830,7 @@ export async function processarInboundDoFluxo(
     const valuesNew: Record<string, string> = { ...stateLocal3.valores };
     let applied = false;
     for (const v of args.validacoes) {
-      const node = campoPorChave(stateLocal3.checklist, v.campo);
+      const node = fieldByKey(stateLocal3.checklist, v.campo);
       if (node === null) continue;
       const isPending = stateLocal3.situacao.pendentes.some((n) => n.config.key === v.campo);
       const isCorrection =
@@ -847,11 +847,11 @@ export async function processarInboundDoFluxo(
         contactId,
         campo: v.campo,
         valor: v.valor,
-        destino: destinoDaResposta(node.config),
+        destino: responseDestination(node.config),
         negocio: stateLocal3.negocio,
       });
       if (!recordedLocal) continue;
-      await registrarEventoDoRoteiro(db, {
+      await recordScriptEvent(db, {
         organizationId: args.organizationId,
         enrollmentId: stateLocal3.enrollment.id,
         tipo: "roteiro_resposta",
@@ -872,7 +872,7 @@ export async function processarInboundDoFluxo(
     return stateLocal3.situacao.completo ? completeIfComplete(db, args, stateLocal3) : { estado: stateLocal3, concluiu: false };
   }
 
-  const read = classificarInbound(asFieldForCapture(first), args.texto);
+  const read = classifyInbound(asFieldForCapture(first), args.texto);
 
 
   if (!stateLocal3.perguntasFeitas.has(first.config.key)) {
@@ -882,7 +882,7 @@ export async function processarInboundDoFluxo(
   }
 
   if (read.resultado === "desviou") {
-    await registrarEventoDoRoteiro(db, {
+    await recordScriptEvent(db, {
       organizationId: args.organizationId,
       enrollmentId: stateLocal3.enrollment.id,
       tipo: "roteiro_fora_do_fluxo",
@@ -898,11 +898,11 @@ export async function processarInboundDoFluxo(
       contactId,
       campo: first.config.key,
       valor: read.captura.valor,
-      destino: destinoDaResposta(first.config),
+      destino: responseDestination(first.config),
       negocio: stateLocal3.negocio,
     });
     if (!recordedLocal2) return { estado: stateLocal3, concluiu: false };
-    await registrarEventoDoRoteiro(db, {
+    await recordScriptEvent(db, {
       organizationId: args.organizationId,
       enrollmentId: stateLocal3.enrollment.id,
       tipo: "roteiro_resposta",
@@ -915,7 +915,7 @@ export async function processarInboundDoFluxo(
 
 
 
-  const r = await registrarTentativaDoTurno(db, {
+  const r = await recordTurnAttempt(db, {
     organizationId: args.organizationId,
     estado: stateLocal3,
     messageId: args.messageId ?? null,
@@ -925,18 +925,18 @@ export async function processarInboundDoFluxo(
     : { estado: r.estado, concluiu: false };
 }
 
-function completionOf(stateLocal4: EstadoDeAtendimento): { finalizacao?: EndFinish } {
+function completionOf(stateLocal4: CustomerServiceState): { finalizacao?: EndFinish } {
   const fim = stateLocal4.checklist.fim.config.ao_finalizar;
   return fim !== undefined ? { finalizacao: fim } : {};
 }
 
 async function completeIfComplete(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: { organizationId: string; messageId?: string | null },
-  stateLocal5: EstadoDeAtendimento,
-): Promise<ResultadoDoInbound> {
+  stateLocal5: CustomerServiceState,
+): Promise<InboundResult> {
   if (!stateLocal5.situacao.completo) return { estado: stateLocal5, concluiu: false };
-  const { finalizacao: completionLocal } = await finalizarFluxoDeAtendimento(db, {
+  const { finalizacao: completionLocal } = await finalizeCustomerServiceFlow(db, {
     organizationId: args.organizationId,
     estado: stateLocal5,
     messageId: args.messageId ?? null,
@@ -945,21 +945,21 @@ async function completeIfComplete(
 }
 
 
-export function montarResumoDoRoteiro(stateLocal6: {
+export function buildScriptSummary(stateLocal6: {
   nomeDoFluxo: string;
-  checklist: ChecklistDeAtendimento;
+  checklist: CustomerServiceChecklist;
   valores: Record<string, string>;
 }): string {
   const rowsLocal2 = stateLocal6.checklist.passos
-    .filter((p): p is Extract<PassoDeAtendimento, { kind: "collect" }> => p.kind === "collect")
+    .filter((p): p is Extract<CustomerServiceStep, { kind: "collect" }> => p.kind === "collect")
     .map((p) => `${p.node.config.label}: ${stateLocal6.valores[p.node.config.key] ?? "(not answered)"}`);
   return `Roteiro "${stateLocal6.nomeDoFluxo}" — ${rowsLocal2.join("; ")}`.slice(0, 2000);
 }
 
 
-export async function finalizarFluxoDeAtendimento(
-  db: BancoDoRoteiro,
-  args: { organizationId: string; estado: EstadoDeAtendimento; messageId?: string | null },
+export async function finalizeCustomerServiceFlow(
+  db: ScriptDb,
+  args: { organizationId: string; estado: CustomerServiceState; messageId?: string | null },
 ): Promise<{ finalizacao?: EndFinish; proximoEnrollmentId: string | null }> {
   const { estado: stateLocal7 } = args;
   const fim = stateLocal7.checklist.fim.config.ao_finalizar;
@@ -978,7 +978,7 @@ export async function finalizarFluxoDeAtendimento(
   if ((r.rowCount ?? 0) === 0) {
     return { ...(fim !== undefined ? { finalizacao: fim } : {}), proximoEnrollmentId: null };
   }
-  await registrarEventoDoRoteiro(db, {
+  await recordScriptEvent(db, {
     organizationId: args.organizationId,
     enrollmentId: stateLocal7.enrollment.id,
     tipo: "roteiro_concluido",
@@ -990,14 +990,14 @@ export async function finalizarFluxoDeAtendimento(
 
 
   if (fim?.tipo === "proximo_fluxo" && fim.fluxo !== stateLocal7.enrollment.pointer_id) {
-    nextEnrollmentId = await iniciarFluxoDeAtendimento(db, {
+    nextEnrollmentId = await startCustomerServiceFlow(db, {
       organizationId: args.organizationId,
       contactId: stateLocal7.enrollment.contact_id,
       flowPointerId: fim.fluxo,
       origem: "encadeamento",
     });
     if (nextEnrollmentId !== null) {
-      await registrarEventoDoRoteiro(db, {
+      await recordScriptEvent(db, {
         organizationId: args.organizationId,
         enrollmentId: stateLocal7.enrollment.id,
         tipo: "roteiro_encadeou",
@@ -1011,7 +1011,7 @@ export async function finalizarFluxoDeAtendimento(
 }
 
 
-export function podeComecarParaOContato(
+export function canStartForContact(
   settings: FlowGraph["settings"],
   alreadyCompleted: boolean,
 ): boolean {
@@ -1055,7 +1055,7 @@ function inputAlreadySpent(ativo: ActiveScript, entrada: string | Date): boolean
 
 
 async function scriptsActiveOfCustomerService(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: { organizationId: string; contactId: string },
 ): Promise<ActiveScript[]> {
   const { rows } = await db.query<{
@@ -1081,7 +1081,7 @@ async function scriptsActiveOfCustomerService(
     if (!parsed.success) continue;
 
 
-    if (!podeComecarParaOContato(parsed.data.settings, row.ja_concluiu === true)) continue;
+    if (!canStartForContact(parsed.data.settings, row.ja_concluiu === true)) continue;
     active.push({
       id: row.id,
       nome: row.nome,
@@ -1096,12 +1096,12 @@ async function scriptsActiveOfCustomerService(
 
 function bestByTrigger(activeLocal: readonly ActiveScript[], texto: string | null): ActiveScript | null {
   if (!texto) return null;
-  const flowsLocal: FluxoComGatilhos[] = [];
+  const flowsLocal: FlowWithTriggers[] = [];
   for (const ativo of activeLocal) {
     const triggersLocal = ativo.graph.settings?.gatilhos ?? [];
     if (triggersLocal.length > 0) flowsLocal.push({ id: ativo.id, nome: ativo.nome, gatilhos: triggersLocal });
   }
-  const bestLocal = melhorFluxoPorGatilho(flowsLocal, texto);
+  const bestLocal = bestFlowByTrigger(flowsLocal, texto);
   return bestLocal === null ? null : (activeLocal.find((ativo) => ativo.id === bestLocal.id) ?? null);
 }
 
@@ -1123,7 +1123,7 @@ function bestByStage(
  * card FECHADO (ganho ou perdido) não conta:
  */
 async function readStageOfCard(
-  db: BancoDoRoteiro,
+  db: ScriptDb,
   args: { organizationId: string; contactId: string },
 ): Promise<{ etapa: string | null; entrada: string | Date | null }> {
   const { rows } = await db.query<{
@@ -1146,8 +1146,8 @@ async function readStageOfCard(
 }
 
 
-export async function escolherFluxoPeloGatilho(
-  db: BancoDoRoteiro,
+export async function chooseFlowByTrigger(
+  db: ScriptDb,
   args: { organizationId: string; contactId: string; texto: string | null },
 ): Promise<{ id: string; nome: string } | null> {
   if (!args.texto) return null;
@@ -1156,8 +1156,8 @@ export async function escolherFluxoPeloGatilho(
 }
 
 
-export async function escolherFluxoPelaEtapa(
-  db: BancoDoRoteiro,
+export async function chooseFlowByStage(
+  db: ScriptDb,
   args: { organizationId: string; contactId: string },
 ): Promise<{ id: string; nome: string } | null> {
   const { etapa: stageLocal2, entrada } = await readStageOfCard(db, args);
@@ -1169,8 +1169,8 @@ export async function escolherFluxoPelaEtapa(
 }
 
 
-export async function escolherFluxoDoTurno(
-  db: BancoDoRoteiro,
+export async function chooseTurnFlow(
+  db: ScriptDb,
   args: { organizationId: string; contactId: string; texto: string | null },
 ): Promise<{ id: string; nome: string; origem: "gatilho" | "etapa" } | null> {
   let activeLocal3: ActiveScript[] | null = null;
@@ -1191,8 +1191,8 @@ export async function escolherFluxoDoTurno(
 }
 
 
-export async function iniciarFluxoDeAtendimento(
-  db: BancoDoRoteiro,
+export async function startCustomerServiceFlow(
+  db: ScriptDb,
   args: {
     organizationId: string;
     contactId: string;
@@ -1223,8 +1223,8 @@ export async function iniciarFluxoDeAtendimento(
 
   const parsed = flowGraphSchema.safeParse(row.graph);
   if (!parsed.success) return null;
-  if (!podeComecarParaOContato(parsed.data.settings, row.ja_concluiu === true)) return null;
-  const checklist = mapearChecklist(parsed.data);
+  if (!canStartForContact(parsed.data.settings, row.ja_concluiu === true)) return null;
+  const checklist = mapChecklist(parsed.data);
   if (!checklist.ok) return null;
   const start = parsed.data.nodes.find((n) => n.type === "trigger")?.id;
   if (start === undefined) return null;
@@ -1267,7 +1267,7 @@ export async function iniciarFluxoDeAtendimento(
         // marcação é idempotente na leitura seguinte.
       }
     }
-    await registrarEventoDoRoteiro(db, {
+    await recordScriptEvent(db, {
       organizationId: args.organizationId,
       enrollmentId,
       tipo: "roteiro_iniciado",
@@ -1279,7 +1279,7 @@ export async function iniciarFluxoDeAtendimento(
 }
 
 
-export async function encerrarRoteirosVencidos(
+export async function closeExpiredScripts(
   db: { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> },
   limit = 200,
 ): Promise<number> {

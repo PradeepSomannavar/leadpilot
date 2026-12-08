@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { ParticipantesDaConversa } from "./ParticipantesDaConversa";
+import { ConversationParticipants } from "./ParticipantesDaConversa";
 import { ApiError } from "@/lib/api/types";
 import { apiClient } from "@/lib/api/client";
 
@@ -74,7 +74,7 @@ function renderScreen(canInvite = true, attendantId = "u1", onlyRead = false) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <ParticipantesDaConversa conversationId="conv-1" podeConvidar={canInvite} atendenteId={attendantId} somenteLeitura={onlyRead} />
+      <ConversationParticipants conversationId="conv-1" podeConvidar={canInvite} atendenteId={attendantId} somenteLeitura={onlyRead} />
     </QueryClientProvider>,
   );
 }

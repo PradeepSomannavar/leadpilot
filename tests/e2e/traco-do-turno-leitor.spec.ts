@@ -4,7 +4,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "../../lib/database.types";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 import { test, expect, type APIRequestContext } from "./helpers/test";
 
 test.use({ trace: "off", video: "off" });
@@ -13,7 +13,7 @@ test.setTimeout(120_000);
 test("Partial API: manager only reads your tenant, viewer is refused and the receipt does not return personal text", async ({
   playwright,
 }, testInfo) => {
-  const c = credenciaisSupabaseDeTeste();
+  const c = testSupabaseCredentials();
   if (!/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/.test(c.url))
     throw new Error("Esta prova exige o Supabase local do harness.");
   const app = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;

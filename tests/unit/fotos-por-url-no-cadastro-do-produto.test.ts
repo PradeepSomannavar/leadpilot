@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/v1/products/route";
 import { requireRole } from "@/lib/auth/require-role";
-import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,9 +12,9 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
 vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
-  assertUrlDeMidiaSegura: vi.fn(async () => undefined),
+  assertSafeMediaUrl: vi.fn(async () => undefined),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -94,7 +94,7 @@ const productNew = { codigo: "CARRO-2", nome: "VW Gol 2020", preco_cents: 519000
 describe("#3587 — spreadsheet download is the same as the API", () => {
   beforeEach(() => {
     buildWorld();
-    vi.mocked(assertUrlDeMidiaSegura).mockClear();
+    vi.mocked(assertSafeMediaUrl).mockClear();
   });
 
   it("POST downloads the URLs, uploads the files and writes the paths in order", async () => {
@@ -113,7 +113,7 @@ describe("#3587 — spreadsheet download is the same as the API", () => {
     expect(answer.status).toBe(201);
     expect(requests).toEqual([URLLocal, URL_B]);
 
-    expect(vi.mocked(assertUrlDeMidiaSegura).mock.calls.map((c) => c[0])).toEqual([URLLocal, URL_B]);
+    expect(vi.mocked(assertSafeMediaUrl).mock.calls.map((c) => c[0])).toEqual([URLLocal, URL_B]);
     expect(uploads).toHaveLength(2);
     expect(uploads.every((u) => u.contentType === "image/jpeg")).toBe(true);
 

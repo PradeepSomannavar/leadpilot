@@ -1,12 +1,12 @@
 /** Schemas Zod do EPIC-03 Inbox + Messaging. */
 import { z } from "zod";
-import { COMANDOS_DO_BANCO, type ComandoDoBanco } from "@/lib/inbox/comando-da-conversa";
+import { DATABASE_CONTROLS, type DatabaseControl } from "@/lib/inbox/comando-da-conversa";
 import {
-  MAXIMO_DE_ETIQUETAS_NO_FILTRO,
-  MODOS_DE_ETIQUETA,
+  MAX_FILTER_LABELS,
+  LABEL_MODES,
 } from "@/lib/inbox/marcador-da-conversa";
-import { PISO_DA_BUSCA, buscaValeConsulta } from "@/lib/inbox/termo-de-busca";
-import { NOME_DE_ARQUIVO_MAX } from "@/lib/messaging/media/nome-de-arquivo";
+import { MIN_SEARCH_LENGTH, isSearchWorthQuerying } from "@/lib/inbox/termo-de-busca";
+import { MAX_FILENAME_LENGTH } from "@/lib/messaging/media/nome-de-arquivo";
 
 export const conversationStatusSchema = z.enum([
   "open",
@@ -16,7 +16,7 @@ export const conversationStatusSchema = z.enum([
   "archived",
 ]);
 
-export const conversationStatusFiltroSchema = z.enum([
+export const conversationStatusFilterSchema = z.enum([
   "open",
   "pending",
   "resolved",
@@ -55,7 +55,7 @@ const fieldsOfSending = z.object({
   body: z.string().min(1).max(4096).optional(),
   media_url: z.string().url().optional(),
   media_storage_path: z.string().min(1).max(500).optional(),
-  media_filename: z.string().min(1).max(NOME_DE_ARQUIVO_MAX).optional(),
+  media_filename: z.string().min(1).max(MAX_FILENAME_LENGTH).optional(),
   media_mime: z.string().optional(),
   media_size_bytes: z.number().int().positive().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
@@ -96,7 +96,7 @@ export const sendMessageSchema = fieldsOfSending.refine(contentRequired, {
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 
-export const sendMessagePorTelefoneSchema = fieldsOfSending
+export const sendMessageByPhoneSchema = fieldsOfSending
   .extend({
     conversation_id: z.string().uuid().optional(),
     phone_number: z.string().min(8).max(32).optional(),
@@ -111,7 +111,7 @@ export const sendMessagePorTelefoneSchema = fieldsOfSending
     path: ["phone_number"],
   });
 
-export type SendMessagePorTelefoneInput = z.infer<typeof sendMessagePorTelefoneSchema>;
+export type SendMessageByPhoneInput = z.infer<typeof sendMessageByPhoneSchema>;
 
 export const claimConversationSchema = z.object({
   expected_assignee: z.string().uuid().nullable().optional(),
@@ -203,7 +203,7 @@ export const CONVERSATION_QUEUE_STATUSES = ["open", "pending"] as const;
 
 export const listConversationsQuerySchema = z.object({
   status: z
-    .union([conversationStatusFiltroSchema, z.string()])
+    .union([conversationStatusFilterSchema, z.string()])
     .optional()
     .transform((v, ctx) => {
       if (v === undefined) return undefined;
@@ -211,9 +211,9 @@ export const listConversationsQuerySchema = z.object({
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      const validItems: Array<z.infer<typeof conversationStatusFiltroSchema>> = [];
+      const validItems: Array<z.infer<typeof conversationStatusFilterSchema>> = [];
       for (const item of items) {
-        const r = conversationStatusFiltroSchema.safeParse(item);
+        const r = conversationStatusFilterSchema.safeParse(item);
         if (!r.success) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -226,7 +226,7 @@ export const listConversationsQuerySchema = z.object({
       return validItems.length > 0 ? validItems : undefined;
     }),
   comando: z
-    .union([z.enum(COMANDOS_DO_BANCO), z.string()])
+    .union([z.enum(DATABASE_CONTROLS), z.string()])
     .optional()
     .transform((v, ctx) => {
       if (v === undefined) return undefined;
@@ -238,9 +238,9 @@ export const listConversationsQuerySchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "empty command" });
         return z.NEVER;
       }
-      const validItemsLocal: ComandoDoBanco[] = [];
+      const validItemsLocal: DatabaseControl[] = [];
       for (const item of itemsLocal) {
-        const r = z.enum(COMANDOS_DO_BANCO).safeParse(item);
+        const r = z.enum(DATABASE_CONTROLS).safeParse(item);
         if (!r.success) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -258,21 +258,21 @@ export const listConversationsQuerySchema = z.object({
   channel_session_id: z.string().uuid().optional(),
   sector_id: z.string().uuid().optional(),
   tag: z
-    .union([conversationTagSchema, z.array(conversationTagSchema).max(MAXIMO_DE_ETIQUETAS_NO_FILTRO)])
+    .union([conversationTagSchema, z.array(conversationTagSchema).max(MAX_FILTER_LABELS)])
     .optional()
     .transform((v) => {
       if (v === undefined) return undefined;
       const list = Array.isArray(v) ? v : [v];
       return list.length > 0 ? list : undefined;
     }),
-  modo: z.enum(MODOS_DE_ETIQUETA).optional(),
+  modo: z.enum(LABEL_MODES).optional(),
   is_group: z.enum(["true", "false"]).optional(),
   unread: z.coerce.boolean().optional(),
   search: z
     .string()
     .trim()
-    .refine(buscaValeConsulta, {
-      message: `The search needs at least ${PISO_DA_BUSCA} characters.`,
+    .refine(isSearchWorthQuerying, {
+      message: `The search needs at least ${MIN_SEARCH_LENGTH} characters.`,
     })
     .optional(),
   contact_id: z.string().uuid().optional(),

@@ -7,8 +7,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { atendimentoConfigPatchSchema, routingConfigSchema, validateRequest } from "@/lib/schemas";
-import { mesclarSettingsDeAtendimento } from "@/lib/schemas/routing";
+import { customerServiceConfigPatchSchema, routingConfigSchema, validateRequest } from "@/lib/schemas";
+import { mergeCustomerServiceSettings } from "@/lib/schemas/routing";
 import { DEFAULT_VISIBILITY_MODE, type VisibilityMode } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   let input;
   try {
-    input = await validateRequest(atendimentoConfigPatchSchema, req);
+    input = await validateRequest(customerServiceConfigPatchSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -75,7 +75,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const { visibility_mode } = input;
   // The merge (non-destructive at two levels) lives in `lib/schemas/routing.ts`,
   // where the test exercises the same function.
-  const { settings: nextSettings, routing } = mesclarSettingsDeAtendimento(currentSettings, input);
+  const { settings: nextSettings, routing } = mergeCustomerServiceSettings(currentSettings, input);
 
   const { error: updErr } = await supabase
     .from("organizations")

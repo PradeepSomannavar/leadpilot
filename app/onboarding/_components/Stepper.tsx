@@ -5,14 +5,14 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { cn } from "@/lib/utils";
 
-export interface PassoVisivel {
+export interface VisibleStep {
   segmento: string;
   rotulo: string;
   cumprido: boolean;
 }
 
 /** O indicador de progresso. */
-export function Stepper({ passos }: { passos: PassoVisivel[] }) {
+export function Stepper({ passos }: { passos: VisibleStep[] }) {
   const t = useT();
   const pathname = usePathname() ?? "";
   const idx = passos.findIndex((p) => pathname.includes(`/${p.segmento}`));

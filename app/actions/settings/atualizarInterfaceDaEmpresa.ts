@@ -1,6 +1,6 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -8,23 +8,23 @@ import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { invalidateOrganization } from "@/lib/auth/cache-curto";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import {
   interfaceSettingsSchema,
-  interfaceTemDestino,
-  lerInterface,
+  interfaceHasDestination,
+  readInterface,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 
-export type InterfaceDaEmpresaResult = { ok: true } | { ok: false; error: string };
+export type CompanyInterfaceResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Saves the COMPANY's navigation settings (issue #1341) — the full set of sidebar
  * items for the entire installation.
  */
-export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Promise<InterfaceDaEmpresaResult> {
+export async function updateCompanyInterface(input: InterfaceSettings): Promise<CompanyInterfaceResult> {
   const parsed = interfaceSettingsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
 
@@ -35,14 +35,14 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   // Same guard as the membership setting: reject a selection that would leave the company
   // with NO areas beyond the essential ones.
-  if (!interfaceTemDestino(parsed.data, activeOrg.role)) {
+  if (!interfaceHasDestination(parsed.data, activeOrg.role)) {
     return { ok: false, error: "sem_area" };
   }
 
@@ -56,7 +56,7 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
 }
 
 /** Toggles the message composer lock until the conversation is claimed (#3012), and ONLY that lock. */
-export async function atualizarBloqueioAteAssumir(isEnabled: boolean): Promise<InterfaceDaEmpresaResult> {
+export async function updateLockUntilTakeover(isEnabled: boolean): Promise<CompanyInterfaceResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
@@ -66,13 +66,13 @@ export async function atualizarBloqueioAteAssumir(isEnabled: boolean): Promise<I
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   return saveInterface(activeOrg.orgId, authUser.id, (saved) => {
-    const { bloquearAteAssumir: _previous, ...menu } = lerInterface(saved).settings;
+    const { bloquearAteAssumir: _previous, ...menu } = readInterface(saved).settings;
     return entrada.data ? { ...menu, bloquearAteAssumir: true } : menu;
   });
 }
@@ -85,7 +85,7 @@ async function saveInterface(
   orgId: string,
   actorUserId: string,
   merge: (saved: unknown) => InterfaceSettings,
-): Promise<InterfaceDaEmpresaResult> {
+): Promise<CompanyInterfaceResult> {
   /**
    * WRITES TO `organizations` USE THE ADMIN CLIENT — for the same reason observed
    * in `updateTenant` (issue #144):
@@ -93,7 +93,7 @@ async function saveInterface(
   const supabase = createAdminClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Read before writing: the menu and the Inbox lock share a column, and
@@ -108,13 +108,13 @@ async function saveInterface(
 
   // #3696: the company's `interface_settings` is INSIDE the permissions snapshot
   // of EVERY member (the whole sidebar comes from it) — and the cache …
-  invalidarOrg(orgId);
+  invalidateOrganization(orgId);
   const { error } = await supabase
     .from("organizations")
     .update({ interface_settings: next })
     .eq("id", orgId);
   if (error) return { ok: false, error: "internal_error" };
-  invalidarOrg(orgId);
+  invalidateOrganization(orgId);
 
   await audit({
     action: "org.interface_changed",

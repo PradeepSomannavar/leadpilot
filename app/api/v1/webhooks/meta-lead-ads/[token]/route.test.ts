@@ -2,10 +2,10 @@ import { createHmac } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, operacao, type BancoFalso, type Cadeia } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb as createFakeDb, operation, type FakeDb, type Chain } from "@/tests/helpers/banco-falso-da-cobranca";
 import {
-  ESPERADO_DO_EXEMPLO,
-  entregaDoLeadAds,
+  EXPECTED_EXAMPLE,
+  leadAdsDelivery,
 } from "@/lib/leads/lead-ads/payload-de-exemplo";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -35,7 +35,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(),
 }));
 vi.mock("@/lib/webhooks/captacao", () => ({
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
   registrarCaptacaoRecusada: h.registrar,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
@@ -44,11 +44,11 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({
 // Meta's App has its own suite; here it is the secret's FLOOR, and what this
 // file measures is what the route does with it (including when it does not exist).
 vi.mock("@/lib/channels/meta/app", () => ({
-  appDaMeta: h.app,
+  metaApp: h.app,
 }));
 vi.mock("@/lib/leads/lead-ads/respostas-na-meta", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;
-  return { ...original, buscarRespostasDoLead: h.busca };
+  return { ...original, fetchLeadAnswers: h.busca };
 });
 
 /** The ADDRESS's source: it claims no page; fetching starts off. */
@@ -72,7 +72,7 @@ const PAGE_SOURCE = {
   default_pipeline_id: "pipe-2",
   default_stage_id: "stage-b",
   is_active: true,
-  meta_page_id: ESPERADO_DO_EXEMPLO.pageId as string | null,
+  meta_page_id: EXPECTED_EXAMPLE.pageId as string | null,
   meta_lead_retrieval: true,
   meta_page_token_encrypted: "\\x00ff11" as string | null,
 };
@@ -101,9 +101,9 @@ function newState(): State {
 
 let state: State = newState();
 
-function responder(chain: Cadeia) {
+function responder(chain: Chain) {
   if (chain.tabela === "webhook_sources") {
-    if (operacao(chain) === "update") return {};
+    if (operation(chain) === "update") return {};
     const pages = chain.passos.find((p) => p.metodo === "in" && p.args[0] === "meta_page_id")?.args[1];
     if (Array.isArray(pages)) {
       return { data: state.donas.filter((f) => f.meta_page_id && pages.includes(f.meta_page_id)) };
@@ -132,8 +132,8 @@ function responder(chain: Cadeia) {
   return {};
 }
 
-function fakeDb(): BancoFalso {
-  const fake = bancoFalso(responder);
+function fakeDb(): FakeDb {
+  const fake = createFakeDb(responder);
   h.banco = fake.cliente;
   return fake;
 }
@@ -247,7 +247,7 @@ describe("GET — URL verification", () => {
 describe("POST — assinatura", () => {
   it("valid payload: the APP signature matches, the lead is ingested and the response is `recebido`", async () => {
     const fake = fakeDb();
-    const body = entregaDoLeadAds();
+    const body = leadAdsDelivery();
 
     const response = await deliver(body);
     expect(response.ok).toBe(true);
@@ -268,30 +268,30 @@ describe("POST — assinatura", () => {
     expect(ctx.organization_id).toBe(ORG);
     expect(fields).toMatchObject({
       stage_id: "stage-configurada",
-      external_id: ESPERADO_DO_EXEMPLO.leadgenId,
+      external_id: EXPECTED_EXAMPLE.leadgenId,
       source: "meta_ads",
     });
 
     // The IDENTITY lives in the record (`contacts`), and not on the card: it is the contact's
     // INSERT that carries name, phone and email.
-    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operacao(c) === "insert");
+    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operation(c) === "insert");
     expect(contactInsert).toBeDefined();
     const contactRow = contactInsert!.passos.find((p) => p.metodo === "insert")!.args[0] as Record<string, unknown>;
     expect(contactRow).toMatchObject({
       organization_id: ORG,
-      name: ESPERADO_DO_EXEMPLO.nome,
-      email: ESPERADO_DO_EXEMPLO.email,
+      name: EXPECTED_EXAMPLE.nome,
+      email: EXPECTED_EXAMPLE.email,
       source: "meta_ads",
     });
     expect(String(contactRow.phone_number)).toMatch(/^\+55/);
     // The source was read ONCE, by the path token.
-    const reads = fake.cadeias.filter((c) => c.tabela === "webhook_sources" && operacao(c) === "select");
+    const reads = fake.cadeias.filter((c) => c.tabela === "webhook_sources" && operation(c) === "select");
     expect(reads.length).toBe(2); // the path read + the notice's page read
   });
 
   it("missing signature → 401 and NOTHING is read from the database after the body", async () => {
     const fake = fakeDb();
-    const response = await deliver(entregaDoLeadAds(), { assinatura: null });
+    const response = await deliver(leadAdsDelivery(), { assinatura: null });
 
     expect(response.status).toBe(401);
     const envelope = (await response.json()) as { error: { code: string; message: string } };
@@ -299,12 +299,12 @@ describe("POST — assinatura", () => {
     expect(envelope.error.message).toBe("assinatura_ausente");
     expect(h.criarLead).not.toHaveBeenCalled();
     // The path's source is read first (it is the 404); no write happens.
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 
   it("signature with ANOTHER secret → 401 assinatura_invalida", async () => {
     fakeDb();
-    const body = entregaDoLeadAds();
+    const body = leadAdsDelivery();
     const response = await deliver(body, { assinatura: signedBody(body, "segredo-do-atacante") });
 
     expect(response.status).toBe(401);
@@ -316,8 +316,8 @@ describe("POST — assinatura", () => {
 
   it("body altered after signing → 401 (the HMAC covers the RAW body)", async () => {
     fakeDb();
-    const body = entregaDoLeadAds();
-    const response = await deliver(body.replace(ESPERADO_DO_EXEMPLO.nome, "Outra Pessoa"), {
+    const body = leadAdsDelivery();
+    const response = await deliver(body.replace(EXPECTED_EXAMPLE.nome, "Outra Pessoa"), {
       assinatura: signedBody(body),
     });
     expect(response.status).toBe(401);
@@ -327,7 +327,7 @@ describe("POST — assinatura", () => {
   it("installation WITHOUT the App secret → 401 closed, and not a generous 200", async () => {
     fakeDb();
     h.app.mockResolvedValue({ appSecret: null, verifyToken: null });
-    const body = entregaDoLeadAds();
+    const body = leadAdsDelivery();
     // The signature is made with the secret the installation does NOT have: none passes.
     const response = await deliver(body, { assinatura: signedBody(body, "qualquer") });
 
@@ -342,29 +342,29 @@ describe("POST — assinatura", () => {
 
   it("unknown path token → 404, and nothing else is read", async () => {
     const fake = fakeDb();
-    const response = await deliver(entregaDoLeadAds(), { token: "nao-existe" });
+    const response = await deliver(leadAdsDelivery(), { token: "nao-existe" });
 
     expect(response.status).toBe(404);
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 });
 
 describe("POST — the answers that did not come in the notification", () => {
   it("fetching OFF (the default): a notification with no answers is IGNORED with a named reason", async () => {
     const fake = fakeDb();
-    const body = entregaDoLeadAds({ comRespostas: false });
+    const body = leadAdsDelivery({ comRespostas: false });
 
     const response = await deliver(body);
     expect(response.ok).toBe(true);
     const json = (await response.json()) as { data: { leads: unknown[]; ignorados: Array<{ leadgen_id: string; motivo: string }> } };
     expect(json.data.leads).toEqual([]);
     expect(json.data.ignorados).toEqual([
-      { leadgen_id: ESPERADO_DO_EXEMPLO.leadgenId, motivo: "sem_field_data" },
+      { leadgen_id: EXPECTED_EXAMPLE.leadgenId, motivo: "sem_field_data" },
     ]);
     expect(h.busca).not.toHaveBeenCalled();
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 
   it("fetching ON and the platform answers: the lead comes in with the answers from the fetch", async () => {
@@ -372,24 +372,24 @@ describe("POST — the answers that did not come in the notification", () => {
     state.fonteDaUrl.meta_lead_retrieval = true;
     state.fonteDaUrl.meta_page_token_encrypted = "\\x00ff22";
 
-    const response = await deliver(entregaDoLeadAds({ comRespostas: false }));
+    const response = await deliver(leadAdsDelivery({ comRespostas: false }));
     expect(response.ok).toBe(true);
 
     // The fetch was ONE, by the lead id, with the DECRYPTED token — never the encrypted one.
     expect(h.busca).toHaveBeenCalledTimes(1);
     expect(h.busca.mock.calls[0]![0]).toEqual({
-      leadgenId: ESPERADO_DO_EXEMPLO.leadgenId,
+      leadgenId: EXPECTED_EXAMPLE.leadgenId,
       token: "token-de-pagina-em-claro",
     });
     expect(h.decifrar).toHaveBeenCalledWith(expect.anything(), "\\x00ff22");
 
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     const [, , fields] = h.criarLead.mock.calls[0]! as [unknown, unknown, Record<string, unknown>];
-    expect(fields).toMatchObject({ external_id: ESPERADO_DO_EXEMPLO.leadgenId });
+    expect(fields).toMatchObject({ external_id: EXPECTED_EXAMPLE.leadgenId });
 
     // What the fetch returned is what the record receives: without that, the lead would come in
     // blank, which is the defect slice 1-bis came to fix.
-    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operacao(c) === "insert");
+    const contactInsert = fake.cadeias.find((c) => c.tabela === "contacts" && operation(c) === "insert");
     const contactRow = contactInsert!.passos.find((p) => p.metodo === "insert")!.args[0] as Record<string, unknown>;
     expect(contactRow).toMatchObject({
       organization_id: ORG,
@@ -405,20 +405,20 @@ describe("POST — the answers that did not come in the notification", () => {
     state.fonteDaUrl.meta_page_token_encrypted = "\\x00ff22";
     h.busca.mockResolvedValue({ ok: false, motivo: "recusada_pela_meta", detalhe: "http_401" });
 
-    const response = await deliver(entregaDoLeadAds({ comRespostas: false }));
+    const response = await deliver(leadAdsDelivery({ comRespostas: false }));
     expect(response.ok).toBe(true);
     const json = (await response.json()) as { data: { leads: unknown[]; ignorados: Array<{ motivo: string; detalhe?: string }> } };
     expect(json.data.leads).toEqual([]);
     expect(json.data.ignorados).toEqual([
       {
-        leadgen_id: ESPERADO_DO_EXEMPLO.leadgenId,
+        leadgen_id: EXPECTED_EXAMPLE.leadgenId,
         motivo: "sem_respostas_na_meta",
         detalhe: "recusada_pela_meta:http_401",
       },
     ]);
     // The design point: NO blank card. A lead without a name does not come in.
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
+    expect(fake.cadeias.filter((c) => operation(c) !== "select")).toEqual([]);
   });
 
   it("fetching ON with no page token pasted: ignored, and the platform is not called", async () => {
@@ -426,7 +426,7 @@ describe("POST — the answers that did not come in the notification", () => {
     state.fonteDaUrl.meta_lead_retrieval = true;
     state.fonteDaUrl.meta_page_token_encrypted = null;
 
-    const response = await deliver(entregaDoLeadAds({ comRespostas: false }));
+    const response = await deliver(leadAdsDelivery({ comRespostas: false }));
     const json = (await response.json()) as { data: { ignorados: Array<{ motivo: string; detalhe?: string }> } };
     expect(json.data.ignorados[0]!.motivo).toBe("sem_respostas_na_meta");
     expect(json.data.ignorados[0]!.detalhe).toBe("sem_token_da_pagina");
@@ -440,7 +440,7 @@ describe("POST — the answers that did not come in the notification", () => {
     state.fonteDaUrl.meta_page_token_encrypted = "\\xdead";
     h.decifrar.mockResolvedValue(null);
 
-    const response = await deliver(entregaDoLeadAds({ comRespostas: false }));
+    const response = await deliver(leadAdsDelivery({ comRespostas: false }));
     const json = (await response.json()) as { data: { ignorados: Array<{ detalhe?: string }> } };
     expect(json.data.ignorados[0]!.detalhe).toBe("token_indecifravel");
     expect(h.busca).not.toHaveBeenCalled();
@@ -451,9 +451,9 @@ describe("POST — the answers that did not come in the notification", () => {
 describe("POST — whose the lead is: the PAGE, and not the path token", () => {
   it("the source that claims the page is the owner, even from ANOTHER organization", async () => {
     fakeDb();
-    state.donas = [{ ...PAGE_SOURCE, meta_page_id: ESPERADO_DO_EXEMPLO.pageId }];
+    state.donas = [{ ...PAGE_SOURCE, meta_page_id: EXPECTED_EXAMPLE.pageId }];
 
-    const response = await deliver(entregaDoLeadAds());
+    const response = await deliver(leadAdsDelivery());
     expect(response.ok).toBe(true);
 
     // The URL belongs to org A's source; the lead belongs to org B's page. Without the routing
@@ -476,12 +476,12 @@ describe("POST — whose the lead is: the PAGE, and not the path token", () => {
     fakeDb();
     state.fonteDaUrl.meta_page_id = "999888777";
 
-    const response = await deliver(entregaDoLeadAds());
+    const response = await deliver(leadAdsDelivery());
     expect(response.ok).toBe(true);
     const json = (await response.json()) as { data: { leads: unknown[]; ignorados: Array<{ motivo: string }> } };
     expect(json.data.leads).toEqual([]);
     expect(json.data.ignorados).toEqual([
-      { leadgen_id: ESPERADO_DO_EXEMPLO.leadgenId, motivo: "pagina_sem_dono" },
+      { leadgen_id: EXPECTED_EXAMPLE.leadgenId, motivo: "pagina_sem_dono" },
     ]);
     expect(h.criarLead).not.toHaveBeenCalled();
   });
@@ -490,10 +490,10 @@ describe("POST — whose the lead is: the PAGE, and not the path token", () => {
     fakeDb();
     state.donas = [{ ...PAGE_SOURCE, is_active: false }];
 
-    const response = await deliver(entregaDoLeadAds());
+    const response = await deliver(leadAdsDelivery());
     const json = (await response.json()) as { data: { ignorados: Array<{ motivo: string }> } };
     expect(json.data.ignorados).toEqual([
-      { leadgen_id: ESPERADO_DO_EXEMPLO.leadgenId, motivo: "pagina_desligada" },
+      { leadgen_id: EXPECTED_EXAMPLE.leadgenId, motivo: "pagina_desligada" },
     ]);
     expect(h.criarLead).not.toHaveBeenCalled();
   });
@@ -512,11 +512,11 @@ describe("POST — whose the lead is: the PAGE, and not the path token", () => {
       object: "page",
       entry: [
         {
-          id: ESPERADO_DO_EXEMPLO.pageId,
+          id: EXPECTED_EXAMPLE.pageId,
           time: Math.floor(Date.now() / 1000),
           changes: [
-            { field: "leadgen", value: { leadgen_id: "111", page_id: ESPERADO_DO_EXEMPLO.pageId, form_id: "1" } },
-            { field: "leadgen", value: { leadgen_id: "222", page_id: ESPERADO_DO_EXEMPLO.pageId, form_id: "1" } },
+            { field: "leadgen", value: { leadgen_id: "111", page_id: EXPECTED_EXAMPLE.pageId, form_id: "1" } },
+            { field: "leadgen", value: { leadgen_id: "222", page_id: EXPECTED_EXAMPLE.pageId, form_id: "1" } },
           ],
         },
       ],
@@ -534,7 +534,7 @@ describe("POST — delayed delivery", () => {
   it("a notification from two hours ago COMES IN, with the age marked on the capture trace", async () => {
     fakeDb();
     const now = Math.floor(Date.now() / 1000);
-    const body = entregaDoLeadAds({ entradaEm: now - 7_200, comRespostas: false });
+    const body = leadAdsDelivery({ entradaEm: now - 7_200, comRespostas: false });
     state.fonteDaUrl.meta_lead_retrieval = true;
     state.fonteDaUrl.meta_page_token_encrypted = "\\x00ff22";
 
@@ -555,7 +555,7 @@ describe("POST — delayed delivery", () => {
 
   it("an on-time delivery does not carry the delay stamp", async () => {
     fakeDb();
-    const body = entregaDoLeadAds({ entradaEm: Math.floor(Date.now() / 1000) });
+    const body = leadAdsDelivery({ entradaEm: Math.floor(Date.now() / 1000) });
     await deliver(body);
     const [, capture] = h.registrar.mock.calls[0]! as [unknown, { utm?: Record<string, string> }];
     // `undefined` and not `0`: "I don't know the age" is different from "it arrived on time".
@@ -573,15 +573,15 @@ describe("POST — the same notice twice", () => {
         organization_id: ORG,
         contact_id: "contato-existente",
         stage_id: "stage-configurada",
-        phone_number: ESPERADO_DO_EXEMPLO.telefone,
-        external_id: ESPERADO_DO_EXEMPLO.leadgenId,
+        phone_number: EXPECTED_EXAMPLE.telefone,
+        external_id: EXPECTED_EXAMPLE.leadgenId,
       },
     ];
     state.contatos = [
-      { id: "contato-existente", organization_id: ORG, phone_number: ESPERADO_DO_EXEMPLO.telefone },
+      { id: "contato-existente", organization_id: ORG, phone_number: EXPECTED_EXAMPLE.telefone },
     ];
 
-    const body = entregaDoLeadAds();
+    const body = leadAdsDelivery();
     const first = await deliver(body);
     const second = await deliver(body);
 
@@ -591,14 +591,14 @@ describe("POST — the same notice twice", () => {
     // The second delivery is NOT an error for the platform (200) and says what happened.
     expect(json.data.leads[0]!.desfecho).toBe("duplicado");
     expect(json.data.leads[0]!.lead_id).toBe("card-existente");
-    expect(fake.cadeias.filter((c) => c.tabela === "crm_leads" && operacao(c) === "insert")).toEqual([]);
+    expect(fake.cadeias.filter((c) => c.tabela === "crm_leads" && operation(c) === "insert")).toEqual([]);
   });
 });
 
 describe("POST — what whoever operates sees, and the public door's ceiling", () => {
   it("an ignored lead with an owning source appears in received leads with its reason and no answers", async () => {
     fakeDb();
-    await deliver(entregaDoLeadAds({ comRespostas: false }));
+    await deliver(leadAdsDelivery({ comRespostas: false }));
     expect(h.registrar).toHaveBeenCalledTimes(1);
     const [, capture] = h.registrar.mock.calls[0]! as [unknown, Record<string, unknown>];
     expect(capture).toMatchObject({
@@ -606,7 +606,7 @@ describe("POST — what whoever operates sees, and the public door's ceiling", (
       webhookSourceId: URL_SOURCE.id,
       outcome: "recusado",
       rejectReason: "lead_ads_sem_respostas",
-      fields: { leadgen_id: ESPERADO_DO_EXEMPLO.leadgenId },
+      fields: { leadgen_id: EXPECTED_EXAMPLE.leadgenId },
     });
   });
 
@@ -614,7 +614,7 @@ describe("POST — what whoever operates sees, and the public door's ceiling", (
     fakeDb();
     state.donas = [{ ...PAGE_SOURCE }];
     h.busca.mockResolvedValue({ ok: false, motivo: "recusada_pela_meta", detalhe: "http_401" });
-    await deliver(entregaDoLeadAds({ comRespostas: false }));
+    await deliver(leadAdsDelivery({ comRespostas: false }));
     const [, capture] = h.registrar.mock.calls[0]! as [unknown, Record<string, unknown>];
     expect(capture).toMatchObject({
       organizationId: PAGE_ORG,
@@ -626,13 +626,13 @@ describe("POST — what whoever operates sees, and the public door's ceiling", (
   it("a page with no owner does NOT enter any organization's Leads received", async () => {
     fakeDb();
     state.fonteDaUrl.meta_page_id = "999888777";
-    await deliver(entregaDoLeadAds());
+    await deliver(leadAdsDelivery());
     expect(h.registrar).not.toHaveBeenCalled();
   });
 
   it("a refused signature stays in the audit trail of the address's organization", async () => {
     fakeDb();
-    const response = await deliver(entregaDoLeadAds(), { assinatura: "sha256=00" });
+    const response = await deliver(leadAdsDelivery(), { assinatura: "sha256=00" });
     expect(response.status).toBe(401);
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -646,7 +646,7 @@ describe("POST — what whoever operates sees, and the public door's ceiling", (
   it("above the ceiling it replies 429 before reading the database", async () => {
     const fake = fakeDb();
     h.limite.mockResolvedValue({ allowed: false });
-    const response = await deliver(entregaDoLeadAds());
+    const response = await deliver(leadAdsDelivery());
     expect(response.status).toBe(429);
     expect(fake.cadeias).toEqual([]);
   });

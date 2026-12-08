@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { lerEnvelope, type LeituraDeEnvelope } from "@/lib/webhooks/contrato";
+import { readEnvelope, type EnvelopeReadResult } from "@/lib/webhooks/contrato";
 
 const text = z.string().nullish();
 
@@ -21,6 +21,6 @@ export const metaWebhookEnvelopeSchema = z.looseObject({
 
 export type MetaWebhookEnvelope = z.infer<typeof metaWebhookEnvelopeSchema>;
 
-export function lerEnvelopeMeta(rawBody: string): LeituraDeEnvelope<MetaWebhookEnvelope> {
-  return lerEnvelope(rawBody, metaWebhookEnvelopeSchema);
+export function readMetaEnvelope(rawBody: string): EnvelopeReadResult<MetaWebhookEnvelope> {
+  return readEnvelope(rawBody, metaWebhookEnvelopeSchema);
 }

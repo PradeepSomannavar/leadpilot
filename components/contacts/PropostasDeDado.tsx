@@ -34,7 +34,7 @@ interface Props {
   aoDecidir?: () => void;
 }
 
-export function PropostasDeDado({ contactId, podeDecidir: canDecide, aoDecidir: onDecide }: Props) {
+export function DataProposals({ contactId, podeDecidir: canDecide, aoDecidir: onDecide }: Props) {
   const t = useT();
   const [itemsLocal, setItems] = useState<Proposal[] | null>(null);
   const [errorLocal, setError] = useState<string | null>(null);

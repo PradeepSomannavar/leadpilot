@@ -3,26 +3,26 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { HorarioDaEspera } from "@/lib/followup/espera-no-horario";
+import type { WaitSchedule } from "@/lib/followup/espera-no-horario";
 import { useT } from "@/hooks/i18n/useT";
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 /** Same pattern as the agent follow-up window: business days and business hours. */
-const HORARIO_PADRAO: HorarioDaEspera = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
+const HORARIO_PADRAO: WaitSchedule = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
 
 /** The time when the wait may end (`wait.ate_o_horario`). */
-export function HorarioDaEsperaEditor({
+export function WaitTimeEditor({
   value,
   onChange,
 }: {
-  value: HorarioDaEspera | null;
-  onChange: (value: HorarioDaEspera | null) => void;
+  value: WaitSchedule | null;
+  onChange: (value: WaitSchedule | null) => void;
 }) {
   const t = useT();
   const invalidRange = value !== null && value.end <= value.start;
 
-  function patch(p: Partial<HorarioDaEspera>) {
+  function patch(p: Partial<WaitSchedule>) {
     if (value === null) return;
     onChange({ ...value, ...p });
   }

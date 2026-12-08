@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
 const DAY = 24 * 60 * 60_000;
 const TIME = 60 * 60_000;
@@ -19,13 +19,13 @@ function encrypted(value: string) {
   return { ciphertext: bytea(ct), iv: bytea(iv), tag: bytea(c.getAuthTag()), last4: value.slice(-4), valor: null, eh_segredo: true };
 }
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, pessoa: person } = c;
   const config = (key: string, row: Record<string, unknown>) => ({
     chave: key, semeado_do_env: false, updated_by: person.helena, updated_at: new Date().toISOString(),
     ciphertext: null, iv: null, tag: null, last4: null, ...row,
   });
-  semErro(
+  assertNoError(
     await db.from("platform_config").upsert(
       [
         config("MODULO_COBRANCA", { valor: "ligado", eh_segredo: false }),
@@ -39,11 +39,11 @@ export async function semear(c: Contexto) {
   );
 
   const ids = [1, 2, 3, 4, 5].map(org);
-  semErro(await db.from("cobranca_assinaturas").delete().in("organization_id", [...ids, c.org]), "limpar assinaturas");
-  semErro(await db.from("organizations").delete().in("id", ids), "apagar empresas de exemplo");
-  semErro(await db.from("webhook_events_log").delete().eq("id", NOTICE), "limpar aviso");
+  assertNoError(await db.from("cobranca_assinaturas").delete().in("organization_id", [...ids, c.org]), "limpar assinaturas");
+  assertNoError(await db.from("organizations").delete().in("id", ids), "apagar empresas de exemplo");
+  assertNoError(await db.from("webhook_events_log").delete().eq("id", NOTICE), "limpar aviso");
 
-  semErro(
+  assertNoError(
     await db.from("cobranca_planos").upsert(
       [
         { id: plan(1), nome: "Essencial", preco_cents: 19_700, max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 2_000, padrao_no_cadastro: true, oferecido_ao_cliente: true },
@@ -56,7 +56,7 @@ export async function semear(c: Contexto) {
     "planos",
   );
 
-  const primary = exigir(await db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
+  const primary = requireValue(await db.from("organizations").select("created_at").eq("id", c.org).single(), "criação da org principal") as { created_at: string };
   const after = (min: number) => new Date(Math.min(new Date(primary.created_at).getTime() + min * 60_000, Date.now() - (10 - min) * 1000)).toISOString();
   const companies: Array<[n: number, slug: string, nome: string, razao: string]> = [
     [1, "curso-odonto-sorriso-leve", "Odonto Sorriso Leve", "Odonto Sorriso Leve Clínica Odontológica Ltda"],
@@ -65,7 +65,7 @@ export async function semear(c: Contexto) {
     [4, "curso-studio-movimento-pilates", "Studio Movimento Pilates", "Studio Movimento Pilates e Fisioterapia Ltda"],
     [5, "curso-rede-sorrir-odontologia", "Rede Sorrir Odontologia", "Rede Sorrir Odontologia Integrada Ltda"],
   ];
-  semErro(
+  assertNoError(
     await db.from("organizations").insert(
       companies.map(([n, slug, name, reason]) => ({
         id: org(n), slug, display_name: name, legal_name: reason, status: "active",
@@ -80,7 +80,7 @@ export async function semear(c: Contexto) {
   const viaStripe = (n: number) => ({
     provedor: "stripe", modo: "teste", provedor_cliente_id: `cus_curso_${n}`, provedor_assinatura_id: `sub_curso_${n}`, assinaturas_vivas: 1,
   });
-  semErro(
+  assertNoError(
     await db.from("cobranca_assinaturas").insert([
       { organization_id: org(1), plano_id: plan(2), estado: "ativa", ...viaStripe(1),
         periodo_pago_desde: at(-12 * DAY), proximo_vencimento: at(18 * DAY), relida_em: at(-2 * TIME) },
@@ -96,7 +96,7 @@ export async function semear(c: Contexto) {
     "assinaturas",
   );
 
-  semErro(
+  assertNoError(
     await db.from("webhook_events_log").insert({
       id: NOTICE, provider: "stripe", organization_id: null, raw_body: JSON.stringify({ id: "evt_curso_1", type: "invoice.paid" }),
       valid_signature: true, event_type: "invoice.paid", external_id: "evt_curso_1", status: "processed",

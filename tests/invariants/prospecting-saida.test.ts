@@ -8,9 +8,9 @@ import { redriveQueued } from "@/lib/agent-engine/edge/crm/session-reconciler";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { audit } from "@/lib/audit";
 import {
-  contarEnvioAutomatico,
-  desfazerContagem,
-  enviarComSaidaConfiguravel,
+  countAutomatedSend,
+  undoCount,
+  sendWithConfigurableOptOut,
 } from "@/lib/prospecting/saida-configuravel";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -77,30 +77,30 @@ describe("configurable output — count and reserve (real bank)", () => {
   it("2nd message: the 1st sending after opening leads to the output; the following no", async () => {
     const org = await newOrganization();
     const c = await candidate(org, "second_message");
-    const r1 = await contarEnvioAutomatico(pool, org, c.conversa);
+    const r1 = await countAutomatedSend(pool, org, c.conversa);
     expect(r1).toMatchObject({ candidatoId: c.id, levaASaida: true, numeroDaMensagem: 2 });
     expect(r1!.reservadaEm).not.toBeNull();
-    const r2 = await contarEnvioAutomatico(pool, org, c.conversa);
+    const r2 = await countAutomatedSend(pool, org, c.conversa);
     expect(r2).toMatchObject({ levaASaida: false, numeroDaMensagem: 3, reservadaEm: null });
   });
 
   it("undoing the count you reserved returns the reservation and the count", async () => {
     const org = await newOrganization();
     const c = await candidate(org, "second_message");
-    const r = await contarEnvioAutomatico(pool, org, c.conversa);
+    const r = await countAutomatedSend(pool, org, c.conversa);
     expect(r!.levaASaida).toBe(true);
-    await desfazerContagem(pool, org, c.id, r!.reservadaEm);
+    await undoCount(pool, org, c.id, r!.reservadaEm);
     expect(await state(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
 
-    expect((await contarEnvioAutomatico(pool, org, c.conversa))!.levaASaida).toBe(true);
+    expect((await countAutomatedSend(pool, org, c.conversa))!.levaASaida).toBe(true);
   });
 
   it("Undoing a count that you did NOT reserve does not erase the reservation for another shipment", async () => {
     const org = await newOrganization();
     const c = await candidate(org, "second_message");
-    await contarEnvioAutomatico(pool, org, c.conversa);
-    const r2 = await contarEnvioAutomatico(pool, org, c.conversa);
-    await desfazerContagem(pool, org, c.id, r2!.reservadaEm);
+    await countAutomatedSend(pool, org, c.conversa);
+    const r2 = await countAutomatedSend(pool, org, c.conversa);
+    await undoCount(pool, org, c.id, r2!.reservadaEm);
     const e = await state(org, c.id);
     expect(e.automatic_sends).toBe(2);
     expect(e.exit_offered_at).not.toBeNull();
@@ -111,15 +111,15 @@ describe("configurable output — count and reserve (real bank)", () => {
     const orgB = await newOrganization();
     const c = await candidate(orgLocal, "second_message");
     const before = await state(orgLocal, c.id);
-    expect(await contarEnvioAutomatico(pool, orgB, c.conversa)).toBeNull();
-    await desfazerContagem(pool, orgB, c.id, null);
+    expect(await countAutomatedSend(pool, orgB, c.conversa)).toBeNull();
+    await undoCount(pool, orgB, c.id, null);
     expect(await state(orgLocal, c.id)).toEqual(before);
   });
 
   it("campaign in standard mode (1st message) never counts", async () => {
     const org = await newOrganization();
     const c = await candidate(org, "first_message");
-    expect(await contarEnvioAutomatico(pool, org, c.conversa)).toBeNull();
+    expect(await countAutomatedSend(pool, org, c.conversa)).toBeNull();
     expect((await state(org, c.id)).automatic_sends).toBe(1);
   });
 });
@@ -197,7 +197,7 @@ describe("configurable output — once per message, from send to delivery (real 
     via: "inbound_turn" | "followup",
   ): Promise<{ resultado: ChannelSendResult; transmitido: string | null }> {
     let transmitido: string | null = null;
-    const result = await enviarComSaidaConfiguravel(
+    const result = await sendWithConfigurableOptOut(
       { db: pool, organizationId: org, conversationId: c.conversa, via, mensagem: { jobId, seq: 1 }, avisar: () => {} },
       text,
       async (body) => {
@@ -388,7 +388,7 @@ describe("configurable output — once per message, from send to delivery (real 
   it("the failure arrives BEFORE the reservation is tied — the person who undoes it is the attempt itself, not the audit", async () => {
     const { org, c } = await scenario();
     const j = await job(org, c, "inbound_turn");
-    const result = await enviarComSaidaConfiguravel(
+    const result = await sendWithConfigurableOptOut(
       { db: pool, organizationId: org, conversationId: c.conversa, via: "inbound_turn", mensagem: { jobId: j, seq: 1 }, avisar: () => {} },
       "Corrida",
       async (body) => {

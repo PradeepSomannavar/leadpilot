@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 
-import { CamposDoVinculo, VINCULO_VAZIO, type Vinculo } from "@/components/crm-b2b/CamposDoVinculo";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/CamposDoVinculo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 
 interface Props {
   empresaId: string;
@@ -18,7 +18,7 @@ interface Props {
   onSalvandoChange?: (saving: boolean) => void;
 }
 
-export function FormPessoaComContato({
+export function PersonWithContactForm({
   empresaId: companyId,
   onSalvo: onSaved,
   rotuloSecundario: labelSecondary,
@@ -26,9 +26,9 @@ export function FormPessoaComContato({
   onSalvandoChange: onSavingChange,
 }: Props) {
   const t = useT();
-  const profile = perfilDoPais(useActiveOrg()?.country);
+  const profile = countryProfile(useActiveOrg()?.country);
   const [name, setName] = useState("");
-  const [link, setLink] = useState<Vinculo>(VINCULO_VAZIO);
+  const [link, setLink] = useState<Relationship>(EMPTY_RELATIONSHIP);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [savingLocal, setSaving] = useState(false);
@@ -85,7 +85,7 @@ export function FormPessoaComContato({
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <CamposDoVinculo valor={link} onChange={setLink} />
+      <RelationshipFields valor={link} onChange={setLink} />
       <div className="grid gap-1.5">
         <Label htmlFor="pc-telefone">{t("Phone / WhatsApp")}</Label>
         <Input

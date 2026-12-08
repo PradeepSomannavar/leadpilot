@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ehRoteador, modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
+import { isRouter, modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { ehProvedorSuportado, IDS_DE_PROVEDOR, PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider, PROVIDER_IDS, PROVIDER_BY_ID } from "@/lib/ai/pontos/provedores";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
 import { buildModel } from "@/lib/ai/runtime/agent";
 
@@ -24,8 +24,8 @@ function answerFalse(status: number, body: unknown = {}) {
 
 describe("Requesty is accepted in WRITING", () => {
   it("is in the single list from which all writing ports derive", () => {
-    expect(IDS_DE_PROVEDOR).toContain("requesty");
-    expect(ehProvedorSuportado("requesty")).toBe(true);
+    expect(PROVIDER_IDS).toContain("requesty");
+    expect(isSupportedProvider("requesty")).toBe(true);
   });
 
   it("agent version schema accepts provider=requesty", () => {
@@ -42,7 +42,7 @@ describe("Requesty is accepted in WRITING", () => {
 
 describe("Requesty is executable", () => {
   it("declares the fields that the screen needs", () => {
-    const p = PROVEDOR_POR_ID.get("requesty");
+    const p = PROVIDER_BY_ID.get("requesty");
     expect(p).toBeDefined();
     expect(p!.rotulo.trim().length).toBeGreaterThan(0);
     expect(p!.quandoUsar.trim().length).toBeGreaterThan(20);
@@ -90,7 +90,7 @@ describe("Requesty is executable", () => {
 
 describe("Requesty is ROUTER", () => {
   it("the capacity leaves the manufacturer in the id prefix", () => {
-    expect(ehRoteador("requesty")).toBe(true);
+    expect(isRouter("requesty")).toBe(true);
     expect(modelCapabilities("requesty", "openai/gpt-4o-mini")).toEqual(
       modelCapabilities("openai", "gpt-4o-mini"),
     );

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { criarDialetoDeLeitura, FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
-import { obterPoolMysql } from "@/lib/external-db/dialetos/mysql/conexao";
+import { createReadDialect, SourceNotAllowedError } from "@/lib/external-db/dialeto";
+import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
 import { RECEITA_WORDPRESS_CONTEUDO } from "@/lib/external-db/receitas/wordpress-conteudo";
-import { validarConsultaDeReceita } from "@/lib/external-db/receitas/validador";
+import { validateRecipeQuery } from "@/lib/external-db/receitas/validador";
 
-import { apagarBanco, conectarComoRoot, conexaoDe, novoBanco, registrar } from "./ajudante";
+import { dropDatabase, connectAsRoot, connectionFor, createDatabase, record } from "./ajudante";
 import type { Root } from "./ajudante";
 
 let root: Root;
@@ -363,14 +363,14 @@ async function seeds(root: Root, database: string): Promise<void> {
 
 describe("wordpress-content recipe against real MySQL 8", () => {
   beforeAll(async () => {
-    root = await conectarComoRoot();
-    database = await novoBanco(root, "wordpress-conteudo");
+    root = await connectAsRoot();
+    database = await createDatabase(root, "wordpress-conteudo");
     await createTablesWP(root, database);
     await seeds(root, database);
   });
 
   afterAll(async () => {
-    await apagarBanco(root, database);
+    await dropDatabase(root, database);
     await root.end().catch(() => undefined);
   });
 
@@ -380,7 +380,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
     limit = 5,
     fixed: unknown = FIXED_PROPERTIES,
   ): Promise<Record<string, unknown>[]> {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
     const { sql, valores: values } = RECEITA_WORDPRESS_CONTEUDO.montar(fixed, search, limit);
     const connection = await pool.getConnection();
     try {
@@ -408,7 +408,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
         [database],
       ),
     );
-    registrar("C1-wordpress-conteudo", `tabelas: ${tables.map((t) => t.table_name).join(", ")}`);
+    record("C1-wordpress-conteudo", `tabelas: ${tables.map((t) => t.table_name).join(", ")}`);
     expect(tables.map((t) => t.table_name).sort()).toEqual(
       [
         `${WP_PREFIX}posts`,
@@ -423,7 +423,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
   it("assembles SQL and passes the validator with the allowed tables", () => {
     const { sql, valores: values } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_PROPERTIES, {}, 5);
     const tables = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXED_PROPERTIES);
-    expect(() => validarConsultaDeReceita(sql, tables)).not.toThrow();
+    expect(() => validateRecipeQuery(sql, tables)).not.toThrow();
     expect(values).toContain("imovel");
     expect(values).toContain("publish");
     expect(values).toContain("localizacao");
@@ -439,7 +439,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
       categorias: [],
     };
     const rows = await query({ filtros: { key: "IM-001" } }, 5, fixedWithKey);
-    registrar(
+    record(
       "C1-wordpress-conteudo-chave-reservada",
       `chave 'key' → ${titles(rows).join(", ")}`,
     );
@@ -450,7 +450,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
   it("CAUSE 1 — neighborhood only in category: the search finds the property in the neighborhood", async () => {
     const rows = await query({ filtros: { bairro: "campolim" } });
-    registrar(
+    record(
       "C1-wordpress-conteudo-bairro-categoria",
       `bairro 'campolim' → ${titles(rows).join(", ")}`,
     );
@@ -460,7 +460,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
   it("CAUSE 2 — rental-only property appears in the rental and disappears at the maximum price", async () => {
     const inRental = await query({ filtros: { finalidade: "aluguel" } });
-    registrar(
+    record(
       "C1-wordpress-conteudo-finalidade-aluguel",
       `finalidade 'aluguel' → ${titles(inRental).join(", ")}`,
     );
@@ -477,7 +477,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
   it("CAUSE 3 — sold property never appears", async () => {
     const rows = await query({});
-    registrar("C1-wordpress-conteudo-vendido", `sem filtro → ${titles(rows).join(", ")}`);
+    record("C1-wordpress-conteudo-vendido", `sem filtro → ${titles(rows).join(", ")}`);
     expect(titles(rows)).not.toContain("Cobertura Vendida");
 
     const largos = await query({ filtros: { preco: 2000000 } }, 20);
@@ -486,7 +486,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
   it("CAUSE 4 — type and purpose filter by category", async () => {
     const casas = await query({ filtros: { tipo: "casa" } }, 20);
-    registrar("C1-wordpress-conteudo-tipo", `tipo 'casa' → ${titles(casas).join(", ")}`);
+    record("C1-wordpress-conteudo-tipo", `tipo 'casa' → ${titles(casas).join(", ")}`);
     expect(titles(casas).length).toBeGreaterThan(0);
     for (const row of casas) {
       expect(String(row.tipo)).toContain("Casa");
@@ -494,7 +494,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
     }
 
     const toSale = await query({ filtros: { finalidade: "venda" } }, 20);
-    registrar(
+    record(
       "C1-wordpress-conteudo-finalidade-venda",
       `finalidade 'venda' → ${titles(toSale).join(", ")}`,
     );
@@ -509,7 +509,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
   it("the purpose is for EQUALITY: the term 'Sale and Rent' is not 'rent'", async () => {
     const inRental = await query({ filtros: { finalidade: "aluguel" } }, 20);
-    registrar(
+    record(
       "C1-wordpress-conteudo-finalidade-igualdade",
       `finalidade 'aluguel' → ${titles(inRental).join(", ")}`,
     );
@@ -520,7 +520,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
     expect(titles(inRental)).toContain("Galpão Mista com Aluguel");
 
     const inSale = await query({ filtros: { finalidade: "venda" } }, 20);
-    registrar(
+    record(
       "C1-wordpress-conteudo-finalidade-igualdade-venda",
       `finalidade 'venda' → ${titles(inSale).join(", ")}`,
     );
@@ -531,7 +531,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
   it("level: the neighborhood finds the Center of Sorocaba and Votorantim; the city, just hers", async () => {
     const centros = await query({ filtros: { bairro: "centro" } }, 20);
-    registrar(
+    record(
       "C1-wordpress-conteudo-nivel-bairro",
       `bairro 'centro' → ${titles(centros).join(", ")}`,
     );
@@ -539,7 +539,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
     expect(titles(centros)).toContain("Apartamento Centro Votorantim");
 
     const votorantim = await query({ filtros: { cidade: "votorantim" } }, 20);
-    registrar(
+    record(
       "C1-wordpress-conteudo-nivel-cidade",
       `cidade 'votorantim' → ${titles(votorantim).join(", ")}`,
     );
@@ -555,7 +555,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
   it("the property with TWO terms in the same taxonomy appears ONCE", async () => {
     const rows = await query({ filtros: { bairro: "centro" } }, 20);
     const twoBairros = rows.filter((l) => l.titulo === "Casa Dois Bairros");
-    registrar(
+    record(
       "C1-wordpress-conteudo-dois-termos",
       `Casa Dois Bairros: ${twoBairros.length} linha(s), bairro='${twoBairros[0]?.bairro ?? ""}'`,
     );
@@ -568,7 +568,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
   it("JetEngine in standard mode (simple meta, other post_type) works the same", async () => {
     const fixedJet = { ...FIXED_PROPERTIES, post_type: "imovel_jet" };
     const rows = await query({ filtros: { bairro: "centro" } }, 20, fixedJet);
-    registrar("C1-wordpress-conteudo-jetengine", `JetEngine → ${titles(rows).join(", ")}`);
+    record("C1-wordpress-conteudo-jetengine", `JetEngine → ${titles(rows).join(", ")}`);
     expect(titles(rows)).toEqual(["Casa Jet Centro"]);
 
     const ofAcf = await query({ filtros: { bairro: "centro" } }, 20);
@@ -618,20 +618,20 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
     it("the brand is a category: the filter by brand finds cars from that brand", async () => {
       const rows = await queryVehicle({ marca: "fiat" });
-      registrar("C1-wordpress-conteudo-veiculo-marca", `marca 'fiat' → ${titles(rows).join(", ")}`);
+      record("C1-wordpress-conteudo-veiculo-marca", `marca 'fiat' → ${titles(rows).join(", ")}`);
       expect(titles(rows).sort()).toEqual(["Fiat Palio 2021", "Fiat Uno 2020"]);
     });
 
     it("minimum year: only the car that passes the year enters", async () => {
       const rows = await queryVehicle({ ano: 2020 });
-      registrar("C1-wordpress-conteudo-veiculo-ano", `ano >= 2020 → ${titles(rows).join(", ")}`);
+      record("C1-wordpress-conteudo-veiculo-ano", `ano >= 2020 → ${titles(rows).join(", ")}`);
 
       expect(titles(rows).sort()).toEqual(["Fiat Palio 2021", "Fiat Uno 2020"]);
     });
 
     it("maximum mileage: the car that passes the limit enters", async () => {
       const rows = await queryVehicle({ km: 60000 });
-      registrar("C1-wordpress-conteudo-veiculo-km", `km <= 60000 → ${titles(rows).join(", ")}`);
+      record("C1-wordpress-conteudo-veiculo-km", `km <= 60000 → ${titles(rows).join(", ")}`);
       expect(titles(rows)).toEqual(["Fiat Palio 2021"]);
 
       expect(titles(rows)).not.toContain("Fiat Uno 2020");
@@ -639,7 +639,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
     it("fuel for equality: the term is 'flex' or nothing", async () => {
       const rows = await queryVehicle({ combustivel: "flex" });
-      registrar(
+      record(
         "C1-wordpress-conteudo-veiculo-combustivel",
         `combustível 'flex' → ${titles(rows).join(", ")}`,
       );
@@ -650,7 +650,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
     it("exchange by content: the text matches by piece", async () => {
       const rows = await queryVehicle({ cambio: "manual" });
-      registrar(
+      record(
         "C1-wordpress-conteudo-veiculo-cambio",
         `câmbio 'manual' → ${titles(rows).join(", ")}`,
       );
@@ -685,7 +685,7 @@ describe("wordpress-content recipe against real MySQL 8", () => {
 
       ],
     };
-    const d = criarDialetoDeLeitura(
+    const d = createReadDialect(
       {
         listarTabelas: async () => [],
         descreverTabela: async () => null,
@@ -712,6 +712,6 @@ describe("wordpress-content recipe against real MySQL 8", () => {
         },
         { limiteMax: 5 },
       ),
-    ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+    ).rejects.toBeInstanceOf(SourceNotAllowedError);
   });
 });

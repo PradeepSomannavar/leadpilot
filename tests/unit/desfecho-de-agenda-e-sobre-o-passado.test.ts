@@ -6,10 +6,10 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
-  return { ...real, horariosLivresDaOrg: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
-const { alterarAgendamentoHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
+const { updateAppointmentHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 
 const ORG = "aaaaaaaa-1111-4000-8000-00000000000a";

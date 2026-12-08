@@ -5,8 +5,8 @@ import {
   type FlowNode,
   type NodeType,
 } from "./graph-schema";
-import { rotuloDoRamo } from "./rotulo-do-ramo";
-import type { NomesDeValor } from "./vocabulario";
+import { branchLabel } from "./rotulo-do-ramo";
+import type { ValueNames } from "./vocabulario";
 
 
 
@@ -55,7 +55,7 @@ export function layoutFlowGraph(
   graph: { nodes: FlowNode[]; edges: FlowEdge[] },
   sizes?: ReadonlyMap<string, NodeSize>,
 
-  names: NomesDeValor = {},
+  names: ValueNames = {},
 ): { nodes: FlowNode[]; edges: FlowEdge[] } {
   if (graph.nodes.length === 0) return graph;
 
@@ -161,7 +161,7 @@ type SizeOf = (id: string, node: FlowNode) => NodeSize;
 function packLayered(
   graph: { nodes: FlowNode[]; edges: FlowEdge[] },
   sizeOf: SizeOf,
-  namesLocal: NomesDeValor,
+  namesLocal: ValueNames,
 ): { positions: Map<string, { x: number; y: number }>; width: number; height: number } {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const forward = uniquePairs(forwardEdges(graph));
@@ -225,7 +225,7 @@ function estimateEdgeLabelWidth(text: string): number {
 }
 
 
-function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], namesLocal2: NomesDeValor): number {
+function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], namesLocal2: ValueNames): number {
   const branches = nodeBranches(node);
   if (branches.length <= 1) return 0;
   let widest = 0;
@@ -238,7 +238,7 @@ function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], namesLocal2: N
         : branches.find((b) => b.id === bid);
 
 
-    const text = branch ? rotuloDoRamo(branch, namesLocal2) : "Always";
+    const text = branch ? branchLabel(branch, namesLocal2) : "Always";
     widest = Math.max(widest, estimateEdgeLabelWidth(text));
   }
   if (widest === 0) return 0;

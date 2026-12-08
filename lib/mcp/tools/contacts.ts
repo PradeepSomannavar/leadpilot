@@ -7,11 +7,11 @@ import {
   getContactHandler,
 } from "@/app/api/v1/contacts/_handler";
 import type { McpToolDefinition } from "../types";
-import { CAMPOS_PROPONIVEIS, proporDadoDoContato } from "@/lib/contacts/proposta-de-dado";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { PROPOSABLE_FIELDS, proposeContactData } from "@/lib/contacts/proposta-de-dado";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { audit } from "@/lib/audit";
-import { origemConfiavelDoNome, registrarNomeInformado } from "@/lib/contacts/nome-informado";
-import { registrarNomeAplicadoNaTimeline } from "@/lib/contacts/telefone-aplicado";
+import { trustedNameSource, recordStatedName } from "@/lib/contacts/nome-informado";
+import { recordAppliedNameOnTimeline } from "@/lib/contacts/telefone-aplicado";
 import { currentExecutionJob, currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 
@@ -92,7 +92,7 @@ export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
     return {
       contacts: visible.map((c) => ({
         id: c.id,
-        name: nomeDoContato(c),
+        name: contactName(c),
         phone: c.phone_number,
         email: c.email,
         tags: c.tags ?? [],
@@ -178,7 +178,7 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
 const proposalShape = {
   contact_id: z.string().uuid(),
   campo: z
-    .enum(CAMPOS_PROPONIVEIS)
+    .enum(PROPOSABLE_FIELDS)
     .describe("Which information: email, name, phone_number or birthdate (YYYY-MM-DD)."),
   valor: z.string().min(1).max(200).describe("The value exactly as the person gave it."),
   trecho: z
@@ -200,15 +200,15 @@ export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
   handler: async (input, ctx) => {
     // Nenhum id ou trecho do modelo confere autoridade: só o job/limite do runtime.
     const originName = input.campo === "name"
-      ? origemConfiavelDoNome(ctx, input.contact_id, currentExecutionJob(), currentExecutionBoundary())
+      ? trustedNameSource(ctx, input.contact_id, currentExecutionJob(), currentExecutionBoundary())
       : null;
     let textOriginalOfName: string | undefined;
     if (originName) {
-      const name = await registrarNomeInformado(getRequestPool(), originName, input.valor, guardServiceEffect);
+      const name = await recordStatedName(getRequestPool(), originName, input.valor, guardServiceEffect);
       if (name.aplicado) {
         // O rastro visível, como o do telefone: a auditoria gravada junto com o
         // nome não aparece na ficha. Nunca lança — o nome já está gravado.
-        await registrarNomeAplicadoNaTimeline(ctx.supabase, {
+        await recordAppliedNameOnTimeline(ctx.supabase, {
           organizationId: ctx.organizationId,
           contactId: originName.contactId,
           nome: name.nome,
@@ -224,7 +224,7 @@ export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
       }
       textOriginalOfName = name.textoOriginal;
     }
-    const r = await proporDadoDoContato(ctx.supabase, {
+    const r = await proposeContactData(ctx.supabase, {
       organizationId: ctx.organizationId,
       contactId: input.contact_id,
       campo: input.campo,

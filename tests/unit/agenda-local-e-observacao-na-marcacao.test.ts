@@ -14,14 +14,14 @@ describe("address and note exist in the appointment and arrive at the appointmen
     const field = readFileSync("components/agenda/EnderecoDaMarcacao.tsx", "utf8");
     expect(field).toContain('data-testid="endereco-do-compromisso"');
     expect(field).toContain('role="combobox"');
-    expect(screen).toContain("EnderecoDaMarcacao");
+    expect(screen).toContain("BookingLocation");
     expect(screen).toContain('data-testid="observacao-do-compromisso"');
 
     const block = screen.slice(
       screen.search(/\{!(?:remarcandoId|reschedulingId) \? \(/),
-      screen.indexOf("<PainelDeMarcacao"),
+      screen.indexOf("<BookingPanel"),
     );
-    expect(block).toContain("EnderecoDaMarcacao");
+    expect(block).toContain("BookingLocation");
     expect(block).toContain("observacao-do-compromisso");
   });
 

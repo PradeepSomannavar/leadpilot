@@ -1,14 +1,14 @@
 import type { MetaSendComponent } from "./meta/build-components";
 
-export type EstadoDaTransmissao = "draft" | "scheduled" | "sending" | "completed" | "failed" | "cancelled";
+export type BroadcastState = "draft" | "scheduled" | "sending" | "completed" | "failed" | "cancelled";
 
-export const ESTADOS_FINAIS_DA_TRANSMISSAO: ReadonlySet<EstadoDaTransmissao> = new Set([
+export const FINAL_BROADCAST_STATES: ReadonlySet<BroadcastState> = new Set([
   "completed",
   "failed",
   "cancelled",
 ]);
 
-export interface DestinatarioDaTransmissao {
+export interface BroadcastRecipient {
   telefone: string;
   status: "pending" | "sent" | "delivered" | "read" | "failed";
   idDaMensagem: string | null;
@@ -19,28 +19,28 @@ export interface DestinatarioDaTransmissao {
   lidoEm: string | null;
 }
 
-export interface ModeloDaTransmissao {
+export interface BroadcastTemplate {
   name: string;
   language: string;
   components: MetaSendComponent[];
   valoresDoCorpo: string[];
 }
 
-export interface EscopoDaTransmissao {
+export interface BroadcastScope {
   organizationId: string;
   channelSessionId: string;
 }
 
-export interface OpsDeTransmissao {
-  criar(entry: { nome: string; modelo: ModeloDaTransmissao }): Promise<{ id: string }>;
+export interface BroadcastOps {
+  criar(entry: { nome: string; modelo: BroadcastTemplate }): Promise<{ id: string }>;
   adicionar(id: string, phones: string[]): Promise<{ adicionados: number; pulados: number }>;
-  enviar(id: string): Promise<{ estado: EstadoDaTransmissao }>;
-  ler(id: string): Promise<{ estado: EstadoDaTransmissao }>;
+  enviar(id: string): Promise<{ estado: BroadcastState }>;
+  ler(id: string): Promise<{ estado: BroadcastState }>;
   destinatarios(
     id: string,
     page: { pular: number; quantos: number },
   ): Promise<{
-    itens: DestinatarioDaTransmissao[];
+    itens: BroadcastRecipient[];
     temMais: boolean;
     lidos: number;
     total: number | null;
@@ -49,7 +49,7 @@ export interface OpsDeTransmissao {
   descartar(id: string): Promise<boolean>;
 }
 
-export class ErroDaTransmissao extends Error {
+export class BroadcastError extends Error {
   constructor(
     readonly status: number,
     readonly codigo: string,
@@ -64,6 +64,6 @@ export class ErroDaTransmissao extends Error {
   }
 }
 
-export function digitosDoTelefone(phone: string | null | undefined): string {
+export function phoneDigits(phone: string | null | undefined): string {
   return (phone ?? "").replace(/\D/g, "");
 }

@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { MIN_TOKENS_DE_ENTRADA_PARA_CACHE } from '../../ai/cache-de-prompt';
+import { MIN_INPUT_TOKENS_FOR_CACHE } from '../../ai/cache-de-prompt';
 import { sessionHealthMetrics, type SessionHealthMetric } from '../edge/crm/session-watchdog';
 import type { JobRow, Queryable } from '../queue/queue';
 
@@ -9,7 +9,7 @@ import type { JobRow, Queryable } from '../queue/queue';
 export const CACHE_RATIO_METRIC = 'run_cache_read_ratio';
 
 
-export const CACHEABLE_INPUT_TOKENS_MIN = MIN_TOKENS_DE_ENTRADA_PARA_CACHE;
+export const CACHEABLE_INPUT_TOKENS_MIN = MIN_INPUT_TOKENS_FOR_CACHE;
 
 
 export const QUEUE_WAIT_METRIC = 'run_queue_wait_ms';
@@ -254,7 +254,7 @@ export interface MetricsSnapshot {
 }
 
 
-export async function profundidadeDaFilaViva(
+export async function liveQueueDepth(
   db: Queryable,
 ): Promise<{ pending: number; running: number }> {
   const { rows } = await db.query<{ pending: number; running: number }>(

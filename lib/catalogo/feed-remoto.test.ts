@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/automation/outbound-ip", () => ({
-  assertDestinoResolvidoSeguro: vi.fn(async (host: string) => {
+  assertSafeResolvedDestination: vi.fn(async (host: string) => {
     if (host === "interno.example") throw new Error("unsafe_url:private_ip");
   }),
 }));
 
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
+import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,7 +15,7 @@ describe("buscarFeedDaUrl — outbound guard", () => {
     const search = vi.fn();
     vi.stubGlobal("fetch", search);
 
-    const r = await buscarFeedDaUrl("http://169.254.169.254/latest/meta-data/");
+    const r = await fetchFeedFromUrl("http://169.254.169.254/latest/meta-data/");
 
     expect(r.ok).toBe(false);
     expect(search).not.toHaveBeenCalled();
@@ -25,7 +25,7 @@ describe("buscarFeedDaUrl — outbound guard", () => {
     const search = vi.fn();
     vi.stubGlobal("fetch", search);
 
-    const r = await buscarFeedDaUrl("https://interno.example/feed.json");
+    const r = await fetchFeedFromUrl("https://interno.example/feed.json");
 
     expect(r.ok).toBe(false);
     expect(search).not.toHaveBeenCalled();
@@ -35,7 +35,7 @@ describe("buscarFeedDaUrl — outbound guard", () => {
     const search = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://interno.example/x" } }));
     vi.stubGlobal("fetch", search);
 
-    const r = await buscarFeedDaUrl("https://revenda.example/feed.json");
+    const r = await fetchFeedFromUrl("https://revenda.example/feed.json");
 
     expect(r.ok).toBe(false);
     expect(search).toHaveBeenCalledTimes(1);
@@ -44,7 +44,7 @@ describe("buscarFeedDaUrl — outbound guard", () => {
   it("control: reads a small public feed", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('[{"id":"SKU-1"}]', { status: 200 })));
 
-    const r = await buscarFeedDaUrl("https://revenda.example/feed.json");
+    const r = await fetchFeedFromUrl("https://revenda.example/feed.json");
 
     expect(r).toEqual({ ok: true, texto: '[{"id":"SKU-1"}]' });
   });

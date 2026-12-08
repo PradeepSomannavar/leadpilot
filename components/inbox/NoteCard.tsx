@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { Note as NoteIcon, Trash } from "@/lib/ui/icons";
@@ -11,9 +11,9 @@ import { DocumentCard } from "@/components/inbox/media/DocumentCard";
 import { ImageMedia } from "@/components/inbox/media/ImageMedia";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { VideoMedia } from "@/components/inbox/media/VideoMedia";
-import { TextoComLinks } from "@/components/inbox/TextoComLinks";
+import { TextWithLinks } from "@/components/inbox/TextoComLinks";
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
-import { partesDoCorpo } from "@/lib/notifications/mentions";
+import { bodyParts } from "@/lib/notifications/mentions";
 
 export function NoteMedia({ note }: { note: Note }) {
   const t = useT();
@@ -75,7 +75,7 @@ interface Props {
 
 /** Onda 5.2: nota interna inline no thread — nunca vai ao cliente, destaque âmbar (token `warning`). */
 export function NoteCard({ note, onDelete }: Props) {
-  const localeOfData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const time = format(new Date(note.created_at), "HH:mm", { locale: localeOfData });
 
@@ -103,13 +103,13 @@ export function NoteCard({ note, onDelete }: Props) {
         <NoteMedia note={note} />
         {note.body && (
           <p className="mt-1 whitespace-pre-wrap wrap-anywhere leading-snug">
-            {partesDoCorpo(note.body).map((part, i) =>
+            {bodyParts(note.body).map((part, i) =>
               part.mencao ? (
                 <span key={i} className="rounded-sm bg-warning/25 px-0.5 font-semibold">
                   {`@${part.mencao.nome}`}
                 </span>
               ) : (
-                <span key={i}><TextoComLinks texto={part.texto} /></span>
+                <span key={i}><TextWithLinks texto={part.texto} /></span>
               ),
             )}
           </p>

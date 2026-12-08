@@ -5,27 +5,27 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { outputBranding } from "@/lib/branding/saida";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { slugDeNome } from "@/lib/leads/stage-editing";
-import { posicaoEntre, slugDeFunil, type FunilEditavel } from "@/lib/pipelines/pipeline-editing";
+import { slugFromName } from "@/lib/leads/stage-editing";
+import { posicaoEntre, pipelineSlug, type EditablePipeline } from "@/lib/pipelines/pipeline-editing";
 import { createClient } from "@/lib/supabase/server";
-import { TETO_DE_ITENS_DO_BLUEPRINT, type MotivoDeRecusa } from "@/lib/templates/blueprint";
+import { BLUEPRINT_ITEM_CAP, type RejectionReason } from "@/lib/templates/blueprint";
 import {
-  PASSO_DA_POSICAO_DA_ETAPA,
-  funilJaAplicado,
-  lerBlueprintDeFunis,
-  nomeDeCopia,
-  type EtapaDoBlueprintDeFunil,
-  type FunilDoDestino,
+  STAGE_POSITION_STEP,
+  isPipelineAlreadyApplied,
+  readPipelineBlueprint,
+  copyName,
+  type PipelineBlueprintStage,
+  type DestinationPipeline,
 } from "@/lib/templates/blueprint-de-funis";
-import { lerFunis } from "../_funis";
+import { readPipelines } from "../_funis";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ const MAX_SIZE = 2 * 1024 * 1024;
  * Each rejection reason has its own message. The first three are the SAME as
  * in quick reply imports because they concern the envelope, not the type.
  */
-function rejectionMessage(motivo: MotivoDeRecusa): string {
+function rejectionMessage(motivo: RejectionReason): string {
   switch (motivo) {
     case "formato":
       return "This file isn't a {marca} blueprint.";
@@ -62,11 +62,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     resource: "crm_pipelines",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   // The limit applies to BYTES read, with or without `content-length`.
-  const body = await lerCorpoComTeto(req, MAX_SIZE, {
+  const body = await readSizeLimitedBody(req, MAX_SIZE, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 2 MB."),
@@ -81,11 +81,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
-  const parsedBlueprint = lerBlueprintDeFunis(bruto);
+  const parsedBlueprint = readPipelineBlueprint(bruto);
   if (!parsedBlueprint.ok) {
     // Resolve branding only when the rejection mentions it (format), as in
     // quick reply imports:
-    const branding = parsedBlueprint.motivo === "formato" ? (await marcaDaSaida(orgId)).nome : "";
+    const branding = parsedBlueprint.motivo === "formato" ? (await outputBranding(orgId)).nome : "";
     const recusa = t(rejectionMessage(parsedBlueprint.motivo)).replace("{marca}", branding);
     return fail("validation_failed", recusa, 422, {
       requestId,
@@ -102,9 +102,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   };
 
-  let pipelines: FunilEditavel[];
+  let pipelines: EditablePipeline[];
   try {
-    pipelines = await lerFunis(supabase, orgId);
+    pipelines = await readPipelines(supabase, orgId);
   } catch (err) {
     return falhou("ler_funis", (err as Error).message);
   }
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .order("position", { ascending: true });
   if (readError) return falhou("ler_etapas", readError.message);
 
-  const stagesByPipeline = new Map<string, EtapaDoBlueprintDeFunil[]>();
+  const stagesByPipeline = new Map<string, PipelineBlueprintStage[]>();
   for (const stage of (destinationStages ?? []) as Array<{
     pipeline_id: string;
     name: string;
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     list.push({ nome: stage.name, cor: stage.color, is_won: stage.is_won, is_lost: stage.is_lost });
     stagesByPipeline.set(stage.pipeline_id, list);
   }
-  const destino: FunilDoDestino[] = pipelines.map((pipeline) => ({
+  const destino: DestinationPipeline[] = pipelines.map((pipeline) => ({
     name: pipeline.name,
     is_archived: pipeline.is_archived,
     etapas: stagesByPipeline.get(pipeline.id) ?? [],
@@ -145,12 +145,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   // and list order), and there are at most 200 pipelines.
   for (const item of parsedBlueprint.itens) {
     // Reapplying the same file does not create duplicates (see `funilJaAplicado`).
-    if (funilJaAplicado(item, destino)) {
+    if (isPipelineAlreadyApplied(item, destino)) {
       existingCount += 1;
       continue;
     }
 
-    const name = nomeDeCopia(
+    const name = copyName(
       item.nome,
       pipelines.map((pipeline) => pipeline.name),
     );
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       name: name,
       description: item.descricao,
       // Archived pipelines still count for slugs: the index is not partial.
-      slug: slugDeFunil(
+      slug: pipelineSlug(
         name,
         pipelines.map((pipeline) => pipeline.slug),
       ),
@@ -190,14 +190,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     // Follow the array order: positions 1000, 2000, …, using the same scale as POST.
     const stageSlugs: string[] = [];
     const stageRows = item.etapas.map((stage, index) => {
-      const slug = slugDeNome(stage.nome, stageSlugs);
+      const slug = slugFromName(stage.nome, stageSlugs);
       stageSlugs.push(slug);
       return {
         organization_id: orgId,
         pipeline_id: pipelineId,
         name: stage.nome,
         slug,
-        position: (index + 1) * PASSO_DA_POSICAO_DA_ETAPA,
+        position: (index + 1) * STAGE_POSITION_STEP,
         color: stage.cor,
         is_won: stage.is_won,
         is_lost: stage.is_lost,
@@ -245,7 +245,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       etapas: createdStageCount,
       renomeados,
       ja_existiam: existingCount,
-      teto: TETO_DE_ITENS_DO_BLUEPRINT,
+      teto: BLUEPRINT_ITEM_CAP,
     },
   });
 

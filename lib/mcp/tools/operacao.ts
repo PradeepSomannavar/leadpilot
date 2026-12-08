@@ -5,37 +5,37 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { ApiError } from "@/lib/api/types";
 import {
-  arquivarEtapa,
-  atualizarEtapa,
-  criarEtapa,
-  lerFunil,
-  corpo as corpoDoFunil,
+  archiveStage,
+  updateStage,
+  createStage,
+  readPipeline,
+  body as corpoDoFunil,
 } from "@/lib/leads/stage-operations";
 import {
-  criarEntradaAutomatica,
-  definirEntradaAtiva,
-  listarEntradasAutomaticas,
-  recebimentosDaEntrada,
-  type DepsDaOperacao,
+  createAutomaticIntake,
+  setIntakeActive,
+  listAutomaticIntakes,
+  intakeReceipts,
+  type OperationsDeps,
 } from "@/lib/operacao/entradas-automaticas";
-import { listarMarcadores, listarTime } from "@/lib/operacao/marcadores-e-time";
-import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
+import { listMarkers, listTeam } from "@/lib/operacao/marcadores-e-time";
+import { agentNamesWith } from "@/lib/users/nome-do-atendente";
 import {
-  CHAVE_DE_VALOR_MAX,
-  VALOR_DE_VARIAVEL_MAX,
-  contatoDoNegocio,
-  listarModelosDeMensagem,
-  preencherModeloDeMensagem,
+  MAX_VALUE_KEY,
+  MAX_VARIABLE_VALUE,
+  dealContact,
+  listMessageTemplates,
+  fillMessageTemplate,
 } from "@/lib/operacao/modelos-de-mensagem";
 import {
-  definirRegraAtiva,
-  execucoesDasRegras,
-  listarRegrasAutomaticas,
+  setRuleActive,
+  ruleExecutions,
+  listAutomaticRules,
 } from "@/lib/operacao/regras-automaticas";
 import type { McpContext, McpToolDefinition } from "../types";
 
 
-function deps(ctx: McpContext): DepsDaOperacao {
+function deps(ctx: McpContext): OperationsDeps {
   return {
     supabase: ctx.supabase,
     organizationId: ctx.organizationId,
@@ -59,7 +59,7 @@ export const crmListStages: McpToolDefinition<typeof listStagesShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    const stages = await lerFunil(ctx.supabase, ctx.organizationId, input.pipeline_id);
+    const stages = await readPipeline(ctx.supabase, ctx.organizationId, input.pipeline_id);
     if (!stages) {
       throw new ApiError(404, "not_found", undefined, ctx.requestId, "Pipeline not found.");
     }
@@ -81,7 +81,7 @@ export const crmCreateStage: McpToolDefinition<typeof createStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const { stageId, funil: pipeline } = await criarEtapa(deps(ctx), {
+    const { stageId, funil: pipeline } = await createStage(deps(ctx), {
       pipelineId: input.pipeline_id,
       nome: input.name,
     });
@@ -112,7 +112,7 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const request: Parameters<typeof atualizarEtapa>[1]["pedido"] = {};
+    const request: Parameters<typeof updateStage>[1]["pedido"] = {};
     if (input.name !== undefined) request.name = input.name;
     if (input.is_won !== undefined) request.is_won = input.is_won;
     if (input.is_lost !== undefined) request.is_lost = input.is_lost;
@@ -130,7 +130,7 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
         "Say what to change in the stage: the name, the order, the cooling window or its role in the deal's outcome.",
       );
     }
-    const { funil: pipeline } = await atualizarEtapa(deps(ctx), {
+    const { funil: pipeline } = await updateStage(deps(ctx), {
       pipelineId: input.pipeline_id,
       stageId: input.stage_id,
       pedido: request,
@@ -155,7 +155,7 @@ export const crmArchiveStage: McpToolDefinition<typeof archiveStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const { funil: pipeline, negociosMovidos: dealsMoved } = await arquivarEtapa(deps(ctx), {
+    const { funil: pipeline, negociosMovidos: dealsMoved } = await archiveStage(deps(ctx), {
       pipelineId: input.pipeline_id,
       stageId: input.stage_id,
       destinoId: input.move_leads_to_stage_id,
@@ -179,7 +179,7 @@ export const crmListTags: McpToolDefinition<typeof listTagsShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    return { marcadores: await listarMarcadores(deps(ctx), { limite: input.limit }) };
+    return { marcadores: await listMarkers(deps(ctx), { limite: input.limit }) };
   },
 };
 
@@ -199,7 +199,7 @@ export const crmListMessageTemplates: McpToolDefinition<typeof listTemplatesShap
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     return {
-      modelos: await listarModelosDeMensagem(deps(ctx), {
+      modelos: await listMessageTemplates(deps(ctx), {
         incluirPessoais: input.incluir_pessoais,
       }),
     };
@@ -212,8 +212,8 @@ const renderTemplateShape = {
   lead_id: z.string().uuid().optional(),
   valores: z
     .record(
-      z.string().regex(/^[a-z_]+$/).max(CHAVE_DE_VALOR_MAX),
-      z.string().max(VALOR_DE_VARIAVEL_MAX),
+      z.string().regex(/^[a-z_]+$/).max(MAX_VALUE_KEY),
+      z.string().max(MAX_VARIABLE_VALUE),
     )
     .optional()
     .describe(
@@ -245,7 +245,7 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
     if (ofShift) {
       const outsideOfShift =
         (input.contact_id !== undefined && input.contact_id !== ofShift) ||
-        (leadId !== undefined && (await contatoDoNegocio(deps(ctx), leadId)) !== ofShift);
+        (leadId !== undefined && (await dealContact(deps(ctx), leadId)) !== ofShift);
       if (outsideOfShift) {
         return {
           permitido: false,
@@ -255,7 +255,7 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
         };
       }
     }
-    return preencherModeloDeMensagem(deps(ctx), {
+    return fillMessageTemplate(deps(ctx), {
       templateId: input.template_id,
       contactId: input.contact_id ?? ofShift,
       leadId,
@@ -279,7 +279,7 @@ export const crmListWebhookSources: McpToolDefinition<typeof listSourcesShape> =
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    return { entradas: await listarEntradasAutomaticas(deps(ctx), { apenasAtivas: input.only_active }) };
+    return { entradas: await listAutomaticIntakes(deps(ctx), { apenasAtivas: input.only_active }) };
   },
 };
 
@@ -298,7 +298,7 @@ export const crmListWebhookSourceEvents: McpToolDefinition<typeof sourceEventsSh
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     return {
-      recebimentos: await recebimentosDaEntrada(deps(ctx), {
+      recebimentos: await intakeReceipts(deps(ctx), {
         id: input.source_id,
         limite: input.limit,
       }),
@@ -339,7 +339,7 @@ export const crmCreateWebhookSource: McpToolDefinition<typeof createSourceShape>
       }
     }
 
-    return criarEntradaAutomatica(deps(ctx), {
+    return createAutomaticIntake(deps(ctx), {
       name: input.name,
       default_pipeline_id: input.default_pipeline_id,
       default_stage_id: input.default_stage_id,
@@ -362,7 +362,7 @@ export const crmSetWebhookSourceActive: McpToolDefinition<typeof setSourceActive
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    return definirEntradaAtiva(deps(ctx), { id: input.source_id, ativa: input.is_active });
+    return setIntakeActive(deps(ctx), { id: input.source_id, ativa: input.is_active });
   },
 };
 
@@ -381,7 +381,7 @@ export const crmListAutomationRules: McpToolDefinition<typeof listRulesShape> = 
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    return { regras: await listarRegrasAutomaticas(deps(ctx), { apenasAtivas: input.only_active }) };
+    return { regras: await listAutomaticRules(deps(ctx), { apenasAtivas: input.only_active }) };
   },
 };
 
@@ -401,7 +401,7 @@ export const crmListAutomationRuns: McpToolDefinition<typeof listRunsShape> = {
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     return {
-      execucoes: await execucoesDasRegras(deps(ctx), {
+      execucoes: await ruleExecutions(deps(ctx), {
         ruleId: input.rule_id,
         limite: input.limit,
         apenasFalhas: input.only_failures,
@@ -424,7 +424,7 @@ export const crmSetAutomationRuleActive: McpToolDefinition<typeof setRuleActiveS
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    return definirRegraAtiva(deps(ctx), { id: input.rule_id, ativa: input.is_active });
+    return setRuleActive(deps(ctx), { id: input.rule_id, ativa: input.is_active });
   },
 };
 
@@ -441,10 +441,10 @@ export const crmListTeamMembers: McpToolDefinition<typeof listTeamShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (_input, ctx) => {
-    const time = await listarTime(deps(ctx));
+    const time = await listTeam(deps(ctx));
 
 
-    const names = await nomesDosAtendentesCom(
+    const names = await agentNamesWith(
       ctx.supabase,
       ctx.organizationId,
       time.map((p) => p.user_id),

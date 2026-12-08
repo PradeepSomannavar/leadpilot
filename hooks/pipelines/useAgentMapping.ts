@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { apiClient } from "@/lib/api/client";
-import type { FluxoDeEtapa } from "@/lib/followup/fluxos-da-etapa";
+import type { StageFlow } from "@/lib/followup/fluxos-da-etapa";
 
 
-export interface EtapaDoFunil {
+export interface PipelineStage {
   id: string;
   name: string;
   is_won: boolean;
@@ -16,18 +16,18 @@ export interface EtapaDoFunil {
   expected_duration_hours?: number | null;
   last_change_actor_kind?: string | null;
   last_change_at?: string | null;
-  fluxos?: FluxoDeEtapa[];
+  fluxos?: StageFlow[];
 }
 
-export type MapaDoAgente = Record<LeadStage, string | null>;
+export type AgentMap = Record<LeadStage, string | null>;
 
-export interface EstadoDoMapeamento {
-  etapas: EtapaDoFunil[];
-  mapeamento: MapaDoAgente;
+export interface MappingState {
+  etapas: PipelineStage[];
+  mapeamento: AgentMap;
 }
 
-export const chaveDoFunil = (pipelineId: string) => ["agent-mapping", pipelineId];
-const key = chaveDoFunil;
+export const pipelineKey = (pipelineId: string) => ["agent-mapping", pipelineId];
+const key = pipelineKey;
 const route = (pipelineId: string) =>
   `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/agent-mapping`;
 
@@ -35,16 +35,16 @@ export function useAgentMapping(pipelineId: string) {
   return useQuery({
     queryKey: key(pipelineId),
     queryFn: () =>
-      apiClient.get<{ data: EstadoDoMapeamento }>(route(pipelineId)).then((r) => r.data),
+      apiClient.get<{ data: MappingState }>(route(pipelineId)).then((r) => r.data),
   });
 }
 
 export function useSaveAgentMapping(pipelineId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (mapping: MapaDoAgente) =>
+    mutationFn: (mapping: AgentMap) =>
       apiClient
-        .put<{ data: EstadoDoMapeamento }>(route(pipelineId), { mapeamento: mapping })
+        .put<{ data: MappingState }>(route(pipelineId), { mapeamento: mapping })
         .then((r) => r.data),
     onSuccess: (state) => qc.setQueryData(key(pipelineId), state),
     onError: () => {

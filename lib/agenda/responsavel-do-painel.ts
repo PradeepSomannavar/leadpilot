@@ -1,11 +1,11 @@
-import type { Pessoa } from "@/components/agenda/tipos";
+import type { Person } from "@/components/agenda/tipos";
 
-export function resolverResponsavelDoPainel(entry: {
-  pessoas: Pessoa[];
+export function resolveDashboardOwner(entry: {
+  pessoas: Person[];
   donoId: string | null;
   usuarioId: string;
   isoladaId?: string | null;
-}): Pessoa {
+}): Person {
   const { pessoas: people, donoId: ownerId, usuarioId: userId, isoladaId: isolatedId } = entry;
 
   const person =
@@ -17,10 +17,10 @@ export function resolverResponsavelDoPainel(entry: {
   return { ...person, nome: person.id === userId ? "You" : person.nome };
 }
 
-export function oResponsavelEhQuemEstaLogado(entry: {
-  pessoas: Pessoa[];
+export function isOwnerCurrentUser(entry: {
+  pessoas: Person[];
   donoId: string | null;
   usuarioId: string;
 }): boolean {
-  return resolverResponsavelDoPainel(entry).id === entry.usuarioId;
+  return resolveDashboardOwner(entry).id === entry.usuarioId;
 }

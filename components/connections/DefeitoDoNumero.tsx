@@ -1,13 +1,13 @@
 "use client";
 
-import { defeitoDoNumero } from "@/lib/channels/defeito-do-numero";
+import { numberDefect } from "@/lib/channels/defeito-do-numero";
 import { useT } from "@/hooks/i18n/useT";
 
-export function numeroComDefeito(status: string | null | undefined, reason: string | null | undefined): boolean {
-  return status === "WORKING" && defeitoDoNumero(reason) !== null;
+export function defectiveNumber(status: string | null | undefined, reason: string | null | undefined): boolean {
+  return status === "WORKING" && numberDefect(reason) !== null;
 }
 
-export function DefeitoDoNumero({
+export function NumberDefect({
   status,
   motivo: reasonLocal,
 }: {
@@ -16,7 +16,7 @@ export function DefeitoDoNumero({
 }) {
   const t = useT();
   if (status !== "WORKING") return null;
-  const defect = defeitoDoNumero(reasonLocal);
+  const defect = numberDefect(reasonLocal);
   if (!defect) return null;
   return (
     <p

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { sincronizarRecebimentoDeGrupos } from "./sincronizar-filtro";
+import { syncGroupReception } from "./sincronizar-filtro";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESS = "22222222-2222-4222-8222-222222222222";
@@ -37,7 +37,7 @@ describe("sincronizarRecebimentoDeGrupos", () => {
   it("sessions with enabled database groups request organization-filtered WhatsApp intake", async () => {
     const { admin, filtros: filtersLocal, tabelas: tablesLocal } = adminWithEnabled(2);
     const set = vi.fn(async () => true);
-    await expect(sincronizarRecebimentoDeGrupos(admin, set, e)).resolves.toBe(
+    await expect(syncGroupReception(admin, set, e)).resolves.toBe(
       "sincronizado",
     );
     expect(set).toHaveBeenCalledWith("sess_x", true);
@@ -54,14 +54,14 @@ describe("sincronizarRecebimentoDeGrupos", () => {
   it("sessions without enabled groups request IGNORE", async () => {
     const { admin } = adminWithEnabled(0);
     const setLocal = vi.fn(async () => true);
-    await sincronizarRecebimentoDeGrupos(admin, setLocal, e);
+    await syncGroupReception(admin, setLocal, e);
     expect(setLocal).toHaveBeenCalledWith("sess_x", false);
   });
 
   it("unavailable database neither guesses nor touches WhatsApp", async () => {
     const { admin } = adminWithEnabled(new Error("fora do ar"));
     const setLocal2 = vi.fn(async () => true);
-    await expect(sincronizarRecebimentoDeGrupos(admin, setLocal2, e)).resolves.toBe(
+    await expect(syncGroupReception(admin, setLocal2, e)).resolves.toBe(
       "sem_leitura",
     );
     expect(setLocal2).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe("sincronizarRecebimentoDeGrupos", () => {
     const setLocal3 = vi.fn(async () => {
       throw new Error("timeout");
     });
-    await expect(sincronizarRecebimentoDeGrupos(admin, setLocal3, e)).resolves.toBe(
+    await expect(syncGroupReception(admin, setLocal3, e)).resolves.toBe(
       "nao_confirmado",
     );
   });

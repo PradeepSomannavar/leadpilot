@@ -20,7 +20,7 @@ function audio(): AudioContext | null {
   return context;
 }
 
-export function liberarSons(): void {
+export function unlockSounds(): void {
   void audio()?.resume();
 }
 
@@ -38,7 +38,7 @@ function tone(a: AudioContext, destinationLocal: AudioNode, hz: number, startLoc
   oscillator.stop(startLocal + duration + 0.02);
 }
 
-export function tocarDiscando(): () => void {
+export function playDialing(): () => void {
   const a = audio();
   if (!a) return () => {};
   void a.resume();
@@ -61,7 +61,7 @@ export function tocarDiscando(): () => void {
   };
 }
 
-export function tocarAtendeu(): void {
+export function playAnswered(): void {
   const a = audio();
   if (!a) return;
   void a.resume();
@@ -69,7 +69,7 @@ export function tocarAtendeu(): void {
   [659, 880, 1175].forEach((hz, i) => tone(a, a.destination, hz, startLocal3 + i * 0.1, i === 2 ? 0.28 : 0.11, 0.14));
 }
 
-export function tocarEncerrou(): void {
+export function playEnded(): void {
   const a = audio();
   if (!a) return;
   void a.resume();
@@ -77,7 +77,7 @@ export function tocarEncerrou(): void {
   [494, 330].forEach((hz, i) => tone(a, a.destination, hz, startLocal4 + i * 0.16, 0.17, 0.11));
 }
 
-export function tocarRecusada(): void {
+export function playRejected(): void {
   const a = audio();
   if (!a) return;
   void a.resume();

@@ -1,6 +1,6 @@
 // lib/propostas/orcamento-de-ia-disponivel.test.ts
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { orcamentoDeIaDisponivel } from "./orcamento-de-ia-disponivel";
+import { availableAiBudget } from "./orcamento-de-ia-disponivel";
 
 interface WorldOpts {
 
@@ -65,50 +65,50 @@ describe("orcamentoDeIaDisponivel", () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it("modo 'off' or without row in ai_budgets: sempre disponível", async () => {
-    expect(await orcamentoDeIaDisponivel(buildDb(), "org-1")).toEqual({ disponivel: true, motivo: null });
+    expect(await availableAiBudget(buildDb(), "org-1")).toEqual({ disponivel: true, motivo: null });
     const dbOff = buildDb({ orcamento: { ...BUDGET_HARD, enforcement_mode: "off" }, gasto: 999999 });
-    expect(await orcamentoDeIaDisponivel(dbOff, "org-1")).toEqual({ disponivel: true, motivo: null });
+    expect(await availableAiBudget(dbOff, "org-1")).toEqual({ disponivel: true, motivo: null });
   });
 
   it("gasto abaixo of the teto: disponível", async () => {
     const db = buildDb({ orcamento: BUDGET_HARD, gasto: 5000, avisadoNesteMes: true });
-    expect(await orcamentoDeIaDisponivel(db, "org-1")).toEqual({ disponivel: true, motivo: null });
+    expect(await availableAiBudget(db, "org-1")).toEqual({ disponivel: true, motivo: null });
   });
 
   it("gasto ACIMA of the teto with enforcement 'bloquear' and aviso já dado in the mês: indisponível, with reason legível for leigo", async () => {
     const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: true });
-    const r = await orcamentoDeIaDisponivel(db, "org-1");
+    const r = await availableAiBudget(db, "org-1");
     expect(r.disponivel).toBe(false);
     expect(r.motivo).toContain("monthly AI budget");
   });
 
   it("acima of the teto mas without aviso in the mês: disponível (ninguém é bloqueado without ter sido avisado)", async () => {
     const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: false });
-    expect(await orcamentoDeIaDisponivel(db, "org-1")).toEqual({ disponivel: true, motivo: null });
+    expect(await availableAiBudget(db, "org-1")).toEqual({ disponivel: true, motivo: null });
   });
 
   it("error to the consultar (database fora, RLS, rpc negado): degrada for DISPONÍVEL, NEVER lançthe (failure aberta)", async () => {
-    expect(await orcamentoDeIaDisponivel(buildDb({ orcamento: "erro" }), "org-1")).toEqual({
+    expect(await availableAiBudget(buildDb({ orcamento: "erro" }), "org-1")).toEqual({
       disponivel: true, motivo: null,
     });
-    expect(await orcamentoDeIaDisponivel(buildDb({ orcamento: BUDGET_HARD, gastoErro: true }), "org-1")).toEqual({
+    expect(await availableAiBudget(buildDb({ orcamento: BUDGET_HARD, gastoErro: true }), "org-1")).toEqual({
       disponivel: true, motivo: null,
     });
-    await expect(orcamentoDeIaDisponivel(buildDb({ orcamento: "erro" }), "org-1")).resolves.toEqual({
+    await expect(availableAiBudget(buildDb({ orcamento: "erro" }), "org-1")).resolves.toEqual({
       disponivel: true, motivo: null,
     });
   });
 
   it("the purpose passado chega the decidirOrcamento: purpose isento nãthe bloqueia same acima of the teto", async () => {
     const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: true });
-    expect(await orcamentoDeIaDisponivel(db, "org-1", "on", "connection_test")).toEqual({
+    expect(await availableAiBudget(db, "org-1", "on", "connection_test")).toEqual({
       disponivel: true, motivo: null,
     });
   });
 
   it("without the 4º argumento, the purpose cai in the default proposal_assistant (bloqueia acima of the teto)", async () => {
     const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: true });
-    const r = await orcamentoDeIaDisponivel(db, "org-1");
+    const r = await availableAiBudget(db, "org-1");
     expect(r.disponivel).toBe(false);
   });
 });

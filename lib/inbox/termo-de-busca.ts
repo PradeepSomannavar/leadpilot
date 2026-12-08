@@ -1,10 +1,10 @@
 
 
 
-export const PISO_DA_BUSCA = 2;
+export const MIN_SEARCH_LENGTH = 2;
 
 
-export function normalizarTermoDeBusca(raw: string): string {
+export function normalizeSearchTerm(raw: string): string {
   return raw
     .trim()
     .split(/[\s,;]+/)
@@ -13,9 +13,9 @@ export function normalizarTermoDeBusca(raw: string): string {
 }
 
 
-export function buscaValeConsulta(raw: string): boolean {
+export function isSearchWorthQuerying(raw: string): boolean {
   const withoutGarbage = raw.replace(/[()*]/g, " ");
-  return normalizarTermoDeBusca(withoutGarbage).length >= PISO_DA_BUSCA;
+  return normalizeSearchTerm(withoutGarbage).length >= MIN_SEARCH_LENGTH;
 }
 
 
@@ -35,7 +35,7 @@ const NOT_DECOMPOSE: Record<string, string> = {
 };
 
 
-export function termoSeguroParaOr(raw: string): string {
+export function termSafeForOr(raw: string): string {
   return (
     raw
       .trim()
@@ -47,7 +47,7 @@ export function termoSeguroParaOr(raw: string): string {
 }
 
 
-export function termoSemAcento(raw: string): string {
+export function termWithoutAccents(raw: string): string {
   return raw
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

@@ -1,29 +1,29 @@
 import {sendWithLedger,supabaseSendLedger} from "@/lib/agent-engine/edge/crm/send-ledger";
 import { randomUUID } from "node:crypto";
-import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
-import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { escolhaDoFluxo } from "@/lib/agenda/escolha-no-envio-leitura";
+import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { flowChoice } from "@/lib/agenda/escolha-no-envio-leitura";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { comercialExigeHumanoViaSupabase, restricaoComercialBarra } from "@/lib/escalacao/assunto-comercial";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { commercialRequiresHumanViaSupabase, blocksDueToCommercialRestriction } from "@/lib/escalacao/assunto-comercial";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { createSupabaseAdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
-import { canalDaConversa, decidirAdiamentoPorJanela } from "@/lib/followup/janela-de-disparo";
-import { liberaEnvioComODonoViaSupabase } from "@/lib/followup/envio-com-o-dono";
-import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
-import { adiamentoPorRitmo } from "@/lib/followup/ritmo-do-texto-fixo";
+import { conversationChannel, decideWindowDeferral } from "@/lib/followup/janela-de-disparo";
+import { allowSendWithOwnerViaSupabase } from "@/lib/followup/envio-com-o-dono";
+import { createChannelPacing } from "@/lib/agent-engine/pacing/ledger-supabase";
+import { pacingDeferral } from "@/lib/followup/ritmo-do-texto-fixo";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
 import { logger } from "@/lib/logger";
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
-import { recusaDeMidiaForaDaJanela } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from "@/lib/messaging/media/midia-com-legenda";
+import { outOfWindowMediaRejection } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
+import { InactiveOrgError } from "@/lib/organizacao/operante";
 
 function bridgeSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
   const base = createSupabaseAdminClient(admin);
@@ -57,7 +57,7 @@ function endOfMillisecondCurrent(): string {
 }
 
 
-export async function enviarTextoFixoPendente(
+export async function sendPendingFixedText(
   admin: SupabaseClient,
   onlyContactIds?: string[],
 ): Promise<number> {
@@ -82,7 +82,7 @@ export async function enviarTextoFixoPendente(
   const bridge = bridgeSupabase(admin);
 
 
-  const pacingOfChannel = await criarPacingDoCanal(admin);
+  const pacingOfChannel = await createChannelPacing(admin);
   for (const job of jobs ?? []) {
     const payload = (job.payload ?? {}) as FollowupJobRequest["payload"];
     const body = payload.fixed_body;
@@ -124,9 +124,9 @@ export async function enviarTextoFixoPendente(
         typeof payload.fixed_media_url === "string" && payload.fixed_media_url.trim()
           ? payload.fixed_media_url.trim()
           : null;
-      let media: { type: TipoDeMidiaComLegenda; mime: string } | null = null;
+      let media: { type: MediaTypeWithCaption; mime: string } | null = null;
       if (mediaUrl) {
-        const classified = classificarMidiaComLegenda(mediaUrl);
+        const classified = classifyMediaWithCaption(mediaUrl);
         if (!classified.ok) {
           logger.warn("[followup] texto fixo com mídia recusada", {
             organization_id: job.organization_id,
@@ -143,11 +143,11 @@ export async function enviarTextoFixoPendente(
       }
 
 
-      const eligible = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+      const eligible = await decideConversationEligibilityViaSupabase(admin, {
         organizationId: job.organization_id as string,
         conversationId,
         agora: new Date(),
-        ttlMs: ttlDaAutorizacaoMs(process.env),
+        ttlMs: authorizationTtlMs(process.env),
       });
       if (eligible !== null && !eligible.permite) {
 
@@ -155,7 +155,7 @@ export async function enviarTextoFixoPendente(
         let releasedByOption = false;
         if (ownership) {
           try {
-            releasedByOption = await liberaEnvioComODonoViaSupabase(admin, {
+            releasedByOption = await allowSendWithOwnerViaSupabase(admin, {
               organizationId: job.organization_id as string,
               contactId,
               enrollmentId: payload.followup_enrollment_id,
@@ -188,7 +188,7 @@ export async function enviarTextoFixoPendente(
 
 
       const organization = job.organization_id as string;
-      if (await restricaoComercialBarra(body, () => comercialExigeHumanoViaSupabase(admin, organization), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organization, ...c }))) {
+      if (await blocksDueToCommercialRestriction(body, () => commercialRequiresHumanViaSupabase(admin, organization), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organization, ...c }))) {
         logger.info("[followup] texto fixo não enviado — restrição comercial da organização", {
           organization_id: organization,
           enrollment_id: enrollmentId,
@@ -199,7 +199,7 @@ export async function enviarTextoFixoPendente(
       }
 
 
-      const deferralLocal1 = await decidirAdiamentoPorJanela(admin, {
+      const deferralLocal1 = await decideWindowDeferral(admin, {
         organizationId: job.organization_id as string,
         contactId,
         conversationId,
@@ -233,14 +233,14 @@ export async function enviarTextoFixoPendente(
       }
 
       // #2658-bis — O FREIO ANTI-BAN, TAMBÉM AQUI.
-      const sessionOfPacing = await canalDaConversa(
+      const sessionOfPacing = await conversationChannel(
         admin,
         job.organization_id as string,
         conversationId,
         contactId,
       );
       if (sessionOfPacing !== null) {
-        const pacing = adiamentoPorRitmo(
+        const pacing = pacingDeferral(
           await pacingOfChannel.decide(
             job.organization_id as string,
             sessionOfPacing,
@@ -276,13 +276,13 @@ export async function enviarTextoFixoPendente(
       const proactiveContext={organizationId:job.organization_id as string,contactId,enrollmentId,nodeId,jobId:job.id,jobClaim};
 
 
-      const selectionFromCalendar = await escolhaDoFluxo(admin, job.organization_id as string, enrollmentId);
+      const selectionFromCalendar = await flowChoice(admin, job.organization_id as string, enrollmentId);
       try {
-        await assertAgendaEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: selectionFromCalendar});
+        await assertCalendarEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: selectionFromCalendar});
       } catch (err) {
 
 
-        if (!(err instanceof AgendaPuladoError)) throw err;
+        if (!(err instanceof CalendarSkipError)) throw err;
         logger.info("[followup] texto fixo pulado — contato com horário marcado", {
           organization_id: job.organization_id,
           conversation_id: conversationId,
@@ -297,7 +297,7 @@ export async function enviarTextoFixoPendente(
 
 
       if (media) {
-        const rejection = await recusaDeMidiaForaDaJanela(admin, {
+        const rejection = await outOfWindowMediaRejection(admin, {
           organizationId: job.organization_id as string,
           conversationId,
           agora: new Date(),
@@ -349,14 +349,14 @@ export async function enviarTextoFixoPendente(
         if (failureOfRead) throw failureOfRead;
         revoked = fact === true;
       }
-      if (err instanceof OrgNaoOperanteError || revoked) {
+      if (err instanceof InactiveOrgError || revoked) {
 
 
         const { error: failureOfDiscard } = await admin.rpc("fn_followup_turno_descartado", { p_org: job.organization_id, p_job: job.id });
         if (failureOfDiscard) throw failureOfDiscard;
       }
-      await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof OrgNaoOperanteError,message,
-        err instanceof AgendaDeferredError
+      await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof InactiveOrgError,message,
+        err instanceof CalendarDeferredError
           ? { retryAt: err.protection.reavaliar_em ?? null, hold: err.protection.motivo !== "leitura_indisponivel" }
           : undefined);
     }

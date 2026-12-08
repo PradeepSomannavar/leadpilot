@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { sincronizaEstagioDoAgente } from "@/lib/leads/agent-stage-sync";
+import { syncAgentStage } from "@/lib/leads/agent-stage-sync";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -15,7 +15,7 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 3,
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "7e707e00-0000-4000-8000-000000000001";
 let contactInPipelineHis = "";
@@ -86,7 +86,7 @@ describe("the thing about a funnel that the assistant DOESN'T take care of", () 
   });
 
   it("It is NOT moved, and the reason is `fora_do_escopo`", async () => {
-    const r = await sincronizaEstagioDoAgente(db, {
+    const r = await syncAgentStage(db, {
       organizationId: ORG,
       contactId: contactInPipelineAlheio,
       passo: "qualifying",
@@ -97,7 +97,7 @@ describe("the thing about a funnel that the assistant DOESN'T take care of", () 
   });
 
   it("the reason is NOT `sem_negocio` — the business exists, what is missing is permission", async () => {
-    const r = await sincronizaEstagioDoAgente(db, {
+    const r = await syncAgentStage(db, {
       organizationId: ORG,
       contactId: contactInPipelineAlheio,
       passo: "qualifying",
@@ -112,7 +112,7 @@ describe("the thing about a funnel that the assistant DOESN'T take care of", () 
   it("with EMPTY scope the reason is the same, but the detail distinguishes the two cases", async () => {
 
 
-    const r = await sincronizaEstagioDoAgente(db, {
+    const r = await syncAgentStage(db, {
       organizationId: ORG,
       contactId: contactInPipelineAlheio,
       passo: "qualifying",
@@ -125,7 +125,7 @@ describe("the thing about a funnel that the assistant DOESN'T take care of", () 
 
 describe("the business of a funnel that he TAKES CARE OF", () => {
   it("continues to be moved — otherwise the gate would just be an expensive way to turn off the AI", async () => {
-    const r = await sincronizaEstagioDoAgente(db, {
+    const r = await syncAgentStage(db, {
       organizationId: ORG,
       contactId: contactInPipelineHis,
       passo: "qualifying",
@@ -161,7 +161,7 @@ describe("migration", () => {
       [ORG, pipelineAlheio, s[0]!.id, c[0]!.id],
     );
 
-    const r = await sincronizaEstagioDoAgente(db, {
+    const r = await syncAgentStage(db, {
       organizationId: ORG,
       contactId: c[0]!.id,
       passo: "qualifying",

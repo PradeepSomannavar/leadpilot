@@ -6,13 +6,13 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  codificarCursor,
-  decodificarCursor,
-  listarDestinatariosSchema,
+  encodeCursor,
+  decodeCursor,
+  listRecipientsSchema,
 } from "@/lib/campanhas/schemas";
-import { codigoDaPlataforma, fraseDaFalha } from "@/lib/channels/erro-da-plataforma";
-import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { platformCode, failurePhrase } from "@/lib/channels/erro-da-plataforma";
+import { EXCLUSION_TEXT } from "@/lib/campanhas/tipos";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +28,11 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
-  const parsed = listarDestinatariosSchema.safeParse(params);
+  const parsed = listRecipientsSchema.safeParse(params);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid query."), 422, { requestId });
   }
@@ -50,7 +50,7 @@ export async function GET(
 
   if (q.status) query = query.eq("status", q.status);
   if (q.cursor) {
-    const c = decodificarCursor(q.cursor);
+    const c = decodeCursor(q.cursor);
     if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     query = query.or(
       `created_at.gt.${c.created_at},and(created_at.eq.${c.created_at},id.gt.${c.id})`,
@@ -73,8 +73,8 @@ export async function GET(
       // "failed" alone doesn't say whether trying again will help.
       motivo_da_falha:
         l.status === "failed"
-          ? fraseDaFalha(
-              codigoDaPlataforma(
+          ? failurePhrase(
+              platformCode(
                 l.last_error_code as string | null,
                 l.last_error_detail as string | null,
               ),
@@ -84,12 +84,12 @@ export async function GET(
     })),
     {
       requestId,
-      meta: { cursor: hasMore && last ? codificarCursor(last) : null, has_more: hasMore },
+      meta: { cursor: hasMore && last ? encodeCursor(last) : null, has_more: hasMore },
     },
   );
 }
 
 function label(motivo: unknown): string | null {
   if (typeof motivo !== "string") return null;
-  return (TEXTO_DA_EXCLUSAO as Record<string, string>)[motivo] ?? motivo;
+  return (EXCLUSION_TEXT as Record<string, string>)[motivo] ?? motivo;
 }

@@ -13,9 +13,9 @@ import { ArrowRight, Trash } from "@/lib/ui/icons";
 import { conditionKey } from "@/lib/followup/edge-condition-options";
 import { branchIdForCondition, nodeBranches } from "@/lib/followup/graph-schema";
 import type { FlowEdge, FlowNode } from "@/lib/followup/graph-schema";
-import { rotuloDoRamo } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/rotulo-do-ramo";
 import { useT } from "@/hooks/i18n/useT";
-import { useEtapasDoFluxo } from "./EtapasDoFluxo";
+import { useFlowStages } from "./EtapasDoFluxo";
 
 interface Props {
   sourceNode: FlowNode | undefined;
@@ -31,12 +31,12 @@ interface Props {
  */
 export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, onDelete }: Props) {
   const t = useT();
-  const { nomes: names } = useEtapasDoFluxo();
+  const { nomes: names } = useFlowStages();
   const options = nodeBranches(
     sourceNode ?? { type: "trigger", config: {} },
   ).map((branch) => ({
     key: conditionKey(branch.condition),
-    label: t(rotuloDoRamo(branch, names)),
+    label: t(branchLabel(branch, names)),
     condition: branch.condition,
   }));
   // The edge points to a branch that no longer exists (the rule was deleted):

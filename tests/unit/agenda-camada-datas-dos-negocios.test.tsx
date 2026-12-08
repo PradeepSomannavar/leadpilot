@@ -2,8 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CamadaDatasDosNegocios } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
-import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
+import { DealDatesLayer } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
+import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
 
 // Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // tests/unit/calendario-do-funil-por-campo-de-data.test.tsx).
@@ -15,8 +15,8 @@ window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 const translate = Object.assign((text: string) => text, { t: (text: string) => text });
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => ({
-  useTagDeIdioma: () => "pt-BR",
-  useLocaleDeData: async () => (await import("date-fns/locale")).ptBR,
+  useLanguageTag: () => "pt-BR",
+  useDateLocale: async () => (await import("date-fns/locale")).ptBR,
 }));
 
 afterEach(() => {
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PIPELINES: FunilComDatas[] = [
+const PIPELINES: PipelineWithDates[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -78,13 +78,13 @@ beforeEach(() => {
 
 describe("'Business Dates' Layer in Calendar", () => {
   it("without a funnel with a date field, it doesn’t draw ANYTHING — the Agenda remains the same as before", () => {
-    const { container } = render(<CamadaDatasDosNegocios funis={[]} janela={WINDOW} />);
+    const { container } = render(<DealDatesLayer funis={[]} janela={WINDOW} />);
     expect(container.innerHTML).toBe("");
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("born OFF: switch off, no items and no search", () => {
-    const { container } = render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    const { container } = render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
 
     const toggle = screen.getByTestId("camada-datas-alternar");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
@@ -96,7 +96,7 @@ describe("'Business Dates' Layer in Calendar", () => {
   });
 
   it("on without field chosen: asks for choice instead of guessing the field", async () => {
-    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
 
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
 
@@ -116,7 +116,7 @@ describe("'Business Dates' Layer in Calendar", () => {
       ),
     );
 
-    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -146,7 +146,7 @@ describe("'Business Dates' Layer in Calendar", () => {
       ),
     );
 
-    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -174,7 +174,7 @@ describe("'Business Dates' Layer in Calendar", () => {
       }) as unknown as Response),
     );
 
-    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -195,9 +195,9 @@ describe("'Business Dates' Layer in Calendar", () => {
         json: async () => ({ error: { code: "campo_nao_e_data", message: "sumiu" } }),
       }) as unknown as Response),
     );
-    const other: FunilComDatas = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
+    const other: PipelineWithDates = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
 
-    render(<CamadaDatasDosNegocios funis={[...PIPELINES, other]} janela={WINDOW} />);
+    render(<DealDatesLayer funis={[...PIPELINES, other]} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -219,7 +219,7 @@ describe("'Business Dates' Layer in Calendar", () => {
       }) as unknown as Response),
     );
 
-    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -231,7 +231,7 @@ describe("'Business Dates' Layer in Calendar", () => {
   });
 
   it("empty list is an answer, not an error: it says that no one has a date in the period", async () => {
-    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
+    render(<DealDatesLayer funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));

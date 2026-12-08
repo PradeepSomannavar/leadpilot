@@ -9,7 +9,7 @@ const deps = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: deps.auth,
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => deps.pool() }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));

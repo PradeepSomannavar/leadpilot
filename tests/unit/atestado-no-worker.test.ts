@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import type { PerfilDoPais } from "@/lib/legal/perfil-do-pais";
+import type { CountryProfile } from "@/lib/legal/perfil-do-pais";
 
 
 const PII = {
@@ -96,14 +96,14 @@ const h = vi.hoisted(() => {
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.criar() }));
 vi.mock("@/lib/instalacao/config", () => ({
-  valorDaInstalacao: vi.fn(async () => ({ valor: h.estado.dpoDaInstalacao })),
+  installationValue: vi.fn(async () => ({ valor: h.estado.dpoDaInstalacao })),
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {
   const real = await orig<typeof import("@/lib/legal/perfil-do-pais")>();
 
   return {
     ...real,
-    perfilDaOrganizacao: vi.fn(async (): Promise<PerfilDoPais> => real.perfilDoPais(h.estado.pais)),
+    organizationProfile: vi.fn(async (): Promise<CountryProfile> => real.countryProfile(h.estado.pais)),
   };
 });
 vi.mock("@/lib/lgpd/repository", () => ({
@@ -142,7 +142,7 @@ vi.mock("@/lib/lgpd/redact-cascade", () => ({
   }),
 }));
 vi.mock("@/lib/lgpd/aviso-apos-apagar", () => ({
-  avisarTitularAposApagamento: vi.fn(async () => {
+  notifyDataSubjectAfterErasure: vi.fn(async () => {
     h.estado.eventos.push("aviso");
     return { enviado: true, motivo: null, mensagemId: "m1" };
   }),
@@ -155,7 +155,7 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
-import { BUCKET_DO_ATESTADO } from "@/lib/lgpd/emitir-atestado";
+import { CERTIFICATE_BUCKET } from "@/lib/lgpd/emitir-atestado";
 import { processLgpdRedact } from "@/workers/lgpd-redact-worker";
 
 const source = readFileSync(join(process.cwd(), "workers", "lgpd-redact-worker.ts"), "utf8");
@@ -170,7 +170,7 @@ const routeAttestation = readFileSync(
 
 const reading = source.indexOf('from("contacts")');
 const cascata = source.indexOf("cascadeRedactContact({");
-const emissao = source.indexOf("emitirAtestadoDeAnonimizacao(admin");
+    const emissao = source.indexOf("issueAnonymizationCertificate(admin");
 
 function event(): EventRow {
   return {
@@ -235,11 +235,11 @@ describe("the order in the worker", () => {
   });
 
   it("the notice of art. 12th continues with custody of the country — the certificate did not undo it", () => {
-    expect(source).toContain("const avisaTitular = exclusaoForaDoBrasil(req.request_type, perfil.codigo);");
+    expect(source).toContain("const avisaTitular = deletionOutsideBrazil(req.request_type, perfil.codigo);");
   });
 
   it("the country's guard precedes the reading of the contact AND the issuance of the paper (item 3 of the CR)", () => {
-    const stores = source.indexOf("const avisaTitular = exclusaoForaDoBrasil(req.request_type, perfil.codigo);");
+    const stores = source.indexOf("const avisaTitular = deletionOutsideBrazil(req.request_type, perfil.codigo);");
     const conditioned = source.indexOf("if (avisaTitular) {");
     expect(stores).toBeGreaterThan(-1);
     expect(conditioned, "nem a leitura nem a emissão estão atrás de `avisaTitular`").toBeGreaterThan(stores);
@@ -252,7 +252,7 @@ describe("the certificate DOES NOT cite law (item 2 of the CR)", () => {
   it("the access right quote left the worker", () => {
 
 
-    expect(source, "o worker voltou a citar lei no atestado").not.toContain("citacaoDaLei");
+    expect(source, "o worker voltou a citar lei no atestado").not.toContain("lawCitation");
     expect(source).not.toContain("lei_citada");
     expect(source).not.toContain("lei_rotulo");
   });
@@ -270,7 +270,7 @@ describe("the country's guard governs attestation and contact reading — BOTH w
     expect(h.estado.eventos.indexOf("select:contacts:email")).toBeLessThan(h.estado.eventos.indexOf("cascade"));
 
     expect(h.estado.uploads).toHaveLength(1);
-    expect(h.estado.uploads[0]!.bucket).toBe(BUCKET_DO_ATESTADO);
+    expect(h.estado.uploads[0]!.bucket).toBe(CERTIFICATE_BUCKET);
     expect(h.estado.uploads[0]!.path).toBe(`${ORG}/${ORDER}/atestado.pdf`);
     const result = resultRecorded();
     expect(result.atestado).toMatchObject({
@@ -357,16 +357,16 @@ describe("the person in charge of the paper has the same floor as the report in 
 
 describe("the evidence of the act is captured where it exists: in the request", () => {
   it("the approval route records the IP, author and instant in the request", () => {
-    expect(routeApprove).toContain("ip: ipDoCliente(req.headers),");
+    expect(routeApprove).toContain("ip: clientIpFromHeaders(req.headers),");
 
     expect(routeApprove).not.toContain("user_agent");
 
 
-    expect(routeApprove).toContain("exclusaoForaDoBrasil(request.request_type, perfil.codigo)");
+    expect(routeApprove).toContain("deletionOutsideBrazil(request.request_type, perfil.codigo)");
     expect(routeApprove).toContain("user_id: authUser.id,");
     expect(routeApprove).toContain("execucao: evidenciaDaExecucao,");
 
-    expect(routeApprove).not.toContain("ip: ipDoCliente(req.headers)\n    },\n    metadata");
+    expect(routeApprove).not.toContain("ip: clientIpFromHeaders(req.headers)\n    },\n    metadata");
   });
 
   it("attestation route requires admin and sign short URL", () => {

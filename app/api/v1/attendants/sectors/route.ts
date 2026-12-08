@@ -9,13 +9,13 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { seSetoresDesligado } from "@/lib/atendimento/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast, type Role } from "@/lib/auth/types";
 import { sectorCreateSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ const SELECT_COLS = "id, name, description, schedule, color, created_at, updated
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const disabledResponse = await seSetoresDesligado(requestId);
+  const disabledResponse = await ifDepartmentsDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "attendant_sectors" });
   if (!authz.ok) return authz.response;
@@ -71,11 +71,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const disabledResponse = await seSetoresDesligado(requestId);
+  const disabledResponse = await ifDepartmentsDisabled(requestId);
   if (disabledResponse) return disabledResponse;
   const authz = await requireRole("manager", { requestId, resource: "attendant_sectors" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let input;
   try {

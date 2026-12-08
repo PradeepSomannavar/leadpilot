@@ -33,7 +33,7 @@ vi.mock("@/lib/ai/gateway", async (orig) => {
   };
 });
 
-const { resolverModeloDoPonto: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
+const { resolvePointModel: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 
@@ -153,7 +153,7 @@ describe("each point reads YOUR binding", () => {
     }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    await mod.resolverModeloDoPonto("jailbreak_detect", ORG, "anthropic/claude-haiku-4-5");
+    await mod.resolvePointModel("jailbreak_detect", ORG, "anthropic/claude-haiku-4-5");
     expect(calls).toContain("ai_purpose_bindings");
     expect(calls).toContain(`organization_id=${ORG}`);
     expect(calls).toContain("purpose=jailbreak_detect");
@@ -202,7 +202,7 @@ describe("without binding, the organization's credential dictates", () => {
     }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    const r = await mod.resolverModeloDoPonto(
+    const r = await mod.resolvePointModel(
       "sentiment_classify",
       ORG,
       "anthropic/claude-haiku-4-5",
@@ -228,7 +228,7 @@ describe("without binding, the organization's credential dictates", () => {
     }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    await mod.resolverModeloDoPonto("sentiment_classify", ORG, "anthropic/claude-haiku-4-5");
+    await mod.resolvePointModel("sentiment_classify", ORG, "anthropic/claude-haiku-4-5");
     expect(spy.tabelas).toContain("ai_provider_credentials");
     expect(spy.filtros).toContain(`organization_id=${ORG}`);
     expect(spy.filtros).toContain("provider=openrouter");
@@ -242,7 +242,7 @@ describe("without binding, the organization's credential dictates", () => {
     }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    const r = await mod.resolverModeloDoPonto(
+    const r = await mod.resolvePointModel(
       "sentiment_classify",
       ORG,
       "anthropic/claude-haiku-4-5",
@@ -279,7 +279,7 @@ describe("the organization's credential is only valid for the model that its pro
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: adminWithOrg("anthropic") }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    const r = await mod.resolverModeloDoPonto("bot_respond", ORG, "openai/gpt-5-mini");
+    const r = await mod.resolvePointModel("bot_respond", ORG, "openai/gpt-5-mini");
     expect(r?.origem).toBe("padrao");
   });
 
@@ -287,7 +287,7 @@ describe("the organization's credential is only valid for the model that its pro
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: adminWithOrg("anthropic") }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    const r = await mod.resolverModeloDoPonto(
+    const r = await mod.resolvePointModel(
       "sentiment_classify",
       ORG,
       "anthropic/claude-haiku-4-5",
@@ -303,7 +303,7 @@ describe("the organization's credential is only valid for the model that its pro
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: adminWithOrg("openrouter") }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    const r = await mod.resolverModeloDoPonto(
+    const r = await mod.resolvePointModel(
       "sentiment_classify",
       ORG,
       "anthropic/claude-haiku-4-5",
@@ -350,12 +350,12 @@ describe("naFaltaUsarOPadraoDaOrganizacao", () => {
 
   it("without the option, the id of another provider without any key returns null (control)", async () => {
     const mod = await importWithoutKeyOfInstallation();
-    expect(await mod.resolverModeloDoPonto("bot_respond", ORG, "anthropic/claude-haiku-4-5")).toBeNull();
+    expect(await mod.resolvePointModel("bot_respond", ORG, "anthropic/claude-haiku-4-5")).toBeNull();
   });
 
   it("with the option, use the organization's default with its credential", async () => {
     const mod = await importWithoutKeyOfInstallation();
-    const r = await mod.resolverModeloDoPonto("sentiment_classify", ORG, "anthropic/claude-haiku-4-5", {
+    const r = await mod.resolvePointModel("sentiment_classify", ORG, "anthropic/claude-haiku-4-5", {
       naFaltaUsarOPadraoDaOrganizacao: true,
     });
     expect(r?.origem).toBe("credencial_da_organizacao");
@@ -438,7 +438,7 @@ describe("the organization's standard with the pair (provider, model) inconsiste
     }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
-    return mod.resolverModeloDoPonto("sentiment_classify", ORG, ORDER, {
+    return mod.resolvePointModel("sentiment_classify", ORG, ORDER, {
       naFaltaUsarOPadraoDaOrganizacao: true,
     });
   }

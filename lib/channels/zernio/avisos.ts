@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { SaudeObservada } from "../health";
+import type { ObservedHealth } from "../health";
 
-export interface AvisoDeCanal {
+export interface ChannelNotice {
   kind: "channel_template_review" | "channel_number_alert";
   severity: "info" | "warn" | "critical";
   title: string;
@@ -48,7 +48,7 @@ const SEVERITY_OF_NUMBER: Record<string, { sev: "info" | "warn" | "critical"; te
   "verification.approved": { sev: "info", texto: "Verification approved." },
 };
 
-export function avisoDoEvento(payload: unknown): AvisoDeCanal | null {
+export function eventNotice(payload: unknown): ChannelNotice | null {
   const p = obj(payload);
   if (!p) return null;
   const eventLocal = str(p.event) ?? "";
@@ -80,7 +80,7 @@ export function avisoDoEvento(payload: unknown): AvisoDeCanal | null {
   return null;
 }
 
-export function saudeDoEvento(payload: unknown): SaudeObservada | null {
+export function eventHealth(payload: unknown): ObservedHealth | null {
   const p = obj(payload);
   if (!p) return null;
   const eventLocal2 = str(p.event) ?? "";
@@ -107,10 +107,10 @@ export function saudeDoEvento(payload: unknown): SaudeObservada | null {
   return null;
 }
 
-export async function registrarAviso(
+export async function recordNotice(
   admin: SupabaseClient,
   organizationId: string,
-  notice: AvisoDeCanal,
+  notice: ChannelNotice,
 ): Promise<"criado" | "ja_aberto"> {
   const { data: alreadyOpen } = await admin
     .from("agent_inbox_items")
@@ -134,7 +134,7 @@ export async function registrarAviso(
   return "criado";
 }
 
-export async function atualizarEspelhoDoTemplate(
+export async function updateTemplateMirror(
   admin: SupabaseClient,
   organizationId: string,
   payload: unknown,

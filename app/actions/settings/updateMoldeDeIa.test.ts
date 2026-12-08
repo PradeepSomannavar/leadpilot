@@ -12,7 +12,7 @@ const deps = vi.hoisted(() => ({
 }));
 
 // The action uses escritaDeAdminOuRecusa, which calls this helper.
-vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdminEscrita: () => deps.escrita() }));
+vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdminWrite: () => deps.escrita() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: deps.revalidar }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
@@ -46,8 +46,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { EscritaDePlatformAdminNegada } from "@/lib/auth/recusa-de-escrita-de-admin";
-import { updateMoldeDeIa } from "./updateMoldeDeIa";
+import { PlatformAdminWriteDenied } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { updateAiTemplate } from "./updateMoldeDeIa";
 
 const TEMPLATE = "5727bccd-60cc-4a2c-8979-9378cb204904";
 const SUSPENDED = "11111111-1111-4111-8111-111111111111";
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 describe("updateMoldeDeIa", () => {
   it("choosing an active company saves ONLY the template column and returns what will be copied", async () => {
-    const r = await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE });
+    const r = await updateAiTemplate({ molde_de_ia_org_id: TEMPLATE });
     expect(r).toEqual({
       ok: true,
       resumo: {
@@ -96,7 +96,7 @@ describe("updateMoldeDeIa", () => {
   });
 
   it("audits the previous template, the new one, and how many functions it copies", async () => {
-    await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE });
+    await updateAiTemplate({ molde_de_ia_org_id: TEMPLATE });
     expect(deps.audit).toHaveBeenCalledTimes(1);
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -115,7 +115,7 @@ describe("updateMoldeDeIa", () => {
   });
 
   it("'None' saves null — the previous behavior — and audits the change", async () => {
-    expect(await updateMoldeDeIa({ molde_de_ia_org_id: null })).toEqual({ ok: true, resumo: null });
+    expect(await updateAiTemplate({ molde_de_ia_org_id: null })).toEqual({ ok: true, resumo: null });
     expect(deps.upsert).toHaveBeenCalledWith(
       { id: 1, molde_de_ia_org_id: null, updated_by: "eu" },
       { onConflict: "id" },
@@ -129,27 +129,27 @@ describe("updateMoldeDeIa", () => {
     ["empresa suspensa", SUSPENDED],
     ["empresa que não existe", "33333333-3333-4333-8333-333333333333"],
   ])("rejects %s as template, without saving or auditing", async (_case, id) => {
-    expect(await updateMoldeDeIa({ molde_de_ia_org_id: id })).toEqual({ ok: false, error: "molde_invalido" });
+    expect(await updateAiTemplate({ molde_de_ia_org_id: id })).toEqual({ ok: false, error: "molde_invalido" });
     expect(deps.upsert).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
   it("rejects an id that is not a uuid (Zod), without saving", async () => {
-    expect(await updateMoldeDeIa({ molde_de_ia_org_id: "nao-e-uuid" })).toEqual({ ok: false, error: "invalid_input" });
+    expect(await updateAiTemplate({ molde_de_ia_org_id: "nao-e-uuid" })).toEqual({ ok: false, error: "invalid_input" });
     expect(deps.upsert).not.toHaveBeenCalled();
   });
 
   it("the database refused the write: returns write_failed and does not audit a change that did not happen", async () => {
     deps.upsert.mockResolvedValue({ error: { code: "42703", message: "column does not exist" } });
-    expect(await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: "write_failed" });
+    expect(await updateAiTemplate({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: "write_failed" });
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
   it.each(["forbidden_scope", "mfa_required"] as const)(
     "a write rejection (%s) COMES BACK as a result and nothing is read, saved, or audited",
     async (codigo) => {
-      deps.escrita.mockRejectedValue(new EscritaDePlatformAdminNegada(codigo));
-      expect(await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: codigo });
+      deps.escrita.mockRejectedValue(new PlatformAdminWriteDenied(codigo));
+      expect(await updateAiTemplate({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: codigo });
       expect(deps.upsert).not.toHaveBeenCalled();
       expect(deps.audit).not.toHaveBeenCalled();
     },

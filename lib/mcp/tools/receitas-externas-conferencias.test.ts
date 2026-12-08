@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OperacoesDoMotor } from "@/lib/external-db/dialeto";
-import type { ConexaoExterna } from "@/lib/external-db/types";
+import type { EngineOperations } from "@/lib/external-db/dialeto";
+import type { ExternalConnection } from "@/lib/external-db/types";
 import type { McpContext } from "@/lib/mcp/types";
 
 const m = vi.hoisted(() => ({
@@ -10,9 +10,9 @@ const m = vi.hoisted(() => ({
   auditados: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: m.modulo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: m.modulo }));
 vi.mock("@/lib/external-db/guardas", () => ({
-  validarHostDeBanco: async () => ({ ok: true, enderecos: ["203.0.113.10"] }),
+  validateDatabaseHost: async () => ({ ok: true, enderecos: ["203.0.113.10"] }),
 }));
 vi.mock("@/lib/crypto/aes_gcm", async (orig) => ({
   ...(await orig<typeof import("@/lib/crypto/aes_gcm")>()),
@@ -20,9 +20,9 @@ vi.mock("@/lib/crypto/aes_gcm", async (orig) => ({
   byteaToBuffer: () => Buffer.alloc(0),
 }));
 vi.mock("@/lib/external-db/drivers", async () => {
-  const { criarDialetoDeLeitura: createDialectOfReading } = await import("@/lib/external-db/dialeto");
+  const { createReadDialect: createDialectOfReading } = await import("@/lib/external-db/dialeto");
   const columns = (names: string[]) => names.map((name, i) => ({ nome: name, tipo: "text", nulavel: true, posicao: i }));
-  const ops: OperacoesDoMotor = {
+  const ops: EngineOperations = {
     listarTabelas: async () => [],
     descreverTabela: async (schema, table) => ({
       schema,
@@ -43,7 +43,7 @@ vi.mock("@/lib/external-db/drivers", async () => {
     executarReceita: m.executar,
   };
   return {
-    abrirDialeto: (c: ConexaoExterna) => createDialectOfReading(ops, { modo: c.sourceMode, fontes: c.fontes }),
+    openDialect: (c: ExternalConnection) => createDialectOfReading(ops, { modo: c.sourceMode, fontes: c.fontes }),
   };
 });
 vi.mock("@/lib/audit", () => ({
@@ -54,7 +54,7 @@ vi.mock("@/lib/audit", () => ({
 
 import { auditMcpToolCall } from "@/lib/mcp/audit";
 
-import { crmConsultarReceita } from "./receitas-externas";
+import { crmQueryRevenue } from "./receitas-externas";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -130,7 +130,7 @@ function ctx(supabase: unknown, organizationId = ORG): McpContext {
 }
 
 const execute = (supabase: unknown, org = ORG, search: unknown = { termos: ["camiseta"] }) =>
-  crmConsultarReceita.handler(
+  crmQueryRevenue.handler(
     { acao: "executar", connection_id: CONNECTION, instancia_id: INSTANCE, busca: search },
     ctx(supabase, org),
   ) as Promise<Record<string, unknown>>;
@@ -226,12 +226,12 @@ describe("crm_consultar_receita — audit registra the fato, nãthe the conteúo
       busca: { termos: [TERM], preco_max: PRICE },
     };
 
-    const argsAudit = crmConsultarReceita.redigirParaAuditoria
-      ? crmConsultarReceita.redigirParaAuditoria(args)
+    const argsAudit = crmQueryRevenue.redigirParaAuditoria
+      ? crmQueryRevenue.redigirParaAuditoria(args)
       : args;
     await auditMcpToolCall({
       ctx: ctx(database([])),
-      toolName: crmConsultarReceita.name,
+      toolName: crmQueryRevenue.name,
       args: argsAudit,
       durationMs: 1,
       success: true,
@@ -248,7 +248,7 @@ describe("crm_consultar_receita — audit registra the fato, nãthe the conteúo
 
   it("the busca that nãthe é objeto nãthe chega to the audit nem how texto", () => {
     const TERM = "termo-solto-k3w";
-    const written = crmConsultarReceita.redigirParaAuditoria!({
+    const written = crmQueryRevenue.redigirParaAuditoria!({
       acao: "executar",
       connection_id: CONNECTION,
       instancia_id: INSTANCE,

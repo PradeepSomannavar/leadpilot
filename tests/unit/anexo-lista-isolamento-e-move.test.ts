@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 
@@ -123,7 +123,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 
@@ -150,7 +150,7 @@ function uploadOrder(fields: { file?: File | null; field_key?: string }) {
   const form = new FormData();
   if (fields.field_key) form.set("field_key", fields.field_key);
   if (fields.file) form.set("file", fields.file);
-  return pedidoComTamanho(`http://localhost/api/v1/leads/${LEAD}/attachments`, {
+  return requestWithSize(`http://localhost/api/v1/leads/${LEAD}/attachments`, {
     method: "POST",
     body: form,
   });

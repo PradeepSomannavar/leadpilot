@@ -3,20 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { PainelDeLoginCodex } from "@/app/app/ai/credentials/_components/PainelDeLoginCodex";
+import { CodexLoginPanel } from "@/app/app/ai/credentials/_components/PainelDeLoginCodex";
 
 const connect = vi.hoisted(() => vi.fn(async (entry: unknown) => ({ ok: true } as const)));
 const disconnect = vi.hoisted(() => vi.fn(async () => ({ ok: true } as const)));
 
 vi.mock("@/app/actions/settings/conectarLoginCodex", () => ({
-  conectarLoginCodex: connect,
-  desconectarLoginCodexAgora: disconnect,
+  connectCodexLogin: connect,
+  disconnectCodexLoginNow: disconnect,
 }));
 
 describe("the company connection panel", () => {
   it("shows SIWC notice, paste field and account status", () => {
     render(
-      <PainelDeLoginCodex url="https://auth.openai.com/api/accounts/authorize?x=1" codeVerifier={"v".repeat(60)} conectado={false} validada={false} siwcAutorizado={false} />,
+      <CodexLoginPanel url="https://auth.openai.com/api/accounts/authorize?x=1" codeVerifier={"v".repeat(60)} conectado={false} validada={false} siwcAutorizado={false} />,
     );
     expect(screen.getByTestId("painel-login-codex")).toBeTruthy();
     expect(screen.getByTestId("aviso-login-codex").textContent).toContain(
@@ -31,7 +31,7 @@ describe("the company connection panel", () => {
 
   it("says that the connected account belongs to the COMPANY and offers to disconnect", () => {
     render(
-      <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
+      <CodexLoginPanel url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
       "Account connected in this company, stored encrypted.",
@@ -42,7 +42,7 @@ describe("the company connection panel", () => {
 
   it("identifies a legacy login that needs to be reconnected with SIWC", () => {
     render(
-      <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={false} />,
+      <CodexLoginPanel url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={false} />,
     );
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
       "There's a previous saved login, but it hasn't authorized use of the ChatGPT plan yet.",
@@ -52,7 +52,7 @@ describe("the company connection panel", () => {
 
   it("connects with the pasted code and disconnects using the same company action", async () => {
     render(
-      <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
+      <CodexLoginPanel url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
     await userEvent.type(screen.getByLabelText("Address where the browser stopped"), "abc");
     await userEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -77,14 +77,14 @@ describe("where the panel and switch live (#1672, items 1 and 6)", () => {
   });
 
   it("the panel is LEFT from /admin/system", () => {
-    expect(admin).not.toContain("PainelDeLoginCodex");
-    expect(admin).not.toContain("criarSessaoPkce");
+    expect(admin).not.toContain("CodexLoginPanel");
+    expect(admin).not.toContain("createPkceSession");
   });
 
   it("the ENTER panel under Credentials, behind the installation module", () => {
-    expect(creds).toContain("PainelDeLoginCodex");
-    expect(creds).toContain('moduloLigado(createAdminClient(), "login_codex")');
+    expect(creds).toContain("CodexLoginPanel");
+    expect(creds).toContain('isModuleEnabled(createAdminClient(), "login_codex")');
 
-    expect(creds).toContain("PROVEDOR_POR_ASSINATURA");
+    expect(creds).toContain("SUBSCRIPTION_PROVIDER");
   });
 });

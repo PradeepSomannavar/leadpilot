@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 
-export interface RefetchDeSeguranca {
+export interface SafetyRefetch {
   divergencias: number;
   ultimaDivergencia: number | null;
   ultimaVerificacao: number | null;
@@ -17,15 +17,15 @@ interface Opts<T> {
   enabled?: boolean;
 }
 
-export function useRefetchDeSeguranca<T>({
+export function useSafetyRefetch<T>({
   queryKey,
   assinatura: signature,
   ultimaEntrega: lastDelivery,
   intervaloMs: intervalMs = 45_000,
   enabled = true,
-}: Opts<T>): RefetchDeSeguranca {
+}: Opts<T>): SafetyRefetch {
   const qc = useQueryClient();
-  const [state, setState] = useState<RefetchDeSeguranca>({
+  const [state, setState] = useState<SafetyRefetch>({
     divergencias: 0,
     ultimaDivergencia: null,
     ultimaVerificacao: null,

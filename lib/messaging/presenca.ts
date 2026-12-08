@@ -8,7 +8,7 @@ import {
   resolveSessionRef,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 
 /** Único estado em que o canal pode falar agora — mesmo critério do handler de envio. */
 const SESSION_HEALTHY = "WORKING";
@@ -25,7 +25,7 @@ interface ConversationToPresence {
   channel_sessions: (ChannelSessionRef & { status: string }) | null;
 }
 
-export interface SinalizarDigitandoInput {
+export interface TypingIndicatorInput {
   /**
    * De FONTE CONFIÁVEL (row do job, cookie, token do webhook) — nunca do corpo
    * de um payload externo.
@@ -34,9 +34,9 @@ export interface SinalizarDigitandoInput {
   conversationId: string;
 }
 
-export async function sinalizarDigitando(
+export async function signalTyping(
   supabase: SupabaseClient,
-  input: SinalizarDigitandoInput,
+  input: TypingIndicatorInput,
 ): Promise<void> {
   const { data } = await supabase
     .from("conversations")
@@ -63,7 +63,7 @@ export async function sinalizarDigitando(
 
   // Ficha com telefone extra: o "digitando…" sai pelo número que a pessoa escreveu,
   // o mesmo endereço da resposta. A porta de canal decide quem tem isso.
-  const lastReceivedChatId = await enderecoDaUltimaRecebida(supabase, {
+  const lastReceivedChatId = await lastReceivedAddress(supabase, {
     provider: session.provider,
     isGroup: conversation.is_group,
     organizationId: input.organizationId,
@@ -91,7 +91,7 @@ export async function sinalizarDigitando(
 /** O `external_id` da última mensagem que o cliente mandou nesta conversa. */
 async function lastMessageOfCustomer(
   supabase: SupabaseClient,
-  input: SinalizarDigitandoInput,
+  input: TypingIndicatorInput,
 ): Promise<string | null> {
   const { data } = await supabase
     .from("messages")

@@ -10,7 +10,7 @@ interface DecideArgs {
   proposalId: string;
 }
 
-export function useDecidirReativacao(pipelineId: string) {
+export function useDecideReactivation(pipelineId: string) {
   const qc = useQueryClient();
   const queryKey = ["board", pipelineId] as const;
 

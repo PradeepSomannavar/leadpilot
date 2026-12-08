@@ -7,20 +7,20 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateBranding", () => ({ updateBranding: vi.fn() }));
-vi.mock("@/components/branding/CampoDeLogo", () => ({ CampoDeLogo: () => null }));
-vi.mock("@/components/branding/CampoDoIconeDaAba", () => ({ CampoDoIconeDaAba: () => null }));
+vi.mock("@/components/branding/CampoDeLogo", () => ({ LogoField: () => null }));
+vi.mock("@/components/branding/CampoDoIconeDaAba", () => ({ FaviconField: () => null }));
 
-import { FormularioDaMarca } from "@/app/admin/(protected)/marca/_form";
-import { EstadoDaMarca } from "@/app/admin/(protected)/marca/_estado";
-import { derivarMarca, type TokensDoTema } from "@/lib/branding/contraste";
-import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
+import { BrandingForm } from "@/app/admin/(protected)/marca/_form";
+import { BrandingState } from "@/app/admin/(protected)/marca/_estado";
+import { deriveBranding, type ThemeTokens } from "@/lib/branding/contraste";
+import { PRODUCT_SCALE } from "@/lib/branding/regua-do-produto";
 
 afterEach(cleanup);
 
-const MAIN = derivarMarca("#1c261d", REGUA_DO_PRODUTO);
-const SECOND = derivarMarca("#d9ac62", REGUA_DO_PRODUTO);
+const MAIN = deriveBranding("#1c261d", PRODUCT_SCALE);
+const SECOND = deriveBranding("#d9ac62", PRODUCT_SCALE);
 
-function reasonDisplayed(tokens: TokensDoTema): string {
+function reasonDisplayed(tokens: ThemeTokens): string {
   const pair = tokens.pares.find((p) => p.papel === "--color-accent-fg");
   if (!pair) throw new Error("sem o par do texto do botão");
   return `${pair.razao.toFixed(1).replace(".", ",")}:1`;
@@ -34,7 +34,7 @@ function row(label: string): string {
 
 function renderLocal(derivadaDark: typeof MAIN | null) {
   render(
-    <EstadoDaMarca
+    <BrandingState
       origens={{ nome: "padrao", logoUrl: "padrao", cor: "banco" }}
       definidoNestaTela
       fallbackEm={null}
@@ -75,7 +75,7 @@ const FORM_RECORDED = {
 
 function renderForm(colorMain: string, colorDark: string | null) {
   render(
-    <FormularioDaMarca
+    <BrandingForm
       gravada={{ ...FORM_RECORDED, accent_hex: colorMain, accent_dark_hex: colorDark }}
       nomeEmVigor="DeskcommCRM"
       logoEmVigor={null}

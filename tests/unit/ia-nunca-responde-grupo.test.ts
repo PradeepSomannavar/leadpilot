@@ -25,14 +25,14 @@ describe("the AI does not respond in a group (unless the group allows it)", () =
     expect(drain).toContain("ia_responde");
     expect(drain).not.toMatch(/has_group_marker\s*\?\s*[^:]*:\s*is_group/);
 
-    expect(drain).toContain("grupoLiberaIa");
+    expect(drain).toContain("groupAllowsAi");
   });
 
   it("the key default is OFF and the value is `=== true` (fail closed)", () => {
     const service = readFileSync("lib/grupos/servico.ts", "utf8");
-    expect(service).toMatch(/definirIaDoGrupo/);
+    expect(service).toMatch(/setGroupAi/);
     const ingest = readFileSync("lib/grupos/ingest.ts", "utf8");
-    expect(ingest).toContain("grupoLiberaIa");
+    expect(ingest).toContain("groupAllowsAi");
 
 
     expect(ingest).toContain("ai_agent.dispatch_requested");

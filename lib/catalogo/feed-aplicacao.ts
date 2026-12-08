@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import type { CamposDoProduto, PlanoDaRodada } from "@/lib/catalogo/feed";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
+import type { ProductFields, RoundPlan } from "@/lib/catalogo/feed";
+import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 
 
 
 
-export interface LinhaDoProduto {
+export interface ProductRow {
   id: string;
   organization_id: string;
   codigo: string;
@@ -23,7 +23,7 @@ export interface LinhaDoProduto {
 }
 
 
-export interface CamposDoUpdate {
+export interface UpdateFields {
   nome?: string;
   descricao?: string;
   preco_cents?: number;
@@ -34,25 +34,25 @@ export interface CamposDoUpdate {
 }
 
 
-export interface BancoDoFeed {
-  criar(row: LinhaDoProduto): Promise<string | null>;
-  atualizar(id: string, fields: CamposDoUpdate): Promise<string | null>;
+export interface FeedDatabase {
+  criar(row: ProductRow): Promise<string | null>;
+  atualizar(id: string, fields: UpdateFields): Promise<string | null>;
   desativar(ids: readonly string[]): Promise<string | null>;
 }
 
-export interface FalhaDaAplicacao {
+export interface ApplyFailure {
   referencia: string;
   motivo: string;
 }
 
-export interface ResultadoDaAplicacao {
+export interface ApplyResult {
   criados: string[];
   atualizados: string[];
   desativados: string[];
-  falhas: FalhaDaAplicacao[];
+  falhas: ApplyFailure[];
 }
 
-export interface ContextoDaAplicacao {
+export interface ApplyContext {
   orgId: string;
 
   moeda: string;
@@ -61,19 +61,19 @@ export interface ContextoDaAplicacao {
   requestId: string;
 }
 
-export async function aplicarPlano(
-  database: BancoDoFeed,
-  plan: PlanoDaRodada,
-  ctx: ContextoDaAplicacao,
-): Promise<ResultadoDaAplicacao> {
-  const result: ResultadoDaAplicacao = { criados: [], atualizados: [], desativados: [], falhas: [] };
+export async function applyPlan(
+  database: FeedDatabase,
+  plan: RoundPlan,
+  ctx: ApplyContext,
+): Promise<ApplyResult> {
+  const result: ApplyResult = { criados: [], atualizados: [], desativados: [], falhas: [] };
 
 
   const storePhotos = async (
     productId: string,
     urls: readonly string[],
   ): Promise<{ ok: true; caminhos: string[] } | { ok: false; motivo: string }> => {
-    const saved = await guardarFotosPorUrl({ orgId: ctx.orgId, produtoId: productId, urls, t: ctx.t });
+    const saved = await storePhotosByUrl({ orgId: ctx.orgId, produtoId: productId, urls, t: ctx.t });
     if (!saved.ok) return { ok: false, motivo: saved.motivo };
     return { ok: true, caminhos: saved.caminhos };
   };
@@ -109,7 +109,7 @@ export async function aplicarPlano(
 
 
       if (paths && paths.length > 0) {
-        await apagarDoBucket(ctx.orgId, id, paths, ctx.requestId);
+        await deleteFromBucket(ctx.orgId, id, paths, ctx.requestId);
       }
       result.falhas.push({ referencia: item.id_externo, motivo: error });
       continue;
@@ -118,7 +118,7 @@ export async function aplicarPlano(
   }
 
   for (const item of plan.atualizar) {
-    const fields: CamposDoUpdate = {};
+    const fields: UpdateFields = {};
     if (item.campos.nome !== undefined) fields.nome = item.campos.nome;
     if (item.campos.descricao !== undefined) fields.descricao = item.campos.descricao;
     if (item.campos.preco_cents !== undefined) fields.preco_cents = item.campos.preco_cents;
@@ -135,7 +135,7 @@ export async function aplicarPlano(
 
 
 
-    const query: CamposDoUpdate = item.mudou.includes("ativo") ? { ...fields, ativo: true } : fields;
+    const query: UpdateFields = item.mudou.includes("ativo") ? { ...fields, ativo: true } : fields;
 
     const error = await database.atualizar(item.id, query);
     if (error !== null) {
@@ -161,7 +161,7 @@ export async function aplicarPlano(
 }
 
 
-export const CAMPOS_QUE_O_FEED_ESCREVE: (keyof CamposDoProduto)[] = [
+export const FEED_WRITABLE_FIELDS: (keyof ProductFields)[] = [
   "nome",
   "descricao",
   "preco_cents",

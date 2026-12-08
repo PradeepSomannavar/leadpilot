@@ -10,8 +10,8 @@ vi.mock("./credentials", async (orig) => ({
   })),
 }));
 
-import { ErroDaTransmissao } from "../transmissao-tipos";
-import { destinatarioDoParceiro, transmissaoDoParceiro } from "./transmissao";
+import { BroadcastError } from "../transmissao-tipos";
+import { partnerRecipient, partnerBroadcast } from "./transmissao";
 
 const admin = {
   from: () => {
@@ -53,7 +53,7 @@ const ACCOUNTS = {
 describe("Create", () => {
   it("Sends the template with the value already in `components` and the same mapping value", async () => {
     responses = [ACCOUNTS, { status: 200, corpo: { success: true, broadcast: { id: "bc_1", status: "draft" } } }];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     const { id } = await ops.criar({
       nome: "Oferta da Cafeteira",
       modelo: {
@@ -82,7 +82,7 @@ describe("Create", () => {
 
   it("A template without variables carries only name and language", async () => {
     responses = [ACCOUNTS, { status: 200, corpo: { success: true, broadcast: { id: "bc_2" } } }];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await ops.criar({ nome: "x", modelo: { name: "oferta_cafeteira", language: "pt_BR", components: [], valoresDoCorpo: [] } });
     const bodyLocal = calls.at(-1)!.corpo as { template: unknown };
     expect(bodyLocal.template).toEqual({ name: "oferta_cafeteira", language: "pt_BR" });
@@ -92,7 +92,7 @@ describe("Create", () => {
 describe("Add, send, read", () => {
   it("Phones use E.164 with `+` and outcomes are aggregated", async () => {
     responses = [{ status: 200, corpo: { success: true, added: 2, skipped: 1 } }];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     const r = await ops.adicionar("bc_1", ["+5511987654321", "5511912345678", "+55 11 90000 0000"]);
     expect(r).toEqual({ adicionados: 2, pulados: 1 });
     expect(calls[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/recipients");
@@ -104,9 +104,9 @@ describe("Add, send, read", () => {
       { status: 200, corpo: { success: true, status: "completed", sent: 2, failed: 0, recipientCount: 2 } },
       { status: 200, corpo: { success: true, broadcast: { id: "bc_1", status: "paused_by_meta" } } },
     ];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     expect(await ops.enviar("bc_1")).toEqual({ estado: "completed" });
-    await expect(ops.ler("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
+    await expect(ops.ler("bc_1")).rejects.toBeInstanceOf(BroadcastError);
   });
 
   it("Provider rejection becomes ErroDaTransmissao with status and code — 429 means rate limiting", async () => {
@@ -114,7 +114,7 @@ describe("Add, send, read", () => {
       { status: 403, corpo: { error: "Monthly message allowance exceeded", code: "message_allowance_exceeded" } },
       { status: 429, corpo: { error: "Rate limit exceeded" } },
     ];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     const rejection = await ops.enviar("bc_1").catch((e: unknown) => e);
     expect(rejection).toMatchObject({ status: 403, codigo: "message_allowance_exceeded", ehLimiteDeVelocidade: false });
     const limitLocal = await ops.enviar("bc_1").catch((e: unknown) => e);
@@ -125,7 +125,7 @@ describe("Add, send, read", () => {
 describe("Per-recipient report", () => {
   it("Reads the row as real evidence delivered it", () => {
     expect(
-      destinatarioDoParceiro({
+      partnerRecipient({
         id: "6ad297966c6c507b49d606a0",
         platformIdentifier: "5511912345678",
         contactName: "+5511912345678",
@@ -151,7 +151,7 @@ describe("Per-recipient report", () => {
 
   it("A failure brings numeric code as text and explanation before the short message", () => {
     expect(
-      destinatarioDoParceiro({
+      partnerRecipient({
         platformIdentifier: "5511900000000",
         status: "failed",
         errorCode: 131049,
@@ -162,8 +162,8 @@ describe("Per-recipient report", () => {
   });
 
   it("A row without phone or with unknown status vocabulary is ignored", () => {
-    expect(destinatarioDoParceiro({ status: "sent" })).toBeNull();
-    expect(destinatarioDoParceiro({ platformIdentifier: "5511900000000", status: "queued_somewhere" })).toBeNull();
+    expect(partnerRecipient({ status: "sent" })).toBeNull();
+    expect(partnerRecipient({ platformIdentifier: "5511900000000", status: "queued_somewhere" })).toBeNull();
   });
 
   it("The page states received row count, which advances `pular` regardless of readability", async () => {
@@ -177,7 +177,7 @@ describe("Per-recipient report", () => {
         },
       },
     ];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     const p = await ops.destinatarios("bc_1", { pular: 0, quantos: 2 });
     expect(p.lidos).toBe(2);
     expect(p.itens).toHaveLength(1);
@@ -187,7 +187,7 @@ describe("Per-recipient report", () => {
   });
 
   it("A response lacking a list or pagination does not become an empty page", async () => {
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     for (const bodyLocal2 of [
       { success: true },
       { success: true, recipients: [] },
@@ -204,7 +204,7 @@ describe("Per-recipient report", () => {
 
   it("Without pagination `total`, total remains unknown", async () => {
     responses = [{ status: 200, corpo: { success: true, recipients: [], pagination: { hasMore: false } } }];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await expect(ops.destinatarios("bc_1", { pular: 0, quantos: 2 })).resolves.toMatchObject({ lidos: 0, total: null });
   });
 });
@@ -212,21 +212,21 @@ describe("Per-recipient report", () => {
 describe("Cancel", () => {
   it("400 for already finished or still draft is not a cancellation failure", async () => {
     responses = [{ status: 400, corpo: { error: "Cannot cancel in current status" } }];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await expect(ops.cancelar("bc_1")).resolves.toBeUndefined();
     expect(calls[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/cancel");
   });
 
   it("Other rejection propagates so the campaign records inability to stop the provider", async () => {
     responses = [{ status: 500, corpo: { error: "boom" } }];
-    const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
-    await expect(ops.cancelar("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
+    const ops = (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    await expect(ops.cancelar("bc_1")).rejects.toBeInstanceOf(BroadcastError);
   });
 });
 
 describe("Discard", () => {
   const open = async () =>
-    (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
+    (await partnerBroadcast(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
 
   it("Deletes the draft using the specified DELETE", async () => {
     const ops = await open();
@@ -246,6 +246,6 @@ describe("Discard", () => {
 
   it("Other rejection propagates instead of forgetting the ID while the draft remains", async () => {
     responses = [{ status: 500, corpo: { error: "boom" } }];
-    await expect((await open()).descartar("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
+    await expect((await open()).descartar("bc_1")).rejects.toBeInstanceOf(BroadcastError);
   });
 });

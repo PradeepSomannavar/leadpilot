@@ -2,16 +2,16 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PrevisaoDoFunil } from "@/hooks/metrics/usePrevisaoFunil";
+import type { PipelineForecast } from "@/hooks/metrics/usePrevisaoFunil";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-let data: PrevisaoDoFunil;
+let data: PipelineForecast;
 vi.mock("@/hooks/metrics/usePrevisaoFunil", () => ({
-  usePrevisaoFunil: () => ({ data: data, isLoading: false, isError: false }),
+  usePipelineForecast: () => ({ data: data, isLoading: false, isError: false }),
 }));
 
-import { PrevisaoPanel } from "@/app/app/metrics/_components/PrevisaoPanel";
+import { ForecastPanel } from "@/app/app/metrics/_components/PrevisaoPanel";
 
 
 const withoutNbsp = (s: string) => s.replace(/[\u00A0\u202F]/g, " ");
@@ -34,7 +34,7 @@ function bucketOf(
   };
 }
 
-function previsao(bucket: ReturnType<typeof bucketOf>): PrevisaoDoFunil {
+function previsao(bucket: ReturnType<typeof bucketOf>): PipelineForecast {
   return {
     pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     fonte: "etapa",
@@ -58,7 +58,7 @@ describe("forecast dashboard in Metrics", () => {
 
 
     data = previsao(bucketOf("PYG", 25_000_000, 12_500_000, 5_000_000, 2_500_000));
-    render(<PrevisaoPanel />);
+    render(<ForecastPanel />);
 
     expect(celulasOf("2026-10")).toEqual([
       "2026-10",
@@ -84,7 +84,7 @@ describe("forecast dashboard in Metrics", () => {
   it("⭐ the two installments are SIDE BY SIDE by month and currency, and the sum does not appear", () => {
 
     data = previsao(bucketOf("BRL", 300_000, 150_000, 50_000, 25_000));
-    render(<PrevisaoPanel />);
+    render(<ForecastPanel />);
 
     expect(celulasOf("2026-10")).toEqual([
       "2026-10",
@@ -106,7 +106,7 @@ describe("forecast dashboard in Metrics", () => {
 
   it("in real it continues to come out in real, with cents", () => {
     data = previsao(bucketOf("BRL", 24_990, 12_495));
-    render(<PrevisaoPanel />);
+    render(<ForecastPanel />);
 
     const text = withoutNbsp(document.body.textContent ?? "");
     expect(text).toContain("BRL: R$ 124,95 · gross R$ 249,90 · 2 deals");
@@ -117,7 +117,7 @@ describe("forecast dashboard in Metrics", () => {
       ...previsao(bucketOf("BRL", 100_000, 50_000)),
       recorrencia_nao_mensal: [{ moeda: "BRL", bruto_cents: 120_000, ponderado_cents: 60_000, n: 1 }],
     };
-    render(<PrevisaoPanel />);
+    render(<ForecastPanel />);
 
     const text = withoutNbsp(document.body.textContent ?? "");
     expect(text).toContain("Non-monthly recurring — not included in the monthly projection");
@@ -126,14 +126,14 @@ describe("forecast dashboard in Metrics", () => {
 
   it("⭐ prediction of a cut notifies on the screen (#4322); the complete one does not receive a warning", () => {
     data = { ...previsao(bucketOf("BRL", 100_000, 50_000)), truncado: true };
-    const { unmount } = render(<PrevisaoPanel />);
+    const { unmount } = render(<ForecastPanel />);
     expect(screen.getByTestId("previsao-truncada").textContent).toContain(
       "The values below are partial.",
     );
     unmount();
 
     data = previsao(bucketOf("BRL", 100_000, 50_000));
-    render(<PrevisaoPanel />);
+    render(<ForecastPanel />);
     expect(screen.queryByTestId("previsao-truncada")).toBeNull();
   });
 });

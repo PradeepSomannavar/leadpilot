@@ -7,18 +7,18 @@ const { salvar: save } = vi.hoisted(() => ({
 
 vi.mock("@/hooks/ai/useSkills", () => ({
   useSkill: vi.fn(),
-  useSalvarSkill: vi.fn(() => save),
+  useSaveSkill: vi.fn(() => save),
   useSkillVersions: vi.fn(() => ({ data: [], isLoading: false })),
-  useRestaurarSkill: vi.fn(() => ({ isPending: false })),
+  useRestoreSkill: vi.fn(() => ({ isPending: false })),
 }));
 
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-import { EditorDeSkill } from "@/app/app/ai/skills/_components/EditorDeSkill";
+import { SkillEditor } from "@/app/app/ai/skills/_components/EditorDeSkill";
 import { useSkill } from "@/hooks/ai/useSkills";
 
 const MANIFEST = [
@@ -65,7 +65,7 @@ function skillWithoutPackage() {
 
 function open(skill: unknown) {
   vi.mocked(useSkill).mockReturnValue(skill as never);
-  return render(<EditorDeSkill nome="catalogo" aberto aoMudarAberto={() => undefined} />);
+  return render(<SkillEditor nome="catalogo" aberto aoMudarAberto={() => undefined} />);
 }
 
 beforeEach(() => {

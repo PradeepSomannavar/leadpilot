@@ -25,7 +25,7 @@ import { ACTION_LABELS, type ActionType } from "../../../_components/labels";
  * A cara de cada caixa do designer — o MESMO vocabulário visual do construtor
  * de follow-up (`app/app/ai/followups/[id]/_components/nodes/nodeVisuals.ts`) …
  */
-export interface VisualDaCaixa {
+export interface BoxVisual {
   icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
   chipClassName: string;
   borderClassName: string;
@@ -39,12 +39,12 @@ const INFO = { chipClassName: "bg-info-bg text-info-fg", borderClassName: "borde
 const AVISO = { chipClassName: "bg-warning-bg text-warning-fg", borderClassName: "border-l-warning" };
 const SUCESSO = { chipClassName: "bg-success-bg text-success-fg", borderClassName: "border-l-success" };
 
-export const VISUAL_DO_GATILHO: VisualDaCaixa = { icon: Play, paleta: "Trigger", ...ACCENT };
-export const VISUAL_DAS_CONDICOES: VisualDaCaixa = { icon: Funnel, paleta: "Terms", ...AVISO };
+export const TRIGGER_VISUAL: BoxVisual = { icon: Play, paleta: "Trigger", ...ACCENT };
+export const CONDITIONS_VISUAL: BoxVisual = { icon: Funnel, paleta: "Terms", ...AVISO };
 /** O passo que hoje só nasce pela API: aparece, mas não está na paleta. */
-export const VISUAL_DA_IA: VisualDaCaixa = { icon: Brain, paleta: "The AI decides", ...ACCENT_SOLIDO };
+export const AI_VISUAL: BoxVisual = { icon: Brain, paleta: "The AI decides", ...ACCENT_SOLIDO };
 
-export const VISUAL_DA_ACAO: Record<ActionType, VisualDaCaixa> = {
+export const ACTION_VISUAL: Record<ActionType, BoxVisual> = {
   create_or_move_lead: { icon: Kanban, paleta: "Create/move lead", ...INFO },
   send_whatsapp_message: { icon: PaperPlaneTilt, paleta: "WhatsApp message", ...SUCESSO },
   send_email: { icon: EnvelopeSimple, paleta: "Send email", ...SUCESSO },
@@ -69,9 +69,9 @@ export const VISUAL_DA_ACAO: Record<ActionType, VisualDaCaixa> = {
 };
 
 /** A ordem da paleta: a mesma do seletor "Adicionar ação" do editor de hoje. */
-export const ACOES_DA_PALETA = Object.keys(ACTION_LABELS) as ActionType[];
+export const PALETTE_ACTIONS = Object.keys(ACTION_LABELS) as ActionType[];
 
-export function visualDaAcao(tipo: string): VisualDaCaixa {
-  if (tipo === "ai_decide") return VISUAL_DA_IA;
-  return VISUAL_DA_ACAO[tipo as ActionType] ?? { icon: Play, paleta: tipo, ...AVISO };
+export function actionVisual(tipo: string): BoxVisual {
+  if (tipo === "ai_decide") return AI_VISUAL;
+  return ACTION_VISUAL[tipo as ActionType] ?? { icon: Play, paleta: tipo, ...AVISO };
 }

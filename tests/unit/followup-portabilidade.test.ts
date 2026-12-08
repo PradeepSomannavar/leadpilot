@@ -5,18 +5,18 @@ import { join } from "node:path";
 import type { FlowGraph, FlowNode } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import {
-  FORMATO_DO_ARQUIVO,
-  arquivoDeFluxoSchema,
-  idsCitados,
-  montarArquivoDeFluxo,
-  nomeDoArquivo,
-  nomeDoImportado,
-  problemasDoArquivo,
-  reconciliarComAConta,
+  FILE_FORMAT,
+  flowFileSchema,
+  referencedIds,
+  buildFlowFile,
+  fileName,
+  importedName,
+  fileIssues,
+  reconcileWithAccount,
   zodNoIdioma,
-  resolverPorNome,
-  type ContextoDaConta,
-  type NomesDaOrigem,
+  resolveByName,
+  type AccountContext,
+  type SourceNames,
 } from "@/lib/followup/portabilidade";
 
 const STAGE_ORIGIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -44,14 +44,14 @@ function graph(extra: FlowNode[]): FlowGraph {
   return { nodes, edges };
 }
 
-const namesEmpty = (): NomesDaOrigem => ({
+const namesEmpty = (): SourceNames => ({
   stages: new Map(),
   templates: new Map(),
   flows: new Map(),
   event_types: new Map(),
 });
 
-const accountEmpty = (): ContextoDaConta => ({
+const accountEmpty = (): AccountContext => ({
   stages: new Map(),
   templates: new Map(),
   users: new Set(),
@@ -60,7 +60,7 @@ const accountEmpty = (): ContextoDaConta => ({
 });
 
 function exportValue(g: FlowGraph, names = namesEmpty(), trigger: unknown = { kind: "manual" }) {
-  return montarArquivoDeFluxo(
+  return buildFlowFile(
     {
       name: "Recuperação",
       surface: "followup",
@@ -75,8 +75,8 @@ function exportValue(g: FlowGraph, names = namesEmpty(), trigger: unknown = { ki
 
 
 function idaAndReturns(file: unknown) {
-  const parsed = arquivoDeFluxoSchema.safeParse(JSON.parse(JSON.stringify(file)));
-  if (!parsed.success) throw new Error(problemasDoArquivo(parsed.error).join("\n"));
+  const parsed = flowFileSchema.safeParse(JSON.parse(JSON.stringify(file)));
+  if (!parsed.success) throw new Error(fileIssues(parsed.error).join("\n"));
   return parsed.data;
 }
 
@@ -106,7 +106,7 @@ describe("export", () => {
       },
     ]);
     const file = idaAndReturns(exportValue(g));
-    expect(file.format).toBe(FORMATO_DO_ARQUIVO);
+    expect(file.format).toBe(FILE_FORMAT);
     expect(file.flow.graph).toEqual(g);
     expect(file.flow.trigger_config).toEqual({ kind: "manual" });
     expect(file.references).toBeUndefined();
@@ -116,7 +116,7 @@ describe("export", () => {
     const g = graph([
       { id: "a1", type: "action", label: "Message", position: post, config: { mode: "text", body: "Hi!" } },
     ]);
-    const enabled = montarArquivoDeFluxo(
+    const enabled = buildFlowFile(
       { name: "Stage", surface: "followup", handoff_policy: "pause", send_when_assigned: true, trigger_config: { kind: "manual" }, graph: g },
       namesEmpty(),
       new Date("2026-10-17T12:00:00Z"),
@@ -161,10 +161,10 @@ describe("export", () => {
   });
 
   it("file name without accent or character that the file system refuses", () => {
-    expect(nomeDoArquivo("Recuperação / Carrinho: 2ª vez")).toBe(
+    expect(fileName("Recuperação / Carrinho: 2ª vez")).toBe(
       "recuperacao-carrinho-2-vez.fluxo.json",
     );
-    expect(nomeDoArquivo("***")).toBe("fluxo.fluxo.json");
+    expect(fileName("***")).toBe("fluxo.fluxo.json");
   });
 
   it("idsCitados reads condition step, booking model, person, next flow and step trigger", () => {
@@ -209,7 +209,7 @@ describe("export", () => {
         ao_finalizar: { tipo: "proximo_fluxo", fluxo: FLOW_ORIGIN },
       },
     };
-    const ids = idsCitados(g, { kind: "stage_change", params: { stage_id: STAGE_DESTINATION } });
+    const ids = referencedIds(g, { kind: "stage_change", params: { stage_id: STAGE_DESTINATION } });
     expect([...ids.stages].sort()).toEqual([STAGE_ORIGIN, STAGE_DESTINATION].sort());
     expect([...ids.templates]).toEqual([TEMPLATE_ORIGIN]);
     expect([...ids.users]).toEqual([PERSON_ORIGIN]);
@@ -219,10 +219,10 @@ describe("export", () => {
 
 describe("import: invalid file", () => {
   it("rejects what is not of this format, saying where", () => {
-    const r = arquivoDeFluxoSchema.safeParse({ format: "outro", version: 1, flow: {} });
+    const r = flowFileSchema.safeParse({ format: "outro", version: 1, flow: {} });
     expect(r.success).toBe(false);
     if (!r.success) {
-      const problems = problemasDoArquivo(r.error);
+      const problems = fileIssues(r.error);
       expect(problems.some((p) => p.startsWith("format"))).toBe(true);
     }
   });
@@ -236,9 +236,9 @@ describe("import: invalid file", () => {
       priority: 0,
       condition: { type: "always" },
     });
-    const r = arquivoDeFluxoSchema.safeParse(JSON.parse(JSON.stringify(exportValue(g))));
+    const r = flowFileSchema.safeParse(JSON.parse(JSON.stringify(exportValue(g))));
     expect(r.success).toBe(false);
-    if (!r.success) expect(problemasDoArquivo(r.error).join("\n")).toContain("nao-existe");
+    if (!r.success) expect(fileIssues(r.error).join("\n")).toContain("nao-existe");
   });
 
   it("refuses to wait below the 5-minute floor, with the path to the field", () => {
@@ -250,10 +250,10 @@ describe("import: invalid file", () => {
       position: post,
       config: { mode: "fixed", duration_ms: 1000 },
     });
-    const r = arquivoDeFluxoSchema.safeParse(file);
+    const r = flowFileSchema.safeParse(file);
     expect(r.success).toBe(false);
     if (!r.success)
-      expect(problemasDoArquivo(r.error)[0]).toMatch(/^flow\.graph\.nodes\.1\.config/);
+      expect(fileIssues(r.error)[0]).toMatch(/^flow\.graph\.nodes\.1\.config/);
   });
 });
 
@@ -278,10 +278,10 @@ describe("import: problems come out in the language of the reader", () => {
 
 
   it("file of another format: no lines are in English", () => {
-    const r = arquivoDeFluxoSchema.safeParse({ format: "outro", version: 1, flow: {} }, zodNoIdioma("en"));
+    const r = flowFileSchema.safeParse({ format: "outro", version: 1, flow: {} }, zodNoIdioma("en"));
     expect(r.success).toBe(false);
     if (!r.success)
-      expect(problemasDoArquivo(r.error)).toEqual([
+      expect(fileIssues(r.error)).toEqual([
         'format: Invalid input: expected "followup_flow"',
         "flow.name: Invalid input: expected string, received undefined",
         "flow.graph: Invalid input: expected object, received undefined",
@@ -303,7 +303,7 @@ describe("import: references", () => {
     ]);
     const account = accountEmpty();
     account.stages.set(STAGE_ORIGIN, "Proposta · Funil de Vendas");
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g)), account);
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), account);
     expect(r.graph).toEqual(g);
     expect(r.pendencias).toEqual([]);
   });
@@ -322,7 +322,7 @@ describe("import: references", () => {
     names.stages.set(STAGE_ORIGIN, "Negociação · Funil de Vendas");
     const account = accountEmpty();
     account.stages.set(STAGE_DESTINATION, "negociacao · funil de vendas");
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g, names)), account);
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g, names)), account);
     const move = r.graph.nodes.find((n) => n.id === "m1");
     expect(move?.type === "move_lead" && move.config.stage_id).toBe(STAGE_DESTINATION);
     expect(r.pendencias).toEqual([
@@ -345,7 +345,7 @@ describe("import: references", () => {
         config: { stage_id: STAGE_ORIGIN },
       },
     ]);
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g)), accountEmpty());
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
     const move = r.graph.nodes.find((n) => n.id === "m1");
     expect(move?.type === "move_lead" && move.config.stage_id).toBe("");
     expect(r.pendencias[0]).toMatchObject({ codigo: "etapa_nao_encontrada", bloqueia: true });
@@ -358,13 +358,13 @@ describe("import: references", () => {
       [STAGE_DESTINATION, "Proposta · Funil A"],
       [STAGE_ORIGIN, "Proposta · Funil B"],
     ]);
-    expect(resolverPorNome("Proposta · Funil C", fromHere)).toBeNull();
-    expect(resolverPorNome("Proposta · Funil A", fromHere)).toBe(STAGE_DESTINATION);
+    expect(resolveByName("Proposta · Funil C", fromHere)).toBeNull();
+    expect(resolveByName("Proposta · Funil A", fromHere)).toBe(STAGE_DESTINATION);
   });
 
   it("stage alone (without the same funnel) only matches when it is unique in the account", () => {
     const fromHere = new Map([[STAGE_DESTINATION, "Proposta · Vendas"]]);
-    expect(resolverPorNome("Proposta · Comercial", fromHere)).toBe(STAGE_DESTINATION);
+    expect(resolveByName("Proposta · Comercial", fromHere)).toBe(STAGE_DESTINATION);
   });
 
   it("missing reservation model leaves the node; missing main model stays and blocks", () => {
@@ -384,7 +384,7 @@ describe("import: references", () => {
         config: { mode: "template", template_id: TEMPLATE_ORIGIN },
       },
     ]);
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g)), accountEmpty());
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
     const ia = r.graph.nodes.find((n) => n.id === "a1");
     const template = r.graph.nodes.find((n) => n.id === "a2");
     expect(ia?.type === "action" && ia.config).toEqual({ mode: "ai_message", prompt_hint: "x" });
@@ -412,7 +412,7 @@ describe("import: references", () => {
     names.templates.set(TEMPLATE_ORIGIN, "Boas-vindas");
     const account = accountEmpty();
     account.templates.set(TEMPLATE_DESTINATION, "Boas-vindas");
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g, names)), account);
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g, names)), account);
     const template = r.graph.nodes.find((n) => n.id === "a2");
     expect(
       template?.type === "action" && template.config.mode === "template" && template.config.template_id,
@@ -434,7 +434,7 @@ describe("import: references", () => {
         },
       },
     ]);
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g)), accountEmpty());
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
     const task = r.graph.nodes.find((n) => n.id === "it");
     expect(task?.type === "internal_task" && task.config.atribuir_a).toBe("dono_do_lead");
     expect(r.pendencias[0]).toMatchObject({ codigo: "responsavel_trocado", bloqueia: false });
@@ -452,7 +452,7 @@ describe("import: references", () => {
         ao_finalizar: { tipo: "proximo_fluxo", fluxo: FLOW_ORIGIN },
       },
     };
-    const r = reconciliarComAConta(idaAndReturns(exportValue(g)), accountEmpty());
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
     const end = r.graph.nodes.find((n) => n.id === "e1");
     expect(end?.type === "end" && end.config.ao_finalizar).toEqual({ tipo: "nada" });
   });
@@ -465,7 +465,7 @@ describe("import: references", () => {
         cancel_on_reply: true,
       }),
     );
-    const r = reconciliarComAConta(file, accountEmpty());
+    const r = reconcileWithAccount(file, accountEmpty());
     expect(r.trigger_config).toEqual({ kind: "manual", cancel_on_reply: true });
     expect(r.pendencias).toEqual([{ codigo: "gatilho_trocado_para_manual", bloqueia: true }]);
   });
@@ -478,7 +478,7 @@ describe("import: references", () => {
     const file = idaAndReturns(
       exportValue(graph([]), names, { kind: "stage_change", params: { stage_id: STAGE_ORIGIN } }),
     );
-    const r = reconciliarComAConta(file, account);
+    const r = reconcileWithAccount(file, account);
     expect(r.trigger_config).toEqual({ kind: "stage_change", params: { stage_id: STAGE_DESTINATION } });
   });
 
@@ -489,19 +489,19 @@ describe("import: references", () => {
         params: { event_type_ids: [STAGE_ORIGIN] },
       }),
     );
-    const r = reconciliarComAConta(file, accountEmpty());
+    const r = reconcileWithAccount(file, accountEmpty());
     expect(r.trigger_config.kind).toBe("manual");
   });
 });
 
 describe("name of the imported", () => {
   it("keeps the name free and suffixes the busy", () => {
-    expect(nomeDoImportado("Recuperação", [])).toBe("Recuperação");
-    expect(nomeDoImportado("Recuperação", ["Recuperação"])).toBe("Recuperação (importado)");
-    expect(nomeDoImportado("Recuperação", ["Recuperação", "Recuperação (importado)"])).toBe(
+    expect(importedName("Recuperação", [])).toBe("Recuperação");
+    expect(importedName("Recuperação", ["Recuperação"])).toBe("Recuperação (importado)");
+    expect(importedName("Recuperação", ["Recuperação", "Recuperação (importado)"])).toBe(
       "Recuperação (importado 2)",
     );
-    expect(nomeDoImportado("x".repeat(80), ["x".repeat(80)]).length).toBeLessThanOrEqual(80);
+    expect(importedName("x".repeat(80), ["x".repeat(80)]).length).toBeLessThanOrEqual(80);
   });
 });
 
@@ -514,7 +514,7 @@ describe("the documentation example", () => {
       ),
     );
     const file = idaAndReturns(bruto);
-    const r = reconciliarComAConta(file, accountEmpty());
+    const r = reconcileWithAccount(file, accountEmpty());
     expect(r.pendencias).toEqual([]);
     expect(validateFlowForPublish(r.graph, {}).ok).toBe(true);
   });

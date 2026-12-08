@@ -7,13 +7,13 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { MODELOS_BASE } from "@/lib/propostas/modelos/catalogo-base";
-import { listarModelosDaOrganizacao } from "@/lib/propostas/modelos/catalogo-da-organizacao";
-import { proximaVersao, secaoSchema, secoesParaGravar } from "@/lib/propostas/modelos/gravacao";
-import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
-import { slugDaEmpresa, validarModelo } from "@/lib/propostas/modelos/validar-modelo";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { BASE_TEMPLATES } from "@/lib/propostas/modelos/catalogo-base";
+import { listOrganizationTemplates } from "@/lib/propostas/modelos/catalogo-da-organizacao";
+import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/propostas/modelos/gravacao";
+import { TEMPLATE_LABEL } from "@/lib/propostas/modelos/rotulos";
+import { companySlug, validateTemplate } from "@/lib/propostas/modelos/validar-modelo";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ const postSchema = z.union([
     acao: z.literal("novo"),
     nome: z.string().max(200),
     descricao: z.string().max(300).nullable().optional(),
-    sections: z.array(secaoSchema).max(40).optional(),
+    sections: z.array(sectionSchema).max(40).optional(),
     section_order: z.array(z.string().max(60)).max(40).optional(),
   }),
   z.object({ acao: z.union([z.literal("ocultar"), z.literal("mostrar")]), slug: z.string().min(1).max(100) }),
@@ -44,10 +44,10 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledSetting = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
   const admin = createAdminClient();
-  return ok(await listarModelosDaOrganizacao(admin, authz.org.orgId), { requestId });
+  return ok(await listOrganizationTemplates(admin, authz.org.orgId), { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -57,9 +57,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledSetting = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledSetting) return disabledSetting;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   const parsed = postSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // it still resolves for proposals that already use it.
   if (parsed.data.acao === "ocultar" || parsed.data.acao === "mostrar") {
     const slug = parsed.data.slug;
-    if (!Object.hasOwn(ROTULO_DO_MODELO, slug)) {
+    if (!Object.hasOwn(TEMPLATE_LABEL, slug)) {
       return fail("validation_failed", t("Unknown template."), 422, { requestId });
     }
     const { data: existingValue } = await admin.from("organizations").select("settings").eq("id", orgId).maybeSingle();
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   let row: Record<string, unknown>;
   if (parsed.data.acao === "personalizar") {
     const slug = parsed.data.base_slug;
-    if (!Object.hasOwn(MODELOS_BASE, slug)) return fail("not_found", t("Platform template not found."), 404, { requestId });
+    if (!Object.hasOwn(BASE_TEMPLATES, slug)) return fail("not_found", t("Platform template not found."), 404, { requestId });
     const { data: isActive } = await admin
       .from("proposal_templates")
       .select("id")
@@ -116,16 +116,16 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("is_active", true)
       .maybeSingle();
     if (isActive) return fail("state_conflict", t("This template has already been customized."), 409, { requestId });
-    const base = MODELOS_BASE[slug]!;
+    const base = BASE_TEMPLATES[slug]!;
     row = {
       organization_id: orgId,
       slug,
-      version: await proximaVersao(admin, orgId, slug),
+      version: await nextVersion(admin, orgId, slug),
       base_slug: slug,
       base_version: base.version,
-      nome: ROTULO_DO_MODELO[slug] ?? null,
+      nome: TEMPLATE_LABEL[slug] ?? null,
       descricao: null,
-      sections: secoesParaGravar(base.sections),
+      sections: sectionsToSave(base.sections),
       section_order: base.sectionOrder,
       is_active: true,
     };
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const displayName = parsed.data.nome.trim();
     const sections = parsed.data.sections ?? [INITIAL_SECTION];
     const sectionOrder = parsed.data.section_order ?? sections.map((s) => s.id);
-    const validationErrors = validarModelo({
+    const validationErrors = validateTemplate({
       nome: displayName,
       descricao: parsed.data.descricao ?? null,
       sections: sections.map((s) => ({ ...s, titleEs: null, bodyEs: null })),
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (validationErrors.length > 0) {
       return fail("validation_failed", t("The template has problems."), 422, { requestId, details: { erros: validationErrors } });
     }
-    let slug = slugDaEmpresa(displayName);
+    let slug = companySlug(displayName);
     for (let n = 2; n <= 9; n++) {
       const { data: exists } = await admin
         .from("proposal_templates")
@@ -152,17 +152,17 @@ export async function POST(req: NextRequest): Promise<Response> {
         .eq("is_active", true)
         .maybeSingle();
       if (!exists) break;
-      slug = `${slugDaEmpresa(displayName).slice(0, 57)}_${n}`;
+      slug = `${companySlug(displayName).slice(0, 57)}_${n}`;
     }
     row = {
       organization_id: orgId,
       slug,
-      version: await proximaVersao(admin, orgId, slug),
+      version: await nextVersion(admin, orgId, slug),
       base_slug: null,
       base_version: null,
       nome: displayName,
       descricao: parsed.data.descricao ?? null,
-      sections: secoesParaGravar(sections),
+      sections: sectionsToSave(sections),
       section_order: sectionOrder,
       is_active: true,
     };

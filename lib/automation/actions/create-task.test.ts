@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ActionCtx } from "@/lib/automation/types";
 
-vi.mock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna: vi.fn() }));
+vi.mock("@/lib/tarefas/criar-tarefa", () => ({ createInternalTask: vi.fn() }));
 
-import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
+import { createInternalTask } from "@/lib/tarefas/criar-tarefa";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-task";
 
-const create = vi.mocked(criarTarefaInterna);
+const create = vi.mocked(createInternalTask);
 const CONFIG = { titulo: "Turn on", vence_em_dias: 1, atribuir_a: "dono_do_lead", prioridade: "high" };
 
 function ctx(): ActionCtx {

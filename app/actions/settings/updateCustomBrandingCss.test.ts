@@ -4,17 +4,17 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   headers: vi.fn(),
   loadAuthUser: vi.fn(),
-  escritaDeAdminOuRecusa: vi.fn(),
+  requireAdminWriteOrReject: vi.fn(),
   gravarPelaTela: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: mocks.escritaDeAdminOuRecusa,
+  requireAdminWriteOrReject: mocks.requireAdminWriteOrReject,
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
-vi.mock("@/lib/instalacao/config", () => ({ gravarPelaTela: mocks.gravarPelaTela }));
+vi.mock("@/lib/instalacao/config", () => ({ saveFromScreen: mocks.gravarPelaTela }));
 
 import { updateCustomBrandingCss } from "./updateCustomBrandingCss";
 
@@ -25,7 +25,7 @@ describe("updateCustomBrandingCss", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.headers.mockResolvedValue(new Headers({ "x-request-id": "req-test" }));
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({
+    mocks.requireAdminWriteOrReject.mockResolvedValue({
       ok: true,
       ctx: { user: ADMIN, platformAdmin: { scope: "full" } },
     });
@@ -41,7 +41,7 @@ describe("updateCustomBrandingCss", () => {
   });
 
   it("users without write access receive the rejection, not the validator message", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden" });
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "forbidden" });
 
     for (const entrada of ["body { color: red; }", { css: CSS } as never]) {
       expect(await updateCustomBrandingCss(entrada)).toEqual({
@@ -53,7 +53,7 @@ describe("updateCustomBrandingCss", () => {
   });
 
   it("rejects insufficient platform scope", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden_scope" });
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "forbidden_scope" });
 
     const result = await updateCustomBrandingCss(CSS);
 
@@ -66,7 +66,7 @@ describe("updateCustomBrandingCss", () => {
   });
 
   it("rejects a session with pending two-step verification", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "mfa_required" });
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "mfa_required" });
 
     const result = await updateCustomBrandingCss(CSS);
 

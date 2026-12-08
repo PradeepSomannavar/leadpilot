@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  encontrarContatosDuplicados,
-  encontrarParecidosPorNome,
-  identidadeForteConflita,
-  type ContatoParaDeduplicar,
+  findDuplicateContacts,
+  findSimilarByName,
+  strongIdentityConflicts,
+  type ContactForDeduplication,
 } from "@/lib/contacts/duplicados";
-import { duplicadosPorNomeLigado } from "@/lib/schemas/settings";
+import { isDuplicateDetectionByNameEnabled } from "@/lib/schemas/settings";
 
-function contact(id: string, fields: Partial<ContatoParaDeduplicar> = {}): ContatoParaDeduplicar {
+function contact(id: string, fields: Partial<ContactForDeduplication> = {}): ContactForDeduplication {
   return {
     id,
     name: null,
@@ -32,14 +32,14 @@ describe("#4138 · the company option", () => {
   it("1. missing, false, the string \"true\" and garbage are OFF; only the boolean true turns on", () => {
 
 
-    expect(duplicadosPorNomeLigado(undefined)).toBe(false);
-    expect(duplicadosPorNomeLigado({})).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: {} })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: false } })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: "true" } })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: 1 } })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: [] })).toBe(false);
-    expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: true } })).toBe(true);
+    expect(isDuplicateDetectionByNameEnabled(undefined)).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({})).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: {} })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: false } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: "true" } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: 1 } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: [] })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { duplicados_por_nome: true } })).toBe(true);
   });
 
   it("2. the option coexists with other CRM rules without deleting any", () => {
@@ -48,20 +48,20 @@ describe("#4138 · the company option", () => {
     const settings = {
       crm: { cliente_pela_agenda: true, duplicados_por_nome: true, pos_venda_dias: 7 },
     };
-    expect(duplicadosPorNomeLigado(settings)).toBe(true);
-    expect(duplicadosPorNomeLigado({ crm: { ...settings.crm, duplicados_por_nome: false } })).toBe(false);
+    expect(isDuplicateDetectionByNameEnabled(settings)).toBe(true);
+    expect(isDuplicateDetectionByNameEnabled({ crm: { ...settings.crm, duplicados_por_nome: false } })).toBe(false);
   });
 });
 
 describe("#4138 · strong identity that contradicts itself", () => {
   it("3. ⭐ different phone number on both sides: the name STILL forms a pair (landline and cell phone)", () => {
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Clínica Santos Odontologia", phone_number: "+553****0010" }),
       contact("b", { name: "Santos Odontologia Clínica", phone_number: "+553****0020" }),
     ]);
     expect(pairs).toHaveLength(1);
     expect(
-      identidadeForteConflita(
+      strongIdentityConflicts(
         { phone_number: "+553****0010", cpf_hash: null },
         { phone_number: "+553****0020", cpf_hash: null },
       ),
@@ -71,7 +71,7 @@ describe("#4138 · strong identity that contradicts itself", () => {
   it("4. ⭐ Different CPF on both sides: two documents, two registrations — does not suggest", () => {
 
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Clínica Santos Odontologia", cpf_hash: "hash-do-cpf-de-a" }),
       contact("b", { name: "Santos Odontologia Clínica", cpf_hash: "hash-do-cpf-de-b" }),
     ]);
@@ -81,7 +81,7 @@ describe("#4138 · strong identity that contradicts itself", () => {
   it("5. the USEFUL pair continues: similar name and only one side with a phone number (WhatsApp record)", () => {
 
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Guarnieri Materiais", phone_number: "+5531911110010" }),
       contact("b", { name: "Comercial - Guarnieri Materiais" }),
     ]);
@@ -90,7 +90,7 @@ describe("#4138 · strong identity that contradicts itself", () => {
   });
 
   it("6. the USEFUL pair continues with CPF on one side", () => {
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "Guarnieri Materiais", cpf_hash: "hash-de-a" }),
       contact("b", { name: "Comercial - Guarnieri Materiais" }),
     ]);
@@ -100,9 +100,9 @@ describe("#4138 · strong identity that contradicts itself", () => {
   it("7. does not loosen the STRONG motif: the same phone remains in the strong group, and does not become a name pair", () => {
     const a = contact("a", { name: "Clínica Santos Odontologia", phone_number: "+5531911116398" });
     const b = contact("b", { name: "Santos Odontologia Clínica", phone_number: "+5531911116398" });
-    expect(identidadeForteConflita(a, b)).toBe(false);
-    expect(encontrarParecidosPorNome([a, b])).toEqual([]);
-    const strong = encontrarContatosDuplicados([a, b]);
+    expect(strongIdentityConflicts(a, b)).toBe(false);
+    expect(findSimilarByName([a, b])).toEqual([]);
+    const strong = findDuplicateContacts([a, b]);
     expect(strong).toHaveLength(1);
     expect(strong[0]!.motivos).toEqual(["telefone"]);
   });
@@ -112,7 +112,7 @@ describe("#4138 · name normalization", () => {
   it("8. accent, box and spare space do not impede the pair", () => {
 
 
-    const pairs = encontrarParecidosPorNome([
+    const pairs = findSimilarByName([
       contact("a", { name: "  JOSÉ   Confeitaria Doce " }),
       contact("b", { name: "jose confeitaria doce lar" }),
     ]);
@@ -123,7 +123,7 @@ describe("#4138 · name normalization", () => {
 
 
     expect(
-      encontrarParecidosPorNome([
+      findSimilarByName([
         contact("a", { name: "Padaria   Central    Norte" }),
         contact("b", { name: "Padaria Central Norte " }),
       ]),

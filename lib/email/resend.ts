@@ -1,8 +1,8 @@
 import { Resend } from "resend";
 
-import { remetenteComNome } from "@/lib/email/remetente";
+import { senderWithName } from "@/lib/email/remetente";
 import { env } from "@/lib/env";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/instalacao/config";
 
 interface SendArgs {
   to: string | string[];
@@ -31,10 +31,10 @@ export function fromAddress(sender: string | null, fromName?: string): string | 
   const address = (sender ?? "").trim();
   if (address.length === 0) return null;
   if (/[<>"\r\n,;\s]/.test(address)) return null;
-  return remetenteComNome(address, fromName);
+  return senderWithName(address, fromName);
 }
 
-export function classificarErroResend(
+export function classifyResendError(
   nameLocal: string,
   messageLocal: string,
 ): NonNullable<SendResult["error"]> {
@@ -47,8 +47,8 @@ export function classificarErroResend(
 
 export async function sendEmail(args: SendArgs): Promise<SendResult> {
   const [keyLocal, senderLocal] = await Promise.all([
-    valorDaInstalacao("RESEND_API_KEY"),
-    valorDaInstalacao("RESEND_FROM_EMAIL"),
+    installationValue("RESEND_API_KEY"),
+    installationValue("RESEND_FROM_EMAIL"),
   ]);
   const client = createCustomer(keyLocal.valor);
   const from = fromAddress(senderLocal.valor, args.fromName);
@@ -81,7 +81,7 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
     if (error) {
       return {
         ok: false,
-        error: classificarErroResend(String(error.name || ""), error.message ?? ""),
+        error: classifyResendError(String(error.name || ""), error.message ?? ""),
         details: error.message,
       };
     }
@@ -97,8 +97,8 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
 
 export async function isEmailConfigured(): Promise<boolean> {
   const [keyLocal2, senderLocal2] = await Promise.all([
-    valorDaInstalacao("RESEND_API_KEY"),
-    valorDaInstalacao("RESEND_FROM_EMAIL"),
+    installationValue("RESEND_API_KEY"),
+    installationValue("RESEND_FROM_EMAIL"),
   ]);
   return createCustomer(keyLocal2.valor) !== null && fromAddress(senderLocal2.valor) !== null;
 }

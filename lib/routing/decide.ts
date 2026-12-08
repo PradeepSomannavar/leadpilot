@@ -1,7 +1,7 @@
 import type { Json } from "@/lib/database.types";
 import type { RoutingConfig, RoutingMode } from "@/lib/schemas/routing";
 
-import type { MotivoDoCaso } from "./caso-da-conversa";
+import type { CaseReason } from "./caso-da-conversa";
 
 export interface RoutingCandidate {
   userId: string;
@@ -24,7 +24,7 @@ export interface DecideRoutingInput {
   defaultAssigneeUserId?: string | null;
   attempts: number;
   now: Date;
-  motivoDoCaso?: MotivoDoCaso | null;
+  motivoDoCaso?: CaseReason | null;
   esperaPelaIAAte?: string | null;
 }
 
@@ -71,21 +71,21 @@ export function decideRouting(input: DecideRoutingInput): RoutingAction {
   return { kind: "requeue", nextAttemptAt, attempts };
 }
 
-export interface RegraDoNumero {
+export interface NumberRule {
   distribution_mode: RoutingMode | null;
   default_assignee_user_id: string | null;
   ai_wait_minutes?: number | null;
 }
 
-export interface RoteamentoEfetivo {
+export interface EffectiveRouting {
   mode: RoutingMode;
   defaultAssigneeUserId: string | null;
 }
 
-export function resolverRoteamentoPorNumero(
+export function resolveRoutingByNumber(
   ofOrganization: RoutingConfig,
-  ruleOfNumber: RegraDoNumero | null | undefined,
-): RoteamentoEfetivo {
+  ruleOfNumber: NumberRule | null | undefined,
+): EffectiveRouting {
   return {
     mode: ruleOfNumber?.distribution_mode ?? ofOrganization.mode,
     defaultAssigneeUserId: ruleOfNumber?.default_assignee_user_id ?? null,

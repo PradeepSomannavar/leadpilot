@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { mapStatusParaApi } from "@/app/api/v1/calls/route";
+import { mapStatusForApi } from "@/app/api/v1/calls/route";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -47,14 +47,14 @@ beforeEach(() => {
 
 describe("mapStatusParaApi", () => {
   it('case 1 — blocked refusal becomes canceled, not completed', () => {
-    expect(mapStatusParaApi("ended", "contact_blocked")).toBe("canceled");
+    expect(mapStatusForApi("ended", "contact_blocked")).toBe("canceled");
   });
 
   it("case 2 — control: the other mappings do not change", () => {
-    expect(mapStatusParaApi("ended", null)).toBe("completed");
-    expect(mapStatusParaApi("ended", "timeout")).toBe("no_answer");
-    expect(mapStatusParaApi("connected", null)).toBe("in_progress");
-    expect(mapStatusParaApi("ringing", null)).toBe("ringing");
+    expect(mapStatusForApi("ended", null)).toBe("completed");
+    expect(mapStatusForApi("ended", "timeout")).toBe("no_answer");
+    expect(mapStatusForApi("connected", null)).toBe("in_progress");
+    expect(mapStatusForApi("ringing", null)).toBe("ringing");
   });
 });
 

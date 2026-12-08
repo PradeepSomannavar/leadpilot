@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
+import { TEMPLATE_LABEL } from "@/lib/propostas/modelos/rotulos";
 
 interface SecaoDocumento {
   id: string;
@@ -37,7 +37,7 @@ function opcoesVisiveis(
   slugAtual: string | null,
   t: (chave: string) => string,
 ): Array<[string, string]> {
-  if (!modelos) return Object.entries(ROTULO_DO_MODELO);
+  if (!modelos) return Object.entries(TEMPLATE_LABEL);
   const visiveis: Array<[string, string]> = modelos
     .filter((m) => !m.oculto)
     .map((m) => [m.slug, m.nome]);
@@ -69,7 +69,7 @@ interface Documento {
 
 type Traduz = (chave: string) => string;
 
-export interface DocumentoCanvasProps {
+export interface DocumentCanvasProps {
   propostaId: string;
   /** manager+ e sem suporte só-leitura — quem a rota PATCH aceita. */
   podeRevisar?: boolean;
@@ -172,7 +172,7 @@ function EditorDeSecao({
   );
 }
 
-export function DocumentoCanvas({ propostaId, podeRevisar = false, emRascunho = false, versao = 0, onModeloConfirmado }: DocumentoCanvasProps) {
+export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = false, versao = 0, onModeloConfirmado }: DocumentCanvasProps) {
   const t = useT();
   const [doc, setDoc] = useState<Documento | null>(null);
   const [ocupado, setOcupado] = useState(false);

@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
-import { CREDS, carimbar } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { CREDS, stamp } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -83,7 +83,7 @@ async function round(i: number, lead: { id: string; title: string }): Promise<st
 }
 
 async function main(): Promise<void> {
-  carimbar(["tests/prova-caminho-de-leads.ts"]);
+  stamp(["tests/prova-caminho-de-leads.ts"]);
   const { data } = await admin
     .from("crm_leads")
     .select("id,title")

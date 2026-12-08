@@ -4,22 +4,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = vi.hoisted(() => ({ horariosLivresDaOrg: vi.fn() }));
+const { organizationAvailableSlots: timesFreeOfOrg } = vi.hoisted(() => ({ organizationAvailableSlots: vi.fn() }));
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return {
     ...real,
-    horariosLivresDaOrg: timesFreeOfOrg,
+    organizationAvailableSlots: timesFreeOfOrg,
 
 
-    coletaOQueOcupa: vi.fn(async () => ({ ok: true, ocupados: [] })),
+    collectBusyTimes: vi.fn(async () => ({ ok: true, ocupados: [] })),
   };
 });
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: vi.fn(() => true) }));
 
-const { alterarAgendamentoHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
+const { updateAppointmentHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 
 const ORG = "aaaaaaaa-2222-4000-8000-00000000000a";

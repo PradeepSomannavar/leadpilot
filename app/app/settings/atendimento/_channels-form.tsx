@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
-import { nomeDoCanal } from "@/lib/channels/estado";
-import { ESPERA_PELA_IA_MAX_MINUTOS, ESPERA_PELA_IA_MIN_MINUTOS, ROUTING_MODES, type RoutingMode } from "@/lib/schemas/routing";
+import { channelName } from "@/lib/channels/estado";
+import { MAX_AI_WAIT_MINUTES, MIN_AI_WAIT_MINUTES, ROUTING_MODES, type RoutingMode } from "@/lib/schemas/routing";
 import type { ChannelRoutingSettings } from "@/lib/routing/channel-policies";
-import { MODO_COPY } from "./_form";
+import { MODE_COPY } from "./_form";
 
 export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSettings }) {
   const t = useT(); const router = useRouter();
@@ -50,7 +50,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
     <p className="text-sm text-muted-foreground">{t("Each person's capacity and schedule apply across all numbers. Automatic distribution respects each channel's owners.")}</p>
     {!channels.length && <Link className="underline" href="/app/connections">{t("Connect a number to choose the owners.")}</Link>}
     {channels.map((channel) => <fieldset key={channel.id} className="rounded-lg border p-4 space-y-3" disabled={busy !== null}>
-      <legend className="px-2 font-medium">{t(nomeDoCanal(channel))}</legend>
+      <legend className="px-2 font-medium">{t(channelName(channel))}</legend>
       <p className="text-sm" data-testid="channel-routing-state">{t(channel.mode === "legacy_unconfigured" ? "Uses all eligible agents in the organization." : channel.mode === "restricted_empty" ? "Nobody configured — conversations will stay in the queue." : "Only the selected people receive this number.")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -58,7 +58,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
           <select id={`modo-${channel.id}`} data-testid={`modo-do-numero-${channel.id}`} className="w-full rounded-md border bg-background p-2 text-sm"
             value={channel.distribution_mode ?? ""} onChange={(e) => trocarModo(channel.id, e.target.value)}>
             <option value="">{t("Use the organization default")}</option>
-            {ROUTING_MODES.map((m) => <option key={m} value={m}>{t(MODO_COPY[m].titulo)}</option>)}
+            {ROUTING_MODES.map((m) => <option key={m} value={m}>{t(MODE_COPY[m].titulo)}</option>)}
           </select>
           <p className="text-xs text-muted-foreground">{t("Applies only to this number. Numbers without their own rule keep what's set for the organization.")}</p>
         </div>
@@ -75,7 +75,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
       <div className="space-y-1">
         <label className="block text-sm font-medium" htmlFor={`espera-ia-${channel.id}`}>{t("Wait for the AI to qualify before distributing (minutes)")}</label>
         <input id={`espera-ia-${channel.id}`} data-testid={`espera-pela-ia-${channel.id}`} type="number" inputMode="numeric"
-          min={ESPERA_PELA_IA_MIN_MINUTOS} max={ESPERA_PELA_IA_MAX_MINUTOS} step={1} placeholder={t("Off")}
+          min={MIN_AI_WAIT_MINUTES} max={MAX_AI_WAIT_MINUTES} step={1} placeholder={t("Off")}
           className="w-full rounded-md border bg-background p-2 text-sm sm:w-48"
           value={channel.ai_wait_minutes ?? ""} onChange={(e) => trocarEspera(channel.id, e.target.value)} />
         <p className="text-xs text-muted-foreground">{t("When empty, the usual rule applies: a new conversation is distributed right away. With a deadline, between 15 minutes and 7 days, this number's conversation stays with the AI until it hands it to a person. If the deadline passes without the AI handing off, the conversation enters distribution and the Center gives an alert. Only applies to round robin or lowest load, and doesn't apply when the number has a default destination agent.")}</p>

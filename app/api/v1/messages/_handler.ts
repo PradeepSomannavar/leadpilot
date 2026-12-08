@@ -1,5 +1,5 @@
 import { assertProspectingDelivery } from "@/lib/prospecting/guard";
-import { assertAgentOperationSupabase, mesmaOperacao } from "@/lib/ai/agents/operation";
+import { assertAgentOperationSupabase, sameOperation } from "@/lib/ai/agents/operation";
 import {
   assertApprovedReplySupabase,
   recordApprovedReplyReceiptSupabase,
@@ -7,11 +7,11 @@ import {
   prepareApprovedReplySupabase,
 } from "@/lib/ai/replies/delivery";
 import { assertMeetingDeliverySupabase } from "@/lib/agenda/meet-delivery";
-import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
-import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { assertAgendaEffectSupabase, guardAgendaEffect } from "@/lib/agenda/efeito";
-import { CHAVE_DO_PULO, retratoDoPulo } from "@/lib/inbox/pulo-da-agenda";
-import { mesmaFronteira, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/agenda/efeito";
+import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
+import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import {
   currentExecutionAgentOperation,
@@ -23,11 +23,11 @@ import { logger } from "@/lib/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
-import { decidirPreGoLiveDoCanalViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
+import { decideChannelPreGoLiveViaSupabase } from "@/lib/ai/elegibilidade/consulta-pre-go-live";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { assertOrgOperante } from "@/lib/organizacao/operante";
+import { translate } from "@/lib/i18n/dicionario";
+import { assertOrgIsOperating } from "@/lib/organizacao/operante";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,
@@ -36,23 +36,23 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { canalDesativado } from "@/lib/channels/desativado";
-import { botoesDaDefinicao } from "@/lib/channels/botoes-da-definicao";
-import { conferirDefinicao } from "@/lib/channels/conferir-definicao";
-import { CHAVE_DOS_BOTOES_DO_MODELO } from "@/lib/messaging/botoes-do-modelo";
-import { estadoDaJanela } from "@/lib/channels/janela";
+import { channelDisabled } from "@/lib/channels/desativado";
+import { definitionButtons } from "@/lib/channels/botoes-da-definicao";
+import { verifyDefinition } from "@/lib/channels/conferir-definicao";
+import { TEMPLATE_BUTTONS_KEY } from "@/lib/messaging/botoes-do-modelo";
+import { windowState } from "@/lib/channels/janela";
 import {
-  CHAVE_DO_NOME_NA_METADATA,
-  nomeDeArquivoLimpo,
-  nomeDoAnexoParaEnviar,
+  METADATA_NAME_KEY,
+  cleanFilename,
+  outboundAttachmentName,
 } from "@/lib/messaging/media/nome-de-arquivo";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
-import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
+import { assertSafeMediaUrl } from "@/lib/messaging/media/url-de-midia-externa";
 import {
-  nomeDeArquivoSeguro,
-  nomeDoDocumentoParaEnvio,
+  safeFilename,
+  outboundDocumentName,
 } from "@/lib/messaging/media/nome-para-envio";
-import { semChavesDaDerivacao } from "@/lib/messaging/media/leitura-adiada";
+import { withoutDerivationKeys } from "@/lib/messaging/media/leitura-adiada";
 import {
   buildVcard,
   normalizePhoneForDisplay,
@@ -62,24 +62,24 @@ import {
 import type { ListMessagesQuery, SendMessageInput } from "@/lib/schemas";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 import {
-  CODIGO_NUMERO_DE_OUTRO,
-  conversaQueContinua,
-  MENSAGEM_DO_NUMERO,
-  mensagemDaContinua,
-  quadroDoNumero,
-  vereditoDoNumero,
+  ANOTHER_NUMBER_CODE,
+  continuingConversation,
+  NUMBER_MESSAGE,
+  continuationMessage,
+  numberOverview,
+  numberVerdict,
 } from "@/lib/channels/numero-do-atendente";
-import { emitirFalhaDeEntrega } from "@/lib/messaging/falha-de-entrega";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
-import { mascararTextoRetido, perfisDoTextoRetido } from "@/lib/messaging/texto-retido";
-import { pedirReenvioDoDesacelerado, reenvioDesaceleradoAtende } from "@/lib/messaging/reenvio-desacelerado";
-import { esperaPedidaPeloCanal } from "@/lib/channels/erro-da-plataforma";
-import { aplicarAssinatura, configAssinatura, linhaDeAssinatura } from "@/lib/messaging/assinatura";
-import { nomeDoAgenteDeIA } from "@/lib/messaging/nome-do-agente-de-ia";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { emitDeliveryFailure } from "@/lib/messaging/falha-de-entrega";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
+import { maskRetainedText, retainedTextRoles } from "@/lib/messaging/texto-retido";
+import { requestThrottledRetry, throttledRetryApplies } from "@/lib/messaging/reenvio-desacelerado";
+import { channelRequestedWait } from "@/lib/channels/erro-da-plataforma";
+import { applySignature, signatureConfig, signatureLine } from "@/lib/messaging/assinatura";
+import { aiAgentName } from "@/lib/messaging/nome-do-agente-de-ia";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import type { Message } from "@/lib/types/messaging";
 
 type SB = SupabaseClient;
@@ -144,7 +144,7 @@ async function removeOwnSendEcho(
 }
 
 /** Which row this is, in the vocabulary of `messages.sent_via`. */
-export function origemDaMensagem(actor: Actor): "user" | "ai" | "automation" | "system" {
+export function messageSource(actor: Actor): "user" | "ai" | "automation" | "system" {
   if (actor.type === "user") return "user";
   // A SERVER TOKEN is an integration, not AI (#866): the sender is a system from
   // outside, and calling it "AI" inflated the agent count on the dashboard and put the …
@@ -264,7 +264,7 @@ export async function listMessagesHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -296,7 +296,7 @@ export async function listMessagesHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
+        translate("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     query = query.or(
@@ -336,10 +336,10 @@ export async function listMessagesHandler(
       .eq("id", ctx.organization_id)
       .limit(1);
     const settings = ((orgs ?? []) as Array<{ settings?: unknown }>)[0]?.settings ?? null;
-    gateEnabled = perfisDoTextoRetido(settings).length > 0;
+    gateEnabled = retainedTextRoles(settings).length > 0;
   }
   return {
-    messages: page.map((m) => mascararTextoRetido(m, gateEnabled)).reverse(),
+    messages: page.map((m) => maskRetainedText(m, gateEnabled)).reverse(),
     cursor,
     has_more: hasMore,
   };
@@ -354,7 +354,7 @@ export function previewFrom(input: {
   type?: string;
 }): string {
   if (!input.body && !input.media_url && !input.media_storage_path) return "";
-  return previaDaMensagem(input.body ?? null, input.type ?? "media");
+  return messagePreview(input.body ?? null, input.type ?? "media");
 }
 
 /**
@@ -380,13 +380,13 @@ export async function sendMessageHandler(
   input: SendMessageInput,
 ): Promise<Message> {
   // A stopped organization (suspended, redacted, archived) sends nothing.
-  await assertOrgOperante(supabase, ctx.organization_id);
+  await assertOrgIsOperating(supabase, ctx.organization_id);
   if (ctx.prospectingDelivery) await assertProspectingDelivery(supabase, ctx.prospectingDelivery);
   if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
   if (ctx.approvedReply) await assertApprovedReplySupabase(supabase, ctx.approvedReply);
   if (ctx.agentOperation) await assertAgentOperationSupabase(supabase, ctx.agentOperation);
-  if (ctx.proactiveContext) await assertAgendaEffectSupabase(supabase, ctx.proactiveContext);
-  await guardAgendaEffect();
+  if (ctx.proactiveContext) await assertCalendarEffectSupabase(supabase, ctx.proactiveContext);
+  await guardCalendarEffect();
   ctx = { ...ctx, serviceBoundary: ctx.serviceBoundary ?? currentExecutionBoundary() };
   if (ctx.serviceBoundary) {
     if (
@@ -428,7 +428,7 @@ export async function sendMessageHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversation not found.", ctx.idioma ?? "en"),
+      translate("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -465,7 +465,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contact blocked support.", ctx.idioma ?? "en"),
+      translate("Contact blocked support.", ctx.idioma ?? "en"),
     );
   }
 
@@ -477,14 +477,14 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
+      translate("Contact marked as personal.", ctx.idioma ?? "en"),
     );
   }
 
   // The send goes through the CONVERSATION session (`c.channel_session_id`), and that session is
   // one PERSON's phone number.
   if (ctx.actor.type === "user") {
-    const numero = await quadroDoNumero(supabase, {
+    const numero = await numberOverview(supabase, {
       organizationId: ctx.organization_id,
       channelSessionId: c.channel_session_id ?? null,
       provider: c.channel_sessions?.provider ?? null,
@@ -498,19 +498,19 @@ export async function sendMessageHandler(
         "numero_do_atendente_indisponivel",
         undefined,
         ctx.requestId,
-        traduzir(
+        translate(
           "We couldn't check this conversation's number. Nothing was sent.",
           ctx.idioma ?? "en",
         ),
       );
     }
-    const verdict = vereditoDoNumero(numero.quadro);
+    const verdict = numberVerdict(numero.quadro);
     if (!verdict.ok) {
       // #3732: the refusal says WHERE TO GO. In the case measured by the issue, the conversation
       // already belongs to whoever is trying to reply — they couldn't follow the seller …
       const continuation =
-        verdict.codigo === CODIGO_NUMERO_DE_OUTRO && isServiceRoleConfigured()
-          ? await conversaQueContinua(createAdminClient(), {
+        verdict.codigo === ANOTHER_NUMBER_CODE && isServiceRoleConfigured()
+          ? await continuingConversation(createAdminClient(), {
               organizationId: ctx.organization_id,
               conversationId: input.conversation_id,
               userId: ctx.actor.id,
@@ -520,8 +520,8 @@ export async function sendMessageHandler(
       // Translate ONCE: when there's a continuation, the sentence comes from the already
       // translated model (`mensagemDaContinua`), with the name appended afterwards.
       const message = continuation
-        ? mensagemDaContinua(continuation, (text) => traduzir(text, ctx.idioma ?? "en"))
-        : traduzir(MENSAGEM_DO_NUMERO[verdict.codigo], ctx.idioma ?? "en");
+        ? continuationMessage(continuation, (text) => translate(text, ctx.idioma ?? "en"))
+        : translate(NUMBER_MESSAGE[verdict.codigo], ctx.idioma ?? "en");
 
       throw new ApiError(
         409,
@@ -544,7 +544,7 @@ export async function sendMessageHandler(
     (ctx.actor.type === "api_token" || ctx.actor.type === "ai_agent") &&
     input.type !== "template"
   ) {
-    const window = estadoDaJanela(
+    const window = windowState(
       c.channel_sessions?.provider ?? DEFAULT_CHANNEL_PROVIDER,
       c.last_inbound_at,
       new Date(),
@@ -564,7 +564,7 @@ export async function sendMessageHandler(
           codigo_plataforma: "131047",
         },
         ctx.requestId,
-        traduzir(
+        translate(
           "24-hour window closed: free text is rejected by the platform (131047). Send an approved template or wait for the client to write.",
           ctx.idioma ?? "en",
         ),
@@ -589,7 +589,7 @@ export async function sendMessageHandler(
   // send that needs the anti-SSRF guard, before the row exists.
   if (input.media_url && !input.media_storage_path) {
     try {
-      await assertUrlDeMidiaSegura(input.media_url);
+      await assertSafeMediaUrl(input.media_url);
     } catch (error) {
       throw new ApiError(
         422,
@@ -605,7 +605,7 @@ export async function sendMessageHandler(
   let outboundMetadata: Record<string, unknown> = { ...(input.metadata ?? {}) };
 
   // Organization opt-in (`organizations.settings.assinatura_mensagens`).
-  const origemDoEmissor = origemDaMensagem(ctx.actor);
+  const origemDoEmissor = messageSource(ctx.actor);
   // The agent id is NOT the actor's `id` on every path (#3373).
   const agentId =
     ctx.actor.type === "ai_agent"
@@ -616,7 +616,7 @@ export async function sendMessageHandler(
   // The name of the sending agent is read ONCE and serves two consumers:
   const agentName =
     origemDoEmissor === "ai" && agentId !== null
-      ? await nomeDoAgenteDeIA(supabase, ctx.organization_id, agentId)
+      ? await aiAgentName(supabase, ctx.organization_id, agentId)
       : null;
   let signature: string | null = null;
   if (origemDoEmissor === "user" || origemDoEmissor === "ai") {
@@ -625,18 +625,18 @@ export async function sendMessageHandler(
       .select("settings")
       .eq("id", ctx.organization_id)
       .maybeSingle();
-    const configAss = configAssinatura(orgSignature?.settings);
+    const configAss = signatureConfig(orgSignature?.settings);
     const coberta =
       (origemDoEmissor === "user" && configAss.humanos) ||
       (origemDoEmissor === "ai" && configAss.ia);
     if (coberta) {
       let attendantName: string | null = null;
       if (origemDoEmissor === "user" && ctx.actor.type === "user") {
-        attendantName = (await nomesDosAtendentes(ctx.organization_id, [ctx.actor.id])).get(ctx.actor.id) ?? null;
+        attendantName = (await agentNames(ctx.organization_id, [ctx.actor.id])).get(ctx.actor.id) ?? null;
       }
       // #3310: with `por_agente` enabled, AI signs with the name of the AGENT WHO
       // SENT (`ai_agents.name`) — with two agents on the same number, the customer …
-      signature = linhaDeAssinatura(
+      signature = signatureLine(
         configAss,
         origemDoEmissor,
         attendantName,
@@ -647,7 +647,7 @@ export async function sendMessageHandler(
 
   /** The body with the signature, when it applies to this origin and there's text. */
   const channelBody = (text: string | null): string | null =>
-    aplicarAssinatura(signature, text) ?? null;
+    applySignature(signature, text) ?? null;
 
   if (input.type === "contact") {
     const sharedId = input.metadata?.shared_contact_id;
@@ -669,7 +669,7 @@ export async function sendMessageHandler(
           "not_found",
           undefined,
           ctx.requestId,
-          traduzir("Contact not found.", ctx.idioma ?? "en"),
+          translate("Contact not found.", ctx.idioma ?? "en"),
         );
       }
       const row = shared as {
@@ -687,7 +687,7 @@ export async function sendMessageHandler(
           "contact_anonymized",
           undefined,
           ctx.requestId,
-          traduzir("An anonymized contact can't be shared.", ctx.idioma ?? "en"),
+          translate("An anonymized contact can't be shared.", ctx.idioma ?? "en"),
         );
       }
       // A personal contact card doesn't go out either (spec 21, step 11): sharing the
@@ -698,7 +698,7 @@ export async function sendMessageHandler(
           "forbidden",
           undefined,
           ctx.requestId,
-          traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
+          translate("Contact marked as personal.", ctx.idioma ?? "en"),
         );
       }
       if (!row.phone_number) {
@@ -707,10 +707,10 @@ export async function sendMessageHandler(
           "missing_phone_number",
           undefined,
           ctx.requestId,
-          traduzir("Contact has no phone number to send as a card.", ctx.idioma ?? "en"),
+          translate("Contact has no phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
-      const displayName = nomeDoContato(row) ?? row.phone_number;
+      const displayName = contactName(row) ?? row.phone_number;
       outboundBody = displayName;
       outboundMetadata = {
         ...outboundMetadata,
@@ -730,7 +730,7 @@ export async function sendMessageHandler(
           "invalid_payload",
           undefined,
           ctx.requestId,
-          traduzir("Invalid phone number to send as a card.", ctx.idioma ?? "en"),
+          translate("Invalid phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
       const nameRaw = typeof o.name === "string" ? o.name.trim() : "";
@@ -746,7 +746,7 @@ export async function sendMessageHandler(
         "invalid_payload",
         undefined,
         ctx.requestId,
-        traduzir(
+        translate(
           "Provide metadata.shared_contact_id or metadata.shared_contact with a phone number.",
           ctx.idioma ?? "en",
         ),
@@ -773,7 +773,7 @@ export async function sendMessageHandler(
         "validation_error",
         undefined,
         ctx.requestId,
-        traduzir("The quoted message isn't from this conversation.", ctx.idioma ?? "en"),
+        translate("The quoted message isn't from this conversation.", ctx.idioma ?? "en"),
       );
     }
     quoted = target as { id: string; external_id: string | null };
@@ -787,7 +787,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir(
+      translate(
         "Sending on behalf of another user requires the messages:on_behalf scope.",
         ctx.idioma ?? "en",
       ),
@@ -795,15 +795,15 @@ export async function sendMessageHandler(
   }
 
   // The BUTTONS the model sends to the customer, stored on the row itself:
-  const { [CHAVE_DOS_BOTOES_DO_MODELO]: _customerButtons, ...metadataDeEntrada } = input.metadata ?? {};
+  const { [TEMPLATE_BUTTONS_KEY]: _customerButtons, ...metadataDeEntrada } = input.metadata ?? {};
   // The name the PERSON gave the file (#4457). The bucket path is born as
   // `out-<uuid>.<ext>`, so it has no readable name;
   const originalAttachmentName = input.media_storage_path
-    ? nomeDeArquivoLimpo(input.media_filename)
-    : nomeDeArquivoSeguro(input.media_filename);
+    ? cleanFilename(input.media_filename)
+    : safeFilename(input.media_filename);
   const sentTemplateButtons =
     input.type === "template"
-      ? await botoesDaDefinicao(supabase, {
+      ? await definitionButtons(supabase, {
           organizationId: ctx.organization_id,
           channelSessionId: c.channel_session_id ?? null,
           name: input.template_name ?? "",
@@ -833,7 +833,7 @@ export async function sendMessageHandler(
     ...(ctx.aiVoiceDerivedText
       ? { media_derived_text: ctx.aiVoiceDerivedText, media_derived_status: "ready" }
       : {}),
-    sent_via: origemDaMensagem(ctx.actor),
+    sent_via: messageSource(ctx.actor),
     sent_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
     // The PERSON, not the token (#1613). It only gets here through the ctx validated in the route
     // — see the refusal above —, and stays in the column for lookup and audit.
@@ -842,13 +842,13 @@ export async function sendMessageHandler(
     metadata: {
       // Media-derivation keys (drain anchor, deferred-photo marker)
       // belong to the server:
-      ...semChavesDaDerivacao(metadataDeEntrada),
+      ...withoutDerivationKeys(metadataDeEntrada),
       // Deliberately after the client's `metadata`: the file name is SEND data
       // (#4457), and the API client doesn't overwrite it via metadata.
-      ...(originalAttachmentName ? { [CHAVE_DO_NOME_NA_METADATA]: originalAttachmentName } : {}),
+      ...(originalAttachmentName ? { [METADATA_NAME_KEY]: originalAttachmentName } : {}),
       ...(ctx.actor.type === "ai_agent" ? { ai_actor_id: ctx.actor.id } : {}),
       ...(origemDoEmissor === "ai" ? { ai_actor_name: agentName } : {}),
-      ...(sentTemplateButtons.length > 0 ? { [CHAVE_DOS_BOTOES_DO_MODELO]: sentTemplateButtons } : {}),
+      ...(sentTemplateButtons.length > 0 ? { [TEMPLATE_BUTTONS_KEY]: sentTemplateButtons } : {}),
       // Both names travel STORED because the bubble doesn't join: "Fulano ·
       // via {token}" is drawn from the row itself.
       ...(ctx.onBehalfOf
@@ -903,7 +903,7 @@ export async function sendMessageHandler(
   const adapter = getAdapter(c.channel_sessions?.provider ?? DEFAULT_CHANNEL_PROVIDER);
   // Extra-phone record: the reply goes back through the number the person wrote.
   // The channel gate decides who has this.
-  const lastInboundChatId = await enderecoDaUltimaRecebida(supabase, {
+  const lastInboundChatId = await lastReceivedAddress(supabase, {
     provider: c.channel_sessions?.provider,
     isGroup: c.is_group,
     organizationId: ctx.organization_id,
@@ -921,7 +921,7 @@ export async function sendMessageHandler(
 
   // Re-read at the sink: the operator may have closed the channel while the model
   // was generating the response. Human sending doesn't go through this AI restriction.
-  const currentAccess = ctx.actor.type === "user" ? null : await decidirPreGoLiveDoCanalViaSupabase(supabase, {
+  const currentAccess = ctx.actor.type === "user" ? null : await decideChannelPreGoLiveViaSupabase(supabase, {
     organizationId: ctx.organization_id,
     channelSessionId: c.channel_session_id,
     contactPhoneNumber: c.contacts?.phone_number ?? "",
@@ -950,7 +950,7 @@ export async function sendMessageHandler(
       .select(MSG_COLS)
       .maybeSingle();
     if (updated) message = updated as unknown as Message;
-  } else if (canalDesativado(c.channel_sessions?.metadata)) {
+  } else if (channelDisabled(c.channel_sessions?.metadata)) {
     // Channel DISABLED by the operator: the rule is not to enter the inbox — and it applies
     // in both directions.
     const { data: updated } = await supabase
@@ -1003,14 +1003,14 @@ export async function sendMessageHandler(
     try {
       // Each cut's `guardServiceEffect` re-reads the boundary and operation through pg
       // for the execution scope.
-      const boundaryAlreadyChecked = mesmaFronteira(currentExecutionBoundary(), ctx.serviceBoundary ?? null);
-      const operationAlreadyChecked = mesmaOperacao(currentExecutionAgentOperation(), ctx.agentOperation);
+      const boundaryAlreadyChecked = hasSameBoundary(currentExecutionBoundary(), ctx.serviceBoundary ?? null);
+      const operationAlreadyChecked = sameOperation(currentExecutionAgentOperation(), ctx.agentOperation);
       const checkBoundary = async () => {
         await guardServiceEffect();
-        await guardAgendaEffect();
+        await guardCalendarEffect();
         if (ctx.prospectingDelivery) await assertProspectingDelivery(supabase, ctx.prospectingDelivery);
         if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
-        if (ctx.proactiveContext) await assertAgendaEffectSupabase(supabase, ctx.proactiveContext);
+        if (ctx.proactiveContext) await assertCalendarEffectSupabase(supabase, ctx.proactiveContext);
         if (ctx.serviceBoundary && !boundaryAlreadyChecked)
           await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary);
         if (ctx.approvedReply) await prepareApprovedReplySupabase(supabase, ctx.approvedReply);
@@ -1023,7 +1023,7 @@ export async function sendMessageHandler(
       if (input.type === "template") {
         // A template has its own path: it doesn't go through `adapter.send` (which handles
         // text/media) because the platform payload is different — and because sending …
-        const contrato = await conferirDefinicao(supabase, {
+        const contrato = await verifyDefinition(supabase, {
           organizationId: ctx.organization_id,
           // The connection that owns the definition: two numbers have different templates, and
           // checking the wrong number's would approve a send the platform …
@@ -1072,7 +1072,7 @@ export async function sendMessageHandler(
           throw new Error(`storage_sign_failed: ${signErr?.message ?? "no_url"}`);
         }
         // The ORIGINAL name wins over the bucket's random basename (#4457).
-        const filename = nomeDoAnexoParaEnviar(input.media_filename, input.media_storage_path);
+        const filename = outboundAttachmentName(input.media_filename, input.media_storage_path);
         await checkBoundary();
         ({ externalId } = await adapter.send({
           beforeSend: checkBoundary,
@@ -1094,7 +1094,7 @@ export async function sendMessageHandler(
       } else if (input.media_url) {
         // The commercial proposal spec already anticipated this ("Send | sendFile with
         // media_url") and it was never wired up:
-        const documentName = nomeDoDocumentoParaEnvio({
+        const documentName = outboundDocumentName({
           nomeExplicito: input.media_filename,
           metadata: input.metadata,
           url: input.media_url,
@@ -1203,7 +1203,7 @@ export async function sendMessageHandler(
       if (updated) message = updated as unknown as Message;
       }
     } catch (err) {
-      if (err instanceof AgendaPuladoError) {
+      if (err instanceof CalendarSkipError) {
         // A commitment skip reaches here through the cut recheck, AFTER the
         // INSERT:
         const protection = err.protection;
@@ -1231,7 +1231,7 @@ export async function sendMessageHandler(
             error_message: "Not sent: the contact has an appointment booked and the flow is set not to send.",
             metadata: {
               ...((message.metadata ?? {}) as Record<string, unknown>),
-              [CHAVE_DO_PULO]: retratoDoPulo({
+              [JUMP_KEY]: jumpSnapshot({
                 appointment_id: protection.appointment_id,
                 motivo: protection.motivo,
                 titulo,
@@ -1245,7 +1245,7 @@ export async function sendMessageHandler(
           .maybeSingle();
         throw err;
       }
-      if (err instanceof StaleServiceBoundaryError || err instanceof AgendaDeferredError || err instanceof ApprovedReplyReceiptPersistenceError) throw err;
+      if (err instanceof StaleServiceBoundaryError || err instanceof CalendarDeferredError || err instanceof ApprovedReplyReceiptPersistenceError) throw err;
       const msg = err instanceof Error ? err.message : adapter.codes.unknownError;
       // `storage_sign_failed` stays literal: it's OUR Storage failure, not the
       // channel — the signed URL is built before anything touches the adapter.
@@ -1258,7 +1258,7 @@ export async function sendMessageHandler(
       if (
         adapter.codes.throttled &&
         msg.startsWith(adapter.codes.throttled) &&
-        reenvioDesaceleradoAtende(message.sent_via ?? origemDaMensagem(ctx.actor))
+        throttledRetryApplies(message.sent_via ?? messageSource(ctx.actor))
       ) {
         const { data: queued } = await supabase
           .from("messages")
@@ -1270,11 +1270,11 @@ export async function sendMessageHandler(
           .select(MSG_COLS)
           .maybeSingle();
         if (queued) message = queued as unknown as Message;
-        await pedirReenvioDoDesacelerado(supabase, {
+        await requestThrottledRetry(supabase, {
           organizationId: ctx.organization_id,
           messageId: message.id,
           queuedReason: adapter.codes.throttled,
-          esperaMs: esperaPedidaPeloCanal(msg),
+          esperaMs: channelRequestedWait(msg),
         });
         return message;
       }
@@ -1306,7 +1306,7 @@ export async function sendMessageHandler(
         message = updated as unknown as Message;
         // The row became `failed` — NOW the integrator needs to know
         // (#1614). This is the path for pre-flight send failures;
-        await emitirFalhaDeEntrega(supabase, {
+        await emitDeliveryFailure(supabase, {
           organizationId: ctx.organization_id,
           source: "messages-send",
           requestId: ctx.requestId,
@@ -1315,7 +1315,7 @@ export async function sendMessageHandler(
             conversation_id: c.id,
             contact_id: c.contact_id,
             contact: c.contacts?.phone_number ?? null,
-            sent_via: message.sent_via ?? origemDaMensagem(ctx.actor),
+            sent_via: message.sent_via ?? messageSource(ctx.actor),
             erro: {
               codigo: message.error_code ?? code,
               titulo: message.error_message ?? msg,

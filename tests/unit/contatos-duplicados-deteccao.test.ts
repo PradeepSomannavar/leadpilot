@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  chaveDeTelefone,
-  encontrarContatosDuplicados,
-  ligadosPorMotivoForte,
-  principalSugerido,
-  type ContatoParaDeduplicar,
+  phoneKey,
+  findDuplicateContacts,
+  linkedByStrongEvidence,
+  suggestedPrimary,
+  type ContactForDeduplication,
 } from "@/lib/contacts/duplicados";
 
 function contact(
   id: string,
-  fields: Partial<ContatoParaDeduplicar> = {},
-): ContatoParaDeduplicar {
+  fields: Partial<ContactForDeduplication> = {},
+): ContactForDeduplication {
   return {
     id,
     name: null,
@@ -35,7 +35,7 @@ describe("encontrarContatosDuplicados", () => {
   it("groups the SAME cell phone written with and without the ninth digit", () => {
 
 
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { phone_number: "+553198966398" }),
       contact("b", { phone_number: "+5531998966398" }),
     ]);
@@ -45,7 +45,7 @@ describe("encontrarContatosDuplicados", () => {
   });
 
   it("groups the phone WhatsApp ingestion parked in conflict", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("dono-do-numero", { phone_number: "+5531998966398" }),
       contact("lid", {
         phone_number: null,
@@ -59,7 +59,7 @@ describe("encontrarContatosDuplicados", () => {
   it("joins A-B-C in a group only when the criteria are linked", () => {
 
 
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { phone_number: "+5531998966398" }),
       contact("b", { phone_number: "+5531998966398", email: "j@ex.com" }),
       contact("c", { email: "J@Ex.com" }),
@@ -72,7 +72,7 @@ describe("encontrarContatosDuplicados", () => {
   it("does not offer anonymized contact or already merged contact", () => {
 
 
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("vivo", { phone_number: "+5531998966398" }),
       contact("anon", { phone_number: "+5531998966398", is_anonymized: true }),
       contact("lapide", { phone_number: "+5531998966398", is_merged_into: "vivo" }),
@@ -81,7 +81,7 @@ describe("encontrarContatosDuplicados", () => {
   });
 
   it("does not create a group based on an empty field", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a"),
       contact("b"),
       contact("c", { email: "" }),
@@ -94,7 +94,7 @@ describe("encontrarContatosDuplicados: CPF", () => {
   const HASH = "3f7a1c0d9b2e4f5061728394a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e";
 
   it("Equal and non-empty CPF unites the pair with the reason `cpf` — even with different names", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { name: "Maria Souza Lima", cpf_hash: HASH, phone_number: "+553198881111" }),
       contact("b", { name: "M. S. Lima", cpf_hash: HASH, phone_number: "+553198882222" }),
     ]);
@@ -104,8 +104,8 @@ describe("encontrarContatosDuplicados: CPF", () => {
   });
 
   it("Empty or null CPF in BOTH does not combine - empty is not a document", () => {
-    const nulos = encontrarContatosDuplicados([contact("a"), contact("b")]);
-    const emptyLocal = encontrarContatosDuplicados([
+    const nulos = findDuplicateContacts([contact("a"), contact("b")]);
+    const emptyLocal = findDuplicateContacts([
       contact("a", { cpf_hash: "" }),
       contact("b", { cpf_hash: "" }),
     ]);
@@ -114,7 +114,7 @@ describe("encontrarContatosDuplicados: CPF", () => {
   });
 
   it("CPF equals chain with telephone number: A-B by CPF and B-C by telephone = ONE group", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { cpf_hash: HASH }),
       contact("b", { cpf_hash: HASH, phone_number: "+553198966398" }),
       contact("c", { phone_number: "+553198966398" }),
@@ -125,7 +125,7 @@ describe("encontrarContatosDuplicados: CPF", () => {
   });
 
   it("Different CPF DOES NOT unite, and the name pair does not enter through the CPF door", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { name: "Ana Paula Silva", cpf_hash: HASH }),
       contact("b", { name: "Ana Paula Silva", cpf_hash: `${HASH.slice(0, -1)}f` }),
     ]);
@@ -133,7 +133,7 @@ describe("encontrarContatosDuplicados: CPF", () => {
   });
 
   it("anonymized or already merged form is left out even with the same CPF", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("vivo", { cpf_hash: HASH }),
       contact("anon", { cpf_hash: HASH, is_anonymized: true }),
       contact("lapide", { cpf_hash: HASH, is_merged_into: "vivo" }),
@@ -148,7 +148,7 @@ describe("encontrarContatosDuplicados: WhatsApp", () => {
   it("the same `wa_identity` of lid unites the pair with the reason `whatsapp` — even with different names", () => {
 
 
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { name: "Maria Souza", wa_identity: `lid:${LID}`, wa_lid: LID }),
       contact("b", { name: "M. Souza", wa_identity: `lid:${LID}`, wa_lid: LID }),
     ]);
@@ -160,7 +160,7 @@ describe("encontrarContatosDuplicados: WhatsApp", () => {
   it("`wa_lid` meets the pair again when the identity changes from id to phone", () => {
 
 
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("com-telefone", {
         phone_number: "+553****1111",
         wa_identity: "phone:+553****1111",
@@ -175,7 +175,7 @@ describe("encontrarContatosDuplicados: WhatsApp", () => {
   it("`wa_identity`/`wa_lid` empty in BOTH do not combine — empty is not a WhatsApp account", () => {
 
 
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a"),
       contact("b", { wa_identity: "", wa_lid: "" }),
       contact("c", { wa_identity: "  ", wa_lid: "  " }),
@@ -185,7 +185,7 @@ describe("encontrarContatosDuplicados: WhatsApp", () => {
 
   it("WhatsApp chains with the CPF: A-B for the account and B-C for the document = ONE group", () => {
     const HASH = "aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff00112233";
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { wa_identity: `lid:${LID}`, wa_lid: LID }),
       contact("b", { wa_identity: `lid:${LID}`, wa_lid: LID, cpf_hash: HASH }),
       contact("c", { cpf_hash: HASH }),
@@ -196,7 +196,7 @@ describe("encontrarContatosDuplicados: WhatsApp", () => {
   });
 
   it("the reason `whatsapp` DOES NOT appear when only the home phone", () => {
-    const groups = encontrarContatosDuplicados([
+    const groups = findDuplicateContacts([
       contact("a", { phone_number: "+553****6398", wa_identity: "phone:+553****6398" }),
       contact("b", { phone_number: "+553****6398", wa_identity: "phone:+553****6398" }),
     ]);
@@ -210,18 +210,18 @@ describe("ligadosPorMotivoForte", () => {
   it("the same CPF connects the pair — this is what makes `dispensar-par` refuse the exemption", () => {
     const a = contact("a", { cpf_hash: HASH, phone_number: "+553198881111" });
     const b = contact("b", { cpf_hash: HASH, phone_number: "+553198882222" });
-    expect(ligadosPorMotivoForte(a, b)).toBe(true);
+    expect(linkedByStrongEvidence(a, b)).toBe(true);
   });
 
   it("Empty or missing CPF doesn't connect at all", () => {
     const empty = contact("a", { cpf_hash: "" });
     const emptyB = contact("b", { cpf_hash: "" });
-    expect(ligadosPorMotivoForte(empty, emptyB)).toBe(false);
-    expect(ligadosPorMotivoForte(contact("a"), contact("b"))).toBe(false);
+    expect(linkedByStrongEvidence(empty, emptyB)).toBe(false);
+    expect(linkedByStrongEvidence(contact("a"), contact("b"))).toBe(false);
   });
 
   it("Different CPF with different phone does not call", () => {
-    expect(ligadosPorMotivoForte(contact("a", { cpf_hash: HASH }), contact("b", { cpf_hash: `${HASH}b` }))).toBe(
+    expect(linkedByStrongEvidence(contact("a", { cpf_hash: HASH }), contact("b", { cpf_hash: `${HASH}b` }))).toBe(
       false,
     );
   });
@@ -229,7 +229,7 @@ describe("ligadosPorMotivoForte", () => {
 
 describe("principalSugerido", () => {
   it("suggests who has the most recent activity, and in a tie the oldest", () => {
-    const group = encontrarContatosDuplicados([
+    const group = findDuplicateContacts([
       contact("velho", {
         phone_number: "+5531998966398",
         created_at: "2025-01-01T00:00:00.000Z",
@@ -241,23 +241,23 @@ describe("principalSugerido", () => {
         last_activity_at: "2026-08-01T00:00:00.000Z",
       }),
     ])[0]!;
-    expect(principalSugerido(group)).toBe("ativo");
+    expect(suggestedPrimary(group)).toBe("ativo");
   });
 
   it("with no activity in either of them, suggests the oldest — he never draws", () => {
-    const group = encontrarContatosDuplicados([
+    const group = findDuplicateContacts([
       contact("novo", { phone_number: "+5531998966398", created_at: "2026-06-01T00:00:00.000Z" }),
       contact("antigo", { phone_number: "+5531998966398", created_at: "2025-01-01T00:00:00.000Z" }),
     ])[0]!;
-    expect(principalSugerido(group)).toBe("antigo");
+    expect(suggestedPrimary(group)).toBe("antigo");
   });
 });
 
 describe("chaveDeTelefone", () => {
   it("returns empty for absence, and only digits for a number", () => {
-    expect(chaveDeTelefone(null)).toBe("");
-    expect(chaveDeTelefone("   ")).toBe("");
-    expect(chaveDeTelefone("+55 (31) 99896-6398")).toMatch(/^\d+$/);
+    expect(phoneKey(null)).toBe("");
+    expect(phoneKey("   ")).toBe("");
+    expect(phoneKey("+55 (31) 99896-6398")).toMatch(/^\d+$/);
   });
 });
 

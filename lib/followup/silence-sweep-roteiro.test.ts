@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSupabaseGatilhoCasoDb } from "./gatilho-caso";
-import { createSupabaseGatilhoEtapaDb } from "./gatilho-etapa";
-import { createSupabaseGatilhoLeadDb } from "./gatilho-lead";
-import { createSupabaseGatilhoRetornoDb } from "./gatilho-retorno";
+import { createSupabaseCaseTriggerDb } from "./gatilho-caso";
+import { createSupabaseStageTriggerDb } from "./gatilho-etapa";
+import { createSupabaseLeadTriggerDb } from "./gatilho-lead";
+import { createSupabaseReturnTriggerDb } from "./gatilho-retorno";
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
 const SILENCE = { kind: "silence", params: { threshold_minutes: 60 } };
@@ -43,13 +43,13 @@ function adminWith(trigger: unknown): SupabaseClient {
 describe("other clock producers also exclude scripts", () => {
   const STAGE = "11111111-1111-4111-8111-111111111111";
   it.each([
-    ["etapa", () => createSupabaseGatilhoEtapaDb(adminWith({ kind: "stage_change", params: { stage_id: STAGE } })).carregaPointersDeEtapa("o")],
-    ["caso", () => createSupabaseGatilhoCasoDb(adminWith({ kind: "case_opened" })).carregaPointersDeCaso("o")],
-    ["lead", () => createSupabaseGatilhoLeadDb(adminWith({ kind: "lead_created" })).carregaPointersDeLead("o")],
+    ["etapa", () => createSupabaseStageTriggerDb(adminWith({ kind: "stage_change", params: { stage_id: STAGE } })).carregaPointersDeEtapa("o")],
+    ["caso", () => createSupabaseCaseTriggerDb(adminWith({ kind: "case_opened" })).carregaPointersDeCaso("o")],
+    ["lead", () => createSupabaseLeadTriggerDb(adminWith({ kind: "lead_created" })).carregaPointersDeLead("o")],
     [
       "retorno",
       () =>
-        createSupabaseGatilhoRetornoDb(
+        createSupabaseReturnTriggerDb(
           adminWith({ kind: "inbound_after_silence", params: { threshold_minutes: 120 } }),
         ).carregaPointersDeRetorno("o"),
     ],

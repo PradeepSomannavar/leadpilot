@@ -1,15 +1,15 @@
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
-import { avisoDeEventoMorto, MENSAGEM_QUE_NAO_ENTROU } from "@/lib/event-log/aviso-de-evento-morto";
+import { deadEventNotice, MESSAGE_NOT_RECEIVED } from "@/lib/event-log/aviso-de-evento-morto";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { processarEventoWaha } from "@/lib/waha/desfecho-do-webhook";
-import { conferirContratoWaha, type WahaRoteamento } from "@/lib/waha/envelope";
-import { PREFIXO_TRANSITORIA } from "@/lib/waha/falha-transitoria";
+import { processWahaEvent } from "@/lib/waha/desfecho-do-webhook";
+import { checkWahaContract, type WahaRouting } from "@/lib/waha/envelope";
+import { TRANSIENT_PREFIX } from "@/lib/waha/falha-transitoria";
 
-import { marcarArquivoDoWebhookComoMorto } from "./arquivo-de-webhook";
+import { markWebhookArchiveDead } from "./arquivo-de-webhook";
 
-export const ESPERA_MS = 2 * 60 * 1000;
-export const MAX_TENTATIVAS = 20;
+export const WAIT_MS = 2 * 60 * 1000;
+export const MAX_ATTEMPTS = 20;
 const BATCH = 50;
 const FAILURES_CONSECUTIVE_TO_STOP = 3;
 
@@ -24,7 +24,7 @@ interface RowArchived {
   error_message: string | null;
 }
 
-export interface ResultadoDoReplay {
+export interface ReplayResult {
   lidas: number;
   processadas: number;
   ainda_falhando: number;
@@ -34,10 +34,10 @@ export interface ResultadoDoReplay {
 async function giveUp(
   admin: Admin,
   row: RowArchived,
-  r: ResultadoDoReplay,
+  r: ReplayResult,
   outcome: { motivo: string; tentativas: number; avisar: boolean },
 ): Promise<void> {
-  const result = await marcarArquivoDoWebhookComoMorto(
+  const result = await markWebhookArchiveDead(
     admin,
     row,
     { status: "error", attempts: row.attempts },
@@ -57,15 +57,15 @@ async function notifyMessageLost(admin: Admin, rowLocal: RowArchived, attemptsLo
       .eq("organization_id", rowLocal.organization_id)
       .eq("kind", "event_dead")
       .eq("status", "open")
-      .eq("title", MENSAGEM_QUE_NAO_ENTROU.titulo)
+      .eq("title", MESSAGE_NOT_RECEIVED.titulo)
       .limit(1)
       .maybeSingle();
     if (alreadyOpen) return;
-    const { title, body } = avisoDeEventoMorto({
+    const { title, body } = deadEventNotice({
       eventType: "waha.webhook",
       tentativas: attemptsLocal,
       motivo: rowLocal.error_message ?? "transient database failure",
-      efeito: MENSAGEM_QUE_NAO_ENTROU,
+      efeito: MESSAGE_NOT_RECEIVED,
     });
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: rowLocal.organization_id,
@@ -88,32 +88,32 @@ async function notifyMessageLost(admin: Admin, rowLocal: RowArchived, attemptsLo
   }
 }
 
-export async function reprocessarArquivoDeWebhooks(
+export async function replayWebhookArchive(
   admin: Admin,
   now: Date,
   requestId: string,
-): Promise<ResultadoDoReplay> {
-  const cutoff = new Date(now.getTime() - ESPERA_MS).toISOString();
+): Promise<ReplayResult> {
+  const cutoff = new Date(now.getTime() - WAIT_MS).toISOString();
   const { data, error } = await admin
     .from("webhook_events_log")
     .select("id, organization_id, channel_session_id, payload_parsed, attempts, error_message")
     .eq("provider", "waha")
     .eq("status", "error")
-    .like("error_message", `${PREFIXO_TRANSITORIA}%`)
+    .like("error_message", `${TRANSIENT_PREFIX}%`)
     .lt("received_at", cutoff)
     .order("received_at", { ascending: true })
     .limit(BATCH);
   if (error) throw new Error(`query_failed: ${error.message}`);
 
   const rows = (data ?? []) as RowArchived[];
-  const r: ResultadoDoReplay = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+  const r: ReplayResult = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
   let failuresConsecutive = 0;
 
   for (const rowLocal2 of rows) {
     if (failuresConsecutive >= FAILURES_CONSECUTIVE_TO_STOP) break;
 
     const contract = rowLocal2.payload_parsed
-      ? conferirContratoWaha(rowLocal2.payload_parsed as WahaRoteamento)
+      ? checkWahaContract(rowLocal2.payload_parsed as WahaRouting)
       : null;
     if (!contract || !contract.ok) {
       await giveUp(admin, rowLocal2, r, {
@@ -150,11 +150,11 @@ export async function reprocessarArquivoDeWebhooks(
       continue;
     }
 
-    const outcomeLocal = await processarEventoWaha(admin, session, contract.envelope, requestId, rowLocal2.id);
+    const outcomeLocal = await processWahaEvent(admin, session, contract.envelope, requestId, rowLocal2.id);
     if (outcomeLocal === "tentar_de_novo") {
       failuresConsecutive += 1;
       const attemptsLocal2 = rowLocal2.attempts + 1;
-      if (attemptsLocal2 >= MAX_TENTATIVAS) {
+      if (attemptsLocal2 >= MAX_ATTEMPTS) {
         await giveUp(admin, rowLocal2, r, {
           motivo: rowLocal2.error_message ?? "transitoria",
           tentativas: attemptsLocal2,

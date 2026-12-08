@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { roleAtLeast } from "@/lib/auth/types";
-import { PAIS_PADRAO, perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY, countryProfile } from "@/lib/legal/perfil-do-pais";
 import {
   Dialog,
   DialogContent,
@@ -17,23 +17,23 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
-import { contactCreateSchemaDoPais, type ContactCreate } from "@/lib/schemas/contacts";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
+import { contactCreateSchemaForCountry, type ContactCreate } from "@/lib/schemas/contacts";
 import type { Contact } from "@/lib/types/contacts";
 import { useCreateContact } from "@/hooks/contacts/useCreateContact";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
-import { useDefinirCorDaEtiqueta } from "@/hooks/tags/useDefinirCorDaEtiqueta";
-import { AbrirConversaAposSalvar } from "@/components/channels/AbrirConversaAposSalvar";
-import type { AlvoDeConversa } from "@/components/channels/SeletorDeCanalParaConversa";
+import { useSetTagColor } from "@/hooks/tags/useDefinirCorDaEtiqueta";
+import { OpenConversationAfterSave } from "@/components/channels/AbrirConversaAposSalvar";
+import type { ConversationTarget } from "@/components/channels/SeletorDeCanalParaConversa";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/campos-do-funil";
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
-import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
-import { CamposDeEndereco } from "@/components/contacts/CamposDeEndereco";
+import { ContactTags } from "@/components/contacts/EtiquetasDoContato";
+import { AddressFields } from "@/components/contacts/CamposDeEndereco";
 import {
-  CAMPOS_DO_ENDERECO,
-  ENDERECO_VAZIO,
-  type EnderecoDoContato,
+  ADDRESS_FIELDS,
+  EMPTY_ADDRESS,
+  type ContactAddress,
 } from "@/lib/contacts/endereco-por-cep";
 
 
@@ -69,26 +69,26 @@ export function NewContactDialog({
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const profile = perfilDoPais(org?.country);
+  const profile = countryProfile(org?.country);
   const create = useCreateContact(leadId);
   const pipeline = useDefaultPipeline(open && Boolean(org));
-  const fieldsLocal = camposPorEscopo(camposDoFunil(pipeline.data?.pipeline?.settings), "contato");
-  const [conversationOnSave, setConversationOnSave] = useState<AlvoDeConversa | null>(null);
+  const fieldsLocal = fieldsByScope(pipelineFields(pipeline.data?.pipeline?.settings), "contato");
+  const [conversationOnSave, setConversationOnSave] = useState<ConversationTarget | null>(null);
   const vocabulary = useContactTagVocabulary(org?.orgId ?? null);
   const [searchOfTag, setSearchOfTag] = useState("");
   const searchInVocabulary = useContactTagVocabulary(org?.orgId ?? null, searchOfTag.trim());
-  const { definirCor: setColor } = useDefinirCorDaEtiqueta();
+  const { definirCor: setColor } = useSetTagColor();
   const canSetColor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
   const [tagPending, setTagPending] = useState<string | null>(null);
-  const [address, setAddress] = useState<EnderecoDoContato>(ENDERECO_VAZIO);
+  const [address, setAddress] = useState<ContactAddress>(EMPTY_ADDRESS);
 
   const [openBefore, setOpenBefore] = useState(open);
   if (open !== openBefore) {
     setOpenBefore(open);
     if (!open) {
       setTagPending(null);
-      setAddress(ENDERECO_VAZIO);
+      setAddress(EMPTY_ADDRESS);
     }
   }
 
@@ -115,7 +115,7 @@ export function NewContactDialog({
 
   async function save(values: FormShape, openLocal: boolean) {
     setServerError(null);
-    const tags = normalizarTags([
+    const tags = normalizeTags([
       ...(values.tags ?? []),
       ...(tagPending ? [tagPending] : []),
     ]);
@@ -127,12 +127,12 @@ export function NewContactDialog({
     if (values.cpf?.trim()) payload.cpf = values.cpf.trim();
     if (tags.length) payload.tags = tags;
     if (Object.keys(values.custom_fields ?? {}).length) payload.custom_fields = values.custom_fields;
-    for (const field of CAMPOS_DO_ENDERECO) {
+    for (const field of ADDRESS_FIELDS) {
       const valueLocal = address[field]?.trim();
       if (valueLocal) payload[field] = valueLocal;
     }
 
-    const parsed = contactCreateSchemaDoPais(profile).safeParse(payload);
+    const parsed = contactCreateSchemaForCountry(profile).safeParse(payload);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
       setServerError(first?.message ?? t("Invalid data"));
@@ -150,7 +150,7 @@ export function NewContactDialog({
     toast.success(t("Contact created"));
     form.reset();
     setTagPending(null);
-    setAddress(ENDERECO_VAZIO);
+    setAddress(EMPTY_ADDRESS);
     onOpenChange(false);
     if (!contactLocal2) return;
     onCreated?.(contactLocal2);
@@ -194,7 +194,7 @@ export function NewContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone_number">
-              {profile.codigo === PAIS_PADRAO ? t("Phone (area code + number)") : t("Phone (E.164)")}
+              {profile.codigo === DEFAULT_COUNTRY ? t("Phone (area code + number)") : t("Phone (E.164)")}
             </Label>
             <Input
               id="phone_number"
@@ -227,19 +227,19 @@ export function NewContactDialog({
           </div>
           <div className="space-y-2">
             <span className="text-sm font-medium">{t("Address")}</span>
-            <CamposDeEndereco
+            <AddressFields
               idPrefix="nc"
               valores={address}
               onCampo={(fieldLocal, valueLocal3) =>
                 setAddress((current) => ({ ...current, [fieldLocal]: valueLocal3 }))
               }
-              consultarCep={profile.codigo === PAIS_PADRAO}
+              consultarCep={profile.codigo === DEFAULT_COUNTRY}
               disabled={create.isPending}
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-tags">{t("Tags")}</Label>
-            <EtiquetasDoContato
+            <ContactTags
               inputId="new-tags"
               value={tags}
               onChange={(next) => form.setValue("tags", next, { shouldDirty: true })}
@@ -291,7 +291,7 @@ export function NewContactDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-      {conversationOnSave && <AbrirConversaAposSalvar alvo={conversationOnSave} />}
+      {conversationOnSave && <OpenConversationAfterSave alvo={conversationOnSave} />}
     </Dialog>
   );
 }

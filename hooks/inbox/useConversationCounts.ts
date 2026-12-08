@@ -2,8 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import {
-  type ModoDeEtiqueta,
-  marcadoresEscolhidos,
+  type LabelMode,
+  selectedMarkers,
 } from "@/lib/inbox/marcador-da-conversa";
 
 export interface ConversationCounts {
@@ -17,10 +17,10 @@ export interface ConversationCounts {
   por_fila?: Record<string, number>;
 }
 
-export interface FiltrosDaContagem {
+export interface CountFilters {
   unread?: boolean;
   tag?: string | readonly string[];
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   channel_session_id?: string;
   assigned_to?: string;
   sector_id?: string;
@@ -28,11 +28,11 @@ export interface FiltrosDaContagem {
 
 export function useConversationCounts(
   orgId: string | null,
-  filters: FiltrosDaContagem = {},
+  filters: CountFilters = {},
 ) {
   const qs = new URLSearchParams();
   if (filters.unread) qs.set("unread", "true");
-  for (const marker of marcadoresEscolhidos(
+  for (const marker of selectedMarkers(
     typeof filters.tag === "string" ? [filters.tag] : (filters.tag ?? []),
   ))
     qs.append("tag", marker);

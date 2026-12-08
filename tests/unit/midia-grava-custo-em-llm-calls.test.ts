@@ -107,8 +107,8 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
 
 
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
-  cabecalhosDeAtribuicaoOpenRouter: () => undefined,
-  fetchDoProvedor: () => globalThis.fetch,
+  openRouterAttributionHeaders: () => undefined,
+  providerFetch: () => globalThis.fetch,
 }));
 
 
@@ -117,7 +117,7 @@ const catalog = vi.hoisted(() => ({
   custo: vi.fn(async (): Promise<number | null> => null),
 }));
 vi.mock("@/lib/agent-engine/edge/llm/pricing-do-catalogo", () => ({
-  custoDoModeloForaDoMotor: catalog.custo,
+  modelCostOutsideEngine: catalog.custo,
 }));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
@@ -126,7 +126,7 @@ vi.mock("@/lib/logger", async (importOriginal) => {
 });
 
 vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
-  visaoEmVigor: vi.fn(async () => ({ enxerga: true, sabemos: true })),
+  effectiveVision: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
 vi.mock("ai", () => ({
@@ -171,13 +171,13 @@ vi.mock("@/lib/env", async (importOriginal) => {
 });
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
-import { esquecerDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
-import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
+import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/pontos/registro";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import type { Env } from "@/lib/env";
 import { TranscriptionTooLargeError } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { TETO_DE_SAIDA_PADRAO } from "@/lib/agent-engine/edge/llm/run-model-call";
+import { DEFAULT_OUTPUT_CAP } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 function eventRow() {
   return {
@@ -205,7 +205,7 @@ function withAudio(): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
   credential.origemDaChave = "credencial_da_organizacao";
   credential.conversaGoogle = null;
@@ -240,7 +240,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     const rowLocal = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
     expect(rowLocal).toMatchObject({
       organization_id: "org1",
-      purpose: PONTO_VISAO_DE_IMAGEM,
+      purpose: IMAGE_VISION_POINT,
       provider: "anthropic",
       model: "claude-haiku-4-5",
       input_tokens: 1200,
@@ -257,7 +257,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     await deriveMessageMedia(eventRow());
     await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
     const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(order?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
+    expect(order?.maxOutputTokens).toBe(DEFAULT_OUTPUT_CAP);
   });
 
   it("vision respects the ceiling that the organization has raised (reasoning model), as the agent's responses", async () => {
@@ -275,7 +275,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     await deriveMessageMedia(eventRow());
     await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
     const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(order?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
+    expect(order?.maxOutputTokens).toBe(DEFAULT_OUTPUT_CAP);
   });
 
   it("vision refused by internal destination does not write line", async () => {
@@ -309,7 +309,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
       organization_id: "org1",
-      purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+      purpose: AUDIO_TRANSCRIPTION_POINT,
       provider: "openai",
       model: "whisper-1",
       input_tokens: 0,
@@ -416,7 +416,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     const rowLocal = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
     expect(rowLocal).toMatchObject({
       organization_id: "org1",
-      purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+      purpose: AUDIO_TRANSCRIPTION_POINT,
       provider: "google",
       model: "gemini-2.5-flash",
       origem_da_escolha: "modelo_da_organizacao",
@@ -476,7 +476,7 @@ describe("media worker: paid call writes to llm_calls", () => {
 
     await vi.waitFor(() => expect(llmCallsInsertMock).toHaveBeenCalledTimes(1));
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
-      purpose: PONTO_VISAO_DE_IMAGEM,
+      purpose: IMAGE_VISION_POINT,
       model: "gemini-modelo-que-ninguem-precificou",
       cost_cents: 1.23,
     });
@@ -543,7 +543,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     const rowLocal = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
     expect(rowLocal).toMatchObject({
       organization_id: "org1",
-      purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+      purpose: AUDIO_TRANSCRIPTION_POINT,
       status: "erro",
       cost_cents: null,
       input_tokens: 0,
@@ -562,7 +562,7 @@ describe("media worker: paid call writes to llm_calls", () => {
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
       organization_id: "org1",
-      purpose: PONTO_VISAO_DE_IMAGEM,
+      purpose: IMAGE_VISION_POINT,
       status: "erro",
       cost_cents: null,
       http_status: 401,
@@ -572,8 +572,8 @@ describe("media worker: paid call writes to llm_calls", () => {
 
 describe("the purpose constants of the media match the recording of points", () => {
   it("each is the id of an entry — otherwise the line in llm_calls is left unlabeled in Executions", async () => {
-    const { PONTO_POR_ID: POINT_BY_ID } = await import("@/lib/ai/pontos/registro");
-    expect(POINT_BY_ID.get(PONTO_TRANSCRICAO_DE_AUDIO)?.registraEm).toBe("llm_calls");
-    expect(POINT_BY_ID.get(PONTO_VISAO_DE_IMAGEM)).toBeDefined();
+    const { POINT_BY_ID: POINT_BY_ID } = await import("@/lib/ai/pontos/registro");
+    expect(POINT_BY_ID.get(AUDIO_TRANSCRIPTION_POINT)?.registraEm).toBe("llm_calls");
+    expect(POINT_BY_ID.get(IMAGE_VISION_POINT)).toBeDefined();
   });
 });

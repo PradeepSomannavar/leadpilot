@@ -1,16 +1,16 @@
-import { appDaMeta } from "@/lib/channels/meta/app";
+import { metaApp } from "@/lib/channels/meta/app";
 import {
-  registrarWebhookDoNumero,
-  urlDeCallbackDaSessao,
+  registerNumberWebhook,
+  sessionCallbackUrl,
 } from "@/lib/channels/meta/webhook-override";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-export const COLUNAS_DO_DESFECHO_DO_WEBHOOK =
+export const WEBHOOK_OUTCOME_COLUMNS =
   "meta_webhook_override_uri, meta_webhook_override_erro, meta_webhook_override_em";
 
-export interface DesfechoDoWebhookDaSessao {
+export interface SessionWebhookOutcome {
   registrado: boolean;
   url: string | null;
   erro: string | null;
@@ -21,7 +21,7 @@ function isColumnOfOutcomeMissing(messageLocal: string | null | undefined): bool
   return (messageLocal ?? "").includes("meta_webhook_override");
 }
 
-export async function registrarWebhookDaSessao(input: {
+export async function registerSessionWebhook(input: {
   admin: ReturnType<typeof createAdminClient>;
   channelSessionId: string;
   phoneNumberId: string;
@@ -30,10 +30,10 @@ export async function registrarWebhookDaSessao(input: {
   webhookPathToken: string;
   base: string;
   requestId?: string;
-}): Promise<DesfechoDoWebhookDaSessao> {
+}): Promise<SessionWebhookOutcome> {
   const inLocal = new Date().toISOString();
 
-  const save = async (outcome: DesfechoDoWebhookDaSessao): Promise<void> => {
+  const save = async (outcome: SessionWebhookOutcome): Promise<void> => {
     const { error } = await input.admin
       .from("channel_sessions")
       .update({
@@ -60,7 +60,7 @@ export async function registrarWebhookDaSessao(input: {
 
   const token = await decryptWebhookSecret(input.admin, input.tokenCifrado);
   if (!token) {
-    const outcomeLocal: DesfechoDoWebhookDaSessao = {
+    const outcomeLocal: SessionWebhookOutcome = {
       registrado: false,
       url: null,
       erro: "the channel's credential couldn't be decrypted on this installation (encryption GUC)",
@@ -70,9 +70,9 @@ export async function registrarWebhookDaSessao(input: {
     return outcomeLocal;
   }
 
-  const app = await appDaMeta();
+  const app = await metaApp();
   if (!app.verifyToken) {
-    const outcomeLocal2: DesfechoDoWebhookDaSessao = {
+    const outcomeLocal2: SessionWebhookOutcome = {
       registrado: false,
       url: null,
       erro: "the installation doesn't have the verify token (official channels screen or META_WEBHOOK_VERIFY_TOKEN)",
@@ -82,8 +82,8 @@ export async function registrarWebhookDaSessao(input: {
     return outcomeLocal2;
   }
 
-  const callbackUrl = urlDeCallbackDaSessao(input.base, input.webhookPathToken);
-  const result = await registrarWebhookDoNumero({
+  const callbackUrl = sessionCallbackUrl(input.base, input.webhookPathToken);
+  const result = await registerNumberWebhook({
     phoneNumberId: input.phoneNumberId,
     wabaId: input.wabaId,
     token,
@@ -91,7 +91,7 @@ export async function registrarWebhookDaSessao(input: {
     verifyToken: app.verifyToken,
   });
 
-  const outcomeLocal3: DesfechoDoWebhookDaSessao = result.ok
+  const outcomeLocal3: SessionWebhookOutcome = result.ok
     ? { registrado: true, url: result.url, erro: null, em: inLocal }
     : {
         registrado: false,

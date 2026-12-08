@@ -23,7 +23,7 @@ vi.mock("@/lib/auth/server", () => ({
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
-import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
@@ -106,27 +106,27 @@ describe("validateVersionScope — unique references", () => {
 
   it("accepts credentials and channels from the organization itself, and null", async () => {
     expect(
-      await validarEscopoDaVersao(db(), ORG, {
+      await validateVersionScope(db(), ORG, {
         credential_id: CRED_MY,
         channel_session_id: CHANNEL_MY,
       }),
     ).toEqual({ ok: true });
     expect(
-      await validarEscopoDaVersao(db(), ORG, { credential_id: null, channel_session_id: null }),
+      await validateVersionScope(db(), ORG, { credential_id: null, channel_session_id: null }),
     ).toEqual({ ok: true });
   });
 
   it("refusal of credentials from another organization with the same non-existent response", async () => {
-    const alheia = await validarEscopoDaVersao(db(), ORG, { credential_id: CRED_ALHEIA });
-    const nonexistent = await validarEscopoDaVersao(db(), ORG, { credential_id: NONEXISTENT });
+    const alheia = await validateVersionScope(db(), ORG, { credential_id: CRED_ALHEIA });
+    const nonexistent = await validateVersionScope(db(), ORG, { credential_id: NONEXISTENT });
     expect(alheia).toEqual({ ok: false, campo: "credential_id", ausentes: [CRED_ALHEIA] });
     expect(nonexistent.ok).toBe(false);
     if (alheia.ok || nonexistent.ok) return;
-    expect(mensagemDoEscopo(alheia)).toBe(mensagemDoEscopo(nonexistent));
+    expect(scopeMessage(alheia)).toBe(scopeMessage(nonexistent));
   });
 
   it("refuses channel from another organization", async () => {
-    expect(await validarEscopoDaVersao(db(), ORG, { channel_session_id: CHANNEL_ALHEIO })).toEqual({
+    expect(await validateVersionScope(db(), ORG, { channel_session_id: CHANNEL_ALHEIO })).toEqual({
       ok: false,
       campo: "channel_session_id",
       ausentes: [CHANNEL_ALHEIO],
@@ -191,7 +191,7 @@ describe("createMcpAgentAction (screen /ai/agents/new)", () => {
     expect(r).toEqual({
       ok: false,
       error: "validation_failed",
-      message: mensagemDoEscopo({ ok: false, campo: "channel_session_id", ausentes: [] }),
+      message: scopeMessage({ ok: false, campo: "channel_session_id", ausentes: [] }),
     });
     expect(writes).toEqual([]);
   });

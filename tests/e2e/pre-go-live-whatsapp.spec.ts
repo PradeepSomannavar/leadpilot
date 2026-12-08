@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
-import { metadataInicialDoCanal } from "../../lib/ai/elegibilidade/pre-go-live";
-import { nomeDaSessaoCabeNoWaha, nomeDaSessaoNovo } from "../../lib/channels/nome-da-sessao";
+import { initialChannelMetadata } from "../../lib/ai/elegibilidade/pre-go-live";
+import { sessionNameFitsWaha, newSessionName } from "../../lib/channels/nome-da-sessao";
 
 test.use({ locale: "pt-BR" });
 test("admin configures tests, removes number, confirms opening and restricts again", async ({ page }, testInfo) => {
@@ -23,12 +23,12 @@ test("admin configures tests, removes number, confirms opening and restricts aga
   expect(orgError).toBeNull();
   const orgId = org!.id;
   expect((await admin.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", orgId)).error).toBeNull();
-  const session = nomeDaSessaoNovo(orgId);
-  expect(nomeDaSessaoCabeNoWaha(session)).toBe(true);
+  const session = newSessionName(orgId);
+  expect(sessionNameFitsWaha(session)).toBe(true);
   expect(session).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);
   const { data: channel, error } = await admin.from("channel_sessions").insert({
     organization_id: orgId, display_name: "Canal de validação", waha_session_name: session,
-    webhook_secret_encrypted: "\\x00", metadata: metadataInicialDoCanal(), status: "STOPPED",
+    webhook_secret_encrypted: "\\x00", metadata: initialChannelMetadata(), status: "STOPPED",
   }).select("id").single();
   expect(error).toBeNull();
   const channelId = channel!.id;

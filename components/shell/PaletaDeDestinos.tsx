@@ -9,7 +9,7 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 
-export interface DestinoDaPaleta {
+export interface PaletteDestination {
   href: string;
   label: string;
   description: string;
@@ -18,7 +18,7 @@ export interface DestinoDaPaleta {
   icon: PhosphorIcon;
 }
 
-export interface GrupoDaPaleta {
+export interface PaletteGroup {
   id: string;
   label: string;
 }
@@ -30,17 +30,17 @@ function normalizeLocal(text: string): string {
     .toLowerCase();
 }
 
-export interface PaletaDeDestinosProps {
+export interface DestinationPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  destinos: readonly DestinoDaPaleta[];
-  grupos: readonly GrupoDaPaleta[];
+  destinos: readonly PaletteDestination[];
+  grupos: readonly PaletteGroup[];
   titulo: string;
   rotuloLista: string;
   placeholder: string;
 }
 
-export function PaletaDeDestinos({
+export function DestinationPalette({
   open,
   onOpenChange,
   destinos: destinations,
@@ -48,7 +48,7 @@ export function PaletaDeDestinos({
   titulo: title,
   rotuloLista: labelList,
   placeholder,
-}: PaletaDeDestinosProps) {
+}: DestinationPaletteProps) {
   const labelGroup = useMemo(() => new Map(groups.map((g) => [g.id, g.label])), [groups]);
 
   return (
@@ -77,8 +77,8 @@ function Results({
   placeholder,
 }: {
   aoEscolher: () => void;
-  destinos: readonly DestinoDaPaleta[];
-  grupos: readonly GrupoDaPaleta[];
+  destinos: readonly PaletteDestination[];
+  grupos: readonly PaletteGroup[];
   rotuloGrupo: Map<string, string>;
   rotuloLista: string;
   placeholder: string;
@@ -114,7 +114,7 @@ function Results({
   }, [search, destinationsLocal, categoryActive, labelGroupLocal, orderGroup]);
 
   const resultsGrouped = useMemo(() => {
-    const map = new Map<string, DestinoDaPaleta[]>();
+    const map = new Map<string, PaletteDestination[]>();
     for (const item of results) {
       const list = map.get(item.group) ?? [];
       list.push(item);
@@ -123,7 +123,7 @@ function Results({
     return map;
   }, [results]);
 
-  function navigate(destination: DestinoDaPaleta) {
+  function navigate(destination: PaletteDestination) {
     onChoose();
     router.push(destination.href);
   }

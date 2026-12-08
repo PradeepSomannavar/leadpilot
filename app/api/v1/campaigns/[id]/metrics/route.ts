@@ -5,8 +5,8 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { progresso, taxasDaCampanha, type ContagemDaCampanha } from "@/lib/campanhas/metricas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { progress, campaignRates, type CampaignCount } from "@/lib/campanhas/metricas";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
@@ -90,7 +90,7 @@ export async function GET(
     }
   }
 
-  const c: ContagemDaCampanha = {
+  const c: CampaignCount = {
     total: rows.length,
     elegiveis: rows.filter((l) => l.eligibility_status === "eligible").length,
     excluidos: rows.filter((l) => l.eligibility_status === "excluded").length,
@@ -109,8 +109,8 @@ export async function GET(
   return ok(
     {
       contagem: c,
-      taxas: taxasDaCampanha(c),
-      progresso: progresso(c),
+      taxas: campaignRates(c),
+      progresso: progress(c),
       parcial: partial,
     },
     { requestId },

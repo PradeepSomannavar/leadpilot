@@ -3,9 +3,9 @@ import { NextRequest } from "next/server";
 
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { valoresDoCheckNoBaseline } from "@/tests/helpers/baseline-check";
+import { baselineCheckValues } from "@/tests/helpers/baseline-check";
 
-import { NUVEMSHOP_CLASSIFICACAO, type HealthStatus } from "./route";
+import { NUVEMSHOP_CLASSIFICATION, type HealthStatus } from "./route";
 
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
@@ -114,14 +114,14 @@ describe("GET /api/v1/admin/tenants/[id]/health — Nuvemshop", () => {
 });
 
 describe("GET /api/v1/admin/tenants/[id]/health — status coverage", () => {
-  const DATABASE_STATUSES = valoresDoCheckNoBaseline(
+  const DATABASE_STATUSES = baselineCheckValues(
     "tenant_integrations_status_check",
   );
 
   it("classifies every status accepted by the database", () => {
     for (const status of DATABASE_STATUSES) {
       expect(
-        Object.keys(NUVEMSHOP_CLASSIFICACAO),
+        Object.keys(NUVEMSHOP_CLASSIFICATION),
         `status '${status}' sem classificação em NUVEMSHOP_CLASSIFICACAO`,
       ).toContain(status);
     }
@@ -130,7 +130,7 @@ describe("GET /api/v1/admin/tenants/[id]/health — status coverage", () => {
   it("returns the declared classification for each status", async () => {
     const expiration = new Date(Date.now() + 90 * DAY).toISOString();
     for (const status of DATABASE_STATUSES) {
-      const classification = NUVEMSHOP_CLASSIFICACAO[status];
+      const classification = NUVEMSHOP_CLASSIFICATION[status];
       expect(classification, `status '${status}' sem classificação`).toBeDefined();
       if (!classification) continue;
 

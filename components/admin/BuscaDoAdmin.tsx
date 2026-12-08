@@ -5,13 +5,13 @@ import { MagnifyingGlass } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { AdminCommandPalette } from "./AdminCommandPalette";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 /** O gatilho da busca no painel do administrador — botão + ⌘K/Ctrl+K. */
-export function BuscaDoAdmin({
+export function AdminSearch({
   modulosLigados = [],
 }: {
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);

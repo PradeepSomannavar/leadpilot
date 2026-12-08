@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: mocks.generate,
+  generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 
-import { gerarPreviaDoCandidato } from "./previa-gerar";
+import { generateCandidatePreview } from "./previa-gerar";
 import type { Prospect } from "./schema";
 
 const AGENT = "55555555-5555-4555-8555-555555555555";
@@ -82,7 +82,7 @@ describe("Generate candidate preview", () => {
         agente_id: AGENT,
       },
     } as unknown as Prospect;
-    const r = await gerarPreviaDoCandidato(pool, ORG, row({ data: withPreview }));
+    const r = await generateCandidatePreview(pool, ORG, row({ data: withPreview }));
     expect(r.ok).toBe(true);
     const dataLocal = (mocks.generate.mock.calls[0]![2] as { dados: Record<string, string> }).dados;
     expect(dataLocal["Rascunho de abordagem"]).toBeUndefined();
@@ -90,7 +90,7 @@ describe("Generate candidate preview", () => {
   });
 
   it("Returns the preview anchored to audit key with agent and strategy", async () => {
-    const r = await gerarPreviaDoCandidato(pool, ORG, row());
+    const r = await generateCandidatePreview(pool, ORG, row());
     if (!r.ok) throw new Error("esperava ok");
     expect(r.texto).toBe("Olá! Vi o site de vocês.");
     expect(r.previa.texto).toBe(r.texto);
@@ -104,8 +104,8 @@ describe("Generate candidate preview", () => {
   });
 
   it("Without contact, leadId is null; otherwise it is contact_id", async () => {
-    await gerarPreviaDoCandidato(pool, ORG, row({ contact_id: null }));
-    await gerarPreviaDoCandidato(pool, ORG, row({ contact_id: "44444444-4444-4444-8444-444444444444" }));
+    await generateCandidatePreview(pool, ORG, row({ contact_id: null }));
+    await generateCandidatePreview(pool, ORG, row({ contact_id: "44444444-4444-4444-8444-444444444444" }));
     expect((mocks.generate.mock.calls[0]![2] as { leadId: unknown }).leadId).toBeNull();
     expect((mocks.generate.mock.calls[1]![2] as { leadId: unknown }).leadId).toBe(
       "44444444-4444-4444-8444-444444444444",
@@ -114,7 +114,7 @@ describe("Generate candidate preview", () => {
 
   it("Caller-supplied personalization avoids one query per candidate", async () => {
     const queryLocal = vi.fn(async () => ({ rows: [] }));
-    await gerarPreviaDoCandidato({ query: queryLocal } as never, ORG, row(), {
+    await generateCandidatePreview({ query: queryLocal } as never, ORG, row(), {
       personalizacao: { vendedor_nome: "Paulo" },
     });
     expect(queryLocal).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe("Generate candidate preview", () => {
   });
 
   it("A web site without a verdict returns auditoria_pendente without model calls", async () => {
-    const r = await gerarPreviaDoCandidato(
+    const r = await generateCandidatePreview(
       pool,
       ORG,
       row({ data: { ...DATA, site: null } as unknown as Prospect }),
@@ -133,7 +133,7 @@ describe("Generate candidate preview", () => {
   });
 
   it("Without website or verdict, derives sem-site and generates", async () => {
-    const r = await gerarPreviaDoCandidato(
+    const r = await generateCandidatePreview(
       pool,
       ORG,
       row({ data: { ...DATA, website: null, site: null } as unknown as Prospect }),
@@ -144,7 +144,7 @@ describe("Generate candidate preview", () => {
 
   it("Missing or partial agent configuration returns sem_agente without model calls", async () => {
     for (const config of [null, { instruction: "Oferecer uma avaliação comercial." }]) {
-      const r = await gerarPreviaDoCandidato(pool, ORG, row({ config }));
+      const r = await generateCandidatePreview(pool, ORG, row({ config }));
       expect(r).toEqual({ ok: false, motivo: "sem_agente" });
     }
     expect(mocks.generate).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("Generate candidate preview", () => {
     } as unknown as Prospect;
     const callLocal = async (exit_offer: "first_message" | "second_message") => {
       mocks.generate.mockClear();
-      const r = await gerarPreviaDoCandidato(pool, ORG, row({ data: outside, config: { ...CONFIG, exit_offer } }));
+      const r = await generateCandidatePreview(pool, ORG, row({ data: outside, config: { ...CONFIG, exit_offer } }));
       expect(r.ok).toBe(true);
       return mocks.generate.mock.calls[0]![2] as { dados: Record<string, string>; instrucao: string };
     };
@@ -180,7 +180,7 @@ describe("Generate candidate preview", () => {
 
   it("A model producing no text returns ia_falhou with a reason and no text", async () => {
     mocks.generate.mockResolvedValue({ ok: false, reason: "sem_agente_publicado" });
-    const r = await gerarPreviaDoCandidato(pool, ORG, row());
+    const r = await generateCandidatePreview(pool, ORG, row());
     expect(r).toEqual({ ok: false, motivo: "ia_falhou", detalhe: "sem_agente_publicado" });
   });
 });

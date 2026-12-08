@@ -1,18 +1,18 @@
 import type { Message } from "@/lib/types/messaging";
 
 
-export interface ReacaoNoBalao {
+export interface BubbleReaction {
   emoji: string;
   direction: "inbound" | "outbound";
 }
 
 
-export function separarReacoes(messages: Message[]): {
+export function splitReactions(messages: Message[]): {
   falas: Message[];
-  reacoesPorAlvo: Map<string, ReacaoNoBalao[]>;
+  reacoesPorAlvo: Map<string, BubbleReaction[]>;
 } {
   const utterances: Message[] = [];
-  const lastByAuthor = new Map<string, { alvo: string; sentAt: number; reacao: ReacaoNoBalao }>();
+  const lastByAuthor = new Map<string, { alvo: string; sentAt: number; reacao: BubbleReaction }>();
   for (const m of messages) {
     if (m.type !== "reaction") {
       utterances.push(m);
@@ -29,7 +29,7 @@ export function separarReacoes(messages: Message[]): {
     if (previous && previous.sentAt > sentAt) continue;
     lastByAuthor.set(key, { alvo: target, sentAt, reacao: { emoji, direction: m.direction } });
   }
-  const reactionsByTarget = new Map<string, ReacaoNoBalao[]>();
+  const reactionsByTarget = new Map<string, BubbleReaction[]>();
   for (const { alvo: target, reacao: reaction } of lastByAuthor.values()) {
     reactionsByTarget.set(target, [...(reactionsByTarget.get(target) ?? []), reaction]);
   }

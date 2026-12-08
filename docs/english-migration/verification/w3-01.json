@@ -1,0 +1,56 @@
+{
+  "ticket": "W3-01",
+  "status": "ready-for-review",
+  "baseline": "ac6011341b0cc5849d4b56b8079e8d98544b21dc",
+  "exportMaps": "EXP-01 through EXP-09 applied",
+  "fullUnit": {
+    "exit": 1,
+    "files": 3705,
+    "tests": 40294,
+    "passed": 39418,
+    "failed": 850,
+    "note": "Completed before final guard repairs. Do not repeat; reconcile failures and use affected-file verification."
+  },
+  "applicationBaselineSubset": {
+    "files": 60,
+    "workers": 4,
+    "exit": 1,
+    "headFailuresMatched": 153,
+    "headFailuresUnmatched": 0,
+    "durationSeconds": 192
+  },
+  "repairedTestFiles": 20,
+  "targetedVerification": {
+    "files": 20,
+    "tests": 236,
+    "passed": 235,
+    "failed": 1,
+    "workers": 4,
+    "unitExit": 1,
+    "lintExit": 0,
+    "typecheckExit": 0,
+    "remainingFailure": "agencia-sessao-invalida-cache: baseline test expects sessaoAtual, while baseline route already uses currentSession. Strict assertion retained."
+  },
+  "scriptTypecheck": {
+    "exit": 2,
+    "comparison": "Identical pre-existing diagnostics on head and baseline after fixing local Record shadowing; normal root typecheck passes."
+  },
+  "finalReconciliation": {
+    "historicallyResolvedUnitGuardFiles": 35,
+    "historicalEvidence": "Exact diagnostic bodies match W1 PREEXISTING reconciliation records; source snapshots compared with ac6011341. This is source-backed historical attribution, not a fresh runtime baseline.",
+    "lastBaselineFiles": 3,
+    "lastBaselineHeadFailuresMatched": 8,
+    "lastBaselineHeadFailuresUnmatched": 0,
+    "finalSyntheticImportRepair": "Import mapped Request as the existing local alias Pedido; preserves the scanner fixture's inheritance test.",
+    "finalGuardTestsPassed": 6,
+    "finalGuardTestsFailed": 0,
+    "finalGuardLintExit": 0,
+    "exp09ReferenceScanFindings": 0,
+    "diffCheck": "passed",
+    "targetedRunsCombined": "241/242 passed; one source-proven pre-existing agency-session assertion retained.",
+    "newRegressionsOutstanding": 0
+  },
+  "outstanding": ["PR review and acceptance into PradeepSomannavar/leadpilot:feat/english-code."],
+  "evidence": "Ignored test-results/english-migration/w3-01/final-gate retains raw reports, comparisons and per-stage exits. Historical-source attribution is not presented as a fresh baseline execution.",
+  "readiness": "W3-01 ready for review on the no-new-regressions criterion. Full suite still has inherited failures; this is not a full-suite pass or product shipping-readiness claim."
+}

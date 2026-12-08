@@ -6,10 +6,10 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { abrirComandaSchema } from "@/lib/financeiro/comanda";
+import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { openOrderTicketSchema } from "@/lib/financeiro/comanda";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
   // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const authz = await requireRole("viewer", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
@@ -70,14 +70,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
   // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const parsed = abrirComandaSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = openOrderTicketSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (numberError) return fail("internal_error", numberError.message, 500, { requestId });
 
   // THE CURRENCY COMES FROM THE ORGANIZATION, never from the body and never from the column default.
-  const currency = await moedaDaOrganizacao(supabase, org);
+  const currency = await organizationCurrency(supabase, org);
 
   const { data, error } = await supabase
     .from("sales")

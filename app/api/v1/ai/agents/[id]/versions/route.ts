@@ -6,14 +6,14 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -79,10 +79,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
   if (writeLimit) return writeLimit;
 
   const authUserId = actor.type === "user" ? actor.id : null;
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .maybeSingle();
 
     // ⚠️ FAIL CLOSED: `credential_id: null` means "use the installation key".
-    if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
+    if (v.credential_id === null && readEnvironment().chavesDeProvedor[v.provider] !== true) {
       return fail(
         "credential_required",
         `This installation has no ${v.provider} key in its environment. Add a key in AI › Credentials or choose another AI company.`,
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
 
     // The scope points to things that EXIST in this organization.
-    const scopeResult = await validarEscopoDaVersao(admin, organizationId, {
+    const scopeResult = await validateVersionScope(admin, organizationId, {
       provider: v.provider,
       pipeline_ids: v.pipeline_ids,
       knowledge_source_ids: v.knowledge_source_ids,
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       channel_session_id: v.channel_session_id,
     });
     if (!scopeResult.ok) {
-      return fail(codigoDoEscopo(scopeResult), mensagemDoEscopo(scopeResult), 422, { requestId });
+      return fail(scopeCode(scopeResult), scopeMessage(scopeResult), 422, { requestId });
     }
 
     const nextNumber = (maxRow?.version_number ?? 0) + 1;

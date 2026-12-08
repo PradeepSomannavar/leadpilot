@@ -13,12 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useLoseLead } from "@/hooks/kanban/useUpdateLead";
-import { useMotivosDePerdaDoFunil } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
-import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
+import { usePipelineLossReasons } from "@/hooks/kanban/useMotivosDePerdaDoFunil";
+import { lossReasonLabel } from "@/lib/schemas/leads";
 import {
-  OUTRO,
-  motivoDePerdaAceito,
-  opcoesDeMotivoDePerda,
+  OTHER,
+  isLossReasonAccepted,
+  lossReasonOptions,
 } from "@/lib/leads/motivos-de-perda-do-funil";
 
 interface LoseLeadDialogProps {
@@ -52,16 +52,16 @@ export function LoseLeadDialog({
   const mutation = useLoseLead(pipelineId);
   const inFlight = mutation.isPending || submitting;
 
-  const ofBoard = useMotivosDePerdaDoFunil(pipelineId);
+  const ofBoard = usePipelineLossReasons(pipelineId);
   const registered = reasons ?? ofBoard;
-  const options = useMemo(() => opcoesDeMotivoDePerda(registered), [registered]);
+  const options = useMemo(() => lossReasonOptions(registered), [registered]);
   const pipelineConfigured = registered.length > 0;
 
   const textOther = otherText.trim();
   const otherRejected =
-    reasonCode === OUTRO && textOther.length > 0 && !motivoDePerdaAceito(textOther, registered);
+    reasonCode === OTHER && textOther.length > 0 && !isLossReasonAccepted(textOther, registered);
 
-  const finalReason = reasonCode === OUTRO ? textOther || OUTRO : reasonCode;
+  const finalReason = reasonCode === OTHER ? textOther || OTHER : reasonCode;
   const disabled =
     !reasonCode ||
     finalReason.length === 0 ||
@@ -114,11 +114,11 @@ export function LoseLeadDialog({
                   checked={reasonCode === option.valor}
                   onChange={(e) => setReasonCode(e.target.value)}
                 />
-                <span>{option.doFunil ? option.valor : t(rotuloDoMotivoDePerda(option.valor))}</span>
+                <span>{option.doFunil ? option.valor : t(lossReasonLabel(option.valor))}</span>
               </label>
             ))}
           </div>
-          {reasonCode === OUTRO && (
+          {reasonCode === OTHER && (
             <div className="grid gap-1.5">
               <Label htmlFor="lost-reason-other">{t("Detail (optional)")}</Label>
               <Textarea

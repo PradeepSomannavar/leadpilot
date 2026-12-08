@@ -1,9 +1,9 @@
 
 import { fail } from "@/lib/api/wrappers";
-import type { FalhaDaIntervencao } from "./intervencao";
+import type { InterventionFailure } from "./intervencao";
 
-export function respostaDaFalha(
-  failure: FalhaDaIntervencao,
+export function failureResponse(
+  failure: InterventionFailure,
   requestId: string,
   t: (text: string) => string,
 ) {

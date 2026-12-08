@@ -19,14 +19,14 @@ vi.mock("@/lib/logger", () => ({
 
 import {
   campaignConfigSchema,
-  etiquetasDoNicho,
-  problemaNasEtiquetas,
+  nicheTags,
+  tagProblem,
   prospectingInputSchema,
 } from "@/lib/prospecting/schema";
 import {
-  AJUSTE_DE_ETIQUETAS_SQL,
+  ADJUST_TAGS_SQL,
   adjustTags,
-  criarPegadaDoCandidato,
+  createCandidateFootprint,
   type Candidate,
 } from "@/lib/prospecting/store";
 
@@ -138,35 +138,35 @@ describe("the configuration accepts the tags without changing the campaign that 
 
 describe("label field warns instead of cutting", () => {
   it("up to 5 labels, and repeated does not count", () => {
-    expect(problemaNasEtiquetas("a, b, c, d, e")).toBeNull();
-    expect(problemaNasEtiquetas("a, b, c, d, e, A")).toBeNull();
-    expect(problemaNasEtiquetas("")).toBeNull();
+    expect(tagProblem("a, b, c, d, e")).toBeNull();
+    expect(tagProblem("a, b, c, d, e, A")).toBeNull();
+    expect(tagProblem("")).toBeNull();
   });
 
   it("the sixth is rejected, not discarded", () => {
-    expect(problemaNasEtiquetas("a, b, c, d, e, f")).toBe("demais");
+    expect(tagProblem("a, b, c, d, e, f")).toBe("demais");
   });
 
   it("label with more than 40 characters is rejected, not shortened", () => {
-    expect(problemaNasEtiquetas("x".repeat(40))).toBeNull();
-    expect(problemaNasEtiquetas(`a, ${"x".repeat(41)}`)).toBe("longa");
+    expect(tagProblem("x".repeat(40))).toBeNull();
+    expect(tagProblem(`a, ${"x".repeat(41)}`)).toBe("longa");
   });
 });
 
 describe("the niche only fills in the field when it fits, because no one typed it there", () => {
   it("niche that fits becomes a label per part, in the form of CRM", () => {
-    expect(etiquetasDoNicho("Estetica, Odonto")).toEqual(["estetica", "odonto"]);
-    expect(etiquetasDoNicho("")).toEqual([]);
+    expect(nicheTags("Estetica, Odonto")).toEqual(["estetica", "odonto"]);
+    expect(nicheTags("")).toEqual([]);
   });
 
   it("niche with parts above 40 characters does not fill: cut tag never matches the skill", () => {
-    expect(etiquetasDoNicho("clinicas de estetica e harmonizacao facial em sorocaba")).toEqual([]);
-    expect(etiquetasDoNicho("x".repeat(40))).toEqual(["x".repeat(40)]);
+    expect(nicheTags("clinicas de estetica e harmonizacao facial em sorocaba")).toEqual([]);
+    expect(nicheTags("x".repeat(40))).toEqual(["x".repeat(40)]);
   });
 
   it("niche with six parts does not fill: invalid list would arrest the Start", () => {
-    expect(etiquetasDoNicho("a, b, c, d, e, f")).toEqual([]);
-    expect(etiquetasDoNicho("a, b, c, d, e")).toHaveLength(5);
+    expect(nicheTags("a, b, c, d, e, f")).toEqual([]);
+    expect(nicheTags("a, b, c, d, e")).toHaveLength(5);
   });
 });
 
@@ -180,7 +180,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
         ? { data: { tags: ["estetica"], adicionadas: ["estetica"] }, error: null }
         : { data: null, error: null },
     );
-    await criarPegadaDoCandidato(db, admin, ORG, campaign, withLabels(["estetica"]), candidate(), null);
+    await createCandidateFootprint(db, admin, ORG, campaign, withLabels(["estetica"]), candidate(), null);
     const join = calls.find((c) => c.nome === JOIN);
     expect(join?.args).toEqual({ p_org: ORG, p_contato: CONTACT_NEW, p_etiquetas: ["estetica"] });
 
@@ -195,7 +195,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
         ? { data: { tags: ["estetica"], adicionadas: ["estetica"] }, error: null }
         : { data: null, error: null },
     );
-    await criarPegadaDoCandidato(
+    await createCandidateFootprint(
       db,
       admin,
       ORG,
@@ -213,7 +213,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
   it("without `contact_tags` the join function is NOT called and no events exit", async () => {
     const { db } = databaseFalse();
     const { admin, chamadas: calls } = adminFalse();
-    await criarPegadaDoCandidato(db, admin, ORG, campaign, withoutLabels, candidate(), null);
+    await createCandidateFootprint(db, admin, ORG, campaign, withoutLabels, candidate(), null);
     expect(calls.some((c) => c.nome === JOIN)).toBe(false);
     expect(calls.some((c) => c.nome === "emit_event")).toBe(false);
   });
@@ -221,7 +221,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
   it("empty list also does not call the join (the database function refuses empty list)", async () => {
     const { db } = databaseFalse();
     const { admin, chamadas: calls } = adminFalse();
-    await criarPegadaDoCandidato(db, admin, ORG, campaign, withLabels([]), candidate(), null);
+    await createCandidateFootprint(db, admin, ORG, campaign, withLabels([]), candidate(), null);
     expect(calls.some((c) => c.nome === JOIN)).toBe(false);
   });
 
@@ -232,7 +232,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
         ? { data: { tags: ["estetica"], adicionadas: ["estetica"] }, error: null }
         : { data: null, error: null },
     );
-    await criarPegadaDoCandidato(db, admin, ORG, campaign, withLabels(["estetica"]), candidate(), null);
+    await createCandidateFootprint(db, admin, ORG, campaign, withLabels(["estetica"]), candidate(), null);
     const event = calls.find((c) => c.nome === "emit_event");
     expect(event?.args).toMatchObject({
       p_event_type: "contact.tag_added",
@@ -253,7 +253,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
         ? { data: { tags: ["estetica"], adicionadas: [] }, error: null }
         : { data: null, error: null },
     );
-    await criarPegadaDoCandidato(db, admin, ORG, campaign, withLabels(["estetica"]), candidate(), null);
+    await createCandidateFootprint(db, admin, ORG, campaign, withLabels(["estetica"]), candidate(), null);
     expect(calls.some((c) => c.nome === "emit_event")).toBe(false);
   });
 
@@ -262,7 +262,7 @@ describe("createPegadaDoCandidato puts the labels on the contact before sending"
     const { admin } = adminFalse((name) =>
       name === JOIN ? { data: null, error: { message: "conexão caiu" } } : { data: null, error: null },
     );
-    const pegada = await criarPegadaDoCandidato(
+    const pegada = await createCandidateFootprint(
       db,
       admin,
       ORG,
@@ -288,7 +288,7 @@ describe("the campaign card is born with the branch tags (#4586)", () => {
         : { data: null, error: null },
     );
 
-    await criarPegadaDoCandidato(
+    await createCandidateFootprint(
       db,
       admin,
       ORG,
@@ -307,7 +307,7 @@ describe("the campaign card is born with the branch tags (#4586)", () => {
   it("campaign without tag: the card is born with an empty list, as before this correction", async () => {
     const { db } = databaseFalse();
     const { admin } = adminFalse();
-    await criarPegadaDoCandidato(db, admin, ORG, campaign, withoutLabels, candidate(), null);
+    await createCandidateFootprint(db, admin, ORG, campaign, withoutLabels, candidate(), null);
     expect(m.negocio).toHaveBeenCalledTimes(1);
     const created = m.negocio.mock.calls[0]?.[2] as { tags?: string[] };
     expect(created.tags).toEqual([]);
@@ -338,7 +338,7 @@ describe("the campaign card is born with the branch tags (#4586)", () => {
         ? { data: { tags: ["estetica"], adicionadas: [] }, error: null }
         : { data: null, error: null },
     );
-    const pegada = await criarPegadaDoCandidato(
+    const pegada = await createCandidateFootprint(
       db as never,
       admin,
       ORG,
@@ -360,7 +360,7 @@ function poolOfLie(campaignRow: Row | null, updates = true) {
       queries.push({ texto: text, params });
       if (text.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
       if (text.startsWith("select status, config")) return { rows: campaignRow ? [campaignRow] : [] };
-      if (text === AJUSTE_DE_ETIQUETAS_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
+      if (text === ADJUST_TAGS_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
       return { rows: [] };
     }),
     release: vi.fn(),
@@ -368,7 +368,7 @@ function poolOfLie(campaignRow: Row | null, updates = true) {
   return { pool: { connect: async () => customer } as never, consultas: queries };
 }
 const wrote = (queries: { texto: string }[]) =>
-  queries.some((q) => q.texto === AJUSTE_DE_ETIQUETAS_SQL);
+  queries.some((q) => q.texto === ADJUST_TAGS_SQL);
 
 describe("adjust_tags: only paused campaign, only from this organization, with the pace ruler", () => {
   it("campaign that does not exist: 404, without writing", async () => {
@@ -396,7 +396,7 @@ describe("adjust_tags: only paused campaign, only from this organization, with t
       previous: { contact_tags: ["estetica"] },
       next: { contact_tags: ["vip", "odonto"] },
     });
-    const write = queries.find((q) => q.texto === AJUSTE_DE_ETIQUETAS_SQL);
+    const write = queries.find((q) => q.texto === ADJUST_TAGS_SQL);
     expect(write?.params).toEqual([ORG, CAMPAIGN, JSON.stringify(["vip", "odonto"])]);
   });
 
@@ -413,7 +413,7 @@ describe("adjust_tags: only paused campaign, only from this organization, with t
 });
 
 describe("the update text only changes the tag key and requires pause", () => {
-  const text = AJUSTE_DE_ETIQUETAS_SQL.replace(/\s+/g, " ");
+  const text = ADJUST_TAGS_SQL.replace(/\s+/g, " ");
 
   it("filters by organization and id", () => {
     expect(text).toContain("where organization_id = $1 and id = $2");

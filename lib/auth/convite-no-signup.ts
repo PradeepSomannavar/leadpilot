@@ -1,7 +1,7 @@
 
 import { verifyInviteToken, type InvitePayload } from "@/lib/auth/invite-token";
 
-export type DecisaoDeSignup =
+export type SignupDecision =
 
   | { tipo: "convite"; token: string; payload: InvitePayload }
   /** Ninguém o convidou: caminho normal, ganha a própria organização. */
@@ -18,11 +18,11 @@ function normalize(email: string | null | undefined): string {
   return (email ?? "").trim().toLowerCase();
 }
 
-export function decidirConviteDoSignup(
+export function decideSignupInvitation(
   user: ConfirmedUser,
 
   invitationToken?: string | null,
-): DecisaoDeSignup {
+): SignupDecision {
   const raw = invitationToken?.trim() || user.user_metadata?.["invite_token"];
 
   if (typeof raw !== "string" || raw.trim() === "") return { tipo: "provisionar" };

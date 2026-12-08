@@ -1,42 +1,42 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ensureConversation, sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
-import { mensagemDoErro } from "@/lib/atendimento/erro-de-canal";
+import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
+import { errorMessage } from "@/lib/atendimento/erro-de-canal";
 import { logger } from "@/lib/logger";
 
-export type PortaDaCriacao = "manual" | "importacao_csv" | "prospeccao";
+export type ContactCreationPort = "manual" | "importacao_csv" | "prospeccao";
 
-const OPENS_CONVERSATION: Readonly<Record<PortaDaCriacao, boolean>> = {
+const OPENS_CONVERSATION: Readonly<Record<ContactCreationPort, boolean>> = {
   manual: true,
   importacao_csv: false,
   prospeccao: false,
 };
 
-export function abreConversaAoCriar(entry: PortaDaCriacao): boolean {
+export function opensConversationOnCreate(entry: ContactCreationPort): boolean {
   return OPENS_CONVERSATION[entry];
 }
 
-export interface ContatoRecemCriado {
-  porta: PortaDaCriacao;
+export interface NewlyCreatedContact {
+  porta: ContactCreationPort;
   organizationId: string;
   contactId: string;
   phoneNumber: string | null;
   requestId?: string;
 }
 
-export type DesfechoDaConversa =
+export type ConversationOutcome =
   | { aberta: true; conversationId: string }
   | { aberta: false; motivo: "porta_nao_abre" | "sem_telefone" | "sem_sessao" | "falhou" };
 
-export async function abrirConversaDoContatoNovo(
+export async function openNewContactConversation(
   supabase: SupabaseClient,
-  contact: ContatoRecemCriado,
-): Promise<DesfechoDaConversa> {
-  if (!abreConversaAoCriar(contact.porta)) return { aberta: false, motivo: "porta_nao_abre" };
+  contact: NewlyCreatedContact,
+): Promise<ConversationOutcome> {
+  if (!opensConversationOnCreate(contact.porta)) return { aberta: false, motivo: "porta_nao_abre" };
   if (!contact.phoneNumber) return { aberta: false, motivo: "sem_telefone" };
 
   try {
-    const sessionId = await sessaoProntaParaEnvio(supabase, contact.organizationId, {
+    const sessionId = await isSessionReadyToSend(supabase, contact.organizationId, {
       preferirTelefone: true,
     });
     if (!sessionId) return { aberta: false, motivo: "sem_sessao" };
@@ -53,7 +53,7 @@ export async function abrirConversaDoContatoNovo(
       organization_id: contact.organizationId,
       contact_id: contact.contactId,
       request_id: contact.requestId,
-      detail: mensagemDoErro(error),
+      detail: errorMessage(error),
     });
     return { aberta: false, motivo: "falhou" };
   }

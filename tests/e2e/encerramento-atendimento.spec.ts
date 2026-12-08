@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-import { trocarIdiomaPelaTela } from "./helpers/idioma";
-import { MedidorDeHops } from "./helpers/medir-hops";
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+import { changeLanguageViaUi } from "./helpers/idioma";
+import { HopMeter } from "./helpers/medir-hops";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -31,9 +31,9 @@ test("closing the channel preserves demand, explicit outcome and new entry retur
 }) => {
   test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  context.on("page", esperarARevelacaoNasCargas);
+  context.on("page", waitForRevealOnLoads);
   const page = await context.newPage();
-  const medidor = new MedidorDeHops(page);
+  const medidor = new HopMeter(page);
   medidor.iniciar();
   const password = `Local-${randomUUID()}!`,
     email = `service-${randomUUID()}@invariant.test`;
@@ -243,7 +243,7 @@ test("closing the channel preserves demand, explicit outcome and new entry retur
     await page.screenshot({ path: `${evidence}/task4-caso-obsoleto-aviso.png`, fullPage: true });
     await openConversation(page, conversation);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado", DEADLINE_OF_RECARGA);
-    await trocarIdiomaPelaTela(page, "es");
+    await changeLanguageViaUi(page, "es");
     await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes", DEADLINE_OF_RECARGA);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Resuelto");
     await page.screenshot({ path: `${evidence}/task4-historico-es.png`, fullPage: true });

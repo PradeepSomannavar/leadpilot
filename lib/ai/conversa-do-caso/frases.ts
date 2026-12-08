@@ -11,7 +11,7 @@ export const CASE_CHAT_ERROR_CODES = [
 export type CaseChatErrorCode = (typeof CASE_CHAT_ERROR_CODES)[number];
 
 
-export const FRASE_DA_FALHA: Record<CaseChatErrorCode, string> = {
+export const FAILURE_PHRASE: Record<CaseChatErrorCode, string> = {
   llm_not_configured:
     "No AI provider is configured. Ask an admin to configure it in AI › Providers.",
   orcamento_esgotado:
@@ -23,7 +23,7 @@ export const FRASE_DA_FALHA: Record<CaseChatErrorCode, string> = {
 };
 
 
-export const FALHA_ACIONAVEL: Record<CaseChatErrorCode, boolean> = {
+export const ACTIONABLE_FAILURE: Record<CaseChatErrorCode, boolean> = {
   llm_not_configured: true,
   orcamento_esgotado: true,
   modelo_indisponivel: true,
@@ -31,9 +31,9 @@ export const FALHA_ACIONAVEL: Record<CaseChatErrorCode, boolean> = {
 };
 
 
-export function fraseDaFalha(code: string | null | undefined): string {
+export function failurePhrase(code: string | null | undefined): string {
   return (
-    (FRASE_DA_FALHA as Record<string, string>)[code ?? ""] ??
-    FRASE_DA_FALHA.case_chat_unavailable
+    (FAILURE_PHRASE as Record<string, string>)[code ?? ""] ??
+    FAILURE_PHRASE.case_chat_unavailable
   );
 }

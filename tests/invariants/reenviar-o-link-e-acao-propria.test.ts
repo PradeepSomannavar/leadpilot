@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { seedGov, GOV_AGENT_A, GOV_VIEWER } from "./gov-helpers";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { createFollowUpOrigin } from "./followup-service-origin";
 import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/agenda/google/sync-store";
 
 const pool = new pg.Pool({
@@ -36,7 +36,7 @@ async function fixture() {
     "insert into contacts(id,organization_id,name,display_name) values($1,$2,'Cliente','Cliente')",
     [contact, org],
   );
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createFollowUpOrigin(pool, org, contact);
   await pool.query(
     "insert into calendar_connections(id,organization_id,user_id,provider,account_email,status) values($1,$2,$3,'google_calendar',$4,'healthy')",
     [conn, org, GOV_AGENT_A, `${conn}@example.test`],

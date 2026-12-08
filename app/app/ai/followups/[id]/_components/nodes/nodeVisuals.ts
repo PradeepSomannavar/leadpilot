@@ -2,8 +2,8 @@ import type { ComponentType } from "react";
 
 import { Bell, Play, Clock, GitBranch, Brain, ChatCircle, ArrowsClockwise, PaperPlaneTilt, Flag, Question, PuzzlePiece, Funnel, Tag } from "@/lib/ui/icons";
 import type { FlowNode, NodeType } from "@/lib/followup/graph-schema";
-import { RESULTADOS_DO_FIM } from "@/lib/followup/vocabulario";
-import { NOS_DA_SUPERFICIE } from "@/lib/followup/validate-publish";
+import { END_RESULTS } from "@/lib/followup/vocabulario";
+import { SURFACE_NODES } from "@/lib/followup/validate-publish";
 
 /**
  * Visual identity per node type — shared by the palette (Task 6.2 increment 2)
@@ -24,7 +24,7 @@ export interface NodeVisual {
 type ConditionRule = Extract<FlowNode, { type: "condition" }>["config"]["checks"][number];
 
 /** The rule a condition node starts with and the one added by "+ Condition." */
-export function regraEmBranco(): ConditionRule {
+export function blankRule(): ConditionRule {
   return { field: "lead_stage", op: "eq", value: "" };
 }
 
@@ -32,7 +32,7 @@ export function regraEmBranco(): ConditionRule {
  * New message node: AI, except for the return trigger — its default is fixed
  * text because greeting a returning customer does not need an LLM (and two voices …
  */
-export function configPadraoDaAcao(triggerKind?: string): FlowNode["config"] {
+export function defaultActionConfig(triggerKind?: string): FlowNode["config"] {
   if (triggerKind === "inbound_after_silence") {
     return { mode: "text", body: "Set up this message." };
   }
@@ -65,7 +65,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     chipClassName: "bg-warning-bg text-warning-fg",
     borderClassName: "border-l-warning",
     defaultLabel: "Check condition",
-    defaultConfig: () => ({ combinator: "and", checks: [regraEmBranco()] }),
+    defaultConfig: () => ({ combinator: "and", checks: [blankRule()] }),
   },
   ai_classify: {
     type: "ai_classify",
@@ -128,7 +128,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     chipClassName: "bg-success-bg text-success-fg",
     borderClassName: "border-l-success",
     defaultLabel: "Send message",
-    defaultConfig: () => configPadraoDaAcao(),
+    defaultConfig: () => defaultActionConfig(),
   },
   internal_task: {
     type: "internal_task",
@@ -176,7 +176,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
 };
 
 /** The follow-up editor palette: only nodes executed by the CLOCK engine. */
-export const NODE_VISUAL_LIST = NOS_DA_SUPERFICIE.followup.map((type) => NODE_VISUALS[type]);
+export const NODE_VISUAL_LIST = SURFACE_NODES.followup.map((type) => NODE_VISUALS[type]);
 
 type ConfigOf<T extends NodeType> = Extract<FlowNode, { type: T }>["config"];
 
@@ -263,7 +263,7 @@ export function describeNodeConfig(
     }
     case "end": {
       const c = config as ConfigOf<"end">;
-      return t(RESULTADOS_DO_FIM[c.outcome]);
+      return t(END_RESULTS[c.outcome]);
     }
     default: {
       const exhaustive: never = type;

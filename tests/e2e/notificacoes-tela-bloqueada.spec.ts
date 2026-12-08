@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 import { expect, test, type Page } from "./helpers/test";
 
 const EVIDENCE = path.join(process.cwd(), "evidence/notificacoes-tela-bloqueada");
@@ -12,7 +12,7 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 async function loginHowAttendant(page: Page): Promise<void> {
-  const creds = lerCreds();
+  const creds = readCredentials();
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
   await page.locator("#password").fill(creds.password);
@@ -24,7 +24,7 @@ test.describe("Notifications — what appears when your phone is locked", () => 
   test.describe.configure({ timeout: 120_000 });
 
   test("the admin sees the pattern, chooses to hide everything and the choice is recorded", async ({ page }) => {
-    await loginComoAdmin(page, lerCreds());
+    await loginAsAdmin(page, readCredentials());
     await page.goto("/app/settings/notifications");
 
     const section = page.getByTestId("tela-bloqueada");

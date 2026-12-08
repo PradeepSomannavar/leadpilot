@@ -1,26 +1,26 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 
 import { format } from "date-fns";
 import * as React from "react";
 
-import { AgendaCarregando, AgendaComErro } from "@/components/agenda/estados";
-import { ANCORA, AGENDAMENTOS, HORARIOS_POR_DIA, PESSOAS } from "@/components/agenda/dados-de-mentira";
-import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
-import { GradeDaAgenda } from "@/components/agenda/GradeDaAgenda";
-import { HistoricoDaAgenda } from "@/components/agenda/HistoricoDaAgenda";
-import { PainelDeMarcacao } from "@/components/agenda/PainelDeMarcacao";
-import { corDaTrilha, TRILHAS } from "@/components/agenda/paleta";
-import type { VisaoDaAgenda } from "@/components/agenda/tipos";
-import { EmptyAgenda } from "@/components/empty";
+import { CalendarLoadingView, CalendarError } from "@/components/agenda/estados";
+import { ANCHOR, APPOINTMENTS, SLOTS_PER_DAY, PEOPLE } from "@/components/agenda/dados-de-mentira";
+import { PeopleFilter } from "@/components/agenda/FiltroDePessoas";
+import { CalendarGrid } from "@/components/agenda/GradeDaAgenda";
+import { CalendarHistory } from "@/components/agenda/HistoricoDaAgenda";
+import { BookingPanel } from "@/components/agenda/PainelDeMarcacao";
+import { trackColor, TRACKS } from "@/components/agenda/paleta";
+import type { CalendarView } from "@/components/agenda/tipos";
+import { EmptyCalendar } from "@/components/empty";
 import { Button } from "@/components/ui/button";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
 
-const VISOES: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
+const VISOES: Array<{ id: CalendarView; rotulo: string }> = [
   { id: "dia", rotulo: "Day" },
   { id: "semana", rotulo: "Week" },
   { id: "mes", rotulo: "Month" },
@@ -48,14 +48,14 @@ function Secao({
   );
 }
 
-export function VitrineDaAgenda() {
-  const localeDaData = useLocaleDeData();
-  const [visao, setVisao] = React.useState<VisaoDaAgenda>("semana");
+export function CalendarShowcase() {
+  const localeDaData = useDateLocale();
+  const [visao, setVisao] = React.useState<CalendarView>("semana");
   const [isolada, setIsolada] = React.useState<string | null>(null);
   const { theme, setTheme } = useTheme();
 
   const visiveis = React.useMemo(
-    () => (isolada === null ? AGENDAMENTOS : AGENDAMENTOS.filter((c) => c.responsavelId === isolada)),
+    () => (isolada === null ? APPOINTMENTS : APPOINTMENTS.filter((c) => c.responsavelId === isolada)),
     [isolada],
   );
 
@@ -88,7 +88,7 @@ export function VitrineDaAgenda() {
         descricao="Eight spread-out, nameable hues, derived by calculation: every pair passes contrast (at least 3:1) and none comes close to the brand green. The closest pair is 0.119 apart in light mode and 0.116 in dark — the reference palette for color blindness gets 0.156 with seven colors. Color never comes alone: the initial always goes with it."
       >
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {TRILHAS.map(({ trilha, nome }) => (
+          {TRACKS.map(({ trilha, nome }) => (
             <div
               key={trilha}
               data-testid={`amostra-trilha-${trilha}`}
@@ -97,7 +97,7 @@ export function VitrineDaAgenda() {
               <span
                 data-testid={`swatch-${trilha}`}
                 className="h-8 w-8 shrink-0 rounded-sm"
-                style={{ backgroundColor: corDaTrilha(trilha) }}
+                style={{ backgroundColor: trackColor(trilha) }}
                 aria-hidden
               />
               <div className="min-w-0">
@@ -125,7 +125,7 @@ export function VitrineDaAgenda() {
               </Button>
             </div>
             <span data-testid="periodo" className="text-sm font-semibold first-letter:uppercase">
-              {format(ANCORA, "MMMM yyyy", { locale: localeDaData })}
+              {format(ANCHOR, "MMMM yyyy", { locale: localeDaData })}
             </span>
           </div>
 
@@ -135,7 +135,7 @@ export function VitrineDaAgenda() {
               `globals.css` cortava em silêncio: sem barra de rolagem, sem aviso,
               sem como trocar de visão. */}
           <div className="flex flex-wrap items-center gap-3">
-            <FiltroDePessoas pessoas={PESSOAS} isolada={isolada} onIsolar={setIsolada} />
+            <PeopleFilter pessoas={PEOPLE} isolada={isolada} onIsolar={setIsolada} />
             <div
               data-testid="alternador-de-visao"
               className="flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5"
@@ -166,14 +166,14 @@ export function VitrineDaAgenda() {
           </div>
         </div>
 
-        <GradeDaAgenda
+        <CalendarGrid
           visao={visao}
-          ancora={ANCORA}
-          agora={ANCORA}
+          ancora={ANCHOR}
+          agora={ANCHOR}
           // VITRINE DE DEMONSTRAÇÃO: não há organização por trás destes dados
           // de mentira, então não há fuso de organização a respeitar.
           fuso={Intl.DateTimeFormat().resolvedOptions().timeZone}
-          pessoas={PESSOAS}
+          pessoas={PEOPLE}
           agendamentos={visiveis}
           className="h-[560px]"
         />
@@ -184,11 +184,11 @@ export function VitrineDaAgenda() {
         titulo="The booking panel"
         descricao="Three steps: choose the day, choose the time, confirm. The time column isn't there at first — it slides in from the right when the day is chosen, and the panel grows with it."
       >
-        <PainelDeMarcacao
-          ancora={ANCORA}
-          agora={ANCORA}
-          responsavel={PESSOAS[0]!}
-          horariosPorDia={HORARIOS_POR_DIA}
+        <BookingPanel
+          ancora={ANCHOR}
+          agora={ANCHOR}
+          responsavel={PEOPLE[0]!}
+          horariosPorDia={SLOTS_PER_DAY}
           quemSeraAtendido={{ nome: "Marina Alves", aceitaMensagem: true }}
         />
       </Secao>
@@ -198,11 +198,11 @@ export function VitrineDaAgenda() {
         titulo="When the person asked not to receive messages"
         descricao="Booking is still allowed — opt-out is a wish about the channel, not about the service. What changes is the reminder, and the screen says so BEFORE confirming: the product not sending is a decision, the product not warning that it wouldn't send is a bug."
       >
-        <PainelDeMarcacao
-          ancora={ANCORA}
-          agora={ANCORA}
-          responsavel={PESSOAS[2]!}
-          horariosPorDia={HORARIOS_POR_DIA}
+        <BookingPanel
+          ancora={ANCHOR}
+          agora={ANCHOR}
+          responsavel={PEOPLE[2]!}
+          horariosPorDia={SLOTS_PER_DAY}
           quemSeraAtendido={{ nome: "Pedro Lima", aceitaMensagem: false }}
         />
       </Secao>
@@ -212,10 +212,10 @@ export function VitrineDaAgenda() {
         titulo="The history"
         descricao="A list, not a grid: the grid answers “how is my day going”, the list answers “what happened with this person”. Four sections in the order the person handling it needs them, and actions only where they make sense — rescheduling what already happened would be a false offer."
       >
-        <HistoricoDaAgenda
-          agendamentos={AGENDAMENTOS}
-          pessoas={PESSOAS}
-          agora={ANCORA}
+        <CalendarHistory
+          agendamentos={APPOINTMENTS}
+          pessoas={PEOPLE}
+          agora={ANCHOR}
           fuso={Intl.DateTimeFormat().resolvedOptions().timeZone}
           className="h-[420px]"
         />
@@ -226,10 +226,10 @@ export function VitrineDaAgenda() {
         titulo="When nobody published hours — and what the route tells besides the slots"
         descricao="“I didn't publish my hours” and “I have no openings” would arrive as the same empty list if the API didn't separate them. The route separates them, and the screen uses it: here are the three warnings it returns besides the hours — schedule not published, time zone assumed because nobody chose one, and a connected calendar that stopped updating."
       >
-        <PainelDeMarcacao
-          ancora={ANCORA}
-          agora={ANCORA}
-          responsavel={PESSOAS[3]!}
+        <BookingPanel
+          ancora={ANCHOR}
+          agora={ANCHOR}
+          responsavel={PEOPLE[3]!}
           horariosPorDia={{}}
           publicouHorarios={false}
           fusoSuposto
@@ -243,13 +243,13 @@ export function VitrineDaAgenda() {
         descricao="Empty, loading and error — the three that show up before any data exists, and that decide the first impression of someone who just installed it."
       >
         <div className="rounded-lg border border-border bg-surface">
-          <EmptyAgenda primary={{ label: "Create an appointment type", onClick: () => {} }} />
+          <EmptyCalendar primary={{ label: "Create an appointment type", onClick: () => {} }} />
         </div>
         <div className="flex h-[280px]">
-          <AgendaCarregando />
+          <CalendarLoadingView />
         </div>
         <div className="flex h-[200px]">
-          <AgendaComErro
+          <CalendarError
             motivo="Ana Prado's Google calendar disconnected — Google refused the stored credential. Reconnecting fixes it; until then, her appointments from outside don't show up."
             onTentarDeNovo={() => {}}
           />

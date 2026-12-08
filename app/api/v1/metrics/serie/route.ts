@@ -5,15 +5,15 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  agregarGanhos,
-  totalDeGanhos,
-  type FechamentoDeGanho,
-  type Granularidade,
+  aggregateWins,
+  totalWins,
+  type WinClose,
+  type Granularity,
 } from "@/lib/metrics/serie-temporal";
 import { createClient } from "@/lib/supabase/server";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // Agent floor (sees their own); RLS guarantees each row's scope.
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const de = from.toISOString();
   const until = to.toISOString();
-  const granularity: Granularidade = parsed.data.granularidade ?? "dia";
+  const granularity: Granularity = parsed.data.granularidade ?? "dia";
 
   const supabase = await createClient();
 
@@ -76,10 +76,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("timezone")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const timezone = fusoUtilizavel((organization as { timezone?: string | null } | null)?.timezone);
+  const timezone = isUsableTimeZone((organization as { timezone?: string | null } | null)?.timezone);
 
   // DESCENDING order: if the ceiling cuts, the most RECENT period is left.
-  const wins: FechamentoDeGanho[] = [];
+  const wins: WinClose[] = [];
   let windowTotal: number | null = null;
   let finished = false;
   for (let page = 0; page < MAX_PAGES && !finished; page++) {
@@ -96,12 +96,12 @@ export async function GET(req: NextRequest): Promise<Response> {
       .range(start, start + PAGE_SIZE - 1);
     if (error) return fail("internal_error", error.message, 500, { requestId });
     if (page === 0) windowTotal = count;
-    const batch = (data ?? []) as FechamentoDeGanho[];
+    const batch = (data ?? []) as WinClose[];
     wins.push(...batch);
     finished = batch.length === 0 || (windowTotal !== null && wins.length >= windowTotal);
   }
 
-  const buckets = agregarGanhos(wins, { from: de, to: until }, granularity, timezone);
+  const buckets = aggregateWins(wins, { from: de, to: until }, granularity, timezone);
 
   return ok(
     {
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       baldes: buckets,
       // The total is the SUM of the buckets: the card title and the bucket table
       // show both, so they can't diverge.
-      total: totalDeGanhos(buckets),
+      total: totalWins(buckets),
       truncado: !finished,
     },
     { requestId },

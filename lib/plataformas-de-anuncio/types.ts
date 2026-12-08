@@ -1,25 +1,25 @@
-import type { IdentificadoresGoogle } from "./google/identificadores";
+import type { GoogleIdentifiers } from "./google/identificadores";
 
 /** O vocabulário AGNÓSTICO do eixo de plataformas de anúncio. */
 
 /** A plataforma que hospeda o anúncio. */
-export type ApiDeConversaoGoogle = "google_ads" | "data_manager";
+export type GoogleConversionApi = "google_ads" | "data_manager";
 
-export type PlataformaDeAnuncio = "meta_ads" | "google_ads";
+export type AdPlatform = "meta_ads" | "google_ads";
 
 /**
  * Venda, qualificação e cada etapa configurada são resultados distintos e
  * deduplicados separadamente.
  */
-export type NomeDoEvento =
+export type EventName =
   "Purchase" | "LeadSubmitted" | "QualifiedLead" | `Etapa:${string}` | `MetaEtapa:${string}`;
 
 /** Uma conversão pronta para sair — no formato da CASA, não no da plataforma. */
-export interface ConversaoOffline {
+export interface OfflineConversion {
   organizationId: string;
   /** Nulo apenas no LeadSubmitted por clique quando nenhum card foi criado. */
   leadId: string | null;
-  evento: NomeDoEvento;
+  evento: EventName;
   /**
    * Deduplicação determinística: por lead nos eventos antigos, por clique no
    * LeadSubmitted causal. O transporte nunca deriva esta identidade.
@@ -40,7 +40,7 @@ export interface ConversaoOffline {
    * (formulário, #2317): o `fbc`/`fbp` que a landing page mandou.
    */
   identidadeDoNavegador?: { fbc: string | null; fbp: string | null };
-  identificadoresGoogle?: IdentificadoresGoogle;
+  identificadoresGoogle?: GoogleIdentifiers;
   /** E.164 sem `+`, ainda EM CLARO: o hash é responsabilidade do transporte. */
   telefone: string | null;
   valorCentavos: number | null;
@@ -53,14 +53,14 @@ export interface ConversaoOffline {
 }
 
 /** O resultado, com a FÍSICA da falha declarada — não um booleano. */
-export type ResultadoDeEnvio =
+export type SendResult =
   | { tipo: "ok"; detalhe?: string }
   | { tipo: "processando"; protocolo: string; detalhe: string }
   | { tipo: "transitorio"; detalhe: string; tentarEmMs?: number }
   | { tipo: "permanente"; detalhe: string; rejeicaoConfirmada?: boolean };
 
 /** As credenciais que o transporte precisa, já decifradas. */
-export interface CredencialDeConversao {
+export interface ConversionCredential {
   datasetId: string;
   accessToken: string;
   /** Preenchido = envio marcado como teste, não conta para otimização. */
@@ -74,7 +74,7 @@ export interface CredencialDeConversao {
     whatsappBusinessAccountId: string | null;
   };
   google?: {
-    api?: ApiDeConversaoGoogle;
+    api?: GoogleConversionApi;
     /** Decifrado; NUNCA o access token — esse é derivado a cada envio. */
     refreshToken: string;
     customerId: string;
@@ -89,23 +89,23 @@ export interface CredencialDeConversao {
 }
 
 /** O contrato que todo transporte de conversão cumpre. */
-export interface TransporteDeConversao {
-  plataforma: PlataformaDeAnuncio;
-  consultar?(credential: CredencialDeConversao, protocol: string): Promise<ResultadoDeEnvio>;
-  enviar(credential: CredencialDeConversao, conversion: ConversaoOffline): Promise<ResultadoDeEnvio>;
+export interface ConversionTransport {
+  plataforma: AdPlatform;
+  consultar?(credential: ConversionCredential, protocol: string): Promise<SendResult>;
+  enviar(credential: ConversionCredential, conversion: OfflineConversion): Promise<SendResult>;
 }
 
 // O EIXO DE LEITURA (0214) — métricas da conta de anúncios, para a tela
 
 /** As credenciais de leitura, já decifradas. */
-export interface CredencialDeLeitura {
+export interface ReadCredential {
   accessToken: string;
   /** `act_<id>` que a tela abre por padrão. Nulo = ninguém escolheu ainda. */
   contaPadrao: string | null;
 }
 
 /** Uma conta de anúncios alcançável pelo token. */
-export interface ContaDeAnuncio {
+export interface AdAccount {
   id: string;
   nome: string;
   moeda: string;
@@ -117,24 +117,24 @@ export interface ContaDeAnuncio {
 }
 
 /** O resultado de uma leitura, com a FÍSICA da falha declarada — não um `null`. */
-export type FalhaDeLeitura =
+export type ReadFailure =
   | "token_invalido"
   | "permissao_insuficiente"
   | "limite_de_chamadas"
   | "campo_invalido"
   | "transitorio";
 
-export type ResultadoDeLeitura<T> =
+export type ReadResult<T> =
   | {
       ok: true;
       dados: T;
       /** Ressalva da leitura que quem olha a TELA precisa saber, mesmo tendo dado. */
       aviso?: string;
     }
-  | { ok: false; falha: FalhaDeLeitura; detalhe: string };
+  | { ok: false; falha: ReadFailure; detalhe: string };
 
 /** O que a tela mostra de "Resultado", já resolvido. */
-export interface ResultadoDaCampanha {
+export interface CampaignResult {
   /** Nulo quando a campanha não veiculou: a plataforma manda o indicador sem valor. */
   valor: number | null;
   custoPorResultado: number | null;
@@ -143,7 +143,7 @@ export interface ResultadoDaCampanha {
 }
 
 /** Uma linha da tabela de campanhas — o formato da CASA, não o do fio. */
-export interface LinhaDeCampanha {
+export interface CampaignRow {
   campanhaId: string;
   nome: string;
   /** `status` da campanha (ACTIVE/PAUSED/…). Nulo se ela sumiu entre as duas chamadas. */
@@ -155,7 +155,7 @@ export interface LinhaDeCampanha {
   criadaEm: string | null;
   /** `start_time` da campanha. Desempata `criadaEm` igual, e serve de data quando ela falta. */
   iniciadaEm: string | null;
-  resultado: ResultadoDaCampanha;
+  resultado: CampaignResult;
   gasto: number | null;
   impressoes: number | null;
   alcance: number | null;

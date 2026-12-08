@@ -5,10 +5,10 @@ import type { Logger } from "../../obs/logger";
 import type { ProviderRegistry } from "../../edge/llm/providers";
 import { runModelCall, type LlmEdgeConfig } from "../../edge/llm/run-model-call";
 import type { LlmResolveOverride } from "../../edge/llm/credentials";
-import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
-import type { EvidenciaComercial } from "./evidencias-comerciais";
-import type { ContextoDaRevisao } from "./contexto-da-revisao";
-import type { EvidenciaDeAgendamento } from "@/lib/ai/runtime/recibos-de-agendamento";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import type { CommercialOfferEvidence } from "./evidencias-comerciais";
+import type { ReviewContext } from "./contexto-da-revisao";
+import type { SchedulingEvidence } from "@/lib/ai/runtime/recibos-de-agendamento";
 import { detectHumanPromise } from "../human-promise";
 
 
@@ -91,7 +91,7 @@ export function parsePromiseClassification(
 
 
 
-  const raw = extrairObjetoJsonDoTexto(text);
+  const raw = extractJsonObjectFromText(text);
   if (raw === null || typeof raw !== "object") {
     const hadCandidateJson = /\{[\s\S]*\}/.test(text);
 
@@ -139,11 +139,11 @@ export async function classifyPromise(
     model?: string;
     llmOverride?: LlmResolveOverride;
 
-    commercialEvidence?: readonly EvidenciaComercial[];
+    commercialEvidence?: readonly CommercialOfferEvidence[];
     /** Conversa curada pelo servidor, nunca autorização comercial. */
-    conversationContext?: ContextoDaRevisao;
+    conversationContext?: ReviewContext;
 
-    bookingEvidence?: readonly EvidenciaDeAgendamento[];
+    bookingEvidence?: readonly SchedulingEvidence[];
     /** A lista acima parou no teto. Vale como aviso, nunca como autorização. */
     bookingEvidencePartial?: boolean;
   },
@@ -200,7 +200,7 @@ export function renderSemanticPromiseVeto(suspectPhrase: string | null): string 
 }
 
 
-export function memoizarPorCandidata(
+export function memoizeByCandidate(
   classify: (candidate: string) => Promise<PromiseClassification>,
   context: () => string = () => "",
 ): (candidate: string) => Promise<PromiseClassification> {
@@ -217,7 +217,7 @@ export function memoizarPorCandidata(
 }
 
 
-export function protegerRevisaoDeAgendamento(
+export function guardSchedulingReview(
   classify: (candidate: string) => Promise<PromiseClassification>,
   generation: () => number,
 

@@ -7,7 +7,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = req.headers.get("x-request-id") ?? undefined;
   const authorized = await requireRole("manager", { requestId, resource: "calendar_event_types" });
   if (!authorized.ok) return authorized.response;
-  const t = (text: string) => traduzir(text, authorized.user.idioma);
+  const t = (text: string) => translate(text, authorized.user.idioma);
 
   const readResult = requestBody.safeParse(await req.json().catch(() => ({})));
   if (!readResult.success) return fail("validation_failed", t("invalid body"), 422, { requestId });

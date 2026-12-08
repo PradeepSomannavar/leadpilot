@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { AJUSTE_DE_RITMO_SQL, adjustPace } from "@/lib/prospecting/store";
+import { ADJUST_PACE_SQL, adjustPace } from "@/lib/prospecting/store";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -139,7 +139,7 @@ describe("those who cannot adjust do not change anything", () => {
 
   it("the raw update also refuses the wrong organization — the guard does not just reside in the previous reading", async () => {
     const before = await configOf(PAUSED);
-    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG_B, PAUSED, 1, 1440]);
+    const { rows } = await pool.query(ADJUST_PACE_SQL, [ORG_B, PAUSED, 1, 1440]);
     expect(rows).toHaveLength(0);
     expect(await configOf(PAUSED)).toEqual(before);
   });
@@ -155,7 +155,7 @@ describe("those who cannot adjust do not change anything", () => {
   });
 
   it("the raw update also rejects campaigns that are not paused", async () => {
-    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG, RUNNING, 1, 1440]);
+    const { rows } = await pool.query(ADJUST_PACE_SQL, [ORG, RUNNING, 1, 1440]);
     expect(rows).toHaveLength(0);
     expect(await configOf(RUNNING)).toEqual(CONFIG);
   });
@@ -171,7 +171,7 @@ describe("those who cannot adjust do not change anything", () => {
   });
 
   it("raw update refuses paused campaign WITHOUT configuration — `null || jsonb` would delete everything", async () => {
-    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG, PAUSED_WITHOUT_CONFIG, 5, 30]);
+    const { rows } = await pool.query(ADJUST_PACE_SQL, [ORG, PAUSED_WITHOUT_CONFIG, 5, 30]);
     expect(rows).toHaveLength(0);
     expect(await configOf(PAUSED_WITHOUT_CONFIG)).toBeNull();
   });

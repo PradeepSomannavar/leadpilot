@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
+import { bookAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-import { pgComoSupabase } from "../pg-como-supabase";
+import { pgAsSupabase } from "../pg-como-supabase";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -19,7 +19,7 @@ const pool = new pg.Pool({
   password: "postgres",
   database: "postgres",
 });
-const db = pgComoSupabase(pool);
+const db = pgAsSupabase(pool);
 
 const ORG = "ca1e0da0-0000-4000-8000-00000000000a";
 const ORG_B = "ca1e0da0-0000-4000-8000-00000000000b";
@@ -112,7 +112,7 @@ describe("the contact of the other organization", () => {
   });
 
   it("CONTROL: A’s contact PASSES verification — the refusal is by ORG, not by everything", async () => {
-    const error = (await marcarAgendamentoHandler(db, ctxOfAgentOf(), {
+    const error = (await bookAppointmentHandler(db, ctxOfAgentOf(), {
       event_type_id: typeOf,
       starts_at: nextWednesday(),
       contact_id: contactOwn,
@@ -138,7 +138,7 @@ describe("the contact of the other organization", () => {
       [contactOfVitima],
     );
 
-    const error = (await marcarAgendamentoHandler(db, ctxOfAgentOf(), {
+    const error = (await bookAppointmentHandler(db, ctxOfAgentOf(), {
       event_type_id: typeOf,
       starts_at: nextWednesday(),
       contact_id: contactOfVitima,

@@ -6,8 +6,8 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { existeConexaoDeLeitura } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
+import { translate } from "@/lib/i18n/dicionario";
+import { hasReadConnection } from "@/lib/plataformas-de-anuncio/credenciais-de-leitura";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { MetaAdsClient } from "./_components/MetaAdsClient";
@@ -24,10 +24,10 @@ export default async function MetaAdsPage() {
   }
 
   const admin = createAdminClient();
-  const connection = await existeConexaoDeLeitura(admin, activeOrg.orgId, "meta_ads");
+  const connection = await hasReadConnection(admin, activeOrg.orgId, "meta_ads");
 
   const language = user.idioma;
-  const t = (text: string) => traduzir(text, language);
+  const t = (text: string) => translate(text, language);
   // Anyone who CANNOT connect should not see "go to Settings": that page requires
   // `admin`, and sending a manager to a page that returns 403 is worse than …
   const canConnect = (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;

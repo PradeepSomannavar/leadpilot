@@ -1,7 +1,7 @@
 import type { Role } from "@/lib/auth/types";
-import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { INBOX_MINIMUM_ROLE } from "@/lib/ai/inbox-destino";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
+import type { OrganizationCapability } from "@/lib/organizacao/capacidades";
 
 /** Registro de navegação — a ÚNICA lista de destinos do app do tenant. */
 
@@ -38,12 +38,12 @@ export interface NavMetadata {
    */
   contador?: "casos" | "fila" | "tarefas";
   /** A porta de um MÓDULO OPCIONAL da instalação (`lib/instalacao/modulos.ts`). */
-  modulo?: ModuloOpcional;
+  modulo?: OptionalModule;
   /**
    * A porta de uma CAPACIDADE que a organização liga para si
    * (`lib/organizacao/capacidades.ts`).
    */
-  capacidade?: CapacidadeDaOrganizacao;
+  capacidade?: OrganizationCapability;
 }
 
 /**
@@ -64,10 +64,10 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** Grupo cujo hub vive no RODAPÉ fixo do sidebar, fora da área que rola. */
-export const GRUPO_NO_RODAPE: NavGroupId = "organizacao";
+export const FOOTER_GROUP: NavGroupId = "organizacao";
 
 /** A PORTA SOBE AO MENU LATERAL? — a regra, num lugar só. */
-export function sobeAoMenuLateral(
+export function movesToSidebar(
   d: Pick<NavMetadata, "sidebar" | "group">,
   hasChoiceExplicit: boolean,
 ): boolean {
@@ -510,7 +510,7 @@ export const NAV_CATALOG = [
     group: "ia",
     section: "Monitor the agent",
     // ⚠️ ESTA ENTRADA NÃO TINHA PISO, E POR ISSO OFERECIA UMA PORTA FECHADA.
-    minRole: PAPEL_MINIMO_DA_CENTRAL,
+    minRole: INBOX_MINIMUM_ROLE,
   },
   {
     // "Aviso no WhatsApp", NUNCA "Avisos": a vizinha de cima chama-se "Alertas"

@@ -4,17 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH } from "@/app/api/v1/products/[id]/route";
 import { POST } from "@/app/api/v1/products/route";
 import { requireRole } from "@/lib/auth/require-role";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
+import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/fotos-por-url", () => ({ guardarFotosPorUrl: vi.fn() }));
-vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ apagarDoBucket: vi.fn(async () => undefined) }));
+vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalogo/fotos-por-url", () => ({ storePhotosByUrl: vi.fn() }));
+vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -53,8 +53,8 @@ function buildWorld() {
 
 
 
-  vi.mocked(guardarFotosPorUrl).mockReset();
-  vi.mocked(apagarDoBucket).mockClear();
+  vi.mocked(storePhotosByUrl).mockReset();
+  vi.mocked(deleteFromBucket).mockClear();
 
   vi.mocked(requireRole).mockImplementation(
     async () =>
@@ -65,7 +65,7 @@ function buildWorld() {
       }) as never,
   );
 
-  vi.mocked(guardarFotosPorUrl).mockImplementation(async ({ produtoId: productId, urls }) => ({
+  vi.mocked(storePhotosByUrl).mockImplementation(async ({ produtoId: productId, urls }) => ({
     ok: true,
     caminhos: urls.map((_, i) => `${ORG}/${productId}/foto-${i + 1}.jpg`),
   }));
@@ -122,8 +122,8 @@ describe("#3587 — photos by URL in Product API", () => {
     const json = (await answer.json()) as { data?: { id: string; fotos?: string[] } };
 
     expect(answer.status).toBe(201);
-    expect(guardarFotosPorUrl).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(guardarFotosPorUrl).mock.calls[0]![0]).toMatchObject({ orgId: ORG, urls: [URL, URL_B] });
+    expect(storePhotosByUrl).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(storePhotosByUrl).mock.calls[0]![0]).toMatchObject({ orgId: ORG, urls: [URL, URL_B] });
 
     const recorded = insertions[0]!;
     const paths = recorded.fotos as string[];
@@ -146,7 +146,7 @@ describe("#3587 — photos by URL in Product API", () => {
     expect(json.error.code).toBe("validation_failed");
     expect((json.error.details?.fotos ?? []).join(" ")).toContain("5");
 
-    expect(guardarFotosPorUrl).not.toHaveBeenCalled();
+    expect(storePhotosByUrl).not.toHaveBeenCalled();
     expect(insertions).toHaveLength(0);
   });
 
@@ -156,12 +156,12 @@ describe("#3587 — photos by URL in Product API", () => {
 
     expect(answer.status).toBe(422);
     expect((json.error.details?.fotos ?? []).join(" ")).toContain("ftp://cdn.loja.test/carro/painel.jpg");
-    expect(guardarFotosPorUrl).not.toHaveBeenCalled();
+    expect(storePhotosByUrl).not.toHaveBeenCalled();
     expect(insertions).toHaveLength(0);
   });
 
   it("POST refuses when a photo doesn't download — and doesn't save the product halfway", async () => {
-    vi.mocked(guardarFotosPorUrl).mockResolvedValue({
+    vi.mocked(storePhotosByUrl).mockResolvedValue({
       ok: false,
       motivo: `não consegui baixar a foto (HTTP 404): ${URL_B}`,
     });
@@ -184,10 +184,10 @@ describe("#3587 — photos by URL in Product API", () => {
 
     expect(answer.status).toBe(409);
     expect(json.error.code).toBe("conflict");
-    const { produtoId: productId } = vi.mocked(guardarFotosPorUrl).mock.calls[0]![0];
+    const { produtoId: productId } = vi.mocked(storePhotosByUrl).mock.calls[0]![0];
     const baixadas = [`${ORG}/${productId}/foto-1.jpg`, `${ORG}/${productId}/foto-2.jpg`];
 
-    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, productId, baixadas, expect.any(String));
+    expect(deleteFromBucket).toHaveBeenCalledWith(ORG, productId, baixadas, expect.any(String));
   });
 
   it("PATCH whose update fails deletes new photos and preserves old ones", async () => {
@@ -201,10 +201,10 @@ describe("#3587 — photos by URL in Product API", () => {
 
     expect(answer.status).toBe(409);
     const newValue = [`${ORG}/${PRODUCT}/foto-1.jpg`, `${ORG}/${PRODUCT}/foto-2.jpg`];
-    expect(apagarDoBucket).toHaveBeenCalledTimes(1);
-    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, PRODUCT, newValue, expect.any(String));
+    expect(deleteFromBucket).toHaveBeenCalledTimes(1);
+    expect(deleteFromBucket).toHaveBeenCalledWith(ORG, PRODUCT, newValue, expect.any(String));
 
-    expect(vi.mocked(apagarDoBucket).mock.calls.flatMap((c) => c[2])).not.toContain(old);
+    expect(vi.mocked(deleteFromBucket).mock.calls.flatMap((c) => c[2])).not.toContain(old);
   });
 
   it("PATCH changes the set of photos and deletes the files that were left", async () => {
@@ -226,7 +226,7 @@ describe("#3587 — photos by URL in Product API", () => {
     expect(paths.every((c) => c.startsWith(`${ORG}/${PRODUCT}/`))).toBe(true);
     expect(json.data?.fotos).toEqual(paths);
 
-    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, PRODUCT, [old], expect.any(String));
+    expect(deleteFromBucket).toHaveBeenCalledWith(ORG, PRODUCT, [old], expect.any(String));
   });
 
   it("PATCH of a product that is not from this organization responds 404 and does not download anything", async () => {
@@ -237,7 +237,7 @@ describe("#3587 — photos by URL in Product API", () => {
     });
 
     expect(answer.status).toBe(404);
-    expect(guardarFotosPorUrl).not.toHaveBeenCalled();
+    expect(storePhotosByUrl).not.toHaveBeenCalled();
     expect(updates).toHaveLength(0);
   });
 });

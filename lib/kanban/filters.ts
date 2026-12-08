@@ -1,12 +1,12 @@
 import type { Lead } from "@/lib/types/leads";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
-import { SEM_CATEGORIA } from "@/lib/leads/motivos-de-perda-do-funil";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
-import { cardTemMarcador, cardTemTodasNaMesmaCaixa } from "@/lib/kanban/marcadores-do-card";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
+import { UNCATEGORIZED } from "@/lib/leads/motivos-de-perda-do-funil";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { cardHasMarker, cardHasAllInSameBox } from "@/lib/kanban/marcadores-do-card";
 import {
-  type ModoDeEtiqueta,
-  marcadoresEscolhidos,
-  modoDeEtiqueta,
+  type LabelMode,
+  selectedMarkers,
+  labelMode,
 } from "@/lib/inbox/marcador-da-conversa";
 
 
@@ -28,7 +28,7 @@ export interface LeadFilters {
 
   tag?: string | readonly string[];
 
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   search?: string;
 
   valueCentsMin?: number | null;
@@ -43,15 +43,15 @@ export interface LeadFilters {
 }
 
 
-export function marcadoresDoFiltro(tag: LeadFilters["tag"]): string[] {
+export function filterMarkers(tag: LeadFilters["tag"]): string[] {
   if (tag == null) return [];
   const raw = typeof tag === "string" ? [tag] : tag;
-  return marcadoresEscolhidos(raw);
+  return selectedMarkers(raw);
 }
 
 
-export function primeiroMarcador(tag: LeadFilters["tag"]): string | undefined {
-  return marcadoresDoFiltro(tag)[0];
+export function firstMarker(tag: LeadFilters["tag"]): string | undefined {
+  return filterMarkers(tag)[0];
 }
 
 
@@ -75,7 +75,7 @@ export function filtersFromParams(
     tag: tag ?? undefined,
 
 
-    ...(modoDeEtiqueta(mode) ? { tagMode: modoDeEtiqueta(mode) } : {}),
+    ...(labelMode(mode) ? { tagMode: labelMode(mode) } : {}),
     search: search ?? undefined,
     overdueOnly: sp.get("overdue") === "1" || undefined,
     lostReason: sp.get("motivo") ?? undefined,
@@ -89,7 +89,7 @@ export function filtersToParams(f: LeadFilters): string {
   if (f.status && f.status !== "all") p.set("status", f.status);
 
 
-  for (const marker of marcadoresDoFiltro(f.tag)) p.append("tag", marker);
+  for (const marker of filterMarkers(f.tag)) p.append("tag", marker);
   if (f.tagMode === "ou") p.set("modo", "ou");
   if (f.search?.trim()) p.set("q", f.search.trim());
   if (f.overdueOnly) p.set("overdue", "1");
@@ -99,33 +99,33 @@ export function filtersToParams(f: LeadFilters): string {
 }
 
 
-export interface ContextoDosFiltros {
+export interface FilterContext {
   categoriaDo?: (reason: string) => string | undefined;
 }
 
 export function applyFilters(
   leads: Lead[],
   f: LeadFilters,
-  context?: ContextoDosFiltros,
+  context?: FilterContext,
 ): Lead[] {
 
 
-  const today = diaDeHojeLocal();
+  const today = localDateToday();
 
 
-  const search = termoSemAcento(f.search?.trim() ?? "");
+  const search = termWithoutAccents(f.search?.trim() ?? "");
 
 
   const searchOfPhone = /^[\d\s()+.-]+$/.test(search) ? search.replace(/\D/g, "") : "";
 
 
-  const markers = marcadoresDoFiltro(f.tag);
+  const markers = filterMarkers(f.tag);
 
 
   const passesMarker = (lead: Lead): boolean => {
     if (markers.length === 0) return true;
-    if (f.tagMode === "ou") return markers.some((m) => cardTemMarcador(lead, m));
-    return cardTemTodasNaMesmaCaixa(lead, markers);
+    if (f.tagMode === "ou") return markers.some((m) => cardHasMarker(lead, m));
+    return cardHasAllInSameBox(lead, markers);
   };
 
   return leads.filter((l) => {
@@ -152,7 +152,7 @@ export function applyFilters(
       const reason = l.lost_reason?.trim() ?? "";
       const category = reason ? context?.categoriaDo?.(reason) : undefined;
 
-      if (f.lostCategory === SEM_CATEGORIA) {
+      if (f.lostCategory === UNCATEGORIZED) {
 
 
         if (!reason || category) return false;
@@ -163,7 +163,7 @@ export function applyFilters(
     if (!passesMarker(l)) return false;
     if (
       search &&
-      !termoSemAcento(`${l.title} ${l.description ?? ""} ${l.contact_phone ?? ""}`).includes(search) &&
+      !termWithoutAccents(`${l.title} ${l.description ?? ""} ${l.contact_phone ?? ""}`).includes(search) &&
       !(searchOfPhone && (l.contact_phone ?? "").replace(/\D/g, "").includes(searchOfPhone))
     )
       return false;

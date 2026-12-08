@@ -1,10 +1,10 @@
 
 
 
-export type FonteDaAncora = "stage_changed_at" | "created_at";
+export type AnchorSource = "stage_changed_at" | "created_at";
 
 
-export interface LeadEmMedicao {
+export interface LeadUnderMeasurement {
   stage_id: string | null;
   stage_changed_at: string | null;
   created_at: string;
@@ -13,7 +13,7 @@ export interface LeadEmMedicao {
 }
 
 
-export interface EtapaMedida {
+export interface MeasuredStage {
 
   stageId: string | null;
 
@@ -28,12 +28,12 @@ export interface EtapaMedida {
 }
 
 
-export function fonteDaAncora(lead: LeadEmMedicao): FonteDaAncora {
+export function anchorSource(lead: LeadUnderMeasurement): AnchorSource {
   return lead.stage_changed_at ? "stage_changed_at" : "created_at";
 }
 
 
-export function entradaNaEtapa(lead: LeadEmMedicao): string {
+export function stageEntry(lead: LeadUnderMeasurement): string {
   return lead.stage_changed_at ?? lead.created_at;
 }
 
@@ -41,22 +41,22 @@ export function entradaNaEtapa(lead: LeadEmMedicao): string {
  * Horas desde a entrada na etapa, arredondadas a zero: um carimbo no futuro
  * (relógio dessincronizado, escrita adiantada) devolve 0, nunca idade negativa. …
  */
-export function horasNaEtapa(lead: LeadEmMedicao, now: Date): number {
-  const anchor = new Date(entradaNaEtapa(lead)).getTime();
+export function hoursInStage(lead: LeadUnderMeasurement, now: Date): number {
+  const anchor = new Date(stageEntry(lead)).getTime();
   if (Number.isNaN(anchor)) return 0;
   return Math.max(0, (now.getTime() - anchor) / 3_600_000);
 }
 
 
-export function agregarPorEtapa(
-  leads: readonly LeadEmMedicao[],
+export function aggregateByStage(
+  leads: readonly LeadUnderMeasurement[],
   now: Date,
-): EtapaMedida[] {
+): MeasuredStage[] {
   const groups = new Map<string | null, number[]>();
   const sources = new Map<string | null, { comCarimbo: number; semCarimbo: number }>();
 
   for (const lead of leads) {
-    const hours = horasNaEtapa(lead, now);
+    const hours = hoursInStage(lead, now);
     const list = groups.get(lead.stage_id);
     if (list) list.push(hours);
     else groups.set(lead.stage_id, [hours]);

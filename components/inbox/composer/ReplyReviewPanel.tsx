@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
-import { chaveDosRascunhos, useRascunhoAssistido } from "@/hooks/inbox/useRascunhoAssistido";
-import { motivoDoVeto } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { draftsKey, useAssistedDraft } from "@/hooks/inbox/useRascunhoAssistido";
+import { vetoReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 export function ReplyReviewPanel({
   conversationId,
   disabled,
@@ -19,14 +19,14 @@ export function ReplyReviewPanel({
 }) {
   const t = useT(),
     qc = useQueryClient(),
-    key = chaveDosRascunhos(conversationId);
-  const { sugestao: draft } = useRascunhoAssistido(conversationId);
+    key = draftsKey(conversationId);
+  const { sugestao: draft } = useAssistedDraft(conversationId);
   const [edits, setEdits] = useState<Record<string, string>>({}),
     [feedback, setFeedback] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState<{ draftId: string; message: string } | null>(null);
   const body = draft ? (edits[draft.id] ?? draft.edited_body ?? draft.original_body ?? "") : "";
-  const reason = draft ? motivoDoVeto(draft.error_code) : null;
+  const reason = draft ? vetoReason(draft.error_code) : null;
   const blocked = draft?.status === "pending" && draft.original_body?.trim() ? reason : null;
   async function generate() {
     setNotice(null);

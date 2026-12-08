@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { ChamadoDaLista } from "@/lib/escalacao/chamados";
+import type { TicketListItem } from "@/lib/escalacao/chamados";
 
 export type CaseStatus = "awaiting_human" | "awaiting_lead" | "resolved" | "escalated" | "cancelled";
 
@@ -23,7 +23,7 @@ export type CaseActorKind = "agent" | "human" | "system" | "lead";
 
 export type CaseHumanAction = "resolved" | "need_lead_info" | "escalate";
 
-export interface CaseListItem extends ChamadoDaLista {
+export interface CaseListItem extends TicketListItem {
   status: CaseStatus;
 }
 

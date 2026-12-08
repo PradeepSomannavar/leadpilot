@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => mocks.db }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mocks.db }));
 vi.mock("@/lib/leads/entrada-automatica-no-funil", () => ({
-  abrirNegocioDaConversaNova: async () => ({ criado: false, motivo: "nao_configurado" }),
+  openDealForNewConversation: async () => ({ criado: false, motivo: "nao_configurado" }),
 }));
 
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";

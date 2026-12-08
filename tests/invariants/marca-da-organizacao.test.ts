@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_ORG, lastLine, seedGov, sql, writeCountAs } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 
 const BRANDORG = "a4ca0157-0000-4000-8000-000000000001";
@@ -49,7 +49,7 @@ function errorToSet(org: string, actor: string, brand: string): string | null {
     setBrand(org, actor, brand);
     return null;
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 
@@ -59,7 +59,7 @@ function errorWithArgumentsCrus(org: string, actor: string, brand: string): stri
     sql(`select public.fn_definir_marca_da_organizacao(${org}, ${actor}, ${brand});`);
     return "A CHAMADA PASSOU";
   } catch (err) {
-    return motivoDoErro(err);
+    return errorReason(err);
   }
 }
 

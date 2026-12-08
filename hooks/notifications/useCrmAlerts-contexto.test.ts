@@ -17,20 +17,20 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed" };
   },
 }));
-vi.mock("./eventos-do-negocio", () => ({ buscaEventosDoNegocio: search }));
-vi.mock("@/lib/notifications/deliver", () => ({ entregarAviso: deliver }));
+vi.mock("./eventos-do-negocio", () => ({ fetchDealEvents: search }));
+vi.mock("@/lib/notifications/deliver", () => ({ deliverNotice: deliver }));
 
-import type { EventoDeNegocio } from "./aviso-de-negocio";
+import type { DealEvent } from "./aviso-de-negocio";
 import { useCrmAlerts } from "./useCrmAlerts";
 
 const TIMESTAMP = "2026-10-25T15:00:01.123456Z";
 const LEAD = "negocio-a";
 function pending() {
-  let resolveLocal!: (events: EventoDeNegocio[]) => void;
-  const promise = new Promise<EventoDeNegocio[]>((resolve) => { resolveLocal = resolve; });
+  let resolveLocal!: (events: DealEvent[]) => void;
+  const promise = new Promise<DealEvent[]>((resolve) => { resolveLocal = resolve; });
   return { promessa: promise, resolver: resolveLocal };
 }
-function row(orgId = "org-a", userId = "pessoa-a"): EventoDeNegocio {
+function row(orgId = "org-a", userId = "pessoa-a"): DealEvent {
   return { organization_id: orgId, entity_id: LEAD, event_type: "lead.assigned", created_at: TIMESTAMP, to_user_id: userId };
 }
 function update(owner: string | null = "pessoa-a", extra: Record<string, unknown> = {}) {

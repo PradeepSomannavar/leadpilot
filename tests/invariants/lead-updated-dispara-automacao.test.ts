@@ -9,7 +9,7 @@ import { AUTOMATION_CONSUMER_KEY } from "@/lib/automation/engine";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { getRegisteredHandlers } from "@/lib/event-log/dispatcher";
-import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
+import { EXPECTED_ENTITY_BY_TRIGGER } from "@/lib/schemas/webhooks";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { sql, lastLine } from "./gov-helpers";
 
@@ -384,7 +384,7 @@ describe("lead.updated is a real trigger (#1749)", () => {
 
     const signed = getRegisteredHandlers().flatMap((h) => h.events);
     expect(signed, "o handler de automação não assina lead.updated").toContain("lead.updated");
-    expect(ENTIDADE_ESPERADA_POR_GATILHO["lead.updated"]).toBe("crm_lead");
+    expect(EXPECTED_ENTITY_BY_TRIGGER["lead.updated"]).toBe("crm_lead");
 
     const summary = await drenar();
     expect(summary.scanned, "o dreno não pegou o evento — ele não estava na fila").toBeGreaterThan(0);

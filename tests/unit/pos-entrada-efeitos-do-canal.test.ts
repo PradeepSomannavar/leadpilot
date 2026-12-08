@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
-import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
-import { palavraDeSaida } from "@/lib/prospecting/rodape-de-saida";
+import type { MessageInbound } from "@/lib/channels/pos-entrada";
+import { acelerarFollowupDoInbound, drainInboundEvents } from "@/lib/dev/kick-local-pipeline";
+import { optOutWord } from "@/lib/prospecting/rodape-de-saida";
 
 const audit = vi.fn(async () => {});
 const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
@@ -13,10 +13,10 @@ const closesRequest = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => closesRequest(...(a as [])),
+  closeRequest: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
+  ensureConversationLead: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -27,12 +27,12 @@ const matchOriginBySchedule = vi.fn(async (..._a: unknown[]) => {
   sequence.push("origem:horario");
 });
 vi.mock("@/lib/leads/origem-por-horario", () => ({
-  casarOrigemPorHorario: (...a: unknown[]) => matchOriginBySchedule(...a),
+  matchSourceByTime: (...a: unknown[]) => matchOriginBySchedule(...a),
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
-  drenarEventosDoInbound: vi.fn(async () => {}),
-  acelerarPipelineDeEventos: vi.fn(async () => {}),
+  drainInboundEvents: vi.fn(async () => {}),
+  accelerateEventPipeline: vi.fn(async () => {}),
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 
@@ -186,7 +186,7 @@ const admin = {
   },
 } as never;
 
-const ENTRY: EntradaDeMensagem = {
+const ENTRY: MessageInbound = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -198,8 +198,8 @@ const ENTRY: EntradaDeMensagem = {
   origem: "canal_de_teste",
 };
 
-async function run(over: Partial<EntradaDeMensagem> = {}) {
-  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+async function run(over: Partial<MessageInbound> = {}) {
+  const { applyPostInboundEffects: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
   await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
@@ -230,7 +230,7 @@ beforeEach(() => {
   ensureLeadOfConversation.mockClear();
   ensureLeadOfConversation.mockResolvedValue({ criado: true, leadId: "lead-1" } as never);
   vi.mocked(acelerarFollowupDoInbound).mockReset();
-  vi.mocked(drenarEventosDoInbound).mockReset();
+  vi.mocked(drainInboundEvents).mockReset();
 });
 
 describe("the order of the three effects", () => {
@@ -273,10 +273,10 @@ describe("opt-out", () => {
   it("the word that the cold approach PROMISES is the one that blocks here — the return of the noose", async () => {
     for (const locale of ["pt-BR", "es-AR", "en-US"]) {
       lastUpdate = null;
-      await run({ texto: palavraDeSaida(locale) });
+      await run({ texto: optOutWord(locale) });
       expect(
         lastUpdate,
-        `o rodapé de ${locale} promete "${palavraDeSaida(locale)}" e a ingestão não bloqueou`,
+        `o rodapé de ${locale} promete "${optOutWord(locale)}" e a ingestão não bloqueou`,
       ).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
     }
   });
@@ -657,11 +657,11 @@ describe("both channels use the same pitch", () => {
   });
 
   it("the QR channel delegates to the shared instead of reimplementing", () => {
-    expect(WAHA).toMatch(/await aplicarEfeitosPosEntrada\(admin, \{/);
+    expect(WAHA).toMatch(/await applyPostInboundEffects\(admin, \{/);
   });
 
   it("the official channel also agrees the follow-up in the same step", () => {
-    expect(META).toMatch(/await aplicarEfeitosPosEntrada\(admin, \{/);
+    expect(META).toMatch(/await applyPostInboundEffects\(admin, \{/);
   });
 
   it("and no longer keeps a private copy of the opt-out rule", () => {
@@ -700,7 +700,7 @@ describe("both channels use the same pitch", () => {
     vi.mocked(acelerarFollowupDoInbound).mockImplementation(async () => {
       sequence.push("acelerar-followup");
     });
-    vi.mocked(drenarEventosDoInbound).mockImplementation(async () => {
+    vi.mocked(drainInboundEvents).mockImplementation(async () => {
       sequence.push("drenar-event-log");
     });
     await run();
@@ -709,7 +709,7 @@ describe("both channels use the same pitch", () => {
       "rpc:ai_agent.dispatch_requested",
       "drenar-event-log",
     ]);
-    expect(drenarEventosDoInbound).toHaveBeenCalledWith(
+    expect(drainInboundEvents).toHaveBeenCalledWith(
       admin,
       expect.objectContaining({ organizationId: "org-1", contactId: "contato-1" }),
     );

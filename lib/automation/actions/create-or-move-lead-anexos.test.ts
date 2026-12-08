@@ -28,11 +28,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
-import { ORG_ID, PIPE, etapa, funilRow, makeDb, type StageRow } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, stage, pipelineRow, makeDb, type StageRow } from "@/tests/helpers/stages-db-double";
 
 const AFTER_SALES_PIPELINE = "66666666-4444-4444-8866-666666666666";
 
-const WON_STAGE = etapa({
+const WON_STAGE = stage({
   id: "pago",
   slug: "pago",
   name: "Pago",
@@ -40,7 +40,7 @@ const WON_STAGE = etapa({
   position: 3000,
   is_won: true,
 });
-const AFTER_SALES_STAGE = etapa({
+const AFTER_SALES_STAGE = stage({
   id: "pos_venda",
   slug: "pos_venda",
   name: "Pós-venda",
@@ -89,8 +89,8 @@ function dbOfWon(attachments: Row[] = [POLICY], extrasOfStage: StageRow[] = []) 
   const db = makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
     pipelines: [
-      funilRow({ id: PIPE, name: "Sales" }),
-      funilRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
+      pipelineRow({ id: PIPE, name: "Sales" }),
+      pipelineRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
     ],
     stages: [WON_STAGE, AFTER_SALES_STAGE, ...extrasOfStage],
     leads: [{ ...WON_DEAL }] as never,

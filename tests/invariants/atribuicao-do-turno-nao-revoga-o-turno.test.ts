@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { guardServiceEffect, requireCurrentAutonomousTurn, withServiceJob } from "@/lib/atendimento/fronteira-server";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "39260001-0000-4000-8000-000000000001";
 const CONTACT = "39260001-0000-4000-8000-000000000002";
@@ -256,6 +256,6 @@ describe("#3926 — assigning one's own turn does not overturn the turn", () => 
     await withServiceJob(pool, job, writesOfShift);
     expect(stageOfCard()).toBe(STAGE_QUALIFIED);
     expect(handoffs()).toBe(1);
-    expect(() => motivoDoErro(new Error("x"))).not.toThrow();
+    expect(() => errorReason(new Error("x"))).not.toThrow();
   });
 });

@@ -11,9 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
-export function SeletorDeAtendente(props: {
+export function AttendantPicker(props: {
   value: string | undefined;
   onChange: (attendant: string | undefined) => void;
 }) {
@@ -51,7 +51,7 @@ function SelectorWithTeam({
         )}
         {members.map((m) => (
           <SelectItem key={m.user_id} value={m.user_id}>
-            {rotuloDoMembro(m, t)}
+            {memberLabel(m, t)}
           </SelectItem>
         ))}
       </SelectContent>

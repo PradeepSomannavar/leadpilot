@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { lerLocalizacao, type Localizacao } from "@/lib/messaging/localizacao";
+import { readLocation, type Location } from "@/lib/messaging/localizacao";
 
 /** Assinatura HMAC-SHA256 no header `X-Zernio-Signature`. */
 export function verifyZernioSignature(
@@ -36,7 +36,7 @@ export interface ZernioInboundMessage {
   sentAt: string | null;
   identity: ZernioIdentity;
   referral: unknown;
-  location?: Localizacao | null;
+  location?: Location | null;
   sentVia?: string | null;
   broadcastId?: string | null;
 }
@@ -77,13 +77,13 @@ const EVENTS_OF_STATUS: Record<string, "delivered" | "read" | "failed"> = {
   "message.failed": "failed",
 };
 
-export interface ZernioEdicao {
+export interface ZernioEdit {
   externalId: string;
   tipo: "edited" | "deleted";
   body: string | null;
 }
 
-export function parseZernioEdicao(payload: unknown): ZernioEdicao | null {
+export function parseZernioEdit(payload: unknown): ZernioEdit | null {
   const p = obj(payload);
   if (!p) return null;
 
@@ -155,9 +155,9 @@ function pinOfEvent(
   p: Raw,
   m: Raw,
   ofStatusLocal: boolean,
-): { location?: Localizacao } {
+): { location?: Location } {
   if (ofStatusLocal) return {};
-  const location = lerLocalizacao(obj(p.metadata)?.location ?? obj(m.metadata)?.location);
+  const location = readLocation(obj(p.metadata)?.location ?? obj(m.metadata)?.location);
   return location ? { location } : {};
 }
 

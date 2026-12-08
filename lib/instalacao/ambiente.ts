@@ -1,11 +1,11 @@
 
-import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
-import { lerTransporteDeWhatsapp, type TransporteDeWhatsapp } from "@/lib/channels/transporte";
+import { PROVIDER_IDS } from "@/lib/ai/pontos/provedores";
+import { readWhatsAppTransport, type WhatsAppTransport } from "@/lib/channels/transporte";
 
 
-export type FonteDeAmbiente = Record<string, string | undefined>;
+export type EnvironmentSource = Record<string, string | undefined>;
 
-export interface AmbienteDaInstalacao {
+export interface InstallationEnvironment {
 
   chavesDeProvedor: Record<string, boolean>;
 
@@ -13,7 +13,7 @@ export interface AmbienteDaInstalacao {
 
   email: boolean;
 
-  transporteDeWhatsapp: TransporteDeWhatsapp;
+  transporteDeWhatsapp: WhatsAppTransport;
 }
 
 
@@ -23,16 +23,16 @@ const VARIABLE_OF_KEY: Record<string, string> = {
   openrouter: "OPENROUTER_API_KEY",
 };
 
-function filled(source: FonteDeAmbiente, name: string | undefined): boolean {
+function filled(source: EnvironmentSource, name: string | undefined): boolean {
   if (!name) return false;
 
 
   return (source[name] ?? "").trim() !== "";
 }
 
-export function lerAmbiente(source: FonteDeAmbiente = process.env): AmbienteDaInstalacao {
+export function readEnvironment(source: EnvironmentSource = process.env): InstallationEnvironment {
   const keysOfProvider: Record<string, boolean> = {};
-  for (const id of IDS_DE_PROVEDOR) {
+  for (const id of PROVIDER_IDS) {
     keysOfProvider[id] = filled(source, VARIABLE_OF_KEY[id]);
   }
 
@@ -42,21 +42,21 @@ export function lerAmbiente(source: FonteDeAmbiente = process.env): AmbienteDaIn
 
 
     email: filled(source, "RESEND_API_KEY") || filled(source, "SMTP_HOST"),
-    transporteDeWhatsapp: lerTransporteDeWhatsapp(source),
+    transporteDeWhatsapp: readWhatsAppTransport(source),
   };
 }
 
 
-export const NOME_PLACEHOLDER_DA_INSTALACAO = "Minha Empresa";
-export const SLUG_PLACEHOLDER_DA_INSTALACAO = "minha-empresa";
+export const INSTALLATION_NAME_PLACEHOLDER = "Minha Empresa";
+export const INSTALLATION_SLUG_PLACEHOLDER = "minha-empresa";
 
 
-export function nomeAindaEhPlaceholder(org: {
+export function isNameStillPlaceholder(org: {
   slug?: string | null;
   display_name?: string | null;
 }): boolean {
   return (
-    org.slug === SLUG_PLACEHOLDER_DA_INSTALACAO ||
-    org.display_name?.trim() === NOME_PLACEHOLDER_DA_INSTALACAO
+    org.slug === INSTALLATION_SLUG_PLACEHOLDER ||
+    org.display_name?.trim() === INSTALLATION_NAME_PLACEHOLDER
   );
 }

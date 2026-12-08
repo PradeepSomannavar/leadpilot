@@ -2,10 +2,10 @@
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { GrupoDeRespostas } from "@/lib/templates/grupos";
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
+import type { ReplyGroup } from "@/lib/templates/grupos";
+import type { TemplateMedia } from "@/lib/templates/midias";
 
-export type { GrupoDeRespostas };
+export type { ReplyGroup };
 
 export interface MessageTemplate {
   id: string;
@@ -13,57 +13,57 @@ export interface MessageTemplate {
   body: string;
   shortcut: string | null;
   owner_user_id: string | null;
-  midias?: MidiaDeTemplate[] | null;
+  midias?: TemplateMedia[] | null;
   mostrar_na_barra?: boolean | null;
   ordem?: number;
   grupo_id?: string | null;
 }
 
-export const CHAVE_DOS_TEMPLATES = ["message-templates"] as const;
+export const MESSAGE_TEMPLATES_KEY = ["message-templates"] as const;
 
-export const CHAVE_DOS_GRUPOS = ["message-template-groups"] as const;
+export const GROUPS_KEY = ["message-template-groups"] as const;
 
 export function useMessageTemplates() {
   const canQuery = usePermission("message-templates.view");
   return useQuery({
     enabled: canQuery,
-    queryKey: CHAVE_DOS_TEMPLATES,
+    queryKey: MESSAGE_TEMPLATES_KEY,
     queryFn: async () => apiClient.get<{ data: MessageTemplate[] }>("/api/v1/message-templates"),
     staleTime: 60_000,
     select: (res) => res.data,
   });
 }
 
-export function useMoverTemplate() {
+export function useMoveTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, depoisDe: afterCursor }: { id: string; depoisDe: string | null }) =>
       apiClient.put<{ data: MessageTemplate }>(`/api/v1/message-templates/${id}/ordem`, {
         depois_de: afterCursor,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_DOS_TEMPLATES }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: MESSAGE_TEMPLATES_KEY }),
   });
 }
 
-export function useGruposDeRespostas() {
+export function useReplyGroups() {
   const canQuery = usePermission("message-templates.view");
   return useQuery({
     enabled: canQuery,
-    queryKey: CHAVE_DOS_GRUPOS,
+    queryKey: GROUPS_KEY,
     queryFn: async () =>
-      apiClient.get<{ data: GrupoDeRespostas[] }>("/api/v1/message-template-groups"),
+      apiClient.get<{ data: ReplyGroup[] }>("/api/v1/message-template-groups"),
     staleTime: 60_000,
     select: (res) => res.data,
   });
 }
 
-export function useMoverGrupo() {
+export function useMoveGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, depoisDe: afterCursor }: { id: string; depoisDe: string | null }) =>
-      apiClient.put<{ data: GrupoDeRespostas }>(`/api/v1/message-template-groups/${id}/ordem`, {
+      apiClient.put<{ data: ReplyGroup }>(`/api/v1/message-template-groups/${id}/ordem`, {
         depois_de: afterCursor,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_DOS_GRUPOS }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: GROUPS_KEY }),
   });
 }

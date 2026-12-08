@@ -2,14 +2,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TarefasDoNegocio } from "@/components/kanban/TarefasDoNegocio";
-import { TarefasNoCard } from "@/components/kanban/TarefasNoCard";
-import type { Tarefa } from "@/lib/tarefas/tipos";
+import { DealTasks } from "@/components/kanban/TarefasDoNegocio";
+import { TasksOnCard } from "@/components/kanban/TarefasNoCard";
+import type { Task } from "@/lib/tarefas/tipos";
 
 const EU = "u-eu";
 
 const tasksHook = vi.hoisted(() => ({
-  tarefas: [] as Tarefa[],
+  tarefas: [] as Task[],
   criarTarefa: vi.fn(async () => ({})),
   editarTarefa: vi.fn(async () => ({})),
   apagarTarefa: vi.fn(async () => ({})),
@@ -33,7 +33,7 @@ vi.mock("@/hooks/tasks/useTasks", () => ({
   },
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLanguageTag: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: EU }) }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({
@@ -52,7 +52,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-function task(rest: Partial<Tarefa> = {}): Tarefa {
+function task(rest: Partial<Task> = {}): Task {
   return {
     id: "t-1",
     organization_id: "org-1",
@@ -81,7 +81,7 @@ beforeEach(() => {
 
 describe("TasksDoNegocio — the Tasks section of the dossier", () => {
   it("⭐ 'New task' creates the task tied to the business and contact, with whoever created it as responsible", async () => {
-    render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
+    render(<DealTasks leadId="l-1" contactId="c-1" podeEditar aberto />);
 
     await userEvent.click(screen.getByRole("button", { name: "New task" }));
     await userEvent.type(screen.getByLabelText("What needs to be done"), "Enviar a proposta revisada");
@@ -100,11 +100,11 @@ describe("TasksDoNegocio — the Tasks section of the dossier", () => {
 
   it("consult only the tasks of THIS business, and only with the dossier open", () => {
     const { rerender } = render(
-      <TarefasDoNegocio leadId="l-1" contactId={null} podeEditar aberto={false} />,
+      <DealTasks leadId="l-1" contactId={null} podeEditar aberto={false} />,
     );
     expect(tasksHook.chamadas.at(-1)).toEqual([{ lead_id: "l-1" }, { enabled: false }]);
 
-    rerender(<TarefasDoNegocio leadId="l-1" contactId={null} podeEditar aberto />);
+    rerender(<DealTasks leadId="l-1" contactId={null} podeEditar aberto />);
     expect(tasksHook.chamadas.at(-1)).toEqual([{ lead_id: "l-1" }, { enabled: true }]);
   });
 
@@ -114,7 +114,7 @@ describe("TasksDoNegocio — the Tasks section of the dossier", () => {
       task({ id: "t-2", status: "in_progress" }),
       task({ id: "t-3", status: "done", due_date: "2000-01-01T12:00:00Z" }),
     ];
-    render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
+    render(<DealTasks leadId="l-1" contactId="c-1" podeEditar aberto />);
 
     const header = screen.getByRole("heading", { name: /Tasks/ });
     expect(header.textContent).toContain("2 open");
@@ -123,7 +123,7 @@ describe("TasksDoNegocio — the Tasks section of the dossier", () => {
 
   it("Those who only read (viewer) see the tasks but not the create button", () => {
     tasksHook.tarefas = [task()];
-    render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar={false} aberto />);
+    render(<DealTasks leadId="l-1" contactId="c-1" podeEditar={false} aberto />);
 
     expect(screen.getByText("Ligar para confirmar a entrega")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
@@ -131,7 +131,7 @@ describe("TasksDoNegocio — the Tasks section of the dossier", () => {
 
   it("editing the title DOES NOT resend a person responsible that no one has touched (he may have left the team)", async () => {
     tasksHook.tarefas = [task({ assigned_to: "u-que-saiu" })];
-    render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
+    render(<DealTasks leadId="l-1" contactId="c-1" podeEditar aberto />);
 
     await userEvent.click(screen.getByRole("button", { name: "Edit the task" }));
     const titulo = screen.getByLabelText("What needs to be done");
@@ -148,17 +148,17 @@ describe("TasksDoNegocio — the Tasks section of the dossier", () => {
 
 describe("TasksNoCard — the card stamp on the board", () => {
   it("no open task, doesn't draw anything", () => {
-    const { container } = render(<TarefasNoCard />);
+    const { container } = render(<TasksOnCard />);
     expect(container.firstChild).toBeNull();
   });
 
   it("⭐ tells you how many are open and how many have expired, in words for the screen reader", () => {
-    render(<TarefasNoCard tarefas={{ abertas: 3, atrasadas: 1 }} />);
+    render(<TasksOnCard tarefas={{ abertas: 3, atrasadas: 1 }} />);
     expect(screen.getByRole("img", { name: "3 open tasks · 1 overdue" })).toBeTruthy();
   });
 
   it("no delay, no mention of delay", () => {
-    render(<TarefasNoCard tarefas={{ abertas: 1, atrasadas: 0 }} />);
+    render(<TasksOnCard tarefas={{ abertas: 1, atrasadas: 0 }} />);
     expect(screen.getByRole("img", { name: "1 open task" })).toBeTruthy();
   });
 });

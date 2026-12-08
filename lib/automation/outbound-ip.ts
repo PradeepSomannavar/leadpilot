@@ -38,7 +38,7 @@ const RANGES_IPV4: ReadonlyArray<readonly [string, number]> = [
   ["240.0.0.0", 4], // reservada (inclui 255.255.255.255)
 ];
 
-export function ipEhEspecial(ip: string): boolean {
+export function isSpecialIp(ip: string): boolean {
   if (isIPv4(ip)) {
     const target = ipv4ToInt(ip);
     if (target === null) return true; // não parseou: trata como perigoso
@@ -56,7 +56,7 @@ export function ipEhEspecial(ip: string): boolean {
 
     // IPv4-mapped (::ffff:127.0.0.1) esconde um IPv4 — decide pelo IPv4 embutido.
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(normal);
-    if (mapped?.[1]) return ipEhEspecial(mapped[1]);
+    if (mapped?.[1]) return isSpecialIp(mapped[1]);
     if (normal === "::" || normal === "::1") return true;
     if (normal.startsWith("fe80")) return true; // link-local
     if (/^f[cd]/.test(normal)) return true; // ULA fc00::/7
@@ -74,11 +74,11 @@ export function ipEhEspecial(ip: string): boolean {
  * Resolve o hostname e devolve os endereços, recusando se QUALQUER um cair em
  * faixa especial.
  */
-export async function assertDestinoResolvidoSeguro(hostname: string): Promise<void> {
+export async function assertSafeResolvedDestination(hostname: string): Promise<void> {
 
   // Literal de IP não passa por DNS: julga direto.
   if (isIPv4(hostname) || isIPv6(hostname)) {
-    if (ipEhEspecial(hostname)) throw new Error("unsafe_url:private_ip");
+    if (isSpecialIp(hostname)) throw new Error("unsafe_url:private_ip");
     return;
   }
 
@@ -95,6 +95,6 @@ export async function assertDestinoResolvidoSeguro(hostname: string): Promise<vo
 
   if (addresses.length === 0) throw new Error("unsafe_url:dns_empty");
   for (const { address } of addresses) {
-    if (ipEhEspecial(address)) throw new Error("unsafe_url:private_ip");
+    if (isSpecialIp(address)) throw new Error("unsafe_url:private_ip");
   }
 }

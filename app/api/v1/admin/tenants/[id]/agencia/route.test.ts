@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
   linhaDoAdmin: null as Record<string, unknown> | null,
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   erroNoUpdate: null as { code?: string; message: string } | null,
   updates: [] as unknown[],
   audit: vi.fn(),
@@ -16,9 +16,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDividaEstrita: h.mfaEmDivida }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstandingStrict: h.isMfaOutstanding }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.modulo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => h.modulo }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
@@ -74,7 +74,7 @@ const admin = (scope: string) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   h.linhaDoAdmin = admin("full");
-  h.mfaEmDivida.mockResolvedValue(false);
+  h.isMfaOutstanding.mockResolvedValue(false);
   h.erroNoUpdate = null;
   h.updates = [];
   h.modulo = true;
@@ -97,7 +97,7 @@ describe("platform-only agency configuration", () => {
     expect(h.updates).toEqual([]);
   });
   it("rejects when MFA is still required", async () => {
-    h.mfaEmDivida.mockResolvedValue(true);
+    h.isMfaOutstanding.mockResolvedValue(true);
     expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(403);
     expect(h.updates).toEqual([]);
   });

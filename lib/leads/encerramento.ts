@@ -4,28 +4,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { posicaoDeEntradaNaEtapa } from "@/lib/kanban/entrada-na-etapa";
+import { translate } from "@/lib/i18n/dicionario";
+import { stageEntryPosition } from "@/lib/kanban/entrada-na-etapa";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import {
-  camposComAnexo,
-  recusaDeCamposObrigatorios,
-  recusaDeMotivoDoGanho,
-  settingsDoFunil,
-  validaCamposExigidos,
+  fieldsWithAttachment,
+  requiredFieldsRejection,
+  winReasonRejection,
+  pipelineSettings,
+  validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
 import {
-  razaoDaPerdaNaTimeline,
-  recusaDeMotivoDaPerdaPeloBanco,
+  timelineLossReason,
+  databaseLossReasonRejection,
 } from "@/lib/leads/motivo-da-perda";
 
 
-export type DesfechoDaDemanda = "won" | "lost";
+export type RequestOutcome = "won" | "lost";
 
-export interface EncerraDemandaInput {
+export interface CloseRequestInput {
   leadId: string;
-  desfecho: DesfechoDaDemanda;
+  desfecho: RequestOutcome;
 
   motivo?: string | null;
 
@@ -36,7 +36,7 @@ export interface EncerraDemandaInput {
   travaOtimista?: boolean;
 }
 
-export interface DemandaEncerrada {
+export interface ClosedRequest {
   lead: Record<string, unknown>;
 
   jaEstava: boolean;
@@ -61,23 +61,23 @@ function conflictOfState(ctx: HandlerCtx): ApiError {
     "state_conflict",
     undefined,
     ctx.requestId,
-    traduzir("The deal changed while it was being closed.", ctx.idioma ?? "en"),
+    translate("The deal changed while it was being closed.", ctx.idioma ?? "en"),
   );
 }
 
 
-export async function encerraDemanda(
+export async function closeRequest(
   supabase: SupabaseClient,
   ctx: HandlerCtx,
-  input: EncerraDemandaInput,
-): Promise<DemandaEncerrada> {
+  input: CloseRequestInput,
+): Promise<ClosedRequest> {
   if (input.desfecho === "lost" && !input.motivo?.trim()) {
     throw new ApiError(
       422,
       "validation_failed",
       undefined,
       ctx.requestId,
-      traduzir("Provide the reason for the loss.", ctx.idioma ?? "en"),
+      translate("Provide the reason for the loss.", ctx.idioma ?? "en"),
     );
   }
 
@@ -97,7 +97,7 @@ export async function encerraDemanda(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead not found.", ctx.idioma ?? "en"),
+      translate("Lead not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -129,7 +129,7 @@ export async function encerraDemanda(
       input.desfecho === "won" ? "pipeline_no_won_stage" : "pipeline_no_lost_stage",
       undefined,
       ctx.requestId,
-      traduzir(
+      translate(
         input.desfecho === "won"
           ? "Pipeline doesn't have a closing stage for won deals."
           : "Pipeline doesn't have a closing stage for lost deals.",
@@ -156,14 +156,14 @@ export async function encerraDemanda(
 
 
 
-  const settings = await settingsDoFunil(
+  const settings = await pipelineSettings(
     supabase,
     (lead as { pipeline_id: string }).pipeline_id,
   );
-  const verdictOfFields = validaCamposExigidos({
+  const verdictOfFields = validateRequiredFields({
     lead: lead as Record<string, unknown>,
     settingsDoFunil: settings,
-    camposComAnexo: await camposComAnexo(
+    camposComAnexo: await fieldsWithAttachment(
       supabase,
       settings,
       ctx.organization_id,
@@ -173,7 +173,7 @@ export async function encerraDemanda(
     motivoDeGanho: input.desfecho === "won" ? input.motivo ?? null : null,
   });
   if (verdictOfFields.faltando.length > 0) {
-    const rejection = recusaDeCamposObrigatorios(
+    const rejection = requiredFieldsRejection(
       verdictOfFields.faltando,
       ctx.idioma,
     );
@@ -188,7 +188,7 @@ export async function encerraDemanda(
 
 
   if (input.desfecho === "won") {
-    const rejectionWon = recusaDeMotivoDoGanho({
+    const rejectionWon = winReasonRejection({
       motivo: input.motivo,
       settingsDoFunil: settings,
       idioma: ctx.idioma,
@@ -204,7 +204,7 @@ export async function encerraDemanda(
     }
   }
 
-  const nextPosition = posicaoDeEntradaNaEtapa(
+  const nextPosition = stageEntryPosition(
     firstPosition?.position_in_stage == null ? null : Number(firstPosition.position_in_stage),
   );
   const patch: Record<string, unknown> = {
@@ -231,7 +231,7 @@ export async function encerraDemanda(
   if (updErr) {
 
 
-    const rejection = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
+    const rejection = databaseLossReasonRejection(updErr, ctx.idioma);
     if (rejection) {
       throw new ApiError(422, rejection.codigo, undefined, ctx.requestId, rejection.mensagem);
     }
@@ -266,7 +266,7 @@ export async function encerraDemanda(
 
     reason:
       input.razaoNaTimeline ??
-      (input.desfecho === "won" ? "Won" : razaoDaPerdaNaTimeline(input.motivo ?? "")),
+      (input.desfecho === "won" ? "Won" : timelineLossReason(input.motivo ?? "")),
     payload: {
       ...(input.payloadNaTimeline ?? {}),
       desfecho: input.desfecho,
@@ -277,7 +277,7 @@ export async function encerraDemanda(
   if (!activity.ok) {
 
 
-    await registraFalhaDeAtividade(supabase, {
+    await recordActivityFailure(supabase, {
       organizationId: ctx.organization_id,
       leadId: input.leadId,
       tipo: "demand_closed",

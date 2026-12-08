@@ -7,32 +7,32 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/hooks/i18n/useT";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
 import {
-  DICA_DO_CURINGA,
-  GRUPOS_DE_VARIAVEL,
-  ROTULO_DO_GRUPO,
-  entradasDe,
-  raizDoCuringa,
-  type GrupoDeVariavel,
-  type Resolvedor,
+  WILDCARD_HINT,
+  VARIABLE_GROUPS,
+  GROUP_LABEL,
+  entriesFor,
+  wildcardRoot,
+  type VariableGroup,
+  type Resolver,
 } from "@/lib/variaveis/catalogo";
 
-export interface AtalhoDeVariavel {
+export interface VariableShortcut {
   chave: string;
   rotulo: string;
-  grupo?: GrupoDeVariavel;
+  grupo?: VariableGroup;
 }
 
-export function SeletorDeVariavel({
+export function VariablePicker({
   fonte,
   onInserir: onInsert,
   extras = [],
   rotulo: label,
 }: {
-  fonte: Resolvedor;
+  fonte: Resolver;
   onInserir: (token: string) => void;
-  extras?: readonly AtalhoDeVariavel[];
+  extras?: readonly VariableShortcut[];
   rotulo?: string;
 }) {
   const t = useT();
@@ -41,13 +41,13 @@ export function SeletorDeVariavel({
   const idOfSelector = React.useId();
 
   const groups = React.useMemo(() => {
-    const ofCatalog = entradasDe(fonte).map((v) => {
-      const root = raizDoCuringa(v.nome);
+    const ofCatalog = entriesFor(fonte).map((v) => {
+      const root = wildcardRoot(v.nome);
       return {
         chave: v.nome,
         rotulo: t(v.descricao),
         grupo: v.grupo,
-        dica: root === null ? null : t(DICA_DO_CURINGA[root]),
+        dica: root === null ? null : t(WILDCARD_HINT[root]),
       };
     });
     const keysOfCatalog = new Set(ofCatalog.map((v) => v.chave));
@@ -59,15 +59,15 @@ export function SeletorDeVariavel({
         dica: null,
       }));
     const all = [...ofCatalog, ...ofExtras];
-    const term = termoSemAcento(search.trim());
+    const term = termWithoutAccents(search.trim());
     const filtered = term
       ? all.filter(
           (item) =>
-            termoSemAcento(item.chave).includes(term) ||
-            termoSemAcento(item.rotulo).includes(term),
+            termWithoutAccents(item.chave).includes(term) ||
+            termWithoutAccents(item.rotulo).includes(term),
         )
       : all;
-    return GRUPOS_DE_VARIAVEL.map((group) => ({
+    return VARIABLE_GROUPS.map((group) => ({
       grupo: group,
       itens: filtered.filter((item) => item.grupo === group),
     })).filter((g) => g.itens.length > 0);
@@ -110,7 +110,7 @@ export function SeletorDeVariavel({
                 id={`${idOfSelector}-${groupLocal}`}
                 className="px-2 pt-1 text-xs font-medium text-muted-foreground"
               >
-                {t(ROTULO_DO_GRUPO[groupLocal])}
+                {t(GROUP_LABEL[groupLocal])}
               </p>
               {items.map((item) =>
                 item.dica !== null ? (

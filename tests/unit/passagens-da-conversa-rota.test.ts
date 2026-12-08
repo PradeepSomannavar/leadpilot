@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/nome-do-atendente";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
+vi.mock("@/lib/users/nome-do-atendente", () => ({ agentNames: vi.fn() }));
 const logError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/logger", () => ({
   logger: { error: logError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -103,7 +103,7 @@ async function callsRoute() {
 beforeEach(() => {
   logError.mockReset();
   vi.mocked(createAdminClient).mockReset();
-  vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map());
+  vi.mocked(agentNames).mockResolvedValue(new Map());
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "u-eu", idioma: "pt-BR" },
@@ -202,7 +202,7 @@ describe("GET /api/v1/conversations/[id]/passagens", () => {
   });
 
   it("the name of whoever took over is resolved, and comes next to the line", async () => {
-    vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map([["u-joana", "Joana"]]));
+    vi.mocked(agentNames).mockResolvedValue(new Map([["u-joana", "Joana"]]));
     vi.mocked(createClient).mockResolvedValue(
       databaseFalse({
         conversations: [{ id: CONVERSATION, organization_id: ORG }],
@@ -219,7 +219,7 @@ describe("GET /api/v1/conversations/[id]/passagens", () => {
   });
 
   it("without a resolved name, the line still says that THERE IS an owner — the name is courtesy", async () => {
-    vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map());
+    vi.mocked(agentNames).mockResolvedValue(new Map());
     vi.mocked(createClient).mockResolvedValue(
       databaseFalse({
         conversations: [{ id: CONVERSATION, organization_id: ORG }],

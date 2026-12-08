@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { hubSections, searchable } from "@/lib/navigation/registry";
-import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
-import { explicarRecusaDoPlano } from "@/lib/tarefas/recusa-do-plano";
+import { PLAN_LIMITS } from "@/lib/tarefas/limites-do-plano";
+import { explainPlanRejection } from "@/lib/tarefas/recusa-do-plano";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -174,13 +174,13 @@ describe("PATCH refusal says WHICH field has passed the ceiling", () => {
     );
     expect(inCeiling.status, "300 caracteres com $%& cabem").toBe(200);
 
-    const long = { ...PLAN, descricao: "a".repeat(LIMITES_DO_PLANO.descricao + 1) };
+    const long = { ...PLAN, descricao: "a".repeat(PLAN_LIMITS.descricao + 1) };
     const response = await PATCH(request({ planos: [PLAN, long] }));
     const body = (await response.json()) as { error: { details: Record<string, unknown> } };
 
     expect(response.status).toBe(422);
     expect(Object.keys(body.error.details)).toEqual(["1.descricao"]);
-    expect(explicarRecusaDoPlano(body.error.details, t)).toBe(
+    expect(explainPlanRejection(body.error.details, t)).toBe(
       "The plan description can have up to 300 characters.",
     );
   });
@@ -190,18 +190,18 @@ describe("PATCH refusal says WHICH field has passed the ceiling", () => {
     const step = PLAN.passos[0]!;
     const torto = {
       ...PLAN,
-      passos: [step, { ...step, titulo: "x".repeat(LIMITES_DO_PLANO.tituloDoPasso + 1) }],
+      passos: [step, { ...step, titulo: "x".repeat(PLAN_LIMITS.tituloDoPasso + 1) }],
     };
 
     const response = await PATCH(request({ planos: [torto] }));
     const body = (await response.json()) as { error: { details: Record<string, unknown> } };
-    expect(explicarRecusaDoPlano(body.error.details, t)).toBe(
+    expect(explainPlanRejection(body.error.details, t)).toBe(
       "The title of step 2 can have up to 200 characters.",
     );
 
-    expect(explicarRecusaDoPlano({ "0.passos.0.vence_em_dias": "x" }, t)).toBe(
+    expect(explainPlanRejection({ "0.passos.0.vence_em_dias": "x" }, t)).toBe(
       "The due date of step 1 must be a whole number of days, from 0 to 365.",
     );
-    expect(explicarRecusaDoPlano({ "0.id": "x" }, t), "campo sem frase cai no genérico").toBeNull();
+    expect(explainPlanRejection({ "0.id": "x" }, t), "campo sem frase cai no genérico").toBeNull();
   });
 });

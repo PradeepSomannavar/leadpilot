@@ -1,5 +1,5 @@
 
-export const STATUS_DA_ENTREGA_DE_AGENDAMENTO = [
+export const APPOINTMENT_DELIVERY_STATUSES = [
   "pendente",
   "enviado",
   "falhou",
@@ -7,26 +7,26 @@ export const STATUS_DA_ENTREGA_DE_AGENDAMENTO = [
   "para_o_resumo",
   "no_resumo",
 ] as const;
-export type StatusDaEntregaDeAgendamento = (typeof STATUS_DA_ENTREGA_DE_AGENDAMENTO)[number];
+export type AppointmentDeliveryStatus = (typeof APPOINTMENT_DELIVERY_STATUSES)[number];
 
-export const TIPOS_DA_ENTREGA_DE_AGENDAMENTO = ["aviso", "resumo", "lembrete"] as const;
-export type TipoDaEntregaDeAgendamento = (typeof TIPOS_DA_ENTREGA_DE_AGENDAMENTO)[number];
+export const APPOINTMENT_DELIVERY_TYPES = ["aviso", "resumo", "lembrete"] as const;
+export type AppointmentDeliveryType = (typeof APPOINTMENT_DELIVERY_TYPES)[number];
 
-export const ALVOS_DA_ENTREGA_DE_AGENDAMENTO = ["numero", "grupo"] as const;
-export type AlvoDaEntregaDeAgendamento = (typeof ALVOS_DA_ENTREGA_DE_AGENDAMENTO)[number];
+export const APPOINTMENT_DELIVERY_TARGETS = ["numero", "grupo"] as const;
+export type AppointmentDeliveryTarget = (typeof APPOINTMENT_DELIVERY_TARGETS)[number];
 
-export const EVENTOS_DO_AVISO_DE_AGENDAMENTO = [
+export const APPOINTMENT_NOTICE_EVENTS = [
   "appointment.created",
   "appointment.rescheduled",
   "appointment.cancelled",
 ] as const;
-export type EventoDoAvisoDeAgendamento = (typeof EVENTOS_DO_AVISO_DE_AGENDAMENTO)[number];
+export type AppointmentNoticeEvent = (typeof APPOINTMENT_NOTICE_EVENTS)[number];
 
-export const FRASE_DO_STATUS_DE_AGENDAMENTO = {
+export const APPOINTMENT_STATUS_PHRASE = {
   pendente: "Waiting to send",
   enviado: "Sent",
   falhou: "Not sent",
   cancelado: "Canceled",
   para_o_resumo: "Goes in the 7 a.m. summary",
   no_resumo: "Included in the 7 a.m. summary",
-} as const satisfies Record<StatusDaEntregaDeAgendamento, string>;
+} as const satisfies Record<AppointmentDeliveryStatus, string>;

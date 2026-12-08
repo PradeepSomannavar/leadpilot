@@ -1,7 +1,7 @@
 
 import type pg from 'pg';
 
-import { adiadoPelaJanelaDeResposta } from '../../pacing/adiados-da-janela';
+import { deferredByReplyWindow } from '../../pacing/adiados-da-janela';
 
 
 const COALESCING_JOB_SQL = `select id, payload from job_queue
@@ -11,7 +11,7 @@ const COALESCING_JOB_SQL = `select id, payload from job_queue
  limit 1`;
 
 
-export type DecisaoDeRajada =
+export type BurstDecision =
   | { tipo: 'coalescido'; jobId: string }
   | {
       tipo: 'enfileirar';
@@ -21,52 +21,52 @@ export type DecisaoDeRajada =
     };
 
 
-export interface CandidatoDeCarona {
+export interface CoalescingCandidate {
   id: string;
 
   adiadoPelaJanelaDeResposta: boolean;
 }
 
-export async function buscarJobParaCoalescer(
+export async function findJobToCoalesce(
   pool: pg.Pool,
   target: { organizationId: string; contactId: string },
-): Promise<CandidatoDeCarona | undefined> {
+): Promise<CoalescingCandidate | undefined> {
   const { rows } = await pool.query<{ id: string; payload: unknown }>(COALESCING_JOB_SQL, [
     target.organizationId,
     target.contactId,
   ]);
   const row = rows[0];
   if (row === undefined) return undefined;
-  return { id: row.id, adiadoPelaJanelaDeResposta: adiadoPelaJanelaDeResposta(row.payload) };
+  return { id: row.id, adiadoPelaJanelaDeResposta: deferredByReplyWindow(row.payload) };
 }
 
 
-export function janelaDeRajada(debounceMs: number, now: number = Date.now()): Date | undefined {
+export function burstWindow(debounceMs: number, now: number = Date.now()): Date | undefined {
   return debounceMs > 0 ? new Date(now + debounceMs) : undefined;
 }
 
 
-export const TETO_DEBOUNCE_MS = 60_000;
+export const DEBOUNCE_CAP_MS = 60_000;
 
 
-export function debounceEfetivo(
+export function effectiveDebounce(
   configured: number | null | undefined,
   installationDefault: number,
 ): number {
   if (configured === null || configured === undefined) return installationDefault;
-  return Math.min(Math.max(0, configured), TETO_DEBOUNCE_MS);
+  return Math.min(Math.max(0, configured), DEBOUNCE_CAP_MS);
 }
 
 
-export async function decidirRajada(
+export async function decideBurst(
   pool: pg.Pool,
   target: { organizationId: string; contactId: string },
   debounceMs: number,
   now: number = Date.now(),
   replyWindowOpen?: () => Promise<boolean>,
-): Promise<DecisaoDeRajada> {
+): Promise<BurstDecision> {
   if (debounceMs > 0) {
-    const candidateItem = await buscarJobParaCoalescer(pool, target);
+    const candidateItem = await findJobToCoalesce(pool, target);
     if (candidateItem !== undefined) {
       if (
         candidateItem.adiadoPelaJanelaDeResposta &&
@@ -75,12 +75,12 @@ export async function decidirRajada(
       ) {
         return {
           tipo: 'enfileirar',
-          runAfter: janelaDeRajada(debounceMs, now),
+          runAfter: burstWindow(debounceMs, now),
           caronaRecusadaEm: candidateItem.id,
         };
       }
       return { tipo: 'coalescido', jobId: candidateItem.id };
     }
   }
-  return { tipo: 'enfileirar', runAfter: janelaDeRajada(debounceMs, now) };
+  return { tipo: 'enfileirar', runAfter: burstWindow(debounceMs, now) };
 }

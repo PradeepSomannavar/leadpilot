@@ -1,10 +1,10 @@
-import type { ModeloBase } from "./tipos";
+import type { BaseTemplate } from "./tipos";
 
 /**
  * A base da plataforma mora AQUI, no código — nunca no banco com
  * organization_id nulo (spec-mãe §6.1).
  */
-export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
+export const BASE_TEMPLATES: Readonly<Record<string, BaseTemplate>> = Object.freeze(
 {
   "site_institucional": {
     "slug": "site_institucional",
@@ -1660,5 +1660,5 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       "approval"
     ]
   }
-} as Record<string, ModeloBase>,
+} as Record<string, BaseTemplate>,
 );

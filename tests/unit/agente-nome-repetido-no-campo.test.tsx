@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 const CHANNEL = "22222222-2222-4222-8222-222222222222";
@@ -147,7 +147,7 @@ describe("create agent with name that already exists in the organization", () =>
 
   it("the phrase exists in pt (key), es (dictionary) and en (catalog)", () => {
     const phrase = "An agent with this name already exists.";
-    expect(traduzir(phrase)).toBe(phrase);
-    expect(traduzir("Já existe um agente com esse nome.")).toBe(phrase);
+    expect(translate(phrase)).toBe(phrase);
+    expect(translate("Já existe um agente com esse nome.")).toBe(phrase);
   });
 });

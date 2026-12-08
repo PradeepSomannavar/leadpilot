@@ -1,12 +1,12 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { LinhaCanal } from "@/lib/metrics/canais";
+import type { ChannelRow } from "@/lib/metrics/canais";
 
 export interface ChannelMetrics {
   window: { from: string; to: string };
   owner_user_id: string | null;
-  channels: LinhaCanal[];
+  channels: ChannelRow[];
 }
 
 export function useChannelMetrics(owner: string | null) {

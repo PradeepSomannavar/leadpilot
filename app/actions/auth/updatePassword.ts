@@ -3,14 +3,14 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { logger } from "@/lib/logger";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas";
 import { audit } from "@/lib/audit";
-import { mfaBloqueadoPorFalhas, registrarFalhaDeMfa } from "@/lib/auth/rate-limit";
+import { isMfaLockedByFailures, recordMfaFailure } from "@/lib/auth/rate-limit";
 import { loadAuthUser } from "@/lib/auth/server";
 import { permanentAccessError } from "@/lib/impersonate/support";
 
@@ -52,7 +52,7 @@ export async function updatePassword(
 
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Account with MFA: the recovery session starts at AAL1, but GoTrue rejects
@@ -61,7 +61,7 @@ export async function updatePassword(
   if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
     if (!parsed.data.mfa_code) return { ok: false, error: "mfa_required" };
     // Same per-user bucket as verifyMfa: both check the same code.
-    if (await mfaBloqueadoPorFalhas(user.id)) return { ok: false, error: "mfa_locked" };
+    if (await isMfaLockedByFailures(user.id)) return { ok: false, error: "mfa_locked" };
     const { data: factors } = await supabase.auth.mfa.listFactors();
     const totp = factors?.totp?.[0];
     if (!totp) return { ok: false, error: "update_failed" };
@@ -75,7 +75,7 @@ export async function updatePassword(
       code: parsed.data.mfa_code,
     });
     if (verifyErr) {
-      await registrarFalhaDeMfa(user.id);
+      await recordMfaFailure(user.id);
       return { ok: false, error: "mfa_invalid" };
     }
   }
@@ -159,5 +159,5 @@ async function clearTemporaryPassword(
     });
     return;
   }
-  invalidarUsuario(userId);
+  invalidateUser(userId);
 }

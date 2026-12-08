@@ -1,33 +1,33 @@
 
 
 
-export const KIND_ASSINATURA_DESCONECTADA = "assinatura_desconectada" as const;
+export const SUBSCRIPTION_DISCONNECTED_KIND = "assinatura_desconectada" as const;
 
 
-export const TITULO_DO_AVISO_DE_ASSINATURA =
+export const SUBSCRIPTION_NOTICE_TITLE =
   "The ChatGPT account disconnected — the AI stopped replying";
 
 
-export interface ItemDaAssinaturaAberto {
+export interface OpenSubscriptionItem {
   id: string;
   body: string | null;
 }
 
 
-export interface SituacaoDaAssinatura {
+export interface SubscriptionStatus {
 
   conectada: boolean;
 
   recusa: string | null;
 }
 
-export type DecisaoDoAvisoDaAssinatura =
+export type SubscriptionNoticeDecision =
 
   | { acao: "abrir"; titulo: string; corpo: string }
   /** Recusou de novo com o item aberto: atualiza o corpo, nunca um segundo. */
-  | { acao: "atualizar"; item: ItemDaAssinaturaAberto; titulo: string; corpo: string }
+  | { acao: "atualizar"; item: OpenSubscriptionItem; titulo: string; corpo: string }
   /** O login voltou com o item aberto: fecha sozinho, com o motivo no corpo. */
-  | { acao: "resolver"; item: ItemDaAssinaturaAberto; corpo: string }
+  | { acao: "resolver"; item: OpenSubscriptionItem; corpo: string }
   /** Nada a fazer: sem item e sem recusa, ou já resolvido. */
   | { acao: "nada" };
 
@@ -44,15 +44,15 @@ const READABLE_REASON: Record<string, string> = {
 };
 
 
-export function motivoLegivelDaAssinatura(refusal: string): string {
+export function readableSubscriptionReason(refusal: string): string {
   const label = refusal.slice(refusal.lastIndexOf(":") + 1);
   return READABLE_REASON[label] ?? READABLE_REASON.desconhecido!;
 }
 
 
-export function corpoDoAvisoDeAssinatura(refusal: string): string {
+export function subscriptionNoticeBody(refusal: string): string {
   return (
-    `The ChatGPT account that serves this company was refused: ${motivoLegivelDaAssinatura(refusal)}.
+    `The ChatGPT account that serves this company was refused: ${readableSubscriptionReason(refusal)}.
 
 Meanwhile, the AI doesn't reply to customers who write — the messages arrive and go unanswered. The subscription quota is NOT the problem.
 
@@ -61,14 +61,14 @@ To get back: reconnect the account in AI › Credentials. This warning closes it
 }
 
 
-export const CORPO_DA_RESOLUCAO_DA_ASSINATURA =
+export const SUBSCRIPTION_RESOLUTION_BODY =
   "Resolved by the system: the account's login was renewed and the AI is replying again.";
 
 
-export function avaliarAvisoDaAssinatura(
-  situation: SituacaoDaAssinatura,
-  item: ItemDaAssinaturaAberto | null,
-): DecisaoDoAvisoDaAssinatura {
+export function evaluateSubscriptionNotice(
+  situation: SubscriptionStatus,
+  item: OpenSubscriptionItem | null,
+): SubscriptionNoticeDecision {
   if (situation.conectada) {
     if (!item) return { acao: "nada" };
     const previous = (item.body ?? "").trim();
@@ -77,14 +77,14 @@ export function avaliarAvisoDaAssinatura(
       item,
       corpo:
         previous === ""
-          ? CORPO_DA_RESOLUCAO_DA_ASSINATURA
-          : `${previous}\n\n${CORPO_DA_RESOLUCAO_DA_ASSINATURA}`,
+          ? SUBSCRIPTION_RESOLUTION_BODY
+          : `${previous}\n\n${SUBSCRIPTION_RESOLUTION_BODY}`,
     };
   }
   if (situation.recusa === null) return { acao: "nada" };
-  const body = corpoDoAvisoDeAssinatura(situation.recusa);
+  const body = subscriptionNoticeBody(situation.recusa);
   if (item) {
-    return { acao: "atualizar", item, titulo: TITULO_DO_AVISO_DE_ASSINATURA, corpo: body };
+    return { acao: "atualizar", item, titulo: SUBSCRIPTION_NOTICE_TITLE, corpo: body };
   }
-  return { acao: "abrir", titulo: TITULO_DO_AVISO_DE_ASSINATURA, corpo: body };
+  return { acao: "abrir", titulo: SUBSCRIPTION_NOTICE_TITLE, corpo: body };
 }

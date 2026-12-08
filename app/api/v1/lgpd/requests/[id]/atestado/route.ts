@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { BUCKET_DO_ATESTADO } from "@/lib/lgpd/emitir-atestado";
+import { CERTIFICATE_BUCKET } from "@/lib/lgpd/emitir-atestado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Signed URL lifetime: long enough to download, not to archive. */
@@ -67,7 +67,7 @@ export async function GET(
   }
 
   const { data: signed, error: signingError } = await admin.storage
-    .from(BUCKET_DO_ATESTADO)
+    .from(CERTIFICATE_BUCKET)
     .createSignedUrl(atestado.path, EXPIRA_EM_SEGUNDOS);
 
   if (signingError || !signed?.signedUrl) {

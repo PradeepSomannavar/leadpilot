@@ -22,7 +22,7 @@ import {
   defaultActionConfig,
   type ActionItem,
 } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { DescricaoDasEtiquetas } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
+import { TagDescription } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
 
 
 function build(initial: ActionItem) {
@@ -124,7 +124,7 @@ describe("the automation editor exposes the tag destination", () => {
 
 describe("the publisher offers Google Ads tags by explicit choice", () => {
   it("the saved action box shows the fields instead of asking for a literal label", () => {
-    render(<DescricaoDasEtiquetas tipo="add_tag" config={{ tags: [], google_ads_fields: ["campaign", "adgroup"] }} />);
+    render(<TagDescription tipo="add_tag" config={{ tags: [], google_ads_fields: ["campaign", "adgroup"] }} />);
     expect(screen.getByText("Google Ads: Campaign, Ad group")).toBeInTheDocument();
     expect(screen.queryByText("Write at least one tag")).toBeNull();
   });

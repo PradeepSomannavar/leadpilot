@@ -13,14 +13,14 @@ const deps = vi.hoisted(() => ({
 
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: deps.membros }));
 vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
-  useCarteiraDoContato: deps.carteira,
-  useDefinirCarteira: deps.definir,
+  useContactPortfolio: deps.carteira,
+  useSetPortfolio: deps.definir,
 }));
 
 import { InternalTaskForm } from "@/app/app/ai/followups/[id]/_components/forms/InternalTaskForm";
 import { ActionConfigForm } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
-import { rotuloDoMembro, sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { PortfolioCard } from "@/components/contacts/CartaoDaCarteira";
+import { memberLabel, memberSuffix } from "@/lib/users/rotulo-do-atendente";
 
 
 const UUID = "4fa3917a-9c1e-4b6d-8f2a-5d7c1e0b3a44";
@@ -46,23 +46,23 @@ afterEach(cleanup);
 
 describe("the member label ruler (#3023)", () => {
   it("with name: the registered name, without inventing anything", () => {
-    expect(rotuloDoMembro({ full_name: "Ana Lima", user_id: UUID }, t)).toBe("Ana Lima");
-    expect(rotuloDoMembro({ full_name: "  Ana Lima  ", user_id: UUID }, t)).toBe("Ana Lima");
+    expect(memberLabel({ full_name: "Ana Lima", user_id: UUID }, t)).toBe("Ana Lima");
+    expect(memberLabel({ full_name: "  Ana Lima  ", user_id: UUID }, t)).toBe("Ana Lima");
   });
 
   it("with email and without a name: email", () => {
-    expect(rotuloDoMembro({ full_name: null, email: "ana@loja.test", user_id: UUID }, t)).toBe(
+    expect(memberLabel({ full_name: null, email: "ana@loja.test", user_id: UUID }, t)).toBe(
       "ana@loja.test",
     );
 
-    expect(rotuloDoMembro({ full_name: "   ", email: "  ana@loja.test ", user_id: UUID }, t)).toBe(
+    expect(memberLabel({ full_name: "   ", email: "  ana@loja.test ", user_id: UUID }, t)).toBe(
       "ana@loja.test",
     );
   });
 
   it("no name and no email: `Atendente` + hash suffix, never the uuid", () => {
-    const label = rotuloDoMembro({ full_name: null, email: null, user_id: UUID }, t);
-    expect(label).toBe(`Agent ${sufixoDoMembro(UUID)}`);
+    const label = memberLabel({ full_name: null, email: null, user_id: UUID }, t);
+    expect(label).toBe(`Agent ${memberSuffix(UUID)}`);
 
 
     expect(label).not.toContain(UUID);
@@ -71,32 +71,32 @@ describe("the member label ruler (#3023)", () => {
   });
 
   it("without anything (not even id): the generic label, still the same text", () => {
-    expect(rotuloDoMembro({ full_name: null, email: null, user_id: null }, t)).toBe(
+    expect(memberLabel({ full_name: null, email: null, user_id: null }, t)).toBe(
       "Agent with no name",
     );
-    expect(rotuloDoMembro({}, t)).toBe("Agent with no name");
+    expect(memberLabel({}, t)).toBe("Agent with no name");
   });
 
   it("the suffix is stable and distinguishes two unnamed members", () => {
-    const a = sufixoDoMembro(UUID);
-    expect(sufixoDoMembro(UUID)).toBe(a);
-    expect(sufixoDoMembro("outro-id-qualquer")).not.toBe(a);
+    const a = memberSuffix(UUID);
+    expect(memberSuffix(UUID)).toBe(a);
+    expect(memberSuffix("outro-id-qualquer")).not.toBe(a);
     expect(a).toHaveLength(4);
 
 
-    expect(rotuloDoMembro({ user_id: UUID }, t)).toBe(rotuloDoMembro({ user_id: UUID }, t));
+    expect(memberLabel({ user_id: UUID }, t)).toBe(memberLabel({ user_id: UUID }, t));
   });
 });
 
 describe("the issue screens show the helper label", () => {
   it("contact portfolio: owner selector lists member without uuid", () => {
-    render(<CartaoDaCarteira contactId="c1" />);
+    render(<PortfolioCard contactId="c1" />);
     const selector = screen.getByTestId("carteira-seletor");
     const options = within(selector as HTMLElement)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
     expect(options).toContain("Ana Lima");
-    expect(options).toContain(`Agent ${sufixoDoMembro(UUID)}`);
+    expect(options).toContain(`Agent ${memberSuffix(UUID)}`);
     for (const option of options) expect(option).not.toContain("4fa3917a");
   });
 
@@ -114,7 +114,7 @@ describe("the issue screens show the helper label", () => {
     const labels = within(list)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(labels).toContain(`Agent ${sufixoDoMembro(UUID)}`);
+    expect(labels).toContain(`Agent ${memberSuffix(UUID)}`);
     expect(labels.some((r) => r.includes("4fa3917a"))).toBe(false);
   });
 
@@ -133,7 +133,7 @@ describe("the issue screens show the helper label", () => {
     const labels = within(list)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(labels).toContain(`Agent ${sufixoDoMembro(UUID)}`);
+    expect(labels).toContain(`Agent ${memberSuffix(UUID)}`);
     expect(labels.some((r) => r.includes("4fa3917a"))).toBe(false);
   });
 });

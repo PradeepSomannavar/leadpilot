@@ -1,12 +1,12 @@
-import { type Contexto, semErro } from "../semear-demonstracao";
+import { type Context, assertNoError } from "../semear-demonstracao";
 
 const typeId = (n: number) => `be7a1100-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const ADDRESS = "Rua das Acácias, 120 — 3º andar";
 
 const SLUG_CREATED_IN_LESSON = "retorno-de-fisioterapia";
-export const DIA_FECHADO_NA_LICAO = "2027-09-07";
+export const LESSON_CLOSED_DAY = "2027-09-07";
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
 
   const TYPES = [
@@ -42,21 +42,21 @@ export async function semear(c: Contexto) {
       reminder_body: null, is_active: false,
     },
   ];
-  await limparTiposDasLicoes(c);
+  await clearLessonTypes(c);
 
-  semErro(await db.from("calendar_event_types").insert(TYPES.map(({ n, ...t }) => ({
+  assertNoError(await db.from("calendar_event_types").insert(TYPES.map(({ n, ...t }) => ({
     id: typeId(n), organization_id: org, ...t, requires_confirmation: false, position: 200 + n,
   }))), "tipos de agendamento");
 }
 
-export async function limparTiposDasLicoes(c: Contexto) {
+export async function clearLessonTypes(c: Context) {
   const { db, org, pessoa: person } = c;
   const ids = [1, 2, 3, 4, 5].map(typeId);
 
-  semErro(await db.from("calendar_event_types").delete().eq("organization_id", org).eq("slug", SLUG_CREATED_IN_LESSON), "limpar tipo criado na lição");
-  semErro(await db.from("calendar_service_occurrences").delete().eq("organization_id", org).in("event_type_id", ids), "limpar ocorrências");
-  semErro(await db.from("calendar_service_blocks").delete().eq("organization_id", org).in("event_type_id", ids), "limpar bloqueios de serviço");
-  semErro(await db.from("calendar_event_types").delete().eq("organization_id", org).in("id", ids), "limpar tipos");
-  semErro(await db.from("calendar_availability_exceptions").delete().eq("organization_id", org)
-    .eq("user_id", person.helena).eq("exception_date", DIA_FECHADO_NA_LICAO), "limpar dia fechado");
+  assertNoError(await db.from("calendar_event_types").delete().eq("organization_id", org).eq("slug", SLUG_CREATED_IN_LESSON), "limpar tipo criado na lição");
+  assertNoError(await db.from("calendar_service_occurrences").delete().eq("organization_id", org).in("event_type_id", ids), "limpar ocorrências");
+  assertNoError(await db.from("calendar_service_blocks").delete().eq("organization_id", org).in("event_type_id", ids), "limpar bloqueios de serviço");
+  assertNoError(await db.from("calendar_event_types").delete().eq("organization_id", org).in("id", ids), "limpar tipos");
+  assertNoError(await db.from("calendar_availability_exceptions").delete().eq("organization_id", org)
+    .eq("user_id", person.helena).eq("exception_date", LESSON_CLOSED_DAY), "limpar dia fechado");
 }

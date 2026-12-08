@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => paramsOfUrl,
 }));
 
-import { CanalParceiroClient } from "@/components/connections/CanalParceiroClient";
+import { PartnerChannelClient } from "@/components/connections/CanalParceiroClient";
 
 const desconectado = {
   data: {
@@ -65,26 +65,26 @@ describe("initial state", () => {
 
 
     getMock.mockResolvedValue(desconectado);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(await screen.findByText(/Connect via Zernio/)).toBeInTheDocument();
   });
 
   it("says it's not connected when it's not", async () => {
     getMock.mockResolvedValue(desconectado);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(await screen.findByText("Not connected")).toBeInTheDocument();
   });
 
   it("shows the number when already connected", async () => {
     getMock.mockResolvedValue(connected);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(await screen.findByText("Connected")).toBeInTheDocument();
     expect(screen.getByText(/\+19392301037/)).toBeInTheDocument();
   });
 
   it("with a recorded key, the field says it exists — it never shows which one it is", async () => {
     getMock.mockResolvedValue(connected);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     const field = await screen.findByLabelText(/API key/);
     await waitFor(() =>
       expect(field).toHaveAttribute("placeholder", "saved — fill in to replace it"),
@@ -95,7 +95,7 @@ describe("initial state", () => {
 
   it("failure to read the status does not lock the screen — the form continues to serve", async () => {
     getMock.mockRejectedValue(new Error("500"));
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(await screen.findByLabelText(/API key/)).toBeInTheDocument();
   });
 });
@@ -108,7 +108,7 @@ describe("conectar", () => {
 
   it("the button is disabled without both fields", async () => {
     getMock.mockResolvedValue(desconectado);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     const button = await screen.findByRole("button", { name: /Connect/i });
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Account"), { target: { value: "acc_1" } });
@@ -125,7 +125,7 @@ describe("conectar", () => {
         quality_rating: null,
       },
     });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
@@ -147,7 +147,7 @@ describe("conectar", () => {
         quality_rating: "GREEN",
       },
     });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
@@ -163,7 +163,7 @@ describe("conectar", () => {
   it("the key leaves the field after being recorded — it does not leave an additional copy of the secret", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockResolvedValue({ data: { webhook_url: "https://x/w/1", webhook_secret: "s" } });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
@@ -175,7 +175,7 @@ describe("conectar", () => {
   it("credential refused shows the provider's reason, not a generic error", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockRejectedValue(new Error("Key refused by the provider."));
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
@@ -186,7 +186,7 @@ describe("conectar", () => {
 
   it("already connected shows the webhook URL but NOT the secret", async () => {
     getMock.mockResolvedValue(connected);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(
       await screen.findByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),
     ).toBeInTheDocument();
@@ -207,7 +207,7 @@ describe("one click, through the installation provider's account", () => {
 
   it("no connection: the one-click button appears, and the self-key is one step away", async () => {
     getMock.mockResolvedValue(withOneClick);
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(
       await screen.findByRole("button", { name: "Connect my WhatsApp" }),
     ).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe("one click, through the installation provider's account", () => {
   it("the button asks the server for the page, with the coexistence choice, and navigates to it", async () => {
     getMock.mockResolvedValue(withOneClick);
     postMock.mockResolvedValue({ data: { url: "https://provedor.test/cadastro?x=1" } });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     fireEvent.click(await screen.findByLabelText(/New number, or one already on the official API/));
     fireEvent.click(screen.getByRole("button", { name: "Connect my WhatsApp" }));
     await waitFor(() =>
@@ -241,7 +241,7 @@ describe("one click, through the installation provider's account", () => {
     });
     getMock.mockResolvedValue(withOneClick);
     postMock.mockResolvedValue({ data: { connected: true } });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/channels/partner/um-clique", {
         acao: "concluir",
@@ -264,7 +264,7 @@ describe("one click, through the installation provider's account", () => {
     });
     getMock.mockResolvedValue(withOneClick);
     postMock.mockRejectedValue(new Error("The connection was canceled in the Meta window."));
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("The connection was canceled in the Meta window."),
     );
@@ -284,7 +284,7 @@ describe("one click, through the installation provider's account", () => {
         webhook_automatico: true,
       },
     });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     expect(
       await screen.findByRole("button", { name: "Reconnect my WhatsApp" }),
     ).toBeInTheDocument();
@@ -309,7 +309,7 @@ describe("own key with webhook registered by route", () => {
         webhook_automatico: true,
       },
     });
-    render(<CanalParceiroClient />);
+    render(<PartnerChannelClient />);
     fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "acc_1" } });
     fireEvent.change(screen.getByLabelText(/API key/), { target: { value: "sk_live_x" } });
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));

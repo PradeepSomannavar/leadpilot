@@ -2,17 +2,17 @@
 import { hashKey, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
-import { agendarRecargaDasConversas } from "@/hooks/inbox/recargaDasConversas";
-import { aplicarAtualizacaoNaLista } from "@/lib/inbox/atualizacao-da-lista";
+import { useSafetyRefetch } from "@/hooks/realtime/useRefetchDeSeguranca";
+import { scheduleConversationReload } from "@/hooks/inbox/recargaDasConversas";
+import { applyListUpdate } from "@/lib/inbox/atualizacao-da-lista";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
-  type ModoDeEtiqueta,
-  marcadoresEscolhidos,
+  type LabelMode,
+  selectedMarkers,
 } from "@/lib/inbox/marcador-da-conversa";
 import type { Conversation } from "@/lib/types/messaging";
-import { ehAFila, type ComandoDoBanco } from "@/lib/inbox/comando-da-conversa";
+import { isQueue, type DatabaseControl } from "@/lib/inbox/comando-da-conversa";
 
 export interface ContactSummary {
   id: string;
@@ -42,7 +42,7 @@ export type ConversationWithContact = Conversation & {
   assigned_to_user_name?: string | null;
 };
 
-export type StatusDeConversa =
+export type ConversationStatus =
   | "open"
   | "pending"
   | "resolved"
@@ -52,16 +52,16 @@ export type StatusDeConversa =
   | "archived";
 
 export interface ConversationsFilters {
-  status?: StatusDeConversa | readonly StatusDeConversa[];
+  status?: ConversationStatus | readonly ConversationStatus[];
   exclude_finished?: boolean;
   assigned_to?: "me" | "unassigned" | string;
-  comando?: readonly ComandoDoBanco[];
+  comando?: readonly DatabaseControl[];
   search?: string;
   unread?: boolean;
   channel_session_id?: string;
   sector_id?: string;
   tag?: string | readonly string[];
-  tagMode?: ModoDeEtiqueta;
+  tagMode?: LabelMode;
   is_group?: boolean;
 }
 
@@ -70,13 +70,13 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-export function soMudouOAutomaticoDaFila(
+export function onlyQueueAutomationChanged(
   previous: ConversationsFilters,
   current: ConversationsFilters,
 ): boolean {
   const { comando: _previousCommand, ...previousRest } = previous;
   const { comando: _currentCommand, ...currentRest } = current;
-  return ehAFila(previous) && ehAFila(current) && hashKey([previousRest]) === hashKey([currentRest]);
+  return isQueue(previous) && isQueue(current) && hashKey([previousRest]) === hashKey([currentRest]);
 }
 
 export function useConversationsRealtime(
@@ -94,7 +94,7 @@ export function useConversationsRealtime(
     queryFn: async ({ pageParam }) => {
       const qs = new URLSearchParams();
       if (filters.status) {
-        const list: readonly StatusDeConversa[] =
+        const list: readonly ConversationStatus[] =
           typeof filters.status === "string" ? [filters.status] : filters.status;
         qs.set("status", list.join(","));
       }
@@ -107,7 +107,7 @@ export function useConversationsRealtime(
       if (filters.unread) qs.set("unread", "true");
       if (filters.channel_session_id) qs.set("channel_session_id", filters.channel_session_id);
       if (filters.sector_id) qs.set("sector_id", filters.sector_id);
-      for (const marker of marcadoresEscolhidos(
+      for (const marker of selectedMarkers(
         typeof filters.tag === "string" ? [filters.tag] : (filters.tag ?? []),
       ))
         qs.append("tag", marker);
@@ -126,15 +126,15 @@ export function useConversationsRealtime(
       last.meta?.has_more && last.meta.cursor ? last.meta.cursor : undefined,
     refetchOnWindowFocus: true,
     placeholderData: (previous, previousQuery) =>
-      previousQuery && soMudouOAutomaticoDaFila(previousQuery.queryKey[1], filters)
+      previousQuery && onlyQueueAutomationChanged(previousQuery.queryKey[1], filters)
         ? previous
         : undefined,
   });
 
   const onChange = useCallback(
     (payload: unknown) => {
-      if (aplicarAtualizacaoNaLista(qc, queryKey, filters, payload)) return;
-      agendarRecargaDasConversas(qc);
+      if (applyListUpdate(qc, queryKey, filters, payload)) return;
+      scheduleConversationReload(qc);
     },
     [qc, queryKey, filters],
   );
@@ -153,7 +153,7 @@ export function useConversationsRealtime(
     enabled: !!orgId,
   });
 
-  const security = useRefetchDeSeguranca<{ pages: ListResponse[] }>({
+  const security = useSafetyRefetch<{ pages: ListResponse[] }>({
     queryKey,
     assinatura: (d) => {
       const conversations = d?.pages.flatMap((p) => p.data) ?? [];

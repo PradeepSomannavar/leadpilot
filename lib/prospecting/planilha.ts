@@ -1,14 +1,14 @@
 import type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
 import type {
-  CandidatoNaPlanilha,
-  LinhaExcluida,
-  MotivoDeExclusao,
+  SpreadsheetCandidate,
+  ExcludedRow,
+  ExclusionReason,
 } from "@/lib/prospecting/importacao-previa";
-import { TEXTO_DO_MOTIVO } from "@/lib/prospecting/importacao-previa";
+import { REASON_TEXT } from "@/lib/prospecting/importacao-previa";
 import { normalizeProspectPhone, safePublicLink } from "@/lib/prospecting/schema";
 
 
-export const PLANILHA_MAX_LINHAS = 500;
+export const SPREADSHEET_MAX_ROWS = 500;
 
 type Field = "name" | "phone" | "website" | "category" | "address" | "emails" | "socials";
 
@@ -48,17 +48,17 @@ function siteOfCell(raw: string): string | null {
   return url && url.length <= 500 ? url : null;
 }
 
-export type LeituraDaPlanilhaDeProspeccao =
+export type ProspectingSpreadsheetRead =
   | {
-      candidatos: CandidatoNaPlanilha[];
-      erros: LinhaExcluida[];
+      candidatos: SpreadsheetCandidate[];
+      erros: ExcludedRow[];
       colunasIgnoradas: string[];
     }
   | { erro: string };
 
-export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDeProspeccao {
-  if (sheet.rows.length > PLANILHA_MAX_LINHAS) {
-    return { erro: `At most ${PLANILHA_MAX_LINHAS} data rows.` };
+export function readProspectingSpreadsheet(sheet: SheetMatrix): ProspectingSpreadsheetRead {
+  if (sheet.rows.length > SPREADSHEET_MAX_ROWS) {
+    return { erro: `At most ${SPREADSHEET_MAX_ROWS} data rows.` };
   }
 
   const columns = new Map<Field, number[]>();
@@ -84,8 +84,8 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDe
     (columns.get(fieldLocal2) ?? []).map((i) => (row[i] ?? "").trim()).filter(Boolean);
   const first = (rowLocal: string[], fieldLocal3: Field) => values(rowLocal, fieldLocal3)[0] ?? "";
 
-  const candidates: CandidatoNaPlanilha[] = [];
-  const errors: LinhaExcluida[] = [];
+  const candidates: SpreadsheetCandidate[] = [];
+  const errors: ExcludedRow[] = [];
   const phonesSeenItems = new Map<string, number>();
 
   sheet.rows.forEach((rawLocal, i) => {
@@ -94,15 +94,15 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDe
 
     const name = first(rawLocal, "name").replace(/\s+/g, " ").slice(0, 200);
     if (name.length < 2) {
-      errors.push({ linha: rowLocal2, telefone: null, codigo: "sem_nome", motivo: TEXTO_DO_MOTIVO.sem_nome });
+      errors.push({ linha: rowLocal2, telefone: null, codigo: "sem_nome", motivo: REASON_TEXT.sem_nome });
       return;
     }
 
     const rawPhone = first(rawLocal, "phone");
     const phone = normalizeProspectPhone(rawPhone);
     if (!phone) {
-      const code: MotivoDeExclusao = rawPhone ? "telefone_invalido" : "sem_telefone";
-      errors.push({ linha: rowLocal2, telefone: null, codigo: code, motivo: TEXTO_DO_MOTIVO[code] });
+      const code: ExclusionReason = rawPhone ? "telefone_invalido" : "sem_telefone";
+      errors.push({ linha: rowLocal2, telefone: null, codigo: code, motivo: REASON_TEXT[code] });
       return;
     }
     const alreadySeen = phonesSeenItems.get(phone);
@@ -111,7 +111,7 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDe
         linha: rowLocal2,
         telefone: phone,
         codigo: "repetido_na_planilha",
-        motivo: TEXTO_DO_MOTIVO.repetido_na_planilha,
+        motivo: REASON_TEXT.repetido_na_planilha,
         detalhe: `linha ${alreadySeen}`,
       });
       return;

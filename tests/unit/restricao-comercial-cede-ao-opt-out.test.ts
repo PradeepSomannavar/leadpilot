@@ -34,8 +34,8 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
 }));
 vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  avisarLeadDaEscalacao: mocks.aviso,
-  avisarLeadLendoOContato: mocks.avisoLendo,
+  notifyLeadOfEscalation: mocks.aviso,
+  notifyLeadAfterLoadingContact: mocks.avisoLendo,
 }));
 vi.mock('@/lib/agent-engine/cron/scheduler', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -50,8 +50,8 @@ vi.mock('@/lib/agent-engine/agent/playbook', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   loadPlaybook: vi.fn(async () => ({ prompt: '## Identidade\nTeste.', versionIds: {} })),
 }));
-vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ fusoDaOrganizacao: vi.fn(async () => 'UTC') }));
-vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaConversa: vi.fn(async () => null) }));
+vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ organizationTimeZone: vi.fn(async () => 'UTC') }));
+vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decideConversationEligibility: vi.fn(async () => null) }));
 
 import { createInboundTurnHandler, type InboundTurnDeps } from '@/lib/agent-engine/agent/inbound-turn';
 
@@ -115,7 +115,7 @@ beforeEach(() => {
 describe('commercial restriction gives way to opt-out and human request', () => {
   it('mixed message with opt-out: the opt-out is registered and the customer does NOT receive the commercial notice', async () => {
     await run('Quanto custa? Para de me mandar mensagem');
-    expect(mocks.avisoLendo, 'o aviso comercial sai por avisarLeadLendoOContato').not.toHaveBeenCalled();
+    expect(mocks.avisoLendo, 'o aviso comercial sai por notifyLeadAfterLoadingContact').not.toHaveBeenCalled();
     expect(handoffSales()).toEqual([]);
     expect(mocks.aviso).toHaveBeenCalledOnce();
     expect(mocks.aviso.mock.calls[0]?.[2]).toMatchObject({ motivo: 'suspeita_de_opt_out' });

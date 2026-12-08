@@ -1,16 +1,16 @@
 
 
 import { currentExecutionBoundary } from "@/lib/atendimento/fronteira-server";
-import { rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
+import { senderLabel } from "@/lib/messaging/remetente-de-grupo";
 
 import type { LeadContext, LeadContextMessage } from "../../edge/crm/get-lead-context";
 import type { LeadStateRow } from "../lead-state";
-import { projetarContexto, type MensagemProjetada } from "../projecao";
+import { projectContext, type ProjectedMessage } from "../projecao";
 
 import type { LeadCheckpointRow } from "./checkpoint";
 
 
-export type FormatoDoHistorico = 'json' | 'linhas';
+export type HistoryFormat = 'json' | 'linhas';
 
 
 function rowFromMessage(m: {
@@ -31,7 +31,7 @@ function fromMessageRaw(m: LeadContextMessage): Parameters<typeof rowFromMessage
   return {
     quando: m.sent_at,
     de: m.direction === 'inbound' ? 'cliente' : 'nós',
-    ...(m.sender !== undefined ? { quem: rotuloDoRemetente(m.sender) } : {}),
+    ...(m.sender !== undefined ? { quem: senderLabel(m.sender) } : {}),
 
     ...(m.type !== undefined && m.type !== null && m.type !== 'text' ? { anexo: `[${m.type}]` } : {}),
     texto: m.body,
@@ -39,18 +39,18 @@ function fromMessageRaw(m: LeadContextMessage): Parameters<typeof rowFromMessage
 }
 
 
-export function blocoDoContexto(
+export function contextBlock(
   context: LeadContext,
   projects: boolean,
-  format: FormatoDoHistorico,
+  format: HistoryFormat,
 ): string[] {
-  if (format === 'json') return [JSON.stringify(projects ? projetarContexto(context) : context)];
+  if (format === 'json') return [JSON.stringify(projects ? projectContext(context) : context)];
   let header: object;
   let rows: string[];
   if (projects) {
-    const { mensagens: messagesLocal, ...rest } = projetarContexto(context);
+    const { mensagens: messagesLocal, ...rest } = projectContext(context);
     header = rest;
-    rows = messagesLocal.map((m: MensagemProjetada) => rowFromMessage(m));
+    rows = messagesLocal.map((m: ProjectedMessage) => rowFromMessage(m));
   } else {
     const { messages, ...restLocal } = context;
     header = restLocal;
@@ -76,7 +76,7 @@ export function ritualBlocks(
 
   origemBlock = '',
 
-  formatoDoHistorico: FormatoDoHistorico = 'json',
+  formatoDoHistorico: HistoryFormat = 'json',
 
   passagemBlock = '',
 ): string[] {
@@ -145,7 +145,7 @@ export function ritualBlocks(
       : []),
 
     // `conversation_id` e `media_storage_path` chegam crus ao prompt — e UUID …
-    ...blocoDoContexto(context, projectsLocal, formatoDoHistorico),
+    ...contextBlock(context, projectsLocal, formatoDoHistorico),
   ];
 }
 
@@ -167,7 +167,7 @@ export function buildOpeningMessage(
 
   origemBlock = '',
 
-  formatoDoHistorico: FormatoDoHistorico = 'json',
+  formatoDoHistorico: HistoryFormat = 'json',
 
   passagemBlock = '',
 ): string {
@@ -196,7 +196,7 @@ export function buildOpeningMessage(
           JSON.stringify({
             texto: mensagemAtual.body,
             ...(mensagemAtual.sender !== undefined
-              ? { remetente: rotuloDoRemetente(mensagemAtual.sender) }
+              ? { remetente: senderLabel(mensagemAtual.sender) }
               : {}),
           }),
         ]

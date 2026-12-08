@@ -1,48 +1,48 @@
 import type { EventRow, HandlerResult } from '@/lib/event-log/dispatcher';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AvisoDb, PacingDoAviso, TransporteDoAviso } from './aviso-ao-suporte';
-import { avisoDeTransferenciaLigado } from '@/lib/schemas/settings';
+import type { NoticeDb, NoticePacing, NoticeTransport } from './aviso-ao-suporte';
+import { isTransferNoticeEnabled } from '@/lib/schemas/settings';
 
 
-export const EVENTO_AVISO_HANDOFF = 'ai.handoff_aviso_solicitado';
-export const HANDLER_AVISO_HANDOFF = 'escalacao-aviso-handoff.v1';
-export const MARCA_EPISODIO_HANDOFF = 'aviso_handoff_episodio';
-export const MARCA_SOLICITACAO_HANDOFF = 'aviso_handoff_solicitado';
-export const MARCA_ENVIO_HANDOFF = 'aviso_handoff_envio';
-export const VALIDADE_AVISO_HANDOFF_MS = 24 * 60 * 60 * 1000;
-export const RESERVA_AVISO_HANDOFF_MS = 2 * 60 * 1000;
+export const HANDOFF_NOTICE_EVENT = 'ai.handoff_aviso_solicitado';
+export const HANDOFF_NOTICE_HANDLER = 'escalacao-aviso-handoff.v1';
+export const HANDOFF_EPISODE_MARKER = 'aviso_handoff_episodio';
+export const HANDOFF_REQUEST_MARKER = 'aviso_handoff_solicitado';
+export const HANDOFF_SEND_MARKER = 'aviso_handoff_envio';
+export const HANDOFF_NOTICE_TTL_MS = 24 * 60 * 60 * 1000;
+export const HANDOFF_NOTICE_RESERVATION_MS = 2 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type ResultadoAvisoHandoff = 'enviado' | 'incerto' | 'cancelado';
-export interface EstadoEnvioHandoff {
-  estado: 'reservado' | ResultadoAvisoHandoff;
+export type HandoffNoticeResult = 'enviado' | 'incerto' | 'cancelado';
+export interface HandoffSendStatus {
+  estado: 'reservado' | HandoffNoticeResult;
   em: string;
   motivo?: string;
 }
-export interface ContextoAvisoHandoff {
+export interface HandoffNoticeContext {
   episodio: string | null;
   emHandoff: boolean;
   contactId: string;
 }
-export interface AvisoHandoffDeps {
-  db: Pick<AvisoDb, 'carregaConfig' | 'carregaCanal' | 'contatoAnonimizado' |
+export interface HandoffNoticeDeps {
+  db: Pick<NoticeDb, 'carregaConfig' | 'carregaCanal' | 'contatoAnonimizado' |
     'destinoEhDaPropriaOrganizacao' | 'registraJidDoAviso'>;
-  transporte: TransporteDoAviso;
-  pacing: PacingDoAviso;
+  transporte: NoticeTransport;
+  pacing: NoticePacing;
   clock(): Date;
   urlPublica: string;
   origemDoDreno(): 'worker' | 'request';
-  contexto(org: string, conversation: string): Promise<ContextoAvisoHandoff | null>;
-  estado(row: EventRow): Promise<EstadoEnvioHandoff | null>;
+  contexto(org: string, conversation: string): Promise<HandoffNoticeContext | null>;
+  estado(row: EventRow): Promise<HandoffSendStatus | null>;
 
   transferenciasLigadas(org: string): Promise<boolean>;
 
   reservar(row: EventRow, inValue: string): Promise<boolean>;
-  concluir(row: EventRow, state: EstadoEnvioHandoff): Promise<void>;
+  concluir(row: EventRow, state: HandoffSendStatus): Promise<void>;
 }
 
 
-export function textoDoAvisoHandoff(urlPublic: string, conversationLocal: string): string | null {
+export function handoffNoticeText(urlPublic: string, conversationLocal: string): string | null {
   if (!UUID.test(conversationLocal)) return null;
   let originLocal: URL;
   try { originLocal = new URL(urlPublic); } catch { return null; }
@@ -57,7 +57,7 @@ Reply through the CRM; replying to this notification doesn't reach the customer.
 }
 
 
-export function corpoComResultadoHandoff(bodyLocal: string, eventId: string, stateLocal: EstadoEnvioHandoff): string {
+export function bodyWithHandoffResult(bodyLocal: string, eventId: string, stateLocal: HandoffSendStatus): string {
   const prefix = `Team notification (${eventId}): `;
   const legacyPrefix = `Aviso à equipe (${eventId}): `;
   const message = stateLocal.estado === 'enviado'
@@ -72,13 +72,13 @@ export function corpoComResultadoHandoff(bodyLocal: string, eventId: string, sta
 }
 
 function reply(status: HandlerResult['status'], detail: string, retryAt?: Date): HandlerResult {
-  return { consumer_key: HANDLER_AVISO_HANDOFF, status, detail,
+  return { consumer_key: HANDOFF_NOTICE_HANDLER, status, detail,
     ...(retryAt ? { retry_at: retryAt.toISOString() } : {}) };
 }
 
 
-export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow): Promise<HandlerResult> {
-  if (row.event_type !== EVENTO_AVISO_HANDOFF) return reply('skipped', 'evento_ignorado');
+export async function applyHandoffNotice(deps: HandoffNoticeDeps, row: EventRow): Promise<HandlerResult> {
+  if (row.event_type !== HANDOFF_NOTICE_EVENT) return reply('skipped', 'evento_ignorado');
   const conversationLocal2 = row.entity_id;
   if (row.entity_kind !== 'conversation' || !conversationLocal2 || !UUID.test(conversationLocal2) ||
       !UUID.test(row.id) || typeof row.payload.central_id !== 'string' || !UUID.test(row.payload.central_id)) {
@@ -87,7 +87,7 @@ export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow):
   const nowLocal = deps.clock();
   const previous = await deps.estado(row);
   if (previous) {
-    if (previous.estado === 'reservado' && nowLocal.getTime() - Date.parse(previous.em) < RESERVA_AVISO_HANDOFF_MS) {
+    if (previous.estado === 'reservado' && nowLocal.getTime() - Date.parse(previous.em) < HANDOFF_NOTICE_RESERVATION_MS) {
       return reply('retry', 'envio_em_andamento', new Date(nowLocal.getTime() + 15_000));
     }
     const final = previous.estado === 'reservado'
@@ -100,12 +100,12 @@ export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow):
     return reply('skipped', reason);
   };
   const created = Date.parse(row.created_at ?? '');
-  if (!Number.isFinite(created) || nowLocal.getTime() - created > VALIDADE_AVISO_HANDOFF_MS) return cancel('aviso_expirado');
+  if (!Number.isFinite(created) || nowLocal.getTime() - created > HANDOFF_NOTICE_TTL_MS) return cancel('aviso_expirado');
   if (deps.origemDoDreno() === 'request') return reply('retry', 'aguardando_worker', new Date(nowLocal.getTime() + 15_000));
   const context = await deps.contexto(row.organization_id, conversationLocal2);
   if (!context?.emHandoff || context.episodio !== row.id) return cancel('episodio_encerrado');
   if (await deps.db.contatoAnonimizado(row.organization_id, context.contactId)) return cancel('contato_anonimizado');
-  const text = textoDoAvisoHandoff(deps.urlPublica, conversationLocal2);
+  const text = handoffNoticeText(deps.urlPublica, conversationLocal2);
   if (!text) return cancel('endereco_publico_invalido');
   const config = await deps.db.carregaConfig(row.organization_id);
   if (!config?.ligado || !config.channel_session_id || !config.telefone_destino) return cancel('aviso_desligado');
@@ -129,7 +129,7 @@ export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow):
   if (!contextCurrent?.emHandoff || contextCurrent.episodio !== row.id) return cancel('episodio_encerrado');
   if (!(await deps.reservar(row, nowLocal.toISOString()))) return reply('retry', 'reserva_concorrente', new Date(nowLocal.getTime() + 15_000));
 
-  let result: EstadoEnvioHandoff;
+  let result: HandoffSendStatus;
   try {
     const send = await deps.transporte.envia(row.organization_id, channel, destination, text);
     result = { estado: send.externalId ? 'enviado' : 'incerto', em: nowLocal.toISOString(),
@@ -146,14 +146,14 @@ export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow):
 type Admin = SupabaseClient;
 type Metadata = Record<string, unknown>;
 
-function readState(metadata: Metadata): EstadoEnvioHandoff | null {
-  const value = metadata[MARCA_ENVIO_HANDOFF];
+function readState(metadata: Metadata): HandoffSendStatus | null {
+  const value = metadata[HANDOFF_SEND_MARKER];
   if (value === undefined || value === null) return null;
   if (typeof value === 'object' && !Array.isArray(value)) {
     const stateLocal2 = value as Record<string, unknown>;
     if (['reservado', 'enviado', 'incerto', 'cancelado'].includes(String(stateLocal2.estado)) &&
         typeof stateLocal2.em === 'string' && Number.isFinite(Date.parse(stateLocal2.em))) {
-      return stateLocal2 as unknown as EstadoEnvioHandoff;
+      return stateLocal2 as unknown as HandoffSendStatus;
     }
   }
 
@@ -161,20 +161,20 @@ function readState(metadata: Metadata): EstadoEnvioHandoff | null {
 }
 
 
-export function criarPersistenciaAvisoHandoff(admin: Admin): Pick<AvisoHandoffDeps,
+export function createHandoffNoticePersistence(admin: Admin): Pick<HandoffNoticeDeps,
   'contexto' | 'estado' | 'reservar' | 'concluir' | 'transferenciasLigadas'> {
   async function metadataOfEvent(row: EventRow): Promise<Metadata> {
     const { data, error } = await admin.from('event_log').select('metadata')
       .eq('organization_id', row.organization_id).eq('id', row.id)
-      .eq('event_type', EVENTO_AVISO_HANDOFF).maybeSingle();
+      .eq('event_type', HANDOFF_NOTICE_EVENT).maybeSingle();
     if (error || !data) throw new Error('aviso_handoff_evento_indisponivel');
     return (data.metadata ?? {}) as Metadata;
   }
-  async function recordIfEqual(row: EventRow, previousLocal: Metadata, stateLocal3: EstadoEnvioHandoff): Promise<boolean> {
+  async function recordIfEqual(row: EventRow, previousLocal: Metadata, stateLocal3: HandoffSendStatus): Promise<boolean> {
     const { data, error } = await admin.from('event_log')
-      .update({ metadata: { ...previousLocal, [MARCA_ENVIO_HANDOFF]: stateLocal3 } })
+      .update({ metadata: { ...previousLocal, [HANDOFF_SEND_MARKER]: stateLocal3 } })
       .eq('organization_id', row.organization_id).eq('id', row.id)
-      .eq('event_type', EVENTO_AVISO_HANDOFF).eq('metadata', JSON.stringify(previousLocal)).select('id');
+      .eq('event_type', HANDOFF_NOTICE_EVENT).eq('metadata', JSON.stringify(previousLocal)).select('id');
     if (error) throw new Error('aviso_handoff_reserva_nao_gravada');
     return (data?.length ?? 0) === 1;
   }
@@ -188,7 +188,7 @@ export function criarPersistenciaAvisoHandoff(admin: Admin): Pick<AvisoHandoffDe
 
       const current = readState(await metadataOfEvent(row));
       if (!current || current.estado === 'reservado') return;
-      const bodyLocal2 = corpoComResultadoHandoff(data.body ?? '', row.id, current);
+      const bodyLocal2 = bodyWithHandoffResult(data.body ?? '', row.id, current);
       if (data.body === bodyLocal2) return;
       let update = admin.from('agent_inbox_items').update({ body: bodyLocal2 })
         .eq('organization_id', row.organization_id).eq('id', data.id)
@@ -208,7 +208,7 @@ export function criarPersistenciaAvisoHandoff(admin: Admin): Pick<AvisoHandoffDe
       if (error) throw new Error('aviso_handoff_contexto_indisponivel');
       if (!data) return null;
       const silence = data.bot_silenced_until;
-      const episode = data.metadata?.[MARCA_EPISODIO_HANDOFF];
+      const episode = data.metadata?.[HANDOFF_EPISODE_MARKER];
       return { contactId: data.contact_id,
         episodio: typeof episode === 'string' ? episode : null,
         emHandoff: !['closed', 'resolved', 'archived'].includes(data.status) &&
@@ -222,7 +222,7 @@ export function criarPersistenciaAvisoHandoff(admin: Admin): Pick<AvisoHandoffDe
       const { data, error } = await admin.from('organizations').select('settings')
         .eq('id', org).maybeSingle();
       if (error || !data) throw new Error('aviso_handoff_opcao_indisponivel');
-      return avisoDeTransferenciaLigado((data as { settings?: unknown }).settings);
+      return isTransferNoticeEnabled((data as { settings?: unknown }).settings);
     },
     async reservar(row, inValueLocal) {
       const previousLocal2 = await metadataOfEvent(row);

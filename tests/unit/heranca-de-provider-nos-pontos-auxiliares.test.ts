@@ -2,25 +2,25 @@ import { describe, expect, it, vi } from "vitest";
 import ts from "typescript";
 
 import {
-  decidirBinding,
-  PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL,
-  PONTOS_DO_AGENTE_PUBLICADO,
-  PONTOS_QUE_HERDAM_DO_AGENTE,
-  type AgentePublicado,
-  type EntradaDaDecisao,
+  decideBinding,
+  AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD,
+  PUBLISHED_AGENT_POINTS,
+  POINTS_INHERITING_FROM_AGENT,
+  type PublishedAgent,
+  type DecisionInput,
 } from "@/lib/ai/pontos/resolver";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-4-5" };
 
-const agent = (over: Partial<AgentePublicado> = {}): AgentePublicado => ({
+const agent = (over: Partial<PublishedAgent> = {}): PublishedAgent => ({
   provider: "openai",
   credentialId: "cred-openai",
   model: "gpt-5.6-luna",
   ...over,
 });
 
-const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
+const entry = (over: Partial<DecisionInput> = {}): DecisionInput => ({
   pontoId: "stage_classifier",
   binding: null,
   agentePublicado: null,
@@ -45,7 +45,7 @@ const POINTS_AUXILIARES = [
 describe("the auxiliary point does not cross provider from one with model from another", () => {
   for (const point of POINTS_AUXILIARES) {
     it(`${point}: inherits provider, credential AND model from the published agent`, () => {
-      const d = decidirBinding(entry({ pontoId: point, agentePublicado: agent() }));
+      const d = decideBinding(entry({ pontoId: point, agentePublicado: agent() }));
 
 
       expect(d.modelId).not.toBe(PATTERN.defaultModel);
@@ -60,7 +60,7 @@ describe("the auxiliary point does not cross provider from one with model from a
   it("without a published agent, the organization's standard remains valid", () => {
 
 
-    const d = decidirBinding(entry());
+    const d = decideBinding(entry());
     expect(d.origem).toBe("padrao_da_organizacao");
     expect(d).toMatchObject({ provider: "anthropic", modelId: "claude-sonnet-4-5", credentialId: null });
   });
@@ -68,7 +68,7 @@ describe("the auxiliary point does not cross provider from one with model from a
   it("panel binding continues to beat agent inheritance", () => {
 
 
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         agentePublicado: agent(),
         binding: {
@@ -86,7 +86,7 @@ describe("the auxiliary point does not cross provider from one with model from a
   });
 
   it("the environment variable continues to overcome the agent's inheritance", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ agentePublicado: agent(), modeloDeAmbiente: "claude-haiku-4-5" }),
     );
     expect(d.origem).toBe("variavel_de_ambiente");
@@ -241,12 +241,12 @@ describe("no call site lends the agent's model without its provider", () => {
     const notDeclared: string[] = [];
     for (const [purpose, incidents] of objectsByPurpose) {
       if (!incidents.some(({ objeto: object }) => object.includes("llmOverride"))) continue;
-      if (PONTOS_DO_AGENTE_PUBLICADO.has(purpose)) continue;
+      if (PUBLISHED_AGENT_POINTS.has(purpose)) continue;
 
 
-      if (PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(purpose)) continue;
+      if (AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD.has(purpose)) continue;
       if (HERDAM_OF_OTHER_SOURCE.has(purpose)) continue;
-      if (!PONTOS_QUE_HERDAM_DO_AGENTE.has(purpose)) notDeclared.push(purpose);
+      if (!POINTS_INHERITING_FROM_AGENT.has(purpose)) notDeclared.push(purpose);
     }
     expect(
       notDeclared,
@@ -257,17 +257,17 @@ describe("no call site lends the agent's model without its provider", () => {
   it("the list does not store points that no call site inherits", () => {
 
 
-    const orfaos = [...PONTOS_QUE_HERDAM_DO_AGENTE].filter(
+    const orfaos = [...POINTS_INHERITING_FROM_AGENT].filter(
       (p) => !(objectsByPurpose.get(p) ?? []).some(({ objeto: object }) => object.includes("llmOverride")),
     );
     expect(orfaos, `declarado mas nenhum call site herda: ${orfaos.join(", ")}`).toEqual([]);
   });
 
   it("the agent's point with choice on the panel receives the agent's pair — otherwise 'no choice' would not be the published version", () => {
-    const withoutPair = [...PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL].filter(
+    const withoutPair = [...AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD].filter(
       (p) => !(objectsByPurpose.get(p) ?? []).some(({ objeto: object }) => object.includes("llmOverride")),
     );
-    expect(PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.size).toBeGreaterThan(0);
+    expect(AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD.size).toBeGreaterThan(0);
     expect(withoutPair, `sem o par do agente no call site: ${withoutPair.join(", ")}`).toEqual([]);
   });
 });

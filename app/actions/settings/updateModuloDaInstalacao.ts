@@ -5,23 +5,23 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import {
-  MODULOS_AINDA_NAO_LIGAVEIS,
-  MODULOS_OPCIONAIS_POR_FLAG,
-  gravarModulo,
-  moduloLigado,
+  MODULES_NOT_YET_ENABLEABLE,
+  OPTIONAL_MODULES_BY_FLAG,
+  saveModule,
+  isModuleEnabled,
 } from "@/lib/instalacao/modulos";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type UpdateModuloResult = { ok: true } | { ok: false; error: string };
+export type UpdateModuleResult = { ok: true } | { ok: false; error: string };
 
 // Only FLAG-based modules go through here — a table-based module (ADR-0002, e.g. "honorarios")
 // is installed at `/admin/modulos` through `fn_modulo_instalar`, never through this action.
 const entradaSchema = z.object({
-  modulo: z.enum(MODULOS_OPCIONAIS_POR_FLAG),
+  modulo: z.enum(OPTIONAL_MODULES_BY_FLAG),
   ligado: z.boolean(),
 });
 
@@ -29,10 +29,10 @@ const entradaSchema = z.object({
  * Enables or disables an OPTIONAL installation module (doc 37 for the external
  * database; doc 24 for "every toggle has a screen").
  */
-export async function updateModuloDaInstalacao(
+export async function updateInstallationModule(
   input: z.infer<typeof entradaSchema>,
-): Promise<UpdateModuloResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+): Promise<UpdateModuleResult> {
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user } = writeCheck.ctx;
 
@@ -41,12 +41,12 @@ export async function updateModuloDaInstalacao(
   const { modulo: module, ligado: enabled } = parsed.data;
   // Enabling a module with no screen would provide nothing usable — and, for
   // service playbooks, would put the engine in the turn without anyone being able to …
-  if (enabled && MODULOS_AINDA_NAO_LIGAVEIS.includes(module)) {
+  if (enabled && MODULES_NOT_YET_ENABLEABLE.includes(module)) {
     return { ok: false, error: "modulo_ainda_nao_disponivel" };
   }
 
   const db = createAdminClient();
-  const before = await moduloLigado(db, module);
+  const before = await isModuleEnabled(db, module);
 
   let released: number | null = null;
   if (module === "cobranca" && !enabled) {
@@ -61,7 +61,7 @@ export async function updateModuloDaInstalacao(
     released = Number(data ?? 0);
   }
 
-  if (!(await gravarModulo(db, module, enabled, user.id))) {
+  if (!(await saveModule(db, module, enabled, user.id))) {
     if (released !== null) {
       logger.error("desligar a cobrança: liberou as suspensas, mas a chave não gravou", { liberadas: released });
     }
@@ -87,7 +87,7 @@ export async function updateModuloDaInstalacao(
     actorUserId: user.id,
     resourceType: "platform_config",
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
   };
   await audit({ ...actorContext, action: "platform.modulo_updated", metadata: { modulo: module, de: before, para: enabled } });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { semAresta, semArestasDoNo, semNo } from "./excluir-do-grafo";
+import { withoutEdge, withoutNodeEdges, withoutNode } from "./excluir-do-grafo";
 
 describe("excluir do grafo de follow-up", () => {
   it("tira o nó e as arestas que entram ou saem dele", () => {
@@ -11,11 +11,11 @@ describe("excluir do grafo de follow-up", () => {
       { id: "e3", source: "a", target: "c" },
     ];
 
-    expect(semNo(nodes, "b").map((n) => n.id)).toEqual(["a", "c"]);
-    expect(semArestasDoNo(edges, "b").map((e) => e.id)).toEqual(["e3"]);
+    expect(withoutNode(nodes, "b").map((n) => n.id)).toEqual(["a", "c"]);
+    expect(withoutNodeEdges(edges, "b").map((e) => e.id)).toEqual(["e3"]);
   });
 
   it("tira só a aresta pedida", () => {
-    expect(semAresta([{ id: "e1" }, { id: "e2" }], "e1")).toEqual([{ id: "e2" }]);
+    expect(withoutEdge([{ id: "e1" }, { id: "e2" }], "e1")).toEqual([{ id: "e2" }]);
   });
 });

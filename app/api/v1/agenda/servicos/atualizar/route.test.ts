@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { atualizarFontesDoServico } from "@/lib/agenda/servicos/consulta";
+import { updateServiceSources } from "@/lib/agenda/servicos/consulta";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -12,10 +12,10 @@ import { validateBearerToken } from "@/lib/mcp/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
-  arquivosForaDaOrganizacao,
-  cadeiasForaDaOrganizacao,
-  criarClienteAdminFalso,
-  rpcsForaDaOrganizacao,
+  filesOutsideOrganization,
+  chainsOutsideOrganization,
+  createFakeAdminClient,
+  rpcsOutsideOrganization,
 } from "@/tests/unit/helpers/cliente-admin-falso";
 
 import { POST } from "./route";
@@ -52,7 +52,7 @@ vi.mock("@/lib/agenda/servicos/consulta", async () => {
   const actual = await vi.importActual<typeof import("@/lib/agenda/servicos/consulta")>(
     "@/lib/agenda/servicos/consulta",
   );
-  return { ...actual, atualizarFontesDoServico: vi.fn() };
+  return { ...actual, updateServiceSources: vi.fn() };
 });
 
 const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -73,12 +73,12 @@ const TABLES_WITHOUT_ORGANIZATION: readonly string[] = [];
 const AS_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
 const AS_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
 
-type FakeClientType = ReturnType<typeof criarClienteAdminFalso>;
+type FakeClientType = ReturnType<typeof createFakeAdminClient>;
 
 let fakeClient: FakeClientType;
 
 function makeFakeClient(): FakeClientType {
-  return criarClienteAdminFalso({
+  return createFakeAdminClient({
     orgDona: ORG_A,
     // `fn_calendar_service_assert_actor` returns void: the fake client resolves it with null data.
     rpc: { fn_calendar_service_assert_actor: null },
@@ -122,9 +122,9 @@ function rpcsDeAssertActor(database: FakeClientType) {
   return database.rpcs.filter((rpc) => rpc.nome === "fn_calendar_service_assert_actor");
 }
 
-/** The organizations received by `atualizarFontesDoServico` (second argument). */
+/** The organizations received by `updateServiceSources` (second argument). */
 function receivedOrganizations(): unknown[] {
-  return vi.mocked(atualizarFontesDoServico).mock.calls.map((rpcCallA) => rpcCallA[1]);
+  return vi.mocked(updateServiceSources).mock.calls.map((rpcCallA) => rpcCallA[1]);
 }
 
 beforeEach(() => {
@@ -141,8 +141,8 @@ beforeEach(() => {
   vi.mocked(validateBearerToken).mockReset();
   // Models `fn_calendar_service_sources_to_refresh` (`where k.organization_id = p_org`): both
   // service sources belong to A, and a request for another organization finds none.
-  vi.mocked(atualizarFontesDoServico).mockReset();
-  vi.mocked(atualizarFontesDoServico).mockImplementation(async (_db, organizationId) => ({
+  vi.mocked(updateServiceSources).mockReset();
+  vi.mocked(updateServiceSources).mockImplementation(async (_db, organizationId) => ({
     complete: true,
     calendars: organizationId === ORG_A ? 2 : 0,
   }));
@@ -167,18 +167,18 @@ describe("POST /api/v1/agenda/servicos/atualizar — integration token", () => {
       p_role: "agent",
     });
 
-    // `atualizarFontesDoServico` received the admin client, token organization, and service from the body.
-    expect(atualizarFontesDoServico).toHaveBeenCalledTimes(1);
-    const rpcCallA = vi.mocked(atualizarFontesDoServico).mock.calls[0];
+    // `updateServiceSources` received the admin client, token organization, and service from the body.
+    expect(updateServiceSources).toHaveBeenCalledTimes(1);
+    const rpcCallA = vi.mocked(updateServiceSources).mock.calls[0];
     expect(Object.is(rpcCallA?.[0], fakeClient.cliente)).toBe(true);
     expect(rpcCallA?.[1]).toBe(ORG_A);
     expect(rpcCallA?.[2]).toBe(SERVICE_FROM_A);
 
-    expect(rpcsForaDaOrganizacao(fakeClient.rpcs, ORG_A)).toEqual([]);
+    expect(rpcsOutsideOrganization(fakeClient.rpcs, ORG_A)).toEqual([]);
     expect(
-      cadeiasForaDaOrganizacao(fakeClient.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
+      chainsOutsideOrganization(fakeClient.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(arquivosForaDaOrganizacao(fakeClient.uploads, ORG_A)).toEqual([]);
+    expect(filesOutsideOrganization(fakeClient.uploads, ORG_A)).toEqual([]);
 
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
@@ -207,7 +207,7 @@ describe("POST /api/v1/agenda/servicos/atualizar — integration token", () => {
     expect(assertores).toHaveLength(1);
     expect(assertores[0]?.args.p_org).toBe(ORG_B);
     expect(assertores[0]?.args.p_actor).toEqual({ type: "api_token", id: TOKEN_B, role: "agent" });
-    expect(rpcsForaDaOrganizacao(fakeClient.rpcs, ORG_B)).toEqual([]);
+    expect(rpcsOutsideOrganization(fakeClient.rpcs, ORG_B)).toEqual([]);
 
     // Every organization passed to the refresh function is B; A is never passed.
     expect(receivedOrganizations()).toEqual([ORG_B]);
@@ -227,7 +227,7 @@ describe("POST /api/v1/agenda/servicos/atualizar — integration token", () => {
     expect(res.status).toBe(422);
     expect((await jsonDe(res)).error?.code).toBe("validation_failed");
     expect(fakeClient.rpcs).toEqual([]);
-    expect(atualizarFontesDoServico).not.toHaveBeenCalled();
+    expect(updateServiceSources).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -239,7 +239,7 @@ describe("POST /api/v1/agenda/servicos/atualizar — integration token", () => {
     expect((await jsonDe(res)).error?.code).toBe("forbidden_role");
     expect(fakeClient.rpcs).toEqual([]);
     expect(fakeClient.cadeias).toEqual([]);
-    expect(atualizarFontesDoServico).not.toHaveBeenCalled();
+    expect(updateServiceSources).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -250,7 +250,7 @@ describe("POST /api/v1/agenda/servicos/atualizar — integration token", () => {
     expect(res.status).toBe(403);
     expect((await jsonDe(res)).error?.code).toBe("forbidden_role");
     expect(fakeClient.rpcs).toEqual([]);
-    expect(atualizarFontesDoServico).not.toHaveBeenCalled();
+    expect(updateServiceSources).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -264,14 +264,14 @@ describe("POST /api/v1/agenda/servicos/atualizar — integration token", () => {
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe(`agenda:tok:${TOKEN_A}`);
     expect(fakeClient.cadeias).toEqual([]);
     expect(fakeClient.rpcs).toEqual([]);
-    expect(atualizarFontesDoServico).not.toHaveBeenCalled();
+    expect(updateServiceSources).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 });
 
 describe("POST /api/v1/agenda/servicos/atualizar — browser session", () => {
   it("session keeps the same gate: requireRole agent, the person as actor, and no limit", async () => {
-    const session = criarClienteAdminFalso({ orgDona: ORG_A, tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION });
+    const session = createFakeAdminClient({ orgDona: ORG_A, tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION });
     vi.mocked(createClient).mockResolvedValue(session.cliente as never);
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,

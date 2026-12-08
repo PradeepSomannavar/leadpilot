@@ -8,7 +8,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { normalizarTag } from "@/lib/contacts/tag-normalizada";
+import { normalizeTag } from "@/lib/contacts/tag-normalizada";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,7 +59,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const count = new Map<string, number>();
   for (const contact of data ?? []) {
     for (const crua of contact.tags ?? []) {
-      const tag = normalizarTag(crua);
+      const tag = normalizeTag(crua);
       if (tag === "") continue;
       count.set(tag, (count.get(tag) ?? 0) + 1);
     }

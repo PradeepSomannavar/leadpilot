@@ -7,17 +7,17 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import type { SkillDisponivel } from "@/lib/ai/skills/skills-do-agente";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-do-agente";
 
 interface Props {
-  skills: SkillDisponivel[];
+  skills: AvailableSkill[];
 /** `null` = all (default); `[]` = none. */
   value: string[] | null;
   onChange: (names: string[] | null) => void;
   disabled?: boolean;
 }
 
-export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Props) {
+export function AgentSkills({ skills, value, onChange, disabled = false }: Props) {
   const t = useT();
   const allItems = value === null;
   const checkedItems = new Set(value ?? []);

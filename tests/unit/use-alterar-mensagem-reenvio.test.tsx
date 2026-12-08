@@ -13,7 +13,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 const toastError = vi.fn();
 vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: vi.fn() } }));
 
-import { useAlterarMensagem } from "@/hooks/inbox/useAlterarMensagem";
+import { useEditMessage } from "@/hooks/inbox/useAlterarMensagem";
 
 const conversation = "44444444-4444-4444-8444-444444444444";
 
@@ -21,7 +21,7 @@ function setup() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidar = vi.spyOn(qc, "invalidateQueries");
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-  const hook = renderHook(() => useAlterarMensagem(conversation), { wrapper });
+  const hook = renderHook(() => useEditMessage(conversation), { wrapper });
   return { hook, invalidar };
 }
 

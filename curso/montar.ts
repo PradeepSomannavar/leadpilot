@@ -2,29 +2,29 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { GRUPO_NO_RODAPE, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalogo";
-import { Modulo, chaveDoPasso } from "./licao";
-import { Nicho, validarJornadas } from "./jornada";
-import { menuDoAdmin } from "./menu-do-admin";
-import { pastaDaSaida } from "./configuracao";
+import { FOOTER_GROUP, NAV_CATALOG, NAV_GROUPS } from "../lib/navigation/catalogo";
+import { Module, stepKey } from "./licao";
+import { Niche, validateJourneys } from "./jornada";
+import { adminMenu } from "./menu-do-admin";
+import { outputDirectory } from "./configuracao";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
-const OUTPUT = pastaDaSaida();
+const OUTPUT = outputDirectory();
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
 
 const onlyThese = process.argv.slice(2);
 function screenOrder(href: string): number {
   const i = NAV_CATALOG.findIndex((d) => d.href === href);
-  return i >= 0 ? i : NAV_CATALOG.length + menuDoAdmin().findIndex((d) => d.href === href);
+  return i >= 0 ? i : NAV_CATALOG.length + adminMenu().findIndex((d) => d.href === href);
 }
 const allModules = readdirSync(path.join(ROOT, "licoes"))
   .filter((f) => f.endsWith(".json"))
-  .map((f) => Modulo.parse(JSON.parse(read(path.join("licoes", f)))))
+  .map((f) => Module.parse(JSON.parse(read(path.join("licoes", f)))))
   .sort((a, b) => screenOrder(a.tela) - screenOrder(b.tela));
 
 const modules = allModules.filter((m) => onlyThese.length === 0 || onlyThese.includes(m.id));
 
-const ADMIN = menuDoAdmin();
+const ADMIN = adminMenu();
 const screens = new Set<string>([...NAV_CATALOG.map((d) => d.href), ...ADMIN.map((i) => i.href)]);
 for (const m of modules) {
   if (!screens.has(m.tela))
@@ -43,7 +43,7 @@ const {
 
 const failedModules = modules
   .filter((m) => {
-    const keys = new Set(m.licoes.flatMap((l) => l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id))));
+    const keys = new Set(m.licoes.flatMap((l) => l.passos.map((p) => stepKey(m.id, l.id, p.id))));
     return failures.some((failure: string) => keys.has(failure)
       || failure.startsWith(`${m.id}/`) || failure.startsWith(`${m.id}:`));
   })
@@ -59,7 +59,7 @@ const allNiches = existsSync(journeysDirectory)
   ? readdirSync(journeysDirectory)
       .filter((f) => f.endsWith(".json"))
       .sort()
-      .map((f) => Nicho.parse(JSON.parse(readFileSync(path.join(journeysDirectory, f), "utf8"))))
+      .map((f) => Niche.parse(JSON.parse(readFileSync(path.join(journeysDirectory, f), "utf8"))))
   : [];
 const niches = allNiches
   .map((n) => ({
@@ -69,7 +69,7 @@ const niches = allNiches
     ),
   }))
   .filter((n) => n.jornadas.length > 0);
-validarJornadas(onlyThese.length === 0 ? allNiches : niches, allModules, manifest);
+validateJourneys(onlyThese.length === 0 ? allNiches : niches, allModules, manifest);
 const pendingScenes = niches.flatMap((n) =>
   n.jornadas.flatMap((j) =>
     j.cenas.filter((c) => failures.includes(c.captura)).map((c) => c.captura),
@@ -82,7 +82,7 @@ if (pendingScenes.length) {
 }
 const referenced = new Set([
   ...modules.flatMap((m) =>
-    m.licoes.flatMap((l) => l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id))),
+    m.licoes.flatMap((l) => l.passos.map((p) => stepKey(m.id, l.id, p.id))),
   ),
   ...niches.flatMap((n) => n.jornadas.flatMap((j) => j.cenas.map((c) => c.captura))),
 ]);
@@ -103,7 +103,7 @@ for (const [key, capture] of Object.entries(captures)) {
 
 const missing = modules.flatMap((m) =>
   m.licoes.flatMap((l) =>
-    l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id)).filter((k) => !captures[k]),
+    l.passos.map((p) => stepKey(m.id, l.id, p.id)).filter((k) => !captures[k]),
   ),
 );
 if (missing.length)
@@ -111,7 +111,7 @@ if (missing.length)
 
 type MenuItem = { href: string; rotulo: string; descricao: string; modulo: string | null };
 const menu: Array<{ grupo: string; itens: MenuItem[] }> = NAV_GROUPS.map((g) => ({
-  grupo: g.id === GRUPO_NO_RODAPE && g.hub ? g.hub.label : g.label,
+  grupo: g.id === FOOTER_GROUP && g.hub ? g.hub.label : g.label,
   itens: NAV_CATALOG.filter(
     (d) =>
       d.group === g.id && (("sidebar" in d && d.sidebar) || modules.some((m) => m.tela === d.href)),

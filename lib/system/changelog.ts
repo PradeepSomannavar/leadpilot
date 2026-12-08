@@ -120,7 +120,7 @@ function cleanBody(body: string): string {
   return lines.join("\n").trim();
 }
 
-export function markdownParaTextoSimples(text: string): string {
+export function markdownToPlainText(text: string): string {
   return text
     .split("\n")
     .map((rowLocal) => {

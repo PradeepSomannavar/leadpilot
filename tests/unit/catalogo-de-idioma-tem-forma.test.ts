@@ -6,7 +6,7 @@ import { enUS, tr, zhCN } from "date-fns/locale";
 import { describe, expect, it } from "vitest";
 
 import { IDIOMA_PADRAO, IDIOMAS } from "@/lib/i18n/idiomas";
-import { REGISTRO_DE_IDIOMAS } from "@/lib/i18n/registro";
+import { LANGUAGE_REGISTRY } from "@/lib/i18n/registro";
 
 const ROOT = join(__dirname, "..", "..");
 const FOLDER = join(ROOT, "lib", "i18n", "traducoes");
@@ -30,7 +30,7 @@ describe("all language catalog", () => {
   });
 
   it.each(catalogs)("$codigo: is from a registered language, not the standard", ({ codigo: code }) => {
-    expect(REGISTRO_DE_IDIOMAS.map((idioma) => idioma.codigo)).toContain(code);
+    expect(LANGUAGE_REGISTRY.map((idioma) => idioma.codigo)).toContain(code);
     expect(code).toBe(IDIOMA_PADRAO);
   });
 

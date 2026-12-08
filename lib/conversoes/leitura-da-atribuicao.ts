@@ -1,33 +1,33 @@
 import {
-  lerIdentificadoresGoogle,
-  type IdentificadoresGoogle,
+  readGoogleIdentifiers,
+  type GoogleIdentifiers,
 } from "@/lib/plataformas-de-anuncio/google/identificadores";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ehPlataformaConhecida } from "@/lib/plataformas-de-anuncio/registry";
-import type { PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
+import { isKnownPlatform } from "@/lib/plataformas-de-anuncio/registry";
+import type { AdPlatform } from "@/lib/plataformas-de-anuncio/types";
 
-export interface AtribuicaoParaEnvio {
-  plataforma: PlataformaDeAnuncio;
+export interface AttributionForSend {
+  plataforma: AdPlatform;
   cliqueDeOrigem: string;
   telefone: string | null;
   identidadeDoNavegador?: { fbc: string | null; fbp: string | null };
-  identificadoresGoogle?: IdentificadoresGoogle;
+  identificadoresGoogle?: GoogleIdentifiers;
 }
 
-export type LeituraDeAtribuicao =
-  | { temAtribuicao: true; atribuicao: AtribuicaoParaEnvio }
+export type AttributionRead =
+  | { temAtribuicao: true; atribuicao: AttributionForSend }
   | { temAtribuicao: false; motivo: "sem_contato" | "sem_atribuicao" | "plataforma_desconhecida" };
 
 /**
  * ⚠️ FILTRA `organization_id` MESMO TENDO O ID DO CONTATO. O chamador é um
  * worker com client service-role, que bypassa RLS:
  */
-export async function lerAtribuicao(
+export async function readAttribution(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null,
-): Promise<LeituraDeAtribuicao> {
+): Promise<AttributionRead> {
   if (!contactId) return { temAtribuicao: false, motivo: "sem_contato" };
 
   const { data, error } = await admin
@@ -69,7 +69,7 @@ export async function lerAtribuicao(
 
   if (!click) return { temAtribuicao: false, motivo: "sem_atribuicao" };
 
-  if (!ehPlataformaConhecida(meta.ad_platform)) {
+  if (!isKnownPlatform(meta.ad_platform)) {
     return { temAtribuicao: false, motivo: "plataforma_desconhecida" };
   }
 
@@ -77,7 +77,7 @@ export async function lerAtribuicao(
     meta.ad_raw && typeof meta.ad_raw === "object" ? (meta.ad_raw as Record<string, unknown>) : {};
   const ids =
     meta.ad_platform === "google_ads"
-      ? lerIdentificadoresGoogle(raw.click_identifiers ?? { gclid: click })
+      ? readGoogleIdentifiers(raw.click_identifiers ?? { gclid: click })
       : null;
   if (meta.ad_platform === "google_ads" && !ids)
     return { temAtribuicao: false, motivo: "sem_atribuicao" };
@@ -93,7 +93,7 @@ export async function lerAtribuicao(
   };
 }
 
-export const UTM_SOURCES_DA_META: ReadonlySet<string> = new Set([
+export const META_UTM_SOURCES: ReadonlySet<string> = new Set([
   "meta",
   "facebook",
   "fb",
@@ -102,5 +102,5 @@ export const UTM_SOURCES_DA_META: ReadonlySet<string> = new Set([
 ]);
 
 function utmOfMeta(value: unknown): boolean {
-  return typeof value === "string" && UTM_SOURCES_DA_META.has(value.trim().toLowerCase());
+  return typeof value === "string" && META_UTM_SOURCES.has(value.trim().toLowerCase());
 }

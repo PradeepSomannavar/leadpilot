@@ -1,33 +1,33 @@
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { carregarResumoParaAEquipe } from "@/lib/automation/resumo-do-evento";
-import { instanteDoEnvio } from "@/lib/automation/instante-do-envio";
+import { loadTeamSummary } from "@/lib/automation/resumo-do-evento";
+import { sendInstant } from "@/lib/automation/instante-do-envio";
 import { renderTemplate } from "@/lib/automation/template";
 import {
-  remetenteDaOrganizacaoDeSettings,
-  SEM_REMETENTE_DA_ORGANIZACAO,
-  type RemetenteDaOrganizacao,
+  organizationSenderFromSettings,
+  NO_ORGANIZATION_SENDER,
+  type OrganizationSender,
 } from "@/lib/email/remetente-da-organizacao";
 import {
-  carregarContaResend,
-  enviarPelaContaDaOrganizacao,
+  loadResendAccount,
+  sendThroughOrganizationAccount,
 } from "@/lib/email/resend-da-organizacao";
 import { sendEmail, type EmailDeliveryError } from "@/lib/email/roteador";
 import { logger } from "@/lib/logger";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 
 
-export const LIMITE_DE_EMAILS_POR_JANELA = 200;
-export const JANELA_DO_LIMITE_SEG = 3600;
+export const EMAIL_LIMIT_PER_WINDOW = 200;
+export const LIMIT_WINDOW_SECONDS = 3600;
 
 const bucketOfOrg = (ctx: ActionCtx) => `automacao-email:${ctx.organizationId}`;
 
 async function postponeUntil(ctx: ActionCtx): Promise<string | null> {
-  const sent = await peekRateLimit(bucketOfOrg(ctx), JANELA_DO_LIMITE_SEG);
-  if (sent < LIMITE_DE_EMAILS_POR_JANELA) return null;
-  const windowMs = JANELA_DO_LIMITE_SEG * 1000;
+  const sent = await peekRateLimit(bucketOfOrg(ctx), LIMIT_WINDOW_SECONDS);
+  if (sent < EMAIL_LIMIT_PER_WINDOW) return null;
+  const windowMs = LIMIT_WINDOW_SECONDS * 1000;
   return new Date((Math.floor(Date.now() / windowMs) + 1) * windowMs).toISOString();
 }
 
@@ -120,7 +120,7 @@ async function resolveRecipient(
   if (!contact) return { ok: false, motivo: "no_contact" };
   if (contact.is_blocked) return { ok: false, motivo: "contact_blocked" };
 
-  if (recusaRegistrada(contact.consent)) return { ok: false, motivo: "consent_declined" };
+  if (recordedRejection(contact.consent)) return { ok: false, motivo: "consent_declined" };
   const email = emailValid(contact.email);
   return email ? { ok: true, endereco: email } : { ok: false, motivo: "no_email" };
 }
@@ -145,7 +145,7 @@ function codeOfFailure(errorLocal: EmailDeliveryError | undefined): string {
 const noticesOfSenderRecorded = new Set<string>();
 
 
-async function senderOfAutomation(ctx: ActionCtx): Promise<RemetenteDaOrganizacao> {
+async function senderOfAutomation(ctx: ActionCtx): Promise<OrganizationSender> {
   const { data, error } = await ctx.admin
     .from("organizations")
     .select("settings")
@@ -161,9 +161,9 @@ async function senderOfAutomation(ctx: ActionCtx): Promise<RemetenteDaOrganizaca
         detalhe: error.message,
       });
     }
-    return SEM_REMETENTE_DA_ORGANIZACAO;
+    return NO_ORGANIZATION_SENDER;
   }
-  return remetenteDaOrganizacaoDeSettings((data as { settings?: unknown } | null)?.settings ?? null);
+  return organizationSenderFromSettings((data as { settings?: unknown } | null)?.settings ?? null);
 }
 
 function escapeHtml(text: string): string {
@@ -196,7 +196,7 @@ async function contextOfSending(
     /\{\{\s*resumo\s*\}\}/.test(subject) || /\{\{\s*resumo\s*\}\}/.test(body);
   if (!usesSummary) return ctx.context;
 
-  const summary = await carregarResumoParaAEquipe({
+  const summary = await loadTeamSummary({
     admin: ctx.admin,
     organizationId: ctx.organizationId,
     regra: ctx.ruleName,
@@ -243,7 +243,7 @@ async function execute(
   const context = await contextOfSending(ctx, subject, body);
 
 
-  const now = await instanteDoEnvio(ctx.admin, ctx.organizationId, subject, body);
+  const now = await sendInstant(ctx.admin, ctx.organizationId, subject, body);
   const subjectReady = renderTemplate(subject, context, undefined, now);
   const bodyReady = renderTemplate(body, context, undefined, now);
 
@@ -252,7 +252,7 @@ async function execute(
 
 
 
-  const limit = await checkRateLimit(bucketOfOrg(ctx), LIMITE_DE_EMAILS_POR_JANELA, JANELA_DO_LIMITE_SEG);
+  const limit = await checkRateLimit(bucketOfOrg(ctx), EMAIL_LIMIT_PER_WINDOW, LIMIT_WINDOW_SECONDS);
   if (!limit.allowed) {
     return { type: "send_email", status: "skipped", detail: { reason: "email_limite_atingido", destinatario: recipient } };
   }
@@ -276,7 +276,7 @@ async function execute(
 
   let account;
   try {
-    account = await carregarContaResend(ctx.admin, ctx.organizationId);
+    account = await loadResendAccount(ctx.admin, ctx.organizationId);
   } catch {
     return {
       type: "send_email",
@@ -286,7 +286,7 @@ async function execute(
     };
   }
   const result = account
-    ? { ...(await enviarPelaContaDaOrganizacao(account, request)), via: "resend" as const }
+    ? { ...(await sendThroughOrganizationAccount(account, request)), via: "resend" as const }
     : await sendEmail(request);
 
   const base = { destinatario: recipient, via: result.via ?? null };

@@ -8,7 +8,7 @@ import { SidebarContent } from "@/components/shell/Sidebar";
 import { DotsThree, List } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-export function GavetaDeNavegacao({ comoAba: asTab = false }: { comoAba?: boolean }) {
+export function NavigationDrawer({ comoAba: asTab = false }: { comoAba?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
@@ -52,5 +52,5 @@ export function GavetaDeNavegacao({ comoAba: asTab = false }: { comoAba?: boolea
 }
 
 export function MobileSidebar() {
-  return <GavetaDeNavegacao />;
+  return <NavigationDrawer />;
 }

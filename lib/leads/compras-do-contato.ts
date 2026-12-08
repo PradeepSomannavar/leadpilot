@@ -1,16 +1,16 @@
 
-import { camposDoFunil, camposPorEscopo, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldsByScope, settingsDoEmbed } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export interface CampoDaCompra {
+export interface PurchaseField {
   chave: string;
   rotulo: string;
   valor: string;
 }
 
 
-export interface CompraDoContato {
+export interface ContactPurchase {
   id: string;
   pipeline_id: string;
   title: string;
@@ -24,11 +24,11 @@ export interface CompraDoContato {
 
   closed_at: string;
 
-  campos: CampoDaCompra[];
+  campos: PurchaseField[];
 }
 
 
-export interface LeadGanhoRow {
+export interface WonLeadRow {
   id: string;
   pipeline_id: string;
   title: string;
@@ -44,7 +44,7 @@ export interface LeadGanhoRow {
 }
 
 
-export function somenteCompras(rows: readonly LeadGanhoRow[]): LeadGanhoRow[] {
+export function onlyPurchases(rows: readonly WonLeadRow[]): WonLeadRow[] {
   return rows
     .filter((row) => row.status === "won")
     .sort((a, b) => timeOf(b.closed_at) - timeOf(a.closed_at));
@@ -57,13 +57,13 @@ function timeOf(iso: string | null): number {
 }
 
 
-export function valorLegivel(
+export function readableValue(
   value: unknown,
   options: CustomFieldDef["options"] = undefined,
 ): string | null {
   if (value == null) return null;
   if (Array.isArray(value)) {
-    const parts = value.map((v) => valorLegivel(v, options)).filter((v): v is string => !!v);
+    const parts = value.map((v) => readableValue(v, options)).filter((v): v is string => !!v);
     return parts.length > 0 ? parts.join(", ") : null;
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -78,15 +78,15 @@ export function valorLegivel(
 
 
 function definitionsOfPipeline(embed: unknown): Map<string, CustomFieldDef> {
-  const fields: CustomFieldDef[] = camposPorEscopo(camposDoFunil(settingsDoEmbed(embed)), "negocio");
+  const fields: CustomFieldDef[] = fieldsByScope(pipelineFields(settingsDoEmbed(embed)), "negocio");
   return new Map(fields.map((field) => [field.key, field]));
 }
 
 
-export function camposDoNegocioDosFunis(pipelines: readonly unknown[]): CustomFieldDef[] {
+export function pipelineDealFields(pipelines: readonly unknown[]): CustomFieldDef[] {
   const byKey = new Map<string, CustomFieldDef>();
   for (const pipeline of pipelines) {
-    for (const field of camposPorEscopo(camposDoFunil(settingsDoEmbed(pipeline)), "negocio")) {
+    for (const field of fieldsByScope(pipelineFields(settingsDoEmbed(pipeline)), "negocio")) {
       if (!byKey.has(field.key)) byKey.set(field.key, field);
     }
   }
@@ -94,18 +94,18 @@ export function camposDoNegocioDosFunis(pipelines: readonly unknown[]): CustomFi
 }
 
 
-export function montarCompras(
-  rows: readonly LeadGanhoRow[],
+export function buildPurchases(
+  rows: readonly WonLeadRow[],
   keysSelected: readonly string[] = [],
-): CompraDoContato[] {
+): ContactPurchase[] {
   const keys = keysSelected.slice(0, 3);
-  return somenteCompras(rows).map((row) => {
+  return onlyPurchases(rows).map((row) => {
     const definitions = definitionsOfPipeline(row.crm_pipelines);
     const values = row.custom_fields ?? {};
-    const fields: CampoDaCompra[] = [];
+    const fields: PurchaseField[] = [];
     for (const key of keys) {
       const definition = definitions.get(key);
-      const value = valorLegivel(values[key], definition?.options);
+      const value = readableValue(values[key], definition?.options);
       if (value === null) continue;
       fields.push({ chave: key, rotulo: definition?.label ?? key, valor: value });
     }

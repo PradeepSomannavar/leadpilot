@@ -8,13 +8,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/hooks/i18n/useT";
 import { useAutomationRules } from "@/hooks/webhooks/useAutomationRules";
 
-import { CanvasDaAutomacao } from "./CanvasDaAutomacao";
+import { AutomationCanvas } from "./CanvasDaAutomacao";
 
 /**
  * O designer de automações (fase 1): abre uma automação gravada — ou uma nova,
  * com `id = "nova"` — no canvas.
  */
-export function DesignerDeAutomacao({ id }: { id: string }) {
+export function AutomationDesigner({ id }: { id: string }) {
   const t = useT();
   const nova = id === "nova";
   const { data, isLoading, isFetching, isError } = useAutomationRules();
@@ -57,7 +57,7 @@ export function DesignerDeAutomacao({ id }: { id: string }) {
   return (
     <ReactFlowProvider>
       {/* A chave remonta o canvas quando a automação nova vira gravada (o id muda). */}
-      <CanvasDaAutomacao key={regra?.id ?? "nova"} regra={regra} />
+      <AutomationCanvas key={regra?.id ?? "nova"} regra={regra} />
     </ReactFlowProvider>
   );
 }

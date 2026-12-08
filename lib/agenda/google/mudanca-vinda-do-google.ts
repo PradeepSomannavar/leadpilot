@@ -1,12 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { payloadDoAviso } from "@/lib/agenda/aviso-do-compromisso";
-import { aposVagaLiberada } from "@/lib/agenda/encaixe-supabase";
-import { gatilhoDaTransicao, type SituacaoAnterior } from "@/lib/agenda/laco";
+import { noticePayload } from "@/lib/agenda/aviso-do-compromisso";
+import { afterSlotReleased } from "@/lib/agenda/encaixe-supabase";
+import { transitionTrigger, type PreviousStatus } from "@/lib/agenda/laco";
 import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
 import { logger } from "@/lib/logger";
 
-export interface EstadoDoCompromisso {
+export interface AppointmentState {
   id: string;
   contact_id: string | null;
   starts_at: string;
@@ -16,9 +16,9 @@ export interface EstadoDoCompromisso {
   location_kind?: string | null;
 }
 
-export function transicaoVindaDoGoogle(
-  before: EstadoDoCompromisso,
-  after: EstadoDoCompromisso,
+export function transitionFromGoogle(
+  before: AppointmentState,
+  after: AppointmentState,
 ): "rescheduled" | "cancelled" | null {
   if (before.status !== "pending" && before.status !== "confirmed") return null;
   if (after.status === "cancelled") return "cancelled";
@@ -29,18 +29,18 @@ export function transicaoVindaDoGoogle(
   return null;
 }
 
-export async function emitirMudancaVindaDoGoogle(
+export async function emitChangeFromGoogle(
   db: SupabaseClient,
   organizationId: string,
-  before: EstadoDoCompromisso,
-  after: EstadoDoCompromisso,
+  before: AppointmentState,
+  after: AppointmentState,
 ): Promise<void> {
-  const transition = transicaoVindaDoGoogle(before, after);
+  const transition = transitionFromGoogle(before, after);
   if (!transition) return;
   if (transition === "cancelled") {
-    await aposVagaLiberada({ organizationId, appointmentId: after.id, agora: new Date() });
+    await afterSlotReleased({ organizationId, appointmentId: after.id, agora: new Date() });
   }
-  const trigger = gatilhoDaTransicao(before.status as SituacaoAnterior, transition);
+  const trigger = transitionTrigger(before.status as PreviousStatus, transition);
   if (!trigger) return;
 
   try {
@@ -72,7 +72,7 @@ export async function emitirMudancaVindaDoGoogle(
       p_event_type: trigger,
       p_entity_kind: ENTIDADE_DO_AGENDAMENTO,
       p_entity_id: after.id,
-      p_payload: payloadDoAviso({
+      p_payload: noticePayload({
         appointmentId: after.id,
         contactId: after.contact_id,
         transicao: transition,

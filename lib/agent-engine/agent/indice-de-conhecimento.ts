@@ -1,7 +1,7 @@
 
 import type { Queryable } from "../queue/queue";
 import { countPayloadTokens } from "../edge/crm/get-lead-context";
-import { canonizarTipoDeFonte, rotuloDoTipo } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType, typeLabel } from "@/lib/ai/rag/tipos-de-fonte";
 
 
 const HEADER = "## Company knowledge base (document index)";
@@ -15,22 +15,22 @@ const NOTE_WITHOUT_SUMMARY =
   "(the last lines go with only id and name — their summary didn't fit in this turn's budget)";
 
 
-export const SEM_MATERIAIS = "";
+export const NO_MATERIALS = "";
 
 
-export const ORCAMENTO_PADRAO_DO_INDICE = 600;
+export const DEFAULT_INDEX_BUDGET = 600;
 
 
-export const RESUMO_MAX_CHARS = 140;
+export const SUMMARY_MAX_CHARS = 140;
 
-export const RESUMO_CURTO_MAX_CHARS = 60;
+export const SHORT_SUMMARY_MAX_CHARS = 60;
 
 export const CACHE_TTL_MS = 60_000;
 
-export const CACHE_MAX_ENTRADAS = 100;
+export const CACHE_MAX_ENTRIES = 100;
 
 
-export interface MaterialDoIndice {
+export interface IndexMaterial {
   id: string;
   nome: string;
   resumo: string;
@@ -51,48 +51,48 @@ interface EntradaDeCache {
 const cache = new Map<string, EntradaDeCache>();
 
 
-export function limparCacheDoIndiceDeConhecimento(): void {
+export function clearKnowledgeIndexCache(): void {
   cache.clear();
 }
 
 
-export function tamanhoDoCacheDoIndiceDeConhecimento(): number {
+export function knowledgeIndexCacheSize(): number {
   return cache.size;
 }
 
 
-export function cortarTexto(text: string, max: number): string {
+export function truncateText(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   return `${clean.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
 }
 
 
-export function primeiraLinhaUtil(textLocal: string, max: number): string {
+export function firstUsefulLine(textLocal: string, max: number): string {
   for (const row of textLocal.split(/\r?\n/)) {
     const cleanLocal = row.replace(/^[\s>#*\-–—•]+/, "").trim();
-    if (cleanLocal !== "") return cortarTexto(cleanLocal, max);
+    if (cleanLocal !== "") return truncateText(cleanLocal, max);
   }
   return "";
 }
 
 
-export function resumoDoMaterial(input: {
+export function materialSummary(input: {
   tipo: string | null;
   perguntaDoFaq: string | null | undefined;
   primeiroTrecho: string | null | undefined;
   maxChars?: number;
 }): string {
-  const max = input.maxChars ?? RESUMO_MAX_CHARS;
+  const max = input.maxChars ?? SUMMARY_MAX_CHARS;
   const questionLocal = input.perguntaDoFaq?.trim();
-  if (questionLocal) return cortarTexto(questionLocal, max);
-  const excerpt = input.primeiroTrecho ? primeiraLinhaUtil(input.primeiroTrecho, max) : "";
+  if (questionLocal) return truncateText(questionLocal, max);
+  const excerpt = input.primeiroTrecho ? firstUsefulLine(input.primeiroTrecho, max) : "";
   if (excerpt !== "") return excerpt;
-  return rotuloDoTipo(canonizarTipoDeFonte(input.tipo ?? "") ?? "documento");
+  return typeLabel(canonicalizeSourceType(input.tipo ?? "") ?? "documento");
 }
 
 
-export function chaveDoCacheDoIndice(p: {
+export function indexCacheKey(p: {
   organizationId: string;
   ids: readonly string[];
   maxUpdatedAt: number;
@@ -129,16 +129,16 @@ function footerOfOutside(n: number): string {
 }
 
 
-export function renderizarIndiceComOrcamento(
-  materials: readonly MaterialDoIndice[],
+export function renderIndexWithinBudget(
+  materials: readonly IndexMaterial[],
   budgetTokens: number,
 ): string {
-  if (materials.length === 0) return SEM_MATERIAIS;
+  if (materials.length === 0) return NO_MATERIALS;
 
 
-  for (const cap of [RESUMO_MAX_CHARS, RESUMO_CURTO_MAX_CHARS]) {
+  for (const cap of [SUMMARY_MAX_CHARS, SHORT_SUMMARY_MAX_CHARS]) {
     const blockLocal = buildBlock(
-      materials.map((m) => `- [${m.id}] ${m.nome} — ${cortarTexto(m.resumo, cap)}`),
+      materials.map((m) => `- [${m.id}] ${m.nome} — ${truncateText(m.resumo, cap)}`),
       null,
       false,
     );
@@ -151,9 +151,9 @@ export function renderizarIndiceComOrcamento(
     countPayloadTokens(`${footerOfOutside(materials.length)}\n`) +
     countPayloadTokens(`${NOTE_WITHOUT_SUMMARY}\n`);
   const cost = (rowLocal: string): number => countPayloadTokens(`${rowLocal}\n`);
-  const rowShort = (m: MaterialDoIndice): string => `- [${m.id}] ${m.nome}`;
-  const rowWithSummary = (m: MaterialDoIndice): string =>
-    `- [${m.id}] ${m.nome} — ${cortarTexto(m.resumo, RESUMO_CURTO_MAX_CHARS)}`;
+  const rowShort = (m: IndexMaterial): string => `- [${m.id}] ${m.nome}`;
+  const rowWithSummary = (m: IndexMaterial): string =>
+    `- [${m.id}] ${m.nome} — ${truncateText(m.resumo, SHORT_SUMMARY_MAX_CHARS)}`;
 
   const rowsLocal2: string[] = [];
   const withSummaryFlag: boolean[] = [];
@@ -260,7 +260,7 @@ function largestUpdatedAt(sources: readonly FonteRow[]): number {
 function storeInCache(key: string, blockLocal3: string, nowLocal: number): void {
   cache.delete(key);
   cache.set(key, { bloco: blockLocal3, criadaEm: nowLocal });
-  while (cache.size > CACHE_MAX_ENTRADAS) {
+  while (cache.size > CACHE_MAX_ENTRIES) {
     const moreOldest = cache.keys().next().value;
     if (moreOldest === undefined) break;
     cache.delete(moreOldest);
@@ -280,12 +280,12 @@ export async function buildKnowledgeIndexBlock(
       sourceIds.filter((s) => typeof s === "string" && s.trim() !== "").map((s) => s.trim()),
     ),
   ].sort();
-  if (ids.length === 0) return SEM_MATERIAIS;
+  if (ids.length === 0) return NO_MATERIALS;
 
   const sourcesLocal = await readSources(db, organizationId, ids);
-  if (sourcesLocal.length === 0) return SEM_MATERIAIS;
+  if (sourcesLocal.length === 0) return NO_MATERIALS;
 
-  const keyLocal = chaveDoCacheDoIndice({
+  const keyLocal = indexCacheKey({
     organizationId,
     ids,
     maxUpdatedAt: largestUpdatedAt(sourcesLocal),
@@ -307,16 +307,16 @@ export async function buildKnowledgeIndexBlock(
       sourcesLocal.map((f) => f.id),
     ),
   ]);
-  const materialsLocal = sourcesLocal.map<MaterialDoIndice>((sourceLocal) => ({
+  const materialsLocal = sourcesLocal.map<IndexMaterial>((sourceLocal) => ({
     id: sourceLocal.id,
     nome: sourceLocal.name,
-    resumo: resumoDoMaterial({
+    resumo: materialSummary({
       tipo: sourceLocal.source_type,
       perguntaDoFaq: questions.get(sourceLocal.id),
       primeiroTrecho: excerpts.get(sourceLocal.id),
     }),
   }));
-  const blockLocal4 = renderizarIndiceComOrcamento(materialsLocal, budgetTokens);
-  if (blockLocal4 !== SEM_MATERIAIS) storeInCache(keyLocal, blockLocal4, nowLocal2);
+  const blockLocal4 = renderIndexWithinBudget(materialsLocal, budgetTokens);
+  if (blockLocal4 !== NO_MATERIALS) storeInCache(keyLocal, blockLocal4, nowLocal2);
   return blockLocal4;
 }

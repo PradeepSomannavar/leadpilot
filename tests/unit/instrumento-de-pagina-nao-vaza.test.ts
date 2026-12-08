@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Page } from "@playwright/test";
 
-import { instalarInstrumento } from "../e2e/helpers/instrumento-da-pagina";
+import { installInstrument } from "../e2e/helpers/instrumento-da-pagina";
 
 type Ouvinte = (arg: unknown) => void;
 
@@ -39,18 +39,18 @@ class SurfaceFalse {
 describe("the page instrument (issue #1374)", () => {
   it("allocates one listener per event — two total, never stacks per call", () => {
     const surface = new SurfaceFalse();
-    instalarInstrumento(surface.comoPagina());
+    installInstrument(surface.comoPagina());
     expect(surface.totalDeOuvintes()).toBe(2);
 
 
 
-    instalarInstrumento(surface.comoPagina());
+    installInstrument(surface.comoPagina());
     expect(surface.totalDeOuvintes()).toBe(4);
   });
 
   it("collects pageerror and console with the content that the spec attaches", () => {
     const surface = new SurfaceFalse();
-    const instrument = instalarInstrumento(surface.comoPagina());
+    const instrument = installInstrument(surface.comoPagina());
 
     surface.emitir("pageerror", new Error("hydration failed"));
     surface.emitir("console", {
@@ -65,7 +65,7 @@ describe("the page instrument (issue #1374)", () => {
 
   it("terminate() releases BOTH listeners — no leakage between tests", () => {
     const surface = new SurfaceFalse();
-    const instrument = instalarInstrumento(surface.comoPagina());
+    const instrument = installInstrument(surface.comoPagina());
     instrument.encerrar();
 
     expect(
@@ -81,7 +81,7 @@ describe("the page instrument (issue #1374)", () => {
 
   it("terminate() is idempotent — two-layer try/finally does not overflow", () => {
     const surface = new SurfaceFalse();
-    const instrument = instalarInstrumento(surface.comoPagina());
+    const instrument = installInstrument(surface.comoPagina());
     expect(() => {
       instrument.encerrar();
       instrument.encerrar();
@@ -93,13 +93,13 @@ describe("the page instrument (issue #1374)", () => {
     const withoutRemoval = {
       on: () => undefined,
     } as unknown as Page;
-    const instrument = instalarInstrumento(withoutRemoval);
+    const instrument = installInstrument(withoutRemoval);
     expect(() => instrument.encerrar()).not.toThrow();
   });
 
   it("the message ceiling is real — furious console does not become infinite log", () => {
     const surface = new SurfaceFalse();
-    const instrument = instalarInstrumento(surface.comoPagina());
+    const instrument = installInstrument(surface.comoPagina());
     for (let i = 0; i < 120; i += 1) {
       surface.emitir("console", { type: () => "log", text: () => `msg ${i}` });
     }

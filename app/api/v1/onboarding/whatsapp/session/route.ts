@@ -1,22 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
-import { loadAuthUser, mfaEmDivida } from "@/lib/auth/server";
-import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
+import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
+import { apiActiveOrganization, requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWahaClient } from "@/lib/waha/client";
 import { connectWahaChannel, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { loadOnboardingChannel } from "@/lib/channels/onboarding-session";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const user = await loadAuthUser(); if (!user) return fail("unauthenticated", "Session expired", 401, { requestId });
-  const activeContext = await orgAtivaDaApi(user, requestId);
+  const activeContext = await apiActiveOrganization(user, requestId);
   if (!activeContext.ok) return activeContext.response;
   const org = activeContext.org; if (!org) return fail("tenant_not_found", "No active organization", 404, { requestId });
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const waha = getWahaClient(); if (!waha) return ok({ status: "WAHA_NOT_CONFIGURED", session: null }, { requestId });
   try {
     const db = await createClient(); const channel = await loadOnboardingChannel(db, org.orgId);
@@ -35,7 +35,7 @@ export async function POST(req: Request): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  if (await isMfaOutstanding()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const waha = getWahaClient(); if (!waha) return fail("waha_not_configured", "The connection service is unavailable. Try again.", 503, { requestId });
   try {
     const result = await connectWahaChannel(await createClient(), createAdminClient(), waha, {
@@ -44,7 +44,7 @@ export async function POST(req: Request): Promise<Response> {
     });
     return ok({ status: result.channel.status, session: result.channel.waha_session_name, channel_session_id: result.channel.id }, { requestId });
   } catch (error) {
-    const rateLimit = traduzirLimiteDoPlano(error, auth.user.idioma);
+    const rateLimit = translatePlanLimit(error, auth.user.idioma);
     if (rateLimit) return fail(rateLimit.code, rateLimit.message, 409, { requestId, details: rateLimit.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
       error.code === "connection_in_progress" ? "The connection is still being prepared. Wait and try again."

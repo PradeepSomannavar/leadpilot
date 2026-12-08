@@ -38,7 +38,7 @@ vi.mock("@/hooks/templates/useUploadTemplateMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: RESOURCES, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -54,14 +54,14 @@ vi.mock("@/lib/api/client", () => ({
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  usePaisDaOrgAtiva: () => null,
+  useActiveOrgCountry: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
+import { ToolsBar } from "@/components/inbox/composer/BarraDeRecursos";
 import { TemplateFormDialog } from "@/app/app/templates/_components/TemplateFormDialog";
-import type { Recurso } from "@/lib/inbox/recursos";
-import { MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO } from "@/lib/inbox/resposta-rapida";
+import type { Feature } from "@/lib/inbox/recursos";
+import { QUICK_REPLY_NO_CONTENT_REASON } from "@/lib/inbox/resposta-rapida";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const TPL = "22222222-2222-4222-8222-222222222222";
@@ -210,7 +210,7 @@ describe("registration (#3009): the new case is accepted, the empty one is rejec
     nameLocal("Nada dentro");
     submeter();
 
-    await waitFor(() => expect(h.toastErro).toHaveBeenCalledWith(MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO));
+    await waitFor(() => expect(h.toastErro).toHaveBeenCalledWith(QUICK_REPLY_NO_CONTENT_REASON));
     expect(h.criarTemplate).not.toHaveBeenCalled();
     expect(h.subirTemplate).not.toHaveBeenCalled();
   });
@@ -221,8 +221,8 @@ describe("Inbox bar (#3009): the type comes from the ruler", () => {
     const choose = vi.fn();
     const hint = "Há um rascunho no campo. Envie ou limpe antes de escolher uma resposta rápida.";
     render(
-      <BarraDeRecursos
-        recursos={RESOURCES as unknown as Recurso[]}
+      <ToolsBar
+        recursos={RESOURCES as unknown as Feature[]}
         onEscolher={choose}
         disabled
         dica={hint}
@@ -237,7 +237,7 @@ describe("Inbox bar (#3009): the type comes from the ruler", () => {
     const invalidates = screen.getByRole("button", { name: /resposta vazia/i });
     expect(invalidates).toBeDisabled();
     expect(invalidates.getAttribute("title")).toContain(hint);
-    expect(invalidates.getAttribute("title")).toContain(MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO);
+    expect(invalidates.getAttribute("title")).toContain(QUICK_REPLY_NO_CONTENT_REASON);
     fireEvent.click(validates);
     fireEvent.click(invalidates);
     expect(choose).not.toHaveBeenCalled();
@@ -245,8 +245,8 @@ describe("Inbox bar (#3009): the type comes from the ruler", () => {
 
   it("the four cases: two from before byte by byte, the new one and the invalid one", () => {
     render(
-      <BarraDeRecursos
-        recursos={RESOURCES as unknown as Recurso[]}
+      <ToolsBar
+        recursos={RESOURCES as unknown as Feature[]}
         onEscolher={vi.fn()}
         storage={null}
       />,
@@ -272,7 +272,7 @@ describe("Inbox bar (#3009): the type comes from the ruler", () => {
 
     const empty = button(/resposta vazia/i);
     expect(empty).toHaveAttribute("data-recurso-tipo", "invalida");
-    expect(empty).toHaveAttribute("title", MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO);
+    expect(empty).toHaveAttribute("title", QUICK_REPLY_NO_CONTENT_REASON);
   });
 });
 
@@ -312,7 +312,7 @@ describe("sending (#3009): combined goes to the queue and leaves the usual route
 
     fireEvent.click(screen.getByRole("button", { name: /resposta vazia/i }));
 
-    expect(h.toastErro).toHaveBeenCalledWith(MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO);
+    expect(h.toastErro).toHaveBeenCalledWith(QUICK_REPLY_NO_CONTENT_REASON);
     expect(screen.getByLabelText(/Message/i)).toHaveValue("");
     expect(h.fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();

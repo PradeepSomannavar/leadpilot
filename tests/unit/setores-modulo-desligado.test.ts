@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => false) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -52,7 +52,7 @@ describe("sectors module off: routes do not exist", () => {
     it(`${name} → 404, without authorizing or reading the bank`, async () => {
       const response = await call();
       expect(response.status).toBe(404);
-      expect(moduloLigado).toHaveBeenCalledWith(expect.anything(), "setores");
+      expect(isModuleEnabled).toHaveBeenCalledWith(expect.anything(), "setores");
       expect(requireRole).not.toHaveBeenCalled();
       expect(createClient).not.toHaveBeenCalled();
     });
@@ -65,7 +65,7 @@ describe("sectors module off: Team does not show the tab", () => {
   const page = readFileSync("app/app/team/page.tsx", "utf8");
 
   it("the page reads the module and only draws the tab when turned on", () => {
-    expect(page).toContain('moduloLigado(createAdminClient(), "setores")');
+    expect(page).toContain('isModuleEnabled(createAdminClient(), "setores")');
     expect(page).toMatch(/setoresLigado \? \(\s*<TabsTrigger value="sectors">/);
     expect(page).toMatch(/setoresLigado \? \(\s*<TabsContent value="sectors"/);
   });

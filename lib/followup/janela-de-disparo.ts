@@ -1,19 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { proximaAberturaDoFollowup } from "@/lib/agent-engine/agent/janela-de-followup";
-import { janelaDeEnvioAberta, proximaAberturaDaJanela } from "@/lib/agent-engine/pacing/engine";
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { nextFollowUpOpening } from "@/lib/agent-engine/agent/janela-de-followup";
+import { isSendWindowOpen, nextWindowOpening } from "@/lib/agent-engine/pacing/engine";
+import { channelKnobs } from "@/lib/automation/janela-do-canal";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 
-export interface AdiamentoPorJanela {
+export interface WindowDeferral {
 
   until: Date;
 
   reason: string;
 }
 
-export interface EntradaDaJanela {
+export interface WindowInput {
   organizationId: string;
   contactId: string;
   conversationId: string;
@@ -23,7 +23,7 @@ export interface EntradaDaJanela {
 }
 
 
-export async function canalDaConversa(
+export async function conversationChannel(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
@@ -42,7 +42,7 @@ export async function canalDaConversa(
 }
 
 
-export async function followupPublicadoSupabase(
+export async function publishedFollowupSupabase(
   admin: SupabaseClient,
   organizationId: string,
   enrollmentId: string,
@@ -81,21 +81,21 @@ export async function followupPublicadoSupabase(
 const MAX_RETURNS = 8;
 
 
-export async function decidirAdiamentoPorJanela(
+export async function decideWindowDeferral(
   admin: SupabaseClient,
-  input: EntradaDaJanela,
-): Promise<AdiamentoPorJanela | null> {
+  input: WindowInput,
+): Promise<WindowDeferral | null> {
   const now = input.agora ?? new Date();
 
-  const sessionId = await canalDaConversa(
+  const sessionId = await conversationChannel(
     admin,
     input.organizationId,
     input.conversationId,
     input.contactId,
   );
-  const knobs = sessionId === null ? null : await knobsDoCanal(admin, input.organizationId, sessionId);
+  const knobs = sessionId === null ? null : await channelKnobs(admin, input.organizationId, sessionId);
 
-  const followup = await followupPublicadoSupabase(admin, input.organizationId, input.enrollmentId);
+  const followup = await publishedFollowupSupabase(admin, input.organizationId, input.enrollmentId);
   let timeZone: string | null = null;
   if (followup !== null) {
     const { data: org, error: failureOrg } = await admin
@@ -104,20 +104,20 @@ export async function decidirAdiamentoPorJanela(
       .eq("id", input.organizationId)
       .maybeSingle();
     if (failureOrg) throw new Error(failureOrg.message);
-    timeZone = fusoUtilizavel((org as { timezone?: string | null } | null)?.timezone);
+    timeZone = isUsableTimeZone((org as { timezone?: string | null } | null)?.timezone);
   }
 
   let instant = now;
   let reasonLocal: string | null = null;
   let beforeFromOpeningOfChannel = now;
   for (let returnValue = 0; returnValue < MAX_RETURNS; returnValue += 1) {
-    if (knobs !== null && !janelaDeEnvioAberta(instant, knobs)) {
+    if (knobs !== null && !isSendWindowOpen(instant, knobs)) {
       beforeFromOpeningOfChannel = instant;
-      instant = proximaAberturaDaJanela(instant, knobs, false, () => 0);
+      instant = nextWindowOpening(instant, knobs, false, () => 0);
       reasonLocal = "outside_window";
       continue;
     }
-    const openingFromRange = timeZone === null ? null : proximaAberturaDoFollowup(followup, timeZone, instant);
+    const openingFromRange = timeZone === null ? null : nextFollowUpOpening(followup, timeZone, instant);
     if (openingFromRange !== null) {
       instant = openingFromRange;
       reasonLocal = "followup_send_window";
@@ -126,7 +126,7 @@ export async function decidirAdiamentoPorJanela(
     if (reasonLocal === null) return null;
     const until =
       reasonLocal === "outside_window" && knobs !== null
-        ? proximaAberturaDaJanela(beforeFromOpeningOfChannel, knobs)
+        ? nextWindowOpening(beforeFromOpeningOfChannel, knobs)
         : instant;
     return { until, reason: reasonLocal };
   }

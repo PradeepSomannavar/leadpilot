@@ -2,8 +2,8 @@
 import { z } from "zod";
 
 import type { McpToolDefinition } from "../types";
-import { buscarComRelaxamento } from "@/lib/catalogo/busca";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { searchWithRelaxation } from "@/lib/catalogo/busca";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { formatCents } from "@/lib/money";
 
 
@@ -73,7 +73,7 @@ const SIZE_OF_PAGE = 1000;
 
 const PAGES_MAXIMUM = 10;
 
-export function avisosDaBusca(input: { empate: boolean; ignorados: readonly string[] }): string {
+export function searchNotices(input: { empate: boolean; ignorados: readonly string[] }): string {
   const notices: string[] = [];
   if (input.ignorados.length > 0) {
     notices.push(
@@ -92,10 +92,10 @@ export function avisosDaBusca(input: { empate: boolean; ignorados: readonly stri
  * O vocabulário fechado do vazio desta busca. Quem contar "não achei" depois —
  * por loja, por termo — conta por estes valores, não por texto de mensagem.
  */
-export type MotivoDeVazio = "sem_estoque" | "varredura_parcial" | "nao_encontrado";
+export type EmptyReason = "sem_estoque" | "varredura_parcial" | "nao_encontrado";
 
 
-export function motivoDoVazioDaBusca(result: unknown): string | null {
+export function emptySearchReason(result: unknown): string | null {
   if (result === null || typeof result !== "object") return null;
   const r = result as { produtos?: unknown; motivo?: unknown };
   if (!Array.isArray(r.produtos) || r.produtos.length > 0) return null;
@@ -112,7 +112,7 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
   requiresScope: "mcp:read",
   // Vazio aqui não é sucesso: `produtos: []` com motivo é "não achei" e passa a
 
-  motivoDoVazio: motivoDoVazioDaBusca,
+  motivoDoVazio: emptySearchReason,
 
 
   termoBuscado: (input) => (input.termo.trim().length > 0 ? input.termo.trim() : null),
@@ -175,14 +175,14 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
     };
 
 
-    const capacityEnabled = (await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes(
+    const capacityEnabled = (await organizationCapabilities(ctx.supabase, ctx.organizationId)).includes(
       "capacidade_do_produto",
     );
     const products: Row[] = capacityEnabled
       ? (data as Row[])
       : (data as Row[]).map((row) => ({ ...row, capacidade: null }));
 
-    const { achados: found, ignorados: ignored } = buscarComRelaxamento(products, input.termo);
+    const { achados: found, ignorados: ignored } = searchWithRelaxation(products, input.termo);
 
 
 
@@ -198,7 +198,7 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
           produtos: [],
           // Existe, mas ninguém pode comprar. Para a auditoria isto é vazio
 
-          motivo: "sem_estoque" satisfies MotivoDeVazio,
+          motivo: "sem_estoque" satisfies EmptyReason,
           mensagem:
             "that product exists in the catalog, but it's out of stock. Don't promise: offer to let them know when it arrives.",
         };
@@ -209,7 +209,7 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
         produtos: [],
         // Os dois vazios NÃO são o mesmo vazio, e a auditoria agora os separa:
 
-        motivo: (scanPartial ? "varredura_parcial" : "nao_encontrado") satisfies MotivoDeVazio,
+        motivo: (scanPartial ? "varredura_parcial" : "nao_encontrado") satisfies EmptyReason,
         mensagem: scanPartial
           ? `I didn't find it among the ${rows.length} products I was able to look up, and ${(total === null
               ? "the server didn't report how many products this store's catalog has in total: I don't know. "
@@ -222,7 +222,7 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
 
     const tie = top.length > 1 && top[0]!.nota === top[1]!.nota;
 
-    const message = avisosDaBusca({ empate: tie, ignorados: ignored });
+    const message = searchNotices({ empate: tie, ignorados: ignored });
 
     return {
       produtos: top.map(({ produto: product }) => ({

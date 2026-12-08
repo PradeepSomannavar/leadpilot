@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,10 +16,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const MAX_TAGS = 50;
 
 const entradaSchema = z.object({
-  tags: z.array(z.string().max(TAMANHO_MAXIMO_DA_TAG)).max(MAX_TAGS),
+  tags: z.array(z.string().max(MAX_TAG_SIZE)).max(MAX_TAGS),
 });
 
-export type ResultadoTagsDaEquipe =
+export type TeamTagsResult =
   | { ok: true; tags: string[] }
   | {
       ok: false;
@@ -32,9 +32,9 @@ export type ResultadoTagsDaEquipe =
         | "erro_ao_gravar";
     };
 
-export async function definirTagsDaEquipe(
+export async function setTeamTags(
   input: z.infer<typeof entradaSchema>,
-): Promise<ResultadoTagsDaEquipe> {
+): Promise<TeamTagsResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
@@ -46,11 +46,11 @@ export async function definirTagsDaEquipe(
   if (!org) return { ok: false, error: "forbidden_tenant" };
   // Same minimum as the Tags screen.
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, error: "forbidden_role" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   // Normalize on write using the SAME rule as the database: no duplicates or mixed
   // case, and the list read back matches the saved list byte for byte.
-  const tags = normalizarTags(entrada.data.tags);
+  const tags = normalizeTags(entrada.data.tags);
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin

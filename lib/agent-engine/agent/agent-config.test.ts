@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-import { escolherAgenteDoNumero, loadPublishedAgentConfig, loadPublishedAgentConfigById } from './agent-config';
+import { chooseAgentForNumber, loadPublishedAgentConfig, loadPublishedAgentConfigById } from './agent-config';
 
 const baseRow = {
   agent_id: 'a1', version_id: 'v1', agent_name: 'Vendedor', system_prompt: 'p',
@@ -154,21 +154,21 @@ const SUPPORT = agentRow('suporte', {
 describe('agent audience — who handles the same number (#3722)', () => {
   it('a customer with a contract is NOT served by the sales agent: support takes over', async () => {
     const pool = poolFromSelection([SALES, SUPPORT], { tags: ['Cliente Ativo'], funis: [] });
-    const selection = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selection = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selection.config?.agentId).toBe('suporte');
     expect(selection.motivo).toBe('publico_liberou');
   });
 
   it('a prospect without the tag is served by the sales agent', async () => {
     const pool = poolFromSelection([SALES, SUPPORT], { tags: ['prospect'], funis: [] });
-    const selectionLocal = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal.config?.agentId).toBe('vendas');
     expect(selectionLocal.motivo).toBe('publico_liberou');
   });
 
   it('names the blocked candidate, rule and blocking item', async () => {
     const pool = poolFromSelection([SALES, SUPPORT], { tags: ['Cliente Ativo'], funis: [] });
-    const selectionLocal2 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal2 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
 
     expect(selectionLocal2.rastro).toBeDefined();
     expect(selectionLocal2.rastro?.escolhidoAgentId).toBe('suporte');
@@ -192,7 +192,7 @@ describe('agent audience — who handles the same number (#3722)', () => {
 
   it('contact without the tag: the trace shows the salesperson PASSING, not an absent decision', async () => {
     const pool = poolFromSelection([SALES, SUPPORT], { tags: ['prospect'], funis: [] });
-    const selectionLocal3 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal3 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
 
     expect(selectionLocal3.rastro?.escolhidoAgentId).toBe('vendas');
     expect(selectionLocal3.rastro?.candidatos[0]?.decisao).toEqual({ passa: true, regra: 'passou', valor: null });
@@ -203,7 +203,7 @@ describe('agent audience — who handles the same number (#3722)', () => {
       [agentRow('so-cliente', { filters: { include_pipeline_ids: ['funil-contrato'] } })],
       { tags: [], funis: [] },
     );
-    const selectionLocal4 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal4 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal4.rastro?.escolhidoAgentId).toBeNull();
     expect(selectionLocal4.rastro?.candidatos[0]?.decisao).toMatchObject({
       passa: false,
@@ -220,7 +220,7 @@ describe('agent audience — who handles the same number (#3722)', () => {
       ],
       { tags: ['cliente ativo'], funis: [] },
     );
-    const selectionLocal5 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal5 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal5.config?.agentId).toBe('segundo');
     expect(selectionLocal5.rastro?.candidatos[2]).toMatchObject({
       agentId: 'terceiro',
@@ -238,14 +238,14 @@ describe('agent audience — who handles the same number (#3722)', () => {
       ],
       { tags: ['cliente ativo'], funis: [] },
     );
-    const selectionLocal6 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal6 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal6.config?.agentId).toBe('sem-publico');
     expect(selectionLocal6.rastro?.candidatos[1]).toMatchObject({ agentId: 'sem-publico', semPublico: true, decisao: null });
   });
 
   it('no candidate declared an audience: no trace and no logging cost for unused features', async () => {
     const pool = poolFromSelection([agentRow('unico', { filters: { keyword_regex: 'oi' } })]);
-    const selectionLocal7 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal7 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal7.rastro).toBeUndefined();
   });
 
@@ -257,7 +257,7 @@ describe('agent audience — who handles the same number (#3722)', () => {
       ],
       { tags: ['prospect'], funis: [] },
     );
-    const selectionLocal8 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal8 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal8).toMatchObject({ config: null, motivo: 'publico_barrou' });
 
     expect(selectionLocal8.rastro?.escolhidoAgentId).toBeNull();
@@ -281,13 +281,13 @@ describe('agent audience — who handles the same number (#3722)', () => {
       ],
       { tags: ['cliente ativo'], funis: ['p1'] },
     );
-    const selectionLocal9 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal9 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal9.config?.agentId).toBe('primeiro');
   });
 
   it('no audience configured means no contact read cost', async () => {
     const pool = poolFromSelection([agentRow('unico', { filters: { keyword_regex: 'oi' } })]);
-    const selectionLocal10 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal10 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal10.motivo).toBe('primeiro_da_fila');
     const sqls = (pool.query as unknown as ReturnType<typeof vi.fn>).mock.calls.map(
       (c) => c[0] as string,
@@ -303,17 +303,17 @@ describe('agent audience — who handles the same number (#3722)', () => {
       ],
       { tags: [], funis: [] },
     );
-    const selectionLocal11 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal11 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal11.config?.agentId).toBe('no-ar');
   });
 
   it('no candidates means `sem_agente`, as before', async () => {
-    const selectionLocal12 = await escolherAgenteDoNumero(poolFromSelection([]), 'org1', NUMBER, CONTACT);
+    const selectionLocal12 = await chooseAgentForNumber(poolFromSelection([]), 'org1', NUMBER, CONTACT);
     expect(selectionLocal12).toEqual({ config: null, motivo: 'sem_agente' });
   });
 
   it('configured audience and missing contact: does not apply the rule and explains why', async () => {
-    const selectionLocal13 = await escolherAgenteDoNumero(poolFromSelection([SALES]), 'org1', NUMBER, null);
+    const selectionLocal13 = await chooseAgentForNumber(poolFromSelection([SALES]), 'org1', NUMBER, null);
     expect(selectionLocal13).toMatchObject({ config: expect.objectContaining({ agentId: 'vendas' }), motivo: 'sem_contato' });
 
     expect(selectionLocal13.rastro?.contatoAvaliado).toBe(false);
@@ -327,7 +327,7 @@ describe('agent audience — who handles the same number (#3722)', () => {
         return { rows: [SALES, SUPPORT] };
       }),
     } as unknown as pg.Pool;
-    await expect(escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT)).rejects.toThrow('timeout');
+    await expect(chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT)).rejects.toThrow('timeout');
   });
 
   it('loadPublishedAgentConfig still returns the same agent as selection', async () => {
@@ -349,7 +349,7 @@ describe('audience by origin — prospecting and customer service on the same nu
 
   it('prospecting contacts stay with the prospecting agent; the trace explains why', async () => {
     const pool = poolFromSelection([CUSTOMER_SERVICE, PROSPECTING], { source: 'prospecting' });
-    const selectionLocal14 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal14 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal14.config?.agentId).toBe('prospeccao');
     expect(selectionLocal14.rastro?.candidatos[0]).toMatchObject({
       agentId: 'atendimento',
@@ -365,7 +365,7 @@ describe('audience by origin — prospecting and customer service on the same nu
       tags: ['cliente antigo'],
       funis: ['funil-sites'],
     });
-    const selectionLocal15 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal15 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal15.config?.agentId).toBe('atendimento');
   });
 
@@ -374,14 +374,14 @@ describe('audience by origin — prospecting and customer service on the same nu
 
     for (const source of ['meta_ads', 'whatsapp']) {
       const pool = poolFromSelection([CUSTOMER_SERVICE, PROSPECTING], { source });
-      const selectionLocal16 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+      const selectionLocal16 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
       expect(selectionLocal16.config?.agentId, source).toBe('atendimento');
     }
   });
 
   it('manually registered contacts are served by the customer service agent', async () => {
     const pool = poolFromSelection([CUSTOMER_SERVICE, PROSPECTING], { source: 'manual' });
-    const selectionLocal17 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal17 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal17.config?.agentId).toBe('atendimento');
   });
 
@@ -389,13 +389,13 @@ describe('audience by origin — prospecting and customer service on the same nu
 
 
     const pool = poolFromSelection([CUSTOMER_SERVICE, PROSPECTING], { source: 'prospecting', tags: ['interessado'] });
-    const selectionLocal18 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal18 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal18.config?.agentId).toBe('prospeccao');
   });
 
   it('direct WhatsApp contacts are served by the customer service agent', async () => {
     const pool = poolFromSelection([CUSTOMER_SERVICE, PROSPECTING], { source: 'whatsapp' });
-    const selectionLocal19 = await escolherAgenteDoNumero(pool, 'org1', NUMBER, CONTACT);
+    const selectionLocal19 = await chooseAgentForNumber(pool, 'org1', NUMBER, CONTACT);
     expect(selectionLocal19.config?.agentId).toBe('atendimento');
     expect(selectionLocal19.motivo).toBe('publico_liberou');
   });

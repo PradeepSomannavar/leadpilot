@@ -3,11 +3,11 @@
 
 import { useEffect } from "react";
 
-import { deveEmitirSinal, INTERVALO_DO_SINAL_SEGUNDOS } from "@/lib/atendimento/presenca";
+import { shouldEmitSignal, SIGNAL_INTERVAL_SECONDS } from "@/lib/atendimento/presenca";
 
-export const URL_DO_SINAL_DE_PRESENCA = "/api/v1/attendants/presence";
+export const PRESENCE_SIGNAL_URL = "/api/v1/attendants/presence";
 
-export function useSinalDePresenca(active: boolean): void {
+export function usePresenceSignal(active: boolean): void {
   useEffect(() => {
     if (!active) return;
 
@@ -16,9 +16,9 @@ export function useSinalDePresenca(active: boolean): void {
 
     const match = () => {
       const now = new Date();
-      if (stopped || !deveEmitirSinal({ ultimoEnvioEm: lastSentAt, now: now })) return;
+      if (stopped || !shouldEmitSignal({ ultimoEnvioEm: lastSentAt, now: now })) return;
       lastSentAt = now;
-      void fetch(URL_DO_SINAL_DE_PRESENCA, {
+      void fetch(PRESENCE_SIGNAL_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -28,7 +28,7 @@ export function useSinalDePresenca(active: boolean): void {
     };
 
     match();
-    const tick = window.setInterval(match, INTERVALO_DO_SINAL_SEGUNDOS * 1000);
+    const tick = window.setInterval(match, SIGNAL_INTERVAL_SECONDS * 1000);
 
     const onReturn = () => {
       if (document.visibilityState === "visible") match();

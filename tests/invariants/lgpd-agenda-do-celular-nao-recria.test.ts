@@ -5,11 +5,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-import type { ContatoDoAparelho } from "@/lib/channels";
+import type { DeviceContact } from "@/lib/channels";
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { criarDepsDeAgenda, sincronizarAgendaDoCelular } from "@/lib/contacts/agenda-do-celular";
+import { createAddressBookDependencies, synchronizePhoneAddressBook } from "@/lib/contacts/agenda-do-celular";
 import { meetPgSupabase } from "../support/meet-pg-supabase";
 
 const pool = new pg.Pool({
@@ -129,7 +129,7 @@ describe("the number erased upon request does not return through either door", (
   });
 
   it("cell phone calendar port: ignores, and does not create record", async () => {
-    const contactOfDevice: ContatoDoAparelho = {
+    const contactOfDevice: DeviceContact = {
       id: `${PHONE_DELIVERED}@c.us`,
       name: "Ana Souza",
       pushname: null,
@@ -137,9 +137,9 @@ describe("the number erased upon request does not return through either door", (
       isWAContact: true,
       isMe: false,
     };
-    const deps = criarDepsDeAgenda(client, async () => [contactOfDevice]);
+    const deps = createAddressBookDependencies(client, async () => [contactOfDevice]);
 
-    const summary = await sincronizarAgendaDoCelular(
+    const summary = await synchronizePhoneAddressBook(
       {
         ...deps,
 

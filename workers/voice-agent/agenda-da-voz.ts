@@ -47,17 +47,17 @@ const DAYS_FALADOS: Readonly<Record<string, string>> = {
 
 
 
-export interface ArgsDeHorarios {
+export interface TimeSlotArgs {
   tipo: string;
   dia?: string;
   dias_a_frente?: number;
 }
 
-export interface ArgsDeCompromissos {
+export interface AppointmentArgs {
   dia?: string;
 }
 
-export interface ArgsDePreparo {
+export interface PreparationArgs {
   tipo: string;
   hora: string;
   dia?: string;
@@ -65,7 +65,7 @@ export interface ArgsDePreparo {
   remarcar?: boolean;
 }
 
-export interface PreparoDaVoz {
+export interface VoicePreparation {
   operacao: "marcar" | "remarcar";
 
   args: Record<string, unknown>;
@@ -73,19 +73,19 @@ export interface PreparoDaVoz {
   resumo: string;
 }
 
-export interface RecusaDaVoz {
+export interface VoiceRejection {
   recusa: string;
 }
 
-export interface AgendaDaVoz {
+export interface VoiceCalendar {
   listarTipos(): Promise<string>;
-  horariosLivres(args: ArgsDeHorarios): Promise<string>;
-  listarCompromissos(args: ArgsDeCompromissos): Promise<string>;
-  preparar(args: ArgsDePreparo): Promise<PreparoDaVoz | RecusaDaVoz>;
-  executar(operation: PreparoDaVoz["operacao"], args: Record<string, unknown>): Promise<string>;
+  horariosLivres(args: TimeSlotArgs): Promise<string>;
+  listarCompromissos(args: AppointmentArgs): Promise<string>;
+  preparar(args: PreparationArgs): Promise<VoicePreparation | VoiceRejection>;
+  executar(operation: VoicePreparation["operacao"], args: Record<string, unknown>): Promise<string>;
 }
 
-export interface ContextoDaAgendaNaVoz {
+export interface VoiceCalendarContext {
   supabase: SupabaseClient;
 
   organizationId: string;
@@ -99,7 +99,7 @@ export interface ContextoDaAgendaNaVoz {
 
 
 
-export function falarQuando(when: string): string {
+export function speakDateTime(when: string): string {
   const m = /^(\S+) (\d{2})\/(\d{2}) às (\d{2}):(\d{2})$/.exec(when.trim());
   if (!m) return when.trim();
   const [, dayOfWeek = "", day, month, hour, minute] = m;
@@ -116,7 +116,7 @@ function hourDoWhen(when: string): string {
 }
 
 
-export function normalizarHora(text: string): string | null {
+export function normalizeTime(text: string): string | null {
   const raw = text.trim().toLowerCase().replace(/h/g, ":").replace(/:$/, "");
   const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(raw);
   if (!m) return null;
@@ -181,7 +181,7 @@ interface PayloadOfTimes {
 
 
 
-export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
+export function buildVoiceCalendar(entry: VoiceCalendarContext): VoiceCalendar {
 
   function contextOfTool(): McpContext {
     return {
@@ -243,7 +243,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
     const options = listOf<ScheduleSpoken>(payload.horarios)
       .filter((h) => hourRequested === undefined || hourDoWhen(h.quando) !== hourRequested)
       .slice(0, 2)
-      .map((h) => falarQuando(h.quando));
+      .map((h) => speakDateTime(h.quando));
     if (options.length === 0) return "";
     return ` I have ${joinSpoken(options)}.`;
   }
@@ -300,7 +300,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
             "I didn't find a free time in that period. Want me to look at another day?",
         );
       }
-      const falados = times.slice(0, OPTIONS_SPOKEN).map((h) => falarQuando(h.quando));
+      const falados = times.slice(0, OPTIONS_SPOKEN).map((h) => speakDateTime(h.quando));
       return twoPhrases(`I have ${joinSpoken(falados)}. Which one works for you?`);
     },
 
@@ -320,10 +320,10 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
       const first = list[0]!;
       const name = first.titulo || first.tipo?.nome || "an appointment";
       if (list.length === 1) {
-        return twoPhrases(`You have ${name} on ${falarQuando(first.quando)}.`);
+        return twoPhrases(`You have ${name} on ${speakDateTime(first.quando)}.`);
       }
       return twoPhrases(
-        `You have ${name} on ${falarQuando(first.quando)}, and ${list.length - 1} more. Do you want to reschedule any of them?`,
+        `You have ${name} on ${speakDateTime(first.quando)}, and ${list.length - 1} more. Do you want to reschedule any of them?`,
       );
     },
 
@@ -334,7 +334,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
             "I can't book through this call because I didn't identify your profile. Someone from the team will confirm with you.",
         };
       }
-      const hour = normalizarHora(textOf(args.hora));
+      const hour = normalizeTime(textOf(args.hora));
       if (hour === null) {
         return { recusa: "I didn't catch the time — can you repeat what time you prefer?" };
       }
@@ -379,7 +379,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
 
           args: { appointment_id: current.id, new_starts_at: chosen.inicio },
           resumo: twoPhrases(
-            `Reschedule ${name}, from ${falarQuando(current.quando)} to ${falarQuando(chosen.quando)}.`,
+            `Reschedule ${name}, from ${speakDateTime(current.quando)} to ${speakDateTime(chosen.quando)}.`,
           ),
         };
       }
@@ -405,7 +405,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
       return {
         operacao: "marcar",
         args: { event_type_slug: type, starts_at: chosen.inicio },
-        resumo: twoPhrases(`${name}, ${falarQuando(chosen.quando)}.`),
+        resumo: twoPhrases(`${name}, ${speakDateTime(chosen.quando)}.`),
       };
     },
 
@@ -436,10 +436,10 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
         }
         if (r.aguarda_confirmacao === true) {
           return twoPhrases(
-            `I set aside ${falarQuando(when)} for you. The time is reserved and the team will confirm.`,
+            `I set aside ${speakDateTime(when)} for you. The time is reserved and the team will confirm.`,
           );
         }
-        return twoPhrases(`Done: I booked ${falarQuando(when)}.`);
+        return twoPhrases(`Done: I booked ${speakDateTime(when)}.`);
       }
 
       const read = z.object(crmRescheduleAppointment.inputSchema).safeParse(args);
@@ -456,7 +456,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
       if (r.remarcado === false || when === "") {
         return await refusalOfWrite(r, args, operation);
       }
-      return twoPhrases(`Done: I rescheduled it to ${falarQuando(when)}.`);
+      return twoPhrases(`Done: I rescheduled it to ${speakDateTime(when)}.`);
     },
   };
 
@@ -500,7 +500,7 @@ export function montarAgendaDaVoz(entry: ContextoDaAgendaNaVoz): AgendaDaVoz {
   async function refusalOfWrite(
     r: { mensagem?: string; motivo?: string },
     args: Record<string, unknown>,
-    operation: PreparoDaVoz["operacao"],
+    operation: VoicePreparation["operacao"],
   ): Promise<string> {
     const reason = textOf(r.motivo);
     const shockOfSchedule =

@@ -1,10 +1,10 @@
 "use server";
 
 /** SAVE THE "DEAL DATES" LAYER PREFERENCE (#4436, item 1). */
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
-import { CHAVE_DA_CAMADA, type EscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
-import { escolhaDaCamadaSchema } from "@/lib/schemas/agenda";
+import { CHAVE_DA_CAMADA, type LayerChoice } from "@/lib/agenda/preferencia-da-camada";
+import { layerSelectionSchema } from "@/lib/schemas/agenda";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
@@ -13,16 +13,16 @@ import { createClient } from "@/lib/supabase/server";
  * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
  * settings actions.
  */
-export type ErroDaEscolhaDaCamada = "sessao" | "somente_leitura" | "validacao" | "falha";
+export type LayerChoiceError = "sessao" | "somente_leitura" | "validacao" | "falha";
 
-export type RespostaDaEscolhaDaCamada =
-  { ok: true; escolha: EscolhaDaCamada } | { ok: false; erro: ErroDaEscolhaDaCamada };
+export type LayerChoiceResponse =
+  { ok: true; escolha: LayerChoice } | { ok: false; erro: LayerChoiceError };
 
-export async function definirCamadaDatasDosNegocios(
-  entrada: EscolhaDaCamada,
-): Promise<RespostaDaEscolhaDaCamada> {
+export async function setDealDatesLayer(
+  entrada: LayerChoice,
+): Promise<LayerChoiceResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
-  const parsed = escolhaDaCamadaSchema.safeParse(entrada);
+  const parsed = layerSelectionSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 
   const user = await loadAuthUser();
@@ -35,7 +35,7 @@ export async function definirCamadaDatasDosNegocios(
   });
   // #3696: `getUser` is briefly cached; another tab (or the next render of the
   // Calendar RSC) would read stale metadata and turn the layer off again.
-  invalidarUsuario(user.id);
+  invalidateUser(user.id);
   if (error) {
     logger.error("[camada-datas] updateUser falhou", {
       user_id: user.id,

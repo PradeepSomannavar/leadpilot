@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PISOS, razaoDeContraste } from "@/lib/branding/contraste";
-import { marcaDoCanal, rotuloAcessivelDoCanal } from "@/lib/channels/marca-do-canal";
+import { FLOORS, contrastRatio } from "@/lib/branding/contraste";
+import { channelBranding, accessibleChannelLabel } from "@/lib/channels/marca-do-canal";
 import { channelBrand } from "@/lib/channels/presentation";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
@@ -29,7 +29,7 @@ function blockOf(selector: string): Map<string, string> {
 describe("Channel branding", () => {
   it("Each network has an icon, name and its own color token", () => {
     for (const channel of CHANNELS) {
-      const brand = marcaDoCanal(channel);
+      const brand = channelBranding(channel);
       expect(brand.id, channel).toBe(channel);
       expect(brand.Icone, `${channel} sem ícone`).not.toBeNull();
       expect(brand.cor).toBe(`var(--color-canal-${channel})`);
@@ -37,12 +37,12 @@ describe("Channel branding", () => {
   });
 
   it("Telegram, the issue example, is blue with its own logo", () => {
-    expect(marcaDoCanal("telegram").cor).toBe("var(--color-canal-telegram)");
-    expect(marcaDoCanal("telegram").rotulo).toBe("Telegram");
+    expect(channelBranding("telegram").cor).toBe("var(--color-canal-telegram)");
+    expect(channelBranding("telegram").rotulo).toBe("Telegram");
   });
 
   it("An unknown channel does not crash: neutral and WITHOUT an icon", () => {
-    const brandLocal = marcaDoCanal("orkut");
+    const brandLocal = channelBranding("orkut");
     expect(brandLocal.id).toBe("unknown");
     expect(brandLocal.Icone).toBeNull();
     expect(brandLocal.cor).toBe("var(--color-text-muted)");
@@ -50,11 +50,11 @@ describe("Channel branding", () => {
 
   it("A future network uses fallback without caller changes", () => {
     for (const name of ["tiktok", "", "WHATSAPP", "__proto__", "constructor"]) {
-      expect(() => marcaDoCanal(name)).not.toThrow();
-      expect(marcaDoCanal(name).Icone).toBeNull();
+      expect(() => channelBranding(name)).not.toThrow();
+      expect(channelBranding(name).Icone).toBeNull();
     }
-    expect(marcaDoCanal(undefined).id).toBe("unknown");
-    expect(marcaDoCanal(null).id).toBe("unknown");
+    expect(channelBranding(undefined).id).toBe("unknown");
+    expect(channelBranding(null).id).toBe("unknown");
   });
 
   it("channelBrand translates the Telegram network, not the transport", () => {
@@ -67,11 +67,11 @@ describe("Channel branding", () => {
 
 describe("Accessible channel label", () => {
   it("States the channel in English TEXT, not only color", () => {
-    expect(rotuloAcessivelDoCanal(marcaDoCanal("whatsapp"), "en")).toBe("Channel: WhatsApp");
+    expect(accessibleChannelLabel(channelBranding("whatsapp"), "en")).toBe("Channel: WhatsApp");
   });
 
   it("Without a known channel, uses a generic label, not a duplicated channel label", () => {
-    expect(rotuloAcessivelDoCanal(marcaDoCanal("orkut"), "en")).toBe("Channel");
+    expect(accessibleChannelLabel(channelBranding("orkut"), "en")).toBe("Channel");
   });
 
 });
@@ -99,9 +99,9 @@ describe("Channel color tokens in globals.css", () => {
       expect(background, `${selectorLocal} sem --color-bg`).toMatch(/^#[0-9a-f]{6}$/i);
       for (const channelLocal2 of CHANNELS) {
         const color = block.get(`--color-canal-${channelLocal2}`)!;
-        const reason = razaoDeContraste(color, background!);
+        const reason = contrastRatio(color, background!);
         expect(reason, `${channelLocal2} no tema ${theme}: ${color} sobre ${background} = ${reason.toFixed(2)}:1`).
-          toBeGreaterThanOrEqual(PISOS.componente);
+          toBeGreaterThanOrEqual(FLOORS.componente);
       }
     }
   });

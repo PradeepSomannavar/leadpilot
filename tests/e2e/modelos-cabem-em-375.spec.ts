@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -70,8 +70,8 @@ async function openTab(page: Page, tab: string): Promise<Opening> {
 }
 
 test("the template form does not overflow the screen by 375px, in both tabs", async ({ page }) => {
-  const creds = lerCreds();
-  await loginComoAdmin(page, creds);
+  const creds = readCredentials();
+  await loginAsAdmin(page, creds);
 
   for (const { aba: tab, rotulo: label } of TABS) {
     const opening = await openTab(page, tab);

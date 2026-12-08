@@ -70,7 +70,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/notifications/destinatarios-da-mensagem", async (original) => ({
   ...(await original<typeof Destinatarios>()),
-  carregarDestinatariosDaMensagem: (...args: unknown[]) => state.carregar(...args),
+  loadMessageRecipients: (...args: unknown[]) => state.carregar(...args),
 }));
 
 import { GET } from "./route";

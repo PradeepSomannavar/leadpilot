@@ -20,13 +20,13 @@ const resultSchema = z.object({
   mudou: z.boolean(),
 });
 
-export type ResultadoAgendaDosColegas = z.infer<typeof resultSchema>;
+export type TeammateCalendarsResult = z.infer<typeof resultSchema>;
 
 /**
  * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
  * would reach people using the product in Spanish in Portuguese.
  */
-export type ErroAgendaDosColegas =
+export type TeammateCalendarsError =
   | "sessao"
   | "somente_leitura"
   | "sem_empresa"
@@ -35,13 +35,13 @@ export type ErroAgendaDosColegas =
   | "tente_de_novo"
   | "falha";
 
-export type RespostaAgendaDosColegas =
-  | ({ ok: true } & ResultadoAgendaDosColegas)
-  | { ok: false; erro: ErroAgendaDosColegas };
+export type TeammateCalendarsResponse =
+  | ({ ok: true } & TeammateCalendarsResult)
+  | { ok: false; erro: TeammateCalendarsError };
 
-export async function definirAgendaDosColegas(
+export async function setTeammateCalendars(
   isEnabled: boolean,
-): Promise<RespostaAgendaDosColegas> {
+): Promise<TeammateCalendarsResponse> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, erro: "falha" };

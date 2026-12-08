@@ -1,17 +1,17 @@
 import { lookup } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
 
-import { assertDestinoResolvidoSeguro, ipEhEspecial } from "@/lib/automation/outbound-ip";
+import { assertSafeResolvedDestination, isSpecialIp } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { semearLinhaDaInstalacao } from "@/lib/auth/politica-de-cadastro";
+import { seedInstallationRow } from "@/lib/auth/politica-de-cadastro";
 
 
 
 
-export type OrigemDoDestino = "instalacao" | "organizacao";
+export type DestinationOrigin = "instalacao" | "organizacao";
 
 
 type Range = { base: number; mascara: number };
@@ -43,12 +43,12 @@ function rangeOfEntry(entry: string): Range | null {
 }
 
 
-export function entradaDeDestinoValida(entry: string): boolean {
+export function isDestinationEntryValid(entry: string): boolean {
   return rangeOfEntry(entry) !== null;
 }
 
 
-export function faixasDeclaradas(entries: readonly string[]): Range[] {
+export function declaredRanges(entries: readonly string[]): Range[] {
   const output: Range[] = [];
   for (const entry of entries) {
     const range = rangeOfEntry(entry);
@@ -58,14 +58,14 @@ export function faixasDeclaradas(entries: readonly string[]): Range[] {
 }
 
 
-export function listaCobreIp(ip: string, ranges: readonly Range[]): boolean {
+export function doesListCoverIp(ip: string, ranges: readonly Range[]): boolean {
   const target = ipv4ToInteger(ip);
   if (target === null) return false;
   return ranges.some((f) => ((target & f.mascara) >>> 0) === ((f.base & f.mascara) >>> 0));
 }
 
 
-export function entradasDoPiso(raw: string = env.IA_DESTINOS_INTERNOS_PERMITIDOS): string[] {
+export function baselineEntries(raw: string = env.IA_DESTINOS_INTERNOS_PERMITIDOS): string[] {
   return raw
     .split(",")
     .map((e) => e.trim())
@@ -85,13 +85,13 @@ declare global {
 }
 
 
-export function invalidarDestinosInternos(): void {
+export function invalidateInternalDestinations(): void {
   globalThis.__geracaoDosDestinosInternos = (globalThis.__geracaoDosDestinosInternos ?? 0) + 1;
   globalThis.__memoDosDestinosInternos = undefined;
 }
 
 
-export function esquecerDestinosInternos(): void {
+export function forgetInternalDestinations(): void {
   globalThis.__memoDosDestinosInternos = undefined;
   globalThis.__ultimosDestinosInternosConhecidos = undefined;
   globalThis.__geracaoDosDestinosInternos = undefined;
@@ -109,7 +109,7 @@ function notifyOnce(key: string, context: Record<string, unknown>): void {
 }
 
 
-export async function destinosInternosAutorizados(): Promise<readonly string[]> {
+export async function authorizedInternalDestinations(): Promise<readonly string[]> {
   const memory = globalThis.__memoDosDestinosInternos;
   if (memory && memory.expiraEm > Date.now()) return memory.lista;
 
@@ -119,7 +119,7 @@ export async function destinosInternosAutorizados(): Promise<readonly string[]> 
   const read = await readOfDatabase();
 
   if (read !== null) globalThis.__ultimosDestinosInternosConhecidos = read;
-  const value = read ?? globalThis.__ultimosDestinosInternosConhecidos ?? entradasDoPiso();
+  const value = read ?? globalThis.__ultimosDestinosInternosConhecidos ?? baselineEntries();
 
   if ((globalThis.__geracaoDosDestinosInternos ?? 0) === generation) {
     globalThis.__memoDosDestinosInternos = { lista: value, expiraEm: Date.now() + TTL_MS };
@@ -141,7 +141,7 @@ async function readOfDatabase(): Promise<readonly string[] | null> {
       return null;
     }
     const raw = (data as { internal_destinations?: unknown } | null)?.internal_destinations;
-    if (raw === null || raw === undefined) return entradasDoPiso();
+    if (raw === null || raw === undefined) return baselineEntries();
     if (!Array.isArray(raw) || !raw.every((e) => typeof e === "string")) return null;
     return raw as string[];
   } catch (errorLocal) {
@@ -151,12 +151,12 @@ async function readOfDatabase(): Promise<readonly string[] | null> {
 }
 
 
-export async function estadoDosDestinosInternos(): Promise<{
+export async function internalDestinationsState(): Promise<{
   readonly lista: readonly string[];
   readonly vemDoPiso: boolean;
   readonly piso: readonly string[];
 }> {
-  const minimum = entradasDoPiso();
+  const minimum = baselineEntries();
   const fromDatabase = await readStoredList();
   return fromDatabase === null
     ? { lista: minimum, vemDoPiso: true, piso: minimum }
@@ -181,14 +181,14 @@ async function readStoredList(): Promise<readonly string[] | null> {
 }
 
 
-export async function gravarDestinosInternos(
+export async function saveInternalDestinations(
   list: readonly string[],
   actorUserId: string,
 ): Promise<boolean> {
   try {
 
 
-    if (!(await semearLinhaDaInstalacao())) return false;
+    if (!(await seedInstallationRow())) return false;
     const { error } = await createAdminClient()
       .from("platform_settings")
       .upsert(
@@ -202,7 +202,7 @@ export async function gravarDestinosInternos(
       });
       return false;
     }
-    invalidarDestinosInternos();
+    invalidateInternalDestinations();
     return true;
   } catch (errorLocal) {
     logger.error("destinos internos: gravação falhou", {
@@ -215,11 +215,11 @@ export async function gravarDestinosInternos(
 
 
 
-export async function motivoDaRecusaDeDestino(
+export async function destinationRejectionReason(
   address: string,
-  origin: OrigemDoDestino,
+  origin: DestinationOrigin,
 ): Promise<string | null> {
-  const ranges = origin === "instalacao" ? faixasDeclaradas(await destinosInternosAutorizados()) : [];
+  const ranges = origin === "instalacao" ? declaredRanges(await authorizedInternalDestinations()) : [];
 
   try {
     assertSafeOutboundUrl(address);
@@ -231,7 +231,7 @@ export async function motivoDaRecusaDeDestino(
   const host = new URL(address).hostname;
   if (ranges.length === 0) {
     try {
-      await assertDestinoResolvidoSeguro(host);
+      await assertSafeResolvedDestination(host);
       return null;
     } catch (errorLocal) {
       return errorLocal instanceof Error ? errorLocal.message : String(errorLocal);
@@ -251,16 +251,16 @@ export async function motivoDaRecusaDeDestino(
   }
 
   for (const ip of ips) {
-    if (ipEhEspecial(ip) && !listaCobreIp(ip, ranges)) return "unsafe_url:private_ip";
+    if (isSpecialIp(ip) && !doesListCoverIp(ip, ranges)) return "unsafe_url:private_ip";
   }
   return null;
 }
 
 
-export function fetchParaDestinoDaOrganizacao(internal: typeof fetch = fetch): typeof fetch {
+export function fetchOrganizationDestination(internal: typeof fetch = fetch): typeof fetch {
   return async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    const refusal = await motivoDaRecusaDeDestino(url, "organizacao");
+    const refusal = await destinationRejectionReason(url, "organizacao");
     if (refusal) throw new Error(refusal);
     const res = await internal(input, { ...init, redirect: "manual" });
     if (res.status >= 300 && res.status < 400) throw new Error("unsafe_url:redirect_not_followed");

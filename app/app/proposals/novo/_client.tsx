@@ -26,11 +26,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { filtrarNegocios } from "@/lib/propostas/filtrar-negocios";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
+import { filterDeals } from "@/lib/propostas/filtrar-negocios";
 
 export interface LeadOption {
   id: string;
@@ -53,10 +53,10 @@ interface NewProposalClientProps {
  * A validade padrão de uma proposta: HOJE + 15 dias, contando no calendário de
  * quem usa a tela (#2935).
  */
-export function validadePadrao(agora: Date = new Date()): string {
+export function defaultValidity(agora: Date = new Date()): string {
   const d = new Date(agora);
   d.setDate(d.getDate() + 15);
-  return diaDeHojeLocal(d);
+  return localDateToday(d);
 }
 
 export function NewProposalClient({
@@ -67,7 +67,7 @@ export function NewProposalClient({
   const router = useRouter();
 
   // Data default: 15 dias no futuro, no calendário de quem usa a tela (#2935).
-  const dataValidadePadrao = useMemo(() => validadePadrao(), []);
+  const dataValidadePadrao = useMemo(() => defaultValidity(), []);
 
   const [leadId, setLeadId] = useState<string>(() => {
     if (preselectedLeadId && initialLeads.some((l) => l.id === preselectedLeadId)) {
@@ -83,12 +83,12 @@ export function NewProposalClient({
 
   // Filtro de leads para facilitar busca caso haja muitos negócios (sem acento, #4413)
   const leadsFiltrados = useMemo(
-    () => filtrarNegocios(initialLeads, buscaLead),
+    () => filterDeals(initialLeads, buscaLead),
     [initialLeads, buscaLead],
   );
 
   function getLeadLabel(lead: LeadOption): string {
-    const nomeContato = rotuloDoContato(lead.contact);
+    const nomeContato = contactLabel(lead.contact);
     const tituloNegocio = lead.title ? `${lead.title} — ` : "";
     return `${tituloNegocio}${nomeContato}`;
   }

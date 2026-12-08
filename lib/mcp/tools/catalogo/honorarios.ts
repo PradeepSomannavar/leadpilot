@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_HONORARIOS = declararTools([
+export const TOOLS_PROFESSIONAL_FEES = declareTools([
   {
     name: "crm_get_honorarios_contrato",
     category: "read",

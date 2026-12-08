@@ -8,7 +8,7 @@ const ROOT = join(__dirname, "..", "..");
 const DIRS = ["app", "lib", "workers"];
 
 
-export interface Produtor {
+export interface Producer {
   arquivo: string;
 
   linha: number;
@@ -18,7 +18,7 @@ export interface Produtor {
   temGuarda: boolean;
 }
 
-export function fontesVigiadas(): Map<string, string> {
+export function watchedSources(): Map<string, string> {
   const map = new Map<string, string>();
   const descend = (dir: string): void => {
     for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
@@ -35,7 +35,7 @@ export function fontesVigiadas(): Map<string, string> {
 }
 
 
-export function ehAvisoDeCompromisso(text: string): boolean {
+export function isAppointmentNotice(text: string): boolean {
   if (!text.includes("agent_inbox_items")) return false;
   if (!/\bref_kind\b/.test(text)) return false;
   return /appointment_recovery_review|['"`]appointment['"`]/.test(text);
@@ -68,7 +68,7 @@ function spotsOfNotice(sf: ts.SourceFile): ts.Node[] {
   const visitar = (node: ts.Node): void => {
 
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
-      if (ehAvisoDeCompromisso(node.getText(sf))) achados.push(node);
+      if (isAppointmentNotice(node.getText(sf))) achados.push(node);
     }
 
     if (
@@ -76,7 +76,7 @@ function spotsOfNotice(sf: ts.SourceFile): ts.Node[] {
       node.name.text === "insert" &&
       ts.isCallExpression(node.parent) &&
       node.parent.expression === node &&
-      ehAvisoDeCompromisso(node.parent.getText(sf))
+      isAppointmentNotice(node.parent.getText(sf))
     ) {
       achados.push(node.parent);
     }
@@ -87,8 +87,8 @@ function spotsOfNotice(sf: ts.SourceFile): ts.Node[] {
 }
 
 
-export function produtores(sources: Map<string, string>): Produtor[] {
-  const output: Produtor[] = [];
+export function producers(sources: Map<string, string>): Producer[] {
+  const output: Producer[] = [];
   for (const [file, text] of sources) {
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     for (const site of spotsOfNotice(sf)) {
@@ -107,14 +107,14 @@ export function produtores(sources: Map<string, string>): Produtor[] {
 }
 
 
-export function semGuarda(produtoresFound: Produtor[]): Produtor[] {
+export function withoutGuard(produtoresFound: Producer[]): Producer[] {
   return produtoresFound.filter((p) => !p.temGuarda);
 }
 
-const DESCRIPTION = (p: Produtor) => `${p.arquivo}:${p.linha} — ${p.trecho}`;
+const DESCRIPTION = (p: Producer) => `${p.arquivo}:${p.linha} — ${p.trecho}`;
 
 describe("Czech commitment notice producer anonymization", () => {
-  const reais = produtores(fontesVigiadas());
+  const reais = producers(watchedSources());
 
   it("the probe sees the producers that exist (without this, the green would be empty)", () => {
     expect(reais.length, "a sonda não reconheceu produtor nenhum").toBeGreaterThanOrEqual(2);
@@ -127,7 +127,7 @@ describe("Czech commitment notice producer anonymization", () => {
   });
 
   it("⭐ none of them write without checking `is_anonymized`", () => {
-    const soltos = semGuarda(reais);
+    const soltos = withoutGuard(reais);
     expect(soltos.map(DESCRIPTION), "aviso de compromisso escrito sem olhar se o contato é anonimizado").toEqual([]);
   });
 
@@ -146,10 +146,10 @@ describe("Czech commitment notice producer anonymization", () => {
       ],
     ]);
 
-    const achados = produtores(sources);
+    const achados = producers(sources);
 
     expect(achados).toHaveLength(1);
-    expect(semGuarda(achados)).toHaveLength(1);
+    expect(withoutGuard(achados)).toHaveLength(1);
   });
 
   it("⭐ negative control: the same producer WITH guard passes", () => {
@@ -168,10 +168,10 @@ describe("Czech commitment notice producer anonymization", () => {
       ],
     ]);
 
-    const achados = produtores(sources);
+    const achados = producers(sources);
 
     expect(achados).toHaveLength(1);
-    expect(semGuarda(achados)).toEqual([]);
+    expect(withoutGuard(achados)).toEqual([]);
   });
 
   it("producer of another `ref_kind` is not charged — the obligation is linked to the commitment", () => {
@@ -188,6 +188,6 @@ describe("Czech commitment notice producer anonymization", () => {
       ],
     ]);
 
-    expect(produtores(sources)).toEqual([]);
+    expect(producers(sources)).toEqual([]);
   });
 });

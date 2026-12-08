@@ -40,7 +40,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
   headers: async () => {
     if (h.semProxy) return new Headers(h.semProxy);
-    const { cabecalhosQueOProxyEntrega: headersThatProxyDelivery } = await import("./helpers/cabecalhos-do-proxy");
+    const { headersDeliveredByProxy: headersThatProxyDelivery } = await import("./helpers/cabecalhos-do-proxy");
     return headersThatProxyDelivery(`https://crm.exemplo${h.caminho}`);
   },
 }));
@@ -59,16 +59,16 @@ vi.mock("next/navigation", () => ({
 }));
 
 
-vi.mock("@/lib/auth/poder-de-plataforma", () => ({ agindoPeloPoderDePlataforma: async () => false }));
-vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: async () => [] }));
-vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: async () => [] }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => null }));
+vi.mock("@/lib/auth/poder-de-plataforma", () => ({ isActingWithPlatformAuthority: async () => false }));
+vi.mock("@/lib/channels/health", () => ({ listDisconnectedConnections: async () => [] }));
+vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: async () => [] }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => null }));
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Deskcomm", logoUrl: null }),
+  outputBranding: async () => ({ nome: "Deskcomm", logoUrl: null }),
 }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "x",
     logoUrl: null,
     cor: "#000000",

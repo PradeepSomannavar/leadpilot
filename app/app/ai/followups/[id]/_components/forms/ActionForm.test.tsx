@@ -14,9 +14,9 @@ let approvedTexts: Query<{ id: string; title: string }[]> = ready([{ id: ACCOUNT
 let approved: Query<{ id: string; name: string; language: string; texto: string }[]> = ready([]);
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   // Without a group (#3245): the toolbar and slash menu are the pre-group versions.
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => approvedTexts }));
-vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({ useModelosAprovadosDoFluxo: () => approved }));
+vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({ useApprovedFlowTemplates: () => approved }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 const renderizar = (templateId: string) =>

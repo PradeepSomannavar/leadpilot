@@ -7,7 +7,7 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/channels/central-de-pausa", () => ({
-  sincronizarAvisoDePausa: vi.fn(async () => "aberto"),
+  synchronizePauseNotice: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -17,11 +17,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
-  CORPO_DO_AVISO_DO_AGENDADOR,
-  sincronizarAvisoDoAgendador,
-  TITULO_DO_AVISO_DO_AGENDADOR,
+  SCHEDULER_NOTICE_BODY,
+  synchronizeSchedulerNotice,
+  SCHEDULER_NOTICE_TITLE,
 } from "@/lib/channels/aviso-do-agendador";
-import { aplicarAgendas, aplicarAgendasEavisar } from "@/app/api/v1/cron/channel-pause-scheduler/route";
+import { applySchedules, applySchedulesAndNotify } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 import { PATCH } from "@/app/api/v1/channel-schedules/[id]/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -139,7 +139,7 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
   it("opens ONE notice per organization, with a fixed body — never one per channel", async () => {
     const db = dbFalse({ todasAsOrgs: [ORG, ORG_2], abertos: [] });
 
-    await sincronizarAvisoDoAgendador(
+    await synchronizeSchedulerNotice(
       db as never,
       { estado: "falhou", motivo: "reading the calendar: conexão recusada" },
       logFake as never,
@@ -151,9 +151,9 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
 
     expect(rows).toHaveLength(2);
     expect(rows.map((l) => l.organization_id)).toEqual([ORG, ORG_2]);
-    expect(rows[0]).toMatchObject({ kind: "other", severity: "warn", title: TITULO_DO_AVISO_DO_AGENDADOR });
+    expect(rows[0]).toMatchObject({ kind: "other", severity: "warn", title: SCHEDULER_NOTICE_TITLE });
 
-    expect(rows[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
+    expect(rows[0]?.body).toBe(SCHEDULER_NOTICE_BODY);
     expect(String(rows[0]?.body)).not.toContain("leitura da agenda");
     expect(logFake.info).toHaveBeenCalledWith(
       expect.any(String),
@@ -164,7 +164,7 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
   it("does not reopen the notice for those who already have one open (dedup by title)", async () => {
     const db = dbFalse({ todasAsOrgs: [ORG, ORG_2], abertos: [ORG] });
 
-    await sincronizarAvisoDoAgendador(
+    await synchronizeSchedulerNotice(
       db as never,
       { estado: "falhou", motivo: "escrita recusada" },
       logFake as never,
@@ -178,14 +178,14 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
   it("Healthy Beat Closes Open Warning — Loopback (DoD 13)", async () => {
     const db = dbFalse({ abertos: [ORG] });
 
-    await sincronizarAvisoDoAgendador(db as never, { estado: "saudavel" }, logFake as never);
+    await synchronizeSchedulerNotice(db as never, { estado: "saudavel" }, logFake as never);
 
     const update = db.operacoes.find((o) => o.tabela === "agent_inbox_items" && o.tipo === "update");
     expect(update).toBeDefined();
     expect(update?.valor).toMatchObject({ status: "resolved" });
 
     const filters = update?.filtros ?? [];
-    expect(filters.some(([m, args]) => m === "eq" && args[1] === TITULO_DO_AVISO_DO_AGENDADOR)).toBe(true);
+    expect(filters.some(([m, args]) => m === "eq" && args[1] === SCHEDULER_NOTICE_TITLE)).toBe(true);
     expect(filters.some(([m, args]) => m === "eq" && args[1] === "open")).toBe(true);
   });
 
@@ -197,7 +197,7 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
     };
 
     await expect(
-      sincronizarAvisoDoAgendador(db as never, { estado: "falhou", motivo: "x" }, logFake as never),
+      synchronizeSchedulerNotice(db as never, { estado: "falhou", motivo: "x" }, logFake as never),
     ).resolves.toBeUndefined();
     expect(logFake.warn).toHaveBeenCalled();
   });
@@ -205,14 +205,14 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
   it("cron that cannot apply the window opens the warning WITHOUT the reason in the body and continues to fail loudly", async () => {
     const db = dbFalse({ erroAgenda: "reading the calendar: conexão recusada", todasAsOrgs: [ORG] });
 
-    await expect(aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"))).rejects.toThrow(
+    await expect(applySchedulesAndNotify(db as never, new Date("2026-10-10T03:00:00Z"))).rejects.toThrow(
       "reading the calendar: conexão recusada",
     );
 
     const rows = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Row>;
     expect(rows).toHaveLength(1);
     expect(String(rows[0]?.body)).not.toContain("leitura da agenda");
-    expect(rows[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
+    expect(rows[0]?.body).toBe(SCHEDULER_NOTICE_BODY);
   });
 
   it("Refused channel writing also becomes a warning, and the count goes to the log", async () => {
@@ -234,12 +234,12 @@ describe("the scheduler failure becomes a warning at the Central (criterion 6 of
       rpcRecusa: true,
     });
 
-    const summary = await aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"));
+    const summary = await applySchedulesAndNotify(db as never, new Date("2026-10-10T03:00:00Z"));
 
     expect(summary.falhas).toBe(1);
     const rows = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Row>;
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
+    expect(rows[0]?.body).toBe(SCHEDULER_NOTICE_BODY);
     expect(String(rows[0]?.body)).not.toContain("escrita(s) recusada(s)");
   });
 });
@@ -334,13 +334,13 @@ describe("edit the window: the clock respects the NEW time (criterion 2 of #2388
 
 
     const dbOld = dbFalse({ agendas: [row], canais: [channel(CHANNEL)] });
-    const summaryOld = await aplicarAgendas(dbOld as never, old);
+    const summaryOld = await applySchedules(dbOld as never, old);
     expect(summaryOld.pausadas).toBe(0);
     expect(dbOld.rpc).not.toHaveBeenCalled();
 
 
     const dbNew = dbFalse({ agendas: [row], canais: [channel(CHANNEL)] });
-    const summaryNew = await aplicarAgendas(dbNew as never, newValue);
+    const summaryNew = await applySchedules(dbNew as never, newValue);
     expect(summaryNew.pausadas).toBe(1);
     expect(dbNew.rpc).toHaveBeenCalledWith(
       "fn_definir_pausa_de_canal",

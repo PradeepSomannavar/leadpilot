@@ -185,7 +185,7 @@ describe("architecture maps — internal coherence", () => {
     ] as const) {
       expect(league(ofValue, to), why).toBe(true);
     }
-    expect(text, "o mapa ainda diz que a chave está travada").not.toContain("MODULOS_AINDA_NAO_LIGAVEIS");
+    expect(text, "o mapa ainda diz que a chave está travada").not.toMatch(/\b(?:MODULOS_AINDA_NAO_LIGAVEIS|MODULES_NOT_YET_ENABLEABLE)\b/);
   });
 
   it("Asaas comes in the same slot: recurring Pix and bill, warning with token that only wakes up reading", () => {
@@ -332,7 +332,7 @@ describe("ceiling map knows all gate callers", () => {
     const callers = RAIZES.flatMap((r) => scan(path.join(process.cwd(), r)))
       .map((p) => path.relative(process.cwd(), p))
       .filter((p) => p !== DEFINITION)
-      .filter((p) => /\baplicarOrcamento\(/.test(fs.readFileSync(p, "utf8")));
+      .filter((p) => /\bapplyBudget\(/.test(fs.readFileSync(p, "utf8")));
 
     expect(callers, "não achei chamador nenhum — ENSINE ESTE TESTE").toContain(
       path.join("workers", "media-derive-worker.ts"),
@@ -341,7 +341,7 @@ describe("ceiling map knows all gate callers", () => {
     const map = JSON.parse(
       fs.readFileSync(path.join(DIR, "teto-de-orcamento.architecture.json"), "utf8"),
     ) as { nodes: Array<{ id: string; label?: string }>; edges: Array<{ from: string; to: string }> };
-    const gate = map.nodes.find((n) => (n.label ?? "").includes("aplicarOrcamento"));
+    const gate = map.nodes.find((n) => (n.label ?? "").includes("applyBudget"));
     expect(gate, "o nó do gate sumiu do mapa do teto").toBeTruthy();
 
     const absent = callers.filter((file) => {

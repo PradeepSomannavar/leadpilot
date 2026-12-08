@@ -1,4 +1,4 @@
-export async function cabecalhosQueOProxyEntrega(
+export async function headersDeliveredByProxy(
   url: string,
   ofBrowser?: Record<string, string>,
 ): Promise<Headers> {

@@ -24,10 +24,10 @@ import {
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { instanteDe } from "@/lib/agenda/fuso";
-import { nomeDoCanal } from "@/lib/channels/estado";
+import { instantFor } from "@/lib/agenda/fuso";
+import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 type ChannelOfList = { id: string; display_name?: string | null; phone_number?: string | null };
 
@@ -41,18 +41,18 @@ type CalendarVisible = {
 
 const ALL = "todos";
 
-export function paredeParaInstante(valueLocal: string, timezone: string): string | null {
+export function wallTimeToInstant(valueLocal: string, timezone: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(valueLocal);
   if (!m) return null;
-  return instanteDe(
+  return instantFor(
     { ano: Number(m[1]), mes: Number(m[2]), dia: Number(m[3]), hora: Number(m[4]), minuto: Number(m[5]) },
     timezone,
   ).toISOString();
 }
 
-export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] }) {
+export function PauseSchedule({ canais: channels }: { canais: ChannelOfList[] }) {
   const t = useT();
-  const tag = useTagDeIdioma();
+  const tag = useLanguageTag();
   const qc = useQueryClient();
   const [openLocal, setOpen] = useState(false);
   const [start, setStart] = useState("");
@@ -77,7 +77,7 @@ export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] })
   const targetOf = (a: CalendarVisible): string => {
     if (a.channel_session_id === null) return t("For all connections");
     const channel = channels.find((c) => c.id === a.channel_session_id);
-    return channel ? nomeDoCanal(channel, t) : t("Unnamed number");
+    return channel ? channelName(channel, t) : t("Unnamed number");
   };
 
   async function schedule(): Promise<void> {
@@ -87,8 +87,8 @@ export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] })
       );
       return;
     }
-    const starts_at = paredeParaInstante(start, timezoneLocal);
-    const ends_at = paredeParaInstante(end, timezoneLocal);
+    const starts_at = wallTimeToInstant(start, timezoneLocal);
+    const ends_at = wallTimeToInstant(end, timezoneLocal);
     if (!starts_at || !ends_at) {
       toast.error(t("Enter both times of the window."));
       return;
@@ -188,7 +188,7 @@ export function AgendaDePausa({ canais: channels }: { canais: ChannelOfList[] })
                 <SelectItem value={ALL}>{t("For all connections")}</SelectItem>
                 {channels.map((channelLocal) => (
                   <SelectItem key={channelLocal.id} value={channelLocal.id}>
-                    {nomeDoCanal(channelLocal, t)}
+                    {channelName(channelLocal, t)}
                   </SelectItem>
                 ))}
               </SelectContent>

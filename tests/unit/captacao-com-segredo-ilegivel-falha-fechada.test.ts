@@ -50,7 +50,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: h.decrypt }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/webhooks/captacao", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  registrarCaptacao: h.registrar,
+  recordLeadCapture: h.registrar,
 }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: h.criarLead }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({ kickLocalPipeline: async () => undefined }));

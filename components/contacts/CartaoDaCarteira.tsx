@@ -7,21 +7,21 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
-import { useCarteiraDoContato, useDefinirCarteira } from "@/hooks/contacts/useCarteiraDoContato";
+import { useContactPortfolio, useSetPortfolio } from "@/hooks/contacts/useCarteiraDoContato";
 import { useT } from "@/hooks/i18n/useT";
 import { UsersThree } from "@/lib/ui/icons";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
   contactId: string;
 }
 
-export function CartaoDaCarteira({ contactId }: Props) {
+export function PortfolioCard({ contactId }: Props) {
   const t = useT();
-  const portfolio = useCarteiraDoContato(contactId, true);
+  const portfolio = useContactPortfolio(contactId, true);
   const canChange = portfolio.data?.pode_alterar === true;
   const members = useAssignableMembers(true);
-  const set = useDefinirCarteira(contactId);
+  const set = useSetPortfolio(contactId);
   const idOfSelector = useId();
 
   const [selected, setSelected] = useState<string>("__sem_dono__");
@@ -83,7 +83,7 @@ export function CartaoDaCarteira({ contactId }: Props) {
                   <option value="__sem_dono__">{t("No owning salesperson")}</option>
                   {(members.data ?? []).map((m) => (
                     <option key={m.user_id} value={m.user_id}>
-                      {rotuloDoMembro(m, t)}
+                      {memberLabel(m, t)}
                     </option>
                   ))}
                 </select>

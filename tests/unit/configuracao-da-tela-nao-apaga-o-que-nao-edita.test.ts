@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { configuracaoAoSalvar } from "@/lib/extensions/configuracao-da-tela";
+import { settingsOnSave } from "@/lib/extensions/configuracao-da-tela";
 import type { ExtensionConfiguration } from "@/lib/extensions/manifest";
 
 describe("configuracaoAoSalvar", () => {
@@ -11,7 +11,7 @@ describe("configuracaoAoSalvar", () => {
       theme: "sage",
     };
 
-    const body = configuracaoAoSalvar(
+    const body = settingsOnSave(
       recorded,
       { density: "compact", show_description: false },
       null,
@@ -29,7 +29,7 @@ describe("configuracaoAoSalvar", () => {
       algo_do_futuro: "preservado",
     } as unknown as ExtensionConfiguration;
 
-    const body = configuracaoAoSalvar(
+    const body = settingsOnSave(
       recorded,
       { density: "compact", show_description: true },
       null,
@@ -43,7 +43,7 @@ describe("configuracaoAoSalvar", () => {
   });
 
   it("saves the chosen palette and keeps the rest of the form", () => {
-    const body = configuracaoAoSalvar(
+    const body = settingsOnSave(
       { density: "comfortable", show_description: true },
       { density: "comfortable", show_description: false, theme: { escolha: "plum" } },
       "plum",
@@ -53,7 +53,7 @@ describe("configuracaoAoSalvar", () => {
   });
 
   it("takes away the `theme` key when the person chooses 'None'", () => {
-    const body = configuracaoAoSalvar(
+    const body = settingsOnSave(
       { density: "comfortable", show_description: true, theme: "sage" },
       { density: "comfortable", show_description: true, theme: { escolha: null } },
       "sage",
@@ -65,7 +65,7 @@ describe("configuracaoAoSalvar", () => {
   });
 
   it("does not record a palette that the manifest does not declare", () => {
-    const body = configuracaoAoSalvar(
+    const body = settingsOnSave(
       { density: "comfortable", show_description: true },
       { density: "comfortable", show_description: true, theme: { escolha: "clay" } },
       null,
@@ -82,7 +82,7 @@ describe("configuracaoAoSalvar", () => {
       show_description: true,
       theme: "sage",
     };
-    configuracaoAoSalvar(
+    settingsOnSave(
       recorded,
       { density: "compact", show_description: false, theme: { escolha: null } },
       "sage",

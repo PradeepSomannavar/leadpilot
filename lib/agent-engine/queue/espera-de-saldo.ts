@@ -1,20 +1,20 @@
 
 import type pg from 'pg';
 
-import { traduzir } from '@/lib/i18n/dicionario';
-import { normalizarIdioma } from '@/lib/i18n/idiomas';
+import { translate } from '@/lib/i18n/dicionario';
+import { normalizeLanguage } from '@/lib/i18n/idiomas';
 
 import { insertInboxItem } from '../db/repository';
 import { rescheduleJob, type JobRow, type Queryable } from './queue';
 
 
-export const JANELA_DA_ESPERA_MS = 6 * 60 * 60_000;
+export const WAIT_WINDOW_MS = 6 * 60 * 60_000;
 
 
-export const PREFIXO_DA_ESPERA = 'waiting for AI provider credit: ';
+export const WAIT_PREFIX = 'waiting for AI provider credit: ';
 
 
-export const TITULO_DO_AVISO = 'The AI is out of balance with the provider';
+export const NOTICE_TITLE = 'The AI is out of balance with the provider';
 
 const WARNING_BODY =
   'Replies to clients are on hold. Top up the balance in the provider\'s account: they\'ll go out on their own once the balance is back, for up to 6 hours. After that, the conversation that wasn\'t answered appears here in the Notification center.';
@@ -39,7 +39,7 @@ function messages(err: unknown): string[] {
 }
 
 
-export function provedorSemSaldo(err: unknown): 'anthropic' | 'openai' | null {
+export function isProviderOutOfCredit(err: unknown): 'anthropic' | 'openai' | null {
   for (const text of messages(err)) {
     for (const f of INSUFFICIENT_BALANCE_PHRASES) if (f.padrao.test(text)) return f.provedor;
   }
@@ -47,28 +47,28 @@ export function provedorSemSaldo(err: unknown): 'anthropic' | 'openai' | null {
 }
 
 
-export function deveEsperarSaldo(
+export function shouldWaitForCredit(
   job: Pick<JobRow, 'created_at'>,
   err: unknown,
   now: number = Date.now(),
 ): boolean {
-  if (provedorSemSaldo(err) === null) return false;
-  return now - new Date(job.created_at).getTime() < JANELA_DA_ESPERA_MS;
+  if (isProviderOutOfCredit(err) === null) return false;
+  return now - new Date(job.created_at).getTime() < WAIT_WINDOW_MS;
 }
 
 
-export function intervaloDaEspera(job: Pick<JobRow, 'created_at'>, now: number = Date.now()): number {
+export function waitInterval(job: Pick<JobRow, 'created_at'>, now: number = Date.now()): number {
   const waiting = now - new Date(job.created_at).getTime();
   return waiting < 30 * 60_000 ? 2 * 60_000 : 10 * 60_000;
 }
 
 
-export function esperouPorSaldo(job: Pick<JobRow, 'last_error'>): boolean {
-  return job.last_error?.startsWith(PREFIXO_DA_ESPERA) ?? false;
+export function waitedForCredit(job: Pick<JobRow, 'last_error'>): boolean {
+  return job.last_error?.startsWith(WAIT_PREFIX) ?? false;
 }
 
 
-export async function adiarAteORecarregar(
+export async function deferUntilTopUp(
   db: Queryable,
   job: Pick<JobRow, 'id' | 'created_at'>,
   workerId: string,
@@ -78,14 +78,14 @@ export async function adiarAteORecarregar(
 ): Promise<JobRow | null> {
   const reason = (messages(err)[0] ?? '').split('\n', 1)[0] ?? '';
   return rescheduleJob(db, job.id, workerId, {
-    delayMs: intervaloDaEspera(job, now),
-    reason: PREFIXO_DA_ESPERA + reason,
+    delayMs: waitInterval(job, now),
+    reason: WAIT_PREFIX + reason,
     acquiredAt,
   });
 }
 
 
-export async function jaNaoHaOQueResponder(
+export async function hasNothingLeftToReplyTo(
   db: Queryable,
   job: Pick<JobRow, 'kind' | 'organization_id' | 'payload'>,
 ): Promise<boolean> {
@@ -107,16 +107,16 @@ async function organizationLanguage(db: Queryable, orgId: string) {
     'select locale from organizations where id = $1',
     [orgId],
   );
-  return normalizarIdioma(rows[0]?.locale ?? null);
+  return normalizeLanguage(rows[0]?.locale ?? null);
 }
 
 
-export async function avisarFaltaDeSaldo(
+export async function notifyOutOfCredit(
   db: Pick<pg.Pool, 'query'>,
   orgId: string,
   err: unknown,
 ): Promise<void> {
-  const provider = provedorSemSaldo(err);
+  const provider = isProviderOutOfCredit(err);
   const language = await organizationLanguage(db, orgId);
   const { rows } = await db.query<{ id: string }>(
     `select id from ai_provider_credentials
@@ -132,8 +132,8 @@ export async function avisarFaltaDeSaldo(
     {
       kind: 'other',
       severity: 'critical',
-      title: traduzir(TITULO_DO_AVISO, language),
-      body: `${traduzir(WARNING_BODY, language)}${provider ? `\n${traduzir('Provider', language)}: ${provider}` : ''}`,
+      title: translate(NOTICE_TITLE, language),
+      body: `${translate(WARNING_BODY, language)}${provider ? `\n${translate('Provider', language)}: ${provider}` : ''}`,
       ...(credential ? { refKind: 'ai_provider_credential', refId: credential } : {}),
     },
     'kind_e_titulo',
@@ -141,13 +141,13 @@ export async function avisarFaltaDeSaldo(
 }
 
 
-export async function encerrarAvisoDeFaltaDeSaldo(db: Queryable, orgId: string): Promise<number> {
+export async function closeOutOfCreditNotice(db: Queryable, orgId: string): Promise<number> {
   const language = await organizationLanguage(db, orgId);
   const { rowCount } = await db.query(
     `update agent_inbox_items
         set status = 'resolved', resolved_at = now()
       where organization_id = $1 and kind = 'other' and status = 'open' and title = $2`,
-    [orgId, traduzir(TITULO_DO_AVISO, language)],
+    [orgId, translate(NOTICE_TITLE, language)],
   );
   return rowCount ?? 0;
 }

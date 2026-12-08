@@ -2,9 +2,9 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/v1/webhooks/cadencia-pixel/[token]/route";
 const m = vi.hoisted(() => ({ ligado: vi.fn(), verificar: vi.fn(), rpc: vi.fn(), eq: vi.fn(), consentimento: false, limite: vi.fn(), falha: vi.fn() }));
-vi.mock("@/lib/cadencias/modulo", () => ({ cadenciasLigadas: m.ligado }));
-vi.mock("@/lib/cadencias/token", () => ({ verifyCadenciaLink: m.verificar }));
-vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: m.limite, registrarFalhaDeToken: m.falha }));
+vi.mock("@/lib/cadencias/modulo", () => ({ cadencesOn: m.ligado }));
+vi.mock("@/lib/cadencias/token", () => ({ verifyCadenceLink: m.verificar }));
+vi.mock("@/lib/auth/rate-limit", () => ({ tokenFailureLimited: m.limite, recordTokenFailure: m.falha }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => {
   const q = { select: () => q, eq: (field: string, value: string) => { m.eq(field, value); return q; }, maybeSingle: async () => ({ data: { id: "inscricao", rastreio_consentido: m.consentimento }, error: null }) };
   return { from: () => q, rpc: m.rpc };

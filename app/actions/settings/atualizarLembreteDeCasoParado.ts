@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -23,16 +23,16 @@ const reminderSchema = z
   })
   .strict();
 
-export type LembreteDeCasoParado = z.infer<typeof reminderSchema>;
-export type LembreteDeCasoParadoResult = { ok: true } | { ok: false; error: string };
+export type StalledCaseReminder = z.infer<typeof reminderSchema>;
+export type StalledCaseReminderResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Saves the ORGANIZATION's stale case reminder cadence — `case-stale-watcher`
  * reads it to flag cases waiting on the team in the Central dashboard.
  */
-export async function atualizarLembreteDeCasoParado(
-  input: LembreteDeCasoParado,
-): Promise<LembreteDeCasoParadoResult> {
+export async function updateStalledCaseReminder(
+  input: StalledCaseReminder,
+): Promise<StalledCaseReminderResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = reminderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
@@ -42,8 +42,8 @@ export async function atualizarLembreteDeCasoParado(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (!canManageCompany(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const next = {
     lembrete_caso_ligado: parsed.data.ligado,
@@ -65,7 +65,7 @@ export async function atualizarLembreteDeCasoParado(
     resourceType: "organization",
     resourceId: activeOrg.orgId,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent") ?? null,
     metadata: next,
   });

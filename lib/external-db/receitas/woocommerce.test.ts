@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { RECEITA_WOOCOMMERCE_PRODUTOS, TETO_ITENS_WOOCOMMERCE } from "./woocommerce";
-import { validarConsultaDeReceita } from "./validador";
+import { WOOCOMMERCE_PRODUCTS_RECIPE, WOOCOMMERCE_ITEM_CAP } from "./woocommerce";
+import { validateRecipeQuery } from "./validador";
 
 describe("woocommerce-produtos recipe", () => {
   it("builds SQL with ? placeholders, never concatenated values", () => {
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { termos: ["camisa"], preco_max: 200, so_em_estoque: true, limite: 3 },
       3,
@@ -27,7 +27,7 @@ describe("woocommerce-produtos recipe", () => {
   });
 
   it("two terms produce two union all blocks", () => {
-    const { sql, valores: valuesLocal } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { termos: ["camisetas", "sorvetes"], limite: 3 },
       3,
@@ -43,7 +43,7 @@ describe("woocommerce-produtos recipe", () => {
   });
 
   it("two-word terms require both words within one AND block", () => {
-    const { sql, valores: valuesLocal2 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal2 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { termos: ["camiseta preta"], limite: 3 },
       3,
@@ -55,7 +55,7 @@ describe("woocommerce-produtos recipe", () => {
   });
 
   it("includes post_excerpt in comparisons", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { termos: ["cueca"], limite: 3 },
       3,
@@ -65,13 +65,13 @@ describe("woocommerce-produtos recipe", () => {
 
   it("validation rejects empty terms", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({ termos: [] }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({ termos: [] }),
     ).toThrow();
   });
 
   it("validation rejects 5 terms; maximum is 4", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({
         termos: ["a", "b", "c", "d", "e"],
       }),
     ).toThrow();
@@ -79,14 +79,14 @@ describe("woocommerce-produtos recipe", () => {
 
   it("validation rejects terms longer than 60 characters", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({
         termos: ["a".repeat(61)],
       }),
     ).toThrow();
   });
 
   it("malicious terms appear only in parameters, never SQL", () => {
-    const { sql, valores: valuesLocal3 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: valuesLocal3 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { termos: ["x' or 1=1 --"], limite: 3 },
       3,
@@ -97,51 +97,51 @@ describe("woocommerce-produtos recipe", () => {
   });
 
   it("valid prefixes are backtick-quoted", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar({ prefixo: "loja_" }, {}, 5);
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar({ prefixo: "loja_" }, {}, 5);
     expect(sql).toContain("`loja_posts`");
     expect(sql).toContain("`loja_postmeta`");
   });
 
   it("Zod rejects invalid prefixes", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosFixos.parse({ prefixo: "wp; drop table" }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosFixos.parse({ prefixo: "wp; drop table" }),
     ).toThrow();
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosFixos.parse({ prefixo: "a".repeat(21) }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosFixos.parse({ prefixo: "a".repeat(21) }),
     ).toThrow();
   });
 
   it("Zod rejects negative prices", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({ preco_max: -1 }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({ preco_max: -1 }),
     ).toThrow();
   });
 
   it("Zod rejects limits above cap", () => {
     expect(() =>
-      RECEITA_WOOCOMMERCE_PRODUTOS.parametrosDaBusca.parse({ limite: TETO_ITENS_WOOCOMMERCE + 1 }),
+      WOOCOMMERCE_PRODUCTS_RECIPE.parametrosDaBusca.parse({ limite: WOOCOMMERCE_ITEM_CAP + 1 }),
     ).toThrow();
   });
 
   it("built SQL passes validation with allowed tables", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar({ prefixo: "wp_" }, {}, 5);
-    const tables = RECEITA_WOOCOMMERCE_PRODUTOS.tabelas({ prefixo: "wp_" });
-    expect(() => validarConsultaDeReceita(sql, tables)).not.toThrow();
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar({ prefixo: "wp_" }, {}, 5);
+    const tables = WOOCOMMERCE_PRODUCTS_RECIPE.tabelas({ prefixo: "wp_" });
+    expect(() => validateRecipeQuery(sql, tables)).not.toThrow();
   });
 
   it("multiple-term union all passes validation with SELECT-only blocks", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { termos: ["camisetas", "sorvetes"], limite: 3 },
       3,
     );
-    const tablesLocal = RECEITA_WOOCOMMERCE_PRODUTOS.tabelas({ prefixo: "wp_" });
-    expect(() => validarConsultaDeReceita(sql, tablesLocal)).not.toThrow();
+    const tablesLocal = WOOCOMMERCE_PRODUCTS_RECIPE.tabelas({ prefixo: "wp_" });
+    expect(() => validateRecipeQuery(sql, tablesLocal)).not.toThrow();
     expect(sql).toContain("union all");
   });
 
   it("absent terms retain one block", () => {
-    const { sql, valores: valuesLocal4 } = RECEITA_WOOCOMMERCE_PRODUTOS.montar({ prefixo: "wp_" }, {}, 5);
+    const { sql, valores: valuesLocal4 } = WOOCOMMERCE_PRODUCTS_RECIPE.montar({ prefixo: "wp_" }, {}, 5);
     expect(sql).toMatch(/^select /i);
     expect(sql).not.toContain("union all");
     expect(valuesLocal4).toContain("product");
@@ -149,7 +149,7 @@ describe("woocommerce-produtos recipe", () => {
   });
 
   it("recentes ordering retains desc without terms", () => {
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: "wp_" },
       { ordem: "recentes" },
       5,
@@ -158,7 +158,7 @@ describe("woocommerce-produtos recipe", () => {
   });
 
   it("description cites terms and [\"camiseta\", \"sorvete\"] examples", () => {
-    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain("termos");
-    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain('["t-shirt", "ice cream"]).');
+    expect(WOOCOMMERCE_PRODUCTS_RECIPE.descricao).toContain("termos");
+    expect(WOOCOMMERCE_PRODUCTS_RECIPE.descricao).toContain('["t-shirt", "ice cream"]).');
   });
 });

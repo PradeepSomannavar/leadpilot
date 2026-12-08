@@ -8,36 +8,36 @@ import { request as httpsRequest } from 'node:https';
 import { isIPv4, isIPv6 } from 'node:net';
 
 import { assertSafeOutboundUrl } from '@/lib/automation/outbound-url';
-import { ipEhEspecial } from '@/lib/automation/outbound-ip';
+import { isSpecialIp } from '@/lib/automation/outbound-ip';
 import { isMediaPathOwnedBy } from '@/lib/messaging/media/upload-validation';
 
-import { formatoDeImagemPorUrl } from './imagem-por-url';
+import { urlImageFormat } from './imagem-por-url';
 
-export const TETO_DE_BYTES_DA_IMAGEM = 5 * 1024 * 1024;
-export const TIMEOUT_DO_DOWNLOAD_MS = 8000;
+export const IMAGE_BYTE_CAP = 5 * 1024 * 1024;
+export const DOWNLOAD_TIMEOUT_MS = 8000;
 
-export type MimeDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
+export type ImageMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
 
-export type ResultadoDownload =
-  | { ok: true; bytes: Buffer; mime: MimeDeImagem }
+export type DownloadResult =
+  | { ok: true; bytes: Buffer; mime: ImageMimeType }
   | { ok: false; motivo: string };
 
 /** Resposta crua da rede. `corpo` entrega pedaços; quem para de ler chama `descartar`. */
-export interface RespostaDeRede {
+export interface NetworkResponse {
   status: number;
   contentType: string | undefined;
   corpo: AsyncIterable<Buffer>;
   descartar: () => void;
 }
 
-export interface DepsDeDownload {
+export interface DownloadDeps {
   resolver: (host: string) => Promise<Array<{ address: string; family: number }>>;
   requisitar: (args: {
     url: URL;
     ip: string;
     family: number;
     timeoutMs: number;
-  }) => Promise<RespostaDeRede>;
+  }) => Promise<NetworkResponse>;
 }
 
 /** Resolver real: `lookup` do DNS com todos os endereços. */
@@ -52,7 +52,7 @@ function requestOfReal(args: {
   ip: string;
   family: number;
   timeoutMs: number;
-}): Promise<RespostaDeRede> {
+}): Promise<NetworkResponse> {
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       args.url,
@@ -96,18 +96,18 @@ function requestOfReal(args: {
   });
 }
 
-const DEPS_REAL: DepsDeDownload = { resolver: resolveOfReal, requisitar: requestOfReal };
+const DEPS_REAL: DownloadDeps = { resolver: resolveOfReal, requisitar: requestOfReal };
 
 /**
  * Escolhe o IP de conexão. Literal de IPv4 é julgado direto; nome é resolvido UMA
  * vez, e se QUALQUER endereço cair em faixa especial a conexão nem é tentada.
  */
-export async function escolherIpSeguro(
+export async function chooseSafeIp(
   host: string,
-  resolveLocal: DepsDeDownload['resolver'],
+  resolveLocal: DownloadDeps['resolver'],
 ): Promise<{ ok: true; ip: string; family: number } | { ok: false; motivo: string }> {
   if (isIPv4(host)) {
-    if (ipEhEspecial(host)) return { ok: false, motivo: 'destino_interno' };
+    if (isSpecialIp(host)) return { ok: false, motivo: 'destino_interno' };
     return { ok: true, ip: host, family: 4 };
   }
   if (isIPv6(host)) return { ok: false, motivo: 'destino_interno' };
@@ -118,7 +118,7 @@ export async function escolherIpSeguro(
     return { ok: false, motivo: 'dns_falhou' };
   }
   if (addressesLocal.length === 0) return { ok: false, motivo: 'dns_falhou' };
-  if (addressesLocal.some((e) => ipEhEspecial(e.address))) return { ok: false, motivo: 'destino_interno' };
+  if (addressesLocal.some((e) => isSpecialIp(e.address))) return { ok: false, motivo: 'destino_interno' };
   const selected = addressesLocal[0]!;
   return { ok: true, ip: selected.address, family: selected.family };
 }
@@ -127,7 +127,7 @@ export async function escolherIpSeguro(
  * Lê o corpo em pedaços e para ao passar do teto. `descartar` solta a conexão; o
  * que não foi lido não é lido.
  */
-export async function lerComTeto(
+export async function readWithLimit(
   body: AsyncIterable<Buffer>,
   cap: number,
   discard: () => void,
@@ -146,7 +146,7 @@ export async function lerComTeto(
 }
 
 /** Bytes mágicos: o conteúdo precisa ser do MIME declarado pela extensão. */
-export function bateComOTipo(bytes: Buffer, mime: MimeDeImagem): boolean {
+export function matchesType(bytes: Buffer, mime: ImageMimeType): boolean {
   switch (mime) {
     case 'image/jpeg':
       return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -163,11 +163,11 @@ export function bateComOTipo(bytes: Buffer, mime: MimeDeImagem): boolean {
   }
 }
 
-export async function baixarImagemSegura(
+export async function downloadImageSafely(
   raw: string,
-  deps: DepsDeDownload = DEPS_REAL,
-): Promise<ResultadoDownload> {
-  const form = formatoDeImagemPorUrl(raw);
+  deps: DownloadDeps = DEPS_REAL,
+): Promise<DownloadResult> {
+  const form = urlImageFormat(raw);
   if (!form.ok) return { ok: false, motivo: form.motivo };
 
   let url: URL;
@@ -178,16 +178,16 @@ export async function baixarImagemSegura(
     return { ok: false, motivo: errorLocal3 instanceof Error ? errorLocal3.message : 'unsafe_url' };
   }
 
-  const destination = await escolherIpSeguro(url.hostname, deps.resolver);
+  const destination = await chooseSafeIp(url.hostname, deps.resolver);
   if (!destination.ok) return destination;
 
-  let reply: RespostaDeRede;
+  let reply: NetworkResponse;
   try {
     reply = await deps.requisitar({
       url,
       ip: destination.ip,
       family: destination.family,
-      timeoutMs: TIMEOUT_DO_DOWNLOAD_MS,
+      timeoutMs: DOWNLOAD_TIMEOUT_MS,
     });
   } catch {
     return { ok: false, motivo: 'download_falhou' };
@@ -209,23 +209,23 @@ export async function baixarImagemSegura(
     return { ok: false, motivo: 'conteudo_nao_e_imagem' };
   }
 
-  let read: Awaited<ReturnType<typeof lerComTeto>>;
+  let read: Awaited<ReturnType<typeof readWithLimit>>;
   try {
-    read = await lerComTeto(reply.corpo, TETO_DE_BYTES_DA_IMAGEM, reply.descartar);
+    read = await readWithLimit(reply.corpo, IMAGE_BYTE_CAP, reply.descartar);
   } catch {
     reply.descartar();
     return { ok: false, motivo: 'download_falhou' };
   }
   if (!read.ok) return read;
 
-  if (!bateComOTipo(read.bytes, form.mime as MimeDeImagem)) {
+  if (!matchesType(read.bytes, form.mime as ImageMimeType)) {
     return { ok: false, motivo: 'conteudo_nao_e_imagem' };
   }
-  return { ok: true, bytes: read.bytes, mime: form.mime as MimeDeImagem };
+  return { ok: true, bytes: read.bytes, mime: form.mime as ImageMimeType };
 }
 
 /** O que `guardarImagemNaConversa` precisa do Storage: só o upload do bucket da conversa. */
-export interface StorageDaConversa {
+export interface ConversationStorage {
   storage: {
     from(bucket: string): {
       upload(
@@ -238,7 +238,7 @@ export interface StorageDaConversa {
 }
 
 const BUCKET_FROM_CONVERSATION = 'whatsapp-media';
-const EXTENSION_OF_MIME: Record<MimeDeImagem, string> = {
+const EXTENSION_OF_MIME: Record<ImageMimeType, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
@@ -248,10 +248,10 @@ const EXTENSION_OF_MIME: Record<MimeDeImagem, string> = {
  * Grava a imagem baixada na pasta da conversa. O nome sai do CONTEÚDO (hash), então
  * repetir a mesma imagem na mesma conversa reaproveita o arquivo:
  */
-export async function guardarImagemNaConversa(
-  admin: StorageDaConversa,
-  input: { tenantId: string; conversationId: string; bytes: Buffer; mime: MimeDeImagem },
-): Promise<{ ok: true; storagePath: string; mime: MimeDeImagem } | { ok: false; motivo: string }> {
+export async function storeImageInConversation(
+  admin: ConversationStorage,
+  input: { tenantId: string; conversationId: string; bytes: Buffer; mime: ImageMimeType },
+): Promise<{ ok: true; storagePath: string; mime: ImageMimeType } | { ok: false; motivo: string }> {
   // Os dois ids vêm do turno, mas o caminho é montado por texto: um id com barra ou `..`
   // faria o arquivo cair em outra pasta, e a posse abaixo só confere o que vem DEPOIS do prefixo.
   const segmentSimple = (s: string) => s !== '' && s !== '.' && s !== '..' && !/[\\/]/.test(s);

@@ -1,23 +1,23 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
-import { valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { attachPipelineFields, valueWithLabel } from "@/lib/automation/campos-do-render";
+import { currencyFieldValue } from "@/lib/leads/campo-de-moeda";
+import { pipelineFields, fieldScope } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export function camposMarcadosNoResumo(settings: Record<string, unknown> | null | undefined): CustomFieldDef[] {
-  return camposDoFunil(settings).filter(
+export function fieldsMarkedForSummary(settings: Record<string, unknown> | null | undefined): CustomFieldDef[] {
+  return pipelineFields(settings).filter(
     (field) =>
       field.mostrar_no_resumo_da_passagem === true &&
-      escopoDoCampo(field) === "negocio" &&
+      fieldScope(field) === "negocio" &&
       field.type !== "file",
   );
 }
 
 
-export interface LeitorDeLinhas {
+export interface RowReader {
   query<L extends Record<string, unknown>>(
     text: string,
     values?: readonly unknown[],
@@ -33,10 +33,10 @@ function textOfValue(
 ): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  const withLabel = valorComRotulo(context, field.key, value);
+  const withLabel = valueWithLabel(context, field.key, value);
   if (Array.isArray(withLabel)) return null;
   if (typeof withLabel === "number") {
-    if (field.type === "currency" && currency !== null) return valorDoCampoDeMoeda(withLabel, currency);
+    if (field.type === "currency" && currency !== null) return currencyFieldValue(withLabel, currency);
     return String(withLabel);
   }
   if (typeof withLabel !== "string") return null;
@@ -45,21 +45,21 @@ function textOfValue(
 }
 
 
-export function camposDoCardParaResumo(
+export function cardFieldsForSummary(
   settings: Record<string, unknown> | null | undefined,
   customFields: unknown,
   options: { moeda?: string | null } = {},
 ): Record<string, string> {
   const output: Record<string, string> = {};
   if (!customFields || typeof customFields !== "object" || Array.isArray(customFields)) return output;
-  const markedItems = camposMarcadosNoResumo(settings);
+  const markedItems = fieldsMarkedForSummary(settings);
   if (markedItems.length === 0) return output;
 
   const values = customFields as Record<string, unknown>;
 
 
   const context: Record<string, unknown> = {};
-  anexarCamposDoFunil(context, markedItems);
+  attachPipelineFields(context, markedItems);
   const currency = options.moeda ?? null;
 
   for (const field of markedItems) {
@@ -91,7 +91,7 @@ async function summaryOfCard(
       .eq("id", card.pipeline_id)
       .maybeSingle();
     const settings = (pipeline as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
-    if (camposMarcadosNoResumo(settings).length === 0) return {};
+    if (fieldsMarkedForSummary(settings).length === 0) return {};
 
 
     const { data: org } = await admin
@@ -101,14 +101,14 @@ async function summaryOfCard(
       .maybeSingle();
     const currency = (org as { currency?: string | null } | null)?.currency ?? null;
 
-    return camposDoCardParaResumo(settings, card.custom_fields, { moeda: currency });
+    return cardFieldsForSummary(settings, card.custom_fields, { moeda: currency });
   } catch {
     return {};
   }
 }
 
 
-export async function camposDoCardDoContato(
+export async function contactCardFields(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null | undefined,
@@ -134,7 +134,7 @@ export async function camposDoCardDoContato(
 }
 
 
-export async function camposDoCardDoLead(
+export async function leadCardFields(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string | null | undefined,
@@ -156,8 +156,8 @@ export async function camposDoCardDoLead(
 }
 
 
-export async function camposDoCardDoContatoNoBanco(
-  reader: LeitorDeLinhas,
+export async function contactCardFieldsInDatabase(
+  reader: RowReader,
   organizationId: string,
   contactId: string | null | undefined,
 ): Promise<Record<string, string>> {
@@ -179,7 +179,7 @@ export async function camposDoCardDoContatoNoBanco(
     );
     const card = rows[0];
     if (!card) return {};
-    return camposDoCardParaResumo(card.settings, card.custom_fields, { moeda: card.moeda });
+    return cardFieldsForSummary(card.settings, card.custom_fields, { moeda: card.moeda });
   } catch {
     return {};
   }

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/revisao-por-km/modulo", () => ({
-  revisaoPorKmLigada: vi.fn(async () => true),
-  revisaoPorKmLigadaComMemo: vi.fn(async () => true),
+  isMileageReviewEnabled: vi.fn(async () => true),
+  isMileageReviewEnabledWithMemo: vi.fn(async () => true),
 }));
 
-import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
-import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
+import { scheduleNextReviewFromWorkflow } from "@/lib/revisao-por-km/pelo-fluxo";
+import { matchesDate } from "@/lib/automation/gatilho-de-data-do-funil";
 
 const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
@@ -60,7 +60,7 @@ describe("Schedule next review through the flow", () => {
       escreveu: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: "2026-10-28" },
     });
 
-    const result = await armarProximaRevisaoPeloFluxo(db, {
+    const result = await scheduleNextReviewFromWorkflow(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
@@ -74,7 +74,7 @@ describe("Schedule next review through the flow", () => {
     const writing = callsLocal.find((c) => c.sql.includes("fn_lead_anotar_campos"));
     expect(writing).toBeDefined();
     expect(writing!.params).toEqual(["org-1", "lead-1", JSON.stringify({ proxima_revisao: "2026-10-28" })]);
-    expect(casaNaData("2026-10-28", "2026-09-28", 30)).toBe(true);
+    expect(matchesDate("2026-10-28", "2026-09-28", 30)).toBe(true);
   });
 
   it("A nonmileage reply neither recalculates nor rearms", async () => {
@@ -83,7 +83,7 @@ describe("Schedule next review through the flow", () => {
       settings: SETTINGS,
     });
 
-    const resultLocal = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal = await scheduleNextReviewFromWorkflow(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "cidade",
@@ -99,7 +99,7 @@ describe("Schedule next review through the flow", () => {
       settings: { fields: FIELDS_OF_PIPELINE },
     });
 
-    const resultLocal2 = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal2 = await scheduleNextReviewFromWorkflow(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
@@ -122,7 +122,7 @@ describe("Schedule next review through the flow", () => {
       },
     });
 
-    const resultLocal3 = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal3 = await scheduleNextReviewFromWorkflow(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
@@ -139,7 +139,7 @@ describe("Schedule next review through the flow", () => {
       escreveu: null,
     });
 
-    const resultLocal4 = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal4 = await scheduleNextReviewFromWorkflow(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
@@ -150,7 +150,7 @@ describe("Schedule next review through the flow", () => {
 
   it("A deal no longer open is not read", async () => {
     const query = vi.fn(async () => ({ rows: [] }));
-    const resultLocal5 = await armarProximaRevisaoPeloFluxo({ query }, {
+    const resultLocal5 = await scheduleNextReviewFromWorkflow({ query }, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",

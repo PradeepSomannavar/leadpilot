@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { lerCorpoComTeto } from "./corpo-com-teto";
+import { readSizeLimitedBody } from "./corpo-com-teto";
 
 const URL_ = "http://localhost/api/v1/qualquer";
 
@@ -32,14 +32,14 @@ async function code(res: Response): Promise<string> {
 
 describe("lerCorpoComTeto", () => {
   it("without content-length and with a small body, accepts (chunked send, HTTP/2)", async () => {
-    const r = await lerCorpoComTeto(request(inParts("o", "i"), {}), 100, { requestId: "r" });
+    const r = await readSizeLimitedBody(request(inParts("o", "i"), {}), 100, { requestId: "r" });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(await r.corpo.text()).toBe("oi");
   });
 
   it("without content-length and above the cap, returns 413 by counting", async () => {
-    const r = await lerCorpoComTeto(
+    const r = await readSizeLimitedBody(
       request(inParts("a".repeat(60), "b".repeat(60)), {}),
       100,
       { requestId: "r" },
@@ -51,7 +51,7 @@ describe("lerCorpoComTeto", () => {
   });
 
   it.each(["abc", "-1", "1.5", "1e3", ""])("invalid content-length (%j) → 400", async (value) => {
-    const r = await lerCorpoComTeto(request("x", { "content-length": value }), 100, {
+    const r = await readSizeLimitedBody(request("x", { "content-length": value }), 100, {
       requestId: "r",
     });
     expect(r.ok).toBe(false);
@@ -71,7 +71,7 @@ describe("lerCorpoComTeto", () => {
       },
       { highWaterMark: 0 },
     );
-    const r = await lerCorpoComTeto(request(bodyLocal, { "content-length": "101" }), 100, {
+    const r = await readSizeLimitedBody(request(bodyLocal, { "content-length": "101" }), 100, {
       requestId: "r",
       acimaDoTeto: "Grande demais.",
     });
@@ -85,7 +85,7 @@ describe("lerCorpoComTeto", () => {
 
   it("at the exact limit, passes with intact text", async () => {
     const text = "a".repeat(100);
-    const r = await lerCorpoComTeto(request(text, { "content-length": "100" }), 100, {
+    const r = await readSizeLimitedBody(request(text, { "content-length": "100" }), 100, {
       requestId: "r",
     });
     expect(r.ok).toBe(true);
@@ -94,7 +94,7 @@ describe("lerCorpoComTeto", () => {
   });
 
   it("stream larger than declared → 413 even below cap", async () => {
-    const r = await lerCorpoComTeto(
+    const r = await readSizeLimitedBody(
       request(inParts("aaaa", "bbbb", "cccc"), { "content-length": "5" }),
       100,
       { requestId: "r", codigo: "codigo_da_rota" },
@@ -111,7 +111,7 @@ describe("lerCorpoComTeto", () => {
     form.append("campo", "valor");
     const serialized = new Response(form);
     const bytes = new Uint8Array(await serialized.arrayBuffer());
-    const r = await lerCorpoComTeto(
+    const r = await readSizeLimitedBody(
       request(bytes, {
         "content-type": serialized.headers.get("content-type") ?? "",
         "content-length": String(bytes.byteLength),

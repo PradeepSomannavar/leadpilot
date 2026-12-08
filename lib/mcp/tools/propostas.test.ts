@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { crmDraftProposal, crmPrepararProposta } from "./propostas";
+import { crmDraftProposal, crmPrepareProposal } from "./propostas";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { avisarQuePropostaPrecisaDeRevisao } from "@/lib/propostas/aviso-de-revisao";
+import { notifyProposalNeedsReview } from "@/lib/propostas/aviso-de-revisao";
 import { audit } from "@/lib/audit";
 import type { McpContext } from "../types";
 
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async () => ({ ok: true })) }));
-vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ avisarQuePropostaPrecisaDeRevisao: vi.fn(async () => undefined) }));
+vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ notifyProposalNeedsReview: vi.fn(async () => undefined) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 interface MessageMock {
@@ -568,7 +568,7 @@ describe("crm_draft_proposal", () => {
       world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    expect(vi.mocked(avisarQuePropostaPrecisaDeRevisao)).toHaveBeenCalledWith(
+    expect(vi.mocked(notifyProposalNeedsReview)).toHaveBeenCalledWith(
       world.ctx.supabase,
       world.ctx.organizationId,
       expect.any(String),
@@ -975,7 +975,7 @@ describe("crm_preparar_proposta", () => {
 
   it("devolve modelos, categorias e instrucao", async () => {
     const world = buildWorldOfTool();
-    const r = (await crmPrepararProposta.handler({}, world.ctx)) as {
+    const r = (await crmPrepareProposal.handler({}, world.ctx)) as {
       modelos?: Array<{ slug: string; nome: string; origem: string }>;
       categorias?: Array<{ chave: string; rotulo: string; orientacao: string }>;
       instrucao?: string;
@@ -1001,7 +1001,7 @@ describe("crm_preparar_proposta", () => {
 
   it("devolve só modelos ativos — o desligado some", async () => {
     const world = buildWorldOfTool({ modelosOcultos: ["site_institucional"] });
-    const r = (await crmPrepararProposta.handler({}, world.ctx)) as {
+    const r = (await crmPrepareProposal.handler({}, world.ctx)) as {
       modelos?: Array<{ slug: string }>;
     };
     expect(r.modelos?.map((m) => m.slug)).not.toContain("site_institucional");
@@ -1010,7 +1010,7 @@ describe("crm_preparar_proposta", () => {
 
   it("com template_slug válido e ativo devolve campos_do_modelo legíveis, sem os calculados", async () => {
     const world = buildWorldOfTool();
-    const r = (await crmPrepararProposta.handler({ template_slug: "site_institucional" }, world.ctx)) as {
+    const r = (await crmPrepareProposal.handler({ template_slug: "site_institucional" }, world.ctx)) as {
       campos_do_modelo?: string[];
     };
     expect(r.campos_do_modelo).toContain("Page list");
@@ -1024,7 +1024,7 @@ describe("crm_preparar_proposta", () => {
   it("com template_slug desligado ou inexistente: recusa com os válidos", async () => {
     const world = buildWorldOfTool({ modelosOcultos: ["automacao"] });
     for (const slug of ["automacao", "modelo_que_nao_existe"]) {
-      const r = (await crmPrepararProposta.handler({ template_slug: slug }, world.ctx)) as {
+      const r = (await crmPrepareProposal.handler({ template_slug: slug }, world.ctx)) as {
         error?: string;
         modelos_validos?: Array<{ slug: string }>;
       };
@@ -1046,7 +1046,7 @@ describe("crm_preparar_proposta", () => {
       },
     };
     const world = buildWorldOfTool();
-    const r = await crmPrepararProposta.handler({}, { ...world.ctx, supabase });
+    const r = await crmPrepareProposal.handler({}, { ...world.ctx, supabase });
     expect(r).toEqual({ error: "Proposals are turned off in this organization." });
   });
 });

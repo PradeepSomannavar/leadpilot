@@ -9,20 +9,20 @@ const h = vi.hoisted(() => ({
 vi.mock("./credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/instalacao/config", () => ({
-  valorDaInstalacao: async (key: string) => ({
+  installationValue: async (key: string) => ({
     valor: h.config.get(key) ?? null,
     fonte: h.config.has(key) ? "banco" : "ausente",
   }),
-  gravarSeAusente: h.gravarSeAusente,
-  gravarPelaTela: h.gravarPelaTela,
+  saveIfAbsent: h.gravarSeAusente,
+  saveFromScreen: h.gravarPelaTela,
 }));
 
 import {
-  CHAVE_DO_ID,
-  CHAVE_DO_SEGREDO,
-  MAXIMO_DE_PERFIS_NO_FILTRO,
-  perfisDaInstalacao,
-  sincronizarWebhookDaInstalacao,
+  ID_KEY,
+  SECRET_KEY,
+  MAX_FILTER_PROFILES,
+  installationProfiles,
+  synchronizeInstallationWebhook,
 } from "./webhook-da-instalacao";
 
 interface Call {
@@ -110,7 +110,7 @@ const writes = () => calls.filter((c) => c.metodo !== "GET");
 describe("Installation profiles", () => {
   it("Reads only active one-click sessions with profiles, deduplicating and excluding the departing profile", async () => {
     const { admin, filtros: filtersLocal } = database(["p2", "p1", "p2"]);
-    expect(await perfisDaInstalacao(admin, "sessao-saindo")).toEqual(["p1", "p2"]);
+    expect(await installationProfiles(admin, "sessao-saindo")).toEqual(["p1", "p2"]);
     expect(filtersLocal[0]).toMatchObject({
       provider: "zernio",
       zernio_credencial_da_instalacao: true,
@@ -124,7 +124,7 @@ describe("Installation profiles", () => {
 describe("Synchronize installation webhook", () => {
   it("First connection: ONE profile-filtered subscription with a secret generated once", async () => {
     const { admin } = database(["p1"]);
-    expect(await sincronizarWebhookDaInstalacao(admin, "k", target)).toBe("w-1");
+    expect(await synchronizeInstallationWebhook(admin, "k", target)).toBe("w-1");
     const [creation, ...rest] = writes();
     expect(rest).toEqual([]);
     expect(creation).toMatchObject({ metodo: "POST", caminho: "webhooks/settings" });
@@ -135,18 +135,18 @@ describe("Synchronize installation webhook", () => {
       isActive: true,
     });
     expect(creation?.corpo).not.toHaveProperty("accountIds");
-    const secretLocal = h.config.get(CHAVE_DO_SEGREDO);
+    const secretLocal = h.config.get(SECRET_KEY);
     expect(secretLocal).toMatch(/^[0-9a-f]{64}$/);
     expect(creation?.corpo?.secret).toBe(secretLocal);
-    expect(h.config.get(CHAVE_DO_ID)).toBe("w-1");
+    expect(h.config.get(ID_KEY)).toBe("w-1");
   });
 
   it("Next connection: only the SAME subscription filter changes without a new subscription or secret", async () => {
-    h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
-    h.config.set(CHAVE_DO_ID, "w-9");
+    h.config.set(SECRET_KEY, "s".repeat(64));
+    h.config.set(ID_KEY, "w-9");
     subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
     const { admin } = database(["p1", "p2"]);
-    expect(await sincronizarWebhookDaInstalacao(admin, "k", target)).toBe("w-9");
+    expect(await synchronizeInstallationWebhook(admin, "k", target)).toBe("w-9");
     expect(writes()).toEqual([
       {
         metodo: "PUT",
@@ -158,12 +158,12 @@ describe("Synchronize installation webhook", () => {
   });
 
   it("Without an active connection, DISABLES the subscription and never sends an empty list meaning ALL profiles", async () => {
-    h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
-    h.config.set(CHAVE_DO_ID, "w-9");
+    h.config.set(SECRET_KEY, "s".repeat(64));
+    h.config.set(ID_KEY, "w-9");
     subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
     const { admin } = database([]);
     expect(
-      await sincronizarWebhookDaInstalacao(admin, "k", { nome: "", excluirSessao: "sessao-1" }),
+      await synchronizeInstallationWebhook(admin, "k", { nome: "", excluirSessao: "sessao-1" }),
     ).toBeNull();
     expect(writes()).toEqual([
       { metodo: "PUT", caminho: "webhooks/settings", corpo: { webhookId: "w-9", isActive: false } },
@@ -174,10 +174,10 @@ describe("Synchronize installation webhook", () => {
   });
 
   it("Removal without a URL does not create a missing subscription", async () => {
-    h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
+    h.config.set(SECRET_KEY, "s".repeat(64));
     const { admin } = database(["p1"]);
     expect(
-      await sincronizarWebhookDaInstalacao(admin, "k", { nome: "", excluirSessao: "s-0" }),
+      await synchronizeInstallationWebhook(admin, "k", { nome: "", excluirSessao: "s-0" }),
     ).toBeNull();
     expect(writes()).toEqual([]);
   });
@@ -185,34 +185,34 @@ describe("Synchronize installation webhook", () => {
   it("A newly generated secret and old subscription at the same URL replace the old subscription", async () => {
     subscriptions = [{ _id: "w-velha", url: URL_OF_ENTRY, isActive: true }];
     const { admin } = database(["p1"]);
-    const id = await sincronizarWebhookDaInstalacao(admin, "k", target);
+    const id = await synchronizeInstallationWebhook(admin, "k", target);
     expect(writes().map((c) => c.metodo)).toEqual(["DELETE", "POST"]);
     expect(writes()[0]?.caminho).toContain("webhookId=w-velha");
     expect(id).not.toBe("w-velha");
   });
 
   it("A connection arriving midway repeats the pass with the new database set", async () => {
-    h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
-    h.config.set(CHAVE_DO_ID, "w-9");
+    h.config.set(SECRET_KEY, "s".repeat(64));
+    h.config.set(ID_KEY, "w-9");
     subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
     const { admin } = database(["p1"], ["p1", "p2"], ["p1", "p2"]);
-    await sincronizarWebhookDaInstalacao(admin, "k", target);
+    await synchronizeInstallationWebhook(admin, "k", target);
     expect(writes().map((c) => c.corpo?.profileIds)).toEqual([["p1"], ["p1", "p2"]]);
   });
 
   it("Above the filter limit, the subscription has NO filter; exactly at the limit, it still filters", async () => {
-    h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
-    h.config.set(CHAVE_DO_ID, "w-9");
+    h.config.set(SECRET_KEY, "s".repeat(64));
+    h.config.set(ID_KEY, "w-9");
     subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
     const profilesLocal = (n: number) =>
       Array.from({ length: n }, (_, i) => `p${String(i).padStart(3, "0")}`);
-    expect(MAXIMO_DE_PERFIS_NO_FILTRO).toBe(50);
+    expect(MAX_FILTER_PROFILES).toBe(50);
 
-    await sincronizarWebhookDaInstalacao(database(profilesLocal(50)).admin, "k", target);
+    await synchronizeInstallationWebhook(database(profilesLocal(50)).admin, "k", target);
     expect(writes()[0]?.corpo?.profileIds).toEqual(profilesLocal(50));
 
     calls = [];
-    expect(await sincronizarWebhookDaInstalacao(database(profilesLocal(51)).admin, "k", target)).toBe("w-9");
+    expect(await synchronizeInstallationWebhook(database(profilesLocal(51)).admin, "k", target)).toBe("w-9");
     expect(writes()).toEqual([
       {
         metodo: "PUT",
@@ -225,7 +225,7 @@ describe("Synchronize installation webhook", () => {
   it("Without encryption for storing the secret, registers nothing", async () => {
     h.gravarSeAusente.mockResolvedValue(null);
     const { admin } = database(["p1"]);
-    await expect(sincronizarWebhookDaInstalacao(admin, "k", target)).rejects.toThrow(/segredo/);
+    await expect(synchronizeInstallationWebhook(admin, "k", target)).rejects.toThrow(/segredo/);
     expect(writes()).toEqual([]);
   });
 });

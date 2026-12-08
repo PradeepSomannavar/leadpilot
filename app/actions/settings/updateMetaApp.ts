@@ -4,12 +4,12 @@ import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { invalidarAppDaMeta } from "@/lib/channels/meta/app";
+import { invalidateMetaApp } from "@/lib/channels/meta/app";
 import { audit } from "@/lib/audit";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/erros/para-operador";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
@@ -59,14 +59,14 @@ async function save(
   // #3747: same rule as `updateGoogleOAuth` — the screen gets an operator-facing
   // message and the raw text stays in the log.
   if (error) {
-    return respostaParaOperador(error, {
+    return operatorResponse(error, {
       contexto: "[meta.app] failed to save the installation app",
     });
   }
 
   // In the SAME process that renders (a VPS has only one app process), so the
   // new credential applies to the next delivery without waiting for the 30s TTL.
-  invalidarAppDaMeta();
+  invalidateMetaApp();
 
   const responseHeaders = await headers();
   await audit({
@@ -79,7 +79,7 @@ async function save(
     // natural key would make the audit INSERT fail with 22P02.
     resourceId: null,
     requestId: responseHeaders.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(responseHeaders) ?? undefined,
+    ip: clientIpFromHeaders(responseHeaders) ?? undefined,
     userAgent: responseHeaders.get("user-agent") ?? undefined,
     actingAsPlatformAdmin: true,
       // WHAT changed, never the value — including the freshly generated verify token.
@@ -115,7 +115,7 @@ const NO_SECRET: UpdateMetaAppResult = { ok: false, error: "app_secret_obrigator
 
 /** Saves the App Secret and generates a verify token the FIRST time. */
 export async function updateMetaApp(input: MetaAppInput): Promise<UpdateMetaAppResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;
 
@@ -180,8 +180,8 @@ export async function updateMetaApp(input: MetaAppInput): Promise<UpdateMetaAppR
 }
 
 /** Generates a NEW verify token, replacing the saved one. */
-export async function rotacionarVerifyTokenDaMeta(): Promise<UpdateMetaAppResult> {
-  const writeCheck = await escritaDeAdminOuRecusa();
+export async function rotateMetaVerifyToken(): Promise<UpdateMetaAppResult> {
+  const writeCheck = await requireAdminWriteOrReject();
   if (!writeCheck.ok) return writeCheck;
   const { user: authUser } = writeCheck.ctx;
 

@@ -5,11 +5,11 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  buscarTabelaDeValores,
-  lerItemPorCodigo,
-  listarItensDaTabela,
+  fetchPriceTable,
+  readItemByCode,
+  listTableItems,
 } from "@/lib/tabela-de-valores/store";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   // for the agent is the tool in the next slice, with its own scope — opening …
   const authz = await requireRole("viewer", { requestId, resource: "tabela_de_valores" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: tableId } = await ctx.params;
   const filter = parameters.safeParse(
@@ -45,11 +45,11 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const pool = getRequestPool();
   const org = authz.org.orgId;
-  const table = await buscarTabelaDeValores(pool, org, tableId);
+  const table = await fetchPriceTable(pool, org, tableId);
   if (!table) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
   if (filter.data.codigo) {
-    const item = await lerItemPorCodigo(pool, org, tableId, filter.data.codigo);
+    const item = await readItemByCode(pool, org, tableId, filter.data.codigo);
     if (!item)
       return fail("not_found", t("Procedure not found in this table."), 404, {
         requestId,
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok({ tabela: table.nome, item }, { requestId, headers });
   }
 
-  const items = await listarItensDaTabela(pool, org, tableId, {
+  const items = await listTableItems(pool, org, tableId, {
     limite: filter.data.limite,
     busca: filter.data.busca ?? null,
   });

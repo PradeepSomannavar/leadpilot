@@ -3,7 +3,7 @@ import type pg from 'pg';
 
 type Queryable = Pick<pg.Pool, 'query'>;
 
-export interface AlvoDoEngajamento {
+export interface EngagementTarget {
   organizationId: string;
   conversationId: string;
 
@@ -11,9 +11,9 @@ export interface AlvoDoEngajamento {
 }
 
 
-export async function agenteJaRespondeuNoAtendimento(
+export async function agentHasRepliedInCustomerService(
   db: Queryable,
-  target: AlvoDoEngajamento,
+  target: EngagementTarget,
 ): Promise<boolean> {
   const { rows } = await db.query<{ respondeu: boolean }>(
     `select exists (

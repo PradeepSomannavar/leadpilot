@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { EXTENSION_CAPABILITIES, PORTA_DA_CAPACIDADE } from "@/lib/extensions/capacidades";
+import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capacidades";
 import { loadExtensionGuide } from "@/lib/extensions/service";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 
@@ -53,13 +53,13 @@ describe("the click route resolves the destination by capability", () => {
     expect(
       responseBody.data?.href,
       `${capability} devolveu ${responseBody.data?.href}: o botão leva a pessoa para o lugar errado`,
-    ).toBe(PORTA_DA_CAPACIDADE[capability].destino);
+    ).toBe(CAPABILITY_PORT[capability].destino);
   });
 
   it("control: all six destinations are distinct", () => {
     // Without this case, a handler returning the same href would pass the preceding test if the
     // map also pointed everything to one place — exactly what went wrong.
-    const destinations = EXTENSION_CAPABILITIES.map((c) => PORTA_DA_CAPACIDADE[c].destino);
+    const destinations = EXTENSION_CAPABILITIES.map((c) => CAPABILITY_PORT[c].destino);
     expect(new Set(destinations).size).toBe(destinations.length);
   });
 

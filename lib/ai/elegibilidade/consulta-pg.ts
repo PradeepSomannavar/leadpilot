@@ -2,9 +2,9 @@
 import type pg from "pg";
 
 import {
-  decidirElegibilidade,
-  montarEstadoDeElegibilidade,
-  type DecisaoDaConversa,
+  decideEligibility,
+  buildEligibilityState,
+  type ConversationDecision,
 } from "./gate";
 
 interface EligibilityRow {
@@ -25,10 +25,10 @@ interface EligibilityRow {
 }
 
 
-export async function decidirElegibilidadeDaConversa(
+export async function decideConversationEligibility(
   pool: pg.Pool,
   input: { organizationId: string; conversationId: string; agora: Date; ttlMs: number },
-): Promise<DecisaoDaConversa | null> {
+): Promise<ConversationDecision | null> {
   const { rows } = await pool.query<EligibilityRow>(
     `select
        cs.metadata                  as channel_metadata,
@@ -54,7 +54,7 @@ export async function decidirElegibilidadeDaConversa(
   const r = rows[0];
   if (r === undefined) return null;
 
-  const estado = montarEstadoDeElegibilidade({
+  const estado = buildEligibilityState({
     orgStatus: r.org_status,
     canalDesativado: r.channel_metadata?.disabled,
     aiGate: r.channel_metadata?.ai_gate,
@@ -74,5 +74,5 @@ export async function decidirElegibilidadeDaConversa(
   });
 
 
-  return { ...decidirElegibilidade(estado), contatoDaEquipe: estado.contatoDaEquipe };
+  return { ...decideEligibility(estado), contatoDaEquipe: estado.contatoDaEquipe };
 }

@@ -1,5 +1,5 @@
 
-export function ancoraAoFecharPainel(
+export function anchorOnDashboardClose(
   bookedInstant: string | null | undefined,
   startOfDay: (d: Date) => Date,
 ): Date | null {

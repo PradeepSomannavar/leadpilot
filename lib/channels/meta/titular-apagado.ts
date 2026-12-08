@@ -5,30 +5,30 @@ import { canonicalPhoneBR } from "../phone-variants";
 
 type Admin = SupabaseClient;
 
-export const MOTIVO_TITULAR_APAGADO = "titular_apagado_a_pedido";
+export const DELETED_DATA_SUBJECT_REASON = "titular_apagado_a_pedido";
 
-export const MOTIVO_CONTATO_ANONIMIZADO = "contato_anonimizado";
+export const ANONYMIZED_CONTACT_REASON = "contato_anonimizado";
 
-export type ApagadosNoLote = ReadonlySet<string>;
+export type BatchDeleted = ReadonlySet<string>;
 
-export interface RespostaDoLote {
-  apagados: ApagadosNoLote;
+export interface BatchResponse {
+  apagados: BatchDeleted;
   erro?: string;
 }
 
-export function telefonesDoLote(phones: readonly string[]): string[] {
+export function batchPhones(phones: readonly string[]): string[] {
   const canon = phones
     .map((t) => canonicalPhoneBR(t))
     .filter((t) => t.trim().length > 0);
   return [...new Set(canon)];
 }
 
-export async function perguntarTitularesApagadosNoLote(
+export async function askDeletedBatchDataSubjects(
   admin: Admin,
   orgId: string,
   phonesLocal: readonly string[],
-): Promise<RespostaDoLote> {
-  const canon = telefonesDoLote(phonesLocal);
+): Promise<BatchResponse> {
+  const canon = batchPhones(phonesLocal);
   if (canon.length === 0) return { apagados: new Set() };
 
   const { data, error } = await admin.rpc(

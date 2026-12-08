@@ -7,7 +7,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-export interface NovoAgendamento {
+export interface NewAppointment {
   event_type_id: string;
   starts_at: string;
   duration_minutes?: number;
@@ -22,11 +22,11 @@ export interface NovoAgendamento {
   team_guest_user_ids?: string[];
 }
 
-export function useMarcarAgendamento() {
+export function useBookAppointment() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (newValue: NovoAgendamento) => {
+    mutationFn: async (newValue: NewAppointment) => {
       return apiClient.post<{ data: { id: string } }>("/api/v1/agenda/agendamentos", newValue);
     },
     onSuccess: () => {

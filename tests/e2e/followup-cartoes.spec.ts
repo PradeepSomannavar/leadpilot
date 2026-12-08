@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-import { zoomAte } from "./utils/canvas-do-fluxo";
+import { zoomTo } from "./utils/canvas-do-fluxo";
 
 const CREDS_PATH = ".e2e-creds.json";
 const ARTIFACTS_DIR = "evidence/followup-cartoes";
@@ -194,7 +194,7 @@ test.describe("the node card tells you what the engine does", () => {
     const [repeatId] = await idByPrefix(page, "repeat");
     if (!conditionId || !classifyId || !repeatId) throw new Error("ids de nó ausentes");
 
-    await zoomAte(page, 1);
+    await zoomTo(page, 1);
     const canvas = await page.getByTestId("flow-canvas").boundingBox();
     if (!canvas) throw new Error("canvas sem bounding box");
     await moveIn(page, conditionId, canvas.x + 300, canvas.y + 150);
@@ -291,7 +291,7 @@ test.describe("the node card tells you what the engine does", () => {
     const [endOfStage, endOfRest] = await idByPrefix(page, "end");
     if (!triggerId || !conditionId || !endOfStage || !endOfRest) throw new Error("ids de nó ausentes");
 
-    await zoomAte(page, 1);
+    await zoomTo(page, 1);
     const canvas = await page.getByTestId("flow-canvas").boundingBox();
     if (!canvas) throw new Error("canvas sem bounding box");
     await moveIn(page, triggerId, canvas.x + 200, canvas.y + 80);

@@ -1,19 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
-import { somenteOProprio, type VisibilityMode } from "@/lib/auth/types";
-import { assumirConversaComEfeitos } from "@/lib/inbox/assumir-conversa";
+import { selfOnly, type VisibilityMode } from "@/lib/auth/types";
+import { takeOverConversationWithEffects } from "@/lib/inbox/assumir-conversa";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export function donoDaConversaDoCadastro(actorLocal: Actor, mode: unknown): string | null {
+export function signupConversationOwner(actorLocal: Actor, mode: unknown): string | null {
   if (actorLocal.type !== "user") return null;
   if (actorLocal.role !== "agent") return null;
-  if (!somenteOProprio(mode)) return null;
+  if (!selfOnly(mode)) return null;
   return actorLocal.id;
 }
 
-export async function atribuirConversaDoCadastroAoCriador(
+export async function assignSignupConversationToCreator(
   supabase: SupabaseClient,
   p: {
     organizationId: string;
@@ -26,10 +26,10 @@ export async function atribuirConversaDoCadastroAoCriador(
 
   const modeLocal = await modeOfVisibility(p.organizationId, p.requestId);
   const actorLocal2 = p.actor;
-  if (!donoDaConversaDoCadastro(actorLocal2, modeLocal)) return false;
+  if (!signupConversationOwner(actorLocal2, modeLocal)) return false;
 
   try {
-    const { conversation, error } = await assumirConversaComEfeitos(supabase, {
+    const { conversation, error } = await takeOverConversationWithEffects(supabase, {
       organizationId: p.organizationId,
       conversationId: p.conversationId,
       actor: actorLocal2,

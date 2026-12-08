@@ -2,20 +2,20 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DoneClient } from "@/app/onboarding/done/_client";
-import type { ItemDoResumo } from "@/lib/onboarding/passos";
+import type { SummaryItem } from "@/lib/onboarding/passos";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/app/actions/onboarding/finishOnboarding", () => ({
   finishOnboarding: vi.fn(async () => ({ ok: true })),
 }));
 
-function item(segment: string, field: { feito?: boolean; pulado?: boolean } = {}): ItemDoResumo {
+function item(segment: string, field: { feito?: boolean; pulado?: boolean } = {}): SummaryItem {
   const { feito: done = true, pulado: skipped = false } = field;
   return { segmento: segment, rotulo: segment, feito: done, pulado: skipped };
 }
 
 
-function allCumpridos(): ItemDoResumo[] {
+function allCumpridos(): SummaryItem[] {
   return [
     item("welcome"),
     item("connect-whatsapp"),
@@ -26,7 +26,7 @@ function allCumpridos(): ItemDoResumo[] {
   ];
 }
 
-function screenLocal(items: ItemDoResumo[], inAr: boolean): string {
+function screenLocal(items: SummaryItem[], inAr: boolean): string {
   render(<DoneClient itens={items} pecas={[]} noAr={inAr} />);
   return document.body.textContent ?? "";
 }

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   VISIBILITY_MODES,
-  atendimentoConfigPatchSchema,
-  mesclarSettingsDeAtendimento,
+  customerServiceConfigPatchSchema,
+  mergeCustomerServiceSettings,
   routingConfigSchema,
 } from "@/lib/schemas/routing";
-import { PRAZO_MAX_MINUTOS_DEVOLUCAO, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
+import { MAX_RETURN_DEADLINE_MINUTES, MIN_DEADLINE_MINUTES } from "@/lib/escalacao/devolucao-automatica";
 import { DEFAULT_VISIBILITY_MODE, type VisibilityMode } from "@/lib/auth/types";
 
 function nextSettings(
@@ -15,7 +15,7 @@ function nextSettings(
 ): Record<string, unknown> {
 
 
-  return mesclarSettingsDeAtendimento(current, atendimentoConfigPatchSchema.parse(body)).settings;
+  return mergeCustomerServiceSettings(current, customerServiceConfigPatchSchema.parse(body)).settings;
 }
 
 describe("service config — routing + visibility on the same port", () => {
@@ -50,7 +50,7 @@ describe("service config — routing + visibility on the same port", () => {
 
 
     expect(() =>
-      atendimentoConfigPatchSchema.parse({
+      customerServiceConfigPatchSchema.parse({
         mode: "manual",
         max_retries: 5,
         backoff_seconds: 60,
@@ -70,7 +70,7 @@ describe("service config — routing + visibility on the same port", () => {
       unanswered_return_minutes: returns_to_rotation,
       ...withoutDeadline
     } = routingConfigSchema.parse(old);
-    expect(atendimentoConfigPatchSchema.parse(old)).toEqual(withoutDeadline);
+    expect(customerServiceConfigPatchSchema.parse(old)).toEqual(withoutDeadline);
   });
 
   it("body WITHOUT unanswered_return_minutes preserves the return to the rotation that was already valid", () => {
@@ -99,7 +99,7 @@ describe("service config — routing + visibility on the same port", () => {
     const nulo = nextSettings(with60, { ...base, unanswered_return_minutes: null });
     expect((nulo.routing as { unanswered_return_minutes: unknown }).unanswered_return_minutes).toBeNull();
     for (const out of [4, 1441, 7.5]) {
-      expect(() => atendimentoConfigPatchSchema.parse({ ...base, unanswered_return_minutes: out })).toThrow();
+      expect(() => customerServiceConfigPatchSchema.parse({ ...base, unanswered_return_minutes: out })).toThrow();
     }
   });
 
@@ -121,9 +121,9 @@ describe("service config — routing + visibility on the same port", () => {
       handoff_return_after_minutes: null,
     });
     expect((next.routing as { handoff_return_after_minutes: unknown }).handoff_return_after_minutes).toBeNull();
-    for (const out of [4, PRAZO_MIN_MINUTOS - 1, PRAZO_MAX_MINUTOS_DEVOLUCAO + 1, 7.5]) {
+    for (const out of [4, MIN_DEADLINE_MINUTES - 1, MAX_RETURN_DEADLINE_MINUTES + 1, 7.5]) {
       expect(() =>
-        atendimentoConfigPatchSchema.parse({ mode: "manual", max_retries: 5, backoff_seconds: 60, handoff_return_after_minutes: out }),
+        customerServiceConfigPatchSchema.parse({ mode: "manual", max_retries: 5, backoff_seconds: 60, handoff_return_after_minutes: out }),
       ).toThrow();
     }
   });
@@ -131,17 +131,17 @@ describe("service config — routing + visibility on the same port", () => {
   it("handoff_return_after_minutes accepts 5,000 minutes (days) — and the 30-day ceiling remains in effect", () => {
     const base = { mode: "manual", max_retries: 5, backoff_seconds: 60 } as const;
     expect(
-      atendimentoConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: 5000 }),
+      customerServiceConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: 5000 }),
       "5.000 minutos são ~3,5 dias: é o caso medido na issue",
     ).toMatchObject({ handoff_return_after_minutes: 5000 });
-    expect(PRAZO_MAX_MINUTOS_DEVOLUCAO).toBe(30 * 24 * 60);
+    expect(MAX_RETURN_DEADLINE_MINUTES).toBe(30 * 24 * 60);
     expect(
-      atendimentoConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO }),
-    ).toMatchObject({ handoff_return_after_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO });
+      customerServiceConfigPatchSchema.parse({ ...base, handoff_return_after_minutes: MAX_RETURN_DEADLINE_MINUTES }),
+    ).toMatchObject({ handoff_return_after_minutes: MAX_RETURN_DEADLINE_MINUTES });
 
 
     expect(() =>
-      atendimentoConfigPatchSchema.parse({ ...base, manual_reply_silence_minutes: PRAZO_MAX_MINUTOS_DEVOLUCAO }),
+      customerServiceConfigPatchSchema.parse({ ...base, manual_reply_silence_minutes: MAX_RETURN_DEADLINE_MINUTES }),
     ).toThrow();
   });
 
@@ -162,7 +162,7 @@ describe("service config — routing + visibility on the same port", () => {
     const nulo = nextSettings(with15, { ...base, manual_reply_silence_minutes: null });
     expect((nulo.routing as { manual_reply_silence_minutes: unknown }).manual_reply_silence_minutes).toBeNull();
     for (const out of [4, 1441, 7.5]) {
-      expect(() => atendimentoConfigPatchSchema.parse({ ...base, manual_reply_silence_minutes: out })).toThrow();
+      expect(() => customerServiceConfigPatchSchema.parse({ ...base, manual_reply_silence_minutes: out })).toThrow();
     }
   });
 });

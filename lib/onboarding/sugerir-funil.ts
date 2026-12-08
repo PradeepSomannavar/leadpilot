@@ -1,14 +1,14 @@
 /** A SUGESTÃO DO QUADRO — o que se pergunta à IA e o que se faz com a resposta. */
-import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
+import { extractJsonObjectFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 import {
-  normalizarProposta,
-  validarProposta,
-  type PropostaDeFunil,
+  normalizeProposal,
+  validateProposal,
+  type PipelineProposal,
 } from "@/lib/onboarding/proposta-de-funil";
-import { PACOTES, PACOTE_PADRAO, type PacoteDeFunil } from "@/lib/onboarding/pacotes-de-funil";
+import { PACKAGES, DEFAULT_PACKAGE, type PipelinePackage } from "@/lib/onboarding/pacotes-de-funil";
 
 /** O que se sabe do negócio quando a sugestão é pedida. */
-export interface ContextoDoNegocio {
+export interface DealContext {
   /** O nome que o dono deu no primeiro passo. */
   nome: string;
   /** O que ele respondeu quando perguntamos o que o negócio faz. */
@@ -27,20 +27,20 @@ const HINTS: Record<string, RegExp> = {
 };
 
 /** O pacote cujo vocabulário mais se parece com o do negócio. */
-export function escolherPacotePorTexto(text: string): PacoteDeFunil {
+export function choosePackageFromText(text: string): PipelinePackage {
   for (const [id, hint] of Object.entries(HINTS)) {
     if (hint.test(text)) {
-      const p = PACOTES.find((x) => x.id === id);
+      const p = PACKAGES.find((x) => x.id === id);
       if (p) return p;
     }
   }
-  return PACOTE_PADRAO;
+  return DEFAULT_PACKAGE;
 }
 
 /** O pedido, em duas partes. */
-export function pedidoDeSugestao(
-  ctx: ContextoDoNegocio,
-  example: PacoteDeFunil,
+export function suggestionRequest(
+  ctx: DealContext,
+  example: PipelinePackage,
 ): { system: string; prompt: string } {
   const steps = [
     '"new" — just reached out, nobody has replied yet',
@@ -71,16 +71,16 @@ export function pedidoDeSugestao(
 }
 
 /** Acha o JSON no que o modelo devolveu. */
-export function extrairJson(text: string): unknown {
-  return extrairObjetoJsonDoTexto(text);
+export function extractJson(text: string): unknown {
+  return extractJsonObjectFromText(text);
 }
 
 /** De onde veio o quadro que a tela vai mostrar. A tela DIZ isto à pessoa. */
-export type Sugestao =
-  | { origem: "ia"; proposta: PropostaDeFunil }
+export type Suggestion =
+  | { origem: "ia"; proposta: PipelineProposal }
   | {
       origem: "pacote";
-      pacote: PacoteDeFunil;
+      pacote: PipelinePackage;
       /**
        * Por que não veio da IA. Vai para a tela em português — a pessoa acabou
        * de configurar uma chave e precisa saber se ela está funcionando.
@@ -89,15 +89,15 @@ export type Sugestao =
     };
 
 /** A geração, injetável — é o único ponto que toca a rede. */
-export type Gerar = (entry: { system: string; prompt: string }) => Promise<string>;
+export type Generate = (entry: { system: string; prompt: string }) => Promise<string>;
 
 /** Pede o quadro à IA e devolve algo aproveitável em TODOS os desfechos. */
-export async function sugerirFunil(ctx: ContextoDoNegocio, generate: Gerar): Promise<Sugestao> {
-  const example = escolherPacotePorTexto(`${ctx.nome} ${ctx.oQueFaz}`);
+export async function suggestPipeline(ctx: DealContext, generate: Generate): Promise<Suggestion> {
+  const example = choosePackageFromText(`${ctx.nome} ${ctx.oQueFaz}`);
 
   let text: string;
   try {
-    text = await generate(pedidoDeSugestao(ctx, example));
+    text = await generate(suggestionRequest(ctx, example));
   } catch (err) {
     return {
       origem: "pacote",
@@ -106,13 +106,13 @@ export async function sugerirFunil(ctx: ContextoDoNegocio, generate: Gerar): Pro
     };
   }
 
-  const raw = extrairJson(text);
+  const raw = extractJson(text);
   if (!raw || typeof raw !== "object") {
     return { origem: "pacote", pacote: example, porque: "the response didn't come in the expected format" };
   }
 
-  const proposal = normalizarProposta(raw as { nome?: unknown; etapas?: unknown });
-  const verdict = validarProposta(proposal);
+  const proposal = normalizeProposal(raw as { nome?: unknown; etapas?: unknown });
+  const verdict = validateProposal(proposal);
   if (!verdict.ok) {
     return { origem: "pacote", pacote: example, porque: verdict.erros.join(" ") };
   }

@@ -3,9 +3,9 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  montarTracoDoTurno,
-  registrarTracoDoTurno,
-  type EntradaDoTraco,
+  buildTurnTrace,
+  recordTurnTrace,
+  type TraceInput,
 } from "@/lib/agent-engine/agent/traco-do-turno";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
@@ -28,7 +28,7 @@ const org = randomUUID();
 const contact = randomUUID();
 const job = randomUUID();
 
-function entry(extra: Partial<EntradaDoTraco> = {}): EntradaDoTraco {
+function entry(extra: Partial<TraceInput> = {}): TraceInput {
   return {
     organizationId: org,
     jobId: job,
@@ -80,7 +80,7 @@ afterAll(async () => {
 
 describe("registerTracoDoTurno in a real bank", () => {
   it("writes the actual shift line with the SHIFT model and job aggregates", async () => {
-    await registrarTracoDoTurno(pool, montarTracoDoTurno(entry()), logThatReprova);
+    await recordTurnTrace(pool, buildTurnTrace(entry()), logThatReprova);
 
     const { rows } = await pool.query(
       "select status, provider, model, messages_sent, tokens_in, tokens_out, ferramentas, is_dry_run from agent_turn_traces where job_id = $1",
@@ -102,9 +102,9 @@ describe("registerTracoDoTurno in a real bank", () => {
   });
 
   it("repeating the same job UPDATE the line instead of duplicating", async () => {
-    await registrarTracoDoTurno(
+    await recordTurnTrace(
       pool,
-      montarTracoDoTurno(
+      buildTurnTrace(
         entry({ status: "failed", model: "modelo-da-retentativa", errorMessage: "caiu" }),
       ),
       logThatReprova,
@@ -121,9 +121,9 @@ describe("registerTracoDoTurno in a real bank", () => {
 
   it("the preview records with its own key, marked as preview, and saves the model", async () => {
     const run = `run-${randomUUID()}`;
-    await registrarTracoDoTurno(
+    await recordTurnTrace(
       pool,
-      montarTracoDoTurno(entry({ jobId: null, previewRunId: run, isDryRun: true })),
+      buildTurnTrace(entry({ jobId: null, previewRunId: run, isDryRun: true })),
       logThatReprova,
     );
 

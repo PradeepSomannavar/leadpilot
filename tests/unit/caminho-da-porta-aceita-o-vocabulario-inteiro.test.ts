@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EXTENSION_CAPABILITIES, PORTA_DA_CAPACIDADE } from "@/lib/extensions/capacidades";
+import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capacidades";
 import { checkCompatibility } from "@/lib/extensions/manifest";
 import { openRequestSchema } from "@/lib/extensions/requests";
 
@@ -28,13 +28,13 @@ describe("door path accepts entire vocabulary", () => {
   );
 
   it.each([...EXTENSION_CAPABILITIES])("%s has port in host map", (capacity) => {
-    expect(PORTA_DA_CAPACIDADE[capacity]?.destino).toBeTruthy();
+    expect(CAPABILITY_PORT[capacity]?.destino).toBeTruthy();
   });
 
   it.each([...EXTENSION_CAPABILITIES])(
     "%s is supported when its permission is declared",
     (capacity) => {
-      const permission = PORTA_DA_CAPACIDADE[capacity].permissao;
+      const permission = CAPABILITY_PORT[capacity].permissao;
       const compat = checkCompatibility({
         ...manifestBase,
         permissions: [permission],

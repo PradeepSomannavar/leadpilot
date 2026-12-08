@@ -12,16 +12,16 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
     c.display_name || c.phone_number || "?",
 }));
 vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
-  useContinuarPorOutroNumero: () => ({ mutate, isPending: false }),
+  useContinueFromAnotherNumber: () => ({ mutate, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
-  usePreviaDaTransferencia: () => ({ data: undefined, isSuccess: false }),
+  useTransferPreview: () => ({ data: undefined, isSuccess: false }),
 }));
 vi.mock("@/hooks/inbox/useConversasDoContato", () => ({
-  useConversasDoContato: () => ({ data: undefined, isSuccess: false }),
+  useContactConversations: () => ({ data: undefined, isSuccess: false }),
 }));
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -50,7 +50,7 @@ vi.mock("@/components/ui/select", () => {
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
 
-import { NumeroForaDoAr } from "./NumeroForaDoAr";
+import { OfflineNumber } from "./NumeroForaDoAr";
 
 const session = (id: string, status: string, phone: string | null = `5571${id}`) => ({
   id,
@@ -63,7 +63,7 @@ const session = (id: string, status: string, phone: string | null = `5571${id}`)
 function mount(contactPhone: string | null = "5571988887777") {
   const onOpenConversation = vi.fn();
   render(
-    <NumeroForaDoAr
+    <OfflineNumber
       conversationId="conv-a"
       channelSessionId="a"
       contactId="contato-1"

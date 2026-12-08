@@ -5,16 +5,16 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-  ehNomeDeAgenteRepetido,
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+  isDuplicateAgentName,
 } from "@/lib/ai/agents/nome-repetido";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   agentPatchSchema,
   AGENT_CONFIG_DEFAULTS,
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -89,10 +89,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
   if (writeLimit) return writeLimit;
 
   let rawBody: unknown;
@@ -202,8 +202,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (updErr || !updated) {
     // The SAME index as creation: renaming to a name already used by the organization
     // violates `ai_agents_name_unique` (#3952).
-    if (ehNomeDeAgenteRepetido(updErr)) {
-      return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
+    if (isDuplicateAgentName(updErr)) {
+      return fail(AGENT_NAME_IN_USE_CODE, t(AGENT_NAME_IN_USE), 409, { requestId });
     }
     return fail("internal_error", "Error updating agent.", 500, { requestId });
   }
@@ -245,10 +245,10 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
   if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 

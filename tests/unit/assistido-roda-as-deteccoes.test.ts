@@ -29,7 +29,7 @@ vi.mock('@/lib/agent-engine/agent/agent-config', async (importOriginal) => ({
   loadConversationAgentConfig: mocks.conversationAgent,
 
 
-  escolherAgenteDoNumero: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
+  chooseAgentForNumber: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
 }));
 vi.mock('@/lib/agent-engine/agent/reply-drafts', () => ({ generateReplyDraft: mocks.draft }));
 vi.mock('@/lib/atendimento/fronteira-server', () => ({
@@ -44,8 +44,8 @@ vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
 }));
 vi.mock('@/lib/agent-engine/agent/aviso-de-escalacao', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  avisarLeadDaEscalacao: mocks.aviso,
-  avisarLeadLendoOContato: mocks.avisoLendo,
+  notifyLeadOfEscalation: mocks.aviso,
+  notifyLeadAfterLoadingContact: mocks.avisoLendo,
 }));
 vi.mock('@/lib/agent-engine/cron/scheduler', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -57,28 +57,28 @@ vi.mock('@/lib/agent-engine/edge/crm/get-lead-context', async (importOriginal) =
 }));
 
 vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
-  ...await importOriginal<Record<string, unknown>>(), comercialExigeHumano: vi.fn(async () => false),
+  ...await importOriginal<Record<string, unknown>>(), commercialRequiresHuman: vi.fn(async () => false),
 }));
 vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
-  lerCamadasDaOrg: vi.fn(async () => ({})),
-  camadaLigada: vi.fn(() => false),
+  readOrganizationLayers: vi.fn(async () => ({})),
+  isLayerEnabled: vi.fn(() => false),
 }));
 vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({
-  fusoDaOrganizacao: vi.fn(async () => 'UTC'),
+  organizationTimeZone: vi.fn(async () => 'UTC'),
 }));
 vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({
-  decidirElegibilidadeDaConversa: mocks.elegibilidade,
+  decideConversationEligibility: mocks.elegibilidade,
 }));
 vi.mock('@/lib/agent-engine/pacing/store', () => ({
   loadChannelKnobs: vi.fn(async () => ({ knobs: {} })),
 }));
 vi.mock('@/lib/agent-engine/pacing/engine', () => ({
-  janelaDeEnvioAberta: () => true,
-  proximaAberturaDaJanela: vi.fn(),
+  isSendWindowOpen: () => true,
+  nextWindowOpening: vi.fn(),
 }));
 vi.mock('@/lib/agent-engine/pacing/aviso-de-janela', () => ({
-  resolverAvisoDeJanela: vi.fn(async () => 0),
-  avisarJanelaFechada: vi.fn(),
+  resolveWindowNotice: vi.fn(async () => 0),
+  notifyWindowClosed: vi.fn(),
 }));
 vi.mock('@/lib/agent-engine/agent/playbook', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -90,7 +90,7 @@ vi.mock('@/lib/agent-engine/agent/playbook', async (importOriginal) => ({
 import {
   createInboundTurnHandler,
   runAgentTurn,
-  TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT,
+  SUSPECTED_OPT_OUT_HANDOFF_TITLE,
   type InboundTurnDeps,
 } from '@/lib/agent-engine/agent/inbound-turn';
 
@@ -342,7 +342,7 @@ describe('wiring — detection comes BEFORE bypass to draft', () => {
 
   it('createInboundTurnHandler (inbound) detect before draft', () => {
     const t = excerpt('export function createInboundTurnHandler(');
-    const det = t.indexOf('deteccoesDeterministicasDoAssistido(');
+    const det = t.indexOf('assistedModeDeterministicDetections(');
     const draft = t.indexOf('generateReplyDraft(');
     expect(det, 'o ramo assistido do handler não roda as detecções').toBeGreaterThan(-1);
     expect(draft, 'o rascunho sumiu do ramo assistido').toBeGreaterThan(det);
@@ -350,7 +350,7 @@ describe('wiring — detection comes BEFORE bypass to draft', () => {
 
   it('executeTurnoDoAgente detects it before drafting, and the follow-up enters the branch', () => {
     const t = excerpt('async function executarTurnoDoAgente(');
-    const det = t.indexOf('deteccoesDeterministicasDoAssistido(');
+    const det = t.indexOf('assistedModeDeterministicDetections(');
     const draft = t.indexOf('generateReplyDraft(');
     expect(det, 'o ramo assistido do turno não roda as detecções').toBeGreaterThan(-1);
     expect(draft).toBeGreaterThan(det);
@@ -380,7 +380,7 @@ describe('the suspected opt-out warning only describes the action that exists (#
     expect(opts.reason, 'este caso só mede o handoff de suspeita de opt-out').toBe(
       'suspected_optout',
     );
-    expect(opts.inboxTitle).toBe(TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT);
+    expect(opts.inboxTitle).toBe(SUSPECTED_OPT_OUT_HANDOFF_TITLE);
 
     expect(opts.passagem).toEqual(
       expect.objectContaining({ origem: 'opt_out_provavel', motivoCodigo: 'suspected_optout' }),
@@ -423,7 +423,7 @@ describe('the suspected opt-out warning only describes the action that exists (#
     const opts = optionsOfHandoff();
     expect(opts.reason).toBe('suspected_optout');
     expect(opts.inboxTitle, 'os dois caminhos dizem a MESMA coisa').toBe(
-      TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT,
+      SUSPECTED_OPT_OUT_HANDOFF_TITLE,
     );
     expect(opts.passagem).toEqual(
       expect.objectContaining({ origem: 'opt_out_provavel', motivoCodigo: 'suspected_optout' }),
@@ -457,7 +457,7 @@ describe('the suspected opt-out warning only describes the action that exists (#
       const restaurado = `inboxTitle: 'Suspeita de opt-out — ${['confirmar', 'bloqueio', 'do', 'contato'].join(' ')} no CRM',`;
       expect(PROHIBITED.test(restaurado)).toBe(true);
 
-      expect(PROHIBITED.test(`inboxTitle: '${TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT}',`)).toBe(false);
+      expect(PROHIBITED.test(`inboxTitle: '${SUSPECTED_OPT_OUT_HANDOFF_TITLE}',`)).toBe(false);
     });
   });
 });

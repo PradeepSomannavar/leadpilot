@@ -9,10 +9,10 @@ import type { NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { createClient } from "@/lib/supabase/server";
 import type { Conversation } from "@/lib/types/messaging";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const supabase = await createClient();
@@ -114,7 +114,7 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
 
   // The log shown in the UI (invariant 3: an invisible log is a dead log).
   // Only `admin` can read the audit entry above; this one appears in the conversation panel.
-  await registrarTrocaDeComando({
+  await recordControlChange({
     supabase,
     organizationId: org.orgId,
     conversationId: id,

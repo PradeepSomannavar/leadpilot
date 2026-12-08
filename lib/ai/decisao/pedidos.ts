@@ -1,36 +1,36 @@
 
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { scrubMessage } from "@/lib/sentry/scrub";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-import { MODELO_DO_JEV, type FalhaDaDecisao, type Pergunta, type Resposta } from "./cliente";
-import type { ConfigDoJev, EstadoQuePergunta } from "./config";
-import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
-import { decidirNoPonto, type DependenciasDoPonto } from "./ponto";
+import { JEV_MODEL, type DecisionFailure, type Question, type Answer } from "./cliente";
+import type { JevConfig, QueryingTaskState } from "./config";
+import { canTry, recordFailure, recordSuccess } from "./disjuntor";
+import { decideAtPoint, type PointDependencies } from "./ponto";
 import {
-  estadoEfetivoDaTarefa,
-  PEDIDOS_DO_CLIENTE,
-  TAREFA_DO_PEDIDO_DE_HUMANO,
-  TAREFA_DO_PEDIDO_PARA_PARAR,
+  effectiveTaskState,
+  CUSTOMER_REQUESTS,
+  HUMAN_REQUEST_TASK,
+  STOP_REQUEST_TASK,
 } from "./tarefas";
-import { codigoDoErroDoJev } from "./textos";
+import { jevErrorCode } from "./textos";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-export const TAREFAS_DOS_PEDIDOS = [TAREFA_DO_PEDIDO_DE_HUMANO, TAREFA_DO_PEDIDO_PARA_PARAR] as const;
-export type IdDoPedido = (typeof TAREFAS_DOS_PEDIDOS)[number]["id"];
+export const REQUEST_TASKS = [HUMAN_REQUEST_TASK, STOP_REQUEST_TASK] as const;
+export type RequestId = (typeof REQUEST_TASKS)[number]["id"];
 
 
-export const CORTE_DO_PEDIDO = { humano: 0.9, opt_out: 0.8 } as const satisfies Record<IdDoPedido, number>;
+export const REQUEST_THRESHOLD = { humano: 0.9, opt_out: 0.8 } as const satisfies Record<RequestId, number>;
 
 
 const RULE_SAID_NO = "nao";
 
-const QUESTIONS: Record<IdDoPedido, Pergunta> = {
+const QUESTIONS: Record<RequestId, Question> = {
   humano: {
     tipo: "noul",
     instrucao:
@@ -52,7 +52,7 @@ const QUESTIONS: Record<IdDoPedido, Pergunta> = {
 };
 
 
-export const AVISOS_DOS_PEDIDOS = {
+export const REQUEST_NOTICES = {
   humano: {
     kind: "jev_pedido_de_humano",
     titulo: "A client seems to be asking to talk to a person",
@@ -65,10 +65,10 @@ export const AVISOS_DOS_PEDIDOS = {
     corpo:
       "Jev detected, in a client's message, a request to stop receiving messages that today's rule didn't recognize. Open the conversation and check. If the client really wants to stop receiving messages, take over the conversation so the assistant stops replying, and ask them to reply STOP — that is how the contact gets blocked. Jev never blocks anyone.",
   },
-} as const satisfies Record<IdDoPedido, { kind: InboxKind; titulo: string; corpo: string }>;
+} as const satisfies Record<RequestId, { kind: InboxKind; titulo: string; corpo: string }>;
 
 
-export const AVISOS_DA_REGRA = {
+export const RULE_NOTICES = {
   humano: {
     kind: "jev_pedido_de_humano",
     titulo: "A client asked to talk to a person in a voice message",
@@ -81,13 +81,13 @@ export const AVISOS_DA_REGRA = {
     corpo:
       "Today's rule recognized, in the transcription of a client's voice message, a request to stop receiving messages. Open the conversation and check. Transcribing a voice message doesn't block the contact: if the client really wants to stop receiving messages, take over the conversation so the assistant stops replying, and ask them to reply STOP — that is how the contact gets blocked.",
   },
-} as const satisfies Record<IdDoPedido, { kind: InboxKind; titulo: string; corpo: string }>;
+} as const satisfies Record<RequestId, { kind: InboxKind; titulo: string; corpo: string }>;
 
 
-export type RegraPegou = Readonly<Record<IdDoPedido, boolean>>;
+export type RuleMatch = Readonly<Record<RequestId, boolean>>;
 
 
-export interface FatosDoTurno {
+export interface TurnFacts {
 
   atendimentoExterno: boolean;
 
@@ -103,7 +103,7 @@ export interface FatosDoTurno {
 }
 
 
-export function turnoRodaria(f: FatosDoTurno): boolean {
+export function wouldRunTurn(f: TurnFacts): boolean {
   return (
     !f.atendimentoExterno &&
     f.sessaoTemQuemAtenda &&
@@ -114,32 +114,32 @@ export function turnoRodaria(f: FatosDoTurno): boolean {
   );
 }
 
-export interface PedidoAPerguntar {
-  id: IdDoPedido;
-  estado: EstadoQuePergunta;
-  pergunta: Pergunta;
+export interface RequestToAsk {
+  id: RequestId;
+  estado: QueryingTaskState;
+  pergunta: Question;
 }
 
 
-export function pedidosAPerguntar(config: ConfigDoJev, ruleMatched: RegraPegou): PedidoAPerguntar[] {
-  return TAREFAS_DOS_PEDIDOS.flatMap((task) => {
-    const state = estadoEfetivoDaTarefa(config, task);
+export function requestsToAsk(config: JevConfig, ruleMatched: RuleMatch): RequestToAsk[] {
+  return REQUEST_TASKS.flatMap((task) => {
+    const state = effectiveTaskState(config, task);
     return state === "desligada" || ruleMatched[task.id] ? [] : [{ id: task.id, estado: state, pergunta: QUESTIONS[task.id] }];
   });
 }
 
 
-export function rotuloDoPedido(id: IdDoPedido, noul: number): "sim" | "nao" {
-  return noul >= CORTE_DO_PEDIDO[id] ? "sim" : "nao";
+export function requestLabel(id: RequestId, noul: number): "sim" | "nao" {
+  return noul >= REQUEST_THRESHOLD[id] ? "sim" : "nao";
 }
 
 
-function yesProbability(response: Resposta | undefined): number | null {
+function yesProbability(response: Answer | undefined): number | null {
   if (response?.tipo !== "noul") return null;
   return Number.isFinite(response.noul) && response.noul >= 0 && response.noul <= 1 ? response.noul : null;
 }
 
-export interface EntradaDosPedidos {
+export interface RequestsInput {
   organizationId: string;
   conversationId: string;
   messageId: string;
@@ -150,35 +150,35 @@ export interface EntradaDosPedidos {
   mensagem: string;
 
   idioma: Idioma;
-  config: ConfigDoJev;
-  regraPegou: RegraPegou;
-  turno: FatosDoTurno;
+  config: JevConfig;
+  regraPegou: RuleMatch;
+  turno: TurnFacts;
 }
 
-export interface PedidoRespondido {
-  id: IdDoPedido;
-  estado: EstadoQuePergunta;
+export interface AnsweredRequest {
+  id: RequestId;
+  estado: QueryingTaskState;
 
   noul: number;
   rotulo: "sim" | "nao";
 }
 
 
-export interface PedidosObservados {
-  entrada: EntradaDosPedidos;
+export interface ObservedRequests {
+  entrada: RequestsInput;
 
-  respondidos: PedidoRespondido[];
+  respondidos: AnsweredRequest[];
 
   nova: boolean;
 }
 
 
-export async function observarPedidos(
+export async function observeRequests(
   admin: Admin,
-  e: EntradaDosPedidos,
-  deps: DependenciasDoPonto = {},
-): Promise<PedidosObservados> {
-  const nothing: PedidosObservados = { entrada: e, respondidos: [], nova: false };
+  e: RequestsInput,
+  deps: PointDependencies = {},
+): Promise<ObservedRequests> {
+  const nothing: ObservedRequests = { entrada: e, respondidos: [], nova: false };
 
 
   if (e.contactId) {
@@ -196,21 +196,21 @@ export async function observarPedidos(
     }
   }
   try {
-    if (e.mensagem.trim() === "" || !turnoRodaria(e.turno)) return nothing;
-    const toAsk = pedidosAPerguntar(e.config, e.regraPegou);
+    if (e.mensagem.trim() === "" || !wouldRunTurn(e.turno)) return nothing;
+    const toAsk = requestsToAsk(e.config, e.regraPegou);
     if (toAsk.length === 0) return nothing;
 
-    const target = { organizationId: e.organizationId, tarefa: PEDIDOS_DO_CLIENTE.purpose };
-    if (!podeTentar(target)) return nothing;
+    const target = { organizationId: e.organizationId, tarefa: CUSTOMER_REQUESTS.purpose };
+    if (!canTry(target)) return nothing;
 
-    const questions: { [id in IdDoPedido]?: Pergunta } = {};
+    const questions: { [id in RequestId]?: Question } = {};
     for (const p of toAsk) questions[p.id] = p.pergunta;
-    const r = await decidirNoPonto(
+    const r = await decideAtPoint(
       { organizationId: e.organizationId, estado: scrubMessage(e.mensagem), perguntas: questions },
       deps,
     );
     if (!r.ok) {
-      registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+      recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
       if (r.motivo !== "sem_credencial") {
         logger.warn("Jev não respondeu sobre os pedidos do cliente; nada muda no atendimento", {
           organization_id: e.organizationId,
@@ -223,15 +223,15 @@ export async function observarPedidos(
 
     const answered = toAsk.flatMap(({ id, estado: state }) => {
       const noul = yesProbability(r.respostas[id]);
-      return noul === null ? [] : [{ id, estado: state, noul, rotulo: rotuloDoPedido(id, noul) }];
+      return noul === null ? [] : [{ id, estado: state, noul, rotulo: requestLabel(id, noul) }];
     });
     if (answered.length < toAsk.length) {
-      registrarFalha(target, "resposta_ilegivel", Date.now());
+      recordFailure(target, "resposta_ilegivel", Date.now());
       logger.warn("Jev respondeu a um pedido do cliente fora de uma probabilidade", {
         organization_id: e.organizationId,
       });
     } else {
-      registrarSucesso(target);
+      recordSuccess(target);
     }
     const newItem = await save(admin, e, answered, r);
     return { entrada: e, respondidos: answered, nova: newItem };
@@ -247,8 +247,8 @@ export async function observarPedidos(
 
 async function save(
   admin: Admin,
-  e: EntradaDosPedidos,
-  answered: readonly PedidoRespondido[],
+  e: RequestsInput,
+  answered: readonly AnsweredRequest[],
   r: { modelo: string; latenciaMs: number; uso: { tokensDeEntrada: number; tokensDeSaida: number } },
 ): Promise<boolean> {
   let newItem = false;
@@ -281,7 +281,7 @@ async function save(
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
-    purpose: PEDIDOS_DO_CLIENTE.purpose,
+    purpose: CUSTOMER_REQUESTS.purpose,
     provider: "typesafe",
     model: `typesafe/${r.modelo}`,
     input_tokens: r.uso.tokensDeEntrada,
@@ -310,13 +310,13 @@ async function save(
 }
 
 
-export interface OClimaDaMensagem {
+export interface MessageMood {
 
   chamouUmaPessoa: boolean;
 }
 
 
-export interface AConversaAgora {
+export interface CurrentConversation {
 
   encerrada: boolean;
 
@@ -324,11 +324,11 @@ export interface AConversaAgora {
 }
 
 
-export async function avisarAEquipe(
+export async function notifyTeam(
   admin: Admin,
-  o: PedidosObservados,
-  sentiment: OClimaDaMensagem,
-  readConversation: () => Promise<AConversaAgora | null>,
+  o: ObservedRequests,
+  sentiment: MessageMood,
+  readConversation: () => Promise<CurrentConversation | null>,
 ): Promise<void> {
   if (!o.nova) return;
   const e = o.entrada;
@@ -341,23 +341,23 @@ export async function avisarAEquipe(
   for (const p of toNotify) {
     if (conversation?.encerrada === true) continue;
     if (p.id === "humano" && conversation?.comUmaPessoa === true) continue;
-    await saveCentralNotification(admin, e, AVISOS_DOS_PEDIDOS[p.id]);
+    await saveCentralNotification(admin, e, REQUEST_NOTICES[p.id]);
   }
 }
 
 
-export async function avisarPelaRegra(
+export async function notifyByRule(
   admin: Admin,
   e: { organizationId: string; conversationId: string; idioma: Idioma },
-  ids: readonly IdDoPedido[],
-  readConversation: () => Promise<AConversaAgora | null>,
+  ids: readonly RequestId[],
+  readConversation: () => Promise<CurrentConversation | null>,
 ): Promise<void> {
   if (ids.length === 0) return;
   const conversation = await readConversation().catch(() => null);
   for (const id of ids) {
     if (conversation?.encerrada === true) continue;
     if (id === "humano" && conversation?.comUmaPessoa === true) continue;
-    await saveCentralNotification(admin, e, AVISOS_DA_REGRA[id]);
+    await saveCentralNotification(admin, e, RULE_NOTICES[id]);
   }
 }
 
@@ -367,7 +367,7 @@ async function saveCentralNotification(
   e: { organizationId: string; conversationId: string; idioma: Idioma },
   warning: { kind: InboxKind; titulo: string; corpo: string },
 ): Promise<void> {
-  const text = { title: traduzir(warning.titulo, e.idioma), body: traduzir(warning.corpo, e.idioma) };
+  const text = { title: translate(warning.titulo, e.idioma), body: translate(warning.corpo, e.idioma) };
   try {
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: e.organizationId,
@@ -407,20 +407,20 @@ async function saveCentralNotification(
 }
 
 
-async function saveActionableFailure(admin: Admin, e: EntradaDosPedidos, failure: FalhaDaDecisao): Promise<void> {
+async function saveActionableFailure(admin: Admin, e: RequestsInput, failure: DecisionFailure): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
-    purpose: PEDIDOS_DO_CLIENTE.purpose,
+    purpose: CUSTOMER_REQUESTS.purpose,
     provider: "typesafe",
-    model: `typesafe/${MODELO_DO_JEV}`,
+    model: `typesafe/${JEV_MODEL}`,
     input_tokens: 0,
     output_tokens: 0,
     cost_cents: 0,
     latency_ms: failure.latenciaMs ?? null,
     status: "erro",
-    error_code: codigoDoErroDoJev(failure.motivo),
+    error_code: jevErrorCode(failure.motivo),
     http_status: failure.status,
     origem_da_escolha: "jev_observacao",
   });

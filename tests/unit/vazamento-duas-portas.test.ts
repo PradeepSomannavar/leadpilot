@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
+import { detectInternalLeak } from "@/lib/agent-engine/guardrails/vazamento-interno";
 
 describe("port 1 — opaque identifier is form, not word", () => {
   it.each([
@@ -8,7 +8,7 @@ describe("port 1 — opaque identifier is form, not word", () => {
     ["uuid maiúsculo", "Registrado sob 550E8400-E29B-41D4-A716-446655440000."],
     ["uuid no meio da frase", "Anotei em 6ba7b810-9dad-11d1-80b4-00c04fd430c8, tudo certo."],
   ])("barra: %s", (n, text) => {
-    expect(detectarVazamentoInterno(text).achou).toBe(true);
+    expect(detectInternalLeak(text).achou).toBe(true);
   });
 });
 
@@ -18,13 +18,13 @@ describe("port 2 — opaque error code", () => {
     ["SQLSTATE depois do código", "23505 é o erro que apareceu."],
     ["código PostgREST", "Retornou PGRST116, tente de novo."],
   ])("barra: %s", (n, text) => {
-    expect(detectarVazamentoInterno(text).achou).toBe(true);
+    expect(detectInternalLeak(text).achou).toBe(true);
   });
 
   it("canonical code with underscore was already blocked before (it is not a new regression)", () => {
 
 
-    expect(detectarVazamentoInterno("Não consegui: resume_requires_person.").categorias).toContain(
+    expect(detectInternalLeak("Não consegui: resume_requires_person.").categorias).toContain(
       "snake_case",
     );
   });
@@ -40,11 +40,11 @@ describe("what the gate CANNOT block — the customer's vocabulary", () => {
     ["telefone", "Ligo no 11 98765-4321 amanhã."],
     ["código de rastreio", "Rastreio BR123456789BR, chega quarta."],
   ])("let it pass: %s", (n, text) => {
-    const r = detectarVazamentoInterno(text);
+    const r = detectInternalLeak(text);
     expect(r.achou, `barrado por ${r.categorias.join(",")}: ${r.termos.join(", ")}`).toBe(false);
   });
 
   it("five digits ALONE are not an error (the discriminator is the neighborhood)", () => {
-    expect(detectarVazamentoInterno("Sua nota fiscal 23505 foi emitida.").achou).toBe(false);
+    expect(detectInternalLeak("Sua nota fiscal 23505 foi emitida.").achou).toBe(false);
   });
 });

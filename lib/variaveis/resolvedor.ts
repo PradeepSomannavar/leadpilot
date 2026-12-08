@@ -1,40 +1,40 @@
-import { valorComRotulo } from "@/lib/automation/campos-do-render";
-import { COLUNAS_DE_CPF_DO_CONTATO, resolveField } from "@/lib/automation/conditions";
-import { opcoesDoRender } from "@/lib/automation/opcoes-do-render";
-import { horaNoFuso } from "@/lib/campanhas/relogio";
-import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
-import { formatarValorComModificadorDeData } from "@/lib/i18n/data-na-mensagem";
-import { MODIFICADOR_DA_VARIAVEL } from "@/lib/texto/modificador-da-variavel";
-import { RESERVA_DA_VARIAVEL } from "@/lib/texto/reserva-da-variavel";
+import { valueWithLabel } from "@/lib/automation/campos-do-render";
+import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
+import { renderOptions } from "@/lib/automation/opcoes-do-render";
+import { hourInTimeZone } from "@/lib/campanhas/relogio";
+import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
+import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";
+import { VARIABLE_MODIFIER } from "@/lib/texto/modificador-da-variavel";
+import { VARIABLE_FALLBACK } from "@/lib/texto/reserva-da-variavel";
 
-import { variavelDoCatalogo, type Resolvedor } from "./catalogo";
+import { catalogVariable, type Resolver } from "./catalogo";
 
-export const MARCACAO_DE_VARIAVEL = new RegExp(
-  String.raw`\{\{\s*([\w.]+)\s*${RESERVA_DA_VARIAVEL}${MODIFICADOR_DA_VARIAVEL}\}\}`,
+export const VARIABLE_MARKUP = new RegExp(
+  String.raw`\{\{\s*([\w.]+)\s*${VARIABLE_FALLBACK}${VARIABLE_MODIFIER}\}\}`,
   "g",
 );
 
-export function marcacoesNoTexto(text: string): string[] {
-  return [...text.matchAll(MARCACAO_DE_VARIAVEL)].map((m) => (m[1] ?? "").toLowerCase());
+export function markupInText(text: string): string[] {
+  return [...text.matchAll(VARIABLE_MARKUP)].map((m) => (m[1] ?? "").toLowerCase());
 }
 
-export type QuandoVazio = "vazio" | "literal" | "remover" | "pular";
+export type WhenEmpty = "vazio" | "literal" | "remover" | "pular";
 
-export interface InstanteDoEnvio {
+export interface SendInstant {
   instante: Date;
   fuso: string;
 }
 
-export interface OpcoesDaResolucao {
-  fonte: Resolvedor;
-  quandoVazio?: QuandoVazio;
-  agora?: InstanteDoEnvio;
+export interface ResolutionOptions {
+  fonte: Resolver;
+  quandoVazio?: WhenEmpty;
+  agora?: SendInstant;
   formatarValor?: (value: string) => string;
   blindarValores?: boolean;
   desblindarValores?: boolean;
 }
 
-export interface ResultadoDaResolucao {
+export interface ResolutionResult {
   texto: string;
   vazias: string[];
   desconhecidas: string[];
@@ -48,12 +48,12 @@ interface Read {
   bloqueada?: boolean;
 }
 
-export interface ContextoDeVariaveis extends Record<string, unknown> {
+export interface VariableContext extends Record<string, unknown> {
   nome?: string | null;
   telefone?: string | null;
   email?: string | null;
   saudacao?: string | null;
-  contact?: ContatoNomeavel | null;
+  contact?: NameableContact | null;
   lead?: Record<string, unknown> | null;
   camposDoNegocio?: Record<string, unknown> | null;
   camposDoContato?: Record<string, unknown> | null;
@@ -68,29 +68,29 @@ const ALIASES: Readonly<Record<string, string>> = {
 
 const ONLY_OF_TEAM: ReadonlySet<string> = new Set([
   "contact.address_book_name",
-  ...COLUNAS_DE_CPF_DO_CONTATO,
+  ...CONTACT_CPF_COLUMNS,
 ]);
 
 const KEYS_OF_PROTOTYPE: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
-export const CHAVE_BLINDADA = "{\u2060";
+export const PROTECTED_BRACE = "{\u2060";
 
-export const ABERTURA_DE_BLOCO = /\{\{#\s*([\w.]+)\s*\}\}/;
+export const BLOCK_OPENING = /\{\{#\s*([\w.]+)\s*\}\}/;
 
 const BLOCK_REMOVED = "\u0000";
 
-export function saudacaoDaHora(now: Date, timezone: string): string {
-  const time = horaNoFuso(now, timezone);
+export function timeBasedGreeting(now: Date, timezone: string): string {
+  const time = hourInTimeZone(now, timezone);
   if (time < 12) return "Good morning";
   if (time < 18) return "Good afternoon";
   return "Good evening";
 }
 
-export function resolverVariaveis(
+export function resolveVariables(
   textLocal: string,
-  context: ContextoDeVariaveis,
-  options: OpcoesDaResolucao,
-): ResultadoDaResolucao {
+  context: VariableContext,
+  options: ResolutionOptions,
+): ResolutionResult {
   const whenEmpty = options.quandoVazio ?? "literal";
   const emptyItems = new Set<string>();
   const unknownItems = new Set<string>();
@@ -100,7 +100,7 @@ export function resolverVariaveis(
 
   const body = resolveBlocks(textLocal, context, options);
 
-  for (const brand of body.matchAll(MARCACAO_DE_VARIAVEL)) {
+  for (const brand of body.matchAll(VARIABLE_MARKUP)) {
     const start = brand.index ?? cursor;
     output += body.slice(cursor, start);
     cursor = start + brand[0].length;
@@ -149,7 +149,7 @@ export function resolverVariaveis(
   output += body.slice(cursor);
   if (removed) output = output.replace(/^\s+/, "");
   if (output.includes(BLOCK_REMOVED)) output = textWithoutRowOfBlockRemoved(output);
-  if (options.desblindarValores) output = output.replaceAll(CHAVE_BLINDADA, "{");
+  if (options.desblindarValores) output = output.replaceAll(PROTECTED_BRACE, "{");
 
   return {
     texto: output,
@@ -159,19 +159,19 @@ export function resolverVariaveis(
   };
 }
 
-function prepareValue(valueLocal: string, optionsLocal: OpcoesDaResolucao): string {
+function prepareValue(valueLocal: string, optionsLocal: ResolutionOptions): string {
   const formatted = optionsLocal.formatarValor ? optionsLocal.formatarValor(valueLocal) : valueLocal;
-  return optionsLocal.blindarValores ? formatted.replaceAll("{", CHAVE_BLINDADA) : formatted;
+  return optionsLocal.blindarValores ? formatted.replaceAll("{", PROTECTED_BRACE) : formatted;
 }
 
 function resolveBlocks(
   textLocal2: string,
-  contextLocal: ContextoDeVariaveis,
-  optionsLocal2: OpcoesDaResolucao,
+  contextLocal: VariableContext,
+  optionsLocal2: ResolutionOptions,
 ): string {
   let outputLocal = textLocal2;
   for (let passes = 0; passes < 50; passes += 1) {
-    const opens = ABERTURA_DE_BLOCO.exec(outputLocal);
+    const opens = BLOCK_OPENING.exec(outputLocal);
     if (!opens || opens.index === undefined) return outputLocal;
     const name = opens[1] ?? "";
     if (name === "") return outputLocal;
@@ -192,8 +192,8 @@ function resolveBlocks(
 
 function blockStays(
   nameLocal: string,
-  contextLocal2: ContextoDeVariaveis,
-  optionsLocal3: OpcoesDaResolucao,
+  contextLocal2: VariableContext,
+  optionsLocal3: ResolutionOptions,
 ): boolean {
   const readLocal2 = readLocal(nameLocal, contextLocal2, optionsLocal3);
   if (readLocal2.pendente || readLocal2.valor !== null) return true;
@@ -216,15 +216,15 @@ function textWithoutRowOfBlockRemoved(textLocal3: string): string {
 function withModifier(
   valueLocal2: string,
   modifierLocal: string | undefined,
-  contextLocal3: ContextoDeVariaveis,
+  contextLocal3: VariableContext,
 ): string {
   if (modifierLocal === undefined) return valueLocal2;
-  return formatarValorComModificadorDeData(valueLocal2, modifierLocal, opcoesDoRender(contextLocal3));
+  return formatValueWithDateModifier(valueLocal2, modifierLocal, renderOptions(contextLocal3));
 }
 
-function readLocal(rawLocal2: string, contextLocal4: ContextoDeVariaveis, optionsLocal4: OpcoesDaResolucao): Read {
+function readLocal(rawLocal2: string, contextLocal4: VariableContext, optionsLocal4: ResolutionOptions): Read {
   const nameLocal2 = rawLocal2.toLowerCase();
-  const entry = variavelDoCatalogo(nameLocal2);
+  const entry = catalogVariable(nameLocal2);
   const known = entry?.disponivelEm.includes(optionsLocal4.fonte) ?? false;
 
   if (!known) {
@@ -243,7 +243,7 @@ function readLocal(rawLocal2: string, contextLocal4: ContextoDeVariaveis, option
     }
     case "saudacao": {
       if (optionsLocal4.agora) {
-        return { valor: saudacaoDaHora(optionsLocal4.agora.instante, optionsLocal4.agora.fuso), conhecida: known };
+        return { valor: timeBasedGreeting(optionsLocal4.agora.instante, optionsLocal4.agora.fuso), conhecida: known };
       }
       const ready = textNotEmpty(contextLocal4.saudacao);
       return ready !== null ? { valor: ready, conhecida: known } : { valor: null, conhecida: known, pendente: true };
@@ -268,8 +268,8 @@ function readLocal(rawLocal2: string, contextLocal4: ContextoDeVariaveis, option
 
 function readPath(
   nameLocal3: string,
-  contextLocal5: ContextoDeVariaveis,
-  source: Resolvedor,
+  contextLocal5: VariableContext,
+  source: Resolver,
   knownLocal: boolean,
 ): Read {
   if (ONLY_OF_TEAM.has(nameLocal3)) return { valor: null, conhecida: knownLocal, bloqueada: true };
@@ -278,8 +278,8 @@ function readPath(
   if (root === "lead") {
     if (source === "automacao") {
       const valueLocal3 = resolveField(contextLocal5, nameLocal3);
-      const keyLocal = chaveDoCampoPersonalizado(nameLocal3);
-      const readable = keyLocal === null ? valueLocal3 : valorComRotulo(contextLocal5, keyLocal, valueLocal3);
+      const keyLocal = customFieldKey(nameLocal3);
+      const readable = keyLocal === null ? valueLocal3 : valueWithLabel(contextLocal5, keyLocal, valueLocal3);
       return { valor: textOfValue(readable), conhecida: knownLocal };
     }
     return { valor: readMap(contextLocal5.camposDoNegocio ?? contextLocal5.lead, nameLocal3), conhecida: knownLocal };
@@ -289,8 +289,8 @@ function readPath(
   }
   // contact.*
   const valueLocal4 = resolveField(contextLocal5, nameLocal3);
-  const keyLocal2 = chaveDoCampoPersonalizado(nameLocal3);
-  const readableLocal = keyLocal2 === null ? valueLocal4 : valorComRotulo(contextLocal5, keyLocal2, valueLocal4);
+  const keyLocal2 = customFieldKey(nameLocal3);
+  const readableLocal = keyLocal2 === null ? valueLocal4 : valueWithLabel(contextLocal5, keyLocal2, valueLocal4);
   return { valor: textOfValue(readableLocal), conhecida: knownLocal };
 }
 
@@ -334,8 +334,8 @@ function textOfValue(valueLocal6: unknown): string | null {
   return textLocal5.trim() === "" ? null : textLocal5;
 }
 
-function nameComplete(contextLocal6: ContextoDeVariaveis): string | null {
-  return nomeDoContato(contextLocal6.contact) ?? textNotEmpty(contextLocal6.nome);
+function nameComplete(contextLocal6: VariableContext): string | null {
+  return contactName(contextLocal6.contact) ?? textNotEmpty(contextLocal6.nome);
 }
 
 function firstName(nameLocal4: string | null): string | null {
@@ -351,7 +351,7 @@ function textNotEmpty(valueLocal7: unknown): string | null {
 }
 
 function shortcutOfFieldOfDeal(
-  contextLocal7: ContextoDeVariaveis,
+  contextLocal7: VariableContext,
   nameLocal5: string,
 ): string | null {
   if (nameLocal5.includes(".") || ALIASES[nameLocal5] !== undefined) return null;
@@ -359,10 +359,10 @@ function shortcutOfFieldOfDeal(
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) return null;
   if (!Object.hasOwn(fields, nameLocal5)) return null;
   const valueLocal8 = (fields as Record<string, unknown>)[nameLocal5];
-  return textOfValue(valorComRotulo(contextLocal7, nameLocal5, valueLocal8));
+  return textOfValue(valueWithLabel(contextLocal7, nameLocal5, valueLocal8));
 }
 
-export function chaveDoCampoPersonalizado(pathLocal2: string): string | null {
+export function customFieldKey(pathLocal2: string): string | null {
   if (!pathLocal2.includes(".")) return ALIASES[pathLocal2] === undefined ? pathLocal2 : null;
   const [rootLocal, middle, keyLocal4] = pathLocal2.split(".");
   if (!keyLocal4 || middle !== "custom_fields") return null;

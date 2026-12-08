@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { conversaoDeNascimentoMetaHandler } from "@/lib/conversoes/nascimento-meta.handler";
-import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
-import { conversaoDeQualificacaoHandler } from "@/lib/conversoes/qualificacao.handler";
-import { conversaoDeEtapaMetaHandler } from "@/lib/conversoes/etapa-meta.handler";
+import { metaLeadCreationConversionHandler } from "@/lib/conversoes/nascimento-meta.handler";
+import { saleConversionHandler } from "@/lib/conversoes/envio.handler";
+import { qualificationConversionHandler } from "@/lib/conversoes/qualificacao.handler";
+import { metaStageConversionHandler } from "@/lib/conversoes/etapa-meta.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
+import { readCredential } from "@/lib/plataformas-de-anuncio/credenciais";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ lerCredencial: vi.fn() }));
+vi.mock("@/lib/plataformas-de-anuncio/credenciais", () => ({ readCredential: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
@@ -128,7 +128,7 @@ function admin(
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.useFakeTimers({ now: new Date(NOW), toFake: ["Date"] });
-  vi.mocked(lerCredencial).mockResolvedValue({
+  vi.mocked(readCredential).mockResolvedValue({
     ok: true,
     credencial: {
       datasetId: "1234567890",
@@ -147,7 +147,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("does not resend the same click by the legacy consumer of another lead", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { cliqueJaRegistrado: true });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "skipped",
       detail: "clique_assumido_pelo_novo_consumidor",
     });
@@ -159,7 +159,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("organization without activation does not create claim or POST", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: [null] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "skipped",
       detail: "lead_submitted_desativado",
     });
@@ -170,7 +170,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("activation is only valid for later leads and does not bring old ones back", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: ["2026-10-04T02:00:00Z"] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "skipped",
       detail: "anterior_ativacao",
     });
@@ -181,7 +181,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("deactivation after claim blocks POST and resets the ledger", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: [ACTIVATION, null] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "skipped",
       detail: "lead_submitted_desativado",
     });
@@ -197,7 +197,7 @@ describe("Causal Birth LeadSubmitted", () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: ["2026-10-04T01:00:30Z"] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(
-      await conversaoDeNascimentoMetaHandler.handle(
+      await metaLeadCreationConversionHandler.handle(
         row({
           event_type: "ad_conversion.retry_requested",
           payload: { event_name: "LeadSubmitted" },
@@ -214,7 +214,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("error reading the retry schedule configuration, without treating it as deactivation", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { erroNaLeitura: 1 });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "retry",
       detail: "leitura_da_ativacao",
     });
@@ -225,7 +225,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("read failure after claim releases lease and schedule retry", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { erroNaLeitura: 2 });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "retry",
       detail: "leitura_da_ativacao",
     });
@@ -241,7 +241,7 @@ describe("Causal Birth LeadSubmitted", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const otherOrg = "77777777-7777-4777-8777-777777777777";
     expect(
-      await conversaoDeNascimentoMetaHandler.handle(row({ organization_id: otherOrg })),
+      await metaLeadCreationConversionHandler.handle(row({ organization_id: otherOrg })),
     ).toMatchObject({
       status: "skipped",
       detail: "lead_submitted_desativado",
@@ -256,7 +256,7 @@ describe("Causal Birth LeadSubmitted", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const result = await conversaoDeNascimentoMetaHandler.handle(row());
+    const result = await metaLeadCreationConversionHandler.handle(row());
 
     expect(result.status).toBe("skipped");
     expect(fetchSpy).toHaveBeenCalledOnce();
@@ -292,7 +292,7 @@ describe("Causal Birth LeadSubmitted", () => {
     const db = admin({ meta_capi_lead_birth_v1: proof });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "error",
       detail: "recusado_pela_plataforma",
     });
@@ -315,7 +315,7 @@ describe("Causal Birth LeadSubmitted", () => {
   ])("%s does not call Meta", async (nameLocal, metadata) => {
     const db = admin(metadata);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    const result = await conversaoDeNascimentoMetaHandler.handle(row());
+    const result = await metaLeadCreationConversionHandler.handle(row());
     expect(result).toMatchObject({ status: "skipped", detail: "sem_prova_causal" });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(db.rpc).not.toHaveBeenCalledWith("fn_claim_meta_lead_submitted", expect.anything());
@@ -324,7 +324,7 @@ describe("Causal Birth LeadSubmitted", () => {
   it("test with click different from persisted message failed closed", async () => {
     const db = admin({ meta_capi_lead_birth_v1: { ...proof, ctwa_clid: "outro-clique" } });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "skipped",
       detail: "prova_nao_confere_com_mensagem",
     });
@@ -337,7 +337,7 @@ describe("Causal Birth LeadSubmitted", () => {
       meta_capi_lead_birth_v1: { ...proof, captured_at: "2026-10-03T01:00:00.000Z" },
     });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "skipped",
       detail: "prova_nao_confere_com_mensagem",
     });
@@ -352,7 +352,7 @@ describe("Causal Birth LeadSubmitted", () => {
       error: null,
     });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
+    expect(await metaLeadCreationConversionHandler.handle(row())).toMatchObject({
       status: "error",
       detail: "ledger_invalido",
     });
@@ -365,8 +365,8 @@ describe("Causal Birth LeadSubmitted", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
       .mockResolvedValueOnce(new Response('{"events_received":1}', { status: 200 }));
-    expect((await conversaoDeNascimentoMetaHandler.handle(row())).status).toBe("retry");
-    expect((await conversaoDeNascimentoMetaHandler.handle(row())).status).toBe("skipped");
+    expect((await metaLeadCreationConversionHandler.handle(row())).status).toBe("retry");
+    expect((await metaLeadCreationConversionHandler.handle(row())).status).toBe("skipped");
     const ids = fetchSpy.mock.calls.map(
       ([, init]) => JSON.parse(String((init as RequestInit).body)).data[0].event_id,
     );
@@ -380,11 +380,11 @@ describe("Causal Birth LeadSubmitted", () => {
   it("ignore legacy entity_kind and resend another event", async () => {
     admin({ meta_capi_lead_birth_v1: proof });
     expect(
-      (await conversaoDeNascimentoMetaHandler.handle(row({ entity_kind: "lead" }))).status,
+      (await metaLeadCreationConversionHandler.handle(row({ entity_kind: "lead" }))).status,
     ).toBe("skipped");
     expect(
       (
-        await conversaoDeNascimentoMetaHandler.handle(
+        await metaLeadCreationConversionHandler.handle(
           row({
             event_type: "ad_conversion.retry_requested",
             payload: { event_name: `MetaEtapa:${MESSAGE}` },
@@ -400,8 +400,8 @@ describe("Causal Birth LeadSubmitted", () => {
       event_type: "ad_conversion.retry_requested",
       payload: { event_name: "LeadSubmitted" },
     });
-    expect((await conversaoDeVendaHandler.handle(retry)).detail).toBe("outro_evento");
-    expect((await conversaoDeQualificacaoHandler.handle(retry)).detail).toBe("outro_evento");
-    expect((await conversaoDeEtapaMetaHandler.handle(retry)).detail).toBe("outro_evento");
+    expect((await saleConversionHandler.handle(retry)).detail).toBe("outro_evento");
+    expect((await qualificationConversionHandler.handle(retry)).detail).toBe("outro_evento");
+    expect((await metaStageConversionHandler.handle(retry)).detail).toBe("outro_evento");
   });
 });

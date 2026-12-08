@@ -1,17 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 
 import {
-  exigirMesDeAberturaComVaga,
-  garantirDiaComVagaNoMes,
-  irParaOMesDoPainel,
-  mesDaChave,
+  requireOpeningMonthWithAvailability,
+  ensureAvailableDayInMonth,
+  goToDashboardMonth,
+  monthFromKey,
 } from "./agenda-mes-com-vaga";
 
 const DAYS_BY_WEEK = 7;
 
-export const MARCA_DE_HIDRATACAO = "__reactFiber$";
+export const HYDRATION_MARKER = "__reactFiber$";
 
-export async function aguardarGradeHidratada(page: Page, ceiling = 25_000): Promise<void> {
+export async function waitForHydratedGrid(page: Page, ceiling = 25_000): Promise<void> {
   const columns = page.locator('[data-testid^="coluna-dia-"]');
   await expect(
     columns.first(),
@@ -25,7 +25,7 @@ export async function aguardarGradeHidratada(page: Page, ceiling = 25_000): Prom
           .getByTestId("periodo-seguinte")
           .evaluate(
             (el, brand) => Object.keys(el).some((k) => k.startsWith(brand)),
-            MARCA_DE_HIDRATACAO,
+            HYDRATION_MARKER,
           )
           .catch(() => false),
       {
@@ -39,9 +39,9 @@ export async function aguardarGradeHidratada(page: Page, ceiling = 25_000): Prom
     .toBe(true);
 }
 
-export async function irParaASemanaSeguinte(page: Page): Promise<string[]> {
-  await aguardarGradeHidratada(page);
-  const before = await diasDesenhados(page);
+export async function goToNextWeek(page: Page): Promise<string[]> {
+  await waitForHydratedGrid(page);
+  const before = await renderedDays(page);
 
   const weekOfBrowser = await sundayOfClock(page);
   const suspicion =
@@ -54,7 +54,7 @@ export async function irParaASemanaSeguinte(page: Page): Promise<string[]> {
   await page.getByTestId("periodo-seguinte").click();
 
   await expect
-    .poll(async () => (await diasDesenhados(page))[0] ?? "", {
+    .poll(async () => (await renderedDays(page))[0] ?? "", {
       timeout: 20_000,
       message:
         "a grade não trocou de semana depois do clique em `periodo-seguinte` " +
@@ -63,7 +63,7 @@ export async function irParaASemanaSeguinte(page: Page): Promise<string[]> {
     })
     .not.toBe(before[0] ?? "");
 
-  const after = await diasDesenhados(page);
+  const after = await renderedDays(page);
   expect(
     after.length,
     "a semana desenhada não tem sete dias — o recorte da grade mudou de forma",
@@ -71,21 +71,21 @@ export async function irParaASemanaSeguinte(page: Page): Promise<string[]> {
   return after;
 }
 
-export async function irParaASemanaDoCompromisso(page: Page, instanteISO: string): Promise<string> {
+export async function goToAppointmentWeek(page: Page, instanteISO: string): Promise<string> {
   const day = await page.evaluate((iso) => {
     const d = new Date(iso);
     const dd = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
   }, instanteISO);
 
-  await aguardarGradeHidratada(page);
+  await waitForHydratedGrid(page);
 
   for (let jump = 0; jump < 4; jump++) {
-    if ((await diasDesenhados(page)).includes(day)) return day;
-    await irParaASemanaSeguinte(page);
+    if ((await renderedDays(page)).includes(day)) return day;
+    await goToNextWeek(page);
   }
   expect(
-    await diasDesenhados(page),
+    await renderedDays(page),
     `a grade não chegou à semana de ${day} em quatro saltos — o compromisso está ` +
       "fora da janela que a tela sabe desenhar",
   ).toContain(day);
@@ -101,7 +101,7 @@ async function sundayOfClock(page: Page): Promise<string> {
   });
 }
 
-export async function diasDesenhados(page: Page): Promise<string[]> {
+export async function renderedDays(page: Page): Promise<string[]> {
   return (
     await page
       .locator('[data-testid^="coluna-dia-"]')
@@ -111,17 +111,17 @@ export async function diasDesenhados(page: Page): Promise<string[]> {
   ).sort();
 }
 
-export async function escolherDiaDesenhado(page: Page, days: readonly string[]): Promise<string> {
-  await exigirMesDeAberturaComVaga(page);
+export async function chooseRenderedDay(page: Page, days: readonly string[]): Promise<string> {
+  await requireOpeningMonthWithAvailability(page);
   expect(
     days.length,
     "a semana desenhada veio vazia — sem ela não há como escolher um dia que a grade mostre",
   ).toBeGreaterThan(0);
 
-  const target = mesDaChave([...days].sort()[0]!);
-  await irParaOMesDoPainel(page, target);
+  const target = monthFromKey([...days].sort()[0]!);
+  await goToDashboardMonth(page, target);
 
-  const candidates = await garantirDiaComVagaNoMes(
+  const candidates = await ensureAvailableDayInMonth(
     page,
     (key) => days.includes(key),
     `nenhum dia da semana desenhada (${days.join(", ")}) tem vaga no mês de ${target} — ` +
@@ -137,14 +137,14 @@ async function daysCheios(
   page: Page,
   options: { teto?: number; meses?: number } = {},
 ): Promise<string[]> {
-  await exigirMesDeAberturaComVaga(page);
+  await requireOpeningMonthWithAvailability(page);
   const today = await page.evaluate(() => {
     const d = new Date();
     const dd = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
   });
 
-  return garantirDiaComVagaNoMes(
+  return ensureAvailableDayInMonth(
     page,
     (key) => key > today,
     "nenhum dia FUTURO com vaga em nenhum dos meses percorridos — sem um dia com a " +
@@ -164,7 +164,7 @@ function requireDay(cheios: readonly string[], which: string): string {
   return day!;
 }
 
-export async function escolherPrimeiroDiaCheio(
+export async function chooseFirstFullDay(
   page: Page,
   options: { teto?: number; meses?: number } = {},
 ): Promise<string> {
@@ -173,7 +173,7 @@ export async function escolherPrimeiroDiaCheio(
   return day;
 }
 
-export async function escolherUltimoDiaCheio(
+export async function chooseLastFullDay(
   page: Page,
   options: { teto?: number; meses?: number } = {},
 ): Promise<string> {

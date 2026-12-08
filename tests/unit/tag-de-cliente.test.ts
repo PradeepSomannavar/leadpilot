@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TAG_DE_CLIENTE } from "@/lib/contacts/cliente";
+import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
 
 const MIGRATION = join(process.cwd(), "supabase/migrations/20260915180000_0262_cliente_pela_agenda.sql");
 const BASELINE = join(process.cwd(), "supabase/baseline.sql");
@@ -15,8 +15,8 @@ describe("the customer label", () => {
     const sql = readFileSync(MIGRATION, "utf8");
     const capturas = [...sql.matchAll(CONSTANTE)].map((m) => m[1]);
     expect(capturas, "a migration 0262 declara a etiqueta só em constantes, todas iguais").toEqual([
-      TAG_DE_CLIENTE,
-      TAG_DE_CLIENTE,
+      CUSTOMER_TAG,
+      CUSTOMER_TAG,
     ]);
   });
 
@@ -43,6 +43,6 @@ describe("the customer label", () => {
     expect(baseline).toContain("colunas_de_cliente_sao_do_sistema' using errcode = '42501'");
     expect(baseline).toContain("set_config('deskcomm.cliente_pela_agenda', 'on', true)");
     const constantesBaseline = [...baseline.matchAll(CONSTANTE)].map((m) => m[1]);
-    expect(constantesBaseline).toEqual([TAG_DE_CLIENTE, TAG_DE_CLIENTE]);
+    expect(constantesBaseline).toEqual([CUSTOMER_TAG, CUSTOMER_TAG]);
   });
 });

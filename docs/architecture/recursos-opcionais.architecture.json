@@ -30,7 +30,7 @@
     {
       "id": "modulos",
       "lane": "fontes",
-      "label": "MODULOS_OPCIONAIS",
+      "label": "OPTIONAL_MODULES",
       "sublabel": "lib/instalacao/modulos.ts · o catálogo deriva daqui, sem lista paralela",
       "type": "lib",
       "dot": "blue"
@@ -55,7 +55,7 @@
       "id": "detectores",
       "lane": "fontes",
       "label": "Detectores do servidor",
-      "sublabel": "emailConfigurado, googleEstaConfigurado, appDaMeta, vapidPronto… só booleano",
+      "sublabel": "emailConfigured, googleEstaConfigurado, appDaMeta, isVapidReady… só booleano",
       "type": "lib",
       "dot": "blue"
     },
@@ -79,7 +79,7 @@
       "id": "catalogo",
       "lane": "nucleo",
       "label": "catalogo.ts",
-      "sublabel": "RECURSOS_OPCIONAIS + estadoDoRecurso (nunca lança)",
+      "sublabel": "OPTIONAL_FEATURES + featureState (nunca lança)",
       "type": "lib",
       "dot": "violet"
     },
@@ -87,7 +87,7 @@
       "id": "estado",
       "lane": "nucleo",
       "label": "estado.ts",
-      "sublabel": "detectarServidor, fontesDaEmpresa · só servidor",
+      "sublabel": "detectServer, companySources · só servidor",
       "type": "lib",
       "dot": "violet"
     },
@@ -134,7 +134,7 @@
     {
       "id": "interfacemenu",
       "lane": "nucleo",
-      "label": "destinosDaInterface",
+      "label": "interfaceDestinations",
       "sublabel": "lib/navigation/interface.ts · porta de módulo LIGADO não é filtrada pelo preset enxuto; escolha item-a-item da empresa continua mandando",
       "type": "lib",
       "dot": "blue"
@@ -143,7 +143,7 @@
       "id": "menucrm",
       "lane": "telas",
       "label": "Menu do CRM",
-      "sublabel": "app/app/layout.tsx → Sidebar · NavHub · CommandPalette · BarraInferior",
+      "sublabel": "app/app/layout.tsx → Sidebar · NavHub · CommandPalette · BottomBar",
       "type": "tela",
       "dot": "green"
     },
@@ -185,7 +185,7 @@
       "id": "e5",
       "from": "estado",
       "to": "catalogo",
-      "label": "FontesDeEstado"
+      "label": "StateSources"
     },
     {
       "id": "e6",

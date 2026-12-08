@@ -12,11 +12,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { art15SettingsSchema, naoInformadoPelo, type Art15Settings } from "@/lib/legal/art15";
-import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
+import { art15SettingsSchema, notProvidedBy, type Art15Settings } from "@/lib/legal/art15";
+import { countryProfile } from "@/lib/legal/perfil-do-pais";
 
 /** O que a tela pede: string sempre, `null` virando "" na entrada. */
-export type AlineasPreenchidas = {
+export type CompletedClauses = {
   finalidades: string;
   destinatarios: string;
   prazo_conservacao: string;
@@ -26,19 +26,19 @@ export function Art15Form({
   initial,
   pais,
 }: {
-  initial: AlineasPreenchidas;
+  initial: CompletedClauses;
   /** `organizations.country`: o aviso cita a frase que o PDF DESTE país imprime. */
   pais: string | null;
 }) {
   const t = useT();
-  const naoInformado = naoInformadoPelo(perfilDoPais(pais).papel.controlador);
-  const [form, setForm] = useState<AlineasPreenchidas>(initial);
-  const [salvo, setSalvo] = useState<AlineasPreenchidas>(initial);
+  const naoInformado = notProvidedBy(countryProfile(pais).papel.controlador);
+  const [form, setForm] = useState<CompletedClauses>(initial);
+  const [salvo, setSalvo] = useState<CompletedClauses>(initial);
   const [isPending, startTransition] = useTransition();
   const sujo = JSON.stringify(form) !== JSON.stringify(salvo);
 
   const campos: Array<{
-    chave: keyof AlineasPreenchidas;
+    chave: keyof CompletedClauses;
     rotulo: string;
     ajuda: string;
     max: number;

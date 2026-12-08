@@ -7,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-import { ORG_ID, OUTRA_ORG, PIPE, authOk, etapa, funil, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, PIPE, authOk, stage, pipeline, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const ctx = { params: Promise.resolve({ id: PIPE }) };
 
@@ -51,7 +51,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
     });
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     expect(res.status).toBe(401);
@@ -60,7 +60,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("requires manager", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipeline() });
     const { GET } = await import("./route");
     await GET(reqGet(), ctx);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
@@ -68,7 +68,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("20 closed deals passed through the stage and 8 won → suggests 40% and shows the sample", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     for (let i = 0; i < 20; i++) {
       const outcome = i < 8 ? "e3" : "e4";
       db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", outcome));
@@ -97,7 +97,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("with 7 cases, shows the count but no suggestion", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     for (let i = 0; i < 7; i++) {
       db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", i < 3 ? "e3" : "e4"));
     }
@@ -115,7 +115,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     authOk();
     // A column NO deal passed through. `e1` cannot be used: it is the SOURCE
     // of the first move on every path, so it already counts 1.
-    const stages = [...funil(), etapa({ id: "e5", name: "Sem histórico", position: 5000 })];
+    const stages = [...pipeline(), stage({ id: "e5", name: "Sem histórico", position: 5000 })];
     const db = makeDb({ stages });
     db.tabelas.crm_lead_activities.push(...dealPath("l1", "e2", "e3"));
     const { GET } = await import("./route");
@@ -131,12 +131,12 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("time in stage uses stage_changed_at, falls back to created_at, and excludes other organizations", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     db.tabelas.crm_leads.push(
-      { ...negocio("com-carimbo", "e2"), stage_changed_at: instante(9), created_at: instante(30) },
-      { ...negocio("sem-carimbo", "e2"), stage_changed_at: null, created_at: instante(3) },
+      { ...deal("com-carimbo", "e2"), stage_changed_at: instante(9), created_at: instante(30) },
+      { ...deal("sem-carimbo", "e2"), stage_changed_at: null, created_at: instante(3) },
       {
-        ...negocio("intruso", "e2", { organization_id: OUTRA_ORG }),
+        ...deal("intruso", "e2", { organization_id: OTHER_ORG }),
         stage_changed_at: instante(50),
         created_at: instante(50),
       },
@@ -179,11 +179,11 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("excludes activity from ANOTHER organization", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     for (let i = 0; i < 20; i++) {
       db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", "e3"));
     }
-    db.tabelas.crm_lead_activities.push(...dealPath("intruso", "e2", "e3").map((a) => ({ ...a, organization_id: OUTRA_ORG })));
+    db.tabelas.crm_lead_activities.push(...dealPath("intruso", "e2", "e3").map((a) => ({ ...a, organization_id: OTHER_ORG })));
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     const body = (await res.json()) as {
@@ -197,7 +197,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
   /** The entire proposal: nothing writes without human confirmation. */
   it("only reads — no writes to any table", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipeline() });
     db.tabelas.crm_lead_activities.push(...dealPath("l1", "e2", "e3"));
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
@@ -207,7 +207,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it.each([1000, 500])("max_rows of %i does not silently truncate the calculation", async (maxRows) => {
     authOk();
-    const db = makeDb({ stages: funil(), maxRows });
+    const db = makeDb({ stages: pipeline(), maxRows });
     for (let i = 0; i < 600; i++) {
       db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", "e3"));
     }
@@ -222,7 +222,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("read limit exceeded → sets truncado so the UI can identify the sample", async () => {
     authOk();
-    const db = makeDb({ stages: funil(), maxRows: 1000 });
+    const db = makeDb({ stages: pipeline(), maxRows: 1000 });
     for (let i = 0; i < 5001; i++) {
       db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", "e3"));
     }
@@ -234,12 +234,12 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("time in stage: accumulated won and lost deals do not count against the open stage limit", async () => {
     authOk();
-    const db = makeDb({ stages: funil(), maxRows: 1000 });
+    const db = makeDb({ stages: pipeline(), maxRows: 1000 });
     for (let i = 0; i < 1000; i++) {
-      db.tabelas.crm_leads.push({ ...negocio(`g${i}`, "e3"), stage_changed_at: instante(100), created_at: instante(200) });
+      db.tabelas.crm_leads.push({ ...deal(`g${i}`, "e3"), stage_changed_at: instante(100), created_at: instante(200) });
     }
     for (let i = 0; i < 5; i++) {
-      db.tabelas.crm_leads.push({ ...negocio(`a${i}`, "e2"), stage_changed_at: instante(2), created_at: instante(3) });
+      db.tabelas.crm_leads.push({ ...deal(`a${i}`, "e2"), stage_changed_at: instante(2), created_at: instante(3) });
     }
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
@@ -256,11 +256,11 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     authOk();
     const db = makeDb({
       stages: [
-        etapa({ id: "e3", name: "Pago", slug: "pago", position: 1000, is_won: true }),
-        etapa({ id: "e4", name: "Canceled", slug: "cancelado", position: 2000, is_lost: true }),
+        stage({ id: "e3", name: "Pago", slug: "pago", position: 1000, is_won: true }),
+        stage({ id: "e4", name: "Canceled", slug: "cancelado", position: 2000, is_lost: true }),
       ],
     });
-    db.tabelas.crm_leads.push({ ...negocio("g1", "e3") });
+    db.tabelas.crm_leads.push({ ...deal("g1", "e3") });
     const from = vi.spyOn(db.client, "from");
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
@@ -285,7 +285,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
 
   it("an out-of-range requested window falls back to the 12-month default", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipeline() });
     const { GET } = await import("./route");
     const res = await GET(reqGet("?dias=99999"), ctx);
     const body = (await res.json()) as { data: { dias: number } };

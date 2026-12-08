@@ -2,11 +2,11 @@ import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
 import {
-  adiadoPelaJanelaDeResposta,
-  adiadoPorJanela,
-  janelaDeRespostaAberta,
-  soltarAdiadoPelaJanela,
-  soltarAdiadosDaSessao,
+  deferredByReplyWindow,
+  deferredByWindow,
+  isReplyWindowOpen,
+  releaseWindowDeferredJob,
+  releaseSessionDeferredJobs,
 } from './adiados-da-janela';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -54,7 +54,7 @@ function fakePool(opts: { row?: unknown; leituraFalha?: boolean } = {}) {
 
 
 it("adiadoPorJanela records type, opening and window in the rescheduleJob payloadPatch key", () => {
-  const trace = adiadoPorJanela({
+  const trace = deferredByWindow({
     tipo: 'resposta',
     abertura: '2026-07-29T10:00:00.000Z',
     janela: '7h-22h',
@@ -65,14 +65,14 @@ it("adiadoPorJanela records type, opening and window in the rescheduleJob payloa
 });
 
 it("adiadoPelaJanelaDeResposta only accepts the REPLY WINDOW trace", () => {
-  expect(adiadoPelaJanelaDeResposta({ adiado_por_janela: { tipo: 'resposta' } })).toBe(true);
+  expect(deferredByReplyWindow({ adiado_por_janela: { tipo: 'resposta' } })).toBe(true);
 
-  expect(adiadoPelaJanelaDeResposta({ adiado_por_janela: { tipo: 'disparo' } })).toBe(false);
+  expect(deferredByReplyWindow({ adiado_por_janela: { tipo: 'disparo' } })).toBe(false);
 
-  expect(adiadoPelaJanelaDeResposta({ conversation_id: 'c1' })).toBe(false);
-  expect(adiadoPelaJanelaDeResposta(undefined)).toBe(false);
-  expect(adiadoPelaJanelaDeResposta(null)).toBe(false);
-  expect(adiadoPelaJanelaDeResposta('held_run_after')).toBe(false);
+  expect(deferredByReplyWindow({ conversation_id: 'c1' })).toBe(false);
+  expect(deferredByReplyWindow(undefined)).toBe(false);
+  expect(deferredByReplyWindow(null)).toBe(false);
+  expect(deferredByReplyWindow('held_run_after')).toBe(false);
 });
 
 
@@ -80,7 +80,7 @@ it("adiadoPelaJanelaDeResposta only accepts the REPLY WINDOW trace", () => {
 it("janelaDeRespostaAberta: 0h–24h is open at 22h11, 7h–22h is not", async () => {
   const open = fakePool({ row: knobsRow(0, 24) });
   expect(
-    await janelaDeRespostaAberta(open.pool, {
+    await isReplyWindowOpen(open.pool, {
       organizationId: ORG,
       channelSessionId: SESSION,
       agora: AT_22H11,
@@ -89,7 +89,7 @@ it("janelaDeRespostaAberta: 0h–24h is open at 22h11, 7h–22h is not", async (
 
   const closed = fakePool({ row: knobsRow(7, 22) });
   expect(
-    await janelaDeRespostaAberta(closed.pool, {
+    await isReplyWindowOpen(closed.pool, {
       organizationId: ORG,
       channelSessionId: SESSION,
       agora: AT_22H11,
@@ -100,7 +100,7 @@ it("janelaDeRespostaAberta: 0h–24h is open at 22h11, 7h–22h is not", async (
 it("janelaDeRespostaAberta: a failed read returns false; uncertainty cannot decide the window opened", async () => {
   const pool = fakePool({ leituraFalha: true });
   expect(
-    await janelaDeRespostaAberta(pool.pool, {
+    await isReplyWindowOpen(pool.pool, {
       organizationId: ORG,
       channelSessionId: SESSION,
       agora: AT_22H11,
@@ -114,7 +114,7 @@ it("janelaDeRespostaAberta: a failed read returns false; uncertainty cannot deci
 it("scenario C: window open for 0h–24h — PUT wakes deferred connection turns", async () => {
   const { pool, chamadas: calls } = fakePool({ row: knobsRow(0, 24) });
 
-  const loose = await soltarAdiadosDaSessao(pool, {
+  const loose = await releaseSessionDeferredJobs(pool, {
     organizationId: ORG,
     channelSessionId: SESSION,
     agora: AT_22H11,
@@ -139,7 +139,7 @@ it("scenario C: window open for 0h–24h — PUT wakes deferred connection turns
 it("scenario B: with the 7h–22h window closed at 22h11, PUT touches nobody", async () => {
   const { pool, chamadas: calls } = fakePool({ row: knobsRow(7, 22) });
 
-  const loose = await soltarAdiadosDaSessao(pool, {
+  const loose = await releaseSessionDeferredJobs(pool, {
     organizationId: ORG,
     channelSessionId: SESSION,
     agora: AT_22H11,
@@ -154,7 +154,7 @@ it("scenario B: with the 7h–22h window closed at 22h11, PUT touches nobody", a
 it("reevaluation fails CLOSED: without knobs there is no update (PUT must not break)", async () => {
   const { pool, chamadas: calls } = fakePool({ leituraFalha: true });
 
-  const loose = await soltarAdiadosDaSessao(pool, {
+  const loose = await releaseSessionDeferredJobs(pool, {
     organizationId: ORG,
     channelSessionId: SESSION,
     agora: AT_22H11,
@@ -170,7 +170,7 @@ it("reevaluation fails CLOSED: without knobs there is no update (PUT must not br
 it("soltarAdiadoPelaJanela touches only FUTURE pending jobs with the trace: the SAME turn never arms twice", async () => {
   const { pool, chamadas: calls } = fakePool();
 
-  const awakened = await soltarAdiadoPelaJanela(pool, 'job-1');
+  const awakened = await releaseWindowDeferredJob(pool, 'job-1');
 
   expect(awakened).toBe(true);
   const update = calls.find((s) => s.includes('update job_queue'));
@@ -191,6 +191,6 @@ it("without pending rows, waking returns false: nothing happened twice", async (
     }),
   } as unknown as pg.Pool;
 
-  expect(await soltarAdiadoPelaJanela(pool, 'job-1')).toBe(false);
+  expect(await releaseWindowDeferredJob(pool, 'job-1')).toBe(false);
   expect(calls).toHaveLength(1);
 });

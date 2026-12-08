@@ -26,7 +26,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }) }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
   useDraftReply: () => ({ mutate: vi.fn(), isPending: false }),
@@ -36,7 +36,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import { idsDeMencaoEstrutural } from "@/lib/notifications/mentions";
+import { structuredMentionIds } from "@/lib/notifications/mentions";
 
 function openModoNote() {
   const qc = new QueryClient();
@@ -156,7 +156,7 @@ describe("deleted mention does not notify the wrong person", () => {
     await type("fala com e @Ana Lima sobre o orçamento");
     const sent = await sendNote();
 
-    expect(idsDeMencaoEstrutural(sent.body), "o aviso foi para quem foi APAGADO").toEqual([
+    expect(structuredMentionIds(sent.body), "o aviso foi para quem foi APAGADO").toEqual([
       "ana-lima-0002",
     ]);
     expect(sent.body).not.toContain("ana-lima-0001");
@@ -171,7 +171,7 @@ describe("deleted mention does not notify the wrong person", () => {
     const sent = await sendNote();
 
     expect(sent.body).toBe("fala com");
-    expect(idsDeMencaoEstrutural(sent.body)).toEqual([]);
+    expect(structuredMentionIds(sent.body)).toEqual([]);
     expect(sent.body).not.toContain("mencao:");
   });
 
@@ -189,7 +189,7 @@ describe("deleted mention does not notify the wrong person", () => {
     await type(sentBody);
     const sent = await sendNote();
 
-    expect(idsDeMencaoEstrutural(sent.body)).toEqual(["carlos-0003"]);
+    expect(structuredMentionIds(sent.body)).toEqual(["carlos-0003"]);
   });
 
   it("typing DURING sending and sending fails: retry still takes the choice id", async () => {

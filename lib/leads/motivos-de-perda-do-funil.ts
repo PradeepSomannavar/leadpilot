@@ -2,16 +2,16 @@
 
 import {
   CANONICAL_LOST_REASONS,
-  CATEGORIAS_DE_PERDA,
-  MAX_CARACTERES_DA_CATEGORIA_DE_PERDA,
-  MAX_CATEGORIAS_DE_PERDA,
-  categoriaPadraoDoMotivo,
+  LOSS_CATEGORIES,
+  MAX_LOSS_CATEGORY_CHARACTERS,
+  MAX_LOSS_CATEGORIES,
+  defaultCategoryForReason,
 } from "@/lib/schemas/leads";
 import { pipelineConfigPatchSchema } from "@/lib/schemas/settings";
-import { MOTIVO_DA_TRANSFERENCIA } from "@/lib/leads/motivo-da-perda";
+import { TRANSFER_REASON } from "@/lib/leads/motivo-da-perda";
 
 
-export const OUTRO = "other";
+export const OTHER = "other";
 
 const CANONICAL_ITEMS: readonly string[] = CANONICAL_LOST_REASONS;
 
@@ -19,7 +19,7 @@ const CANONICAL_ITEMS: readonly string[] = CANONICAL_LOST_REASONS;
 const MAX_REASONS = 50;
 
 
-export interface MotivoDePerdaCadastrado {
+export interface RegisteredLossReason {
 
   valor: string;
 
@@ -27,13 +27,13 @@ export interface MotivoDePerdaCadastrado {
 }
 
 
-export function motivosComCategoriaDoFunil(settings: unknown): MotivoDePerdaCadastrado[] {
+export function categorizedPipelineReasons(settings: unknown): RegisteredLossReason[] {
   const raw = (settings as { lost_reasons?: unknown } | null | undefined)?.lost_reasons;
   if (!Array.isArray(raw)) return [];
 
   const rule = pipelineConfigPatchSchema.shape.lost_reasons;
   const seenItems = new Set<string>();
-  const cleanItems: MotivoDePerdaCadastrado[] = [];
+  const cleanItems: RegisteredLossReason[] = [];
 
   for (const item of raw) {
     const labelRaw = typeof item === "string" ? item : (item as { label?: unknown } | null)?.label;
@@ -67,15 +67,15 @@ export function motivosComCategoriaDoFunil(settings: unknown): MotivoDePerdaCada
 }
 
 
-export function motivosDoFunil(settings: unknown): string[] {
-  return motivosComCategoriaDoFunil(settings).map((m) => m.valor);
+export function pipelineReasons(settings: unknown): string[] {
+  return categorizedPipelineReasons(settings).map((m) => m.valor);
 }
 
 
-export const SEM_CATEGORIA = "No category";
+export const UNCATEGORIZED = "No category";
 
 
-export function categoriasDeclaradasDoFunil(settings: unknown): string[] | null {
+export function declaredPipelineCategories(settings: unknown): string[] | null {
   const raw = (settings as { lost_reason_categories?: unknown } | null | undefined)
     ?.lost_reason_categories;
   if (!Array.isArray(raw)) return null;
@@ -85,30 +85,30 @@ export function categoriasDeclaradasDoFunil(settings: unknown): string[] | null 
   for (const item of raw) {
     if (typeof item !== "string") continue;
     const text = item.trim();
-    if (!text || text.length > MAX_CARACTERES_DA_CATEGORIA_DE_PERDA) continue;
+    if (!text || text.length > MAX_LOSS_CATEGORY_CHARACTERS) continue;
     if (seenItems.has(text)) continue;
     seenItems.add(text);
-    if (clean.length >= MAX_CATEGORIAS_DE_PERDA) break;
+    if (clean.length >= MAX_LOSS_CATEGORIES) break;
     clean.push(text);
   }
   return clean;
 }
 
 
-export function categoriasUsadasPelosMotivos(settings: unknown): string[] {
+export function categoriesUsedByReasons(settings: unknown): string[] {
   const seenItems = new Set<string>();
-  for (const reason of motivosComCategoriaDoFunil(settings)) {
+  for (const reason of categorizedPipelineReasons(settings)) {
     if (reason.categoria) seenItems.add(reason.categoria);
   }
   return [...seenItems];
 }
 
 
-export function categoriasDoFunil(settings: unknown): string[] {
-  const declared = categoriasDeclaradasDoFunil(settings) ?? [...CATEGORIAS_DE_PERDA];
+export function pipelineCategories(settings: unknown): string[] {
+  const declared = declaredPipelineCategories(settings) ?? [...LOSS_CATEGORIES];
   const seenItems = new Set<string>();
   const output: string[] = [];
-  for (const category of [...declared, ...categoriasUsadasPelosMotivos(settings)]) {
+  for (const category of [...declared, ...categoriesUsedByReasons(settings)]) {
     if (!category || seenItems.has(category)) continue;
     seenItems.add(category);
     output.push(category);
@@ -117,12 +117,12 @@ export function categoriasDoFunil(settings: unknown): string[] {
 }
 
 
-export function categoriasEditaveisDoFunil(settings: unknown): string[] {
-  return categoriasDeclaradasDoFunil(settings) ?? categoriasDoFunil(settings);
+export function editablePipelineCategories(settings: unknown): string[] {
+  return declaredPipelineCategories(settings) ?? pipelineCategories(settings);
 }
 
 
-export function rotulosDaCaixaDeMotivos(text: string): string[] {
+export function reasonGroupLabels(text: string): string[] {
   return text
     .split(",")
     .map((s) => s.trim())
@@ -154,7 +154,7 @@ function largestExcerptCommon(a: string, b: string): number {
   }
   return best;
 }
-export function categoriasQueSobrevivemAoTexto(
+export function categoriesPersistingAfterTextEdit(
   labelsPreviousItems: readonly string[],
   labelsNew: readonly string[],
   categories: Readonly<Record<string, string>>,
@@ -272,34 +272,34 @@ export function categoriasQueSobrevivemAoTexto(
 
 
 
-export function motivosDaCategoria(pipelines: readonly { settings: unknown }[], category: string): string[] {
+export function categoryReasons(pipelines: readonly { settings: unknown }[], category: string): string[] {
   const target = category.trim();
   if (!target) return [];
   const seenItems = new Set<string>();
   for (const pipeline of pipelines) {
-    for (const reason of motivosComCategoriaDoFunil(pipeline.settings)) {
+    for (const reason of categorizedPipelineReasons(pipeline.settings)) {
       if (reason.categoria === target) seenItems.add(reason.valor);
-      else if (!reason.categoria && categoriaPadraoDoMotivo(reason.valor) === target) {
+      else if (!reason.categoria && defaultCategoryForReason(reason.valor) === target) {
         seenItems.add(reason.valor);
       }
     }
   }
   for (const canonical of CANONICAL_LOST_REASONS) {
-    if (categoriaPadraoDoMotivo(canonical) === target) seenItems.add(canonical);
+    if (defaultCategoryForReason(canonical) === target) seenItems.add(canonical);
   }
   return [...seenItems];
 }
 
-export function categoriaDoMotivo(value: string, settings: unknown): string | undefined {
+export function reasonCategory(value: string, settings: unknown): string | undefined {
   const target = value.trim();
   if (!target) return undefined;
-  for (const reason of motivosComCategoriaDoFunil(settings)) {
+  for (const reason of categorizedPipelineReasons(settings)) {
     if (reason.categoria && reason.valor.trim() === target) return reason.categoria;
   }
-  return categoriaPadraoDoMotivo(target);
+  return defaultCategoryForReason(target);
 }
 
-export interface OpcaoDeMotivo {
+export interface ReasonOption {
 
   valor: string;
 
@@ -307,18 +307,18 @@ export interface OpcaoDeMotivo {
 }
 
 
-export function opcoesDeMotivoDePerda(reasonsRegistered: readonly string[]): OpcaoDeMotivo[] {
+export function lossReasonOptions(reasonsRegistered: readonly string[]): ReasonOption[] {
   const ofPipeline = reasonsRegistered.length > 0;
   const base: string[] = (ofPipeline ? [...reasonsRegistered] : [...CANONICAL_ITEMS]).filter(
-    (value) => value !== MOTIVO_DA_TRANSFERENCIA,
+    (value) => value !== TRANSFER_REASON,
   );
-  const options: OpcaoDeMotivo[] = base.map((value) => ({ valor: value, doFunil: ofPipeline }));
-  if (!base.includes(OUTRO)) options.push({ valor: OUTRO, doFunil: false });
+  const options: ReasonOption[] = base.map((value) => ({ valor: value, doFunil: ofPipeline }));
+  if (!base.includes(OTHER)) options.push({ valor: OTHER, doFunil: false });
   return options;
 }
 
 
-export function motivoDePerdaAceito(value: string, reasonsRegistered: readonly string[]): boolean {
+export function isLossReasonAccepted(value: string, reasonsRegistered: readonly string[]): boolean {
   const text = value.trim();
   if (!text) return false;
   return CANONICAL_ITEMS.includes(text) || reasonsRegistered.includes(text);

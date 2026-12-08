@@ -1,4 +1,4 @@
-import { registrarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -590,7 +590,7 @@ it("stale response and warning are atomic: warning failure allows retry without 
     },
   } as unknown as pg.Pool;
   await expect(
-    registrarRespostaDeCasoObsoleto(
+    recordStaleCaseReply(
       failedPool,
       GOV_ORG,
       caseId,
@@ -606,7 +606,7 @@ it("stale response and warning are atomic: warning failure allows retry without 
       .rows[0].n,
   ).toBe(0);
   expect(
-    await registrarRespostaDeCasoObsoleto(
+    await recordStaleCaseReply(
       pool,
       GOV_ORG,
       caseId,
@@ -615,7 +615,7 @@ it("stale response and warning are atomic: warning failure allows retry without 
     ),
   ).toBe(true);
   expect(
-    await registrarRespostaDeCasoObsoleto(
+    await recordStaleCaseReply(
       pool,
       GOV_ORG,
       caseId,

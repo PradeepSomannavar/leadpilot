@@ -12,16 +12,16 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.guard }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.apoio }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: h.marca }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: h.marca }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
 import { POST } from "@/app/api/v1/pipelines/importar/route";
-import { FORMATO_DO_BLUEPRINT, TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
+import { BLUEPRINT_FORMAT, BLUEPRINT_ITEM_CAP } from "@/lib/templates/blueprint";
 import {
-  TIPO_FUNIS,
-  blueprintDeFunis,
-  type EtapaExportavel,
-  type FunilExportavel,
+  PIPELINES_TYPE,
+  pipelineBlueprint,
+  type ExportableStage,
+  type ExportablePipeline,
 } from "@/lib/templates/blueprint-de-funis";
 
 const ORG = "c7d40000-0000-4000-8000-000000000041";
@@ -137,10 +137,10 @@ function buildDb(initial: { funis?: Row[]; etapas?: Row[] } = {}) {
   };
 }
 
-const EXPORTED_PIPELINE: FunilExportavel[] = [
+const EXPORTED_PIPELINE: ExportablePipeline[] = [
   { id: "origem-1", name: "Clínica", description: "Fluxo da recepção" },
 ];
-const EXPORTED_STAGES: EtapaExportavel[] = [
+const EXPORTED_STAGES: ExportableStage[] = [
   { pipeline_id: "origem-1", name: "New", color: "#22c55e", is_won: false, is_lost: false },
   {
     pipeline_id: "origem-1",
@@ -156,7 +156,7 @@ const EXPORTED_STAGES: EtapaExportavel[] = [
 /** The body comes from EXPORT: a round-trip rather than a hand-built object. */
 function exportedFile(): unknown {
   return JSON.parse(
-    JSON.stringify(blueprintDeFunis(EXPORTED_PIPELINE, EXPORTED_STAGES, new Date("2026-11-08T12:00:00Z"))),
+    JSON.stringify(pipelineBlueprint(EXPORTED_PIPELINE, EXPORTED_STAGES, new Date("2026-11-08T12:00:00Z"))),
   );
 }
 
@@ -302,7 +302,7 @@ describe("POST /pipelines/importar", () => {
 
     const res = await POST(
       request({
-        formato: FORMATO_DO_BLUEPRINT,
+        formato: BLUEPRINT_FORMAT,
         versao: 1,
         tipo: "respostas_rapidas",
         gerado_em: "2026-11-08T12:00:00.000Z",
@@ -323,16 +323,16 @@ describe("POST /pipelines/importar", () => {
 
   it("rejects 201 pipelines for item count and states the limit in the message", async () => {
     const db = buildDb();
-    const items = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+    const items = Array.from({ length: BLUEPRINT_ITEM_CAP + 1 }, (_, i) => ({
       nome: `Funil ${i}`,
       etapas: [{ nome: "New", cor: null, is_won: false, is_lost: false }],
     }));
 
     const res = await POST(
       request({
-        formato: FORMATO_DO_BLUEPRINT,
+        formato: BLUEPRINT_FORMAT,
         versao: 1,
-        tipo: TIPO_FUNIS,
+        tipo: PIPELINES_TYPE,
         gerado_em: "2026-11-08T12:00:00.000Z",
         itens: items,
       }),
@@ -340,7 +340,7 @@ describe("POST /pipelines/importar", () => {
 
     expect(res.status).toBe(422);
     const body = await res.json();
-    expect(body.error.message).toContain(`de 1 a ${TETO_DE_ITENS_DO_BLUEPRINT}`);
+    expect(body.error.message).toContain(`de 1 a ${BLUEPRINT_ITEM_CAP}`);
     expect(db.insertsDeFunil).toHaveLength(0);
   });
 

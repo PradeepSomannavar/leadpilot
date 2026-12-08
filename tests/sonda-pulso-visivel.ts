@@ -4,10 +4,10 @@ import * as fs from "node:fs";
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { BASE, CARD_ATTR, EVIDENCE, carimbar, login } from "./qa-helpers";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { BASE, CARD_ATTR, EVIDENCE, stamp, login } from "./qa-helpers";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -23,7 +23,7 @@ async function main(): Promise<void> {
   const lead = leads?.[0];
   if (!lead) throw new Error("sem lead para provocar");
 
-  const suffix = carimbar([
+  const suffix = stamp([
     "app/globals.css",
     "components/kanban/KanbanCard.tsx",
     "hooks/kanban/useBoard.ts",

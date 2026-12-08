@@ -8,10 +8,10 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export interface MembroDoTenant {
+export interface TenantMember {
   user_id: string;
   email: string | null;
   role: string;
@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     actorId = (await requirePlatformAdmin()).user.id;
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
@@ -58,7 +58,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     : { data: [] as { user_id: string }[] };
   const deAdmins = new Set((admins ?? []).map((a) => a.user_id as string));
 
-  const memberRows: MembroDoTenant[] = await Promise.all(
+  const memberRows: TenantMember[] = await Promise.all(
     (memberships ?? []).map(async (v) => {
       const { data } = await admin.auth.admin.getUserById(v.user_id as string);
       return {

@@ -12,7 +12,7 @@ const deps = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({
-  requirePlatformAdminEscrita: deps.escrita,
+  requirePlatformAdminWrite: deps.escrita,
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
@@ -34,10 +34,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 import {
-  FONTE_DO_FORMATO_DO_ENDERECO,
-  MENSAGEM_DA_FALHA_AO_SALVAR_SMTP,
-  MENSAGEM_DO_ENDERECO_DE_SERVIDOR,
-  MENSAGEM_DO_REMETENTE_INVALIDO,
+  ADDRESS_FORMAT_SOURCE,
+  SMTP_SAVE_FAILURE_MESSAGE,
+  SERVER_ADDRESS_MESSAGE,
+  INVALID_SENDER_MESSAGE,
 } from "@/lib/email/config";
 import { updateSmtp } from "./smtp";
 
@@ -106,7 +106,7 @@ describe("the SMTP server address does not reach the screen raw (issue #2804)", 
   it("space, slash, and scheme are STILL rejected before writing, without database text", async () => {
     for (const host of ["https://smtp.empresa.com", "smtp.empresa.com/", "smtp empresa.com"]) {
       const r = await updateSmtp(entrada({ host }));
-      expect(r, host).toEqual({ ok: false, error: MENSAGEM_DO_ENDERECO_DE_SERVIDOR });
+      expect(r, host).toEqual({ ok: false, error: SERVER_ADDRESS_MESSAGE });
     }
     expect(deps.upsert).not.toHaveBeenCalled();
   });
@@ -116,7 +116,7 @@ describe("the SMTP server address does not reach the screen raw (issue #2804)", 
 
     const r = await updateSmtp(entrada());
 
-    expect(r).toEqual({ ok: false, error: MENSAGEM_DO_ENDERECO_DE_SERVIDOR });
+    expect(r).toEqual({ ok: false, error: SERVER_ADDRESS_MESSAGE });
     expect(JSON.stringify(r)).not.toContain("check constraint");
     // The full text exists — in the server log, which is where someone acts on it.
     expect(deps.log).toHaveBeenCalledWith(
@@ -130,7 +130,7 @@ describe("the SMTP server address does not reach the screen raw (issue #2804)", 
 
     const r = await updateSmtp(entrada());
 
-    expect(r).toEqual({ ok: false, error: MENSAGEM_DO_REMETENTE_INVALIDO });
+    expect(r).toEqual({ ok: false, error: INVALID_SENDER_MESSAGE });
   });
 
   it("failure reading the existing password stops the save and preserves the password in the database", async () => {
@@ -146,7 +146,7 @@ describe("the SMTP server address does not reach the screen raw (issue #2804)", 
 
     const r = await updateSmtp(entrada());
 
-    expect(r).toEqual({ ok: false, error: MENSAGEM_DA_FALHA_AO_SALVAR_SMTP });
+    expect(r).toEqual({ ok: false, error: SMTP_SAVE_FAILURE_MESSAGE });
     expect(JSON.stringify(r)).not.toContain("connection failure");
     expect(deps.upsert).not.toHaveBeenCalled();
     expect(deps.log).toHaveBeenCalledWith(
@@ -162,7 +162,7 @@ describe("the SMTP server address does not reach the screen raw (issue #2804)", 
 
     const r = await updateSmtp(entrada());
 
-    expect(r).toEqual({ ok: false, error: MENSAGEM_DA_FALHA_AO_SALVAR_SMTP });
+    expect(r).toEqual({ ok: false, error: SMTP_SAVE_FAILURE_MESSAGE });
     expect(JSON.stringify(r)).not.toContain("connection failure");
     expect(deps.log).toHaveBeenCalled();
   });
@@ -205,6 +205,6 @@ describe("the screen rule and the database rule are the same (#2804)", () => {
     const format = lastFormatInSql(file);
     // Positive control: a scan that finds nothing must not pass as "all good".
     expect(format).toBeDefined();
-    expect(format).toBe(FONTE_DO_FORMATO_DO_ENDERECO);
+    expect(format).toBe(ADDRESS_FORMAT_SOURCE);
   });
 });

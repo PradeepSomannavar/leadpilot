@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { decidirPosse } from "./posse";
+import { decideOwnership } from "./posse";
 
 function decision(role: string | null, ownerOfConversation: boolean, contactInPortfolio: boolean) {
-  return decidirPosse({ papel: role, acao: "carteira", donoDaConversa: ownerOfConversation, contatoNaCarteira: contactInPortfolio, carteiraDeOutro: false });
+  return decideOwnership({ papel: role, acao: "carteira", donoDaConversa: ownerOfConversation, contatoNaCarteira: contactInPortfolio, carteiraDeOutro: false });
 }
 
 describe("#3746 — who may modify the customer", () => {
@@ -43,7 +43,7 @@ describe("#3746 — who may modify the customer", () => {
 
 describe("doc 250 — conversation ownership cannot remove another seller's portfolio", () => {
   const ofOther = (role: string, action: "carteira" | "follow_up") =>
-    decidirPosse({ papel: role, acao: action, donoDaConversa: true, contatoNaCarteira: false, carteiraDeOutro: true });
+    decideOwnership({ papel: role, acao: action, donoDaConversa: true, contatoNaCarteira: false, carteiraDeOutro: true });
 
   it("⭐ 1-B: conversation-owning `agent` cannot take a colleague's portfolio customer", () => {
     expect(ofOther("agent", "carteira")).toEqual({ pode: false, motivo: "carteira_de_outro" });

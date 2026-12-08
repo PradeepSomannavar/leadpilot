@@ -3,11 +3,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, expect, test, type BrowserContext, type Page } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test, type BrowserContext, type Page } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
 
-const credentials = credenciaisSupabaseDeTeste();
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -162,7 +162,7 @@ test("configures channel managers and cron distributes them without mixing numbe
     });
 
     context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     const page = await context.newPage();
     await login(page, manager.email, password);
     await page.goto("/app/settings/atendimento");

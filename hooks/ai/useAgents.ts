@@ -27,7 +27,7 @@ export function useAgentsList(opts?: { initialData?: AgentRow[] }) {
   });
 }
 
-export function useRecarregarListaDeAgentes() {
+export function useReloadAgentList() {
   const queryClient = useQueryClient();
   const router = useRouter();
   return async () => {

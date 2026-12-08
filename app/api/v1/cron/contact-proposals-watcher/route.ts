@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { vencePropostasDeDado } from "@/lib/contacts/proposta-de-dado";
-import { vencePropostasDeCampo } from "@/lib/leads/proposta-de-campos-por-documento";
+import { expireDataProposals } from "@/lib/contacts/proposta-de-dado";
+import { expireFieldProposals } from "@/lib/leads/proposta-de-campos-por-documento";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ const ORG_LIMIT = 50;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -67,7 +67,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const org of orgs) {
     try {
-      const r = await vencePropostasDeDado(admin, org, now);
+      const r = await expireDataProposals(admin, org, now);
       expired += r.vencidas;
       inboxItems += r.itensDeCaixa;
     } catch (e) {
@@ -82,7 +82,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
 
     try {
-      const r = await vencePropostasDeCampo(admin, org, now);
+      const r = await expireFieldProposals(admin, org, now);
       expiredOnCard += r.vencidas;
     } catch (e) {
       withError.push(org);

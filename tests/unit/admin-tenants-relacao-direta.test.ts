@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listarTenants } from "@/app/api/v1/admin/tenants/_lista";
+import { listTenants } from "@/app/api/v1/admin/tenants/_lista";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 function fixture() {
@@ -63,7 +63,7 @@ function fixture() {
 describe("lista de empresas preserva a relação direta e as contagens", () => {
   it("lê a empresa e mantém os aliases de contagem sem PGRST201", async () => {
     const f = fixture();
-    const result = await listarTenants(f.client, { limit: 30 });
+    const result = await listTenants(f.client, { limit: 30 });
     expect(result.error).toBeNull();
     expect(result.page).toEqual([f.row]);
     expect(result.has_more).toBe(false);
@@ -71,7 +71,7 @@ describe("lista de empresas preserva a relação direta e as contagens", () => {
   });
   it("preserva filtros de onboarding e busca", async () => {
     const f = fixture();
-    await listarTenants(f.client, { limit: 30, status: "onboarding", q: "fixture" });
+    await listTenants(f.client, { limit: 30, status: "onboarding", q: "fixture" });
     expect(f.calls).toEqual(
       expect.arrayContaining([
         ["eq", "status", "active"],
@@ -82,17 +82,17 @@ describe("lista de empresas preserva a relação direta e as contagens", () => {
   });
   it("preserva o status explícito", async () => {
     const f = fixture();
-    await listarTenants(f.client, { limit: 30, status: "suspended" });
+    await listTenants(f.client, { limit: 30, status: "suspended" });
     expect(f.calls).toContainEqual(["eq", "status", "suspended"]);
   });
   it("preserva paginação e corte por cursor", async () => {
     const f = fixture();
     f.state.rows = [f.row, { ...f.row, id: "22222222-2222-4222-8222-222222222222" }];
-    const result = await listarTenants(f.client, { limit: 1 });
+    const result = await listTenants(f.client, { limit: 1 });
     expect(result.page).toHaveLength(1);
     expect(result.has_more).toBe(true);
     expect(result.nextCursor).not.toBeNull();
-    await listarTenants(f.client, { limit: 1, cursor: result.nextCursor! });
+    await listTenants(f.client, { limit: 1, cursor: result.nextCursor! });
     expect(f.calls).toContainEqual([
       "or",
       `created_at.lt.${f.row.created_at},and(created_at.eq.${f.row.created_at},id.lt.${f.row.id})`,
@@ -101,7 +101,7 @@ describe("lista de empresas preserva a relação direta e as contagens", () => {
   it("não mascara erro real do banco", async () => {
     const f = fixture();
     f.state.error = { message: "fixture unavailable" };
-    const result = await listarTenants(f.client, { limit: 30 });
+    const result = await listTenants(f.client, { limit: 30 });
     expect(result.error?.message).toBe("fixture unavailable");
     expect(result.page).toEqual([]);
   });

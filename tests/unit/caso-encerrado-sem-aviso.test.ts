@@ -6,7 +6,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { enqueueJob } from "@/lib/agent-engine/queue/queue";
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
@@ -21,7 +21,7 @@ vi.mock("@/lib/agent-engine/queue/queue", () => ({ enqueueJob: vi.fn(async () =>
 vi.mock("@/lib/agent-engine/agent/human-handoff", () => ({
   performHumanHandoff: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ avisarLeadDoCrm: vi.fn(async () => null) }));
+vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ notifyCrmLead: vi.fn(async () => null) }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -144,7 +144,7 @@ describe("POST /api/v1/ai/cases/:id/close — close without warning the client",
     ).toEqual([]);
     expect(enqueueJob).not.toHaveBeenCalled();
     expect(performHumanHandoff).not.toHaveBeenCalled();
-    expect(avisarLeadDoCrm).not.toHaveBeenCalled();
+    expect(notifyCrmLead).not.toHaveBeenCalled();
 
 
 

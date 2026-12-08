@@ -1,16 +1,16 @@
 "use server";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import {
-  invalidarSessao,
-  invalidarUsuario,
-  sessaoDosCookies,
-  type SessaoDosCookies,
+  invalidateSession,
+  invalidateUser,
+  cookieSession,
+  type SessionFromCookies,
 } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
-import { encerrarPushDeTodosOsAparelhos } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
@@ -23,11 +23,11 @@ export async function signOut(): Promise<void> {
 
   // In auth-js, `signOut()` without `scope` is `global`: it signs out ALL
   // of the user's devices.
-  if (user) await encerrarPushDeTodosOsAparelhos(user.id, requestId);
+  if (user) await endPushOnAllDevices(user.id, requestId);
 
-  let session: SessaoDosCookies | null = null;
+  let session: SessionFromCookies | null = null;
   try {
-    session = sessaoDosCookies((await cookies()).getAll());
+    session = cookieSession((await cookies()).getAll());
   } catch {
     // Outside a request there is no cookie to forget; sign-out still happens,
     // and `invalidarUsuario` below clears the user's cache.
@@ -36,8 +36,8 @@ export async function signOut(): Promise<void> {
 
   // #3696: sign-out revokes access. Another tab may still have the token in a
   // cookie, but the short-lived cache must not return this session after signOut.
-  if (user) invalidarUsuario(user.id);
-  if (session) invalidarSessao(session.chave);
+  if (user) invalidateUser(user.id);
+  if (session) invalidateSession(session.chave);
 
   // Clear active_org cookie too.
   const store = await cookies();
@@ -48,7 +48,7 @@ export async function signOut(): Promise<void> {
       action: "auth.logout",
       actorUserId: user.id,
       requestId,
-      ip: ipDoCliente(hdrs),
+      ip: clientIpFromHeaders(hdrs),
       userAgent: hdrs.get("user-agent") ?? null,
       metadata: { scope: "global" },
     });

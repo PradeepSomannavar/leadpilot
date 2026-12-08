@@ -1,29 +1,29 @@
 import {
-  comCacheCurto,
-  etiquetaDeSessao,
-  etiquetaDeUsuario,
-  sessaoDosCookies,
+  withShortCache,
+  sessionTag,
+  userTag,
+  cookieSession,
 } from "@/lib/auth/cache-curto";
 
-export const MARGEM_DE_RENOVACAO_DO_AUTH_JS_MS = 90_000;
+export const AUTH_JS_REFRESH_MARGIN_MS = 90_000;
 
-export interface RespostaDeIdentidade {
+export interface IdentityResponse {
   data: { user: { id: string } | null };
   error: { name?: string; message?: string } | null;
 }
 
-export async function validarIdentidade(
-  load: () => Promise<RespostaDeIdentidade>,
+export async function validateIdentity(
+  load: () => Promise<IdentityResponse>,
   cookies: { name: string; value: string }[],
-): Promise<RespostaDeIdentidade> {
-  const session = sessaoDosCookies(cookies);
+): Promise<IdentityResponse> {
+  const session = cookieSession(cookies);
   if (!session || session.expiraEm === null) return load();
 
-  return comCacheCurto<RespostaDeIdentidade>({
+  return withShortCache<IdentityResponse>({
     chave: `sessao:${session.chave}`,
-    etiquetas: [etiquetaDeSessao(session.chave)],
-    etiquetasDoValor: (r) => (r.data.user ? [etiquetaDeUsuario(r.data.user.id)] : []),
-    ate: session.expiraEm - MARGEM_DE_RENOVACAO_DO_AUTH_JS_MS,
+    etiquetas: [sessionTag(session.chave)],
+    etiquetasDoValor: (r) => (r.data.user ? [userTag(r.data.user.id)] : []),
+    ate: session.expiraEm - AUTH_JS_REFRESH_MARGIN_MS,
     guardar: (r) => !r.error && !!r.data.user,
     carregar: load,
   });

@@ -1,11 +1,11 @@
 
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
 
-import type { CamposPersonalizados } from "./renderizador";
-import type { MotivoDeExclusao, StatusDoDestinatario } from "./tipos";
+import type { CustomFields } from "./renderizador";
+import type { ExclusionReason, RecipientStatus } from "./tipos";
 
 
-export interface ContatoParaDecidir {
+export interface ContactForDecision {
   contactId: string;
   telefone: string | null;
 
@@ -19,7 +19,7 @@ export interface ContatoParaDecidir {
 }
 
 
-export type CanalDaAudiencia = "whatsapp" | "email";
+export type AudienceChannel = "whatsapp" | "email";
 
 
 const E164 = /^\+\d{8,15}$/;
@@ -29,28 +29,28 @@ const SENDING_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const EMAIL_LIMIT = 254;
 
 
-export function normalizarEmail(raw: string | null | undefined): string {
+export function normalizeEmail(raw: string | null | undefined): string {
   return (raw ?? "").trim().toLowerCase();
 }
 
 
-export function emailValido(email: string): boolean {
+export function validEmail(email: string): boolean {
   return email.length <= EMAIL_LIMIT && SENDING_EMAIL.test(email);
 }
 
 
-export function motivoParaExcluir(
-  c: ContatoParaDecidir,
-  channel: CanalDaAudiencia = "whatsapp",
-): MotivoDeExclusao | null {
+export function exclusionReason(
+  c: ContactForDecision,
+  channel: AudienceChannel = "whatsapp",
+): ExclusionReason | null {
   if (c.bloqueado) return "opt_out";
   if (c.pessoal) return "contato_pessoal";
   if (c.anonimizado) return "anonimizado";
   if (c.recusouMarketing) return "recusou_marketing";
   if (channel === "email") {
-    const email = normalizarEmail(c.email);
+    const email = normalizeEmail(c.email);
     if (email === "") return "sem_email";
-    if (!emailValido(email)) return "email_invalido";
+    if (!validEmail(email)) return "email_invalido";
     return null;
   }
   const phone = c.telefone?.trim() ?? "";
@@ -60,29 +60,29 @@ export function motivoParaExcluir(
 }
 
 
-export function statusDaSaida(reason: MotivoDeExclusao): StatusDoDestinatario {
+export function exitStatus(reason: ExclusionReason): RecipientStatus {
   if (reason === "opt_out") return "opted_out";
   if (reason === "contato_pessoal") return "personal";
   return "skipped";
 }
 
 
-export interface CandidatoDaAudiencia extends ContatoParaDecidir {
+export interface AudienceCandidate extends ContactForDecision {
   nome: string | null;
 
-  lead?: CamposPersonalizados | null;
-  contato?: CamposPersonalizados | null;
+  lead?: CustomFields | null;
+  contato?: CustomFields | null;
 }
 
-export interface LinhaClassificada {
-  candidato: CandidatoDaAudiencia;
+export interface ClassifiedRow {
+  candidato: AudienceCandidate;
   elegivel: boolean;
-  motivo: MotivoDeExclusao | null;
+  motivo: ExclusionReason | null;
 
   corpo: string | null;
 }
 
-export interface ContextoDaClassificacao {
+export interface ClassificationContext {
 
   excluidosAMao: ReadonlySet<string>;
 
@@ -92,23 +92,23 @@ export interface ContextoDaClassificacao {
 
   hashDoEndereco: (address: string) => string;
 
-  renderizar: (c: CandidatoDaAudiencia) => { texto: string; faltando: string[] };
+  renderizar: (c: AudienceCandidate) => { texto: string; faltando: string[] };
 
-  canal?: CanalDaAudiencia;
+  canal?: AudienceChannel;
 }
 
 
-export function classificarAudiencia(
-  candidates: readonly CandidatoDaAudiencia[],
-  ctx: ContextoDaClassificacao,
-): LinhaClassificada[] {
+export function classifyAudience(
+  candidates: readonly AudienceCandidate[],
+  ctx: ClassificationContext,
+): ClassifiedRow[] {
   const addressesSeen = new Set<string>();
-  const output: LinhaClassificada[] = [];
+  const output: ClassifiedRow[] = [];
 
   const channel = ctx.canal ?? "whatsapp";
 
   for (const candidate of candidates) {
-    const remove = (reason: MotivoDeExclusao): void => {
+    const remove = (reason: ExclusionReason): void => {
       output.push({ candidato: candidate, elegivel: false, motivo: reason, corpo: null });
     };
 
@@ -116,7 +116,7 @@ export function classificarAudiencia(
       remove("excluido_manualmente");
       continue;
     }
-    const personal = motivoParaExcluir(candidate, channel);
+    const personal = exclusionReason(candidate, channel);
     if (personal) {
       remove(personal);
       continue;
@@ -127,7 +127,7 @@ export function classificarAudiencia(
     }
 
 
-    const address = channel === "email" ? normalizarEmail(candidate.email) : candidate.telefone!.trim();
+    const address = channel === "email" ? normalizeEmail(candidate.email) : candidate.telefone!.trim();
 
     if (channel === "whatsapp" && ctx.suprimidos.has(ctx.hashDoEndereco(address))) {
       remove("suprimido");
@@ -151,10 +151,10 @@ export function classificarAudiencia(
 }
 
 
-export function contarExclusoes(
-  rows: readonly LinhaClassificada[],
-): Partial<Record<MotivoDeExclusao, number>> {
-  const account: Partial<Record<MotivoDeExclusao, number>> = {};
+export function countExclusions(
+  rows: readonly ClassifiedRow[],
+): Partial<Record<ExclusionReason, number>> {
+  const account: Partial<Record<ExclusionReason, number>> = {};
   for (const row of rows) {
     if (row.motivo) account[row.motivo] = (account[row.motivo] ?? 0) + 1;
   }
@@ -162,13 +162,13 @@ export function contarExclusoes(
 }
 
 
-export function recusouMarketing(consent: unknown): boolean {
+export function optedOutOfMarketing(consent: unknown): boolean {
 
-  return recusaRegistrada(consent, "marketing");
+  return recordedRejection(consent, "marketing");
 }
 
 
-export function baseLegalValida(input: { baseLegal: string; liaRef: string | null }): boolean {
+export function validLegalBasis(input: { baseLegal: string; liaRef: string | null }): boolean {
   if (input.baseLegal === "consent") return true;
   if (input.baseLegal === "legitimate_interest") return (input.liaRef?.trim() ?? "") !== "";
   return false;

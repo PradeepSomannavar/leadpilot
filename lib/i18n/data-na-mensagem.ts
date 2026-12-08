@@ -1,13 +1,13 @@
 
-import { partesNoFuso } from "@/lib/agenda/fuso";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 import { IDIOMA_PADRAO } from "./idiomas";
-import { REGISTRO_DE_IDIOMAS } from "./registro";
-import { MODIFICADOR_DE_DATA } from "@/lib/texto/modificador-da-variavel";
+import { LANGUAGE_REGISTRY } from "./registro";
+import { DATE_MODIFIER } from "@/lib/texto/modificador-da-variavel";
 
 
-export interface OpcoesDaData {
+export interface DateOptions {
 
   idioma: string;
 
@@ -32,7 +32,7 @@ function tagOfLanguage(raw: string | null | undefined): string {
 
   const known =
     primary !== "" &&
-    REGISTRO_DE_IDIOMAS.some((language) =>
+    LANGUAGE_REGISTRY.some((language) =>
       (language.subtagsDoNavegador as readonly string[]).includes(primary),
     );
   return known ? candidate : IDIOMA_PADRAO;
@@ -128,17 +128,17 @@ function partsFromDataIso(valueLocal: string, timeZoneLocal: string): { ano: num
 
   const instant = new Date(text.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
   if (Number.isNaN(instant.getTime())) return { ano: yearLocal5, mes: monthLocal5, dia: dayLocal4 };
-  const inTimeZone = partesNoFuso(instant, fusoUtilizavel(timeZoneLocal));
+  const inTimeZone = partsInTimeZone(instant, isUsableTimeZone(timeZoneLocal));
   return { ano: inTimeZone.ano, mes: inTimeZone.mes, dia: inTimeZone.dia };
 }
 
 
-export function formatarValorComModificadorDeData(
+export function formatValueWithDateModifier(
   valueLocal2: string,
   modifier: string,
-  options: OpcoesDaData,
+  options: DateOptions,
 ): string {
-  if (!modifier.toLowerCase().startsWith(MODIFICADOR_DE_DATA)) return valueLocal2;
+  if (!modifier.toLowerCase().startsWith(DATE_MODIFIER)) return valueLocal2;
 
   const twoPoints = modifier.indexOf(":");
   const formatLocal =

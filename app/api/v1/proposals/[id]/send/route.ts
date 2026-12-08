@@ -5,23 +5,23 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { checkDailyLimit, espacarEnvio } from "@/lib/automation/throttle";
+import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
+import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import { alocarNumero } from "@/lib/propostas/numeracao";
-import { decidirVersao } from "@/lib/propostas/versao";
-import { salvarPdfDaProposta } from "@/lib/propostas/storage";
-import { montarPdfDaProposta } from "@/lib/propostas/pdf-da-proposta";
-import { montarDocumentoDaProposta } from "@/lib/propostas/documento/documento-da-proposta";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { allocateNumber } from "@/lib/propostas/numeracao";
+import { decideVersion } from "@/lib/propostas/versao";
+import { saveProposalPdf } from "@/lib/propostas/storage";
+import { buildProposalPdf } from "@/lib/propostas/pdf-da-proposta";
+import { buildProposalDocument } from "@/lib/propostas/documento/documento-da-proposta";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { agendaRetornoNoCrm } from "@/lib/followup/retorno-crm";
-import { buscarPadroesDaOrganizacao } from "@/lib/propostas/padroes-da-organizacao";
+import { fetchOrganizationDefaults } from "@/lib/propostas/padroes-da-organizacao";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
-import { resolverAvisoDeRevisaoSeProntaOuEncerrada } from "@/lib/propostas/aviso-de-revisao";
+import { translate } from "@/lib/i18n/dicionario";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/propostas/aviso-de-revisao";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -47,9 +47,9 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
@@ -64,7 +64,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   // Use this call for validation: it throws for any status other than
   // `rascunho`, and the catch below converts it to 409.
   try {
-    decidirVersao(proposal as never);
+    decideVersion(proposal as never);
   } catch {
     return fail("proposal_context_stale", t("This proposal can't be sent in this state."), 409, { requestId });
   }
@@ -107,7 +107,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
         .eq("id", proposal.contact_id)
         .maybeSingle()
     : { data: null };
-  const document = await montarDocumentoDaProposta(admin, authz.org.orgId, proposal as never, contactForDocument ?? null);
+  const document = await buildProposalDocument(admin, authz.org.orgId, proposal as never, contactForDocument ?? null);
   if (document && document.camposFaltando.length > 0) {
     return fail(
       "validation_failed",
@@ -141,7 +141,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!conversation) return fail("validation_failed", t("No conversation with this contact to send to."), 422, { requestId });
 
   // ─── THROTTLE FIRST — before allocating a number or generating a PDF (fix 1/2) ───
-  const outsideWindow = await adiarAteAJanelaAbrir(admin, authz.org.orgId, conversation.channel_session_id);
+  const outsideWindow = await deferUntilWindowOpens(admin, authz.org.orgId, conversation.channel_session_id);
   if (outsideWindow) {
     return fail("validation_failed", t("Outside the configured sending hours. Try again later."), 422, { requestId });
   }
@@ -182,13 +182,13 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       .update({ status: "enviando", ultima_falha_envio: null })
       .eq("organization_id", authz.org.orgId).eq("id", targetProposal.id);
   } else {
-    numberAndYear = await alocarNumero(admin, { orgId: authz.org.orgId, propostaId: targetProposal.id });
+    numberAndYear = await allocateNumber(admin, { orgId: authz.org.orgId, propostaId: targetProposal.id });
     await admin.from("crm_proposals")
       .update({ status: "enviando", ultima_falha_envio: null })
       .eq("organization_id", authz.org.orgId).eq("id", targetProposal.id);
   }
 
-  const recipientName = rotuloDoContato(contact, t);
+  const recipientName = contactLabel(contact, t);
 
   // M5 — snapshot of the template/document used for this send (spec §5.5).
   const templateSnapshot: unknown = document ? document.modelo : null;
@@ -205,20 +205,20 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     // PDF generation uses the SAME function called by the UI preview
     // (`lib/propostas/pdf-da-proposta.ts`):
-    const montagem = await montarPdfDaProposta(admin, authz.org.orgId, targetProposal, {
+    const montagem = await buildProposalPdf(admin, authz.org.orgId, targetProposal, {
       numero: numberAndYear.numero,
       ano: numberAndYear.ano,
       t,
     });
     if (!montagem.ok) throw new Error(montagem.motivo);
     const pdfBuffer = montagem.buffer;
-    const saved = await salvarPdfDaProposta(admin, {
+    const saved = await saveProposalPdf(admin, {
       orgId: authz.org.orgId, propostaId: targetProposal.id, buffer: pdfBuffer,
     });
     pdfPath = saved.path;
     signedUrl = saved.signedUrl;
 
-    await espacarEnvio(conversation.channel_session_id);
+    await spaceOutSend(conversation.channel_session_id);
 
     message = await sendMessageHandler(
       admin,
@@ -283,7 +283,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // N2 (review notice): a sent proposal is no longer a draft, so review no
   // longer applies. Fire-and-forget; never fail an already-confirmed send.
-  void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, targetProposal.id, { forcar: true });
+  void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, targetProposal.id, { forcar: true });
 
   // D4 — v2 was ACTUALLY sent: v1 is retired (becomes `substituida`). Only here:
   let followUpInheritedFromV1: string | null = null;
@@ -324,7 +324,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     // N2 — schedule the automatic follow-up on send (never block sending:
     // any scheduling rejection/error is fire-and-forget).
     try {
-      const defaults = await buscarPadroesDaOrganizacao(admin, authz.org.orgId);
+      const defaults = await fetchOrganizationDefaults(admin, authz.org.orgId);
       const promise = `Retomar a proposta ${numberAndYear.numero}/${numberAndYear.ano}`;
       const scheduledFor = new Date(Date.now() + defaults.followupDias * 24 * 60 * 60 * 1000).toISOString();
       // never after the proposal's expiration date.

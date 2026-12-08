@@ -15,7 +15,7 @@ function offsetLocal(d: Date): string {
 }
 
 
-export function mesLocal(now: Date = new Date()): string {
+export function localMonth(now: Date = new Date()): string {
   return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}`;
 }
 
@@ -34,7 +34,7 @@ function firstDayLocal(year: number, monthZero: number): string {
  * A janela do mês `YYYY-MM`: de `[1º dia 00:00 local, 1º dia do mês seguinte)`.
  * O limite de cima é EXCLUSIVO (`<`), como o resto do produto compara janelas.
  */
-export function janelaDoMes(month: string): { from: string; to: string } {
+export function monthWindow(month: string): { from: string; to: string } {
   const [yearText, monthText] = month.split("-");
   const year = Number(yearText);
   const monthZero = Number(monthText) - 1;
@@ -45,7 +45,7 @@ export function janelaDoMes(month: string): { from: string; to: string } {
 }
 
 
-export function mesLegivel(period: string | null): string | null {
+export function readableMonth(period: string | null): string | null {
   if (!period || period.length < 7) return null;
   return `${period.slice(5, 7)}/${period.slice(0, 4)}`;
 }

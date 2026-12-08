@@ -1,12 +1,12 @@
 // lib/propostas/itens.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { calcularPricingStatus, type PricingStatus } from "./precificacao";
-import { buscarPrecoDoCatalogo } from "./preco-do-catalogo";
-import { calcularTotal } from "./total";
+import { calculatePricingStatus, type PricingStatus } from "./precificacao";
+import { fetchCatalogPrice } from "./preco-do-catalogo";
+import { calculateTotal } from "./total";
 import type { ProposalItemInput } from "./tipos";
 
-export interface ItemResolvido {
+export interface ResolvedItem {
   product_id: string | null;
   descricao: string;
   quantidade: number;
@@ -15,21 +15,21 @@ export interface ItemResolvido {
   position: number;
 }
 
-export type ResolverItensResultado =
-  | { ok: true; itens: ItemResolvido[]; totalCents: number; pricingStatus: Exclude<PricingStatus, "approved"> }
+export type ResolveItemsResult =
+  | { ok: true; itens: ResolvedItem[]; totalCents: number; pricingStatus: Exclude<PricingStatus, "approved"> }
   | { ok: false; motivo: string };
 
 
-export async function resolverItensDaProposta(
+export async function resolveProposalItems(
   db: SupabaseClient,
   organizationId: string,
   items: readonly ProposalItemInput[],
   currencyOfProposal: string,
-): Promise<ResolverItensResultado> {
-  const resolved: ItemResolvido[] = [];
+): Promise<ResolveItemsResult> {
+  const resolved: ResolvedItem[] = [];
   for (const it of items) {
     if (it.product_id) {
-      const ofCatalog = await buscarPrecoDoCatalogo(db, organizationId, it.product_id);
+      const ofCatalog = await fetchCatalogPrice(db, organizationId, it.product_id);
       if (!ofCatalog) {
         return {
           ok: false,
@@ -66,7 +66,7 @@ export async function resolverItensDaProposta(
   return {
     ok: true,
     itens: resolved,
-    totalCents: calcularTotal(resolved),
-    pricingStatus: calcularPricingStatus(resolved),
+    totalCents: calculateTotal(resolved),
+    pricingStatus: calculatePricingStatus(resolved),
   };
 }

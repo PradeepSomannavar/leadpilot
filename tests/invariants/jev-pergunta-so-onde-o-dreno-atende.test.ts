@@ -3,7 +3,7 @@ import pg from "pg";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { haQuemAtendaASessao, palavrasDeQuemPodeAtender } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/quem-atende-a-sessao";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -111,7 +111,7 @@ async function createRouter(
 }
 
 async function portao(c: Scenario): Promise<boolean> {
-  const ofJev = await haQuemAtendaASessao(pool, ORG, c.session);
+  const ofJev = await hasSessionCoverage(pool, ORG, c.session);
   const ofDreno = await drenaEGeneratesJob(c);
   expect(ofJev, "o worker do Jev e o dreno discordam sobre quem atende").toBe(ofDreno);
   return ofDreno;
@@ -235,7 +235,7 @@ describe("words of passage from those who can attend the conversation", () => {
       [ORG, campaign, CONTACT, c.conv],
     );
 
-    expect((await palavrasDeQuemPodeAtender(pool, ORG, c.session, c.conv)).sort()).toEqual([
+    expect((await coverageLabels(pool, ORG, c.session, c.conv)).sort()).toEqual([
       "campanha",
       "fallback",
       "membro",
@@ -243,7 +243,7 @@ describe("words of passage from those who can attend the conversation", () => {
     ]);
 
 
-    expect((await palavrasDeQuemPodeAtender(pool, ORG, outside.session, outside.conv)).sort()).toEqual([
+    expect((await coverageLabels(pool, ORG, outside.session, outside.conv)).sort()).toEqual([
       "de-fora",
       "fallback",
       "membro",

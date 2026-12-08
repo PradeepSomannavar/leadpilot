@@ -38,7 +38,7 @@
  */
 
 /** Colunas tipadas, sem PII de titular, cujo par antes/depois pode ir para o audit. */
-export const CAMPOS_TIPADOS_SEM_PII = [
+export const TYPED_FIELDS_WITHOUT_PII = [
   "value_cents",
   // O recorrente é do MESMO tipo do `value_cents` — dinheiro, sem PII (fatia 1
   // da #3602). Sem estas três, mudar a mensalidade de um negócio não deixaria
@@ -53,19 +53,19 @@ export const CAMPOS_TIPADOS_SEM_PII = [
   "expected_close_date",
 ] as const;
 
-export interface ValorAntesDepois {
+export interface BeforeAfterValue {
   antes: unknown;
   depois: unknown;
 }
 
 
-export function valoresAntesDepois(
+export function beforeAfterValues(
   fieldsSentItems: Record<string, unknown>,
   statePrevious: Record<string, unknown>,
   fieldsChanged: readonly string[],
-): Record<string, ValorAntesDepois> {
-  const values: Record<string, ValorAntesDepois> = {};
-  for (const field of CAMPOS_TIPADOS_SEM_PII) {
+): Record<string, BeforeAfterValue> {
+  const values: Record<string, BeforeAfterValue> = {};
+  for (const field of TYPED_FIELDS_WITHOUT_PII) {
     if (!fieldsChanged.includes(field)) continue;
     values[field] = {
       antes: statePrevious[field] ?? null,

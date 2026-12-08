@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoEmMemoria, type BancoEmMemoria } from "@/lib/mcp/servidor-externo/do-agente/banco-em-memoria.test-helper";
+import { inMemoryDatabase, type InMemoryDatabase } from "@/lib/mcp/servidor-externo/do-agente/banco-em-memoria.test-helper";
 import type { Tables } from "@/lib/database.types";
 import type * as Oauth from "@/lib/mcp/servidor-externo/do-agente/oauth";
 
@@ -10,7 +10,7 @@ const SERVER = "5e5e5e5e-0000-4000-8000-000000000001";
 const ID_NEW = "5e5e5e5e-0000-4000-8000-0000000000aa";
 const OLD = "https://mcp-antigo.example.com/mcp";
 
-let database: BancoEmMemoria;
+let database: InMemoryDatabase;
 
 const revocations: Array<{ servidorEndpoint: string; noBanco: unknown }> = [];
 const records: Array<{ redirectUri: string; nomeDoCliente: string }> = [];
@@ -26,20 +26,20 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: async () => ({ orgId: ORG, role: "admin" }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: async () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database.cliente }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
+vi.mock("@/lib/branding/saida", () => ({ outputBranding: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/revogacao", () => ({
-  revogarAcessosDoServidor: async (db: unknown, server: { endpoint: string }) => {
+  revokeServerAccess: async (db: unknown, server: { endpoint: string }) => {
     revocations.push({ servidorEndpoint: server.endpoint, noBanco: database.tabelas.ai_agent_mcp_servers![0]!.endpoint });
     return 1;
   },
 }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/oauth", async (original) => ({
   ...(await original<typeof Oauth>()),
-  descobrir: async (endpoint: string) => {
+  discover: async (endpoint: string) => {
     const o = new URL(endpoint).origin;
     return {
       recurso: endpoint,
@@ -52,13 +52,13 @@ vi.mock("@/lib/mcp/servidor-externo/do-agente/oauth", async (original) => ({
       metodosDeAutenticacaoNoToken: ["none"],
     };
   },
-  registrarCliente: async (url: string, entry: { redirectUri: string; nomeDoCliente: string }) => {
+  registerClient: async (url: string, entry: { redirectUri: string; nomeDoCliente: string }) => {
     records.push({ redirectUri: entry.redirectUri, nomeDoCliente: entry.nomeDoCliente });
     return "cliente-novo";
   },
 }));
 
-import { salvarServidorMcpDoAgente } from "@/app/actions/agents/servidoresMcpDoAgente";
+import { saveAgentMcpServer } from "@/app/actions/agents/servidoresMcpDoAgente";
 
 function entry(p: Partial<{ nome: string; endpoint: string; modo: string; oauthClientId: string }> = {}) {
   return { nome: "Casa", endpoint: OLD, modo: "oauth_por_contato", ...p };
@@ -68,7 +68,7 @@ beforeEach(() => {
   revocations.length = 0;
   records.length = 0;
   const o = new URL(OLD).origin;
-  database = bancoEmMemoria({
+  database = inMemoryDatabase({
     ai_agents: [{ id: AGENT, organization_id: ORG }],
     organizations: [{ ...ORGANIZATION }],
     ai_agent_mcp_servers: [
@@ -101,22 +101,22 @@ beforeEach(() => {
 
 describe("editing the origin of the tokens revokes access with the old configuration, before recording", () => {
   it("new address: revokes with the OLD address, still registered in the bank", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ endpoint: "https://mcp-novo.example.com/mcp" }));
+    const r = await saveAgentMcpServer(AGENT, SERVER, entry({ endpoint: "https://mcp-novo.example.com/mcp" }));
     expect(r.ok).toBe(true);
     expect(revocations).toEqual([{ servidorEndpoint: OLD, noBanco: OLD }]);
     expect(database.tabelas.ai_agent_mcp_servers![0]!.endpoint).toBe("https://mcp-novo.example.com/mcp");
   });
 
   it("new client_id or exiting OAuth mode also revokes", async () => {
-    await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ oauthClientId: "outro-cliente" }));
+    await saveAgentMcpServer(AGENT, SERVER, entry({ oauthClientId: "outro-cliente" }));
     expect(revocations).toHaveLength(1);
     database.tabelas.ai_agent_mcp_servers![0]!.oauth_client_id = "cliente-antigo";
-    await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ modo: "nenhuma" }));
+    await saveAgentMcpServer(AGENT, SERVER, entry({ modo: "nenhuma" }));
     expect(revocations).toHaveLength(2);
   });
 
   it("control: changing just the name does not revoke anything", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ nome: "Casa Nova", oauthClientId: "cliente-antigo" }));
+    const r = await saveAgentMcpServer(AGENT, SERVER, entry({ nome: "Casa Nova", oauthClientId: "cliente-antigo" }));
     expect(r.ok).toBe(true);
     expect(revocations).toEqual([]);
   });
@@ -124,7 +124,7 @@ describe("editing the origin of the tokens revokes access with the old configura
 
 describe("new server: DCR records the return address of THIS server", () => {
   it("with the id reserved by the screen, which becomes the server id", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENT, null, entry({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NEW);
+    const r = await saveAgentMcpServer(AGENT, null, entry({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NEW);
     expect(r.ok && r.data.id).toBe(ID_NEW);
     expect(records).toEqual([
       {

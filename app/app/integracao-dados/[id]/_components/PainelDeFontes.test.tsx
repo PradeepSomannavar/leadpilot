@@ -24,19 +24,19 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
-vi.mock("@/hooks/external-db/useConexoesExternas", () => ({ conexoesExternasQueryKey: ["lista"] }));
-vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({ catalogoExternoQueryKey: (id: string) => ["schemas", id] }));
+vi.mock("@/hooks/external-db/useConexoesExternas", () => ({ externalConnectionsQueryKey: ["lista"] }));
+vi.mock("@/hooks/external-db/useCatalogoExterno", () => ({ externalCatalogQueryKey: (id: string) => ["schemas", id] }));
 vi.mock("@/hooks/external-db/useFontesDaConexao", () => ({
-  fontesQueryKey: (id: string) => ["sources", id],
-  salvarFontes: salvarMock,
-  useFontesDaConexao: () => estado.salvas,
+  sourcesQueryKey: (id: string) => ["sources", id],
+  saveSources: salvarMock,
+  useConnectionSources: () => estado.salvas,
 }));
 const useCatalogoCompletoMock = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/external-db/useCatalogoCompleto", () => ({
-  useCatalogoCompleto: useCatalogoCompletoMock,
+  useFullCatalog: useCatalogoCompletoMock,
 }));
 
-import { PainelDeFontes } from "./PainelDeFontes";
+import { SourcesPanel } from "./PainelDeFontes";
 
 function tabela(nome: string, colunas: string[], tipo: "tabela" | "view" = "tabela") {
   return {
@@ -69,7 +69,7 @@ function preparar(opts: {
 
 function montar(props: Partial<{ canWrite: boolean; colunaDoCliente: string | null }> = {}) {
   return render(
-    <PainelDeFontes connectionId="conn-1" canWrite={props.canWrite ?? true} colunaDoCliente={props.colunaDoCliente ?? null} abertoInicial />,
+    <SourcesPanel connectionId="conn-1" canWrite={props.canWrite ?? true} colunaDoCliente={props.colunaDoCliente ?? null} abertoInicial />,
   );
 }
 

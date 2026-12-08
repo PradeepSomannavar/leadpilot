@@ -8,9 +8,9 @@ vi.mock("@/lib/audit", () => ({
 }));
 
 vi.mock("@/lib/prospecting/provedor", () => ({
-  provedorDaOrganizacao: vi.fn(),
-  provedorExigeCredencialDaOrganizacao: vi.fn(async () => true),
-  validarCredencialDaOrganizacao: vi.fn(),
+  organizationProvider: vi.fn(),
+  providerRequiresOrganizationCredential: vi.fn(async () => true),
+  validateOrganizationCredential: vi.fn(),
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: vi.fn(async () => "CHAVE"),
 }));
 
-import { provedorDaOrganizacao } from "@/lib/prospecting/provedor";
+import { organizationProvider } from "@/lib/prospecting/provedor";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const CAMP = "00000000-0000-4000-8000-000000000002";
@@ -68,7 +68,7 @@ describe("synchronizeSearch with pure enrichment", () => {
   });
 
   it("resolves aggregator in the insert and audits the funnel once", async () => {
-    vi.mocked(provedorDaOrganizacao).mockResolvedValue({
+    vi.mocked(organizationProvider).mockResolvedValue({
       readSearch: async () => ({ status: "SUCCEEDED", defaultDatasetId: "data-1" }),
       readResults: async () => [
         item("p1", { website: "https://instagram.com/x" }),
@@ -96,7 +96,7 @@ describe("synchronizeSearch with pure enrichment", () => {
   });
 
   it("duplicate counts as already-in-base and does not reinsert", async () => {
-    vi.mocked(provedorDaOrganizacao).mockResolvedValue({
+    vi.mocked(organizationProvider).mockResolvedValue({
       readSearch: async () => ({ status: "SUCCEEDED", defaultDatasetId: "data-1" }),
       readResults: async () => [item("p1")],
     } as never);

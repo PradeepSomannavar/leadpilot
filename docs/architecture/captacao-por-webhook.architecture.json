@@ -119,7 +119,7 @@
       "lane": "humano",
       "col": 1,
       "type": "frontend",
-      "label": "CapturaDetail",
+      "label": "LeadCaptureDetail",
       "sublabel": "Webhooks › Leads recebidos: o rótulo no lugar da chave"
     },
     {
@@ -127,7 +127,7 @@
       "lane": "humano",
       "col": 2,
       "type": "frontend",
-      "label": "CadastrarCampo",
+      "label": "RegisterField",
       "sublabel": "Cadastrar como campo do lead: rótulo e tipo sugeridos"
     },
     {

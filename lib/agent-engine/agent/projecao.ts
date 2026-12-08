@@ -1,15 +1,15 @@
 
-import { detectarVazamentoInterno } from '../guardrails/vazamento-interno';
+import { detectInternalLeak } from '../guardrails/vazamento-interno';
 import type { LeadContext } from '../edge/crm/get-lead-context';
-import { rotuloDoRemetente } from '@/lib/messaging/remetente-de-grupo';
+import { senderLabel } from '@/lib/messaging/remetente-de-grupo';
 
 
-export function turnoProjeta(toolNamesOfCatalog: readonly string[]): boolean {
+export function shouldProjectTurn(toolNamesOfCatalog: readonly string[]): boolean {
   return toolNamesOfCatalog.length === 0;
 }
 
 
-export interface MensagemProjetada {
+export interface ProjectedMessage {
   de: 'cliente' | 'nós';
   texto: string;
   quando: string;
@@ -24,7 +24,7 @@ export interface MensagemProjetada {
 }
 
 
-export interface ContextoProjetado {
+export interface ProjectedContext {
   contato: {
     nome: string | null;
     telefone: string | null;
@@ -34,7 +34,7 @@ export interface ContextoProjetado {
   ultima_decisao_humana: { sobre: string; decisao: 'aprovada' | 'recusada'; quando: string } | null;
 
   ultima_proposta: { numero_e_ano: string | null; status: string; motivo_recusa: string | null } | null;
-  mensagens: MensagemProjetada[];
+  mensagens: ProjectedMessage[];
 }
 
 const LABEL_STATUS_PROPOSAL: Record<string, string> = {
@@ -51,7 +51,7 @@ const LABEL_STATUS_PROPOSAL: Record<string, string> = {
  * `is_blocked` NÃO entra, e não é esquecimento: quando ele é `true` o turno sequer
  * chega ao modelo (o gate `stop` barra antes), então o campo só poderia informar o …
  */
-export function projetarContexto(ctx: LeadContext): ContextoProjetado {
+export function projectContext(ctx: LeadContext): ProjectedContext {
   return {
     contato: {
       nome: ctx.contact.name,
@@ -81,7 +81,7 @@ export function projetarContexto(ctx: LeadContext): ContextoProjetado {
             motivo_recusa: ctx.last_proposal.decision_reason,
           },
     mensagens: ctx.messages.map((m) => {
-      const base: MensagemProjetada = {
+      const base: ProjectedMessage = {
         // 'inbound'/'outbound' é vocabulário de sistema e já apareceu parafraseado
 
         de: m.direction === 'inbound' ? 'cliente' : 'nós',
@@ -96,7 +96,7 @@ export function projetarContexto(ctx: LeadContext): ContextoProjetado {
         m.type !== undefined && m.type !== null && m.type !== 'text'
           ? { ...base, anexo: `[${m.type}]` }
           : base;
-      return m.sender === undefined ? withAttachment : { ...withAttachment, quem: rotuloDoRemetente(m.sender) };
+      return m.sender === undefined ? withAttachment : { ...withAttachment, quem: senderLabel(m.sender) };
     }),
   };
 }
@@ -119,26 +119,26 @@ const TRANSLATION_OF_ERROR: ReadonlyArray<{ quando: RegExp; vira: string }> = [
 ];
 
 
-export function traduzirErroCru(texto: string): string {
+export function translateRawError(texto: string): string {
   for (const rule of TRANSLATION_OF_ERROR) {
     if (rule.quando.test(texto)) return rule.vira;
   }
-  return detectarVazamentoInterno(texto).achou ? 'I couldn\'t complete that check' : texto;
+  return detectInternalLeak(texto).achou ? 'I couldn\'t complete that check' : texto;
 }
 
 
-export function projetarRetornoDeTool(value: unknown, keyParent?: string): unknown {
+export function projectToolResult(value: unknown, keyParent?: string): unknown {
   // A tradução só alcança texto que é ERRO — e a restrição custou um bug para ser
 
   if (typeof value === 'string') {
-    return keyParent !== undefined && keyOfError(keyParent) ? traduzirErroCru(value) : value;
+    return keyParent !== undefined && keyOfError(keyParent) ? translateRawError(value) : value;
   }
-  if (Array.isArray(value)) return value.map((v) => projetarRetornoDeTool(v, keyParent));
+  if (Array.isArray(value)) return value.map((v) => projectToolResult(v, keyParent));
   if (value !== null && typeof value === 'object') {
     const output: Record<string, unknown> = {};
     for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
       if (keyOfIdentifier(key)) continue;
-      output[key] = projetarRetornoDeTool(v, key);
+      output[key] = projectToolResult(v, key);
     }
     return output;
   }

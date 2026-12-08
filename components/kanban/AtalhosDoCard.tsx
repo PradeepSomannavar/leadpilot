@@ -5,11 +5,11 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import { useContact } from "@/hooks/contacts/useContact";
 import { useT } from "@/hooks/i18n/useT";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import {
-  atalhosParaExibir,
-  type DadosDoAtalho,
-  type IconeDeAtalho,
+  shortcutsToDisplay,
+  type ShortcutData,
+  type ShortcutIcon,
 } from "@/lib/leads/atalhos-do-card";
 import {
   EnvelopeSimple,
@@ -23,7 +23,7 @@ import {
 } from "@/lib/ui/icons";
 
 
-const ICON_OF_SHORTCUT: Record<IconeDeAtalho, PhosphorIcon> = {
+const ICON_OF_SHORTCUT: Record<ShortcutIcon, PhosphorIcon> = {
   telefone: Phone,
   carrinho: ShoppingCart,
   link: LinkIcon,
@@ -40,7 +40,7 @@ interface Props {
   contactId?: string | null;
 }
 
-export function AtalhosDoNegocio({ atalhos: shortcuts, lead, contactId }: Props) {
+export function DealShortcuts({ atalhos: shortcuts, lead, contactId }: Props) {
   const hasAny = Array.isArray(shortcuts) && shortcuts.length > 0;
   if (!hasAny) return null;
   return <WithContact atalhos={shortcuts} lead={lead} contactId={contactId} />;
@@ -51,11 +51,11 @@ function WithContact({ atalhos: shortcutsLocal, lead, contactId }: Props) {
   const { data } = useContact(contactId ?? "");
   const contact = data?.data ?? null;
 
-  const dataLocal = useMemo<DadosDoAtalho>(
+  const dataLocal = useMemo<ShortcutData>(
     () => ({
       telefone: contact?.phone_number ?? null,
       nome:
-        nomeDoContato({ name: contact?.name, display_name: contact?.display_name }) ?? null,
+        contactName({ name: contact?.name, display_name: contact?.display_name }) ?? null,
       email: contact?.email ?? null,
       lead: { id: lead?.id ?? null, campos: lead?.custom_fields ?? null },
       contato: { id: contact?.id ?? null, campos: contact?.custom_fields ?? null },
@@ -63,7 +63,7 @@ function WithContact({ atalhos: shortcutsLocal, lead, contactId }: Props) {
     [contact, lead],
   );
 
-  const visibleItems = useMemo(() => atalhosParaExibir(shortcutsLocal, dataLocal), [shortcutsLocal, dataLocal]);
+  const visibleItems = useMemo(() => shortcutsToDisplay(shortcutsLocal, dataLocal), [shortcutsLocal, dataLocal]);
   if (visibleItems.length === 0) return null;
 
   return (

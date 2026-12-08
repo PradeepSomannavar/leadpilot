@@ -7,38 +7,38 @@ import { generateText, stepCountIs, streamText, type LanguageModel, type StopCon
 
 
 import {
-  cabecalhosDeAtribuicaoOpenRouter,
+  openRouterAttributionHeaders,
   DEEPSEEK_ENDPOINT,
   OPENAI_CODEX_ENDPOINT,
   OPENROUTER_ENDPOINT,
   REQUESTY_ENDPOINT,
 } from "@/lib/agent-engine/edge/llm/providers";
 import { CredentialUnavailableError, loadCredential } from "@/lib/ai/credentials";
-import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from "@/lib/ai/pontos/reserva-da-assinatura";
-import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
-import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
-import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
+import { readCodexLoginRenewingIfDue } from "@/lib/ai/credenciais/login-codex";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_FALLBACK_PROVIDER } from "@/lib/ai/pontos/reserva-da-assinatura";
+import { fetchOrganizationDestination } from "@/lib/automation/destinos-internos-autorizados";
+import { decideConversationEligibilityViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
+import { authorizationTtlMs } from "@/lib/ai/elegibilidade/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
+import { lastReceivedAddress } from "@/lib/channels/endereco-da-ultima-recebida";
 import { audit } from "@/lib/audit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 import { computeCostCents } from "./cost";
 
 
-import { ParProvedorModeloInvalidoError, validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
+import { InvalidProviderModelPairError, validateProviderModelPair } from "@/lib/ai/par-provedor-modelo";
 import { finalizeRun } from "./finalize";
 import { sendFinalResponse } from "./finalize";
 import { finalizeHandoff } from "./handoff";
 import { loadHistoryWithBudget } from "./history";
 import { mintEphemeralToken, revokeEphemeralToken } from "./mcp_token";
-import { carregarServidorMcpExternoDoTurno } from "@/lib/mcp/servidor-externo/carregar";
-import { carregarServidoresDoAgenteNoTurno } from "@/lib/mcp/servidor-externo/do-agente/carregar";
+import { loadTurnExternalMcpServer } from "@/lib/mcp/servidor-externo/carregar";
+import { loadAgentServersForTurn } from "@/lib/mcp/servidor-externo/do-agente/carregar";
 import { pickToolsFromMcp, type RuntimeHandoffSignal } from "./tools";
-import { modulosLigados } from "@/lib/instalacao/modulos";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { enabledModules } from "@/lib/instalacao/modulos";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { serializeSteps } from "./serialize";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
@@ -126,7 +126,7 @@ function buildSentinelRegex(keywords: string[]): RegExp | null {
  */
 
 
-export function chaveDePlataforma(provider: string): string | null {
+export function platformKey(provider: string): string | null {
   const name = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" }[
     provider
   ];
@@ -143,15 +143,15 @@ export function buildModel(
 ): LanguageModel {
 
 
-  const pair = validarParProvedorModelo(provider, modelId);
-  if (!pair.valido) throw new ParProvedorModeloInvalidoError(provider, modelId, pair.motivo);
+  const pair = validateProviderModelPair(provider, modelId);
+  if (!pair.valido) throw new InvalidProviderModelPairError(provider, modelId, pair.motivo);
   switch (provider) {
     case "anthropic":
       return createAnthropic({ apiKey })(modelId);
     case "openai":
       return createOpenAI({ apiKey })(modelId);
 
-    case PROVEDOR_POR_ASSINATURA:
+    case SUBSCRIPTION_PROVIDER:
       return createOpenAI({ apiKey, baseURL: OPENAI_CODEX_ENDPOINT })(modelId);
     case "google":
       return createGoogleGenerativeAI({ apiKey })(modelId);
@@ -160,7 +160,7 @@ export function buildModel(
       return createOpenAI({
         apiKey,
         baseURL: OPENROUTER_ENDPOINT,
-        headers: cabecalhosDeAtribuicaoOpenRouter(),
+        headers: openRouterAttributionHeaders(),
       }).chat(modelId);
 
     case "deepseek":
@@ -181,7 +181,7 @@ export function buildModel(
       return createOpenAI({
         apiKey,
         baseURL: baseUrl,
-        fetch: fetchParaDestinoDaOrganizacao(),
+        fetch: fetchOrganizationDestination(),
         headers: { Accept: "application/json" },
       }).chat(modelId);
     default:
@@ -297,7 +297,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
           .from("ai_provider_credentials")
           .select("id")
           .eq("organization_id", run.organization_id)
-          .eq("provider", PROVEDOR_DE_RESERVA_DA_ASSINATURA)
+          .eq("provider", SUBSCRIPTION_FALLBACK_PROVIDER)
           .eq("is_active", true)
           .not("validated_at", "is", null)
           .order("created_at", { ascending: false })
@@ -311,14 +311,14 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         // Sem linha utilizável (ou `loadCredential` recusou): a escada cai no
         // `.env`, exatamente como o turno de produção cai.
       }
-      const fromInstallation = chaveDePlataforma(PROVEDOR_DE_RESERVA_DA_ASSINATURA);
+      const fromInstallation = platformKey(SUBSCRIPTION_FALLBACK_PROVIDER);
       return { apiKey: fromInstallation };
     }
 
-    if (version.provider === PROVEDOR_POR_ASSINATURA) {
+    if (version.provider === SUBSCRIPTION_PROVIDER) {
 
 
-      const tokens = await lerLoginCodexRenovandoSeProxima({
+      const tokens = await readCodexLoginRenewingIfDue({
         admin: createAdminClient(),
         orgId: run.organization_id,
       });
@@ -335,7 +335,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
           );
         }
         credentialApiKey = fallback.apiKey;
-        turnProvider = PROVEDOR_DE_RESERVA_DA_ASSINATURA;
+        turnProvider = SUBSCRIPTION_FALLBACK_PROVIDER;
       }
     } else if (version.credential_id) {
       try {
@@ -347,7 +347,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         return await failRun(run, `credential_${reason}`, "credential unavailable", startedAt);
       }
     } else {
-      const fromInstallation = chaveDePlataforma(version.provider);
+      const fromInstallation = platformKey(version.provider);
       if (!fromInstallation) {
         return await failRun(
           run,
@@ -402,7 +402,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         waSessionName = conv.channel_sessions ? resolveSessionRef(conv.channel_sessions) : null;
 
 
-        const lastReceivedChatId = await enderecoDaUltimaRecebida(admin, {
+        const lastReceivedChatId = await lastReceivedAddress(admin, {
           provider: conv.channel_sessions?.provider,
           isGroup: conv.is_group,
           organizationId: run.organization_id,
@@ -422,11 +422,11 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
 
 
       try {
-        const eligibility = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+        const eligibility = await decideConversationEligibilityViaSupabase(admin, {
           organizationId: run.organization_id,
           conversationId: run.conversation_id,
           agora: new Date(),
-          ttlMs: ttlDaAutorizacaoMs(process.env),
+          ttlMs: authorizationTtlMs(process.env),
         });
         if (eligibility !== null && !eligibility.permite) {
           return await failRun(run, "nao_elegivel_para_ia", `elegibilidade: ${eligibility.motivo}`, startedAt);
@@ -525,7 +525,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     };
     const handoffSignal: RuntimeHandoffSignal = { triggered: false };
 
-    const externalServer = await carregarServidorMcpExternoDoTurno(
+    const externalServer = await loadTurnExternalMcpServer(
       admin,
       run.organization_id,
       version.tool_ids ?? [],
@@ -545,7 +545,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     );
 
 
-    const agentServers = await carregarServidoresDoAgenteNoTurno(
+    const agentServers = await loadAgentServersForTurn(
       admin,
       run.organization_id,
       run.agent_id,
@@ -565,8 +565,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       proposalAiDraftEnabled: (version as { proposal_ai_draft_enabled?: boolean }).proposal_ai_draft_enabled ?? true,
 
       pipelineIds: (version as { pipeline_ids?: string[] }).pipeline_ids ?? [],
-      modulosLigados: await modulosLigados(admin),
-      capacidadesLigadas: await capacidadesDaOrganizacao(admin, run.organization_id),
+      modulosLigados: await enabledModules(admin),
+      capacidadesLigadas: await organizationCapabilities(admin, run.organization_id),
       handoffSignal,
       ...(externalServer ? { servidorMcpExterno: externalServer } : {}),
       ...(agentServers.length > 0 ? { servidoresDoAgente: agentServers } : {}),
@@ -621,7 +621,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     ];
 
     const result =
-      turnProvider === PROVEDOR_POR_ASSINATURA
+      turnProvider === SUBSCRIPTION_PROVIDER
         ? await (async () => {
             const streamed = streamText({
               model,

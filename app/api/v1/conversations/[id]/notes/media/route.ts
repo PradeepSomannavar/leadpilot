@@ -7,13 +7,13 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { readSizeLimitedBody } from "@/lib/api/corpo-com-teto";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -39,9 +39,9 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (!authz.ok) return authz.response;
   // This is in PUBLIC_PATHS: Bearer reaches the handler, and the token write
   // limit is the only one counting its calls (without it, there is no …
-  const writeLimit = await tetoDeEscritaDoToken(authz, "conversation_notes", requestId);
+  const writeLimit = await tokenWriteLimit(authz, "conversation_notes", requestId);
   if (writeLimit) return writeLimit;
-  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Same reason as the sibling route: the token branch has no session cookie,
   // so a session client would be anonymous and RLS would return no rows.
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   // DoS guard: the body never exceeds the limit, even without Content-Length.
-  const boundedBody = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
+  const boundedBody = await readSizeLimitedBody(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,
     acimaDoTeto: t("File over 50MB."),

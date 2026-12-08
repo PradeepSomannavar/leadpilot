@@ -5,12 +5,12 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async () => "provider-key",
   encryptWebhookSecret: async () => "enc",
 }));
-vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: vi.fn() }));
+vi.mock("@/lib/channels/health", () => ({ resolveRemovedConnectionHealth: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("../zernio/credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 
 
-import { ressincronizarAssinaturaSocial } from "./store";
+import { resynchronizeSocialSubscription } from "./store";
 
 const ORG = "org-1";
 const ACCOUNT = "a".repeat(24);
@@ -101,7 +101,7 @@ it("An old origin rewrites the URL using the current origin and preserves the pa
   provider([{ _id: "wh-1", url: `${SOURCE_OLD}${PATH}`, isActive: true }]);
   const { db, updates } = fakeDb([channel]);
 
-  const result = await ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT);
+  const result = await resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT);
 
   expect(result).toEqual({ channel_id: "ch-1", resynced: true });
   expect(puts()).toEqual([
@@ -117,7 +117,7 @@ it("An already-current origin is a no-op without provider PUT", async () => {
   provider([{ _id: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: true }]);
   const { db, updates } = fakeDb([channel]);
 
-  const resultLocal = await ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT);
+  const resultLocal = await resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT);
 
   expect(resultLocal).toEqual({ channel_id: "ch-1", resynced: false });
   expect(puts()).toEqual([]);
@@ -134,7 +134,7 @@ it("A subscription for ANOTHER token does not match and rejects without PUT", as
   ]);
   const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
+  await expect(resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "There's no webhook subscription to resync.",
   );
   expect(puts()).toEqual([]);
@@ -145,7 +145,7 @@ it("Provider PUT outage throws so the caller decides", async () => {
   });
   const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
+  await expect(resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The provider didn't complete the operation (HTTP 500).",
   );
 });
@@ -158,7 +158,7 @@ it("Provider 200 ignoring the PUT body does not declare success", async () => {
   );
   const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
+  await expect(resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The provider didn't confirm the new webhook address.",
   );
 });
@@ -168,7 +168,7 @@ it("A DISABLED subscription on the old domain is reenabled and verified by rerea
   provider(subscriptionsLocal);
   const { db } = fakeDb([channel]);
 
-  const resultLocal2 = await ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT);
+  const resultLocal2 = await resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT);
 
   expect(resultLocal2).toEqual({ channel_id: "ch-1", resynced: true });
   expect(subscriptionsLocal[0]).toEqual({ _id: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: true });
@@ -182,7 +182,7 @@ it("A provider changing the URL but leaving the subscription disabled does not d
   );
   const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
+  await expect(resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The provider didn't confirm the new webhook address.",
   );
 });
@@ -191,7 +191,7 @@ it("Already disabled on the current origin rejects with connect wording without 
   provider([{ _id: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: false }]);
   const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
+  await expect(resynchronizeSocialSubscription(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
   );
   expect(puts()).toEqual([]);

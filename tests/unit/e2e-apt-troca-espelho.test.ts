@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { binariosDoSistema } from "../helpers/path-hermetico-do-preparo";
+import { systemBinaries } from "../helpers/path-hermetico-do-preparo";
 
 const ROOT = path.resolve(__dirname, "../..");
 const WORKFLOW = path.join(ROOT, ".github/workflows/e2e.yml");
@@ -101,7 +101,7 @@ if sys.argv[-1] == "ffmpeg":
     output.chmod(0o755)
 `, "/usr/bin/env python3");
   const script = step === NORMALIZE ? "source scripts/ci/apt-e2e-failover.sh; trocar_espelho_apt_e2e" : scriptDoStep(step);
-  const sistema = binariosDoSistema(path.join(root, "sistema"));
+  const sistema = systemBinaries(path.join(root, "sistema"));
   const result = spawnSync("bash", ["-e", "-c", script], {
     cwd: ROOT,
     env: {

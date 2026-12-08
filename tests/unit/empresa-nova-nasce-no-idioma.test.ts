@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { perfilDaEmpresaNova, pistasParaGuardar } from "@/lib/auth/perfil-da-empresa-nova";
-import { urlDeRetornoDoGoogle } from "@/lib/auth/entrada-com-google";
-import { MOEDAS_SERVIDAS } from "@/lib/money";
-import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
+import { newCompanyProfile, signupHintsToStore } from "@/lib/auth/perfil-da-empresa-nova";
+import { googleReturnUrl } from "@/lib/auth/entrada-com-google";
+import { SUPPORTED_CURRENCIES } from "@/lib/money";
+import { OFFERED_TIME_ZONES } from "@/lib/tempo/fusos";
 
 const TIMEZONES_BRAZIL = [
   "America/Sao_Paulo",
@@ -17,7 +17,7 @@ const TIMEZONES_BRAZIL = [
 
 describe("NewCompanyprofile — the rule", () => {
   it("⭐ Spanish + Mexico City time zone: es, America/Mexico_City and Mexican peso", () => {
-    expect(perfilDaEmpresaNova({ idioma: "es", fuso: "America/Mexico_City" })).toEqual({
+    expect(newCompanyProfile({ idioma: "es", fuso: "America/Mexico_City" })).toEqual({
       locale: "en",
       timezone: "America/Mexico_City",
       currency: "MXN",
@@ -25,11 +25,11 @@ describe("NewCompanyprofile — the rule", () => {
   });
 
   it("⭐ country is NOT recorded without revised legal profile", () => {
-    expect(perfilDaEmpresaNova({ idioma: "es", fuso: "America/Mexico_City" })).not.toHaveProperty("country");
+    expect(newCompanyProfile({ idioma: "es", fuso: "America/Mexico_City" })).not.toHaveProperty("country");
   });
 
   it("with a revised profile, the country enters (Lisbon → PT)", () => {
-    expect(perfilDaEmpresaNova({ idioma: "es", fuso: "Europe/Lisbon" })).toEqual({
+    expect(newCompanyProfile({ idioma: "es", fuso: "Europe/Lisbon" })).toEqual({
       locale: "en",
       timezone: "Europe/Lisbon",
       currency: "EUR",
@@ -38,7 +38,7 @@ describe("NewCompanyprofile — the rule", () => {
   });
 
   it("no browser zone, Accept-Language region decides (es-MX → Mexico)", () => {
-    expect(perfilDaEmpresaNova({ idioma: "es", acceptLanguage: "es-MX,es;q=0.9,en;q=0.8" })).toEqual({
+    expect(newCompanyProfile({ idioma: "es", acceptLanguage: "es-MX,es;q=0.9,en;q=0.8" })).toEqual({
       locale: "en",
       timezone: "America/Mexico_City",
       currency: "MXN",
@@ -47,71 +47,71 @@ describe("NewCompanyprofile — the rule", () => {
 
   it("⭐ pt-BR was born as it always was: just the language, the column defaults for the rest", () => {
 
-    expect(perfilDaEmpresaNova({ idioma: "en", fuso: "Europe/Madrid" })).toMatchObject({
+    expect(newCompanyProfile({ idioma: "en", fuso: "Europe/Madrid" })).toMatchObject({
       locale: "en",
       timezone: "Europe/Madrid",
       currency: "EUR",
     });
-    expect(perfilDaEmpresaNova({})).toEqual({ locale: "en" });
+    expect(newCompanyProfile({})).toEqual({ locale: "en" });
   });
 
   it("screen language wins over header; unknown language falls into header", () => {
-    expect(perfilDaEmpresaNova({ idioma: "pt-BR", acceptLanguage: "es-MX" }).locale).toBe("en");
-    expect(perfilDaEmpresaNova({ idioma: "xx", acceptLanguage: "es-MX" }).locale).toBe("en");
+    expect(newCompanyProfile({ idioma: "pt-BR", acceptLanguage: "es-MX" }).locale).toBe("en");
+    expect(newCompanyProfile({ idioma: "xx", acceptLanguage: "es-MX" }).locale).toBe("en");
   });
 
   it("zone that Intl refuses (handwritten) is ignored, and the header region decides", () => {
-    const perfil = perfilDaEmpresaNova({ idioma: "es", fuso: "America/Ciudad de México", acceptLanguage: "es-MX" });
+    const perfil = newCompanyProfile({ idioma: "es", fuso: "America/Ciudad de México", acceptLanguage: "es-MX" });
     expect(perfil.timezone).toBe("America/Mexico_City");
   });
 
   it("valid zone but outside the Settings options it is not saved (the <select> would show another one)", () => {
-    const perfil = perfilDaEmpresaNova({ idioma: "es", fuso: "America/Caracas" });
+    const perfil = newCompanyProfile({ idioma: "es", fuso: "America/Caracas" });
     expect(perfil).toEqual({ locale: "en" });
   });
 
   it("country whose currency the product does not fit stays with the default currency (does not invent it)", () => {
-    expect(perfilDaEmpresaNova({ idioma: "es", fuso: "America/Argentina/Buenos_Aires" })).toEqual({
+    expect(newCompanyProfile({ idioma: "es", fuso: "America/Argentina/Buenos_Aires" })).toEqual({
       locale: "en",
       timezone: "America/Argentina/Buenos_Aires",
     });
-    expect(perfilDaEmpresaNova({ idioma: "es", fuso: "Europe/Madrid" }).currency).toBe("EUR");
+    expect(newCompanyProfile({ idioma: "es", fuso: "Europe/Madrid" }).currency).toBe("EUR");
   });
 
   it("every currency in the table is served, and every time zone in the table is offered", () => {
 
 
-    for (const code of FUSOS_OFERECIDOS.map((f) => f.codigo)) {
+    for (const code of OFFERED_TIME_ZONES.map((f) => f.codigo)) {
       if (code === "UTC" || TIMEZONES_BRAZIL.includes(code)) continue;
-      const perfil = perfilDaEmpresaNova({ idioma: "es", fuso: code });
+      const perfil = newCompanyProfile({ idioma: "es", fuso: code });
       expect(perfil.timezone, code).toBe(code);
-      if (perfil.currency) expect(MOEDAS_SERVIDAS as readonly string[], code).toContain(perfil.currency);
+      if (perfil.currency) expect(SUPPORTED_CURRENCIES as readonly string[], code).toContain(perfil.currency);
     }
   });
 
   it("cluesToSave: only language served and zone that exists", () => {
-    expect(pistasParaGuardar({ idioma: "es", fuso: "America/Mexico_City" })).toEqual({
+    expect(signupHintsToStore({ idioma: "es", fuso: "America/Mexico_City" })).toEqual({
       fuso: "America/Mexico_City",
     });
-    expect(pistasParaGuardar({ idioma: "xx-YY", fuso: "Lua/Base" })).toEqual({});
-    expect(pistasParaGuardar({ idioma: 42, fuso: "x".repeat(200) })).toEqual({});
+    expect(signupHintsToStore({ idioma: "xx-YY", fuso: "Lua/Base" })).toEqual({});
+    expect(signupHintsToStore({ idioma: 42, fuso: "x".repeat(200) })).toEqual({});
   });
 });
 
 describe("urlDeRetornoDoGoogle — as pistas atravessam o Google", () => {
   it("⭐ language and time zone are in the URL back, sanitized", () => {
     const url = new URL(
-      urlDeRetornoDoGoogle("https://crm.exemplo", { idioma: "es", fuso: "America/Mexico_City" }),
+      googleReturnUrl("https://crm.exemplo", { idioma: "es", fuso: "America/Mexico_City" }),
     );
     expect(url.searchParams.get("idioma")).toBeNull();
     expect(url.searchParams.get("fuso")).toBe("America/Mexico_City");
   });
 
   it("no clues (or tampered with), the URL is the usual one", () => {
-    expect(urlDeRetornoDoGoogle("https://crm.exemplo", {})).toBe(
+    expect(googleReturnUrl("https://crm.exemplo", {})).toBe(
       "https://crm.exemplo/auth/callback",
     );
-    expect(urlDeRetornoDoGoogle("https://crm.exemplo", { idioma: "xx", fuso: "nada" })).toBe(
+    expect(googleReturnUrl("https://crm.exemplo", { idioma: "xx", fuso: "nada" })).toBe(
       "https://crm.exemplo/auth/callback",
     );
   });

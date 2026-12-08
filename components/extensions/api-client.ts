@@ -1,4 +1,4 @@
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 export type ExtensionApiError = { code: string; message: string };
 
@@ -48,7 +48,7 @@ export async function requestExtensionApi<T>(
   }
 
   if (!response.ok || body?.data === undefined) {
-    if (response.status === 403 && body?.error?.code === "mfa_required") irAoDesafioDeMfa();
+    if (response.status === 403 && body?.error?.code === "mfa_required") goToMfaChallenge();
     return {
       ok: false,
       status: response.status,

@@ -1,7 +1,7 @@
 
 
 
-export type ComoSePreenche =
+export type SourceInputMethod =
 
   | "texto_colado"
   /**
@@ -16,18 +16,18 @@ export type ComoSePreenche =
   /** Uma rotina do sistema alimenta sozinha; não há o que colar. */
   | "automatico";
 
-export interface TipoDeFonte {
+export interface SourceType {
   id: string;
 
   rotulo: string;
 
   oQueE: string;
-  comoSePreenche: ComoSePreenche;
+  comoSePreenche: SourceInputMethod;
 
   comoChega?: string;
 }
 
-export const TIPOS_DE_FONTE = [
+export const SOURCE_TYPES = [
   {
     id: "faq",
     rotulo: "Questions and answers",
@@ -59,24 +59,24 @@ export const TIPOS_DE_FONTE = [
     comoChega:
       "Added automatically: products come from syncing with your store, not from content typed here.",
   },
-] as const satisfies readonly TipoDeFonte[];
+] as const satisfies readonly SourceType[];
 
 
 
-export type TipoDeFonteId = (typeof TIPOS_DE_FONTE)[number]["id"];
+export type SourceTypeId = (typeof SOURCE_TYPES)[number]["id"];
 
 
-export const IDS_DE_TIPO_DE_FONTE = TIPOS_DE_FONTE.map((t) => t.id) as unknown as readonly [
-  TipoDeFonteId,
-  ...TipoDeFonteId[],
+export const SOURCE_TYPE_IDS = SOURCE_TYPES.map((t) => t.id) as unknown as readonly [
+  SourceTypeId,
+  ...SourceTypeId[],
 ];
 
-export const TIPO_DE_FONTE_POR_ID: ReadonlyMap<string, TipoDeFonte> = new Map(
-  TIPOS_DE_FONTE.map((t) => [t.id, t]),
+export const SOURCE_TYPE_BY_ID: ReadonlyMap<string, SourceType> = new Map(
+  SOURCE_TYPES.map((t) => [t.id, t]),
 );
 
 
-export function canonizarTipoDeFonte(raw: string): TipoDeFonteId | null {
+export function canonicalizeSourceType(raw: string): SourceTypeId | null {
   const t = raw.trim().toLowerCase();
   switch (t) {
     case "faq":
@@ -98,27 +98,27 @@ export function canonizarTipoDeFonte(raw: string): TipoDeFonteId | null {
 }
 
 
-export function rotuloDoTipo(id: string): string {
-  return TIPO_DE_FONTE_POR_ID.get(id)?.rotulo ?? id;
+export function typeLabel(id: string): string {
+  return SOURCE_TYPE_BY_ID.get(id)?.rotulo ?? id;
 }
 
 
-export function aceitaTextoColado(id: string): boolean {
-  const c = TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche;
+export function acceptsPastedText(id: string): boolean {
+  const c = SOURCE_TYPE_BY_ID.get(id)?.comoSePreenche;
   return c === "texto_colado" || c === "arquivo_ou_texto";
 }
 
 
-export function ePerguntaEResposta(id: string): boolean {
-  return TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche === "texto_colado";
+export function isQuestionAndAnswer(id: string): boolean {
+  return SOURCE_TYPE_BY_ID.get(id)?.comoSePreenche === "texto_colado";
 }
 
 
-export function aceitaArquivo(id: string): boolean {
-  return TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche === "arquivo_ou_texto";
+export function acceptsFile(id: string): boolean {
+  return SOURCE_TYPE_BY_ID.get(id)?.comoSePreenche === "arquivo_ou_texto";
 }
 
 
-export function ePreenchidoPorRotina(id: string): boolean {
-  return TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche === "automatico";
+export function isPopulatedByRoutine(id: string): boolean {
+  return SOURCE_TYPE_BY_ID.get(id)?.comoSePreenche === "automatico";
 }

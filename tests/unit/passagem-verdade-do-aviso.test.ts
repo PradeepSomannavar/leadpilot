@@ -6,14 +6,14 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
-  carregarRosterDeAtendimento: vi.fn(async () => []),
-  podeAssumirAgora: vi.fn(() => false),
+  loadCustomerServiceRoster: vi.fn(async () => []),
+  canTakeOverNow: vi.fn(() => false),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "22222222-2222-4222-8222-222222222222";
@@ -28,7 +28,7 @@ function databaseWithSpeechOfIa() {
 }
 
 function warns() {
-  return avisarLeadDoCrm(databaseWithSpeechOfIa(), {
+  return notifyCrmLead(databaseWithSpeechOfIa(), {
     organizationId: ORG,
     conversationId: CONVERSATION,
     contactId: CONTACT,
@@ -97,9 +97,9 @@ describe("the conversation engine translates the SAME outcome", () => {
       runBeforeSend: vi.fn(async () => chain),
     }));
     vi.doMock("@/lib/escalacao/disponibilidade", () => ({
-      expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
+      customerServiceExpectation: vi.fn(async () => ({ quem: null, frase: "" })),
     }));
-    const { avisarLeadDaEscalacao: warnLeadEscalation } = await import(
+    const { notifyLeadOfEscalation: warnLeadEscalation } = await import(
       "@/lib/agent-engine/agent/aviso-de-escalacao"
     );
     return warnLeadEscalation({} as never, {

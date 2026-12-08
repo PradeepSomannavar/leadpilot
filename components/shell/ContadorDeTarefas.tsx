@@ -2,13 +2,13 @@
 
 import { useT } from "@/hooks/i18n/useT";
 import { useTasks } from "@/hooks/tasks/useTasks";
-import { tarefaEstaAberta } from "@/lib/tarefas/tipos";
+import { isTaskOpen } from "@/lib/tarefas/tipos";
 import { cn } from "@/lib/utils";
 
-export function ContadorDeTarefas({ compacto: compact }: { compacto: boolean }) {
+export function TaskCounter({ compacto: compact }: { compacto: boolean }) {
   const t = useT();
   const { tarefas: tasks } = useTasks({ aberto: true, assigned_to: "me" }, { refetchInterval: 60_000 });
-  const inOpen = tasks.filter((task) => tarefaEstaAberta(task.status)).length;
+  const inOpen = tasks.filter((task) => isTaskOpen(task.status)).length;
   if (inOpen === 0) return null;
   const label = inOpen === 1 ? t("1 open task") : `${inOpen} ${t("open tasks")}`;
   return (

@@ -1,7 +1,7 @@
 
 
 
-export type FalhaDeAlcance =
+export type ReachabilityFailure =
 
   | "endereco_nao_resolve"
 
@@ -15,7 +15,7 @@ export type FalhaDeAlcance =
 
   | "indeterminada";
 
-const BY_CODE: Record<string, FalhaDeAlcance> = {
+const BY_CODE: Record<string, ReachabilityFailure> = {
   ENOTFOUND: "endereco_nao_resolve",
   EAI_AGAIN: "endereco_nao_resolve",
   ECONNREFUSED: "conexao_recusada",
@@ -36,7 +36,7 @@ const BY_CODE: Record<string, FalhaDeAlcance> = {
 };
 
 
-const BY_TEXT: Array<[RegExp, FalhaDeAlcance]> = [
+const BY_TEXT: Array<[RegExp, ReachabilityFailure]> = [
   [/ENOTFOUND|EAI_AGAIN|getaddrinfo/i, "endereco_nao_resolve"],
   [/ECONNREFUSED/i, "conexao_recusada"],
   [/EHOSTUNREACH|ENETUNREACH|ENETDOWN|ECONNRESET/i, "host_inalcancavel"],
@@ -67,7 +67,7 @@ function textOf(error: unknown): string {
 }
 
 
-export function classificarFalhaDeAlcance(error: unknown): FalhaDeAlcance {
+export function classifyReachabilityFailure(error: unknown): ReachabilityFailure {
   const codes: string[] = [];
   collectCodes(error, DEPTH_MAX, codes);
   for (const code of codes) {
@@ -82,7 +82,7 @@ export function classificarFalhaDeAlcance(error: unknown): FalhaDeAlcance {
 }
 
 
-export function explicarFalhaDeAlcance(failure: FalhaDeAlcance, service: string): string {
+export function explainReachabilityFailure(failure: ReachabilityFailure, service: string): string {
   switch (failure) {
     case "endereco_nao_resolve":
       return `The address set for ${service} doesn't exist — we didn't even get to try connecting. This is configuration, not the service: review the address in the environment variables.`;
@@ -100,7 +100,7 @@ export function explicarFalhaDeAlcance(failure: FalhaDeAlcance, service: string)
 }
 
 /** O endereço que tentamos, sem nada que seja segredo: protocolo, host e porta. */
-export function alvoDe(url: string): string {
+export function targetOf(url: string): string {
   try {
     const u = new URL(url);
     return u.port ? `${u.protocol}//${u.hostname}:${u.port}` : `${u.protocol}//${u.hostname}`;

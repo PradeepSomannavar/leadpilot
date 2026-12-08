@@ -6,11 +6,11 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
 import { createClient } from "@/lib/supabase/server";
 
-import { POST, TETO_DO_LOTE } from "./route";
+import { POST, BATCH_CAP } from "./route";
 
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -171,9 +171,9 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => {}),
+  recordControlChange: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/escalacao/retomada", () => ({ devolverAtendimentoAoAgente: vi.fn() }));
+vi.mock("@/lib/escalacao/retomada", () => ({ returnCustomerServiceToAgent: vi.fn() }));
 
 let state: State;
 
@@ -208,7 +208,7 @@ beforeEach(() => {
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
-  vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
+  vi.mocked(returnCustomerServiceToAgent).mockResolvedValue({
     ok: true,
     continuidade: {
       houveAtendimentoHumano: false,
@@ -216,7 +216,7 @@ beforeEach(() => {
       decisoes: [],
       notas: [],
     },
-  } as unknown as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
+  } as unknown as Awaited<ReturnType<typeof returnCustomerServiceToAgent>>);
 });
 
 function request(body: unknown): NextRequest {
@@ -348,7 +348,7 @@ describe("POST /api/v1/conversations/bulk", () => {
 
   it("above the ceiling: 422 bulk_too_large, and no sub-call is made", async () => {
     const ids = Array.from(
-      { length: TETO_DO_LOTE + 1 },
+      { length: BATCH_CAP + 1 },
       (_, i) => `aaaaaaaa-1111-4000-8000-${String(i).padStart(12, "0")}`,
     );
 
@@ -357,7 +357,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(res.status).toBe(422);
     const body = await bodyOf(res);
     expect(body.error?.code).toBe("bulk_too_large");
-    expect(body.error?.message).toContain(String(TETO_DO_LOTE));
+    expect(body.error?.message).toContain(String(BATCH_CAP));
     expect(createClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
@@ -367,7 +367,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     const body = await bodyOf(res);
     expect(body.data).toMatchObject({
       acao: "mark-read",
-      teto: TETO_DO_LOTE,
+      teto: BATCH_CAP,
       total: 2,
       feitos: 1,
       recusados: 1,
@@ -474,22 +474,22 @@ describe("POST /api/v1/conversations/bulk", () => {
 
     const body = await bodyOf(res);
     expect(body.data.feitos).toBe(2);
-    expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(2);
-    expect(devolverAtendimentoAoAgente).toHaveBeenCalledWith(
+    expect(returnCustomerServiceToAgent).toHaveBeenCalledTimes(2);
+    expect(returnCustomerServiceToAgent).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: ORG_A }),
       { conversationId: CONV_A, expectedAssignee: USER },
     );
-    expect(devolverAtendimentoAoAgente).toHaveBeenCalledWith(
+    expect(returnCustomerServiceToAgent).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: ORG_A }),
       { conversationId: CONV_A2, expectedAssignee: USER },
     );
   });
 
   it("reactivate-bot: a missing conversation is refused at the item by the handler itself", async () => {
-    vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
+    vi.mocked(returnCustomerServiceToAgent).mockResolvedValue({
       ok: false,
       erro: "conversation_not_found",
-    } as unknown as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
+    } as unknown as Awaited<ReturnType<typeof returnCustomerServiceToAgent>>);
 
     const res = await POST(request({ action: "reactivate-bot", ids: [GHOST_CONV] }));
 

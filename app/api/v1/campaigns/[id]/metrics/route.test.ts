@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import type { ContagemDaCampanha } from "@/lib/campanhas/metricas";
+import type { CampaignCount } from "@/lib/campanhas/metricas";
 import { createClient } from "@/lib/supabase/server";
 
 import { GET } from "./route";
@@ -107,7 +107,7 @@ async function metrics() {
   expect(res.status).toBe(200);
   expect(res.headers.get("x-request-id")).toBeTruthy();
   return (await res.json()).data as {
-    contagem: ContagemDaCampanha;
+    contagem: CampaignCount;
     parcial: boolean;
     progresso: number;
     taxas: Record<string, number | null>;

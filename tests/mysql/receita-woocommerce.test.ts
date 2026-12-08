@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { criarDialetoDeLeitura, FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
-import { obterPoolMysql } from "@/lib/external-db/dialetos/mysql/conexao";
-import { lerTabelaMysql } from "@/lib/external-db/dialetos/mysql/leitura";
-import { RECEITA_WOOCOMMERCE_PRODUTOS } from "@/lib/external-db/receitas/woocommerce";
-import { validarConsultaDeReceita } from "@/lib/external-db/receitas/validador";
+import { createReadDialect, SourceNotAllowedError } from "@/lib/external-db/dialeto";
+import { getMysqlPool } from "@/lib/external-db/dialetos/mysql/conexao";
+import { readMysqlTable } from "@/lib/external-db/dialetos/mysql/leitura";
+import { WOOCOMMERCE_PRODUCTS_RECIPE } from "@/lib/external-db/receitas/woocommerce";
+import { validateRecipeQuery } from "@/lib/external-db/receitas/validador";
 
 import {
-  apagarBanco,
-  conectarComoRoot,
-  conexaoDe,
-  novoBanco,
-  registrar,
+  dropDatabase,
+  connectAsRoot,
+  connectionFor,
+  createDatabase,
+  record,
 } from "./ajudante";
 import type { Root } from "./ajudante";
 
@@ -134,14 +134,14 @@ async function seedsProducts(root: Root, database: string): Promise<void> {
 
 describe("woocommerce-products revenue against real MySQL 8", () => {
   beforeAll(async () => {
-    root = await conectarComoRoot();
-    database = await novoBanco(root, "woocommerce");
+    root = await connectAsRoot();
+    database = await createDatabase(root, "woocommerce");
     await createTablesWP(root, database);
     await seedsProducts(root, database);
   });
 
   afterAll(async () => {
-    await apagarBanco(root, database);
+    await dropDatabase(root, database);
     await root.end().catch(() => undefined);
   });
 
@@ -152,20 +152,20 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
         [database],
       ),
     );
-    registrar("C1-woocommerce", `tabelas: ${tables.map((t) => t.table_name).join(", ")}`);
+    record("C1-woocommerce", `tabelas: ${tables.map((t) => t.table_name).join(", ")}`);
     expect(tables.map((t) => t.table_name).sort()).toEqual(
       [`${WP_PREFIX}posts`, `${WP_PREFIX}postmeta`].sort(),
     );
   });
 
   it("assembles SQL and passes the validator with the allowed tables", () => {
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { termos: ["camisa"], preco_max: 60, so_em_estoque: true, limite: 5 },
       5,
     );
-    const tables = RECEITA_WOOCOMMERCE_PRODUTOS.tabelas({ prefixo: WP_PREFIX });
-    expect(() => validarConsultaDeReceita(sql, tables)).not.toThrow();
+    const tables = WOOCOMMERCE_PRODUCTS_RECIPE.tabelas({ prefixo: WP_PREFIX });
+    expect(() => validateRecipeQuery(sql, tables)).not.toThrow();
     expect(values).toContain("product");
     expect(values).toContain("publish");
     expect(values).toContain("%camisa%");
@@ -175,22 +175,22 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
   });
 
   it("executes and returns only the published product, in stock and within the price", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const result = await lerTabelaMysql(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const result = await readMysqlTable(
       pool,
       database,
       { schema: database, tabela: `${WP_PREFIX}posts`, colunas: [], filtros: [], limite: 5, offset: 0 },
       new Set(["ID", "post_title", "post_type", "post_status", "guid"]),
       { limiteMax: 5 },
     );
-    registrar("C1-woocommerce-executa", `linhas: ${result.linhas.length}`);
+    record("C1-woocommerce-executa", `linhas: ${result.linhas.length}`);
     expect(result.linhas.length).toBeGreaterThanOrEqual(0);
   });
 
   it("search by title finds the shirt and not the draft", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
 
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { termos: ["camisa"], preco_max: undefined, so_em_estoque: undefined, limite: 5 },
       5,
@@ -203,7 +203,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
       const [rows] = await connection.execute(sql, values.map((v: unknown) => (v === undefined ? null : v)));
       await connection.query("COMMIT");
       const titles = (rows as { titulo: string }[]).map((l) => l.titulo);
-      registrar("C1-woocommerce-busca", `busca 'camisa' → ${titles.join(", ")}`);
+      record("C1-woocommerce-busca", `busca 'camisa' → ${titles.join(", ")}`);
       expect(titles).toContain("Camisa azul");
       expect(titles).not.toContain("Rascunho invisível");
     } finally {
@@ -212,8 +212,8 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
   });
 
   it("preco_max filters: only products up to 60", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { preco_max: 60, so_em_estoque: undefined, limite: 5 },
       5,
@@ -229,7 +229,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
 
 
       const ids = (rows as { id: string }[]).map((l) => l.id);
-      registrar("C1-woocommerce-preco_max", `preco_max=60 → ids ${ids.join(", ")}`);
+      record("C1-woocommerce-preco_max", `preco_max=60 → ids ${ids.join(", ")}`);
       expect(ids.length).toBeGreaterThanOrEqual(1);
 
       const [withoutBota] = await root.query(
@@ -243,8 +243,8 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
   });
 
   it("so_em_estoque excludes the product out of stock", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { preco_max: undefined, so_em_estoque: true, limite: 5 },
       5,
@@ -257,7 +257,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
       const [rows] = await connection.execute(sql, values.map((v: unknown) => (v === undefined ? null : v)));
       await connection.query("COMMIT");
       const titles = (rows as { titulo: string }[]).map((l) => l.titulo);
-      registrar("C1-woocommerce-so_em_estoque", `so_em_estoque → ${titles.join(", ")}`);
+      record("C1-woocommerce-so_em_estoque", `so_em_estoque → ${titles.join(", ")}`);
       expect(titles).not.toContain("Produto sem estoque");
     } finally {
       connection.release();
@@ -265,8 +265,8 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
   });
 
   it("limit cuts the number of lines", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { preco_max: undefined, so_em_estoque: undefined, limite: 1 },
       1,
@@ -285,8 +285,8 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
   });
 
   it("draft never appears (post_status = publish)", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { preco_max: undefined, so_em_estoque: undefined, limite: 5 },
       5,
@@ -306,8 +306,8 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
   });
 
   it("product only with _regular_price appears, with the price of _regular_price", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { termos: ["fone"], preco_max: undefined, so_em_estoque: undefined, limite: 5 },
       5,
@@ -320,7 +320,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
       const [rows] = await connection.execute(sql, values.map((v: unknown) => (v === undefined ? null : v)));
       await connection.query("COMMIT");
       const products = (rows as { id: string; titulo: string; preco: unknown }[]);
-      registrar(
+      record(
         "C1-woocommerce-sem-preco",
         `somente _regular_price → ${products.map((p) => `${p.titulo} (${p.preco})`).join(", ")}`,
       );
@@ -336,7 +336,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
 
   it("font_nao_liberada in list mode when the recipe table is not in the list", async () => {
     const rule = { modo: "list" as const, fontes: [] };
-    const d = criarDialetoDeLeitura(
+    const d = createReadDialect(
       {
         listarTabelas: async () => [],
         descreverTabela: async () => null,
@@ -346,7 +346,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
       },
       rule,
     );
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       {},
       5,
@@ -356,12 +356,12 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
         {
           sql,
           valores: values,
-          tabelas: RECEITA_WOOCOMMERCE_PRODUTOS.tabelas({ prefixo: WP_PREFIX }),
-          colunasPorTabela: RECEITA_WOOCOMMERCE_PRODUTOS.colunas({ prefixo: WP_PREFIX }),
+          tabelas: WOOCOMMERCE_PRODUCTS_RECIPE.tabelas({ prefixo: WP_PREFIX }),
+          colunasPorTabela: WOOCOMMERCE_PRODUCTS_RECIPE.colunas({ prefixo: WP_PREFIX }),
         },
         { limiteMax: 5 },
       ),
-    ).rejects.toBeInstanceOf(FonteNaoLiberadaError);
+    ).rejects.toBeInstanceOf(SourceNotAllowedError);
   });
 
   it("different prefix (store_) works when tables exist with that prefix", async () => {
@@ -372,7 +372,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
     await root.query(
       `create table \`${database}\`.\`${STORE_PREFIX}postmeta\` like \`${database}\`.\`${WP_PREFIX}postmeta\``,
     );
-    const { sql } = RECEITA_WOOCOMMERCE_PRODUTOS.montar({ prefixo: STORE_PREFIX }, {}, 5);
+    const { sql } = WOOCOMMERCE_PRODUCTS_RECIPE.montar({ prefixo: STORE_PREFIX }, {}, 5);
     expect(sql).toContain("`loja_posts`");
     expect(sql).toContain("`loja_postmeta`");
     expect(sql).not.toContain("`wp_posts`");
@@ -388,14 +388,14 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
       ),
     );
     const names = columns.map((c) => c.column_name);
-    registrar("C1-woocommerce-colunas", `colunas de ${WP_PREFIX}posts: ${names.join(", ")}`);
+    record("C1-woocommerce-colunas", `colunas de ${WP_PREFIX}posts: ${names.join(", ")}`);
     expect(names).toContain("ID");
     expect(names).toContain("post_title");
   });
 
   it("terms: ['t-shirts','ice cream','panties'] brings Basic T-Shirt, Strawberry Ice Cream and Boxer, each with its own term", async () => {
-    const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
-    const { sql, valores: values } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
+    const pool = getMysqlPool(connectionFor(database, { sslMode: "disable" }));
+    const { sql, valores: values } = WOOCOMMERCE_PRODUCTS_RECIPE.montar(
       { prefixo: WP_PREFIX },
       { termos: ["camisetas", "sorvetes", "cuecas"], limite: 5 },
       5,
@@ -408,7 +408,7 @@ describe("woocommerce-products revenue against real MySQL 8", () => {
       const [rows] = await connection.execute(sql, values.map((v: unknown) => (v === undefined ? null : v)));
       await connection.query("COMMIT");
       const found = (rows as { titulo: string; termo: string }[]).map((l) => `${l.titulo} (${l.termo})`);
-      registrar("C1-woocommerce-termos", `termos camisetas/sorvetes/cuecas → ${found.join(", ")}`);
+      record("C1-woocommerce-termos", `termos camisetas/sorvetes/cuecas → ${found.join(", ")}`);
       expect(found).toContain("Camiseta Básica (camisetas)");
       expect(found).toContain("Sorvete de Morango (sorvetes)");
 

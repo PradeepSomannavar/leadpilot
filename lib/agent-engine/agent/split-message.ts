@@ -1,15 +1,15 @@
-import { semConteudoVisivel } from "./conteudo-visivel";
+import { hasNoVisibleContent } from "./conteudo-visivel";
 
 
 export function splitIntoBubbles(text: string, maxChars: number): string[] {
   const trimmed = (text ?? "").trim();
 
-  if (semConteudoVisivel(trimmed)) return [];
+  if (hasNoVisibleContent(trimmed)) return [];
 
   const bubbles: string[] = [];
   for (const forValue of trimmed.split(/\n{2,}/)) {
     const p = forValue.trim();
-    if (p === "" || semConteudoVisivel(p)) continue;
+    if (p === "" || hasNoVisibleContent(p)) continue;
     if (p.length <= maxChars) {
       bubbles.push(p);
       continue;
@@ -23,7 +23,7 @@ export function splitIntoBubbles(text: string, maxChars: number): string[] {
     }
     let cur = "";
     for (const u of units) {
-      if (semConteudoVisivel(u)) continue;
+      if (hasNoVisibleContent(u)) continue;
       const joined = cur === "" ? u : `${cur} ${u}`;
       if (joined.length <= maxChars) {
         cur = joined;
@@ -102,7 +102,7 @@ export interface SendInBubblesOpts<T extends BubbleOutcome = BubbleOutcome> {
 export const OK_KINDS = new Set(["sent", "already_sent", "queued"]);
 
 
-export function instrucaoDeBolhas(enabledLocal: boolean): string {
+export function messageBubbleInstruction(enabledLocal: boolean): string {
   return enabledLocal
     ? "Write each reply in a SINGLE send_message call. A short reply goes in a single paragraph; when it has more than one idea (presenting an option, asking for details, summarizing what was agreed), use short paragraphs separated by a blank line — the system delivers each paragraph as a message, in order and with a typing pause, like a person on WhatsApp. Never call send_message more than once in the same turn: messages sent together can arrive out of order."
     : "";

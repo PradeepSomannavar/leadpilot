@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
-import { motivoDoErro } from "./psql-transporte";
+import { errorReason } from "./psql-transporte";
 
 
 const CONTACT = "cccccccc-3333-4000-8000-000000003286";
@@ -42,7 +42,7 @@ describe("0743 — emit_event reserves lead.date_field_due to server", () => {
     try {
       sql(issue("viewer", "lead.date_field_due", "crm_lead", DEAL));
     } catch (err) {
-      error = motivoDoErro(err);
+      error = errorReason(err);
     }
     expect(error, "um viewer emitiu lead.date_field_due SEM erro").not.toBeNull();
     expect(error).toContain("42501");

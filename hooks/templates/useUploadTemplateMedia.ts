@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
-import type { MidiaDeTemplate } from "@/lib/templates/midias";
+import type { TemplateMedia } from "@/lib/templates/midias";
 
 export function useUploadTemplateMedia() {
   const qc = useQueryClient();
@@ -11,9 +11,9 @@ export function useUploadTemplateMedia() {
     mutationFn: async (args: {
       templateId: string;
       file: File;
-      midiasEsperadas?: readonly MidiaDeTemplate[];
+      midiasEsperadas?: readonly TemplateMedia[];
       substituirAudio?: string;
-    }): Promise<MidiaDeTemplate[]> => {
+    }): Promise<TemplateMedia[]> => {
       const form = new FormData();
       form.append("file", args.file, args.file.name);
       if (args.midiasEsperadas !== undefined) {
@@ -24,7 +24,7 @@ export function useUploadTemplateMedia() {
         method: "POST",
         body: form,
       });
-      const json = (await res.json()) as Partial<ApiErrorBody> & { data?: { midias: MidiaDeTemplate[] } };
+      const json = (await res.json()) as Partial<ApiErrorBody> & { data?: { midias: TemplateMedia[] } };
       if (!res.ok || !json.data) {
         const e = json.error;
         throw new ApiError(

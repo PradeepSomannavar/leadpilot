@@ -5,16 +5,16 @@ import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  type AtividadeDeEtapa,
-  type EtapaReferencia,
-  type FunilReferencia,
-  type LeadDaJanela,
-  montarRelatorioDeFunil,
+  type StageActivity,
+  type StageReference,
+  type PipelineReference,
+  type WindowLead,
+  buildPipelineReport,
 } from "@/lib/metrics/funil";
-import { separarValoresDoPeriodo } from "@/lib/metrics/valores-do-periodo";
-import { lerPaginado } from "@/lib/supabase/pagina";
+import { splitPeriodValues } from "@/lib/metrics/valores-do-periodo";
+import { readPaginated } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // agent floor (sees their own); RLS guarantees each row's scope.
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -129,7 +129,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     pipelinesRes,
     atritoRes,
   ] = await Promise.all([
-    lerPaginado<RawActivity>((offset, limit, withCount) =>
+    readPaginated<RawActivity>((offset, limit, withCount) =>
       supabase
         .from("crm_lead_activities")
         .select("lead_id, payload, performed_at", withCount ? { count: "exact" } : undefined)
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         .order("id", { ascending: false })
         .range(offset, limit),
     ),
-    lerPaginado<RawLead>((offset, limit, withCount) =>
+    readPaginated<RawLead>((offset, limit, withCount) =>
       supabase
         .from("crm_leads")
         .select(
@@ -155,7 +155,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         .order("id", { ascending: false })
         .range(offset, limit),
     ),
-    lerPaginado<RawLead>((offset, limit, withCount) =>
+    readPaginated<RawLead>((offset, limit, withCount) =>
       supabase
         .from("crm_leads")
         .select(
@@ -194,7 +194,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // `stage_changed` has TWO spellings in the repository: the movement routes
   // write `from_stage_id/to_stage_id`;
-  const activities: AtividadeDeEtapa[] = activitiesRead.linhas
+  const activities: StageActivity[] = activitiesRead.linhas
     .map((a) => {
       const p = (a.payload && typeof a.payload === "object" ? a.payload : {}) as {
         from_stage_id?: string | null;
@@ -214,7 +214,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const leadRows = [...createdRead.linhas, ...closedRead.linhas];
   const byId = new Map<string, RawLead>();
   for (const l of leadRows) if (l.id) byId.set(l.id, l);
-  const leads: LeadDaJanela[] = [...byId.values()].map((l) => ({
+  const leads: WindowLead[] = [...byId.values()].map((l) => ({
     id: l.id,
     pipeline_id: l.pipeline_id,
     stage_id: l.stage_id,
@@ -226,7 +226,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     closed_at: l.closed_at,
   }));
 
-  const stages: EtapaReferencia[] = (
+  const stages: StageReference[] = (
     (stagesRes.data ?? []) as Array<{
       id: string;
       name: string;
@@ -240,7 +240,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     posicao: Number(e.position),
   }));
 
-  const pipelines: FunilReferencia[] = (
+  const pipelines: PipelineReference[] = (
     (pipelinesRes.data ?? []) as Array<{
       id: string;
       name: string;
@@ -248,7 +248,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     }>
   ).map((f) => ({ id: f.id, nome: f.name, posicao: Number(f.position) }));
 
-  const report = montarRelatorioDeFunil({
+  const report = buildPipelineReport({
     janela: { from: fromIso, to: until },
     atividades: activities,
     leads,
@@ -266,7 +266,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The funnel summed `value_cents` (in the source matrix) and didn't know
   // `recurring_value_cents`:
-  const periodValues = separarValoresDoPeriodo({
+  const periodValues = splitPeriodValues({
     negocios: closedRead.linhas,
     janela: { from: fromIso, to: until },
     moedaDaOrganizacao: activeOrg.currency ?? null,

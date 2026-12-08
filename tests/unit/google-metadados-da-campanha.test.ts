@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { normalizarMetadadosGoogle } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
-import { criarClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
-import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
-import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
-import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
+import { normalizeGoogleMetadata } from "@/lib/plataformas-de-anuncio/google/metadados-da-campanha";
+import { createClickRef } from "@/lib/plataformas-de-anuncio/google/captura-de-clique";
+import { extractAndStampGoogleAttribution } from "@/lib/plataformas-de-anuncio/google/atribuicao";
+import { ensureConversationLead } from "@/lib/leads/nascimento-do-lead";
+import { readAttribution } from "@/lib/conversoes/leitura-da-atribuicao";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
-  origemDeCampanhaDaConversa: vi.fn(async () => null),
-  marcaDaOrigem: vi.fn(),
+  conversationCampaignOrigin: vi.fn(async () => null),
+  originMarker: vi.fn(),
 }));
-vi.mock("@/lib/leads/reabrir-perdido", () => ({ reabrirPerdidoRecente: vi.fn(async () => null) }));
+vi.mock("@/lib/leads/reabrir-perdido", () => ({ reopenRecentlyLostDeal: vi.fn(async () => null) }));
 vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
@@ -110,7 +110,7 @@ beforeEach(() => {
 });
 
 const be = (contactId = "a") =>
-  garantirLeadDaConversa(admin, {
+  ensureConversationLead(admin, {
     organizationId: ORG,
     contactId,
     conversationId: "conversa",
@@ -121,7 +121,7 @@ const be = (contactId = "a") =>
 describe("Google campaign metadata", () => {
   it("preserves labels and IDs separately, including IDs beyond the precision of number", () => {
     expect(
-      normalizarMetadadosGoogle({
+      normalizeGoogleMetadata({
         " UTM_CAMPAIGN ": " Pesquisa Rio ",
         utm_adset: "Grupo Barra",
         utm_ad: "Criativo A",
@@ -138,7 +138,7 @@ describe("Google campaign metadata", () => {
 
   it("a numeric UTM, click and connect does not invent IDs or account", () => {
     expect(
-      normalizarMetadadosGoogle({
+      normalizeGoogleMetadata({
         utm_campaign: "123",
         utm_content: "456",
         gclid: "789",
@@ -149,7 +149,7 @@ describe("Google campaign metadata", () => {
 
   it("accepts only permitted string fields; macros, URLs and malformed values ​​are discarded", () => {
     expect(
-      normalizarMetadadosGoogle({
+      normalizeGoogleMetadata({
         utm_campaign: "{campaignid}",
         utm_adset: "<script>",
         utm_ad: "https://site.example/privado",
@@ -165,35 +165,35 @@ describe("Google campaign metadata", () => {
         access_token: "segredo",
       }),
     ).toEqual({});
-    expect(normalizarMetadadosGoogle(null)).toEqual({});
-    expect(normalizarMetadadosGoogle([])).toEqual({});
+    expect(normalizeGoogleMetadata(null)).toEqual({});
+    expect(normalizeGoogleMetadata([])).toEqual({});
   });
 
   it("Valid canonical ID wins over alias and labels do not go into ID fields", () => {
     expect(
-      normalizarMetadadosGoogle({
+      normalizeGoogleMetadata({
         google_campaign_id: "00123",
         campaignid: "999",
         adgroupid: "Grupo Barra",
       }),
     ).toEqual({ google_campaign_id: "00123" });
-    expect(normalizarMetadadosGoogle({
+    expect(normalizeGoogleMetadata({
       utm_campaign: null, UTM_CAMPAIGN: "Antiga", google_ad_id: null, creative: "999",
     })).toEqual({});
   });
 
   it("account has ten digits and only accepts known formatting", () => {
-    expect(normalizarMetadadosGoogle({ google_customer_id: "123-456-7890" })).toEqual({
+    expect(normalizeGoogleMetadata({ google_customer_id: "123-456-7890" })).toEqual({
       google_customer_id: "1234567890",
     });
     for (const value of ["123", "12345678901", "+1234567890", "123 456 7890"])
-      expect(normalizarMetadadosGoogle({ google_customer_id: value })).toEqual({});
+      expect(normalizeGoogleMetadata({ google_customer_id: value })).toEqual({});
   });
 });
 
 describe("Google receipt → contact → native birth", () => {
   it("takes the projection of the URL to the contact and the card, without depending on the payload of a channel", async () => {
-    const created = await criarClickRef(
+    const created = await createClickRef(
       admin,
       ORG,
       { gclid: "clique-real" },
@@ -204,7 +204,7 @@ describe("Google receipt → contact → native birth", () => {
       },
     );
     expect(clicks[0]!.query_raw).toEqual({ ...CAMPAIGN, gclid: "clique-real" });
-    const assignment = await extrairEEstamparAtribuicaoGoogle(
+    const assignment = await extractAndStampGoogleAttribution(
       admin,
       ORG,
       "a",
@@ -218,7 +218,7 @@ describe("Google receipt → contact → native birth", () => {
       ad_id: null,
     });
     expect(
-      await garantirLeadDaConversa(admin, {
+      await ensureConversationLead(admin, {
         organizationId: ORG,
         contactId: "a",
         conversationId: "conversa",
@@ -234,12 +234,12 @@ describe("Google receipt → contact → native birth", () => {
   });
 
   it("ref from another organization and replay by another contact do not share the click", async () => {
-    const created = await criarClickRef(admin, ORG, "clique", CAMPAIGN);
+    const created = await createClickRef(admin, ORG, "clique", CAMPAIGN);
     const text = `[ref:${created!.token}]`;
-    expect(await extrairEEstamparAtribuicaoGoogle(admin, "outra-org", "a", text)).toBeNull();
+    expect(await extractAndStampGoogleAttribution(admin, "outra-org", "a", text)).toBeNull();
     expect(clicks[0]!.matched_at).toBeNull();
-    expect(await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", text)).not.toBeNull();
-    expect(await extrairEEstamparAtribuicaoGoogle(admin, ORG, "b", text)).toBeNull();
+    expect(await extractAndStampGoogleAttribution(admin, ORG, "a", text)).not.toBeNull();
+    expect(await extractAndStampGoogleAttribution(admin, ORG, "b", text)).toBeNull();
     expect(contacts[1]!.source_metadata).toEqual({ importado: true });
     expect(clicks[0]!.contact_id).toBe("a");
   });
@@ -247,8 +247,8 @@ describe("Google receipt → contact → native birth", () => {
   it("does not rewrite the first touch, even if the contact sends another ref", async () => {
     contacts[0]!.source = "site";
     contacts[0]!.source_metadata = { ad_platform: "site", utm_campaign: "Primeira" };
-    const created = await criarClickRef(admin, ORG, "clique-novo", CAMPAIGN);
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", `[ref:${created!.token}]`);
+    const created = await createClickRef(admin, ORG, "clique-novo", CAMPAIGN);
+    await extractAndStampGoogleAttribution(admin, ORG, "a", `[ref:${created!.token}]`);
     expect(contacts[0]!.source_metadata).toEqual({ ad_platform: "site", utm_campaign: "Primeira" });
     await be();
     expect(nascimentos[0]!.p_source).toBe("site");
@@ -265,14 +265,14 @@ describe("Google receipt → contact → native birth", () => {
       utm_campaign: "Primeira",
       ad_source_id: "antigo",
     };
-    const created = await criarClickRef(admin, ORG, "clique-novo", CAMPAIGN);
-    const assignment = await extrairEEstamparAtribuicaoGoogle(
+    const created = await createClickRef(admin, ORG, "clique-novo", CAMPAIGN);
+    const assignment = await extractAndStampGoogleAttribution(
       admin,
       ORG,
       "a",
       `[ref:${created!.token}]`,
     );
-    await garantirLeadDaConversa(admin, {
+    await ensureConversationLead(admin, {
       organizationId: ORG,
       contactId: "a",
       conversationId: "conversa",
@@ -303,14 +303,14 @@ describe("Google receipt → contact → native birth", () => {
         utm_ad: {},
       },
     });
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", "[ref:K7M2P9]");
+    await extractAndStampGoogleAttribution(admin, ORG, "a", "[ref:K7M2P9]");
     expect(contacts[0]!.source_metadata).toMatchObject({
       utm_campaign: "Real",
       google_campaign_id: "123",
     });
     expect(JSON.stringify(contacts[0]!.source_metadata)).not.toContain("nao-atravessa");
-    const created = await criarClickRef(admin, ORG, "so-clique", {});
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "b", `[ref:${created!.token}]`);
+    const created = await createClickRef(admin, ORG, "so-clique", {});
+    await extractAndStampGoogleAttribution(admin, ORG, "b", `[ref:${created!.token}]`);
     expect(contacts[1]!.source_metadata).toMatchObject({
       ad_platform: "google_ads",
       ad_source_id: "so-clique",
@@ -333,11 +333,11 @@ describe("Google receipt → contact → native birth", () => {
       fbc: "fb.1.antigo",
       fbp: "fb.1.antigo",
     };
-    const created = await criarClickRef(admin, ORG, "clique-atual", {
+    const created = await createClickRef(admin, ORG, "clique-atual", {
       utm_term: "consulta atual",
       google_adgroup_id: "456",
     });
-    const assignment = await extrairEEstamparAtribuicaoGoogle(
+    const assignment = await extractAndStampGoogleAttribution(
       admin,
       ORG,
       "a",
@@ -359,7 +359,7 @@ describe("Google receipt → contact → native birth", () => {
       fbc: null,
       fbp: null,
     });
-    expect(await lerAtribuicao(admin, ORG, "a")).toEqual({
+    expect(await readAttribution(admin, ORG, "a")).toEqual({
       temAtribuicao: true,
       atribuicao: {
         plataforma: "google_ads",
@@ -368,7 +368,7 @@ describe("Google receipt → contact → native birth", () => {
         telefone: null,
       },
     });
-    await garantirLeadDaConversa(admin, {
+    await ensureConversationLead(admin, {
       organizationId: ORG,
       contactId: "a",
       conversationId: "conversa",
@@ -393,8 +393,8 @@ describe("Google receipt → contact → native birth", () => {
       status: "open",
       source_metadata: {},
     });
-    const created = await criarClickRef(admin, ORG, "clique", CAMPAIGN);
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", `[ref:${created!.token}]`);
+    const created = await createClickRef(admin, ORG, "clique", CAMPAIGN);
+    await extractAndStampGoogleAttribution(admin, ORG, "a", `[ref:${created!.token}]`);
     expect(await be()).toMatchObject({ criado: false, motivo: "ja_existe" });
     expect(contacts[0]!.source_metadata).toMatchObject(CAMPAIGN);
     expect(nascimentos).toEqual([]);

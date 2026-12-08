@@ -18,10 +18,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   useChangeMemberEmail,
   useTenantMembers,
-  type MembroDoTenant,
+  type TenantMember,
 } from "@/hooks/useTenantMembers";
 import { useT } from "@/hooks/i18n/useT";
-import { ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
+import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -38,7 +38,7 @@ interface TenantMembersProps {
 export function TenantMembers({ organizationId, readOnly = false }: TenantMembersProps) {
   const t = useT();
   const { data, isLoading, isError } = useTenantMembers(organizationId);
-  const [editando, setEditando] = useState<MembroDoTenant | null>(null);
+  const [editando, setEditando] = useState<TenantMember | null>(null);
 
   const membros = data?.data.members ?? [];
 
@@ -64,7 +64,7 @@ export function TenantMembers({ organizationId, readOnly = false }: TenantMember
                 {m.email ?? t("(no email)")}
               </p>
               <div className="flex flex-wrap gap-1.5">
-                <Badge variant="neutral">{t(ROTULO_DO_PAPEL[m.role as Role] ?? m.role)}</Badge>
+                <Badge variant="neutral">{t(ROLE_LABEL[m.role as Role] ?? m.role)}</Badge>
                 {m.is_owner && <Badge variant="info">{t("Owner")}</Badge>}
                 {m.is_platform_admin && <Badge variant="default">{t("Platform admin")}</Badge>}
                 {m.revoked_at && <Badge variant="warning">{t("Access revoked")}</Badge>}
@@ -110,7 +110,7 @@ function TrocarEmailDialog({
   onClose,
 }: {
   organizationId: string;
-  membro: MembroDoTenant | null;
+  membro: TenantMember | null;
   onClose: () => void;
 }) {
   const t = useT();

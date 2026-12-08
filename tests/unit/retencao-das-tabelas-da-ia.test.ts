@@ -5,22 +5,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   GET,
-  type PodaDb,
-  type ResultadoDaRetencao,
-  TAMANHO_DO_LOTE,
-  houveEfeito,
-  podarHistorico,
+  type PruneDb,
+  type RetentionResult,
+  BATCH_SIZE,
+  hadEffect,
+  pruneHistory,
 } from "@/app/api/v1/cron/data-retention/route";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import {
-  RETENCAO_CHECKPOINTS_DIAS_PADRAO,
-  RETENCAO_CHECKPOINTS_DIAS_PISO,
-  RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
-  RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
-  RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
-  RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-  RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+  DEFAULT_CHECKPOINT_RETENTION_DAYS,
+  MIN_CHECKPOINT_RETENTION_DAYS,
+  DEFAULT_SENT_COPY_RETENTION_DAYS,
+  MIN_SENT_COPY_RETENTION_DAYS,
+  DEFAULT_SEND_PACE_RETENTION_DAYS,
+  MIN_SEND_PACE_RETENTION_DAYS,
+  DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+  MIN_AI_TELEMETRY_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
 vi.mock("@/lib/env", () => ({
@@ -56,26 +56,26 @@ vi.mock("@/lib/supabase/admin", () => ({
 const NEW = {
   "fn_expurgar_telemetria_de_ia_vencida": {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
-    padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
-    piso: RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
+    padrao: DEFAULT_AI_TELEMETRY_RETENTION_DAYS,
+    piso: MIN_AI_TELEMETRY_RETENTION_DAYS,
     campo: "telemetria_de_ia_apagada",
   },
   "fn_expurgar_ritmo_de_envio_vencido": {
     chave: "PACING_LEDGER_RETENTION_DAYS",
-    padrao: RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
-    piso: RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
+    padrao: DEFAULT_SEND_PACE_RETENTION_DAYS,
+    piso: MIN_SEND_PACE_RETENTION_DAYS,
     campo: "ritmo_de_envio_apagado",
   },
   "fn_expurgar_copias_enviadas_vencidas": {
     chave: "OUTBOUND_COPIES_RETENTION_DAYS",
-    padrao: RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
-    piso: RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
+    padrao: DEFAULT_SENT_COPY_RETENTION_DAYS,
+    piso: MIN_SENT_COPY_RETENTION_DAYS,
     campo: "copias_enviadas_apagadas",
   },
   "fn_expurgar_checkpoints_superados": {
     chave: "LEAD_CHECKPOINT_RETENTION_DAYS",
-    padrao: RETENCAO_CHECKPOINTS_DIAS_PADRAO,
-    piso: RETENCAO_CHECKPOINTS_DIAS_PISO,
+    padrao: DEFAULT_CHECKPOINT_RETENTION_DAYS,
+    piso: MIN_CHECKPOINT_RETENTION_DAYS,
     campo: "checkpoints_apagados",
   },
 } as const;
@@ -83,12 +83,12 @@ type New = keyof typeof NEW;
 const NAMES = Object.keys(NEW) as New[];
 
 function databaseGravador(returns: Partial<Record<string, number[]>> = {}): {
-  db: PodaDb;
+  db: PruneDb;
   chamadas: { nome: string; dias: number }[];
 } {
   const calls: { nome: string; dias: number }[] = [];
   const remaining = Object.fromEntries(Object.entries(returns).map(([k, v]) => [k, [...(v ?? [])]]));
-  const db: PodaDb = {
+  const db: PruneDb = {
     async rpc(name, args) {
       calls.push({ nome: name, dias: args.p_retencao_dias });
       return { data: remaining[name]?.shift() ?? 0, error: null };
@@ -107,7 +107,7 @@ function databaseGravador(returns: Partial<Record<string, number[]>> = {}): {
 describe("pruneHistoric — the four AI prunings", () => {
   it("without knob, calls each function ONCE with the pattern and without warning", async () => {
     const { db, chamadas: calls } = databaseGravador();
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
     for (const name of NAMES) {
       const ofValue = calls.filter((c) => c.nome === name);
       expect(ofValue, name).toEqual([{ nome: name, dias: NEW[name].padrao }]);
@@ -118,43 +118,43 @@ describe("pruneHistoric — the four AI prunings", () => {
   it.each(NAMES)("%s: knob below the floor is HIGH, with notice naming the key", async (name) => {
     const { chave: key, piso: floor } = NEW[name];
     const { db, chamadas: calls } = databaseGravador();
-    const r = await podarHistorico(db, { [key]: "1" } as Parameters<typeof podarHistorico>[1]);
+    const r = await pruneHistory(db, { [key]: "1" } as Parameters<typeof pruneHistory>[1]);
     expect(calls.find((c) => c.nome === name)?.dias).toBe(floor);
     expect(r.avisos).toEqual([expect.stringContaining(key)]);
   });
 
   it("drains in batches: full batch asks for another, incomplete batch for", async () => {
     const { db, chamadas: calls } = databaseGravador({
-      fn_expurgar_checkpoints_superados: [TAMANHO_DO_LOTE, 3],
+      fn_expurgar_checkpoints_superados: [BATCH_SIZE, 3],
     });
-    const r = await podarHistorico(db, {});
+    const r = await pruneHistory(db, {});
     expect(calls.filter((c) => c.nome === "fn_expurgar_checkpoints_superados")).toHaveLength(2);
-    expect(r.checkpoints_apagados).toBe(TAMANHO_DO_LOTE + 3);
+    expect(r.checkpoints_apagados).toBe(BATCH_SIZE + 3);
     expect(r.lotes_checkpoints).toBe(2);
     expect(r.checkpoints_tem_resto).toBe(false);
   });
 
   it("the report provides the effective deadline for each", async () => {
     const { db } = databaseGravador();
-    const r = await podarHistorico(db, { AI_TELEMETRY_RETENTION_DAYS: "500" });
+    const r = await pruneHistory(db, { AI_TELEMETRY_RETENTION_DAYS: "500" });
     expect(r.retencao_telemetria_de_ia_dias).toBe(500);
-    expect(r.retencao_ritmo_de_envio_dias).toBe(RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO);
-    expect(r.retencao_copias_enviadas_dias).toBe(RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO);
-    expect(r.retencao_checkpoints_dias).toBe(RETENCAO_CHECKPOINTS_DIAS_PADRAO);
+    expect(r.retencao_ritmo_de_envio_dias).toBe(DEFAULT_SEND_PACE_RETENTION_DAYS);
+    expect(r.retencao_copias_enviadas_dias).toBe(DEFAULT_SENT_COPY_RETENTION_DAYS);
+    expect(r.retencao_checkpoints_dias).toBe(DEFAULT_CHECKPOINT_RETENTION_DAYS);
   });
 });
 
 describe("there was Effect — round that only pruned the AI still audits", () => {
   it.each(NAMES)("only %s went out → there was an effect", async (name) => {
     const { db } = databaseGravador({ [name]: [1] });
-    const r: ResultadoDaRetencao = await podarHistorico(db, {});
+    const r: RetentionResult = await pruneHistory(db, {});
     expect(r[NEW[name].campo]).toBe(1);
-    expect(houveEfeito(r)).toBe(true);
+    expect(hadEffect(r)).toBe(true);
   });
 
   it("nothing erased → no effect (the other direction)", async () => {
     const { db } = databaseGravador();
-    expect(houveEfeito(await podarHistorico(db, {}))).toBe(false);
+    expect(hadEffect(await pruneHistory(db, {}))).toBe(false);
   });
 });
 

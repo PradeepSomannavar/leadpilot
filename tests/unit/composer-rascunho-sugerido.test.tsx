@@ -16,7 +16,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 
-  useGruposDeRespostas: () => ({ data: [] }),
+  useReplyGroups: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
@@ -27,7 +27,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 import { Composer } from "@/components/inbox/Composer";
-import type { AvisoDeRascunho } from "@/lib/inbox/rascunho-sugerido";
+import type { DraftNotice } from "@/lib/inbox/rascunho-sugerido";
 
 it("contact response preview shows name without raw vCard", () => {
   renderComposer({ respondendo: {
@@ -41,7 +41,7 @@ it("contact response preview shows name without raw vCard", () => {
 const CONV = "aaaaaaaa-1111-4000-8000-000000000001";
 const DRAFT = "aaaaaaaa-2222-4000-8000-000000000001";
 
-const suggested: AvisoDeRascunho = {
+const suggested: DraftNotice = {
   conversationId: CONV,
   leitura: {
     estado: "sugerido",

@@ -2,9 +2,9 @@
 import { useEffect, useState } from "react";
 
 import { useVoiceCall } from "@/components/voice/VoiceCallContext";
-import { usePecaDoRodape, type PecaDoRodape } from "@/lib/ui/rodape-ocupado";
+import { useFooterElement, type FooterElement } from "@/lib/ui/rodape-ocupado";
 import { useContact } from "@/hooks/contacts/useContact";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/rotulo-do-contato";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export const PAINEL_DE_CHAMADA: PecaDoRodape = {
+export const CALL_PANEL: FooterElement = {
   dono: "components/voice/ActiveCallPanel.tsx",
   distancia: 16,
   altura: 64,
@@ -38,10 +38,10 @@ export function ActiveCallPanel() {
   const contactQuery = useContact(call?.contact_id ?? "");
   const [duration, setDuration] = useState(0);
   const t = useT();
-  const anchor = usePecaDoRodape(PAINEL_DE_CHAMADA);
+  const anchor = useFooterElement(CALL_PANEL);
 
   const contact = call?.contact_id ? contactQuery.data?.data : undefined;
-  const name = contact ? rotuloDoContato(contact) : phoneForDisplay(call?.peer_phone ?? "");
+  const name = contact ? contactLabel(contact) : phoneForDisplay(call?.peer_phone ?? "");
   const initial = (name || "?").trim().charAt(0).toUpperCase();
 
   const connected = call?.status === "connected" && !!call.answered_at;
@@ -98,7 +98,7 @@ export function ActiveCallPanel() {
       role="region"
       aria-label={t("Call in progress")}
       ref={anchor}
-      style={{ bottom: PAINEL_DE_CHAMADA.distancia }}
+      style={{ bottom: CALL_PANEL.distancia }}
       className="ds-surge fixed right-4 z-50 flex w-[min(320px,calc(100%-2rem))] items-center gap-3 rounded-xl border border-border bg-popover p-3 shadow-2xl"
     >
       <Avatar className="h-10 w-10 shrink-0">

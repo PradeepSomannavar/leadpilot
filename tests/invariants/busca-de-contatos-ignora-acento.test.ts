@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
-  normalizarTermoDeBusca,
-  termoSeguroParaOr,
-  termoSemAcento,
+  normalizeSearchTerm,
+  termSafeForOr,
+  termWithoutAccents,
 } from "@/lib/inbox/termo-de-busca";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -54,7 +54,7 @@ const CONTACTS: contact[] = [
 const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
 function padraoOfHandler(term: string): string {
-  const s = termoSemAcento(termoSeguroParaOr(normalizarTermoDeBusca(term)));
+  const s = termWithoutAccents(termSafeForOr(normalizeSearchTerm(term)));
   return `%${s.replace(/\*/g, "%")}%`;
 }
 

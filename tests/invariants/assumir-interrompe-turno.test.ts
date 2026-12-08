@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireCurrentAutonomousTurn } from "@/lib/atendimento/fronteira-server";
-import { descartarFollowupObsoleto } from "@/lib/atendimento/descartar-followup-obsoleto";
+import { discardStaleFollowup } from "@/lib/atendimento/descartar-followup-obsoleto";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { sql } from "./psql-transporte";
 const ORG = "05940001-0000-4000-8000-000000000001";
@@ -198,7 +198,7 @@ describe("human socket invalidates autonomous command", () => {
           ])
         ).rows[0]!.current,
       ).toBe(false);
-      await descartarFollowupObsoleto(pool, job, "worker-tomada");
+      await discardStaleFollowup(pool, job, "worker-tomada");
       expect(
         value(
           `select count(*) from job_queue where id='${job.id}' and status='failed' and locked_by is null;`,
@@ -242,8 +242,8 @@ describe("human socket invalidates autonomous command", () => {
       );
       const job = await runningJob();
       assign();
-      await descartarFollowupObsoleto(pool, job, "worker-tomada");
-      await descartarFollowupObsoleto(pool, job, "worker-tomada");
+      await discardStaleFollowup(pool, job, "worker-tomada");
+      await discardStaleFollowup(pool, job, "worker-tomada");
       expect(
         (await pool.query("select status from followup_enrollments where id=$1", [enrollment]))
           .rows[0]!.status,

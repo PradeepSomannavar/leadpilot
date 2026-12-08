@@ -4,17 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 
 import { prospectingConversationContext } from "@/lib/prospecting/context";
-import { gravarPrevia, previaDoAgente, type DadosDaPrevia } from "@/lib/prospecting/previa";
+import { savePreview, agentPreview, type PreviewData } from "@/lib/prospecting/previa";
 import {
-  EDICAO_DO_BRIEFING_SQL,
+  EDIT_BRIEFING_SQL,
   editBriefing,
-  MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR,
+  CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE,
 } from "@/lib/prospecting/store";
 import { campaignConfigSchema } from "@/lib/prospecting/schema";
 import {
-  criarFixtureDeOfertas,
-  limparFixtureDeOfertas,
-  type FixtureDeOfertas,
+  createOfferFixture,
+  clearOfferFixture,
+  type OfferFixture,
 } from "../support/prospeccao-ofertas-fixture";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Esta prova exige o Postgres efêmero de test:db.");
@@ -38,9 +38,9 @@ const NEW = {
   ofertas: ["site", "automacao_crm"] as const,
 };
 
-let f: FixtureDeOfertas;
+let f: OfferFixture;
 
-let running: FixtureDeOfertas;
+let running: OfferFixture;
 let orgAlheia: string;
 
 const inQueue = { candidate: randomUUID(), contact: randomUUID(), conversation: "" };
@@ -78,8 +78,8 @@ beforeAll(async () => {
       [org, slug],
     );
   }
-  f = await criarFixtureDeOfertas(pool, ORG);
-  running = await criarFixtureDeOfertas(pool, ORG_B);
+  f = await createOfferFixture(pool, ORG);
+  running = await createOfferFixture(pool, ORG_B);
 
 
   const phone = `+5511988${String(parseInt(inQueue.contact.slice(0, 8), 16)).slice(-6).padStart(6, "0")}`;
@@ -125,9 +125,9 @@ afterAll(async () => {
 
     if (inQueue.conversation)
       await pool.query("delete from conversations where id=$1", [inQueue.conversation]);
-    if (f) await limparFixtureDeOfertas(pool, f);
+    if (f) await clearOfferFixture(pool, f);
     await pool.query("delete from contacts where id=$1", [inQueue.contact]);
-    if (running) await limparFixtureDeOfertas(pool, running);
+    if (running) await clearOfferFixture(pool, running);
     for (const org of [ORG, ORG_B, orgAlheia]) {
       await pool.query("delete from organizations where id=$1", [org]);
     }
@@ -200,7 +200,7 @@ describe("the paused campaign starts speaking the new text, and only it", () => 
 
   it("the preview that the preparation ended with the old text DURING the edition is expired", async () => {
 
-    await gravarPrevia(pool, {
+    await savePreview(pool, {
       organizationId: f.org,
       campaignId: f.campaign,
       candidateId: inQueue.candidate,
@@ -212,13 +212,13 @@ describe("the paused campaign starts speaking the new text, and only it", () => 
       },
     });
     const cfg = campaignConfigSchema.parse(await configOf(f.campaign));
-    const { rows } = await pool.query<{ data: DadosDaPrevia }>(
+    const { rows } = await pool.query<{ data: PreviewData }>(
       "select data from prospecting_candidates where id=$1",
       [inQueue.candidate],
     );
-    expect(previaDoAgente(rows[0]!.data, cfg.agent_id, cfg.briefing_editado_em)).toBeNull();
+    expect(agentPreview(rows[0]!.data, cfg.agent_id, cfg.briefing_editado_em)).toBeNull();
 
-    await gravarPrevia(pool, {
+    await savePreview(pool, {
       organizationId: f.org,
       campaignId: f.campaign,
       candidateId: inQueue.candidate,
@@ -230,11 +230,11 @@ describe("the paused campaign starts speaking the new text, and only it", () => 
         briefing_editado_em: cfg.briefing_editado_em,
       },
     });
-    const { rows: after } = await pool.query<{ data: DadosDaPrevia }>(
+    const { rows: after } = await pool.query<{ data: PreviewData }>(
       "select data from prospecting_candidates where id=$1",
       [inQueue.candidate],
     );
-    expect(previaDoAgente(after[0]!.data, cfg.agent_id, cfg.briefing_editado_em)?.texto).toBe(
+    expect(agentPreview(after[0]!.data, cfg.agent_id, cfg.briefing_editado_em)?.texto).toBe(
       "Olá! Rascunho com o texto novo.",
     );
   });
@@ -306,13 +306,13 @@ describe("those who can't edit don't change anything", () => {
         ...NEW,
         ofertas: [...NEW.ofertas],
       }),
-    ).rejects.toMatchObject({ status: 409, message: MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR });
+    ).rejects.toMatchObject({ status: 409, message: CAMPAIGN_PAUSED_FOR_EDIT_MESSAGE });
     expect(await configOf(running.campaign)).toEqual(before);
   });
 
   it("the raw update also refuses the campaign to run — the guard doesn’t just reside in reading", async () => {
     const before = await configOf(running.campaign);
-    const { rows } = await pool.query(EDICAO_DO_BRIEFING_SQL, [
+    const { rows } = await pool.query(EDIT_BRIEFING_SQL, [
       running.org,
       running.campaign,
       "Qualquer texto novo.",
@@ -337,7 +337,7 @@ describe("those who can't edit don't change anything", () => {
 
   it("the raw update also refuses the wrong organization", async () => {
     const before = await configOf(f.campaign);
-    const { rows } = await pool.query(EDICAO_DO_BRIEFING_SQL, [
+    const { rows } = await pool.query(EDIT_BRIEFING_SQL, [
       orgAlheia,
       f.campaign,
       "Qualquer texto novo.",
@@ -350,7 +350,7 @@ describe("those who can't edit don't change anything", () => {
   });
 
   it("campaign paused WITHOUT configuration refuses: `null || jsonb` would delete everything", async () => {
-    const empty = await criarFixtureDeOfertas(pool, f.org);
+    const empty = await createOfferFixture(pool, f.org);
     try {
       await pool.query("update prospecting_campaigns set config=null where id=$1", [empty.campaign]);
       await expect(
@@ -361,7 +361,7 @@ describe("those who can't edit don't change anything", () => {
       ).rejects.toMatchObject({ status: 409 });
       expect(await configOf(empty.campaign)).toBeNull();
     } finally {
-      await limparFixtureDeOfertas(pool, empty);
+      await clearOfferFixture(pool, empty);
     }
   });
 });

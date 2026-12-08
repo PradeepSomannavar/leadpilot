@@ -1,20 +1,20 @@
 
 import type { Queryable } from "../queue/queue";
-import type { extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
+import type { extractFileText } from "@/lib/ai/rag/ingest/documento";
 import {
-  lerMaterial,
-  leitorDePool,
-  type OrigemDoConteudo,
+  readMaterial,
+  poolReader,
+  type ContentSource,
 } from "@/lib/ai/knowledge/conteudo-do-material";
 
 
-export const TETO_DE_CARACTERES_DO_DOCUMENTO = 24_000;
+export const DOCUMENT_CHARACTER_CAP = 24_000;
 
-export interface DocumentoLido {
+export interface ReadDocument {
   ok: true;
   source_id: string;
   nome: string;
-  origem: OrigemDoConteudo;
+  origem: ContentSource;
 
   conteudo: string;
 
@@ -25,7 +25,7 @@ export interface DocumentoLido {
   motivo: string | null;
 }
 
-export type ErroDaLeituraDeDocumento = {
+export type DocumentReadError = {
   ok: false;
   error: {
     code: "documento_nao_encontrado" | "documento_vazio" | "internal_error";
@@ -33,10 +33,10 @@ export type ErroDaLeituraDeDocumento = {
   };
 };
 
-export type ResultadoDaLeituraDeDocumento = DocumentoLido | ErroDaLeituraDeDocumento;
+export type DocumentReadResult = ReadDocument | DocumentReadError;
 
 
-export function renderizarParesDeFaq(
+export function renderFaqPairs(
   items: readonly { question: string; answer: string }[],
 ): string {
   return items.map((pair) => `P: ${pair.question}\nR: ${pair.answer}`).join("\n\n");
@@ -47,17 +47,17 @@ export function renderizarParesDeFaq(
  * Lê UM material do acervo da organização do turno. Escopado por
  * `organizationId` — id de outra empresa é MISS, não vazamento.
  */
-export async function lerDocumentoDoMaterial(
+export async function readMaterialDocument(
   db: Queryable,
   args: { organizationId: string; sourceId: string },
   deps?: {
 
     /** Injeção para teste: a extração do blob real fala com o Storage. */
-    extrair?: typeof extrairTextoDoArquivo;
+    extrair?: typeof extractFileText;
 
     aviso?: (messageLocal: string, data?: Record<string, unknown>) => void;
   },
-): Promise<ResultadoDaLeituraDeDocumento> {
+): Promise<DocumentReadResult> {
   const sourceId = typeof args.sourceId === "string" ? args.sourceId.trim() : "";
   if (sourceId === "") {
     return {
@@ -70,8 +70,8 @@ export async function lerDocumentoDoMaterial(
     };
   }
 
-  const read = await lerMaterial(
-    leitorDePool(db),
+  const read = await readMaterial(
+    poolReader(db),
     { orgId: args.organizationId, sourceId },
     deps?.extrair !== undefined ? { extrair: deps.extrair } : undefined,
   );
@@ -101,7 +101,7 @@ export async function lerDocumentoDoMaterial(
   const material = read.material;
   const raw =
     material.origem === "faq" && material.itens !== null
-      ? renderizarParesDeFaq(material.itens)
+      ? renderFaqPairs(material.itens)
       : (material.conteudo ?? "");
 
   if (raw.trim() === "") {
@@ -118,11 +118,11 @@ export async function lerDocumentoDoMaterial(
   let content = raw;
   let truncated = material.truncado;
   let reason = material.motivo;
-  if (raw.length > TETO_DE_CARACTERES_DO_DOCUMENTO) {
-    content = raw.slice(0, TETO_DE_CARACTERES_DO_DOCUMENTO);
+  if (raw.length > DOCUMENT_CHARACTER_CAP) {
+    content = raw.slice(0, DOCUMENT_CHARACTER_CAP);
     truncated = true;
     reason =
-      `the material has ${raw.length} characters and the reading delivered the first ${TETO_DE_CARACTERES_DO_DOCUMENTO}; the rest wasn't read — don't claim what would only be there.`;
+      `the material has ${raw.length} characters and the reading delivered the first ${DOCUMENT_CHARACTER_CAP}; the rest wasn't read — don't claim what would only be there.`;
   } else if (truncated && reason === null) {
     reason =
       `the material has ${material.total} items and the reading delivered the first ${material.itens?.length ?? material.total}; the rest wasn't read.`;

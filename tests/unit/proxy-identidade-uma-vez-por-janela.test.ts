@@ -12,11 +12,11 @@ vi.mock("@/lib/env", () => ({
 }));
 
 import {
-  TTL_CURTO_MS,
-  esquecerTudo,
-  invalidarSessao,
-  invalidarUsuario,
-  sessaoDosCookies,
+  SHORT_TTL_MS,
+  clearAll,
+  invalidateSession,
+  invalidateUser,
+  cookieSession,
 } from "@/lib/auth/cache-curto";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -110,13 +110,13 @@ beforeEach(() => {
   state.goTrue = "ok";
   clock.agora = Date.UTC(2026, 10, 11, 12, 0, 0);
   vi.spyOn(Date, "now").mockImplementation(() => clock.agora);
-  esquecerTudo();
+  clearAll();
   dublarSupabase();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  esquecerTudo();
+  clearAll();
 });
 
 describe("#4326 item 1 — proxy validates identity once per window", () => {
@@ -151,7 +151,7 @@ describe("#4326 item 1 — proxy validates identity once per window", () => {
     await ask("/app/inbox");
     expect(state.usuarios).toBe(1);
 
-    clock.agora += TTL_CURTO_MS + 1;
+    clock.agora += SHORT_TTL_MS + 1;
     await ask("/app/inbox");
     expect(state.usuarios).toBe(2);
   });
@@ -168,7 +168,7 @@ describe("#4326 item 1 — proxy validates identity once per window", () => {
     expect(state.usuarios).toBe(1);
 
 
-    clock.agora += TTL_CURTO_MS + 1;
+    clock.agora += SHORT_TTL_MS + 1;
     const afterOfWindow = await ask("/app/inbox");
     expect(state.usuarios).toBe(2);
     expect(afterOfWindow.status).toBe(307);
@@ -193,9 +193,9 @@ describe("#4326 item 1 — proxy validates identity once per window", () => {
     await ask("/app/inbox", cookie);
     expect(state.usuarios).toBe(1);
 
-    const session = sessaoDosCookies([cookie]);
+    const session = cookieSession([cookie]);
     expect(session).not.toBeNull();
-    invalidarSessao(session!.chave);
+    invalidateSession(session!.chave);
 
     await ask("/app/inbox", cookie);
     expect(state.usuarios).toBe(2);
@@ -205,7 +205,7 @@ describe("#4326 item 1 — proxy validates identity once per window", () => {
     await ask("/app/inbox");
     expect(state.usuarios).toBe(1);
 
-    invalidarUsuario(USER_ID);
+    invalidateUser(USER_ID);
 
     await ask("/app/inbox");
     expect(state.usuarios).toBe(2);

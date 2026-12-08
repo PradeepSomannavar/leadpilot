@@ -18,8 +18,8 @@ vi.mock("@/hooks/followup/useFollowupFlows", () => ({
   useExportFollowupFlow: h.mutacao,
 }));
 vi.mock("@/hooks/followup/useFollowupFlow", () => ({ useDeleteFollowupFlow: h.mutacao, useRenameFollowupFlow: h.mutacao }));
-vi.mock("@/hooks/followup/useInstalarModelo", () => ({ useInstalarModelo: h.mutacao }));
-vi.mock("@/hooks/followup/useEtapasDeGatilho", () => ({ useEtapasDeGatilho: () => ({ etapas: [], carregando: false }) }));
+vi.mock("@/hooks/followup/useInstalarModelo", () => ({ useInstallTemplate: h.mutacao }));
+vi.mock("@/hooks/followup/useEtapasDeGatilho", () => ({ useTriggerStages: () => ({ etapas: [], carregando: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 
 import { FlowsList } from "@/app/app/ai/followups/_components/FlowsList";

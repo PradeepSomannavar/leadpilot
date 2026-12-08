@@ -5,12 +5,12 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/pontos/provedores-oferecidos";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { skillsDisponiveis } from "@/lib/ai/skills/skills-do-agente";
+import { readEnvironment } from "@/lib/instalacao/ambiente";
+import { isUsableTimeZone } from "@/lib/tempo/fusos";
+import { availableSkills } from "@/lib/ai/skills/skills-do-agente";
 
 import { AgentForm } from "../[id]/_components/AgentForm";
 
@@ -24,7 +24,7 @@ const CREDENTIAL_COLUMNS =
  * Credentials screen.
  */
 function installationProviders(): string[] {
-  const a = lerAmbiente();
+  const a = readEnvironment();
   return Object.entries(a.chavesDeProvedor)
     .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
@@ -61,11 +61,11 @@ export default async function NewAgentPage() {
         mode="create"
         credentials={credentials}
         provedoresDaInstalacao={installationProviders()}
-        provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
+        provedoresOferecidos={await offeredProviderIds(createAdminClient())}
         provedorPadrao={llmDaOrg?.provider}
         channelSessions={channelSessions}
-        skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
-        organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
+        skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
+        organizationTimezone={isUsableTimeZone(activeOrg.timezone)}
       />
     </div>
   );

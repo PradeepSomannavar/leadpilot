@@ -106,7 +106,7 @@ export interface ClaimOptions {
 }
 
 
-export const CANAL_DO_JOB_SQL = `coalesce(
+export const JOB_CHANNEL_SQL = `coalesce(
          j.payload->>'channel_session_id',
          (select c.channel_session_id::text from conversations c
            where c.organization_id = j.organization_id
@@ -120,7 +120,7 @@ const JOB_WITHOUT_CHANNEL_HOLD_SQL = `(j.kind not in ('inbound_turn', 'followup_
         left join channel_session_health h
           on h.organization_id = s.organization_id and h.channel_session_id = s.id
         where s.organization_id = j.organization_id
-          and s.id::text = ${CANAL_DO_JOB_SQL}
+          and s.id::text = ${JOB_CHANNEL_SQL}
           and (s.status <> 'WORKING'
                or (coalesce(h.health_hold_active, false)
                    and (h.health_hold_reason is distinct from 'go_live' or j.kind = 'followup_turn')))
@@ -131,7 +131,7 @@ const CLAIM_SQL = `
   -- travada por outra conexão não segura o job saudável de outra lane. Usa
   -- o mesmo tamanho de lote já calculado, sem varrer/escrever toda a fila.
   with para_reter as materialized (
-    select j.id, ${CANAL_DO_JOB_SQL} as canal
+    select j.id, ${JOB_CHANNEL_SQL} as canal
     from job_queue j
     where j.status = 'pending'
       and not (j.payload ? 'held_run_after')
@@ -179,7 +179,7 @@ const CLAIM_SQL = `
 
 
 
-export async function faltaParaOProximoJob(pool: Pool): Promise<number | null> {
+export async function timeUntilNextJob(pool: Pool): Promise<number | null> {
   const { rows } = await pool.query<{ falta_ms: number | null }>(
     `select case
               when min(run_after) is null then null

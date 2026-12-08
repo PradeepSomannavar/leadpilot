@@ -2,13 +2,13 @@
 
 import { headers } from "next/headers";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/ip-do-cliente";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/auth/schemas";
 import { audit, hashEmail } from "@/lib/audit";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { env } from "@/lib/env";
-import { semSmtpNaInstalacao } from "@/lib/email/estado";
+import { withoutSmtpInInstallation } from "@/lib/email/estado";
 
 export type RequestPasswordResetResult =
   | { ok: true }
@@ -37,7 +37,7 @@ export async function requestPasswordReset(
   const hdrs = await headers();
   const origin = hdrs.get("origin") ?? env.NEXT_PUBLIC_APP_URL;
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Without a limit, this endpoint could be used to flood others with email
@@ -48,7 +48,7 @@ export async function requestPasswordReset(
 
   // #2755 — decide BEFORE calling GoTrue, without using its response:
   // the response depends only on the installation, never on the email entered.
-  if (await semSmtpNaInstalacao()) return { ok: false, error: "smtp_not_configured" };
+  if (await withoutSmtpInInstallation()) return { ok: false, error: "smtp_not_configured" };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {

@@ -1,6 +1,6 @@
 
 
-import type { AlvoDeReencodagem, ImagemDeLogo, MotorDeAjuste } from "./ajuste-de-logo";
+import type { ReencodeTarget, LogoImage, AdjustmentEngine } from "./ajuste-de-logo";
 
 
 const RESIZING_QUALITY: ImageSmoothingQuality = "high";
@@ -47,8 +47,8 @@ async function encode(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-export const lonaDoNavegador: MotorDeAjuste = {
-  async inspecionar(file: File): Promise<ImagemDeLogo> {
+export const browserCanvas: AdjustmentEngine = {
+  async inspecionar(file: File): Promise<LogoImage> {
     const bitmap = await open(file);
     try {
 
@@ -88,7 +88,7 @@ export const lonaDoNavegador: MotorDeAjuste = {
     }
   },
 
-  async reencodar(file: File, target: AlvoDeReencodagem): Promise<Uint8Array<ArrayBuffer>> {
+  async reencodar(file: File, target: ReencodeTarget): Promise<Uint8Array<ArrayBuffer>> {
     const bitmap = await open(file);
     try {
       const origin = target.caixa ?? { x: 0, y: 0, largura: bitmap.width, altura: bitmap.height };

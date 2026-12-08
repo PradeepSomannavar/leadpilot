@@ -1,7 +1,7 @@
 
 
 
-export class ErroDeFiltroDesconhecido extends Error {
+export class UnknownFilterError extends Error {
 
   readonly chave: string;
 

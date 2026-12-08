@@ -1,20 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { tagsInternasDaOrg } from "@/lib/schemas/settings";
+import { organizationInternalTags } from "@/lib/schemas/settings";
 
-import { normalizarTags } from "./tag-normalizada";
+import { normalizeTags } from "./tag-normalizada";
 
-export function ehContatoInterno(
+export function isInternalContact(
   tagsOfContact: readonly string[] | null | undefined,
   tagsInternal: readonly string[] | null | undefined,
 ): boolean {
-  const internal = new Set(normalizarTags(tagsInternal ?? []));
+  const internal = new Set(normalizeTags(tagsInternal ?? []));
   if (internal.size === 0) return false;
-  return normalizarTags(tagsOfContact ?? []).some((tag) => internal.has(tag));
+  return normalizeTags(tagsOfContact ?? []).some((tag) => internal.has(tag));
 }
 
-export function sqlContatoInterno(referenceOfContact: string): string {
+export function internalContactSql(referenceOfContact: string): string {
   return `exists (
   select 1
     from organizations o
@@ -31,7 +31,7 @@ export function sqlContatoInterno(referenceOfContact: string): string {
 }
 
 /** Lê a lista de etiquetas internas da organização (servidor, service role). */
-export async function lerTagsInternas(
+export async function readInternalTags(
   db: SupabaseClient,
   organizationId: string,
 ): Promise<string[]> {
@@ -49,5 +49,5 @@ export async function lerTagsInternas(
     return [];
   }
   if (!data) return [];
-  return tagsInternasDaOrg((data as { settings?: unknown }).settings);
+  return organizationInternalTags((data as { settings?: unknown }).settings);
 }

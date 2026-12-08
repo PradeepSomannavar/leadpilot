@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
-import { esperaDaConversa } from "@/lib/inbox/comando-da-conversa";
+import { conversationWait } from "@/lib/inbox/comando-da-conversa";
 
 interface Conversation {
   awaiting_since: string | null;
@@ -251,7 +251,7 @@ describe("the Queue tab returns the customer who insists on the front", () => {
     expect(first.id).toBe("conv-a");
 
 
-    expect(esperaDaConversa(first)).toBe(T("10:00"));
+    expect(conversationWait(first)).toBe(T("10:00"));
   });
 
   it("those who have never received a message from the customer go to the bottom, not the top", async () => {

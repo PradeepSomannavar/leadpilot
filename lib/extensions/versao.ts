@@ -1,5 +1,5 @@
 
-export function compararVersoes(a: string, b: string): number {
+export function compareVersions(a: string, b: string): number {
   const pa = a.split(".");
   const pb = b.split(".");
   for (let index = 0; index < 3; index += 1) {
@@ -12,11 +12,11 @@ export function compararVersoes(a: string, b: string): number {
 }
 
 
-export function ehTrocaParaVersaoMenor(receipt: {
+export function isDowngrade(receipt: {
   from_version: string | null;
   to_version: string | null;
   version: string | null;
 }): boolean {
   const destino = receipt.to_version ?? receipt.version;
-  return Boolean(destino && receipt.from_version && compararVersoes(destino, receipt.from_version) < 0);
+  return Boolean(destino && receipt.from_version && compareVersions(destino, receipt.from_version) < 0);
 }

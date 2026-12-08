@@ -4,20 +4,20 @@ import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { Database } from "@/lib/database.types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  montaPayloadDoClone,
-  recusaTrocaDeFunil,
-  type EtapaDoFunil,
-  type OrigemParaClonar,
+  buildClonePayload,
+  rejectPipelineChange,
+  type PipelineStage,
+  type CloneSource,
 } from "@/lib/leads/clonar-para-funil";
 import {
-  CAMPOS_COPIAVEIS,
-  CAMPOS_PADRAO_DA_RETOMADA,
-  CODIGO_REABERTURA_CRIA_NOVO,
+  COPYABLE_FIELDS,
+  DEFAULT_RESUME_FIELDS,
+  REOPEN_CREATES_NEW_CODE,
   MODO_REABERTURA_PADRAO,
-  RECUSA_REABERTURA_CRIA_NOVO,
-  camposCopiadosNaRetomada,
+  REOPEN_CREATES_NEW_REJECTION,
+  fieldsCopiedOnResume,
   modoDeReabertura,
   recusaReabertura,
 } from "@/lib/leads/reabertura";
@@ -47,8 +47,8 @@ describe("refusalReopening — the three conditions ONLY together refuse", () =>
       etapaDestino: OPEN,
     });
     expect(refusal).not.toBeNull();
-    expect(refusal?.codigo).toBe(CODIGO_REABERTURA_CRIA_NOVO);
-    expect(CODIGO_REABERTURA_CRIA_NOVO).toBe("reabertura_cria_novo");
+    expect(refusal?.codigo).toBe(REOPEN_CREATES_NEW_CODE);
+    expect(REOPEN_CREATES_NEW_CODE).toBe("reabertura_cria_novo");
   });
 
   it("same_registration (the default) does not reject anything — it is acceptance criterion 1", () => {
@@ -85,27 +85,27 @@ describe("refusalReopening — the three conditions ONLY together refuse", () =>
 
 describe("the fields that the resume copies", () => {
   it("without the key, it's the proposal floor: custom_fields and tags", () => {
-    expect(camposCopiadosNaRetomada(undefined)).toEqual([...CAMPOS_PADRAO_DA_RETOMADA]);
-    expect(camposCopiadosNaRetomada({})).toEqual(["custom_fields", "tags"]);
-    expect(CAMPOS_PADRAO_DA_RETOMADA.every((c) => (CAMPOS_COPIAVEIS as readonly string[]).includes(c))).toBe(true);
+    expect(fieldsCopiedOnResume(undefined)).toEqual([...DEFAULT_RESUME_FIELDS]);
+    expect(fieldsCopiedOnResume({})).toEqual(["custom_fields", "tags"]);
+    expect(DEFAULT_RESUME_FIELDS.every((c) => (COPYABLE_FIELDS as readonly string[]).includes(c))).toBe(true);
   });
 
   it("the declared list is filtered by the whitelist — outside of it it does not become written", () => {
-    expect(camposCopiadosNaRetomada({ reabertura_campos: ["tags", "value_cents", "external_id"] })).toEqual([
+    expect(fieldsCopiedOnResume({ reabertura_campos: ["tags", "value_cents", "external_id"] })).toEqual([
       "tags",
       "value_cents",
     ]);
   });
 
   it("empty list is the operator's choice (only the contact), not a reading error", () => {
-    expect(camposCopiadosNaRetomada({ reabertura_campos: [] })).toEqual([]);
+    expect(fieldsCopiedOnResume({ reabertura_campos: [] })).toEqual([]);
   });
 });
 
 describe("clone (P-01): closed, only enters a new_business funnel", () => {
   const otherPipeline = "99999999-9999-4999-8999-999999999999";
   const pipelineOfOrigin = "44444444-4444-4444-8444-444444444444";
-  const stage: EtapaDoFunil = {
+  const stage: PipelineStage = {
     id: "66666666-6666-4666-8666-666666666666",
     pipeline_id: otherPipeline,
     position: 1000,
@@ -113,7 +113,7 @@ describe("clone (P-01): closed, only enters a new_business funnel", () => {
     is_lost: false,
     is_archived: false,
   };
-  const origin = (status: string): OrigemParaClonar => ({
+  const origin = (status: string): CloneSource => ({
     id: "33333333-3333-4333-8333-333333333333",
     pipeline_id: pipelineOfOrigin,
     status,
@@ -123,21 +123,21 @@ describe("clone (P-01): closed, only enters a new_business funnel", () => {
   });
 
   it("without the mode, the refusal from before continues to be valid", () => {
-    expect(recusaTrocaDeFunil(origin("lost"), otherPipeline)?.code).toBe("lead_not_open");
-    expect(recusaTrocaDeFunil(origin("won"), otherPipeline, "mesmo_registro")?.code).toBe("lead_not_open");
+    expect(rejectPipelineChange(origin("lost"), otherPipeline)?.code).toBe("lead_not_open");
+    expect(rejectPipelineChange(origin("won"), otherPipeline, "mesmo_registro")?.code).toBe("lead_not_open");
   });
 
   it("novo_negocio opens the door — and even the funnel continues to be /move", () => {
-    expect(recusaTrocaDeFunil(origin("lost"), otherPipeline, "novo_negocio")).toBeNull();
-    expect(recusaTrocaDeFunil(origin("won"), otherPipeline, "novo_negocio")).toBeNull();
-    expect(recusaTrocaDeFunil(origin("open"), pipelineOfOrigin, "novo_negocio")?.code).toBe(
+    expect(rejectPipelineChange(origin("lost"), otherPipeline, "novo_negocio")).toBeNull();
+    expect(rejectPipelineChange(origin("won"), otherPipeline, "novo_negocio")).toBeNull();
+    expect(rejectPipelineChange(origin("open"), pipelineOfOrigin, "novo_negocio")?.code).toBe(
       "pipeline_unchanged",
     );
   });
 
   it("the terminated clone points to the origin; the open one has no chain", () => {
-    expect(montaPayloadDoClone(origin("lost"), stage).retomado_de_lead_id).toBe(origin("lost").id);
-    expect(montaPayloadDoClone(origin("open"), stage).retomado_de_lead_id).toBeNull();
+    expect(buildClonePayload(origin("lost"), stage).retomado_de_lead_id).toBe(origin("lost").id);
+    expect(buildClonePayload(origin("open"), stage).retomado_de_lead_id).toBeNull();
   });
 });
 

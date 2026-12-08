@@ -6,21 +6,21 @@ import * as fs from "node:fs";
 import pg from "pg";
 
 import { applyLeadStateUpdate } from "@/lib/agent-engine/agent/lead-state";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
 import {
   BASE,
   CREDS,
   EVIDENCE,
   cardLocator,
-  carimbar,
+  stamp,
   gotoBoard,
   login,
   shotCard,
   shotPage,
 } from "./qa-helpers";
 
-const envVars = carregarEnvLocal();
+const envVars = loadEnvLocal();
 const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -262,7 +262,7 @@ async function activitiesLead(leadId: string): Promise<{ type: string; actor_kin
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  const suffix = carimbar([
+  const suffix = stamp([
     "tests/capture-wave-4-cenarios.ts",
     "components/kanban/KanbanCard.tsx",
     "components/kanban/KanbanBoard.tsx",

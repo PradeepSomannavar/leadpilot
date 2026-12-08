@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moverRoteadorParaNumero } from "@/lib/ai/agents/mover-roteador-de-numero";
+import { translate } from "@/lib/i18n/dicionario";
+import { moveRouterToNumber } from "@/lib/ai/agents/mover-roteador-de-numero";
 import { senderRoutesSchema } from "@/lib/ai/agents/sender-routes";
 import { MAX_CLASSIFIER_CONTEXT_MESSAGES } from "@/lib/ai/classifier-context";
 
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
   const admin = createAdminClient();
@@ -120,10 +120,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
   if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // form field:
   let numberChange: { de: string; para: string; movido: boolean } | null = null;
   if (patch.channel_session_id !== undefined) {
-    const result = await moverRoteadorParaNumero(admin, {
+    const result = await moveRouterToNumber(admin, {
       organizationId,
       routerId: id,
       novoChannelSessionId: patch.channel_session_id,
@@ -302,10 +302,10 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
   if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 

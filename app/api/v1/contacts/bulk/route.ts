@@ -5,8 +5,8 @@ import { NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeTag, normalizeTags } from "@/lib/contacts/tag-normalizada";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { bulkContactActionSchema, validateRequest } from "@/lib/schemas";
 import type { BulkContactActionInput } from "@/lib/schemas";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  * How many contacts one call accepts. Issue #2484 asks for a "per-call cap
  * (e.g. 100)"; 100 is the maximum contact list page size.
  */
-export const TETO_DO_LOTE = 100;
+export const BATCH_CAP = 100;
 
 /** One report row: what happened to ONE contact. */
 interface ItemResult {
@@ -95,11 +95,11 @@ async function runItemAction(
     case "tag": {
       const existing = await readItemContact(id);
       if (!existing.ok) return existing.res;
-      const tag = normalizarTag(input.tag);
+      const tag = normalizeTag(input.tag);
       const updated =
         input.op === "add"
-          ? normalizarTags([...existing.tags, tag])
-          : normalizarTags(existing.tags.filter((t) => t !== tag));
+          ? normalizeTags([...existing.tags, tag])
+          : normalizeTags(existing.tags.filter((t) => t !== tag));
       // The SAME PATCH used to edit the record: it audits `contact.updated` per
       // contact, emits `contact.tag_added` for new tags, and …
       return patchContact(itemRequest(id, "PATCH", "", { tags: updated }), itemContext(id));
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // check prevents a `viewer` from getting N item rejections instead of one …
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let input: BulkContactActionInput;
   try {
@@ -158,10 +158,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  if (input.ids.length > TETO_DO_LOTE) {
+  if (input.ids.length > BATCH_CAP) {
     return fail(
       "bulk_too_large",
-      `${t("Maximum")} ${TETO_DO_LOTE} ${t("contacts per call.")}`,
+      `${t("Maximum")} ${BATCH_CAP} ${t("contacts per call.")}`,
       422,
       { requestId },
     );
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   return ok(
     {
       acao: input.action,
-      teto: TETO_DO_LOTE,
+      teto: BATCH_CAP,
       total: results.length,
       feitos: completed,
       recusados: results.length - completed,

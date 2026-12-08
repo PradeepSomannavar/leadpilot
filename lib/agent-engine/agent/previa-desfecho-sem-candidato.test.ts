@@ -4,14 +4,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  desfechoSemCandidato,
-  previaPedeCorrecaoDoTurnoMudo,
-  tetoDePassosAtingido,
+  noCandidateOutcome,
+  previewNeedsSilentTurnCorrection,
+  stepCapReached,
 } from "./desfecho-da-previa";
-import { motivoDoVeto, temOfertaAoAtendente } from "./sugestao-de-resposta";
+import { vetoReason, hasSuggestionForAttendant } from "./sugestao-de-resposta";
 
-const withoutCandidate = (over: Partial<Parameters<typeof desfechoSemCandidato>[0]> = {}) =>
-  desfechoSemCandidato({
+const withoutCandidate = (over: Partial<Parameters<typeof noCandidateOutcome>[0]> = {}) =>
+  noCandidateOutcome({
     candidatos: 0,
     impedimentos: 0,
     saidaTruncada: false,
@@ -25,21 +25,21 @@ describe("each stop cause has its own code (#3093)", () => {
     expect(d?.code).toBe("output_truncated");
 
 
-    expect(motivoDoVeto(d!.code)!.texto).toMatch(/Generating the suggestion was cut off at the reply length limit and stopped before proposing anything\./i);
+    expect(vetoReason(d!.code)!.texto).toMatch(/Generating the suggestion was cut off at the reply length limit and stopped before proposing anything\./i);
   });
 
   it("⛔ STEP CAP becomes `max_steps_exhausted`, not `no_candidate`", () => {
     const d = withoutCandidate({
 
 
-      tetoDePassosAtingido: tetoDePassosAtingido({
+      tetoDePassosAtingido: stepCapReached({
         passosUsados: 10,
         maxSteps: 10,
         finishReason: "tool-calls",
       }),
     });
     expect(d?.code).toBe("max_steps_exhausted");
-    expect(motivoDoVeto(d!.code)!.texto).toMatch(/The agent used up the configured step cap on lookups and finished without proposing a reply\./i);
+    expect(vetoReason(d!.code)!.texto).toMatch(/The agent used up the configured step cap on lookups and finished without proposing a reply\./i);
   });
 
   it("⛔ neither stop falls into `no_candidate`, the issue's defect", () => {
@@ -53,7 +53,7 @@ describe("each stop cause has its own code (#3093)", () => {
 
 
     expect(withoutCandidate()?.code).toBe("no_candidate");
-    expect(motivoDoVeto("no_candidate")!.texto).toMatch(/The agent decided not to reply:/);
+    expect(vetoReason("no_candidate")!.texto).toMatch(/The agent decided not to reply:/);
   });
 
   it("truncation takes precedence over step cap", () => {
@@ -67,12 +67,12 @@ describe("each stop cause has its own code (#3093)", () => {
   it("`tetoDePassosAtingido` reports only when the loop STOPPED at the cap", () => {
 
     expect(
-      tetoDePassosAtingido({ passosUsados: 10, maxSteps: 10, finishReason: "stop" }),
+      stepCapReached({ passosUsados: 10, maxSteps: 10, finishReason: "stop" }),
     ).toBe(false);
     expect(
-      tetoDePassosAtingido({ passosUsados: 3, maxSteps: 10, finishReason: "tool-calls" }),
+      stepCapReached({ passosUsados: 3, maxSteps: 10, finishReason: "tool-calls" }),
     ).toBe(false);
-    expect(tetoDePassosAtingido({ passosUsados: 0, maxSteps: 0, finishReason: "tool-calls" })).toBe(
+    expect(stepCapReached({ passosUsados: 0, maxSteps: 0, finishReason: "tool-calls" })).toBe(
       false,
     );
   });
@@ -81,7 +81,7 @@ describe("each stop cause has its own code (#3093)", () => {
 describe("LOOSE TEXT receives silent-turn correction in preview too (#3093)", () => {
   it("⛔ model writes outside send_message: preview requests the SAME correction", () => {
     expect(
-      previaPedeCorrecaoDoTurnoMudo({
+      previewNeedsSilentTurnCorrection({
         textoEscrito: "Perfeito, qual o endereço de entrega?",
         candidatos: 0,
         tentativasDeEnvio: 0,
@@ -94,7 +94,7 @@ describe("LOOSE TEXT receives silent-turn correction in preview too (#3093)", ()
 
     for (const empty of ["", "   \n  "])
       expect(
-        previaPedeCorrecaoDoTurnoMudo({
+        previewNeedsSilentTurnCorrection({
           textoEscrito: empty,
           candidatos: 0,
           tentativasDeEnvio: 0,
@@ -105,7 +105,7 @@ describe("LOOSE TEXT receives silent-turn correction in preview too (#3093)", ()
 
   it("an accepted candidate needs no correction; the reply is already ready", () => {
     expect(
-      previaPedeCorrecaoDoTurnoMudo({
+      previewNeedsSilentTurnCorrection({
         textoEscrito: "texto solto",
         candidatos: 1,
         tentativasDeEnvio: 1,
@@ -119,29 +119,29 @@ describe("PROPOSAL without reply is not `failed` (#3093, case 2)", () => {
 
 
     expect(
-      temOfertaAoAtendente("", [{ tool: "request_human_handoff", arguments: {} }], "no_candidate"),
+      hasSuggestionForAttendant("", [{ tool: "request_human_handoff", arguments: {} }], "no_candidate"),
     ).toBe(true);
-    expect(temOfertaAoAtendente("", [{ tool: "save_lead_note", arguments: {} }], null)).toBe(true);
+    expect(hasSuggestionForAttendant("", [{ tool: "save_lead_note", arguments: {} }], null)).toBe(true);
   });
 
   it("⛔ veto + proposal remains `failed` and displays the veto reason", () => {
     const proposal = [{ tool: "save_lead_note", arguments: {} }];
-    expect(temOfertaAoAtendente("", proposal, "contato_bloqueado")).toBe(false);
-    expect(temOfertaAoAtendente("", proposal, "lgpd_anonymized")).toBe(false);
-    expect(temOfertaAoAtendente("", proposal, "messaging_window_closed")).toBe(false);
+    expect(hasSuggestionForAttendant("", proposal, "contato_bloqueado")).toBe(false);
+    expect(hasSuggestionForAttendant("", proposal, "lgpd_anonymized")).toBe(false);
+    expect(hasSuggestionForAttendant("", proposal, "messaging_window_closed")).toBe(false);
   });
 
   it("⛔ output_truncated / max_steps_exhausted + proposal remain `failed`", () => {
     const proposalLocal = [{ tool: "update_lead_state", arguments: {} }];
-    expect(temOfertaAoAtendente("", proposalLocal, "output_truncated")).toBe(false);
-    expect(temOfertaAoAtendente("", proposalLocal, "max_steps_exhausted")).toBe(false);
+    expect(hasSuggestionForAttendant("", proposalLocal, "output_truncated")).toBe(false);
+    expect(hasSuggestionForAttendant("", proposalLocal, "max_steps_exhausted")).toBe(false);
   });
 
   it("CONTROL: no reply AND no proposal remains `failed`; nothing to offer", () => {
-    expect(temOfertaAoAtendente("", [], "no_candidate")).toBe(false);
-    expect(temOfertaAoAtendente("   ", [], null)).toBe(false);
-    expect(temOfertaAoAtendente("", null, "no_candidate")).toBe(false);
-    expect(temOfertaAoAtendente("", undefined, undefined)).toBe(false);
+    expect(hasSuggestionForAttendant("", [], "no_candidate")).toBe(false);
+    expect(hasSuggestionForAttendant("   ", [], null)).toBe(false);
+    expect(hasSuggestionForAttendant("", null, "no_candidate")).toBe(false);
+    expect(hasSuggestionForAttendant("", undefined, undefined)).toBe(false);
   });
 });
 
@@ -160,7 +160,7 @@ describe("CONTROL: preview with a reply remains completed", () => {
   });
 
   it("a replying preview keeps the draft outside `failed`", () => {
-    expect(temOfertaAoAtendente("Olá, posso ajudar?", [], null)).toBe(true);
+    expect(hasSuggestionForAttendant("Olá, posso ajudar?", [], null)).toBe(true);
   });
 });
 
@@ -172,28 +172,28 @@ describe("engine and screen use THESE decisions", () => {
 
 
     expect(engine).toMatch(/preview\?\.kind === 'assisted'/);
-    expect(engine).toMatch(/previaPedeCorrecaoDoTurnoMudo\(\{/);
-    expect(engine).toMatch(/CORRECAO_DO_TURNO_MUDO/);
+    expect(engine).toMatch(/previewNeedsSilentTurnCorrection\(\{/);
+    expect(engine).toMatch(/SILENT_TURN_CORRECTION/);
   });
 
   it("preview outcome is decided by the module, not an isolated turn `if`", () => {
     const engineLocal = read("lib/agent-engine/agent/inbound-turn.ts");
-    expect(engineLocal).toMatch(/desfechoSemCandidato\(\{/);
-    expect(engineLocal).toMatch(/tetoDePassosAtingido\(\{/);
+    expect(engineLocal).toMatch(/noCandidateOutcome\(\{/);
+    expect(engineLocal).toMatch(/stepCapReached\(\{/);
   });
 
   it("truncated or capped correction means failure, not a decision", () => {
 
     const engineLocal2 = read("lib/agent-engine/agent/inbound-turn.ts");
     expect(engineLocal2).toMatch(/saidaTruncada: saidaTruncada \|\| correcaoTruncou/);
-    expect(engineLocal2).toMatch(/tetoNaCorrecao = tetoDePassosAtingido\(\{/);
+    expect(engineLocal2).toMatch(/tetoNaCorrecao = stepCapReached\(\{/);
     expect(engineLocal2).toMatch(/\}\) \|\| tetoNaCorrecao/);
   });
 
   it("the offer determines draft status IN SQL, using one rule", () => {
     const drafts = read("lib/agent-engine/agent/reply-drafts.ts");
     expect(drafts).toMatch(
-      /temOfertaAoAtendente\(body, result\.proposals, result\.impediments\[0\]\?\.code\)/,
+      /hasSuggestionForAttendant\(body, result\.proposals, result\.impediments\[0\]\?\.code\)/,
     );
     expect(drafts).toMatch(/when \$4::boolean then 'pending' else 'failed'/);
   });

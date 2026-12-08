@@ -4,17 +4,17 @@
  */
 import type { ContactType } from "@/lib/schemas/contacts";
 
-export type TipoDeTelefone = "fixo" | "celular" | "outro";
-export type WhatsappDoTelefone = "sim" | "nao" | "nao_sei";
-export type OrigemDoTelefone = "manual" | "fusao" | "importacao" | "prospeccao" | "whatsapp";
+export type PhoneType = "fixo" | "celular" | "outro";
+export type PhoneWhatsApp = "sim" | "nao" | "nao_sei";
+export type PhoneSource = "manual" | "fusao" | "importacao" | "prospeccao" | "whatsapp";
 
-export interface TelefoneExtra {
+export interface ExtraPhone {
   id: string;
   phone_number: string;
-  type: TipoDeTelefone;
-  whatsapp: WhatsappDoTelefone;
+  type: PhoneType;
+  whatsapp: PhoneWhatsApp;
   label: string | null;
-  origin: OrigemDoTelefone;
+  origin: PhoneSource;
   created_at: string;
 }
 
@@ -34,10 +34,10 @@ export interface Contact {
   email: string | null;
   email_normalized: string | null;
   phone_number: string | null;
-  phone_type?: TipoDeTelefone | null;
-  phone_whatsapp?: WhatsappDoTelefone | null;
+  phone_type?: PhoneType | null;
+  phone_whatsapp?: PhoneWhatsApp | null;
   phone_label?: string | null;
-  additional_phones?: TelefoneExtra[];
+  additional_phones?: ExtraPhone[];
   cpf_available: boolean;
   birthdate: string | null;
   is_blocked: boolean;

@@ -17,18 +17,18 @@ import { Card } from "@/components/ui/card";
 import { RecoveryCodesPanel } from "@/components/auth/RecoveryCodesPanel";
 import { MfaEnrollModal } from "@/components/auth/MfaEnrollModal";
 import { regenerateRecoveryCodes } from "@/app/actions/settings/regenerateRecoveryCodes";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { signOutEverywhere } from "@/app/actions/settings/signOutEverywhere";
-import { esquecerDispositivosConfiaveis } from "@/app/actions/settings/esquecerDispositivosConfiaveis";
-import type { DispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { forgetTrustedDevices } from "@/app/actions/settings/esquecerDispositivosConfiaveis";
+import type { TrustedDevice } from "@/lib/auth/dispositivo-confiavel";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import {
-  definirExigenciaDeMfa,
-  desativarMfaDaConta,
+  setMfaRequirement,
+  disableAccountMfa,
 } from "@/app/actions/auth/politicaDeMfa";
-import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
-import type { PapelMinimoDeMfa } from "@/lib/auth/politica-mfa";
-import { PainelDeChamadaDeVoz } from "@/components/voice/PainelDeChamadaDeVoz";
+import { ROLE_LABEL } from "@/lib/auth/types";
+import type { MinimumMfaRole } from "@/lib/auth/politica-mfa";
+import { VoiceCallPanel } from "@/components/voice/PainelDeChamadaDeVoz";
 import { useT } from "@/hooks/i18n/useT";
 
 export function SecurityClient({
@@ -46,16 +46,16 @@ export function SecurityClient({
   /** Só admin muda a regra da empresa. */
   podeExigirDaEquipe: boolean;
   /** O nível mínimo EFETIVO da organização (o legado já resolvido). */
-  papelMinimo: PapelMinimoDeMfa;
+  papelMinimo: MinimumMfaRole;
   /** `mfa_grace_days` atual, 0..30. */
   diasDeCarencia: number;
   /** Navegadores dispensados do código até `expires_at`. */
-  dispositivos: DispositivoConfiavel[];
+  dispositivos: TrustedDevice[];
   /** Verificação ligada e nenhum código de recuperação por usar. */
   semCodigos?: boolean;
 }) {
   const t = useT();
-  const tagDeIdioma = useTagDeIdioma();
+  const tagDeIdioma = useLanguageTag();
   const [esquecendo, startEsquecer] = useTransition();
   const [codes, setCodes] = useState<string[] | null>(null);
   const [gerouAgora, setGerouAgora] = useState(false);
@@ -68,7 +68,7 @@ export function SecurityClient({
   const [confirmDesligarMfa, setConfirmDesligarMfa] = useState(false);
   // Os dois campos da política NÃO salvam sozinhos: com um número de dias no
   // meio, salvar a cada tecla regravaria `mfa_policy_changed_at` e reiniciaria a …
-  const [novoPapel, setNovoPapel] = useState<PapelMinimoDeMfa>(papelMinimo);
+  const [novoPapel, setNovoPapel] = useState<MinimumMfaRole>(papelMinimo);
   const [novosDias, setNovosDias] = useState<number>(diasDeCarencia);
 
   /** Algo mudou desde que a página abriu — o único motivo para existir o botão. */
@@ -76,7 +76,7 @@ export function SecurityClient({
 
   function salvarPolitica() {
     startMexer(async () => {
-      const r = await definirExigenciaDeMfa({ minRole: novoPapel, graceDays: novosDias });
+      const r = await setMfaRequirement({ minRole: novoPapel, graceDays: novosDias });
       if (!r.ok) {
         toast.error(t(r.erro));
         return;
@@ -94,7 +94,7 @@ export function SecurityClient({
         setGerouAgora(true);
         toast.success(t("New codes generated."));
       } else if (r.error === "mfa_required") {
-        irAoDesafioDeMfa();
+        goToMfaChallenge();
       } else {
         // O `error` é código (`mfa_not_enrolled`) ou a mensagem crua do banco, em inglês — a tela
         // mostrava « Erro: mfa_not_enrolled » em todo idioma.
@@ -186,12 +186,12 @@ export function SecurityClient({
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm max-md:min-h-11"
                 value={novoPapel}
                 disabled={mexendo}
-                onChange={(e) => setNovoPapel(e.target.value as PapelMinimoDeMfa)}
+                onChange={(e) => setNovoPapel(e.target.value as MinimumMfaRole)}
               >
                 <option value="none">{t("Don't require it from anyone")}</option>
                 {(["admin", "manager", "agent", "viewer"] as const).map((p) => (
                   <option key={p} value={p}>
-                    {t(ROTULO_DO_PAPEL[p])}
+                    {t(ROLE_LABEL[p])}
                   </option>
                 ))}
               </select>
@@ -268,7 +268,7 @@ export function SecurityClient({
       {/* Chamada de voz: a outra decisão de RISCO da organização que vive
           nesta tela. Ele mesmo decide se aparece — some quando a instalação
           não tem a feature ou quem lê não pode enxergá-la. */}
-      <PainelDeChamadaDeVoz />
+      <VoiceCallPanel />
 
       {mfaEnrolled ? (
         <Card className="space-y-3 p-6">
@@ -296,7 +296,7 @@ export function SecurityClient({
                 disabled={esquecendo}
                 onClick={() =>
                   startEsquecer(async () => {
-                    const r = await esquecerDispositivosConfiaveis();
+                    const r = await forgetTrustedDevices();
                     if (r.ok) toast.success(t("Devices will ask for the code again at the next sign-in."));
                   })
                 }
@@ -369,7 +369,7 @@ export function SecurityClient({
             <AlertDialogAction
               onClick={() => {
                 startMexer(async () => {
-                  const r = await desativarMfaDaConta();
+                  const r = await disableAccountMfa();
                   if (!r.ok && r.provarCodigo) {
                     window.location.href = "/login/mfa?next=/app/settings/security";
                     return;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
-import { emPausaDeReentrada, pausaDeReentradaAte, type FatosDaReentrada } from "@/lib/followup/pausa-de-reentrada";
+import { inReentryPause, reentryPauseUntil, type ReentryFacts } from "@/lib/followup/pausa-de-reentrada";
 import {
   createSupabaseSilenceSweepDb,
   runSilenceSweep,
@@ -15,26 +15,26 @@ const PAUSE_48_H = 48 * 60;
 
 describe("re-entry pause rule", () => {
   it("⭐ account for the latest between the end of registration and the last message", () => {
-    const facts: FatosDaReentrada = { encerradaEm: NOW.getTime() - 60 * H, ultimaMensagemEm: NOW.getTime() - 20 * H };
-    expect(pausaDeReentradaAte(facts, PAUSE_48_H)).toBe(NOW.getTime() + 28 * H);
-    expect(emPausaDeReentrada(facts, PAUSE_48_H, NOW)).toBe(true);
+    const facts: ReentryFacts = { encerradaEm: NOW.getTime() - 60 * H, ultimaMensagemEm: NOW.getTime() - 20 * H };
+    expect(reentryPauseUntil(facts, PAUSE_48_H)).toBe(NOW.getTime() + 28 * H);
+    expect(inReentryPause(facts, PAUSE_48_H, NOW)).toBe(true);
   });
 
   it("without the last message, counts from the end of registration (the unanswered loop)", () => {
-    const facts: FatosDaReentrada = { encerradaEm: NOW.getTime() - 2 * H, ultimaMensagemEm: null };
-    expect(pausaDeReentradaAte(facts, PAUSE_48_H)).toBe(NOW.getTime() + 46 * H);
+    const facts: ReentryFacts = { encerradaEm: NOW.getTime() - 2 * H, ultimaMensagemEm: null };
+    expect(reentryPauseUntil(facts, PAUSE_48_H)).toBe(NOW.getTime() + 46 * H);
   });
 
   it("inclusive at the end: exactly on time, you can now enter", () => {
-    const facts: FatosDaReentrada = { encerradaEm: NOW.getTime() - 48 * H, ultimaMensagemEm: NOW.getTime() - 48 * H };
-    expect(emPausaDeReentrada(facts, PAUSE_48_H, NOW)).toBe(false);
-    expect(emPausaDeReentrada(facts, PAUSE_48_H, new Date(NOW.getTime() - 1))).toBe(true);
+    const facts: ReentryFacts = { encerradaEm: NOW.getTime() - 48 * H, ultimaMensagemEm: NOW.getTime() - 48 * H };
+    expect(inReentryPause(facts, PAUSE_48_H, NOW)).toBe(false);
+    expect(inReentryPause(facts, PAUSE_48_H, new Date(NOW.getTime() - 1))).toBe(true);
   });
 
   it("With no pause configured, or no history in the stream, there is nothing to wait", () => {
-    const facts: FatosDaReentrada = { encerradaEm: NOW.getTime() - H, ultimaMensagemEm: NOW.getTime() - H };
-    expect(pausaDeReentradaAte(facts, 0)).toBeNull();
-    expect(pausaDeReentradaAte(undefined, PAUSE_48_H)).toBeNull();
+    const facts: ReentryFacts = { encerradaEm: NOW.getTime() - H, ultimaMensagemEm: NOW.getTime() - H };
+    expect(reentryPauseUntil(facts, 0)).toBeNull();
+    expect(reentryPauseUntil(undefined, PAUSE_48_H)).toBeNull();
   });
 });
 
@@ -53,11 +53,11 @@ describe("trigger contract", () => {
 describe("silence sweep", () => {
   function sweepDb(opts: {
     pointer?: Partial<SilencePointer>;
-    encerramentos?: Map<string, FatosDaReentrada>;
+    encerramentos?: Map<string, ReentryFacts>;
     comPessoa?: Set<string>;
   }) {
     const insert = vi.fn(async () => ({ inserted: true }));
-    const loadClosuresDoFlow = vi.fn(async () => opts.encerramentos ?? new Map<string, FatosDaReentrada>());
+    const loadClosuresDoFlow = vi.fn(async () => opts.encerramentos ?? new Map<string, ReentryFacts>());
     const loadContactsWithPersonInCommand = vi.fn(async () => opts.comPessoa ?? new Set<string>());
     const db: SilenceSweepDb = {
       loadActiveSilencePointers: async () => [
@@ -85,7 +85,7 @@ describe("silence sweep", () => {
   const registered = (insert: ReturnType<typeof vi.fn>) =>
     insert.mock.calls.map((c) => (c[0] as { contact_id: string }).contact_id).sort();
 
-  const history = new Map<string, FatosDaReentrada>([
+  const history = new Map<string, ReentryFacts>([
     ["respondeu-agora", { encerradaEm: NOW.getTime() - 2 * H, ultimaMensagemEm: NOW.getTime() - 2 * H }],
     ["encerrou-ha-tempo", { encerradaEm: NOW.getTime() - 72 * H, ultimaMensagemEm: NOW.getTime() - 72 * H }],
   ]);
@@ -266,16 +266,16 @@ describe("pause base: from the last SEND of the flow", () => {
   const pause24H = 24 * 60;
 
   it("⭐ closed 25 hours ago, customer wrote 20 minutes ago: based on shipping, you can enter", () => {
-    const facts: FatosDaReentrada = { encerradaEm: NOW.getTime() - 25 * H, ultimaMensagemEm: NOW.getTime() - (20 * H) / 60 };
-    expect(emPausaDeReentrada(facts, pause24H, NOW, "ultimo_envio")).toBe(false);
+    const facts: ReentryFacts = { encerradaEm: NOW.getTime() - 25 * H, ultimaMensagemEm: NOW.getTime() - (20 * H) / 60 };
+    expect(inReentryPause(facts, pause24H, NOW, "ultimo_envio")).toBe(false);
 
-    expect(emPausaDeReentrada(facts, pause24H, NOW, "ultima_mensagem")).toBe(true);
-    expect(emPausaDeReentrada(facts, pause24H, NOW)).toBe(true);
+    expect(inReentryPause(facts, pause24H, NOW, "ultima_mensagem")).toBe(true);
+    expect(inReentryPause(facts, pause24H, NOW)).toBe(true);
   });
 
   it("closed 2 hours ago: based on shipping, still on pause", () => {
-    const facts: FatosDaReentrada = { encerradaEm: NOW.getTime() - 2 * H, ultimaMensagemEm: NOW.getTime() - (15 * H) / 60 };
-    expect(emPausaDeReentrada(facts, pause24H, NOW, "ultimo_envio")).toBe(true);
+    const facts: ReentryFacts = { encerradaEm: NOW.getTime() - 2 * H, ultimaMensagemEm: NOW.getTime() - (15 * H) / 60 };
+    expect(inReentryPause(facts, pause24H, NOW, "ultimo_envio")).toBe(true);
   });
 
   it("the contract accepts both bases and rejects the other", () => {
@@ -296,7 +296,7 @@ describe("pause base: from the last SEND of the flow", () => {
       loadContatosComInscricaoViva: async () => new Set<string>(),
       loadContactIdsEmCooldown: async () => new Set<string>(),
       loadEncerramentosDoFluxo: async () =>
-        new Map<string, FatosDaReentrada>([
+        new Map<string, ReentryFacts>([
           ["ontem", { encerradaEm: NOW.getTime() - 25 * H, ultimaMensagemEm: NOW.getTime() - H / 3 }],
           ["hoje", { encerradaEm: NOW.getTime() - 2 * H, ultimaMensagemEm: NOW.getTime() - H / 3 }],
         ]),

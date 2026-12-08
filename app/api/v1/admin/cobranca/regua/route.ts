@@ -10,20 +10,20 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { TOLERANCIA_MAXIMA_DIAS, TOLERANCIA_MINIMA_DIAS, toleranciaDias } from "@/lib/cobranca/configuracao";
+import { MAX_GRACE_PERIOD_DAYS, MIN_GRACE_PERIOD_DAYS, gracePeriodDays } from "@/lib/cobranca/configuracao";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { gravarPelaTela } from "@/lib/instalacao/config";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { saveFromScreen } from "@/lib/instalacao/config";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.strictObject({
-  tolerancia_dias: z.number().int().min(TOLERANCIA_MINIMA_DIAS).max(TOLERANCIA_MAXIMA_DIAS),
+  tolerancia_dias: z.number().int().min(MIN_GRACE_PERIOD_DAYS).max(MAX_GRACE_PERIOD_DAYS),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -32,18 +32,18 @@ export async function PATCH(req: NextRequest) {
   const requestId = randomUUID();
   let ctx: PlatformAdminContext;
   try {
-    ctx = await requirePlatformAdminEscrita();
+    ctx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
-  if (!(await moduloLigado(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const body = bodySchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     return fail("validation_failed", "The grace period goes from 5 to 30 days.", 422, { requestId, details: body.error.flatten() });
   }
   const next = body.data.tolerancia_dias;
-  const de = await toleranciaDias();
-  const saved = await gravarPelaTela("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
+  const de = await gracePeriodDays();
+  const saved = await saveFromScreen("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
   if (!saved.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({
     action: "cobranca.regua_salva",

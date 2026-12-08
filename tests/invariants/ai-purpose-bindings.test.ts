@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { motivoDoErro, sql } from "./psql-transporte";
+import { errorReason, sql } from "./psql-transporte";
 
 const ORG = "a0000000-0000-4000-8000-00000000000a";
 const ORG_B = "b0000000-0000-4000-8000-00000000000b";
@@ -72,7 +72,7 @@ describe("ai_purpose_bindings — isolation between organizations", () => {
         values ('${ORG_B}', 'flush', 'openai', 'INVASOR');
       `);
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toMatch(/row-level security/i);
     expect(
@@ -92,7 +92,7 @@ describe("ai_purpose_bindings — one choice per point", () => {
         values ('${ORG}', 'compaction', 'anthropic', 'DUPLICATA');
       `);
     } catch (e) {
-      error = motivoDoErro(e);
+      error = errorReason(e);
     }
     expect(error).toContain("ai_purpose_bindings_org_purpose_unique");
   });

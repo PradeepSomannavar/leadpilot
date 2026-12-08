@@ -1,5 +1,5 @@
 
-export function formatarDolaresPorMilhao(
+export function formatDollarsPerMillion(
   cents: number | null | undefined,
   language: string,
 ): string | null {

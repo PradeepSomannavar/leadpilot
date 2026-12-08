@@ -1,17 +1,17 @@
 import { redirect } from "next/navigation";
 
-import { exigirProvaDeMfa, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { requireMfaProof, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { Stepper } from "./_components/Stepper";
-import { OutrasOrganizacoes } from "./_components/OutrasOrganizacoes";
+import { OtherOrganizations } from "./_components/OutrasOrganizacoes";
 import { SkipToEnd } from "./_components/SkipToEnd";
-import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { ICONE_DESENHADO, iconeDaAba } from "@/lib/branding/icone";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { baseDoStorage } from "@/lib/branding/logo";
-import { passosVisiveis } from "@/lib/onboarding/passos";
+import { ProductMark } from "@/components/branding/MarcaDoProduto";
+import { isProductBranding } from "@/lib/branding";
+import { installationBranding } from "@/lib/branding/instalacao";
+import { DRAWN_ICON, tabIcon } from "@/lib/branding/icone";
+import { outputBranding } from "@/lib/branding/saida";
+import { storageBase } from "@/lib/branding/logo";
+import { visibleSteps } from "@/lib/onboarding/passos";
 import { env } from "@/lib/env";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
@@ -28,11 +28,11 @@ export default async function OnboardingLayout({ children }: { children: React.R
   if (onboardedAt) redirect("/app/inbox");
   // A mesma regra de sessão do layout de `/app`: quem tem fator prova antes do
   // wizard. Depois dos redirects, para só quem vai VER o wizard pagar a leitura.
-  await exigirProvaDeMfa();
+  await requireMfaProof();
 
   // Os passos que ESTA instalação oferece, com o que já foi resolvido. O
   // indicador não decide mais nada sozinho — ele desenha o que recebe.
-  const passos = passosVisiveis({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
+  const passos = visibleSteps({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
     segmento: p.segmento,
     rotulo: p.rotulo,
     cumprido: p.cumprido(state),
@@ -41,12 +41,12 @@ export default async function OnboardingLayout({ children }: { children: React.R
   const isDev = process.env.NODE_ENV !== "production";
   // Ícone pequeno de REFORÇO, nunca o logotipo completo: o nome já é escrito
   // como legenda ao lado (`marca.name`), então usar o logo inteiro aqui duplica …
-  const linhaDaMarca = await marcaDaInstalacao();
-  const iconeUrl = iconeDaAba(linhaDaMarca?.favicon_path, baseDoStorage());
-  const marcaDoIcone = await marcaDaSaida(null);
+  const linhaDaMarca = await installationBranding();
+  const iconeUrl = tabIcon(linhaDaMarca?.favicon_path, storageBase());
+  const marcaDoIcone = await outputBranding(null);
   const simboloDoProduto =
-    iconeUrl === ICONE_DESENHADO &&
-    marcaEhADoProduto({ name: marcaDoIcone.nome, logoUrl: marcaDoIcone.logoUrl });
+    iconeUrl === DRAWN_ICON &&
+    isProductBranding({ name: marcaDoIcone.nome, logoUrl: marcaDoIcone.logoUrl });
 
   return (
     <IdiomaProvider locale={user.idioma}>
@@ -56,7 +56,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
             <div className="flex items-center gap-3">
               {/* O nome está escrito logo abaixo — o símbolo é reforço, não legenda. */}
               {simboloDoProduto ? (
-                <SimboloDoProduto nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
+                <ProductMark nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
               ) : (
                 // <img> em vez de next/image de propósito, mesmo motivo de
                 // `components/shell/Sidebar.tsx`:
@@ -81,7 +81,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
                 do topo levava a um wizard sem porta de volta — o layout de `/app`
                 sai da árvore e leva o `TenantSwitcher` junto.
               */}
-              <OutrasOrganizacoes
+              <OtherOrganizations
                 outras={user.organizations
                   .filter((o) => o.organization_id !== activeOrg.orgId)
                   .map((o) => ({ id: o.organization_id, nome: o.organization_name }))}

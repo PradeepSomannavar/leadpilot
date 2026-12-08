@@ -2,20 +2,20 @@
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { PlatformModeBanner } from "./PlatformModeBanner";
-import { AvisoSemSmtp } from "./AvisoSemSmtp";
+import { MissingSmtpNotice } from "./AvisoSemSmtp";
 import { AdminSidebar } from "./AdminSidebar";
-import { BuscaDoAdmin } from "./BuscaDoAdmin";
+import { AdminSearch } from "./BuscaDoAdmin";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { List } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
+import type { OptionalModule } from "@/lib/instalacao/modulos";
 
 interface AdminShellProps {
   userEmail: string;
   /** Repassado ao menu: entradas de módulo só aparecem com ele ligado. */
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
   /** A instalação está SEM SMTP (lido uma vez em `app/admin/(protected)/layout.tsx`). */
   semSmtp?: boolean;
   children: ReactNode;
@@ -49,7 +49,7 @@ export function AdminShell({
         {/* Logo abaixo da tarja do modo plataforma: as duas são o topo
             persistente deste painel — ver a medição de largura em
             `PlatformModeBanner.tsx` e a decisão de lugar em `AvisoSemSmtp.tsx`. */}
-        {semSmtp ? <AvisoSemSmtp /> : null}
+        {semSmtp ? <MissingSmtpNotice /> : null}
         <div className="flex flex-1">
           <AdminSidebar userEmail={userEmail} modulosLigados={modulosLigados} />
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -79,7 +79,7 @@ export function AdminShell({
                 {t("Platform Admin")}
               </span>
               <div className="ml-auto">
-                <BuscaDoAdmin modulosLigados={modulosLigados} />
+                <AdminSearch modulosLigados={modulosLigados} />
               </div>
             </header>
             {/* `overflow-x-hidden` como rede de segurança — mesmo motivo do

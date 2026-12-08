@@ -13,7 +13,7 @@ function isImage(type: string | undefined): boolean {
 }
 
 
-export function imagemDoClipboard(data: DataTransfer | null, timestamp: Date): File | null {
+export function clipboardImage(data: DataTransfer | null, timestamp: Date): File | null {
   if (!data) return null;
 
   const ofList = Array.from(data.files ?? []).find((f) => isImage(f.type));

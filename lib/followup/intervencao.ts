@@ -2,59 +2,59 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
+import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 import { logger } from "@/lib/logger";
 
-import { resolveAlvoDoRetorno } from "./retorno-crm";
+import { resolveCallbackTarget } from "./retorno-crm";
 import { flowGraphSchema, type FlowEdge, type FlowNode } from "./graph-schema";
-import { carregaEtapasCitadas, nomesDasEtapas } from "./etapas-citadas";
-import { rotuloDaAresta } from "./eventos-legiveis";
-import type { NomesDeValor } from "./vocabulario";
+import { loadReferencedStages, stageNames } from "./etapas-citadas";
+import { edgeLabel } from "./eventos-legiveis";
+import type { ValueNames } from "./vocabulario";
 
 
-export const STATUS_COM_RELOGIO = ["active", "waiting_reply"] as const;
-export type StatusComRelogio = (typeof STATUS_COM_RELOGIO)[number];
+export const STATUSES_WITH_CLOCK = ["active", "waiting_reply"] as const;
+export type StatusWithClock = (typeof STATUSES_WITH_CLOCK)[number];
 
 
-export const STATUS_PAUSA_MANUAL = "paused_manual";
+export const MANUAL_PAUSE_STATUS = "paused_manual";
 
 
-export const ADIAMENTO_MAXIMO_MS = 7_776_000_000;
+export const MAX_DEFERRAL_MS = 7_776_000_000;
 
-export function podePausar(status: string): boolean {
-  return (STATUS_COM_RELOGIO as readonly string[]).includes(status);
+export function canPause(status: string): boolean {
+  return (STATUSES_WITH_CLOCK as readonly string[]).includes(status);
 }
-export function podeRetomar(status: string): boolean {
-  return status === STATUS_PAUSA_MANUAL;
+export function canResume(status: string): boolean {
+  return status === MANUAL_PAUSE_STATUS;
 }
 
-export function podeAdiarOuPular(status: string): boolean {
-  return (STATUS_COM_RELOGIO as readonly string[]).includes(status);
+export function canDeferOrSkip(status: string): boolean {
+  return (STATUSES_WITH_CLOCK as readonly string[]).includes(status);
 }
 
 // As regras, puras
 
 
-export function restanteDaEspera(nextEvalAt: string | null, now: Date): number {
+export function remainingWait(nextEvalAt: string | null, now: Date): number {
   if (!nextEvalAt) return 0;
   const t = Date.parse(nextEvalAt);
   if (Number.isNaN(t)) return 0;
   return Math.max(0, t - now.getTime());
 }
 
-export interface PayloadDaPausa {
+export interface PausePayload {
   prior_status?: unknown;
   restante_ms?: unknown;
 }
 
 
-export function retomadaApos(
-  payload: PayloadDaPausa | null,
+export function resumeAfter(
+  payload: PausePayload | null,
   nowLocal: Date,
-): { status: StatusComRelogio; next_eval_at: string } {
+): { status: StatusWithClock; next_eval_at: string } {
   const prior = payload?.prior_status;
-  const status: StatusComRelogio = prior === "waiting_reply" ? "waiting_reply" : "active";
+  const status: StatusWithClock = prior === "waiting_reply" ? "waiting_reply" : "active";
   const remaining =
     typeof payload?.restante_ms === "number" && Number.isFinite(payload.restante_ms) && payload.restante_ms > 0
       ? payload.restante_ms
@@ -73,20 +73,20 @@ export interface SaidaDoNo {
 }
 
 
-export function escolheSaida(
+export function chooseExit(
   edges: FlowEdge[],
   from: string,
   edgeIdRequest?: string | null,
 
   origin?: FlowNode,
 
-  names: NomesDeValor = {},
+  names: ValueNames = {},
 ): EscolhaDeSaida {
   const candidates = edges.filter((e) => e.source === from).slice().sort((a, b) => b.priority - a.priority);
   const options: SaidaDoNo[] = candidates.map((e) => ({
     edge_id: e.id,
     target_id: e.target,
-    quando: rotuloDaAresta(e, origin, names),
+    quando: edgeLabel(e, origin, names),
   }));
 
   if (candidates.length === 0) return { ok: false, codigo: "sem_caminho", opcoes: options };
@@ -102,17 +102,17 @@ export function escolheSaida(
   return { ok: false, codigo: "escolha_necessaria", opcoes: options };
 }
 
-export type ValidacaoDoAdiamento =
+export type DeferralValidation =
   | { ok: true; quando: Date }
   | { ok: false; motivo: "data_invalida" | "data_no_passado" | "data_longe_demais" };
 
-export function validaAdiamento(iso: string, nowLocal2: Date): ValidacaoDoAdiamento {
+export function validateDeferral(iso: string, nowLocal2: Date): DeferralValidation {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return { ok: false, motivo: "data_invalida" };
 
 
   if (t <= nowLocal2.getTime() - 60_000) return { ok: false, motivo: "data_no_passado" };
-  if (t - nowLocal2.getTime() > ADIAMENTO_MAXIMO_MS) return { ok: false, motivo: "data_longe_demais" };
+  if (t - nowLocal2.getTime() > MAX_DEFERRAL_MS) return { ok: false, motivo: "data_longe_demais" };
   return { ok: true, quando: new Date(t) };
 }
 
@@ -132,7 +132,7 @@ export interface DepsDaIntervencao {
   agora?: Date;
 }
 
-export interface EnrollmentParaIntervir {
+export interface EnrollmentForIntervention {
   id: string;
   status: string;
   contact_id: string;
@@ -156,7 +156,7 @@ const COLUMNS = [
   "steps_taken",
 ].join(", ");
 
-export type FalhaDaIntervencao = {
+export type InterventionFailure = {
   ok: false;
   codigo:
     | "nao_encontrado"
@@ -171,14 +171,14 @@ export type FalhaDaIntervencao = {
   detalhes?: unknown;
 };
 
-export type ResultadoDaIntervencao =
-  | { ok: true; enrollment: EnrollmentParaIntervir; status_novo: string; next_eval_at: string | null }
-  | FalhaDaIntervencao;
+export type InterventionResult =
+  | { ok: true; enrollment: EnrollmentForIntervention; status_novo: string; next_eval_at: string | null }
+  | InterventionFailure;
 
 async function loads(
   deps: DepsDaIntervencao,
   id: string,
-): Promise<EnrollmentParaIntervir | null | FalhaDaIntervencao> {
+): Promise<EnrollmentForIntervention | null | InterventionFailure> {
   const { data, error } = await deps.supabase
     .from("followup_enrollments")
     .select(COLUMNS)
@@ -186,7 +186,7 @@ async function loads(
     .eq("id", id)
     .maybeSingle();
   if (error) return { ok: false, codigo: "erro_interno", mensagem: error.message };
-  return (data as EnrollmentParaIntervir | null) ?? null;
+  return (data as EnrollmentForIntervention | null) ?? null;
 }
 
 interface Patch {
@@ -201,10 +201,10 @@ interface Patch {
 
 async function appliesPatchWithGuard(
   deps: DepsDaIntervencao,
-  targetLocal: EnrollmentParaIntervir,
+  targetLocal: EnrollmentForIntervention,
   patch: Patch,
   nowIso: string,
-): Promise<{ ok: true } | FalhaDaIntervencao> {
+): Promise<{ ok: true } | InterventionFailure> {
   const { data, error } = await deps.supabase
     .from("followup_enrollments")
     .update(patch)
@@ -239,7 +239,7 @@ async function appliesPatchWithGuard(
 
 async function recordsEvent(
   deps: DepsDaIntervencao,
-  targetLocal2: EnrollmentParaIntervir,
+  targetLocal2: EnrollmentForIntervention,
   eventType: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
@@ -263,17 +263,17 @@ async function recordsEvent(
 
 async function recordsInTimeline(
   deps: DepsDaIntervencao,
-  targetLocal3: EnrollmentParaIntervir,
+  targetLocal3: EnrollmentForIntervention,
   typeLocal: ActivityType,
   reason: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
   try {
-    const resolution = await resolveAlvoDoRetorno(deps.admin, deps.orgId, { contactId: targetLocal3.contact_id });
+    const resolution = await resolveCallbackTarget(deps.admin, deps.orgId, { contactId: targetLocal3.contact_id });
     const leadId = resolution.ok ? resolution.alvo.leadId : null;
 
     if (!leadId) {
-      await registraFalhaDeAtividade(deps.admin, {
+      await recordActivityFailure(deps.admin, {
         organizationId: deps.orgId,
         leadId: targetLocal3.contact_id,
         tipo: typeLocal,
@@ -296,7 +296,7 @@ async function recordsInTimeline(
       payload,
     });
     if (!r.ok) {
-      await registraFalhaDeAtividade(deps.admin, {
+      await recordActivityFailure(deps.admin, {
         organizationId: deps.orgId,
         leadId,
         tipo: typeLocal,
@@ -319,7 +319,7 @@ async function opens(
   id: string,
   accepted: (status: string) => boolean,
   messageOfState: string,
-): Promise<{ ok: true; alvo: EnrollmentParaIntervir } | FalhaDaIntervencao> {
+): Promise<{ ok: true; alvo: EnrollmentForIntervention } | InterventionFailure> {
   const read = await loads(deps, id);
   if (read && "ok" in read) return read;
   if (!read) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
@@ -329,26 +329,26 @@ async function opens(
   return { ok: true, alvo: read };
 }
 
-export async function pausaEnrollment(
+export async function pauseEnrollment(
   deps: DepsDaIntervencao,
   id: string,
-): Promise<ResultadoDaIntervencao> {
+): Promise<InterventionResult> {
   const nowLocal3 = deps.agora ?? new Date();
   const nowIsoLocal = nowLocal3.toISOString();
   const open = await opens(
     deps,
     id,
-    podePausar,
+    canPause,
     "You can only pause a follow-up that's in progress (active or waiting for a reply).",
   );
   if (!open.ok) return open;
   const targetLocal4 = open.alvo;
 
-  const remainingLocal = restanteDaEspera(targetLocal4.next_eval_at, nowLocal3);
+  const remainingLocal = remainingWait(targetLocal4.next_eval_at, nowLocal3);
   const applied = await appliesPatchWithGuard(
     deps,
     targetLocal4,
-    { status: STATUS_PAUSA_MANUAL, next_eval_at: null, claimed_until: null, updated_at: nowIsoLocal },
+    { status: MANUAL_PAUSE_STATUS, next_eval_at: null, claimed_until: null, updated_at: nowIsoLocal },
     nowIsoLocal,
   );
   if (!applied.ok) return applied;
@@ -366,16 +366,16 @@ export async function pausaEnrollment(
     { enrollment_id: targetLocal4.id, restante_ms: remainingLocal },
   );
 
-  return { ok: true, enrollment: targetLocal4, status_novo: STATUS_PAUSA_MANUAL, next_eval_at: null };
+  return { ok: true, enrollment: targetLocal4, status_novo: MANUAL_PAUSE_STATUS, next_eval_at: null };
 }
 
-export async function retomaEnrollment(
+export async function resumeEnrollment(
   deps: DepsDaIntervencao,
   id: string,
-): Promise<ResultadoDaIntervencao> {
+): Promise<InterventionResult> {
   const nowLocal4 = deps.agora ?? new Date();
   const nowIsoLocal2 = nowLocal4.toISOString();
-  const openLocal = await opens(deps, id, podeRetomar, "This follow-up isn't paused by a person.");
+  const openLocal = await opens(deps, id, canResume, "This follow-up isn't paused by a person.");
   if (!openLocal.ok) return openLocal;
   const targetLocal5 = openLocal.alvo;
 
@@ -388,8 +388,8 @@ export async function retomaEnrollment(
     .order("created_at", { ascending: false })
     .limit(1);
 
-  const payloadFromPause = ((events ?? [])[0]?.payload ?? null) as PayloadDaPausa | null;
-  const returnValue = retomadaApos(payloadFromPause, nowLocal4);
+  const payloadFromPause = ((events ?? [])[0]?.payload ?? null) as PausePayload | null;
+  const returnValue = resumeAfter(payloadFromPause, nowLocal4);
 
   const appliedLocal = await appliesPatchWithGuard(
     deps,
@@ -415,11 +415,11 @@ export async function adiaEnrollment(
   deps: DepsDaIntervencao,
   id: string,
   whenIso: string,
-): Promise<ResultadoDaIntervencao> {
+): Promise<InterventionResult> {
   const nowLocal5 = deps.agora ?? new Date();
   const nowIsoLocal3 = nowLocal5.toISOString();
 
-  const validation = validaAdiamento(whenIso, nowLocal5);
+  const validation = validateDeferral(whenIso, nowLocal5);
   if (!validation.ok) {
     const messageLocal =
       validation.motivo === "data_invalida"
@@ -433,7 +433,7 @@ export async function adiaEnrollment(
   const openLocal2 = await opens(
     deps,
     id,
-    podeAdiarOuPular,
+    canDeferOrSkip,
     "You can only postpone a follow-up that's in progress (active or waiting for a reply).",
   );
   if (!openLocal2.ok) return openLocal2;
@@ -461,17 +461,17 @@ export async function adiaEnrollment(
   return { ok: true, enrollment: targetLocal6, status_novo: targetLocal6.status, next_eval_at: newValue };
 }
 
-export async function pulaPassoDoEnrollment(
+export async function skipEnrollmentStep(
   deps: DepsDaIntervencao,
   id: string,
   edgeId?: string | null,
-): Promise<ResultadoDaIntervencao> {
+): Promise<InterventionResult> {
   const nowLocal6 = deps.agora ?? new Date();
   const nowIsoLocal4 = nowLocal6.toISOString();
   const openLocal3 = await opens(
     deps,
     id,
-    podeAdiarOuPular,
+    canDeferOrSkip,
     "You can only skip the step of a follow-up that's in progress (active or waiting for a reply).",
   );
   if (!openLocal3.ok) return openLocal3;
@@ -500,16 +500,16 @@ export async function pulaPassoDoEnrollment(
   const originLocal = graphLocal.data.nodes.find((n) => n.id === targetLocal7.current_node_id);
 
 
-  const cited = await carregaEtapasCitadas(deps.supabase, deps.orgId, originLocal ? [originLocal] : []);
+  const cited = await loadReferencedStages(deps.supabase, deps.orgId, originLocal ? [originLocal] : []);
   if (!cited.ok) {
     logger.warn("[followup.intervencao] nomes das etapas indisponíveis", { enrollment_id: targetLocal7.id, erro: cited.mensagem });
   }
-  const selection = escolheSaida(
+  const selection = chooseExit(
     graphLocal.data.edges,
     targetLocal7.current_node_id,
     edgeId,
     originLocal,
-    cited.ok ? nomesDasEtapas(cited.etapas) : {},
+    cited.ok ? stageNames(cited.etapas) : {},
   );
   if (!selection.ok) {
     const messageLocal2 =

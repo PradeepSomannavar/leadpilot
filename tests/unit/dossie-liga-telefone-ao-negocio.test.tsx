@@ -14,17 +14,17 @@ vi.mock("@/hooks/contacts/useContact", () => ({
 vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({ data: { pages: [{ data: [] }] }, isLoading: false }),
 }));
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useContatosRelacionados: useContactsRelacionados }));
+vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useRelatedContacts: useContactsRelacionados }));
 vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
-  useAdicionarParticipante: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRemoverParticipante: () => ({ mutate: vi.fn(), isPending: false }),
-  useAdicionarPeloTelefone: () => ({ mutateAsync: callByPhone, isPending: false }),
+  useAddParticipant: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRemoveParticipant: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddByPhone: () => ({ mutateAsync: callByPhone, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/kanban/useBoard", () => ({
-  chaveDoQuadro: (pipelineId: string | null) => ["kanban-board", pipelineId],
+  boardKey: (pipelineId: string | null) => ["kanban-board", pipelineId],
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/link", () => ({
@@ -35,12 +35,12 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { ContatoDoNegocio } from "@/components/kanban/ContatoDoNegocio";
+import { DealContact } from "@/components/kanban/ContatoDoNegocio";
 
 function build() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <ContatoDoNegocio contactId="c-dono" pipelineId="p-1" leadId="l-1" />
+      <DealContact contactId="c-dono" pipelineId="p-1" leadId="l-1" />
     </QueryClientProvider>,
   );
 }

@@ -10,12 +10,12 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-bucket";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
-import { COLUNAS_DO_PRODUTO, produtoPatchSchema } from "@/lib/schemas/produtos";
+import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
+import { organizationCapabilities } from "@/lib/organizacao/capacidades";
+import { PRODUCT_COLUMNS, productPatchSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +29,10 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await params;
 
-  const parsed = produtoPatchSchema.safeParse(await req.json().catch(() => null));
+  const parsed = productPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -50,7 +50,7 @@ export async function PATCH(
   const supabase = await createClient();
   if (
     fields.capacidade &&
-    !(await capacidadesDaOrganizacao(supabase, authz.org.orgId)).includes("capacidade_do_produto")
+    !(await organizationCapabilities(supabase, authz.org.orgId)).includes("capacidade_do_produto")
   ) {
     return fail("validation_failed", t("Product capacity is turned off for this company."), 422, { requestId });
   }
@@ -72,7 +72,7 @@ export async function PATCH(
     if (!currentProduct) return fail("not_found", t("Product not found."), 404, { requestId });
     previousPhotos = ((currentProduct as { fotos: string[] | null }).fotos ?? []).slice();
 
-    const storedPhotos = await guardarFotosPorUrl({ orgId: authz.org.orgId, produtoId: id, urls: fotos, t });
+    const storedPhotos = await storePhotosByUrl({ orgId: authz.org.orgId, produtoId: id, urls: fotos, t });
     if (!storedPhotos.ok) {
       return fail("validation_failed", storedPhotos.motivo, 422, {
         requestId,
@@ -87,12 +87,12 @@ export async function PATCH(
     .update({ ...fields, ...(caminhos ? { fotos: caminhos } : {}) })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
-    .select(COLUNAS_DO_PRODUTO)
+    .select(PRODUCT_COLUMNS)
     .maybeSingle();
 
   if (error) {
     // The update failed after the upload, so no row references the new files.
-    if (caminhos?.length) await apagarDoBucket(authz.org.orgId, id, caminhos, requestId);
+    if (caminhos?.length) await deleteFromBucket(authz.org.orgId, id, caminhos, requestId);
     if (error.code === "23505") {
       return fail("conflict", t("A product with that code already exists."), 409, { requestId });
     }
@@ -101,7 +101,7 @@ export async function PATCH(
   // `maybeSingle` returns null if RLS blocked access or the ID belongs to
   // another organization. Neither is visible to this user, so return 404.
   if (!data) {
-    if (caminhos?.length) await apagarDoBucket(authz.org.orgId, id, caminhos, requestId);
+    if (caminhos?.length) await deleteFromBucket(authz.org.orgId, id, caminhos, requestId);
     return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
@@ -109,7 +109,7 @@ export async function PATCH(
   // reimport does after saving.
   if (caminhos) {
     const substituidas = previousPhotos.filter((c) => !caminhos!.includes(c));
-    await apagarDoBucket(authz.org.orgId, id, substituidas, requestId);
+    await deleteFromBucket(authz.org.orgId, id, substituidas, requestId);
   }
 
   await audit({
@@ -134,7 +134,7 @@ export async function DELETE(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await params;
 
   const supabase = await createClient();
@@ -157,7 +157,7 @@ export async function DELETE(
   if (error) return fail("internal_error", "Error removing the product.", 500, { requestId });
   if (!data) return fail("not_found", t("Product not found."), 404, { requestId });
   // Delete the photos too: this row was their only reference.
-  await apagarDoBucket(authz.org.orgId, id, (data as { fotos: string[] | null }).fotos ?? [], requestId);
+  await deleteFromBucket(authz.org.orgId, id, (data as { fotos: string[] | null }).fotos ?? [], requestId);
   await removeCatalogPresentationAudio(
     authz.org.orgId,
     id,

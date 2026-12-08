@@ -17,7 +17,7 @@ function valueWithoutFormattingExtra(value: string): boolean {
   );
 }
 
-export function validarConfigRedisRest(
+export function validateRedisRestConfig(
   url: string | undefined,
   token: string | undefined,
 ): RedisConfigStatus {

@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
+import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -36,7 +36,7 @@ async function signIn(page: import("@playwright/test").Page, credentialsLocal1: 
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
-  return irParaASemanaSeguinte(page);
+  return goToNextWeek(page);
 }
 
 async function markOne(
@@ -48,7 +48,7 @@ async function markOne(
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 10_000 });
   await page.getByRole("button", { name: new RegExp(`^${typename}`) }).click();
-  await escolherDiaDesenhado(page, days);
+  await chooseRenderedDay(page, days);
   const schedule = page.locator('[data-testid^="horario-"]').first();
   await expect(schedule).toBeVisible({ timeout: 15_000 });
   const label = (await schedule.getAttribute("data-testid"))!.replace("horario-", "");
@@ -118,7 +118,7 @@ test("reschedule via screen: the panel opens in reschedule mode and the time cha
     timeout: 10_000,
   });
 
-  await escolherDiaDesenhado(page, daysDaweek);
+  await chooseRenderedDay(page, daysDaweek);
 
   const other = page.locator(`[data-testid^="horario-"]:not([data-testid="horario-${labelOriginal}"])`).first();
   await expect(other, "só havia um horário livre — o cenário não distingue remarcar de repetir").toBeVisible({

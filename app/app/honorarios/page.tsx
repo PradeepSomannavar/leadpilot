@@ -2,9 +2,9 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
-import { Honorarios } from "./_client";
+import { Fees } from "./_client";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function Page() {
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
 
-  const t = (text: string) => traduzir(text, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -27,7 +27,7 @@ export default async function Page() {
           {t("Each case's billing model and installment schedule.")}
         </p>
       </div>
-      <Honorarios podeGerenciar={ROLE_RANK[org.role] >= ROLE_RANK.manager} />
+      <Fees podeGerenciar={ROLE_RANK[org.role] >= ROLE_RANK.manager} />
     </div>
   );
 }

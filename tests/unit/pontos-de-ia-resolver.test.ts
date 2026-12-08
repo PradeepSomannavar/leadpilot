@@ -4,20 +4,20 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  decidirBinding,
-  EXPLICACAO_DA_ORIGEM,
-  PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL,
-  PONTOS_DO_AGENTE_PUBLICADO,
-  PONTOS_QUE_HERDAM_DO_AGENTE,
-  type AgentePublicado,
-  type EntradaDaDecisao,
-  type OrigemDaEscolha,
-  type LinhaDeBinding,
+  decideBinding,
+  SOURCE_EXPLANATION,
+  AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD,
+  PUBLISHED_AGENT_POINTS,
+  POINTS_INHERITING_FROM_AGENT,
+  type PublishedAgent,
+  type DecisionInput,
+  type ChoiceSource,
+  type BindingRow,
 } from "@/lib/ai/pontos/resolver";
 
 const PATTERN = { provider: "anthropic", defaultModel: "claude-sonnet-5" };
 
-const binding = (over: Partial<LinhaDeBinding> = {}): LinhaDeBinding => ({
+const binding = (over: Partial<BindingRow> = {}): BindingRow => ({
   purpose: "stage_classifier",
   provider: "openrouter",
   credential_id: "cred-openrouter",
@@ -27,14 +27,14 @@ const binding = (over: Partial<LinhaDeBinding> = {}): LinhaDeBinding => ({
   ...over,
 });
 
-const agent = (over: Partial<AgentePublicado> = {}): AgentePublicado => ({
+const agent = (over: Partial<PublishedAgent> = {}): PublishedAgent => ({
   provider: "openai",
   credentialId: "cred-openai",
   model: "gpt-5-mini",
   ...over,
 });
 
-const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
+const entry = (over: Partial<DecisionInput> = {}): DecisionInput => ({
   pontoId: "stage_classifier",
   binding: null,
   agentePublicado: null,
@@ -45,7 +45,7 @@ const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
 
 describe("precedence between origins", () => {
   it("binding beats environment variable", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ binding: binding(), modeloDeAmbiente: "claude-haiku-4-5" }),
     );
     expect(d.origem).toBe("binding");
@@ -53,19 +53,19 @@ describe("precedence between origins", () => {
   });
 
   it("binding wins organization standard", () => {
-    const d = decidirBinding(entry({ binding: binding() }));
+    const d = decideBinding(entry({ binding: binding() }));
     expect(d.origem).toBe("binding");
     expect(d.provider).toBe("openrouter");
   });
 
   it("environment variable overrides organization standard", () => {
-    const d = decidirBinding(entry({ modeloDeAmbiente: "claude-haiku-4-5" }));
+    const d = decideBinding(entry({ modeloDeAmbiente: "claude-haiku-4-5" }));
     expect(d.origem).toBe("variavel_de_ambiente");
     expect(d.modelId).toBe("claude-haiku-4-5");
   });
 
   it("published agent wins binding at points that ARE the agent", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         pontoId: "agent_turn",
         binding: binding({ purpose: "agent_turn" }),
@@ -80,7 +80,7 @@ describe("precedence between origins", () => {
   it("published agent does NOT win binding at other points", () => {
 
 
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ binding: binding(), agentePublicado: agent() }),
     );
     expect(d.origem).toBe("binding");
@@ -88,7 +88,7 @@ describe("precedence between origins", () => {
   });
 
   it("binding turned off returns the place to whoever comes later", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         binding: binding({ is_enabled: false }),
         modeloDeAmbiente: "claude-haiku-4-5",
@@ -99,7 +99,7 @@ describe("precedence between origins", () => {
   });
 
   it("without any origin, falls into the organization's standard", () => {
-    const d = decidirBinding(entry());
+    const d = decideBinding(entry());
     expect(d.origem).toBe("padrao_da_organizacao");
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.provider).toBe("anthropic");
@@ -108,7 +108,7 @@ describe("precedence between origins", () => {
 
 describe("model and credential come from the SAME place (PR #151)", () => {
   it("binding takes provider, credential and model together", () => {
-    const d = decidirBinding(entry({ binding: binding() }));
+    const d = decideBinding(entry({ binding: binding() }));
     expect(d).toMatchObject({
       provider: "openrouter",
       credentialId: "cred-openrouter",
@@ -117,7 +117,7 @@ describe("model and credential come from the SAME place (PR #151)", () => {
   });
 
   it("the published agent takes provider and credential along with the model", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ pontoId: "agent_turn", agentePublicado: agent() }),
     );
     expect(d.provider).toBe("openai");
@@ -126,13 +126,13 @@ describe("model and credential come from the SAME place (PR #151)", () => {
   });
 
   it("the environment variable does NOT carry credentials from another provider", () => {
-    const d = decidirBinding(entry({ modeloDeAmbiente: "claude-haiku-4-5" }));
+    const d = decideBinding(entry({ modeloDeAmbiente: "claude-haiku-4-5" }));
     expect(d.provider).toBe(PATTERN.provider);
     expect(d.credentialId).toBeNull();
   });
 
   it("binding OFF does not leak credential to environment variable", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         binding: binding({ is_enabled: false }),
         modeloDeAmbiente: "claude-haiku-4-5",
@@ -145,7 +145,7 @@ describe("model and credential come from the SAME place (PR #151)", () => {
   });
 
   it("binding OFF does not leak credential to organization default", () => {
-    const d = decidirBinding(entry({ binding: binding({ is_enabled: false }) }));
+    const d = decideBinding(entry({ binding: binding({ is_enabled: false }) }));
     expect(d.origem).toBe("padrao_da_organizacao");
     expect(d.credentialId).toBeNull();
     expect(d.baseUrl).toBeNull();
@@ -158,26 +158,26 @@ describe("the decision explains itself", () => {
       join(process.cwd(), "lib/ai/pontos/resolver.ts"),
       "utf-8",
     );
-    const union = /export type OrigemDaEscolha =([^;]+);/.exec(source)?.[1] ?? "";
-    const origens = [...union.matchAll(/"([a-z_]+)"/g)].map((m) => m[1] as OrigemDaEscolha);
+    const union = /export type ChoiceSource =([^;]+);/.exec(source)?.[1] ?? "";
+    const origens = [...union.matchAll(/"([a-z_]+)"/g)].map((m) => m[1] as ChoiceSource);
 
     expect(origens.length).toBeGreaterThanOrEqual(5);
     for (const o of origens) {
-      expect(EXPLICACAO_DA_ORIGEM[o]?.trim().length ?? 0, `origem sem explicação: ${o}`).toBeGreaterThan(0);
+      expect(SOURCE_EXPLANATION[o]?.trim().length ?? 0, `origem sem explicação: ${o}`).toBeGreaterThan(0);
     }
   });
 
   it("warns when the panel is overriding an environment variable", () => {
 
 
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ binding: binding(), modeloDeAmbiente: "claude-haiku-4-5" }),
     );
     expect(d.avisos.join(" ")).toContain("claude-haiku-4-5");
   });
 
   it("warns when the binding does not apply because it is the agent's point", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         pontoId: "operator_turn",
         binding: binding({ purpose: "operator_turn" }),
@@ -191,14 +191,14 @@ describe("the decision explains itself", () => {
   it("does not create a warning when there is no conflict", () => {
 
 
-    expect(decidirBinding(entry({ binding: binding() })).avisos).toEqual([]);
-    expect(decidirBinding(entry()).avisos).toEqual([]);
+    expect(decideBinding(entry({ binding: binding() })).avisos).toEqual([]);
+    expect(decideBinding(entry()).avisos).toEqual([]);
   });
 });
 
 describe("capacity notice that does not require a catalog", () => {
   it("points model that is not embedding at an embedding point", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         pontoId: "embedding_consultar",
         binding: binding({ purpose: "embedding_consultar", model_id: "claude-sonnet-5" }),
@@ -208,7 +208,7 @@ describe("capacity notice that does not require a catalog", () => {
   });
 
   it("accepts embedding model without complaining", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({
         pontoId: "embedding_consultar",
         binding: binding({
@@ -221,7 +221,7 @@ describe("capacity notice that does not require a catalog", () => {
   });
 
   it("don't complain about conversation model in conversation point", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ binding: binding({ model_id: "claude-sonnet-5" }) }),
     );
     expect(d.avisos).toEqual([]);
@@ -230,7 +230,7 @@ describe("capacity notice that does not require a catalog", () => {
 
 describe("the set of published agent points", () => {
   it("contains both agent turns and the preview that uses the same version", () => {
-    expect([...PONTOS_DO_AGENTE_PUBLICADO].sort()).toEqual([
+    expect([...PUBLISHED_AGENT_POINTS].sort()).toEqual([
       "agent_preview",
       "agent_turn",
       "operator_turn",
@@ -238,7 +238,7 @@ describe("the set of published agent points", () => {
   });
 
   it("preview preserves model, provider and version credentials despite binding and environment", () => {
-    const d = decidirBinding(entry({
+    const d = decideBinding(entry({
       pontoId: "agent_preview",
       binding: binding({ purpose: "agent_preview" }),
       agentePublicado: agent(),
@@ -259,7 +259,7 @@ describe("the set of published agent points", () => {
   it.each(["agent_turn", "operator_turn", "agent_preview"])("without published agent, %s falls to the following origins", (pointId) => {
 
 
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ pontoId: pointId, binding: binding({ purpose: pointId }) }),
     );
     expect(d.origem).toBe("binding");
@@ -267,12 +267,12 @@ describe("the set of published agent points", () => {
 });
 
 describe("followup_turn — panel binding, otherwise the published version", () => {
-  const followUp = (over: Partial<LinhaDeBinding> = {}) =>
+  const followUp = (over: Partial<BindingRow> = {}) =>
     binding({ purpose: "followup_turn", provider: "openai", credential_id: "cred-barata", model_id: "gpt-5.6-luna", ...over });
   const agentSonnet = () => agent({ provider: "anthropic", credentialId: "cred-anthropic", model: "claude-sonnet-5" });
 
   it("with binding enabled: the panel model, with its provider and credentials", () => {
-    const d = decidirBinding(entry({ pontoId: "followup_turn", binding: followUp(), agentePublicado: agentSonnet() }));
+    const d = decideBinding(entry({ pontoId: "followup_turn", binding: followUp(), agentePublicado: agentSonnet() }));
     expect(d).toMatchObject({
       origem: "binding",
       provider: "openai",
@@ -285,7 +285,7 @@ describe("followup_turn — panel binding, otherwise the published version", () 
   });
 
   it("without binding: the ENTIRE published version, with the usual origin", () => {
-    const d = decidirBinding(entry({ pontoId: "followup_turn", agentePublicado: agentSonnet() }));
+    const d = decideBinding(entry({ pontoId: "followup_turn", agentePublicado: agentSonnet() }));
     expect(d).toMatchObject({
       origem: "agente_publicado",
       provider: "anthropic",
@@ -299,13 +299,13 @@ describe("followup_turn — panel binding, otherwise the published version", () 
 
 
     const base = { agentePublicado: agentSonnet(), modeloDeAmbiente: "claude-haiku-4-5" };
-    expect(decidirBinding(entry({ pontoId: "followup_turn", ...base }))).toEqual(
-      decidirBinding(entry({ pontoId: "agent_turn", ...base })),
+    expect(decideBinding(entry({ pontoId: "followup_turn", ...base }))).toEqual(
+      decideBinding(entry({ pontoId: "agent_turn", ...base })),
     );
   });
 
   it("binding OFF returns the place to the published version, without leaking its credential", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ pontoId: "followup_turn", binding: followUp({ is_enabled: false }), agentePublicado: agentSonnet() }),
     );
     expect(d).toMatchObject({ origem: "agente_publicado", provider: "anthropic", modelId: "claude-sonnet-5" });
@@ -316,31 +316,31 @@ describe("followup_turn — panel binding, otherwise the published version", () 
   it("the same binding does NOT reach `agent_turn` — the response to the client follows in the published version", () => {
 
 
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ pontoId: "agent_turn", binding: followUp({ purpose: "agent_turn" }), agentePublicado: agentSonnet() }),
     );
     expect(d).toMatchObject({ origem: "agente_publicado", modelId: "claude-sonnet-5", provider: "anthropic" });
   });
 
   it("version published without model: the entire organization's pattern, never the agent provider with the organization's model", () => {
-    const d = decidirBinding(
+    const d = decideBinding(
       entry({ pontoId: "followup_turn", agentePublicado: agent({ model: undefined }) }),
     );
     expect(d).toMatchObject({ origem: "padrao_da_organizacao", provider: PATTERN.provider, modelId: PATTERN.defaultModel, credentialId: null });
   });
 
   it("no published agent: the panel, otherwise the default — the same as `agent_turn` does", () => {
-    expect(decidirBinding(entry({ pontoId: "followup_turn", binding: followUp() })).origem).toBe("binding");
-    expect(decidirBinding(entry({ pontoId: "followup_turn" })).origem).toBe("padrao_da_organizacao");
+    expect(decideBinding(entry({ pontoId: "followup_turn", binding: followUp() })).origem).toBe("binding");
+    expect(decideBinding(entry({ pontoId: "followup_turn" })).origem).toBe("padrao_da_organizacao");
   });
 
   it("the set is exact and does not mix with the other two", () => {
 
 
-    expect([...PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL]).toEqual(["followup_turn"]);
-    for (const p of PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL) {
-      expect(PONTOS_DO_AGENTE_PUBLICADO.has(p), `${p} também é ponto travado no agente`).toBe(false);
-      expect(PONTOS_QUE_HERDAM_DO_AGENTE.has(p), `${p} também é ponto auxiliar`).toBe(false);
+    expect([...AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD]).toEqual(["followup_turn"]);
+    for (const p of AGENT_POINTS_CONFIGURABLE_IN_DASHBOARD) {
+      expect(PUBLISHED_AGENT_POINTS.has(p), `${p} também é ponto travado no agente`).toBe(false);
+      expect(POINTS_INHERITING_FROM_AGENT.has(p), `${p} também é ponto auxiliar`).toBe(false);
     }
   });
 });

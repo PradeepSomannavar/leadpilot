@@ -1,7 +1,7 @@
 
 
 
-export type PedidoDeCanal = "audio" | "texto" | "nenhum";
+export type ChannelRequest = "audio" | "texto" | "nenhum";
 
 
 function normalizeLocal(text: string): string {
@@ -134,7 +134,7 @@ function notifiesThatNotReads(clauseLocal: string): boolean {
 }
 
 
-function readClause(clauseLocal2: string): PedidoDeCanal {
+function readClause(clauseLocal2: string): ChannelRequest {
 
   if (REJECTION_OF_AUDIO.test(clauseLocal2) || NOT_HEARS.test(clauseLocal2)) return "texto";
   if (requestsAudio(clauseLocal2)) return "audio";
@@ -145,19 +145,19 @@ function readClause(clauseLocal2: string): PedidoDeCanal {
 }
 
 
-export interface MensagemDoHistorico {
+export interface HistoryMessage {
   direction: "inbound" | "outbound";
   body: string | null;
 }
 
 
-export const JANELA_DE_PEDIDOS = 20;
+export const REQUEST_WINDOW = 20;
 
 
-export function textosDoClienteNoHistorico(
-  messages: readonly MensagemDoHistorico[],
+export function customerTextsInHistory(
+  messages: readonly HistoryMessage[],
   current?: string | null,
-  limit: number = JANELA_DE_PEDIDOS,
+  limit: number = REQUEST_WINDOW,
 ): string[] {
   const texts: string[] = [];
   for (let i = messages.length - 1; i >= 0 && texts.length < limit; i -= 1) {
@@ -172,12 +172,12 @@ export function textosDoClienteNoHistorico(
 }
 
 
-export function lerPedidoDeAudio(
+export function readAudioRequest(
   input: string | null | undefined | readonly (string | null | undefined)[],
-): PedidoDeCanal {
+): ChannelRequest {
   const textsLocal = typeof input === "string" || input === null || input === undefined ? [input] : input;
 
-  let lastSelection: PedidoDeCanal = "nenhum";
+  let lastSelection: ChannelRequest = "nenhum";
   for (const textLocal2 of textsLocal) {
     if (typeof textLocal2 !== "string" || textLocal2.trim() === "") continue;
     for (const clauseLocal3 of inOracoes(normalizeLocal(textLocal2))) {

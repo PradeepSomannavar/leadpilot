@@ -1,14 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
+import { isConversationChannel } from "@/lib/channels/canais-de-conversa";
 import { logger } from "@/lib/logger";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
-import { marcarConversaComMensagem } from "../marcar-conversa";
-import { aplicarEfeitosPosEntrada } from "../pos-entrada";
+import { markConversationWithMessage } from "../marcar-conversa";
+import { applyPostInboundEffects } from "../pos-entrada";
 import { readTelegramUpdate, telegramIdentity, type TelegramInbound } from "./webhook";
 
-export const CANAL_TELEGRAM = "telegram";
+export const TELEGRAM_CHANNEL = "telegram";
 
 export interface TelegramIngestResult {
   status: "ingested" | "duplicate" | "ignored";
@@ -46,7 +46,7 @@ export async function ingestTelegramInbound(
   if (!read.ok) return { status: "ignored", reason: read.detalhe };
   const msg = read.update;
 
-  if (!ehCanalDeConversa(CANAL_TELEGRAM)) {
+  if (!isConversationChannel(TELEGRAM_CHANNEL)) {
     logger.error("telegram: canal sem valor correspondente no banco — conversa não atualizada", {
       organization_id: input.organizationId,
       detalhe: "falta o valor no CHECK de conversations.channel (migration)",
@@ -72,16 +72,16 @@ export async function ingestTelegramInbound(
   });
   if (inserted === "duplicate") return { status: "duplicate", conversationId };
 
-  await marcarConversaComMensagem(admin, {
+  await markConversationWithMessage(admin, {
     organizationId: input.organizationId,
     conversationId,
     direction: "inbound",
     preview: msg.text.slice(0, 200),
     at: msg.sentAt,
-    canal: CANAL_TELEGRAM,
+    canal: TELEGRAM_CHANNEL,
   });
 
-  await aplicarEfeitosPosEntrada(admin, {
+  await applyPostInboundEffects(admin, {
     organizationId: input.organizationId,
     contactId,
     conversationId,
@@ -90,7 +90,7 @@ export async function ingestTelegramInbound(
     texto: msg.text,
     nomeDoContato: msg.displayName,
     origem: "telegram_webhook",
-    canal: CANAL_TELEGRAM,
+    canal: TELEGRAM_CHANNEL,
   });
 
   return { status: "ingested", conversationId, messageId: inserted };
@@ -158,7 +158,7 @@ async function upsertConversation(
 
   const { error: updateError } = await admin
     .from("conversations")
-    .update({ channel: CANAL_TELEGRAM, provider_conversation_id: input.chatId })
+    .update({ channel: TELEGRAM_CHANNEL, provider_conversation_id: input.chatId })
     .eq("organization_id", input.organizationId)
     .eq("id", conversationId);
   if (updateError) {

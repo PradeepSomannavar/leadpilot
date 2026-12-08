@@ -5,9 +5,9 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 import type { McpContext } from "../lib/mcp/types";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../scripts/lib/env-de-teste";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
 
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {

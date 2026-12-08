@@ -2,9 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import {
-  conversasVisiveisDosCasos,
-  lerChamado,
-  listarChamados,
+  visibleCaseConversations,
+  readTicket,
+  listTickets,
 } from "@/lib/escalacao/chamados";
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -98,7 +98,7 @@ describe("listCalls cuts through the conversation", () => {
   it("the case whose conversation RLS hides disappears from the list", async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const { chamados: calls } = await listarChamados(customer, ORG, {
+    const { chamados: calls } = await listTickets(customer, ORG, {
       estado: "abertos",
       visiveisPara: [CONV_MY],
     });
@@ -112,7 +112,7 @@ describe("listCalls cuts through the conversation", () => {
   it("the open count only counts what the person can open", async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const { abertos: open } = await listarChamados(customer, ORG, {
+    const { abertos: open } = await listTickets(customer, ORG, {
       estado: "abertos",
       visiveisPara: [CONV_MY],
     });
@@ -125,7 +125,7 @@ describe("listCalls cuts through the conversation", () => {
   it('with "all" it doesn\'t filter anything — it\'s the MCP and engine contract', async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const { chamados: calls, abertos: open } = await listarChamados(customer, ORG, {
+    const { chamados: calls, abertos: open } = await listTickets(customer, ORG, {
       estado: "abertos",
       visiveisPara: "todas",
     });
@@ -139,7 +139,7 @@ describe("listCalls cuts through the conversation", () => {
   it("empty set returns empty queue, not the entire queue", async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const { chamados: calls, abertos: open } = await listarChamados(customer, ORG, {
+    const { chamados: calls, abertos: open } = await listTickets(customer, ORG, {
       estado: "abertos",
       visiveisPara: [],
     });
@@ -154,7 +154,7 @@ describe("listCalls cuts through the conversation", () => {
     await expect(
       // @ts-expect-error — `visiveisPara` is required on purpose: if this
       // directive becomes unused, someone added a default and `tsc` fails here.
-      listarChamados(customer, ORG, { estado: "abertos" }),
+      listTickets(customer, ORG, { estado: "abertos" }),
     ).rejects.toThrow(/visiveisPara/);
   });
 });
@@ -163,7 +163,7 @@ describe("read Call cuts through the conversation", () => {
   it("the case of visible conversation opens", async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const called = await lerChamado(customer, ORG, CASE_MY, { visiveisPara: [CONV_MY] });
+    const called = await readTicket(customer, ORG, CASE_MY, { visiveisPara: [CONV_MY] });
 
     expect(called?.id).toBe(CASE_MY);
     expect(called?.contact_name).toBe("Joana");
@@ -172,8 +172,8 @@ describe("read Call cuts through the conversation", () => {
   it("the case that EXISTS but whose conversation the RLS hides returns null — the same null as a non-existent case", async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const hidden = await lerChamado(customer, ORG, CASE_ALHEIO, { visiveisPara: [CONV_MY] });
-    const nonexistent = await lerChamado(customer, ORG, "ffffffff-0000-4000-8000-00000000000f", {
+    const hidden = await readTicket(customer, ORG, CASE_ALHEIO, { visiveisPara: [CONV_MY] });
+    const nonexistent = await readTicket(customer, ORG, "ffffffff-0000-4000-8000-00000000000f", {
       visiveisPara: [CONV_MY],
     });
 
@@ -186,7 +186,7 @@ describe("read Call cuts through the conversation", () => {
   it('with "all" the other person\'s case opens — the AI agent does not lose range', async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    const called = await lerChamado(customer, ORG, CASE_ALHEIO, { visiveisPara: "todas" });
+    const called = await readTicket(customer, ORG, CASE_ALHEIO, { visiveisPara: "todas" });
 
     expect(called?.id).toBe(CASE_ALHEIO);
   });
@@ -197,7 +197,7 @@ describe("read Call cuts through the conversation", () => {
     await expect(
       // @ts-expect-error — same reason as the list: the type forces the caller to
       // declare which side it is on.
-      lerChamado(customer, ORG, CASE_MY),
+      readTicket(customer, ORG, CASE_MY),
     ).rejects.toThrow(/visiveisPara/);
   });
 });
@@ -206,13 +206,13 @@ describe("conversationsVisiveisDosCasos asks the bank who sees what", () => {
   it("returns only the conversations that the session sees", async () => {
     const { cliente: customer } = databaseOfOneAttendantRestricted();
 
-    expect(await conversasVisiveisDosCasos(customer, ORG)).toEqual([CONV_MY]);
+    expect(await visibleCaseConversations(customer, ORG)).toEqual([CONV_MY]);
   });
 
   it("the gate is the `conversations` table, not `agent_cases`", async () => {
     const { cliente: customer, consultas: queries } = databaseOfOneAttendantRestricted();
 
-    await conversasVisiveisDosCasos(customer, ORG);
+    await visibleCaseConversations(customer, ORG);
 
     expect(queries.map((c) => c.tabela)).toContain("conversations");
     expect(queries.every((c) => c.eqs.some(([col, v]) => col === "organization_id" && v === ORG))).toBe(
@@ -223,7 +223,7 @@ describe("conversationsVisiveisDosCasos asks the bank who sees what", () => {
   it("with a named case, the universe is just that case — not the entire organization", async () => {
     const { cliente: customer, consultas: queries } = databaseOfOneAttendantRestricted();
 
-    expect(await conversasVisiveisDosCasos(customer, ORG, { caseId: CASE_ALHEIO })).toEqual([]);
+    expect(await visibleCaseConversations(customer, ORG, { caseId: CASE_ALHEIO })).toEqual([]);
 
 
 
@@ -234,7 +234,7 @@ describe("conversationsVisiveisDosCasos asks the bank who sees what", () => {
   it("organization with no case returns empty set without going to `conversations`", async () => {
     const { cliente: customer, consultas: queries } = databaseFake({ agent_cases: [], conversations: [] });
 
-    expect(await conversasVisiveisDosCasos(customer, ORG)).toEqual([]);
+    expect(await visibleCaseConversations(customer, ORG)).toEqual([]);
     expect(queries.map((c) => c.tabela)).not.toContain("conversations");
   });
 });

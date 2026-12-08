@@ -17,11 +17,11 @@ const query = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/agenda/consulta", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  horariosLivresDaOrg: query.horarios,
-  coletaOQueOcupa: query.ocupacao,
+  organizationAvailableSlots: query.horarios,
+  collectBusyTimes: query.ocupacao,
 }));
 
-import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
+import { bookAppointmentHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -180,8 +180,8 @@ it("retrying the same agent operation reuses the appointment and original receip
   const ctx = ctxFromAi("00000000-0000-4000-8000-0000000000bb");
   const input = requestOf(START);
 
-  const first = await marcarAgendamentoHandler(database.db, ctx, input);
-  const repeated = await marcarAgendamentoHandler(database.db, ctx, input);
+  const first = await bookAppointmentHandler(database.db, ctx, input);
+  const repeated = await bookAppointmentHandler(database.db, ctx, input);
 
   expect(first).toEqual(repeated);
   expect(first.id).toBe("appointment-1");
@@ -193,8 +193,8 @@ it("two intents with different times in the same job create distinct appointment
   const databaseLocal = databaseOfTest();
   const ctx = ctxFromAi("00000000-0000-4000-8000-0000000000bb");
 
-  const firstLocal = await marcarAgendamentoHandler(databaseLocal.db, ctx, requestOf(START));
-  const second = await marcarAgendamentoHandler(databaseLocal.db, ctx, requestOf(OTHER_START));
+  const firstLocal = await bookAppointmentHandler(databaseLocal.db, ctx, requestOf(START));
+  const second = await bookAppointmentHandler(databaseLocal.db, ctx, requestOf(OTHER_START));
 
   expect(firstLocal.id).toBe("appointment-1");
   expect(second.id).toBe("appointment-2");
@@ -206,9 +206,9 @@ it("repeated Idempotency-Key with different content returns conflict without wri
   const databaseLocal2 = databaseOfTest();
   const ctx = ctxWithKey("00000000-0000-4000-8000-0000000000cc");
 
-  await marcarAgendamentoHandler(databaseLocal2.db, ctx, requestOf(START));
+  await bookAppointmentHandler(databaseLocal2.db, ctx, requestOf(START));
   await expect(
-    marcarAgendamentoHandler(databaseLocal2.db, ctx, requestOf(OTHER_START)),
+    bookAppointmentHandler(databaseLocal2.db, ctx, requestOf(OTHER_START)),
   ).rejects.toMatchObject({ status: 409, code: "idempotency_conflict" });
 
   expect(databaseLocal2.inseridos).toHaveLength(1);

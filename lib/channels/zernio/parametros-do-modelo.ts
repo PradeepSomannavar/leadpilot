@@ -1,11 +1,11 @@
 import { slotKey } from "@/lib/channels/meta/build-components";
 import type { ParamSlot, TemplateContract } from "@/lib/channels/meta/template-contract";
 
-export type MidiaDoCabecalho = { type: "image" | "video" | "document"; link: string };
+export type HeaderMedia = { type: "image" | "video" | "document"; link: string };
 
-export interface ParametrosDoParceiro {
+export interface PartnerParameters {
   templateParams: string[];
-  headerMedia?: MidiaDoCabecalho;
+  headerMedia?: HeaderMedia;
   templateButtonParams?: { index: number; subType: "url" | "copy_code"; value: string }[];
 }
 
@@ -28,10 +28,10 @@ function indexOfButton(slot: ParamSlot): number {
   return slot.address.kind === "button" ? slot.address.index : 0;
 }
 
-export function parametrosDoParceiro(
+export function partnerParameters(
   contract: TemplateContract | null,
   values: Record<string, string>,
-): ParametrosDoParceiro {
+): PartnerParameters {
   if (contract === null) {
     return {
       templateParams: Object.keys(values)
@@ -52,15 +52,15 @@ export function parametrosDoParceiro(
     .map((x) => x.slot);
 
   const templateParams: string[] = [];
-  const templateButtonParams: NonNullable<ParametrosDoParceiro["templateButtonParams"]> = [];
-  let headerMedia: MidiaDoCabecalho | undefined;
+  const templateButtonParams: NonNullable<PartnerParameters["templateButtonParams"]> = [];
+  let headerMedia: HeaderMedia | undefined;
 
   for (const slot of sorted) {
     if (slot.address.kind === "card") continue;
     const valueLocal = (values[slotKey(slot.address, slot.key)] ?? "").trim();
 
     if (slot.address.kind === "header" && MEDIA.has(slot.expects)) {
-      if (valueLocal) headerMedia = { type: slot.expects as MidiaDoCabecalho["type"], link: valueLocal };
+      if (valueLocal) headerMedia = { type: slot.expects as HeaderMedia["type"], link: valueLocal };
       continue;
     }
     if (slot.address.kind === "button" && slot.expects === "coupon_code") {

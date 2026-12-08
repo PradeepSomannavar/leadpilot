@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { type Contexto, contatoId, ha, semErro } from "../semear-demonstracao";
-import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
+import { type Context, contactId, timeAgo, assertNoError } from "../semear-demonstracao";
+import { demoText as demo } from "../espanhol-demonstracao";
 
 const campaignId = (n: number) => `d1020000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const recipientId = (n: number) => `d1020100-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -52,7 +52,7 @@ type Recipient = {
   saiu?: number;
 };
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person, sessao: session } = c;
 
   const myIds = [1, 2, 3, 4, 5].map(campaignId);
@@ -60,13 +60,13 @@ export async function semear(c: Contexto) {
     ...CREATED_IN_LESSONS.map((n) => demo(n)),
     ...Object.values(NAMES).map((n) => `${demo(n)} (cópia)`),
   ];
-  semErro(await db.from("campaigns").delete().eq("organization_id", org).in("id", myIds), "limpar campanhas");
-  semErro(await db.from("campaigns").delete().eq("organization_id", org).in("name", created), "limpar campanhas das lições");
-  semErro(
+  assertNoError(await db.from("campaigns").delete().eq("organization_id", org).in("id", myIds), "limpar campanhas");
+  assertNoError(await db.from("campaigns").delete().eq("organization_id", org).in("name", created), "limpar campanhas das lições");
+  assertNoError(
     await db.from("campaign_suppressions").delete().eq("organization_id", org).in("id", [1, 2].map(deletionId)),
     "limpar lista de exclusão",
   );
-  semErro(
+  assertNoError(
     await db.from("campaign_templates").delete().eq("organization_id", org).in("id", [1].map(textId)),
     "limpar textos salvos",
   );
@@ -89,9 +89,9 @@ export async function semear(c: Contexto) {
   };
 
   const PREPARED_AT: Record<number, string> = {
-    1: ha(7 * DAY + TIME),
-    2: ha(4 * TIME),
-    3: ha(2 * DAY),
+    1: timeAgo(7 * DAY + TIME),
+    2: timeAgo(4 * TIME),
+    3: timeAgo(2 * DAY),
   };
 
   const CAMPAIGNS = [
@@ -105,10 +105,10 @@ export async function semear(c: Contexto) {
         "{{saudacao}}, {{primeiro_nome}}! Sentimos sua falta nas aulas de pilates da Clínica Bem Viver. Abrimos turmas novas de manhã e à noite. Quer que a gente reserve uma aula experimental para você?",
       ),
       audience_filter: { ...EMPTY_FILTER, sem_tags: ["convenio"] },
-      created_at: ha(8 * DAY),
+      created_at: timeAgo(8 * DAY),
       prepared_at: PREPARED_AT[1],
-      started_at: ha(7 * DAY),
-      completed_at: ha(6 * DAY + 20 * TIME),
+      started_at: timeAgo(7 * DAY),
+      completed_at: timeAgo(6 * DAY + 20 * TIME),
       snapshot_total: 6,
       snapshot_eligible: 5,
       snapshot_excluded: 1,
@@ -121,15 +121,15 @@ export async function semear(c: Contexto) {
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! Em outubro a avaliação nutricional da Clínica Bem Viver está com 20% de desconto. Quer que eu veja um horário com a nutricionista para você?",
       ),
-      audience_filter: { ...EMPTY_FILTER, com_alguma_tag: ["primeira-consulta", "retorno"], incluir_contatos: [contatoId(4), contatoId(11)] },
+      audience_filter: { ...EMPTY_FILTER, com_alguma_tag: ["primeira-consulta", "retorno"], incluir_contatos: [contactId(4), contactId(11)] },
       intervalo_segundos: 120,
       janela_inicio_hora: 8,
       janela_fim_hora: 19,
       teto_diario: 40,
       teto_horario: null,
-      created_at: ha(DAY + 2 * TIME),
+      created_at: timeAgo(DAY + 2 * TIME),
       prepared_at: PREPARED_AT[2],
-      started_at: ha(3 * TIME),
+      started_at: timeAgo(3 * TIME),
       snapshot_total: 4,
       snapshot_eligible: 3,
       snapshot_excluded: 1,
@@ -143,11 +143,11 @@ export async function semear(c: Contexto) {
       message_body: demo(
         "{{saudacao}}, {{primeiro_nome}}! Já faz um tempo desde a sua última sessão de fisioterapia. Que tal marcar um retorno para ver como está a recuperação?",
       ),
-      audience_filter: { ...EMPTY_FILTER, incluir_contatos: [contatoId(2), contatoId(6)] },
-      created_at: ha(2 * DAY + 3 * TIME),
+      audience_filter: { ...EMPTY_FILTER, incluir_contatos: [contactId(2), contactId(6)] },
+      created_at: timeAgo(2 * DAY + 3 * TIME),
       prepared_at: PREPARED_AT[3],
-      started_at: ha(DAY + 22 * TIME),
-      paused_at: ha(DAY + 20 * TIME),
+      started_at: timeAgo(DAY + 22 * TIME),
+      paused_at: timeAgo(DAY + 20 * TIME),
       snapshot_total: 2,
       snapshot_eligible: 2,
       snapshot_excluded: 0,
@@ -162,8 +162,8 @@ export async function semear(c: Contexto) {
         "{{saudacao}}, {{primeiro_nome}}! Neste mês o clareamento dental está com condição especial na Clínica Bem Viver. Quer saber como funciona?",
       ),
       audience_filter: { ...EMPTY_FILTER, com_alguma_tag: ["particular"] },
-      created_at: ha(5 * DAY),
-      cancelled_at: ha(4 * DAY + 6 * TIME),
+      created_at: timeAgo(5 * DAY),
+      cancelled_at: timeAgo(4 * DAY + 6 * TIME),
       snapshot_total: 0,
       snapshot_eligible: 0,
       snapshot_excluded: 0,
@@ -180,13 +180,13 @@ export async function semear(c: Contexto) {
         "{{saudacao}}, {{primeiro_nome}}! A Clínica Bem Viver agora tem dentista. A primeira avaliação odontológica é gratuita para quem já é paciente. Quer agendar a sua?",
       ),
       audience_filter: { ...EMPTY_FILTER, sem_tags: ["convenio"] },
-      created_at: ha(50),
+      created_at: timeAgo(50),
       snapshot_total: 0,
       snapshot_eligible: 0,
       snapshot_excluded: 0,
     },
   ];
-  semErro(await db.from("campaigns").insert(CAMPAIGNS), "campanhas");
+  assertNoError(await db.from("campaigns").insert(CAMPAIGNS), "campanhas");
 
   const RECIPIENTS: Record<number, Recipient[]> = {
     1: [
@@ -213,14 +213,14 @@ export async function semear(c: Contexto) {
   const rows = Object.entries(RECIPIENTS).flatMap(([n, list]) =>
     list.map((d, i) => {
       const left = d.saiu;
-      const passed = (min: number) => (left === undefined ? null : ha(left - min));
+      const passed = (min: number) => (left === undefined ? null : timeAgo(left - min));
       const arrived = ["delivered", "read", "replied"].includes(d.status);
       const read = ["read", "replied"].includes(d.status);
       return {
         id: recipientId(Number(n) * 100 + i + 1),
         organization_id: org,
         campaign_id: campaignId(Number(n)),
-        contact_id: contatoId(d.contato),
+        contact_id: contactId(d.contato),
         recipient_address: d.telefone,
         status: d.status,
         eligibility_status: d.motivo ? "excluded" : "eligible",
@@ -232,15 +232,15 @@ export async function semear(c: Contexto) {
         read_at: read ? passed(25) : null,
         replied_at: d.status === "replied" ? passed(40) : null,
         attempt_count: d.status === "failed" ? 3 : left === undefined ? 0 : 1,
-        last_attempt_at: d.status === "failed" ? ha(7 * DAY - 30) : passed(0),
+        last_attempt_at: d.status === "failed" ? timeAgo(7 * DAY - 30) : passed(0),
         next_attempt_at: d.status === "pending" ? in30Days : null,
         created_at: new Date(Date.parse(PREPARED_AT[Number(n)]!) + i * 1000).toISOString(),
       };
     }),
   );
-  semErro(await db.from("campaign_recipients").insert(rows), "destinatários");
+  assertNoError(await db.from("campaign_recipients").insert(rows), "destinatários");
 
-  semErro(
+  assertNoError(
     await db.from("campaign_suppressions").insert([
       {
         id: deletionId(1),
@@ -251,7 +251,7 @@ export async function semear(c: Contexto) {
         reason: demo("Prefere ser avisada por ligação"),
         source: "manual",
         created_by: person.helena,
-        created_at: ha(10 * DAY),
+        created_at: timeAgo(10 * DAY),
       },
       {
         id: deletionId(2),
@@ -262,12 +262,12 @@ export async function semear(c: Contexto) {
         reason: demo("Laboratório parceiro"),
         source: "manual",
         created_by: person.helena,
-        created_at: ha(12 * DAY),
+        created_at: timeAgo(12 * DAY),
       },
     ]),
     "lista de exclusão",
   );
-  semErro(
+  assertNoError(
     await db.from("campaign_templates").insert({
       id: textId(1),
       organization_id: org,

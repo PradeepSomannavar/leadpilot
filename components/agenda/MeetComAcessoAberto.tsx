@@ -3,11 +3,11 @@
 import { useId, useState, useTransition } from "react";
 
 import {
-  definirMeetAberto,
-  type ErroMeetAberto,
+  setOpenMeet,
+  type OpenMeetError,
 } from "@/app/actions/settings/definirMeetAberto";
 import { Switch } from "@/components/ui/switch";
-import { AVISO_MEET_ABERTO } from "@/lib/schemas/settings";
+import { OPEN_MEET_NOTICE } from "@/lib/schemas/settings";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
@@ -19,17 +19,17 @@ import { useT } from "@/hooks/i18n/useT";
  * O AVISO DE RISCO (#2063). Mora em `lib/schemas/settings.ts`, ao lado da
  * leitura da opção, e é reexportado aqui porque é ele que se procura na tela.
  */
-export { AVISO_MEET_ABERTO };
+export { OPEN_MEET_NOTICE };
 
 /**
  * A MEIA BOCA DO SELF-HOST (#2063, item 4). No self-host quem conecta o Google
  * é o próprio operador, com o app OAuth dele:
  */
-export const AVISO_SELF_HOST =
+export const SELF_HOST_NOTICE =
   "On self-host, whoever connects Google uses their own OAuth app: turn on the Meet API in Google Cloud and add the meetings.space.created scope to the consent screen of your project — without it, Google rejects the open space and the link comes out plain.";
 
 /** A frase de cada recusa. As gerais são as que as irmãs já usam. */
-const TEXTO_DO_ERRO: Record<ErroMeetAberto, string> = {
+const TEXTO_DO_ERRO: Record<OpenMeetError, string> = {
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
   sem_empresa: "No active company.",
@@ -39,7 +39,7 @@ const TEXTO_DO_ERRO: Record<ErroMeetAberto, string> = {
   falha: "I couldn't save that change right now.",
 };
 
-export function MeetComAcessoAberto({
+export function OpenAccessMeet({
   ligadoInicial,
   podeMudar,
 }: {
@@ -51,13 +51,13 @@ export function MeetComAcessoAberto({
   const t = useT();
   const idDoRotulo = useId();
   const [ligado, setLigado] = useState(ligadoInicial);
-  const [erro, setErro] = useState<ErroMeetAberto | null>(null);
+  const [erro, setErro] = useState<OpenMeetError | null>(null);
   const [salvando, iniciar] = useTransition();
 
   function aplicar(novo: boolean) {
     setErro(null);
     iniciar(async () => {
-      const r = await definirMeetAberto(novo);
+      const r = await setOpenMeet(novo);
       if (!r.ok) {
         setErro(r.erro);
         return;
@@ -98,11 +98,11 @@ export function MeetComAcessoAberto({
         className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
         data-testid="meet-acesso-aberto-aviso"
       >
-        {t(AVISO_MEET_ABERTO)}
+        {t(OPEN_MEET_NOTICE)}
       </p>
 
       <p className="text-sm text-text-muted" data-testid="meet-acesso-aberto-self-host">
-        {t(AVISO_SELF_HOST)}
+        {t(SELF_HOST_NOTICE)}
       </p>
 
       {/* O escopo do espaço aberto só entra no consentimento: quem conectou

@@ -1,16 +1,16 @@
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { esperarARevelacaoNasCargas, expect, test } from "./helpers/test";
+import { waitForRevealOnLoads, expect, test } from "./helpers/test";
 
-import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
-import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { readCredentials, loginAsAdmin, loginAsOwner } from "./helpers/login-admin";
+import { assertServerOwner } from "./utils/precondicao";
 
 const KEY_OF_TESTE = "re_teste_do_painel_9f3a2b";
 
 test.describe("Installation configuration panel", () => {
   test.beforeAll(async () => {
-    await afirmarDonoDoServidor(lerCreds().users.dono!.email);
+    await assertServerOwner(readCredentials().users.dono!.email);
   });
 
   test.describe("as server owner", () => {
@@ -23,9 +23,9 @@ test.describe("Installation configuration panel", () => {
         baseURL: testInfo.project.use.baseURL,
         storageState: undefined,
       });
-      context.on("page", esperarARevelacaoNasCargas);
+      context.on("page", waitForRevealOnLoads);
       const page = await context.newPage();
-      await loginComoDono(page, lerCreds());
+      await loginAsOwner(page, readCredentials());
       await context.storageState({ path: sessionOfOwner });
       await context.close();
     });
@@ -162,8 +162,8 @@ test.describe("Installation configuration panel", () => {
     page,
   }) => {
     test.setTimeout(90_000);
-    const creds = lerCreds();
-    await loginComoAdmin(page, creds);
+    const creds = readCredentials();
+    await loginAsAdmin(page, creds);
 
     await page.getByRole("button", { name: /menu do usuário/i }).click();
     await expect(

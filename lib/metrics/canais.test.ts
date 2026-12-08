@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { montarLinhas, rotuloCanal, totalDeConversas, type LinhaCanalBruta } from "./canais";
+import { buildRows, channelLabel, totalConversations, type RawChannelRow } from "./canais";
 
-function row(partial: Partial<LinhaCanalBruta>): LinhaCanalBruta {
+function row(partial: Partial<RawChannelRow>): RawChannelRow {
   return {
     channel_session_id: "11111111-1111-4111-8111-111111111111",
     channel_name: "11 99999-0001",
@@ -30,7 +30,7 @@ function sqlOfMigration(): string {
 
 describe("the row by channel", () => {
   it("2 channels with 3 conversas somam 3 — nada of total engolido (critério 1)", () => {
-    const rows = montarLinhas([
+    const rows = buildRows([
       row({
         channel_session_id: "aaaaaaaa-0000-4000-8000-000000000001",
         channel_name: "11 99999-0001",
@@ -48,14 +48,14 @@ describe("the row by channel", () => {
     ]);
 
     expect(rows).toHaveLength(2);
-    expect(totalDeConversas(rows)).toBe(3);
+    expect(totalConversations(rows)).toBe(3);
     // Cada linha guarda a SUA conta: o total é soma, nunca um número próprio.
     expect(rows.map((l) => l.conversations_handled)).toEqual([2, 1]);
     expect(rows.map((l) => l.sem_resposta)).toEqual([1, 0]);
   });
 
   it("méday nãthe medida chega how null and vira traçthe in the tela — null ≠ 0 (critério 5)", () => {
-    const [onlyLeak] = montarLinhas([
+    const [onlyLeak] = buildRows([
       row({ conversations_handled: 3, avg_first_response_seconds: null, sem_resposta: 3 }),
     ]);
     expect(onlyLeak?.avg_first_response_seconds).toBeNull();
@@ -65,12 +65,12 @@ describe("the row by channel", () => {
   });
 
   it("channel arquivado aparece, marcado — the conversation existiu", () => {
-    const rows = montarLinhas([row({ is_archived: true, conversations_handled: 4 })]);
+    const rows = buildRows([row({ is_archived: true, conversations_handled: 4 })]);
     expect(rows[0]?.is_archived).toBe(true);
   });
 
   it("ordena by volume and desempata by the id; name vazio vira ausente", () => {
-    const rows = montarLinhas([
+    const rows = buildRows([
       row({ channel_session_id: "zzzz", channel_name: "  ", conversations_handled: 1 }),
       row({ channel_session_id: "aaaa", conversations_handled: 5 }),
       row({ channel_session_id: "mmmm", conversations_handled: 5 }),
@@ -79,13 +79,13 @@ describe("the row by channel", () => {
     const withoutName = rows.find((l) => l.channel_session_id === "zzzz");
     expect(withoutName?.channel_name).toBeNull();
 
-    expect(withoutName && rotuloCanal(withoutName, (text) => text)).toBe("Channel zzzz");
+    expect(withoutName && channelLabel(withoutName, (text) => text)).toBe("Channel zzzz");
   });
 
   it("without row none the quadro é vazio, nãthe é zero fingindo mediçãthe", () => {
-    expect(montarLinhas([])).toEqual([]);
-    expect(montarLinhas(null)).toEqual([]);
-    expect(totalDeConversas([])).toBe(0);
+    expect(buildRows([])).toEqual([]);
+    expect(buildRows(null)).toEqual([]);
+    expect(totalConversations([])).toBe(0);
   });
 });
 

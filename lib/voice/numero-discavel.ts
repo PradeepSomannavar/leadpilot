@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   CHANNEL_SESSION_REF_COLUMNS,
-  PROVIDERS_DE_MENSAGEM,
+  MESSAGE_PROVIDERS,
   getAdapter,
   resolveSessionRef,
   type ChannelAdapter,
@@ -10,21 +10,21 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 
-export const PRAZO_DA_CONSULTA_MS = 4_000;
+export const LOOKUP_TIMEOUT_MS = 4_000;
 
-export interface NumeroDiscavel {
+export interface DialableNumber {
   digitos: string;
   fonte: "whatsapp" | "cadastro";
 }
 
-export async function resolverNumeroDiscavel(
+export async function resolveDialableNumber(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   organizationId: string,
   phoneLocal: string,
   deps: { adapterDe?: (provider: ChannelProvider) => ChannelAdapter; prazoMs?: number } = {},
-): Promise<NumeroDiscavel> {
-  const ofRegistration: NumeroDiscavel = { digitos: phoneLocal.replace(/\D/g, ""), fonte: "cadastro" };
+): Promise<DialableNumber> {
+  const ofRegistration: DialableNumber = { digitos: phoneLocal.replace(/\D/g, ""), fonte: "cadastro" };
   const adapterOf = deps.adapterDe ?? getAdapter;
 
   const { data } = await supabase
@@ -33,7 +33,7 @@ export async function resolverNumeroDiscavel(
     .eq("organization_id", organizationId)
     .eq("status", "WORKING")
     .is("archived_at", null)
-    .in("provider", [...PROVIDERS_DE_MENSAGEM])
+    .in("provider", [...MESSAGE_PROVIDERS])
     .limit(10);
   const sessions = (data ?? []) as ChannelSessionRef[];
   if (sessions.length === 0) return ofRegistration;
@@ -59,7 +59,7 @@ export async function resolverNumeroDiscavel(
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), deps.prazoMs ?? PRAZO_DA_CONSULTA_MS);
+    timer = setTimeout(() => resolve(null), deps.prazoMs ?? LOOKUP_TIMEOUT_MS);
   });
   try {
     const digitsLocal = await Promise.race([search(), deadline]);

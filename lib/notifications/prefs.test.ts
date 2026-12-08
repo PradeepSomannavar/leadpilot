@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NOTIFY_UI_CATEGORIES, algumPushLigado, canalLigado, gravarCanal, lerPrefs, tiposCalados } from "./prefs";
+import { NOTIFY_UI_CATEGORIES, isAnyPushEnabled, isChannelEnabled, saveChannel, readPrefs, mutedTypes } from "./prefs";
 
 describe("prefs of notificaçãthe", () => {
   afterEach(() => {
@@ -8,18 +8,18 @@ describe("prefs of notificaçãthe", () => {
   });
 
   it("liga and desliga channel by categoria", () => {
-    expect(canalLigado("lead_assigned", "in_app")).toBe(true);
-    gravarCanal("lead_assigned", "in_app", false);
-    expect(lerPrefs().lead_assigned.in_app).toBe(false);
-    expect(canalLigado("lead_won", "push")).toBe(true);
+    expect(isChannelEnabled("lead_assigned", "in_app")).toBe(true);
+    saveChannel("lead_assigned", "in_app", false);
+    expect(readPrefs().lead_assigned.in_app).toBe(false);
+    expect(isChannelEnabled("lead_won", "push")).toBe(true);
   });
 
   it("the interruptor legado espelha 'algum push enabled', nãthe the of message", () => {
-    gravarCanal("message", "push", false);
+    saveChannel("message", "push", false);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
-    for (const cat of NOTIFY_UI_CATEGORIES) gravarCanal(cat, "push", false);
+    for (const cat of NOTIFY_UI_CATEGORIES) saveChannel(cat, "push", false);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("0");
-    gravarCanal("lead_assigned", "push", true);
+    saveChannel("lead_assigned", "push", true);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
   });
 
@@ -35,33 +35,33 @@ describe("prefs of notificaçãthe", () => {
   it("aparelho disabled before of the atualizaçãthe continues without none Push", () => {
     window.localStorage.setItem("notify.prefs.v1", JSON.stringify(OLD));
     window.localStorage.setItem("alerts.enabled", "0");
-    for (const cat of NOTIFY_UI_CATEGORIES) expect(canalLigado(cat, "push"), cat).toBe(false);
-    expect(algumPushLigado(lerPrefs())).toBe(false);
+    for (const cat of NOTIFY_UI_CATEGORIES) expect(isChannelEnabled(cat, "push"), cat).toBe(false);
+    expect(isAnyPushEnabled(readPrefs())).toBe(false);
 
-    expect(canalLigado("lead_assigned", "in_app")).toBe(true);
+    expect(isChannelEnabled("lead_assigned", "in_app")).toBe(true);
   });
 
   it("controle: the same storage with the aparelho enabled mantém the outros tipos", () => {
     window.localStorage.setItem("notify.prefs.v1", JSON.stringify(OLD));
     window.localStorage.setItem("alerts.enabled", "1");
-    expect(canalLigado("message", "push")).toBe(false);
-    expect(canalLigado("lead_assigned", "push")).toBe(true);
+    expect(isChannelEnabled("message", "push")).toBe(false);
+    expect(isChannelEnabled("lead_assigned", "push")).toBe(true);
   });
 
   it("religar the tipo after disso liga só ele", () => {
     window.localStorage.setItem("notify.prefs.v1", JSON.stringify(OLD));
     window.localStorage.setItem("alerts.enabled", "0");
-    gravarCanal("lead_assigned", "push", true);
+    saveChannel("lead_assigned", "push", true);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
-    expect(tiposCalados(lerPrefs())).toEqual(NOTIFY_UI_CATEGORIES.filter((c) => c !== "lead_assigned"));
+    expect(mutedTypes(readPrefs())).toEqual(NOTIFY_UI_CATEGORIES.filter((c) => c !== "lead_assigned"));
   });
 
   it("the tipos calados sãthe the of push disabled, and none enabled encerra the aparelho", () => {
-    gravarCanal("message", "push", false);
-    gravarCanal("handoff", "push", false);
-    expect(tiposCalados(lerPrefs())).toEqual(["message", "handoff"]);
-    expect(algumPushLigado(lerPrefs())).toBe(true);
-    for (const cat of NOTIFY_UI_CATEGORIES) gravarCanal(cat, "push", false);
-    expect(algumPushLigado(lerPrefs())).toBe(false);
+    saveChannel("message", "push", false);
+    saveChannel("handoff", "push", false);
+    expect(mutedTypes(readPrefs())).toEqual(["message", "handoff"]);
+    expect(isAnyPushEnabled(readPrefs())).toBe(true);
+    for (const cat of NOTIFY_UI_CATEGORIES) saveChannel(cat, "push", false);
+    expect(isAnyPushEnabled(readPrefs())).toBe(false);
   });
 });

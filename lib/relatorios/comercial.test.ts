@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  LIMITE_DE_LINHAS,
-  montarRelatorioComercial,
-  type NegocioBruto,
-  type RelatorioComercial,
+  ROW_LIMIT,
+  buildCommercialReport,
+  type RawDeal,
+  type CommercialReport,
 } from "./comercial";
-import { janelaDoRelatorio } from "./janela";
+import { reportWindow } from "./janela";
 
-const WINDOW_SEPTEMBER = janelaDoRelatorio("2026-09-01", "2026-09-30", "UTC");
+const WINDOW_SEPTEMBER = reportWindow("2026-09-01", "2026-09-30", "UTC");
 
-function deal(patch: Partial<NegocioBruto> & { id: string }): NegocioBruto {
+function deal(patch: Partial<RawDeal> & { id: string }): RawDeal {
   return {
     status: "won",
     value_cents: 10_000,
@@ -23,10 +23,10 @@ function deal(patch: Partial<NegocioBruto> & { id: string }): NegocioBruto {
 }
 
 function mount(
-  deals: NegocioBruto[],
-  window: RelatorioComercial["janela"] = WINDOW_SEPTEMBER,
-): RelatorioComercial {
-  return montarRelatorioComercial({
+  deals: RawDeal[],
+  window: CommercialReport["janela"] = WINDOW_SEPTEMBER,
+): CommercialReport {
+  return buildCommercialReport({
     negocios: deals,
     moedaDaOrganizacao: "BRL",
     janela: window,
@@ -135,7 +135,7 @@ describe("(b) Tags and customers with deterministic tie-breaking", () => {
   });
 
   it("The LIST is capped at 10 rows while win counts include all deals", () => {
-    const dealsLocal = Array.from({ length: LIMITE_DE_LINHAS + 3 }, (_, i) =>
+    const dealsLocal = Array.from({ length: ROW_LIMIT + 3 }, (_, i) =>
       deal({
         id: `n${i}`,
         value_cents: 1_000,
@@ -144,8 +144,8 @@ describe("(b) Tags and customers with deterministic tie-breaking", () => {
     );
     const reportLocal7 = mount(dealsLocal);
 
-    expect(reportLocal7.clientes).toHaveLength(LIMITE_DE_LINHAS);
-    expect(reportLocal7.negocios_ganhos).toBe(LIMITE_DE_LINHAS + 3);
+    expect(reportLocal7.clientes).toHaveLength(ROW_LIMIT);
+    expect(reportLocal7.negocios_ganhos).toBe(ROW_LIMIT + 3);
   });
 });
 
@@ -185,8 +185,8 @@ describe("(d) Civil day uses the organization timezone", () => {
   const instant = "2026-09-01T02:30:00.000Z";
 
   it("São Paulo: 02:30Z on day 1 still belongs to day 31", () => {
-    const augustSp = janelaDoRelatorio("2026-08-01", "2026-08-31", "America/Sao_Paulo");
-    const septemberSp = janelaDoRelatorio("2026-09-01", "2026-09-30", "America/Sao_Paulo");
+    const augustSp = reportWindow("2026-08-01", "2026-08-31", "America/Sao_Paulo");
+    const septemberSp = reportWindow("2026-09-01", "2026-09-30", "America/Sao_Paulo");
 
     expect(augustSp.from).toBe("2026-08-01T03:00:00.000Z");
     expect(augustSp.to).toBe("2026-09-01T03:00:00.000Z");
@@ -201,15 +201,15 @@ describe("(d) Civil day uses the organization timezone", () => {
   it("UTC: the same instant is already day 1", () => {
     const other = mount(
       [deal({ id: "noite", closed_at: instant })],
-      janelaDoRelatorio("2026-09-01", "2026-09-30", "UTC"),
+      reportWindow("2026-09-01", "2026-09-30", "UTC"),
     );
     expect(other.negocios_ganhos).toBe(1);
   });
 
   it("Next-day midnight is not counted twice", () => {
     const end = "2026-09-01T00:00:00.000Z";
-    const august = mount([deal({ id: "exato", closed_at: end })], janelaDoRelatorio("2026-08-01", "2026-08-31", "UTC"));
-    const september = mount([deal({ id: "exato", closed_at: end })], janelaDoRelatorio("2026-09-01", "2026-09-30", "UTC"));
+    const august = mount([deal({ id: "exato", closed_at: end })], reportWindow("2026-08-01", "2026-08-31", "UTC"));
+    const september = mount([deal({ id: "exato", closed_at: end })], reportWindow("2026-09-01", "2026-09-30", "UTC"));
 
     expect(august.negocios_ganhos).toBe(0);
     expect(september.negocios_ganhos).toBe(1);

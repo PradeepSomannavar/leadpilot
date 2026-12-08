@@ -2,11 +2,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  MENSAGEM_PROVEDOR_DESLIGADO,
-  provedorDesligadoNaInstalacao,
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabledForInstallation,
 } from "@/lib/ai/pontos/provedores-oferecidos";
 
-export interface EscopoDaVersao {
+export interface VersionScope {
   pipeline_ids?: string[];
   knowledge_source_ids?: string[];
 
@@ -18,7 +18,7 @@ export interface EscopoDaVersao {
   provider?: string;
 }
 
-export type ResultadoDoEscopo =
+export type ScopeResult =
   | { ok: true }
   | { ok: false; campo: "provider"; ausentes: string[] }
   | {
@@ -33,14 +33,14 @@ export type ResultadoDoEscopo =
     };
 
 /** Confere que todo id do escopo existe NESTA organização. */
-export async function validarEscopoDaVersao(
+export async function validateVersionScope(
   supabase: SupabaseClient,
   organizationId: string,
-  scope: EscopoDaVersao,
-): Promise<ResultadoDoEscopo> {
+  scope: VersionScope,
+): Promise<ScopeResult> {
   // O `supabase` aqui é o cliente de serviço em todo chamador; com o de sessão,
   // a leitura do módulo falha e a assinatura é recusada (falha fechada).
-  if (await provedorDesligadoNaInstalacao(supabase, scope.provider)) {
+  if (await isProviderDisabledForInstallation(supabase, scope.provider)) {
     return { ok: false, campo: "provider", ausentes: [scope.provider ?? ""] };
   }
 
@@ -106,7 +106,7 @@ export async function validarEscopoDaVersao(
 }
 
 
-export function mensagemDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): string {
+export function scopeMessage(r: Extract<ScopeResult, { ok: false }>): string {
   switch (r.campo) {
     case "pipeline_ids":
       return `One of the checked pipelines no longer exists in this organization (${r.ausentes.length}). Reload the page and check again.`;
@@ -119,11 +119,11 @@ export function mensagemDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): 
     case "channel_session_id":
       return "The chosen connection doesn't exist in this organization. Reload the page and choose again.";
     case "provider":
-      return MENSAGEM_PROVEDOR_DESLIGADO;
+      return PROVIDER_DISABLED_MESSAGE;
   }
 }
 
 
-export function codigoDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): string {
+export function scopeCode(r: Extract<ScopeResult, { ok: false }>): string {
   return r.campo === "provider" ? "provedor_desligado" : "validation_failed";
 }

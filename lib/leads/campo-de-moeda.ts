@@ -1,15 +1,15 @@
 
-import { formatValorDoNegocio, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
+import { formatDealValue, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 
 
-export function valorDoCampoDeMoeda(value: number, currency: string): string {
+export function currencyFieldValue(value: number, currency: string): string {
 
-  return formatValorDoNegocio(Math.round(value * 100), currency);
+  return formatDealValue(Math.round(value * 100), currency);
 }
 
 
-export function exemploDoCampoDeMoeda(currency: string, value = 0): string {
-  return valorDoCampoDeMoeda(value, currency);
+export function currencyFieldExample(currency: string, value = 0): string {
+  return currencyFieldValue(value, currency);
 }
 
 function escapeRegex(text: string): string {
@@ -17,10 +17,10 @@ function escapeRegex(text: string): string {
 }
 
 
-export function semAMoeda(text: string, currency: string): string {
+export function withoutCurrency(text: string, currency: string): string {
   let symbol: string;
   try {
-    symbol = simboloDaMoeda(currency);
+    symbol = currencySymbol(currency);
   } catch {
 
     symbol = currency;
@@ -32,8 +32,8 @@ export function semAMoeda(text: string, currency: string): string {
 }
 
 
-export function lerCampoDeMoeda(text: string, currency: string): number | null {
+export function readCurrencyField(text: string, currency: string): number | null {
 
 
-  return parseReaisToCents(semAMoeda(text, currency), currency);
+  return parseCurrencyToCents(withoutCurrency(text, currency), currency);
 }

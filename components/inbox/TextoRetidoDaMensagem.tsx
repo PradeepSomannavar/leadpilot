@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 type State = "oculto" | "verificando" | "revelado" | "negado" | "indisponivel";
 
-export function TextoRetidoDaMensagem({ mensagemId: messageId }: { mensagemId: string }) {
+export function RetainedMessageText({ mensagemId: messageId }: { mensagemId: string }) {
   const t = useT();
   const [state, setState] = useState<State>("oculto");
   const [text, setText] = useState<string | null>(null);

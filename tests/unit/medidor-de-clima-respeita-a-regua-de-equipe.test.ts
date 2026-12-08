@@ -17,12 +17,12 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/log-invocation", () => ({ logInvocation: vi.fn() }));
 vi.mock("@/lib/ai/cost", () => ({ computeCost: vi.fn(async () => 1) }));
-vi.mock("@/lib/ai/gateway-binding", () => ({ resolverModeloDoPonto: vi.fn() }));
+vi.mock("@/lib/ai/gateway-binding", () => ({ resolvePointModel: vi.fn() }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
 import { generateObject } from "ai";
 
-import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
+import { resolvePointModel } from "@/lib/ai/gateway-binding";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
@@ -156,10 +156,10 @@ async function measure(tagsContact: string[], listOfOrg: string[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(resolverModeloDoPonto).mockResolvedValue({
+  vi.mocked(resolvePointModel).mockResolvedValue({
     model: "modelo-dublê",
     modelId: "anthropic/claude-haiku-4-5",
-  } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
+  } as unknown as Awaited<ReturnType<typeof resolvePointModel>>);
   vi.mocked(generateObject).mockResolvedValue({
     object: { sentiment_score: NOTE_IRRITADA, reasoning_short: "irritado com o atendimento" },
     usage: { inputTokens: 10, outputTokens: 5 },
@@ -202,7 +202,7 @@ describe("weather meter × team ruler (#3534)", () => {
 
     const gate = withoutComments(source("lib", "ai", "elegibilidade", "gate.ts"));
     expect(gate).toMatch(
-      /contatoInterno:\s*ehContatoInterno\(raw\.contactTags,\s*tagsInternasDaOrg\(raw\.orgSettings\)\)/,
+      /contatoInterno:\s*isInternalContact\(raw\.contactTags,\s*organizationInternalTags\(raw\.orgSettings\)\)/,
     );
     expect(gate).toMatch(/if \(e\.contatoInterno\)/);
     expect(gate).toMatch(/motivo:\s*"contato_interno"/);

@@ -31,7 +31,7 @@ export const signupSchema = z
 export type SignupInput = z.infer<typeof signupSchema>;
 
 
-export const signupComConviteSchema = z
+export const signupWithInvitationSchema = z
   .object({
 
     full_name: z.string().trim().min(2, "Enter your name").max(120),
@@ -44,7 +44,7 @@ export const signupComConviteSchema = z
     message: "Passwords don't match",
   });
 
-export type SignupComConviteInput = z.infer<typeof signupComConviteSchema>;
+export type SignupWithInvitationInput = z.infer<typeof signupWithInvitationSchema>;
 
 export const forgotPasswordSchema = z.object({
   email: z.string().email("Invalid email"),
@@ -53,28 +53,28 @@ export const forgotPasswordSchema = z.object({
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 
-export const LIMITE_DA_SENHA_EM_BYTES = 72;
-export const SENHA_LONGA_DEMAIS = "Password too long: the limit is 72 bytes";
+export const PASSWORD_BYTE_LIMIT = 72;
+export const PASSWORD_TOO_LONG = "Password too long: the limit is 72 bytes";
 
 function passwordBytes(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }
 
-export const senhaForteSchema = z
+export const strongPasswordSchema = z
   .string()
   .min(8, "Password must have at least 8 characters")
   .regex(/[A-Za-zÀ-ÿ]/, "Password must have at least one letter")
   .regex(/[0-9]/, "Password must have at least one number")
   .regex(/[^A-Za-zÀ-ÿ0-9\s]/, "Password must have at least one symbol")
   .superRefine((value, ctx) => {
-    if (passwordBytes(value) > LIMITE_DA_SENHA_EM_BYTES) {
-      ctx.addIssue({ code: "custom", message: SENHA_LONGA_DEMAIS });
+    if (passwordBytes(value) > PASSWORD_BYTE_LIMIT) {
+      ctx.addIssue({ code: "custom", message: PASSWORD_TOO_LONG });
     }
   });
 
 export const resetPasswordSchema = z
   .object({
-    password: senhaForteSchema,
+    password: strongPasswordSchema,
     password_confirm: z.string(),
     // Código TOTP: só exigido quando a conta tem MFA (a sessão de recovery é
     // AAL1 e o GoTrue pede AAL2 para trocar a senha). Opcional no schema;

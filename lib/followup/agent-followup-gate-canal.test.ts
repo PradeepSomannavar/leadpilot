@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
-  decidirAgenteDoEnrollmentAutomatico,
+  decideAutomaticEnrollmentAgent,
   resolveAgentForAutomaticTrigger,
   type EnabledFollowupAgent,
   type FollowupGateDb,
@@ -39,7 +39,7 @@ describe("#3852 — channel B's agent cannot serve channel A's conversation", ()
   });
 
   it("AI flows on channel A receive A's agent, not B's", async () => {
-    await expect(decidirAgenteDoEnrollmentAutomatico(TWO_NUMBERS, ORG, POINTER, true, NUMBER_A)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(TWO_NUMBERS, ORG, POINTER, true, NUMBER_A)).resolves.toEqual({
       agentId: AGENT_A,
       barrado: false,
     });
@@ -48,14 +48,14 @@ describe("#3852 — channel B's agent cannot serve channel A's conversation", ()
 
 describe("#3852 — default behavior remains unchanged", () => {
   it("omitted parameter preserves lowest-UUID selection across channels", async () => {
-    await expect(decidirAgenteDoEnrollmentAutomatico(TWO_NUMBERS, ORG, POINTER, true)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(TWO_NUMBERS, ORG, POINTER, true)).resolves.toEqual({
       agentId: AGENT_B,
       barrado: false,
     });
   });
 
   it("explicit null also defaults without channel filtering", async () => {
-    await expect(decidirAgenteDoEnrollmentAutomatico(TWO_NUMBERS, ORG, POINTER, true, null)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(TWO_NUMBERS, ORG, POINTER, true, null)).resolves.toEqual({
       agentId: AGENT_B,
       barrado: false,
     });
@@ -63,7 +63,7 @@ describe("#3852 — default behavior remains unchanged", () => {
 
   it("undeclared-channel legacy agents still compete when channel is absent", async () => {
     const withoutChannel = fakeDb([{ agentId: AGENT_A, pointerIds: [POINTER] }]);
-    await expect(decidirAgenteDoEnrollmentAutomatico(withoutChannel, ORG, POINTER, true)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(withoutChannel, ORG, POINTER, true)).resolves.toEqual({
       agentId: AGENT_A,
       barrado: false,
     });
@@ -74,14 +74,14 @@ describe("#3852 — known channel without published agents", () => {
   const onlyAB = fakeDb([{ agentId: AGENT_B, pointerIds: [POINTER], channelSessionIds: [NUMBER_B] }]);
 
   it("AI flows BLOCK rather than borrow another number's agent", async () => {
-    await expect(decidirAgenteDoEnrollmentAutomatico(onlyAB, ORG, POINTER, true, NUMBER_A)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(onlyAB, ORG, POINTER, true, NUMBER_A)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });
   });
 
   it("fixed-text flows continue agentless, never using another number's persona", async () => {
-    await expect(decidirAgenteDoEnrollmentAutomatico(onlyAB, ORG, POINTER, false, NUMBER_A)).resolves.toEqual({
+    await expect(decideAutomaticEnrollmentAgent(onlyAB, ORG, POINTER, false, NUMBER_A)).resolves.toEqual({
       agentId: null,
       barrado: false,
     });

@@ -1,12 +1,12 @@
-import type { OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-formulario";
+import type { OutreachSource } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 
 import type { ActionCtx } from "@/lib/automation/types";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { pipelineFields } from "@/lib/leads/campos-do-funil";
 
-export interface DadosParaAbordagem {
+export interface OutreachData {
   dados: Record<string, string>;
   origem: string | null;
-  origemDaAbordagem: OrigemDaAbordagem;
+  origemDaAbordagem: OutreachSource;
 }
 
 
@@ -50,7 +50,7 @@ async function pipelineLabels(ctx: ActionCtx, pipelineId: string | undefined): P
     .eq("id", pipelineId)
     .maybeSingle();
   const settings = (data as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
-  for (const fieldLocal of camposDoFunil(settings)) labels.set(fieldLocal.key, fieldLocal.label);
+  for (const fieldLocal of pipelineFields(settings)) labels.set(fieldLocal.key, fieldLocal.label);
   return labels;
 }
 
@@ -71,7 +71,7 @@ function addContact(
   }
 }
 
-export async function dadosDoFormularioDoContexto(ctx: ActionCtx): Promise<DadosParaAbordagem> {
+export async function formDataFromContext(ctx: ActionCtx): Promise<OutreachData> {
   const lead = ctx.context.lead as
     | {
         id?: string;

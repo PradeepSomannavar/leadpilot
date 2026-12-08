@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 
-import { esperarARevelacaoNasCargas, test, expect, esperarARevelacao, type Page, type BrowserContext } from "./helpers/test";
+import { waitForRevealOnLoads, test, expect, waitForReveal, type Page, type BrowserContext } from "./helpers/test";
 
 function environmentSintetico(appurl: string | undefined) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -21,7 +21,7 @@ function environmentSintetico(appurl: string | undefined) {
 
 async function browse(page: Page, url: string) {
   await page.goto(url);
-  await esperarARevelacao(page);
+  await waitForReveal(page);
 }
 
 async function openOmenu(page: Page) {
@@ -74,7 +74,7 @@ test("invitation arrives in Minhas, allows response and revocation removes acces
     const bond = await db.from("user_organizations").insert({ organization_id: org, user_id: date.user.id, role: role, accepted_at: new Date().toISOString() });
     if (bond.error) throw new Error(bond.error.message);
     const context = await browser.newContext({ baseURL: environment.appUrl, viewport: { width: 1440, height: 1000 } });
-    context.on("page", esperarARevelacaoNasCargas);
+    context.on("page", waitForRevealOnLoads);
     contexts.push(context);
     const page = await context.newPage();
     await browse(page, "/login");
@@ -82,7 +82,7 @@ test("invitation arrives in Minhas, allows response and revocation removes acces
     await page.locator("#password").fill(password);
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app/);
-    await esperarARevelacao(page);
+    await waitForReveal(page);
     return { id: date.user.id, page };
   }
   async function capture(page: Page, file: string) {

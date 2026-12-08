@@ -9,13 +9,13 @@ import type { NextRequest } from "next/server";
 import { ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { pausaEnrollment } from "@/lib/followup/intervencao";
-import { respostaDaFalha } from "@/lib/followup/intervencao-resposta";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { pauseEnrollment } from "@/lib/followup/intervencao";
+import { failureResponse } from "@/lib/followup/intervencao-resposta";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { validaIdDaRota } from "../_id";
+import { validateRouteId } from "../_id";
 
 export const dynamic = "force-dynamic";
 
@@ -27,19 +27,19 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  const invalido = validaIdDaRota(id, requestId);
+  const invalido = validateRouteId(id, requestId);
   if (invalido) return invalido;
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
-  const result = await pausaEnrollment(
+  const result = await pauseEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
   );
-  if (!result.ok) return respostaDaFalha(result, requestId, t);
+  if (!result.ok) return failureResponse(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.paused",

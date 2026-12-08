@@ -2,11 +2,11 @@ import { type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { loadAuthUser, mfaEmDividaEstrita, orgAtivaSemPortao } from "@/lib/auth/server";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { loadAuthUser, isMfaOutstandingStrict, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
@@ -21,15 +21,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!input.success) return fail("validation_failed", "Invalid support mode.", 422, { requestId });
   let ctx;
   try { ctx = await requirePlatformAdmin(); }
-  catch (err) { return falhaDaEscritaDePlatformAdmin(err, requestId, "Platform administration required."); }
-  if (await mfaEmDividaEstrita()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
+  catch (err) { return platformAdminWriteFailure(err, requestId, "Platform administration required."); }
+  if (await isMfaOutstandingStrict()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   if (!isImpersonateSecretReady()) return fail("upstream_unavailable", "Support sessions aren't set up on this installation.", 503, { requestId });
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
   if (user.support) return fail("state_conflict", "End the current support session first.", 409, { requestId });
   // Skip the screen guard: if the admin's own active organization is suspended,
   // `resolveActiveOrg` redirects, the handler returns 307, and fetch follows it …
-  const previous = await orgAtivaSemPortao(user);
+  const previous = await activeOrganizationWithoutGate(user);
   const db = await createClient();
   const { data: claims } = await db.auth.getClaims();
   const sessionId = claims?.claims.session_id;
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (error || !id) return fail("state_conflict", "Couldn't start. Check the access and the organization's status.", 409, { requestId });
   // #3696: `loadAuthUser` just read "no support session" for this admin
   // (the `user.support` check above); the new context must take effect immediately.
-  invalidarUsuario(ctx.user.id);
+  invalidateUser(ctx.user.id);
   const { data: session } = await admin.from("platform_support_sessions").select("expires_at, access_mode")
     .eq("id", id).eq("actor_user_id", ctx.user.id).eq("organization_id", tenantId).single();
   if (!session) return fail("upstream_unavailable", "Support session started. Reload to confirm the status.", 503, { requestId });

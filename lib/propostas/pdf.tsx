@@ -1,7 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 
-import { formatarMoeda } from "./moeda";
+import { formatCurrency } from "./moeda";
 
 const styles = StyleSheet.create({
   page: { padding: 32, fontSize: 10 },
@@ -23,7 +23,7 @@ interface ItemPdf {
   /** D6 — imagem do produto de catálogo (já é URL resolvida). Ausente/null: sem foto, layout fecha sem buraco. */
   imagemUrl?: string | null;
 }
-export interface PropostaPdfInput {
+export interface ProposalPdfInput {
   titulo: string; numero: number | null; ano: number | null; versao: number;
   condicoes: string | null; validUntil: string | null;
   itens: ItemPdf[]; totalCents: number; moeda: string;
@@ -35,7 +35,7 @@ export interface PropostaPdfInput {
   destinatario: { nome: string; email: string | null; telefone: string | null };
 }
 
-function ProposalPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
+function ProposalPdfDoc({ d }: { d: ProposalPdfInput }): React.ReactElement {
   const accent = d.marca.accent_hex ?? undefined;
   return (
     <Document>
@@ -61,12 +61,12 @@ function ProposalPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
                 {it.imagemUrl && <Image src={it.imagemUrl} style={styles.itemImagem} />}
                 <Text>{it.descricao} (x{it.quantidade})</Text>
               </View>
-              <Text>{formatarMoeda(it.quantidade * it.precoUnitarioCents - it.descontoCents, d.moeda)}</Text>
+              <Text>{formatCurrency(it.quantidade * it.precoUnitarioCents - it.descontoCents, d.moeda)}</Text>
             </View>
           ))}
         </View>
 
-        <Text style={[styles.total, accent ? { color: accent } : undefined]}>Total: {formatarMoeda(d.totalCents, d.moeda)}</Text>
+        <Text style={[styles.total, accent ? { color: accent } : undefined]}>Total: {formatCurrency(d.totalCents, d.moeda)}</Text>
 
         {d.validUntil && <Text style={{ marginTop: 8 }}>Valid until {d.validUntil}</Text>}
         {d.condicoes && <Text style={{ marginTop: 8 }}>{d.condicoes}</Text>}
@@ -83,7 +83,7 @@ function ProposalPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
   );
 }
 
-export async function renderPropostaPdf(input: PropostaPdfInput): Promise<Buffer> {
+export async function renderProposalPdf(input: ProposalPdfInput): Promise<Buffer> {
   const buf = await renderToBuffer(<ProposalPdfDoc d={input} />);
   return buf as Buffer;
 }

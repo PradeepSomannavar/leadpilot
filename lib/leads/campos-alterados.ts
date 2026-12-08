@@ -25,7 +25,7 @@ function equal(a: unknown, b: unknown): boolean {
 }
 
 
-export function camposAlterados(
+export function changedFields(
   patch: Record<string, unknown>,
   previous: Record<string, unknown>,
 ): string[] {

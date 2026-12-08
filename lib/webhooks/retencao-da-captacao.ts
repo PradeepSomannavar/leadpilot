@@ -2,28 +2,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import {
-  interpretarRetencao,
-  RETENCAO_CAPTACAO_DIAS_PADRAO,
-  RETENCAO_CAPTACAO_DIAS_PISO,
+  parseRetention,
+  DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,
+  MIN_LEAD_CAPTURE_RETENTION_DAYS,
 } from "@/lib/retencao/politica";
 
-export const LOTE_PADRAO_DA_CAPTACAO = 500;
+export const DEFAULT_LEAD_CAPTURE_BATCH_SIZE = 500;
 
-export interface ResultadoDaPodaDeCaptacao {
+export interface LeadCapturePruneResult {
   apagadas: number;
   temMais: boolean;
   diasAplicados: number;
 }
 
-export async function podarHistoricoDeCaptacao(
+export async function pruneLeadCaptureHistory(
   admin: SupabaseClient,
   options: { diasBrutos: string | undefined; lote?: number },
-): Promise<ResultadoDaPodaDeCaptacao> {
-  const batch = options.lote ?? LOTE_PADRAO_DA_CAPTACAO;
-  const policy = interpretarRetencao(options.diasBrutos, {
+): Promise<LeadCapturePruneResult> {
+  const batch = options.lote ?? DEFAULT_LEAD_CAPTURE_BATCH_SIZE;
+  const policy = parseRetention(options.diasBrutos, {
     chave: "LEAD_CAPTURE_RETENTION_DAYS",
-    padrao: RETENCAO_CAPTACAO_DIAS_PADRAO,
-    piso: RETENCAO_CAPTACAO_DIAS_PISO,
+    padrao: DEFAULT_LEAD_CAPTURE_RETENTION_DAYS,
+    piso: MIN_LEAD_CAPTURE_RETENTION_DAYS,
   });
   if (policy.aviso !== null) {
     logger.warn("[retencao-captacao] o valor configurado não foi usado como escrito", {

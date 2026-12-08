@@ -14,10 +14,10 @@ const SIZE_OF_TOKEN = 6;
 const ATTEMPTS_MAXIMUM = 5;
 
 
-export type TabelaDeClickRefs = "google_ads_click_refs" | "meta_ads_click_refs";
+export type ClickRefTable = "google_ads_click_refs" | "meta_ads_click_refs";
 
 
-export const PADRAO_DO_REF = /\[ref:([2-9A-HJ-NP-Z]{6})\]/;
+export const REF_PATTERN = /\[ref:([2-9A-HJ-NP-Z]{6})\]/;
 
 /**
  * O mesmo `[ref:XXXXXX]` pode, em tese, existir nas duas tabelas da mesma
@@ -32,7 +32,7 @@ function generateToken(): string {
   return token;
 }
 
-export interface ClickRefCriado {
+export interface CreatedClickRef {
   token: string;
 }
 
@@ -40,12 +40,12 @@ export interface ClickRefCriado {
  * Grava uma linha de clique com token único. Colisão é praticamente impossível
  * (32^6 ≈ 1 bilhão de combinações por organização), mas as tabelas têm índice …
  */
-export async function criarClickRef(
+export async function createClickRef(
   admin: SupabaseClient,
-  table: TabelaDeClickRefs,
+  table: ClickRefTable,
   organizationId: string,
   fields: Record<string, unknown>,
-): Promise<ClickRefCriado | null> {
+): Promise<CreatedClickRef | null> {
   for (let attempt = 0; attempt < ATTEMPTS_MAXIMUM; attempt++) {
     const token = generateToken();
     const { error } = await admin.from(table).insert({

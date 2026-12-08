@@ -1,16 +1,16 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
+import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { grupoLiberaIa } from "@/lib/grupos/ia-no-grupo";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { groupAllowsAi } from "@/lib/grupos/ia-no-grupo";
 import { logger } from "@/lib/logger";
-import { CHAVE_DAS_MENCOES, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
-import { remetenteDeGrupoSchema, type RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
-import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
+import { MENTIONS_KEY, textWithResolvedMentions } from "@/lib/messaging/mencoes-de-grupo";
+import { groupSenderSchema, type GroupSender } from "@/lib/messaging/remetente-de-grupo";
+import { messagePreview } from "@/lib/messaging/previa-da-mensagem";
 
-export interface EntradaDeGrupo {
+export interface GroupInput {
   organizationId: string;
   channelSessionId: string;
   groupChatId: string;
@@ -21,15 +21,15 @@ export interface EntradaDeGrupo {
   mediaUrl: string | null;
   mediaMime: string | null;
   sentAt: string;
-  remetente: RemetenteDeGrupo | null;
+  remetente: GroupSender | null;
 
-  mencoes?: RemetenteDeGrupo[];
+  mencoes?: GroupSender[];
   rawType: string | null;
 
   temMidia?: boolean;
 }
 
-export interface IngestDeGrupoDb {
+export interface GroupIngestDb {
   grupoLigado(
     org: string,
     session: string,
@@ -57,7 +57,7 @@ export interface IngestDeGrupoDb {
 
   inserirMensagem(row: Record<string, unknown>): Promise<{ status: "ok" | "duplicada"; messageId: string | null }>;
 
-  rotulosDasMencoes(org: string, mentions: RemetenteDeGrupo[]): Promise<RemetenteDeGrupo[]>;
+  rotulosDasMencoes(org: string, mentions: GroupSender[]): Promise<GroupSender[]>;
 
   reabrirSeFechada(org: string, conversationId: string, messageId?: string, when?: string): Promise<void>;
   /**
@@ -84,9 +84,9 @@ export interface IngestDeGrupoDb {
   }): Promise<void>;
 }
 
-export async function gravarMensagemDeGrupo(
-  db: IngestDeGrupoDb,
-  e: EntradaDeGrupo,
+export async function recordGroupMessage(
+  db: GroupIngestDb,
+  e: GroupInput,
 ): Promise<"gravada" | "grupo_desligado" | "duplicada" | "vazia"> {
   if (!e.body && !e.mediaUrl && !e.temMidia) return "vazia";
   const group = await db.grupoLigado(e.organizationId, e.channelSessionId, e.groupChatId);
@@ -108,7 +108,7 @@ export async function gravarMensagemDeGrupo(
 
 
 
-  const sender = e.direction === "inbound" && e.remetente ? remetenteDeGrupoSchema.safeParse(e.remetente) : null;
+  const sender = e.direction === "inbound" && e.remetente ? groupSenderSchema.safeParse(e.remetente) : null;
 
 
   const mentionsLocal = e.mencoes?.length ? await db.rotulosDasMencoes(e.organizationId, e.mencoes) : [];
@@ -133,7 +133,7 @@ export async function gravarMensagemDeGrupo(
 
       raw_type: e.rawType,
       ...(sender?.success ? { group_sender: sender.data } : {}),
-      ...(mentionsLocal.length > 0 ? { [CHAVE_DAS_MENCOES]: mentionsLocal } : {}),
+      ...(mentionsLocal.length > 0 ? { [MENTIONS_KEY]: mentionsLocal } : {}),
     },
   });
   if (result.status === "duplicada") return "duplicada";
@@ -142,11 +142,11 @@ export async function gravarMensagemDeGrupo(
 
 
 
-  const preview = previaDaMensagem(textoComMencoesResolvidas(e.body, mentionsLocal), e.type);
+  const preview = messagePreview(textWithResolvedMentions(e.body, mentionsLocal), e.type);
   await db.marcarConversa(e.organizationId, conversationId, preview, e.sentAt, e.direction);
 
 
-  if (e.direction === "inbound" && grupoLiberaIa(group.iaResponde) && result.messageId) {
+  if (e.direction === "inbound" && groupAllowsAi(group.iaResponde) && result.messageId) {
     await db.pedirDespachoDeIa({
       organizationId: e.organizationId,
       conversationId,
@@ -159,7 +159,7 @@ export async function gravarMensagemDeGrupo(
 }
 
 /** Implementação real. `admin` é service role: toda consulta filtra `organization_id`. */
-export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
+export function createGroupIngestDb(admin: SupabaseClient): GroupIngestDb {
   return {
     async grupoLigado(org, session, chatId) {
       const { data, error } = await admin
@@ -346,7 +346,7 @@ export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
           phone_number: string | null;
           wa_lid: string | null;
         }>) {
-          const nameLocal2 = nomeDoContato(rowLocal);
+          const nameLocal2 = contactName(rowLocal);
           if (!nameLocal2) continue;
           if (rowLocal.wa_lid) nameByLid.set(rowLocal.wa_lid, nameLocal2);
           if (rowLocal.phone_number) {
@@ -415,7 +415,7 @@ export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
     },
 
     async marcarConversa(org, conversationId, preview, whenLocal3, direction) {
-      await marcarConversaComMensagem(admin, {
+      await markConversationWithMessage(admin, {
         organizationId: org,
         conversationId,
         direction,

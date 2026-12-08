@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { processarConversao } from "./envio.handler";
-import { lerRegistro } from "./registro-de-envio";
-import { ehEventoDeEtapaMeta, lerRegraMetaDaEtapa } from "./regras-meta";
+import { processConversion } from "./envio.handler";
+import { readRecord } from "./registro-de-envio";
+import { isMetaStageEvent, readMetaStageRule } from "./regras-meta";
 
 const KEY = "conversoes.etapa_meta";
 const ignore = (detail: string): HandlerResult => ({
@@ -18,7 +18,7 @@ async function send(
   occurredIn: string,
   eventMeta: string,
 ): Promise<HandlerResult> {
-  const result = await processarConversao(row, { ocorridoEm: occurredIn, evento: event, eventoMeta: eventMeta });
+  const result = await processConversion(row, { ocorridoEm: occurredIn, evento: event, eventoMeta: eventMeta });
   return { ...result, consumer_key: KEY };
 }
 
@@ -28,8 +28,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   try {
     if (row.event_type === "ad_conversion.retry_requested") {
       const eventLocal = row.payload.event_name;
-      if (!ehEventoDeEtapaMeta(eventLocal)) return ignore("outro_evento");
-      const record = await lerRegistro(admin, row.organization_id, row.entity_id, eventLocal);
+      if (!isMetaStageEvent(eventLocal)) return ignore("outro_evento");
+      const record = await readRecord(admin, row.organization_id, row.entity_id, eventLocal);
       if (record?.status === "sent") return ignore("ja_enviada");
       if (!record?.event_occurred_at || !record.meta_event_name)
         return ignore("sem_etapa_registrada");
@@ -41,11 +41,11 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     if (!stageId.success || !row.created_at || !Number.isFinite(Date.parse(row.created_at)))
       return ignore("sem_etapa_ou_data");
 
-    const rule = await lerRegraMetaDaEtapa(admin, row.organization_id, stageId.data);
+    const rule = await readMetaStageRule(admin, row.organization_id, stageId.data);
     if (!rule || !rule.enabled) return ignore("etapa_sem_regra_meta");
-    if (!ehEventoDeEtapaMeta(rule.eventName)) return ignore("regra_invalida");
+    if (!isMetaStageEvent(rule.eventName)) return ignore("regra_invalida");
 
-    const recordLocal = await lerRegistro(admin, row.organization_id, row.entity_id, rule.eventName);
+    const recordLocal = await readRecord(admin, row.organization_id, row.entity_id, rule.eventName);
     if (recordLocal?.status === "sent") return ignore("ja_enviada");
     if (recordLocal?.event_occurred_at && recordLocal.meta_event_name)
       return await send(
@@ -80,7 +80,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
 }
 
-export const conversaoDeEtapaMetaHandler: EventHandler = {
+export const metaStageConversionHandler: EventHandler = {
   key: KEY,
   naOrgParada: "pula",
   events: ["lead.stage_changed", "ad_conversion.retry_requested"],

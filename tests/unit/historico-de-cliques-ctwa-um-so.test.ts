@@ -9,19 +9,19 @@ const ROOT_APP = join(ROOT, "app");
 const TESTID = "historico-de-cliques-ctwa";
 
 const COMPONENT_PANEL = "app/app/settings/conversoes/_historicoCliques.tsx";
-const WAIT = "esperarARevelacao(";
+const WAIT = "waitForReveal(";
 
 
-export type Leitura = {
+export type Read = {
 
   linha: number;
 
   protegida: boolean;
 };
 
-export function leiturasDoTestid(source: string, testid = TESTID): Leitura[] {
+export function testIdReads(source: string, testid = TESTID): Read[] {
   const rows = source.split("\n");
-  const readings: Leitura[] = [];
+  const readings: Read[] = [];
   let lastClick = -1;
 
   rows.forEach((row, index) => {
@@ -52,27 +52,27 @@ describe("CTWA click history is one, read after disclosure (#4618)", () => {
       'await page.getByRole("link", { name: "Histórico de envios" }).click();',
       'const painel = page.getByTestId("historico-de-cliques-ctwa");',
     ].join("\n");
-    expect(leiturasDoTestid(withoutWait)).toEqual([{ linha: 3, protegida: false }]);
+    expect(testIdReads(withoutWait)).toEqual([{ linha: 3, protegida: false }]);
 
     const withWait = [
       'await page.getByRole("link", { name: "Histórico de envios" }).click();',
-      "await esperarARevelacao(page);",
+      "await waitForReveal(page);",
       'const painel = page.getByTestId("historico-de-cliques-ctwa");',
     ].join("\n");
-    expect(leiturasDoTestid(withWait)).toEqual([{ linha: 3, protegida: true }]);
+    expect(testIdReads(withWait)).toEqual([{ linha: 3, protegida: true }]);
 
 
 
     const withoutClick = 'const painel = page.getByTestId("historico-de-cliques-ctwa");';
-    expect(leiturasDoTestid(withoutClick)).toEqual([{ linha: 1, protegida: true }]);
+    expect(testIdReads(withoutClick)).toEqual([{ linha: 1, protegida: true }]);
 
 
     const waitBeforeDoClick = [
-      "await esperarARevelacao(page);",
+      "await waitForReveal(page);",
       'await page.getByRole("link", { name: "Histórico de envios" }).click();',
       'const painel = page.getByTestId("historico-de-cliques-ctwa");',
     ].join("\n");
-    expect(leiturasDoTestid(waitBeforeDoClick)).toEqual([{ linha: 3, protegida: false }]);
+    expect(testIdReads(waitBeforeDoClick)).toEqual([{ linha: 3, protegida: false }]);
   });
 
   it("no spec reads the panel after a click without waiting for the reveal", () => {
@@ -83,7 +83,7 @@ describe("CTWA click history is one, read after disclosure (#4618)", () => {
     for (const spec of specs) {
       const source = readFileSync(spec, "utf8");
       if (!source.includes(TESTID)) continue;
-      for (const reading of leiturasDoTestid(source)) {
+      for (const reading of testIdReads(source)) {
         if (reading.protegida) continue;
         pending.push(
           `${spec.slice(ROOT.length + 1)}:${reading.linha} — lê \`${TESTID}\` depois de um clique sem ` +
@@ -108,6 +108,6 @@ describe("CTWA click history is one, read after disclosure (#4618)", () => {
     ]);
 
     const page = readFileSync(join(ROOT, "app/app/settings/conversoes/page.tsx"), "utf8");
-    expect(page.match(/<HistoricoDeCliques\b/g) ?? []).toHaveLength(1);
+    expect(page.match(/<ClickHistory\b/g) ?? []).toHaveLength(1);
   });
 });

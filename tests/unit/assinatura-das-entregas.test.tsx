@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateComportamento: vi.fn() }));
-vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateModuloDaInstalacao: vi.fn() }));
+vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateBehavior: vi.fn() }));
+vi.mock("@/app/actions/settings/updateModuloDaInstalacao", () => ({ updateInstallationModule: vi.fn() }));
 
-import { FormularioDeComportamento, type AssinaturaNaTela } from "@/app/admin/(protected)/sistema/_form";
+import { BehaviorForm, type DisplaySubscription } from "@/app/admin/(protected)/sistema/_form";
 import {
-  JANELA_DAS_ENTREGAS_EM_DIAS,
-  lerAssinaturaDasEntregas,
-  responderAssinatura,
+  DELIVERY_WINDOW_DAYS,
+  readDeliverySignature,
+  evaluateDeliverySignatures,
 } from "@/lib/channels/assinatura-das-entregas";
-import type { ComportamentoDaInstalacao } from "@/lib/instalacao/comportamento";
+import type { InstallationBehavior } from "@/lib/instalacao/comportamento";
 
 const T_1 = "2026-10-05T10:00:00.000Z";
 const T_2 = "2026-10-05T11:00:00.000Z";
@@ -19,31 +19,31 @@ const T_3 = "2026-10-05T12:00:00.000Z";
 describe("the yes rule", () => {
   it("only signed on the window: yes", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: null }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: null }).assinadas,
     ).toBe(true);
   });
 
   it("only without signature: no", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: T_3 }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: T_3 }).assinadas,
     ).toBe(false);
   });
 
   it("no delivery: no opinion", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: null }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: null }).assinadas,
     ).toBeNull();
   });
 
   it("the ones without signature are all from BEFORE the first one signed (who updated): yes", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T_2, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: T_2, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 }).assinadas,
     ).toBe(true);
   });
 
   it("arrived without signature AFTER the first signed, even before the last (two numbers): no", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_2 }).assinadas,
+      evaluateDeliverySignatures({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_2 }).assinadas,
     ).toBe(false);
   });
 });
@@ -79,10 +79,10 @@ describe("reading deliveries", () => {
       { data: { received_at: T_3 }, error: null },
       { data: { received_at: T_1 }, error: null },
     ]);
-    const r = await lerAssinaturaDasEntregas(admin, now);
+    const r = await readDeliverySignature(admin, now);
     expect(r).toEqual({ assinadas: true, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 });
 
-    const since = new Date(now.getTime() - JANELA_DAS_ENTREGAS_EM_DIAS * 86_400_000).toISOString();
+    const since = new Date(now.getTime() - DELIVERY_WINDOW_DAYS * 86_400_000).toISOString();
     expect(queries).toHaveLength(3);
     for (const c of queries) {
       expect(c).toContainEqual(["from", "webhook_events_log"]);
@@ -104,23 +104,23 @@ describe("reading deliveries", () => {
       { data: null, error: null },
       { data: null, error: null },
     ]);
-    expect(await lerAssinaturaDasEntregas(admin, now)).toBeNull();
+    expect(await readDeliverySignature(admin, now)).toBeNull();
   });
 });
 
-const DISABLED: ComportamentoDaInstalacao = {
+const DISABLED: InstallationBehavior = {
   orcamento_de_ia: "on",
   exigir_assinatura_no_webhook: false,
   divulgacao_de_pagamento: "inject",
   promessa_semantica: false,
 };
-const YES: AssinaturaNaTela = { assinadas: true, ultimaAssinada: "06/10/2026, 09:00", ultimaSemAssinatura: null };
+const YES: DisplaySubscription = { assinadas: true, ultimaAssinada: "06/10/2026, 09:00", ultimaSemAssinatura: null };
 
 describe("the screen, next to the switch", () => {
   afterEach(cleanup);
 
   it("yes + switch off: tells you when it was last and suggests turning it on", () => {
-    render(<FormularioDeComportamento inicial={DISABLED} assinatura={YES} />);
+    render(<BehaviorForm inicial={DISABLED} assinatura={YES} />);
     const block = screen.getByTestId("assinatura-das-entregas").textContent;
     expect(block).toContain("The latest WhatsApp deliveries arrived signed: yes (last one on 06/10/2026, 09:00).");
     expect(block).toContain("You can turn it on: WhatsApp already signs.");
@@ -128,14 +128,14 @@ describe("the screen, next to the switch", () => {
 
   it("yes + switch already connected: no suggest", () => {
     render(
-      <FormularioDeComportamento inicial={{ ...DISABLED, exigir_assinatura_no_webhook: true }} assinatura={YES} />,
+      <BehaviorForm inicial={{ ...DISABLED, exigir_assinatura_no_webhook: true }} assinatura={YES} />,
     );
     expect(screen.getByTestId("assinatura-das-entregas").textContent).not.toContain("Pode ligar");
   });
 
   it("no: says no, shows both dates and does not suggest", () => {
     render(
-      <FormularioDeComportamento
+      <BehaviorForm
         inicial={DISABLED}
         assinatura={{ assinadas: false, ultimaAssinada: "05/10/2026, 08:00", ultimaSemAssinatura: "06/10/2026, 10:00" }}
       />,
@@ -148,7 +148,7 @@ describe("the screen, next to the switch", () => {
   });
 
   it("reading failed: the screen says nothing", () => {
-    render(<FormularioDeComportamento inicial={DISABLED} assinatura={null} />);
+    render(<BehaviorForm inicial={DISABLED} assinatura={null} />);
     expect(screen.queryByTestId("assinatura-das-entregas")).toBeNull();
   });
 });

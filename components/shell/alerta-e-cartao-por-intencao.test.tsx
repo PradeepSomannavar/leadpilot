@@ -52,15 +52,15 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
 }));
 vi.mock("@/lib/navigation/interface", () => ({
-  destinosDaInterface: () => [{ href: "/app/ai/inbox" }],
+  interfaceDestinations: () => [{ href: "/app/ai/inbox" }],
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
-vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useSonsDaCentral: () => undefined }));
+vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useCentralSounds: () => undefined }));
 
 import Link from "next/link";
 
 import { AlertsBell } from "./AlertsBell";
-import { AvisoDePropostaEmDestaque } from "./AvisoDePropostaEmDestaque";
+import { FeaturedProposalNotice } from "./AvisoDePropostaEmDestaque";
 
 const CENTER = "/app/ai/inbox";
 
@@ -109,9 +109,9 @@ describe("#3170 — the shell requests the destination through intent, not mount
 
   it("Proposal card: appearing does not request the destination — focusing the link does", () => {
     box.data = openItems([]);
-    const { rerender } = render(<AvisoDePropostaEmDestaque />);
+    const { rerender } = render(<FeaturedProposalNotice />);
     box.data = openItems([NEW]);
-    rerender(<AvisoDePropostaEmDestaque />);
+    rerender(<FeaturedProposalNotice />);
 
     const card = screen.getByTestId("aviso-proposta-destaque");
     expect(card).toBeTruthy();

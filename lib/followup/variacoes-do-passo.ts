@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { colisoesNaJanela, type RecentCopy } from "@/lib/agent-engine/spinning/engine";
+import { collisionsInWindow, type RecentCopy } from "@/lib/agent-engine/spinning/engine";
 import type { SpinningKnobs } from "@/lib/agent-engine/spinning/defaults";
 
 
@@ -9,7 +9,7 @@ import type { SpinningKnobs } from "@/lib/agent-engine/spinning/defaults";
 type SendEvent = { event_type?: string | null };
 
 
-export function redacoesDoPasso(config: {
+export function stepWordings(config: {
   body: string;
   variacoes?: readonly string[] | null;
 }): string[] {
@@ -20,16 +20,16 @@ export function redacoesDoPasso(config: {
 }
 
 
-export function redacaoDaVez(
+export function currentWording(
   wordings: readonly string[],
   seed: string,
   sent: number,
 ): string {
-  return redacoesNaOrdemDaVez(wordings, seed, sent)[0]!;
+  return wordingsInRotationOrder(wordings, seed, sent)[0]!;
 }
 
 
-export function redacoesNaOrdemDaVez(
+export function wordingsInRotationOrder(
   wordingsLocal: readonly string[],
   seedLocal: string,
   sentLocal: number,
@@ -41,14 +41,14 @@ export function redacoesNaOrdemDaVez(
 }
 
 
-export function redacaoQuePassaNaJanela(
+export function wordingAllowedInWindow(
   wordingsLocal2: readonly string[],
   windowLocal: readonly RecentCopy[],
   knobs: SpinningKnobs,
 ): string | null {
   let best: { redacao: string; colisoes: number } | null = null;
   for (const wordingLocal2 of wordingsLocal2) {
-    const collisions = colisoesNaJanela({ candidate: wordingLocal2, window: [...windowLocal], knobs });
+    const collisions = collisionsInWindow({ candidate: wordingLocal2, window: [...windowLocal], knobs });
     if (best === null || collisions < best.colisoes) best = { redacao: wordingLocal2, colisoes: collisions };
   }
   if (best === null || best.colisoes >= knobs.repetitionThreshold) return null;
@@ -56,7 +56,7 @@ export function redacaoQuePassaNaJanela(
 }
 
 
-export function enviosJaFeitos(events: readonly SendEvent[]): number {
+export function previousSends(events: readonly SendEvent[]): number {
   let sentLocal2 = 0;
   for (const event of events) if (event.event_type === "action_sent") sentLocal2++;
   return sentLocal2;

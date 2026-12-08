@@ -4,7 +4,7 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function nomesDosAtendentes(
+export async function agentNames(
   orgId: string,
   userIds: Array<string | null | undefined>,
 ): Promise<Map<string, string | null>> {
@@ -18,14 +18,14 @@ export async function nomesDosAtendentes(
     return new Map();
   }
 
-  return nomesDosAtendentesCom(createAdminClient(), orgId, uniqueItems);
+  return agentNamesWith(createAdminClient(), orgId, uniqueItems);
 }
 
 /**
  * O mesmo, com o admin client de quem chama — o MCP já recebe um no contexto
  * (`ctx.supabase`). A regra de vínculo é a mesma:
  */
-export async function nomesDosAtendentesCom(
+export async function agentNamesWith(
   admin: SupabaseClient,
   orgId: string,
   userIds: Array<string | null | undefined>,
@@ -61,7 +61,7 @@ export async function nomesDosAtendentesCom(
   }
 }
 
-export async function membrosDaOrganizacao(
+export async function organizationMembers(
   admin: SupabaseClient,
   orgId: string,
   ids: string[],

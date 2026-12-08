@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  diaDeHojeLocal,
-  diaDeclaradoJaComecou,
+  localDateToday,
+  hasDeclaredDayStarted,
   pacingKnobsUpdateSchema,
 } from "@/lib/ai/pacing-knobs";
 
@@ -119,15 +119,15 @@ describe("the pair — without it, 'accept all' would satisfy the file above", (
 
   it("the rule, with the clock injected: the border is the UTC day of now + 2pm", () => {
     const now = new Date("2026-09-04T00:30:00.000Z");
-    expect(diaDeclaradoJaComecou("2026-09-04T12:00:00.000Z", now)).toBe(true);
-    expect(diaDeclaradoJaComecou("2026-09-05T12:00:00.000Z", now)).toBe(false);
+    expect(hasDeclaredDayStarted("2026-09-04T12:00:00.000Z", now)).toBe(true);
+    expect(hasDeclaredDayStarted("2026-09-05T12:00:00.000Z", now)).toBe(false);
   });
 });
 
 describe("the field limit cannot offer what the server refuses", () => {
   it("`max` is the LOCAL day — at 10pm in São Paulo it stopped offering tomorrow", () => {
     clockIn("2026-09-04T01:00:00.000Z");
-    expect(diaDeHojeLocal()).toBe("2026-09-03");
+    expect(localDateToday()).toBe("2026-09-03");
 
 
     expect(new Date().toISOString().slice(0, 10)).toBe("2026-09-04");
@@ -141,7 +141,7 @@ describe("the field limit cannot offer what the server refuses", () => {
     const maxOfField = /max=\{([^}]*)\}/.exec(sheet)?.[1] ?? "";
     expect(maxOfField, "AntiBanSheet perdeu o `max` do campo de data").not.toBe("");
     expect(
-      maxOfField.includes("diaDeHojeLocal"),
+      maxOfField.includes("localDateToday"),
       `o \`max\` do campo voltou a ser calculado fora do fuso local: ${maxOfField}`,
     ).toBe(true);
   });
@@ -151,7 +151,7 @@ describe("the field limit cannot offer what the server refuses", () => {
     for (let h = 0; h < 24; h++) {
       const hh = String(h).padStart(2, "0");
       clockIn(`2026-09-03T${hh}:15:00.000Z`);
-      const offered = diaDeHojeLocal();
+      const offered = localDateToday();
       if (!save(offered).success) refused.push(`${hh}:15 UTC (max ${offered})`);
       vi.useRealTimers();
     }

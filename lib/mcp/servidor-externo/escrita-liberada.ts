@@ -1,16 +1,16 @@
 
 
 
-export const BOLSO_ESCRITA_LIBERADA = "mcp_externo_escrita";
+export const WRITE_ALLOWLIST_SETTINGS_KEY = "mcp_externo_escrita";
 
 /** A conexão do servidor COMPARTILHADO da organização (`../carregar.ts`). */
-export const CONEXAO_COMPARTILHADA = "compartilhado";
+export const SHARED_CONNECTION = "compartilhado";
 
 
-export const RECUSA_ESCRITA_NAO_LIBERADA = "escrita_nao_liberada";
+export const WRITE_NOT_ALLOWED_REJECTION = "escrita_nao_liberada";
 
 
-export interface EscritaLiberada {
+export interface WriteAllowlist {
 
   readonly conexoes: Readonly<Record<string, readonly string[]>>;
 }
@@ -22,7 +22,7 @@ const NAME_OF_PROTOCOL = /^[A-Za-z0-9_-]{1,64}$/;
 const WORDS_OF_ALL = new Set(["*", "all", "todos", "tudo", "qualquer", "any"]);
 
 
-export function ehCuringaDeEscrita(name: unknown): boolean {
+export function isWriteWildcard(name: unknown): boolean {
   if (typeof name !== "string") return false;
   const normalized = name.trim().toLowerCase();
   if (normalized === "") return false;
@@ -40,7 +40,7 @@ function namesExplicit(raw: unknown): string[] {
     if (typeof item !== "string") continue;
     const name = item.trim();
     if (!NAME_OF_PROTOCOL.test(name)) continue;
-    if (ehCuringaDeEscrita(name)) continue;
+    if (isWriteWildcard(name)) continue;
     seen.add(name);
   }
   return [...seen];
@@ -50,11 +50,11 @@ function namesExplicit(raw: unknown): string[] {
  * A liberação registrada em `settings`, já filtrada. Bolso ausente, malformado
  * ou com curinga devolve listas vazias — e lista vazia é "nada liberado", que é …
  */
-export function lerEscritaLiberada(settings: unknown): EscritaLiberada {
+export function readWriteAllowlist(settings: unknown): WriteAllowlist {
   if (typeof settings !== "object" || settings === null) {
     return { conexoes: {} };
   }
-  const raw = (settings as Record<string, unknown>)[BOLSO_ESCRITA_LIBERADA];
+  const raw = (settings as Record<string, unknown>)[WRITE_ALLOWLIST_SETTINGS_KEY];
   if (typeof raw !== "object" || raw === null) {
     return { conexoes: {} };
   }
@@ -72,12 +72,12 @@ export function lerEscritaLiberada(settings: unknown): EscritaLiberada {
 }
 
 
-export function escritasLiberadasDaConexao(config: EscritaLiberada, connection: string): string[] {
+export function connectionWriteAllowlist(config: WriteAllowlist, connection: string): string[] {
   return [...(config.conexoes[connection] ?? [])];
 }
 
 
-export function escritaLiberada(
+export function isWriteAllowed(
   released: readonly string[] | undefined,
   tool: string,
 ): boolean {
@@ -85,21 +85,21 @@ export function escritaLiberada(
 }
 
 
-export function recusaDaEscritaNaoLiberada(
+export function writeNotAllowedRejection(
   tool: string,
   connection: string,
 ): { permitido: false; erro: string; motivo: string; mensagem: string } {
   return {
     permitido: false,
-    erro: RECUSA_ESCRITA_NAO_LIBERADA,
-    motivo: RECUSA_ESCRITA_NAO_LIBERADA,
+    erro: WRITE_NOT_ALLOWED_REJECTION,
+    motivo: WRITE_NOT_ALLOWED_REJECTION,
     mensagem:
       `the tool "${tool}" isn't enabled for writing on this company's connection "${connection}". Don't repeat the call: complete through the conversation what doesn't depend on it and tell the customer the team will finish this action.`,
   };
 }
 
 
-export function mesclarEscritaLiberada(
+export function mergeWriteAllowlist(
   settings: unknown,
   entry: { conexoes?: Readonly<Record<string, readonly string[]>> },
 ): Record<string, unknown> {
@@ -115,20 +115,20 @@ export function mesclarEscritaLiberada(
   }
 
   if (Object.keys(connections).length === 0) {
-    delete current[BOLSO_ESCRITA_LIBERADA];
+    delete current[WRITE_ALLOWLIST_SETTINGS_KEY];
     return current;
   }
-  return { ...current, [BOLSO_ESCRITA_LIBERADA]: { conexoes: connections } };
+  return { ...current, [WRITE_ALLOWLIST_SETTINGS_KEY]: { conexoes: connections } };
 }
 
 
-export function separarNomesDigitados(text: string): { nomes: string[]; curingas: string[] } {
+export function splitEnteredNames(text: string): { nomes: string[]; curingas: string[] } {
   const names: string[] = [];
   const wildcards: string[] = [];
   for (const piece of text.split(/[\n,;]+/)) {
     const name = piece.trim();
     if (name === "") continue;
-    if (ehCuringaDeEscrita(name)) {
+    if (isWriteWildcard(name)) {
       wildcards.push(name);
       continue;
     }

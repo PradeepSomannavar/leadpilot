@@ -58,7 +58,7 @@ function normalizeSearch(s: string): string {
     .toLowerCase();
 }
 
-export function GruposSheet({
+export function GroupsSheet({
   channelId,
   onClose,
 }: {

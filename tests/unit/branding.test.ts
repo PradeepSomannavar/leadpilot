@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { prefixoDoArquivo } from "@/components/auth/RecoveryCodesPanel";
+import { filePrefix } from "@/components/auth/RecoveryCodesPanel";
 import { DEFAULT_APP_NAME, resolveBranding } from "@/lib/branding";
 
 const ROOT = process.cwd();
@@ -79,7 +79,7 @@ describe("white-label guard (self-host)", () => {
   });
 
   it("client components are branded by PROP, not by browser-only font", () => {
-    expect(layoutRoot).toMatch(/<MarcaDaInstalacaoProvider\s+marca=\{/);
+    expect(layoutRoot).toMatch(/<InstallationBrandingProvider\s+marca=\{/);
     expect(layoutRoot).toMatch(/<MarcaDosClientComponents>\s*\n\s*<ThemeProvider>\{children\}/);
   });
 });
@@ -87,21 +87,21 @@ describe("white-label guard (self-host)", () => {
 describe("recovery codes file name", () => {
 
   it("derives the prefix from the brand, without accent and without space", () => {
-    expect(prefixoDoArquivo("Vendas Turbo")).toBe("vendas-turbo");
-    expect(prefixoDoArquivo("Ótima Gestão")).toBe("otima-gestao");
-    expect(prefixoDoArquivo(DEFAULT_APP_NAME)).toBe("deskcommcrm");
+    expect(filePrefix("Vendas Turbo")).toBe("vendas-turbo");
+    expect(filePrefix("Ótima Gestão")).toBe("otima-gestao");
+    expect(filePrefix(DEFAULT_APP_NAME)).toBe("deskcommcrm");
   });
 
   it("does not return dangling or repeated hyphens", () => {
 
-    expect(prefixoDoArquivo("  Acme // CRM!  ")).toBe("acme-crm");
+    expect(filePrefix("  Acme // CRM!  ")).toBe("acme-crm");
   });
 
   it("falls in 'crm' when the tag has no usable character", () => {
 
 
-    expect(prefixoDoArquivo("🚀")).toBe("crm");
-    expect(prefixoDoArquivo("")).toBe("crm");
+    expect(filePrefix("🚀")).toBe("crm");
+    expect(filePrefix("")).toBe("crm");
   });
 });
 

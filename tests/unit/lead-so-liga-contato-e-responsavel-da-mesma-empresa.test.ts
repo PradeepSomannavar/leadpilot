@@ -116,7 +116,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { montaPayloadDoClone, type OrigemParaClonar } from "@/lib/leads/clonar-para-funil";
+import { buildClonePayload, type CloneSource } from "@/lib/leads/clonar-para-funil";
 import { crmCreateLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 
 const ctx = {
@@ -313,7 +313,7 @@ describe("RLS refusal of crm_leads (42501) becomes 403, not 500", () => {
 });
 
 describe("clone to another funnel: the owner comes from the ORIGIN", () => {
-  const origin = (owner: string): OrigemParaClonar =>
+  const origin = (owner: string): CloneSource =>
     ({
       id: LEAD,
       pipeline_id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
@@ -322,11 +322,11 @@ describe("clone to another funnel: the owner comes from the ORIGIN", () => {
       contact_id: CONTACT,
       owner_user_id: owner,
       owner_agent_id: null,
-    }) as OrigemParaClonar;
+    }) as CloneSource;
   const stage = { id: STAGE, pipeline_id: PIPELINE } as never;
 
   it("owner disconnected: the clone is born WITHOUT an owner, and the timeline says why — never 422", async () => {
-    await createLeadHandler(database as never, ctx, montaPayloadDoClone(origin(DISABLED), stage));
+    await createLeadHandler(database as never, ctx, buildClonePayload(origin(DISABLED), stage));
     expect(leadsRecorded()).toHaveLength(1);
     expect(firstLead().valores).toMatchObject({
       owner_user_id: null,
@@ -341,7 +341,7 @@ describe("clone to another funnel: the owner comes from the ORIGIN", () => {
   });
 
   it("owner still active: the clone maintains the owner, without extra activity", async () => {
-    await createLeadHandler(database as never, ctx, montaPayloadDoClone(origin(ATTENDANT), stage));
+    await createLeadHandler(database as never, ctx, buildClonePayload(origin(ATTENDANT), stage));
     expect(firstLead().valores).toMatchObject({ owner_user_id: ATTENDANT, owner_kind: "user" });
     expect(vi.mocked(emitLeadActivity)).not.toHaveBeenCalled();
   });

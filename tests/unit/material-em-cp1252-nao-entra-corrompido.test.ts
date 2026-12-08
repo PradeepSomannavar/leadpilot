@@ -45,7 +45,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ErroDeExtracao, extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
+import { ExtractionError, extractFileText } from "@/lib/ai/rag/ingest/documento";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
@@ -70,7 +70,7 @@ describe("the collection material saved in cp1252", () => {
       "Política de troca: devolução em até 7 dias corridos.\nAção, coração, cabeça e avô.\n";
     servindo(cp1252(original));
 
-    const { texto: text } = await extrairTextoDoArquivo("org/material.txt", "txt");
+    const { texto: text } = await extractFileText("org/material.txt", "txt");
 
 
     expect(text).toBe(original.trim());
@@ -82,7 +82,7 @@ describe("the collection material saved in cp1252", () => {
     const original = "---\ntitulo: Política de devolução\n---\n\nAção de troca: até 7 dias.\n";
     servindo(cp1252(original));
 
-    const { texto: text, extensao: extension } = await extrairTextoDoArquivo("org/material.md", "md");
+    const { texto: text, extensao: extension } = await extractFileText("org/material.md", "md");
 
     expect(extension).toBe("md");
     expect(text).toBe("Ação de troca: até 7 dias.");
@@ -95,7 +95,7 @@ describe("what was already working correctly continues to work the same way", ()
     const original = "Política de troca: devolução em até 7 dias.\n";
     servindo(Buffer.from(original, "utf8"));
 
-    const { texto: text } = await extrairTextoDoArquivo("org/material.txt", "txt");
+    const { texto: text } = await extractFileText("org/material.txt", "txt");
 
     expect(text).toBe(original.trim());
   });
@@ -108,7 +108,7 @@ describe("what was already working correctly continues to work the same way", ()
       Buffer.concat([limpo.subarray(0, medium), Buffer.from([0x92]), limpo.subarray(medium)]),
     );
 
-    const { texto: text } = await extrairTextoDoArquivo("org/material.txt", "txt");
+    const { texto: text } = await extractFileText("org/material.txt", "txt");
 
     expect(
       (text.match(/Action/g) ?? []).length,
@@ -120,7 +120,7 @@ describe("what was already working correctly continues to work the same way", ()
   it("the UTF-8 BOM does not become a character at the beginning of the text", async () => {
     servindo(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("Action", "utf8")]));
 
-    const { texto: text } = await extrairTextoDoArquivo("org/material.md", "md");
+    const { texto: text } = await extractFileText("org/material.md", "md");
 
     expect(text).toBe("Action");
   });
@@ -130,10 +130,10 @@ describe("what is not text is REFUSED, never indexed as junk", () => {
   it("the binary renamed to .md becomes an extraction error, not unreadable material", async () => {
     servindo(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xe7, 0x9c, 0xff]));
 
-    await expect(extrairTextoDoArquivo("org/planilha.md", "md")).rejects.toBeInstanceOf(
-      ErroDeExtracao,
+    await expect(extractFileText("org/planilha.md", "md")).rejects.toBeInstanceOf(
+      ExtractionError,
     );
-    await expect(extrairTextoDoArquivo("org/planilha.md", "md")).rejects.toThrow(
+    await expect(extractFileText("org/planilha.md", "md")).rejects.toThrow(
       /couldn't read this file as text/i,
     );
   });
@@ -141,8 +141,8 @@ describe("what is not text is REFUSED, never indexed as junk", () => {
   it(".txt saved in UTF-16 by Notepad is also rejected", async () => {
     servindo(Buffer.from("\uFEFFPolítica de troca: ação em até 7 dias.\n", "utf16le"));
 
-    await expect(extrairTextoDoArquivo("org/material.txt", "txt")).rejects.toBeInstanceOf(
-      ErroDeExtracao,
+    await expect(extractFileText("org/material.txt", "txt")).rejects.toBeInstanceOf(
+      ExtractionError,
     );
   });
 });

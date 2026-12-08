@@ -5,19 +5,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ResultadoVendaPeloCanal =
+export type SaleByChannelResult =
   | { ok: true }
   | {
       ok: false;
       error: "validation_failed" | "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "mfa_required" | "erro_ao_gravar";
     };
 
-export async function definirVendaPeloCanal(enable: boolean): Promise<ResultadoVendaPeloCanal> {
+export async function setSaleByChannel(enable: boolean): Promise<SaleByChannelResult> {
   // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
@@ -28,10 +28,10 @@ export async function definirVendaPeloCanal(enable: boolean): Promise<ResultadoV
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
   // Same guard as the screen and the other Conversion actions.
-  if (!podeAdministrarEmpresa(user, org)) {
+  if (!canManageCompany(user, org)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
   const { data: current, error: readError } = await admin

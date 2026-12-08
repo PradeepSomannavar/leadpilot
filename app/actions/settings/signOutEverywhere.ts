@@ -4,16 +4,16 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import {
-  invalidarSessao,
-  invalidarUsuario,
-  sessaoDosCookies,
-  type SessaoDosCookies,
+  invalidateSession,
+  invalidateUser,
+  cookieSession,
+  type SessionFromCookies,
 } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
-import { encerrarPushDeTodosOsAparelhos } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
+import { endPushOnAllDevices } from "@/lib/notifications/encerrar-push-de-todos-os-aparelhos";
 import { cookies, headers } from "next/headers";
 import { logger } from "@/lib/logger";
-import { esquecerDispositivosConfiaveis } from "@/lib/auth/dispositivo-confiavel";
+import { forgetTrustedDevices } from "@/lib/auth/dispositivo-confiavel";
 
 /** Signing out of all devices also dismisses their alerts: */
 export async function signOutEverywhere(): Promise<void> {
@@ -25,10 +25,10 @@ export async function signOutEverywhere(): Promise<void> {
   const requestId = hdrs.get("x-request-id");
 
   if (user) {
-    await encerrarPushDeTodosOsAparelhos(user.id, requestId);
+    await endPushOnAllDevices(user.id, requestId);
     // Signing out everywhere starts over: no browser stays exempt from
     // entering the code.
-    await esquecerDispositivosConfiaveis(user.id).catch((e: unknown) =>
+    await forgetTrustedDevices(user.id).catch((e: unknown) =>
       logger.warn("dispositivos_confiaveis_signout_global_failed", {
         userId: user.id,
         message: e instanceof Error ? e.message : String(e),
@@ -36,9 +36,9 @@ export async function signOutEverywhere(): Promise<void> {
     );
   }
 
-  let session: SessaoDosCookies | null = null;
+  let session: SessionFromCookies | null = null;
   try {
-    session = sessaoDosCookies((await cookies()).getAll());
+    session = cookieSession((await cookies()).getAll());
   } catch {
     // Outside a request there is no cookie to forget; sign-out still happens,
     // and `invalidarUsuario` below clears the user's cache.
@@ -47,8 +47,8 @@ export async function signOutEverywhere(): Promise<void> {
 
   // #3696: this applies to all the user's sessions, so invalidate by
   // IDENTITY, not just the session that initiated sign-out.
-  if (user) invalidarUsuario(user.id);
-  if (session) invalidarSessao(session.chave);
+  if (user) invalidateUser(user.id);
+  if (session) invalidateSession(session.chave);
 
   if (user) {
     await audit({

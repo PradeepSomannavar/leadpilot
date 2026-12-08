@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, it, vi } from "vitest";
 
-import { enviarPelaContaDaOrganizacao, verificarDominioNaResend } from "./resend-da-organizacao";
+import { sendThroughOrganizationAccount, verifyDomainInResend } from "./resend-da-organizacao";
 
 it("SDK delivers each account's sender and key to the receiver without mixing organizations", async () => {
   const receivedItems: { metodo: string; caminho: string; authHash: string; corpo: unknown }[] = [];
@@ -38,11 +38,11 @@ it("SDK delivers each account's sender and key to the receiver without mixing or
   vi.stubEnv("RESEND_BASE_URL", `http://127.0.0.1:${addressLocal.port}`);
   try {
     await expect(
-      verificarDominioNaResend("re_sintetica_org_a", "envio@empresa-a.example"),
+      verifyDomainInResend("re_sintetica_org_a", "envio@empresa-a.example"),
     ).resolves.toEqual({ ok: true });
     for (const org of ["a", "b"]) {
       await expect(
-        enviarPelaContaDaOrganizacao(
+        sendThroughOrganizationAccount(
           { apiKey: `re_sintetica_org_${org}`, fromEmail: `envio@empresa-${org}.example` },
           {
             to: `cliente-${org}@destino.example`,

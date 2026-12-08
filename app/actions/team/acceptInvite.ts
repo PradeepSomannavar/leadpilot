@@ -3,7 +3,7 @@
 import { permanentAccessError, readSupportContext } from "@/lib/impersonate/support";
 import { redirect } from "next/navigation";
 
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
+import { applyInvitation } from "@/lib/auth/aplicar-convite";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,7 +44,7 @@ export async function acceptInviteAction(token: string): Promise<AcceptInviteRes
   }
 
   // Organization, role, and inviter come EXCLUSIVELY from the signed token; the user comes from the JWT.
-  const result = await aplicarConvite({ userId: user.id, payload });
+  const result = await applyInvitation({ userId: user.id, payload });
   if (!result.ok) return { ok: false, error: result.motivo };
 
   redirect("/app");

@@ -44,7 +44,7 @@ function followupWhen(iso: string, t: (texto: string) => string): string {
  * #2035 (Parte 1) — o destino do item "demanda aberta sem próximo passo".
  * Com conversa, abre a conversa VIGENTE da demanda no inbox;
  */
-export function destinoDaDemandaSemPasso(demanda: {
+export function requestWithoutNextStepDestination(demanda: {
   conversation_id: string | null;
   contact_id: string;
 }): string {
@@ -111,7 +111,7 @@ export function RiskRadarList() {
             {semPasso.slice(0, 8).map((d) => (
               <li key={d.id} className="flex items-baseline justify-between gap-3 text-xs max-md:items-center">
                 <Link
-                  href={destinoDaDemandaSemPasso(d)}
+                  href={requestWithoutNextStepDestination(d)}
                   className="truncate hover:underline max-md:block max-md:min-w-0 max-md:flex-1 max-md:py-3.5"
                   data-testid="radar-sem-passo-link"
                 >

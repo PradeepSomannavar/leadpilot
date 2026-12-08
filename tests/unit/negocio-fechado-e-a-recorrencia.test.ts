@@ -9,7 +9,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   stageChangeReason: () => "movido",
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/atendimento/origem", () => ({
   observeServiceOrigin: vi.fn(async () => null),
@@ -19,8 +19,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({ rpc: rpcDoAdmin })),
 }));
 const mold = vi.hoisted(() => ({
-  recorrenciaDoNegocio: vi.fn(async () => ({ estado: "criado" })),
-  desativaRecorrenciaDoNegocio: vi.fn(async () => ({ estado: "desativado" })),
+  dealRecurrence: vi.fn(async () => ({ estado: "criado" })),
+  deactivateDealRecurrence: vi.fn(async () => ({ estado: "desativado" })),
 }));
 vi.mock("@/lib/financeiro/recorrencia-do-negocio", () => mold);
 
@@ -145,8 +145,8 @@ describe("moveLeadHandler — the closing finance", () => {
       to_stage_id: STAGE_B,
     });
 
-    expect(mold.recorrenciaDoNegocio).toHaveBeenCalledTimes(1);
-    expect(mold.recorrenciaDoNegocio).toHaveBeenCalledWith(
+    expect(mold.dealRecurrence).toHaveBeenCalledTimes(1);
+    expect(mold.dealRecurrence).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         organizationId: ORG,
@@ -158,7 +158,7 @@ describe("moveLeadHandler — the closing finance", () => {
         userId: USER,
       }),
     );
-    expect(mold.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.deactivateDealRecurrence).not.toHaveBeenCalled();
   });
 
   it("gain WITHOUT declared recurrence does not touch the financial", async () => {
@@ -166,8 +166,8 @@ describe("moveLeadHandler — the closing finance", () => {
       to_stage_id: STAGE_B,
     });
 
-    expect(mold.recorrenciaDoNegocio).not.toHaveBeenCalled();
-    expect(mold.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.dealRecurrence).not.toHaveBeenCalled();
+    expect(mold.deactivateDealRecurrence).not.toHaveBeenCalled();
   });
 
   it("lost disables the recurrence of THAT deal", async () => {
@@ -176,12 +176,12 @@ describe("moveLeadHandler — the closing finance", () => {
       lost_reason: "without a reply",
     });
 
-    expect(mold.desativaRecorrenciaDoNegocio).toHaveBeenCalledTimes(1);
-    expect(mold.desativaRecorrenciaDoNegocio).toHaveBeenCalledWith(expect.anything(), {
+    expect(mold.deactivateDealRecurrence).toHaveBeenCalledTimes(1);
+    expect(mold.deactivateDealRecurrence).toHaveBeenCalledWith(expect.anything(), {
       organizationId: ORG,
       leadId: LEAD,
     });
-    expect(mold.recorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.dealRecurrence).not.toHaveBeenCalled();
   });
 
   it("reordering within the won step DOES NOT create mold again", async () => {
@@ -192,12 +192,12 @@ describe("moveLeadHandler — the closing finance", () => {
       { to_stage_id: STAGE_B, position_in_stage: 2000 },
     );
 
-    expect(mold.recorrenciaDoNegocio).not.toHaveBeenCalled();
-    expect(mold.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.dealRecurrence).not.toHaveBeenCalled();
+    expect(mold.deactivateDealRecurrence).not.toHaveBeenCalled();
   });
 
   it("Financial failure DOES NOT bring down the business movement", async () => {
-    mold.recorrenciaDoNegocio.mockRejectedValueOnce(new Error("banco fora"));
+    mold.dealRecurrence.mockRejectedValueOnce(new Error("banco fora"));
 
     const returned = (await moveLeadHandler(
       databaseFalse({ etapa: { is_won: true }, recurringValueCents: 50_000 }) as never,

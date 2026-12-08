@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { buildCardInput } from "@/lib/kanban/card-state";
-import { intervaloDaColuna } from "@/lib/kanban/selecao";
-import { formatSomaPorMoeda, formatValorDoNegocio, MOEDA_PADRAO, somaPorMoeda } from "@/lib/money";
-import { KanbanCard, type GestoDeSelecao } from "./KanbanCard";
+import { columnRange } from "@/lib/kanban/selecao";
+import { formatSumByCurrency, formatDealValue, DEFAULT_CURRENCY, sumByCurrency } from "@/lib/money";
+import { KanbanCard, type SelectionGesture } from "./KanbanCard";
 
 interface StageColumnProps {
   stage: Stage;
@@ -50,10 +50,10 @@ export function StageColumn({
   somenteLeitura: onlyRead = false,
 }: StageColumnProps) {
   const t = useT();
-  const currencyOfLead = (l: Lead) => l.currency ?? MOEDA_PADRAO;
-  const totals = somaPorMoeda(leads, (l) => l.value_cents, currencyOfLead);
+  const currencyOfLead = (l: Lead) => l.currency ?? DEFAULT_CURRENCY;
+  const totals = sumByCurrency(leads, (l) => l.value_cents, currencyOfLead);
   const first = [
-    ...somaPorMoeda(leads, (l) => (l.value_cents == null ? null : 1), currencyOfLead),
+    ...sumByCurrency(leads, (l) => (l.value_cents == null ? null : 1), currencyOfLead),
   ].sort(([ma, inLocal], [mb, nb]) => nb - inLocal || ma.localeCompare(mb))[0]?.[0];
   const hasTotal = [...totals.values()].some((cents) => cents > 0);
 
@@ -61,7 +61,7 @@ export function StageColumn({
   const weighted =
     probOfColumn === null
       ? null
-      : somaPorMoeda(
+      : sumByCurrency(
           leads,
           (l) => (l.value_cents == null ? null : Math.round((l.value_cents * probOfColumn) / 100)),
           currencyOfLead,
@@ -73,9 +73,9 @@ export function StageColumn({
 
   const anchor = useRef<string | null>(null);
 
-  const onSelectLocal = (leadId: string, gesture: GestoDeSelecao) => {
+  const onSelectLocal = (leadId: string, gesture: SelectionGesture) => {
     if (gesture === "intervalo") {
-      const banner = intervaloDaColuna(idsVisibleItems, anchor.current, leadId);
+      const banner = columnRange(idsVisibleItems, anchor.current, leadId);
       anchor.current = leadId;
       onSelectMany?.(banner, true);
       return;
@@ -145,11 +145,11 @@ export function StageColumn({
 
           {hasTotal && (
             <div className="border-b border-border px-3 py-1.5 text-[11px] text-text-muted tabular-nums">
-              {formatSomaPorMoeda(totals, formatValorDoNegocio, { primeira: first })}
+              {formatSumByCurrency(totals, formatDealValue, { primeira: first })}
               {weighted !== null && (
                 <span className="ml-2">
                   · {t("weighted")}{" "}
-                  {formatSomaPorMoeda(weighted, formatValorDoNegocio, { primeira: first })}
+                  {formatSumByCurrency(weighted, formatDealValue, { primeira: first })}
                 </span>
               )}
             </div>

@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  contagemSoNaoLidas,
-  filtrosAuxiliaresDaContagem,
+  unreadOnlyCount,
+  auxiliaryCountFilters,
 } from "@/app/api/v1/conversations/counts/route";
-import { aplicarMarcador, predicadoDoMarcador } from "@/lib/inbox/marcador-da-conversa";
+import { applyMarker, markerPredicate } from "@/lib/inbox/marcador-da-conversa";
 
 const sp = (s: string) => new URLSearchParams(s);
 
@@ -37,66 +37,66 @@ function queryThatRecords(): { consulta: QueryFalse; ors: string[] } {
 
 describe("what filters does the count apply", () => {
   it("the channel becomes equality — it is a real column", () => {
-    expect(filtrosAuxiliaresDaContagem(sp("channel_session_id=abc"))).toContainEqual([
+    expect(auxiliaryCountFilters(sp("channel_session_id=abc"))).toContainEqual([
       "channel_session_id",
       "abc",
     ]);
   });
 
   it("the marker does NOT become equality in a column that does not exist (#1223)", () => {
-    expect(filtrosAuxiliaresDaContagem(sp("tag=urgente"))).toEqual([]);
+    expect(auxiliaryCountFilters(sp("tag=urgente"))).toEqual([]);
   });
 
   it("unread is read separately, because it is not equality but `> 0`", () => {
-    expect(contagemSoNaoLidas(sp("unread=true"))).toBe(true);
-    expect(contagemSoNaoLidas(sp(""))).toBe(false);
+    expect(unreadOnlyCount(sp("unread=true"))).toBe(true);
+    expect(unreadOnlyCount(sp(""))).toBe(false);
   });
 
   it("CONTROL: no URL filter, no extra predicates", () => {
 
 
-    expect(filtrosAuxiliaresDaContagem(sp(""))).toEqual([]);
-    expect(filtrosAuxiliaresDaContagem(sp("tag="))).toEqual([]);
+    expect(auxiliaryCountFilters(sp(""))).toEqual([]);
+    expect(auxiliaryCountFilters(sp("tag="))).toEqual([]);
   });
 
   it("the search does NOT enter, and this is a declared decision", () => {
-    expect(filtrosAuxiliaresDaContagem(sp("search=paulo"))).toEqual([]);
+    expect(auxiliaryCountFilters(sp("search=paulo"))).toEqual([]);
   });
 });
 
 describe("the count marker is the one on the list — just one ruler", () => {
   it("the ruler matches the TWO boxes where you mark", () => {
-    expect(predicadoDoMarcador("urgente")).toBe(
+    expect(markerPredicate("urgente")).toBe(
       'tags.cs."{\\"urgente\\"}",tags_do_contato.cs."{\\"urgente\\"}"',
     );
   });
 
   it("marker with `,` and `}` arrives in one piece — `or=` does not become another tree", () => {
-    expect(predicadoDoMarcador("vip,ouro}")).toBe(
+    expect(markerPredicate("vip,ouro}")).toBe(
       'tags.cs."{\\"vip,ouro}\\"}",tags_do_contato.cs."{\\"vip,ouro}\\"}"',
     );
   });
 
   it("the ruler applies `or=` and returns the SAME query", () => {
     const { consulta: query, ors } = queryThatRecords();
-    expect(aplicarMarcador(query, "urgente")).toBe(query);
-    expect(ors).toEqual([predicadoDoMarcador("urgente")]);
+    expect(applyMarker(query, "urgente")).toBe(query);
+    expect(ors).toEqual([markerPredicate("urgente")]);
   });
 
   it("no marker, no `or=` — and the query comes back intact", () => {
     const { consulta: query, ors } = queryThatRecords();
-    expect(aplicarMarcador(query, "")).toBe(query);
-    expect(aplicarMarcador(query, null)).toBe(query);
+    expect(applyMarker(query, "")).toBe(query);
+    expect(applyMarker(query, null)).toBe(query);
     expect(ors).toEqual([]);
   });
 
   it.each([COUNT, LIST])("%s consumes the ruler", (path) => {
     const src = readFileSync(path, "utf8");
-    expect(src).toContain("aplicarMarcadores(");
+    expect(src).toContain("applyMarkers(");
     expect(
       src,
       "a rota voltou ao caminho singular — o filtro de VÁRIAS etiquetas (E/OU) seria ignorado",
-    ).not.toMatch(/aplicarMarcador\((?!s)/);
+    ).not.toMatch(/applyMarker\((?!s)/);
   });
 
   it.each([COUNT, LIST])("%s does not write the predicate by hand", (path) => {
@@ -153,7 +153,7 @@ describe("no counts are assembled outside the factory", () => {
       source.indexOf("const countExact = ("),
       source.indexOf("await Promise.all(["),
     );
-    expect(factory, "o marcador não entra na fábrica").toContain("aplicarMarcadores(");
+    expect(factory, "o marcador não entra na fábrica").toContain("applyMarkers(");
   });
 
   it("the Closed tab HAS a count — the competitor shows 8067 and we showed nothing", () => {

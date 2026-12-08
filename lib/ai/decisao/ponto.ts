@@ -4,10 +4,10 @@ import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { baseDaApiDoJev, decidir, TETO_PADRAO_MS, type Pergunta, type ResultadoDaDecisao } from "./cliente";
-import { lerConfigDoJev, type IdDaTarefa } from "./config";
-import { ORIGEM_PADRAO, provedorDaCredencial, type OrigemDoJev } from "./origem";
-import { estadoEfetivoDaTarefa, TAREFAS_DO_JEV, type TarefaDoJev } from "./tarefas";
+import { jevApiBaseUrl, decide, DEFAULT_TIMEOUT_MS, type Question, type DecisionResult } from "./cliente";
+import { readJevConfig, type TaskId } from "./config";
+import { DEFAULT_SOURCE, credentialProvider, type JevSource } from "./origem";
+import { effectiveTaskState, JEV_TASKS, type JevTask } from "./tarefas";
 
 interface CommonInput {
   organizationId: string;
@@ -19,17 +19,17 @@ interface CommonInput {
  * A chamada declara de quais TAREFAS são as perguntas dela — é sobre elas que a
  * guarda de `chaveDasTarefas` vale:
  */
-export type EntradaDoPonto = CommonInput &
+export type PointInput = CommonInput &
   (
-    | { ponto: string; perguntas: Record<string, Pergunta> }
-    | { ponto?: undefined; perguntas: { [tarefa in IdDaTarefa]?: Pergunta } }
+    | { ponto: string; perguntas: Record<string, Question> }
+    | { ponto?: undefined; perguntas: { [tarefa in TaskId]?: Question } }
   );
 
-export interface DependenciasDoPonto {
+export interface PointDependencies {
   /** Resolve a chave do fornecedor PARA AQUELA organização. `null` = não configurado. */
   buscarChave?: (organizationId: string) => Promise<string | null>;
 
-  buscarDestino?: (organizationId: string) => Promise<DestinoDaChave | null>;
+  buscarDestino?: (organizationId: string) => Promise<KeyDestination | null>;
   fetchImpl?: typeof fetch;
   /** Base da API. Default: `baseDaApiDoJev(origem)`. A allowlist deriva dela. */
   baseUrl?: string;
@@ -38,16 +38,16 @@ export interface DependenciasDoPonto {
 }
 
 
-export interface DestinoDaChave {
+export interface KeyDestination {
   chave: string;
-  origem: OrigemDoJev;
+  origem: JevSource;
 }
 
 
-export async function destinoDasTarefas(
+export async function taskDestination(
   organizationId: string,
-  tasks: readonly TarefaDoJev[],
-): Promise<DestinoDaChave | null> {
+  tasks: readonly JevTask[],
+): Promise<KeyDestination | null> {
   if (tasks.length === 0) return null;
   try {
     // Admin client passa por cima da RLS: o filtro por organização é
@@ -59,15 +59,15 @@ export async function destinoDasTarefas(
       .eq("id", organizationId)
       .maybeSingle();
     if (orgErr) throw orgErr;
-    const config = lerConfigDoJev(org?.settings);
-    if (tasks.some((t) => estadoEfetivoDaTarefa(config, t) === "desligada")) return null;
+    const config = readJevConfig(org?.settings);
+    if (tasks.some((t) => effectiveTaskState(config, t) === "desligada")) return null;
     const origin = config.origem;
 
     const { data, error } = await admin
       .from("ai_provider_credentials")
       .select("api_key_encrypted, api_key_iv, api_key_tag")
       .eq("organization_id", organizationId)
-      .eq("provider", provedorDaCredencial(origin))
+      .eq("provider", credentialProvider(origin))
       .eq("is_active", true)
       .not("validated_at", "is", null)
       .order("created_at", { ascending: false })
@@ -93,23 +93,23 @@ export async function destinoDasTarefas(
 }
 
 
-export async function chaveDasTarefas(
+export async function taskKey(
   organizationId: string,
-  tasks: readonly TarefaDoJev[],
+  tasks: readonly JevTask[],
 ): Promise<string | null> {
-  return (await destinoDasTarefas(organizationId, tasks))?.chave ?? null;
+  return (await taskDestination(organizationId, tasks))?.chave ?? null;
 }
 
 
-export function chaveDaOrganizacao(organizationId: string, point: string): Promise<string | null> {
-  return chaveDasTarefas(organizationId, TAREFAS_DO_JEV.filter((t) => t.ponto === point));
+export function organizationKey(organizationId: string, point: string): Promise<string | null> {
+  return taskKey(organizationId, JEV_TASKS.filter((t) => t.ponto === point));
 }
 
 
-function questionTasks(questions: Readonly<Record<string, unknown>>): TarefaDoJev[] | null {
-  const tasks: TarefaDoJev[] = [];
+function questionTasks(questions: Readonly<Record<string, unknown>>): JevTask[] | null {
+  const tasks: JevTask[] = [];
   for (const id of Object.keys(questions)) {
-    const task = TAREFAS_DO_JEV.find((t) => t.id === id && t.ponto === undefined);
+    const task = JEV_TASKS.find((t) => t.id === id && t.ponto === undefined);
     if (!task) return null;
     tasks.push(task);
   }
@@ -120,39 +120,39 @@ function questionTasks(questions: Readonly<Record<string, unknown>>): TarefaDoJe
 const DELAYED_KEY = Symbol("chave_atrasada");
 
 
-export async function decidirNoPonto(
-  input: EntradaDoPonto,
-  deps: DependenciasDoPonto = {},
-): Promise<ResultadoDaDecisao> {
-  const questions: Record<string, Pergunta> = {};
+export async function decideAtPoint(
+  input: PointInput,
+  deps: PointDependencies = {},
+): Promise<DecisionResult> {
+  const questions: Record<string, Question> = {};
   for (const [id, question] of Object.entries(input.perguntas)) {
     if (question !== undefined) questions[id] = question;
   }
   const { ponto: point } = input;
 
-  const callDestination = (org: string): Promise<DestinoDaChave | null> => {
+  const callDestination = (org: string): Promise<KeyDestination | null> => {
 
 
     if (point !== undefined) {
-      return destinoDasTarefas(
+      return taskDestination(
         org,
-        TAREFAS_DO_JEV.filter((t) => t.ponto === point || Object.hasOwn(questions, t.id)),
+        JEV_TASKS.filter((t) => t.ponto === point || Object.hasOwn(questions, t.id)),
       );
     }
     const tasks = questionTasks(questions);
-    return tasks === null ? Promise.resolve(null) : destinoDasTarefas(org, tasks);
+    return tasks === null ? Promise.resolve(null) : taskDestination(org, tasks);
   };
 
 
-  const fetchDestination: (org: string) => Promise<DestinoDaChave | null> =
+  const fetchDestination: (org: string) => Promise<KeyDestination | null> =
     deps.buscarDestino ??
     (deps.buscarChave
       ? (org) =>
           deps.buscarChave!(org).then((c) =>
-            c === null || c.trim() === "" ? null : { chave: c, origem: ORIGEM_PADRAO },
+            c === null || c.trim() === "" ? null : { chave: c, origem: DEFAULT_SOURCE },
           )
       : callDestination);
-  const cap = input.tetoMs ?? TETO_PADRAO_MS;
+  const cap = input.tetoMs ?? DEFAULT_TIMEOUT_MS;
   const start = Date.now();
   let clock: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<typeof DELAYED_KEY>((resolveValue) => {
@@ -169,7 +169,7 @@ export async function decidirNoPonto(
     return { ok: false, motivo: "sem_credencial", exigeAcao: false, defeitoNosso: false, status: null };
   }
 
-  const base = deps.baseUrl ?? baseDaApiDoJev(destination.origem);
+  const base = deps.baseUrl ?? jevApiBaseUrl(destination.origem);
   const allowlist = buildAllowlist([...(deps.hostsPermitidos ?? [base])]);
   const containedFetch: typeof fetch = (input, init) =>
     allowlistedFetch(
@@ -178,7 +178,7 @@ export async function decidirNoPonto(
       { allowlist, fetchImpl: deps.fetchImpl, log: logger },
     );
 
-  return decidir(
+  return decide(
     {
       chave: destination.chave,
       estado: input.estado,

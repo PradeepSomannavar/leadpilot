@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ErroDeFixosInvalidos, validarFixosDaReceita } from "./instancias";
+import { InvalidFixedParamsError, validateRecipeFixedParams } from "./instancias";
 
 
 const FIXED_OK = {
@@ -15,10 +15,10 @@ const FIXED_OK = {
 
 function reasonsOf(fixed: unknown): Record<string, string[]> {
   try {
-    validarFixosDaReceita("wordpress-conteudo", fixed);
+    validateRecipeFixedParams("wordpress-conteudo", fixed);
   } catch (err) {
-    expect(err, "validarFixosDaReceita não lançou").toBeInstanceOf(ErroDeFixosInvalidos);
-    return (err as ErroDeFixosInvalidos).fieldErrors;
+    expect(err, "validarFixosDaReceita não lançou").toBeInstanceOf(InvalidFixedParamsError);
+    return (err as InvalidFixedParamsError).fieldErrors;
   }
   throw new Error("validarFixosDaReceita devia ter lançado (o Zod recusou)");
 }
@@ -108,13 +108,13 @@ describe("validarFixosDaReceita — reasons include full paths", () => {
 
   it("raw errors include paths for logging", () => {
     try {
-      validarFixosDaReceita("wordpress-conteudo", {
+      validateRecipeFixedParams("wordpress-conteudo", {
         ...FIXED_OK,
         esconder: { meta_key: "situação do imóvel", valores: ["vendido"] },
       });
       throw new Error("devia ter lançado");
     } catch (err) {
-      expect(err).toBeInstanceOf(ErroDeFixosInvalidos);
+      expect(err).toBeInstanceOf(InvalidFixedParamsError);
       expect((err as Error).message).toContain("fixos_invalidos:wordpress-conteudo");
       expect((err as Error).message).toContain("esconder.meta_key");
     }

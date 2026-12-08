@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { ExtensionManifest } from "../../../lib/extensions/manifest";
-import { credenciaisSupabaseDeTeste } from "../../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials } from "../../../scripts/lib/env-de-teste";
 
 type CardsDeclared = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
 
@@ -24,7 +24,7 @@ const run = promisify(execFile);
 const ORIGEM_CATALOG = "http://127.0.0.1:56331";
 const PATH_CLI = "experiments/extensoes/catalog/catalog.py";
 
-export interface AtoresDasExtensoes {
+export interface ExtensionActors {
   db: SupabaseClient;
   senha: string;
   organizacaoA: string;
@@ -38,7 +38,7 @@ export interface AtoresDasExtensoes {
   limpar(): Promise<void>;
 }
 
-export interface CatalogoDeExtensoes {
+export interface ExtensionCatalog {
   diretorio: string;
   banco: string;
   catalogo: string;
@@ -80,7 +80,7 @@ function portLocal(value: string, label: string): string {
   return url.port;
 }
 
-export function bancoE2eDasExtensoes(): SupabaseClient {
+export function extensionE2eDb(): SupabaseClient {
   const mandatory = [
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
@@ -94,7 +94,7 @@ export function bancoE2eDasExtensoes(): SupabaseClient {
     throw new Error(`O runner E2E não publicou o ambiente canônico: ${absent.join(", ")}.`);
   }
 
-  const credentials = credenciaisSupabaseDeTeste();
+  const credentials = testSupabaseCredentials();
   if (credentials.origem !== "ambiente") {
     throw new Error("As credenciais das extensões precisam vir do ambiente do runner E2E.");
   }
@@ -125,8 +125,8 @@ async function insert(
   return date.id as string;
 }
 
-export async function criarAtoresDasExtensoes(): Promise<AtoresDasExtensoes> {
-  const db = bancoE2eDasExtensoes();
+export async function createExtensionActors(): Promise<ExtensionActors> {
+  const db = extensionE2eDb();
   const suffix = randomUUID().slice(0, 10);
   const password = `Ext-${randomUUID()}!aA9`;
   const definitions = {
@@ -135,7 +135,7 @@ export async function criarAtoresDasExtensoes(): Promise<AtoresDasExtensoes> {
     viewerA: `extensions-viewer-${suffix}@invariant.test`,
     adminB: `extensions-admin-b-${suffix}@invariant.test`,
   } as const;
-  const users = {} as AtoresDasExtensoes["usuarios"];
+  const users = {} as ExtensionActors["usuarios"];
   const idsCreated: string[] = [];
   const organizationsCreated: string[] = [];
 
@@ -318,10 +318,10 @@ async function closeProcessOwn(
   });
 }
 
-export async function criarCatalogoDeExtensoes(
+export async function createExtensionCatalog(
   db: SupabaseClient,
   evidenceDir: string,
-): Promise<CatalogoDeExtensoes> {
+): Promise<ExtensionCatalog> {
   const buildPath = path.join(process.cwd(), ".next", "BUILD_ID");
   const buildStat = await stat(buildPath).catch(() => null);
   if (!buildStat?.isFile()) {
@@ -553,7 +553,7 @@ export async function criarCatalogoDeExtensoes(
   }
 }
 
-export interface CatalogoDeVersoes {
+export interface VersionCatalog {
   diretorio: string;
   catalogo: string;
   origem: string;
@@ -569,10 +569,10 @@ export interface CatalogoDeVersoes {
   limpar(): Promise<void>;
 }
 
-export async function criarCatalogoDeVersoes(
+export async function createVersionCatalog(
   db: SupabaseClient,
   evidenceDir: string,
-): Promise<CatalogoDeVersoes> {
+): Promise<VersionCatalog> {
   const buildPath = path.join(process.cwd(), ".next", "BUILD_ID");
   const buildStat = await stat(buildPath).catch(() => null);
   if (!buildStat?.isFile()) {

@@ -1,6 +1,6 @@
 import { withServiceBoundary } from "@/lib/atendimento/fronteira-server";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { registrarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/cases/:id/reply — a human's action on an open case
@@ -16,11 +16,11 @@ import {
   escalateCase,
 } from "@/lib/agent-engine/agent/human-cases";
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
-import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { notifyCrmLead } from "@/lib/ai/handoff/aviso-ao-lead";
 import {
-  checkpointDoBanco,
-  montarBriefingDaPassagem,
-  type CheckpointParaBriefing,
+  checkpointFromDatabase,
+  buildHandoffBriefing,
+  type BriefingCheckpoint,
 } from "@/lib/escalacao/briefing-da-passagem";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
@@ -29,7 +29,7 @@ import { enqueueJob } from "@/lib/agent-engine/queue/queue";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org, user } = authz;
   const { id: caseId } = await params;
 
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     try {
       if (boundary && (boundary.organization_id !== org.orgId || boundary.contact_id !== contactId || boundary.conversation_id !== conversationId)) throw new StaleServiceBoundaryError();
       await withServiceBoundary(pool, boundary, async () => {
-    const leadNotice = await avisarLeadDoCrm(createAdminClient(), {
+    const leadNotice = await notifyCrmLead(createAdminClient(), {
       organizationId: org.orgId,
       conversationId,
       contactId,
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     });
 
     // Handoff runs BEFORE closing the case, intentionally in this order:
-    const briefing = montarBriefingDaPassagem({
+    const briefing = buildHandoffBriefing({
       checkpoint: await conversationCheckpoint(pool, org.orgId, contactId),
       motivo: { codigo: "caso_escalado", texto: body },
       caso: {
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     } catch (error) {
       if (!(error instanceof StaleServiceBoundaryError)) throw error;
       // The human response is recorded, but does not change the new customer service session.
-      const registered = await registrarRespostaDeCasoObsoleto(pool, org.orgId, caseId, user.id, body);
+      const registered = await recordStaleCaseReply(pool, org.orgId, caseId, user.id, body);
       if (!registered) return fail("invalid_state", "This case has already been answered by someone else.", 409, { requestId });
       await audit({ action: "ai.case_replied", actorUserId: user.id, organizationId: org.orgId,
         resourceType: "agent_case", resourceId: caseId, requestId, metadata: { case_action: action, service_stale: true } });
@@ -234,7 +234,7 @@ async function conversationCheckpoint(
   pool: ReturnType<typeof getRequestPool>,
   organizationId: string,
   contactId: string,
-): Promise<CheckpointParaBriefing | null> {
+): Promise<BriefingCheckpoint | null> {
   try {
     const { rows } = await pool.query(
       `select commitments, objections, next_action, rolling_summary, declaracao
@@ -243,7 +243,7 @@ async function conversationCheckpoint(
         order by seq desc limit 1`,
       [organizationId, contactId],
     );
-    return checkpointDoBanco(rows[0] ?? null);
+    return checkpointFromDatabase(rows[0] ?? null);
   } catch {
     return null;
   }

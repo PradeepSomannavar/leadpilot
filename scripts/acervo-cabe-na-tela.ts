@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { candidataDoAcervo, medir, vereditoDoAcervo } from "../lib/release/cabe-na-tela";
-import { type Fragmento, parseFragmento } from "../lib/release/fragmento";
+import { archiveCandidate, measure, archiveVerdict } from "../lib/release/cabe-na-tela";
+import { type Fragment, parseFragment } from "../lib/release/fragmento";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR_FRAGMENTS = path.join(ROOT, ".changes");
@@ -12,13 +12,13 @@ const DIR_FRAGMENTS = path.join(ROOT, ".changes");
 
 
 
-function readFragments(): { lidos: Fragmento[]; pulados: string[] } {
+function readFragments(): { lidos: Fragment[]; pulados: string[] } {
   if (!fs.existsSync(DIR_FRAGMENTS)) return { lidos: [], pulados: [] };
-  const read: Fragmento[] = [];
+  const read: Fragment[] = [];
   const skipped: string[] = [];
   for (const file of fs.readdirSync(DIR_FRAGMENTS).filter((f) => f.endsWith(".md")).sort()) {
     try {
-      read.push(parseFragmento(file, fs.readFileSync(path.join(DIR_FRAGMENTS, file), "utf8")));
+      read.push(parseFragment(file, fs.readFileSync(path.join(DIR_FRAGMENTS, file), "utf8")));
     } catch {
       skipped.push(file);
     }
@@ -37,7 +37,7 @@ function main(): number {
     );
   }
 
-  const candidate = candidataDoAcervo(raw, readLocal);
+  const candidate = archiveCandidate(raw, readLocal);
   if (candidate === null) {
 
 
@@ -45,8 +45,8 @@ function main(): number {
     return 0;
   }
 
-  const m = medir(candidate, agentSh);
-  const verdict = vereditoDoAcervo(m);
+  const m = measure(candidate, agentSh);
+  const verdict = archiveVerdict(m);
   const summary =
     `${readLocal.length} fragmento(s); a seção termina no byte ${m.fim} de ${m.teto} ` +
     `(folga ${m.folga} B, seção ${m.tamanhoDaSecao} B)`;

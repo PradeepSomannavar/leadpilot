@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
+import { resolveVariables } from "@/lib/variaveis/resolvedor";
 
 import { slotKey } from "./build-components";
 import type { ParamSlot, TemplateContract } from "./template-contract";
 
-export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
+export const variableSourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("contact_name") }),
   z.strictObject({ kind: z.literal("contact_first_name") }),
   z.strictObject({
@@ -25,23 +25,23 @@ export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
       .regex(/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/i, "Use letters, numbers, underscore and dot"),
   }),
 ]);
-export type FonteDeVariavel = z.infer<typeof fonteDeVariavelSchema>;
+export type VariableSource = z.infer<typeof variableSourceSchema>;
 
-export const variaveisDoModeloSchema = z.record(z.string().min(1).max(40), fonteDeVariavelSchema);
-export type VariaveisDoModelo = z.infer<typeof variaveisDoModeloSchema>;
+export const templateVariablesSchema = z.record(z.string().min(1).max(40), variableSourceSchema);
+export type TemplateVariables = z.infer<typeof templateVariablesSchema>;
 
-export interface DadosParaVariaveis {
+export interface VariableData {
   nomeDoContato: string | null;
   camposDoNegocio: Record<string, unknown>;
 }
 
-export function variavelPreenchivelPeloFluxo(slot: ParamSlot): boolean {
+export function variableFillableByFlow(slot: ParamSlot): boolean {
   return (
     slot.expects === "text" && (slot.address.kind === "body" || slot.address.kind === "header")
   );
 }
 
-export function valorParaParametro(raw: string): string {
+export function valueForParameter(raw: string): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
@@ -49,7 +49,7 @@ function nameToGreet(name: string | null): string | null {
   return name !== null && /\p{L}/u.test(name) ? name : null;
 }
 
-export function valorDaFonte(source: FonteDeVariavel, data: DadosParaVariaveis): string | null {
+export function sourceValue(source: VariableSource, data: VariableData): string | null {
   switch (source.kind) {
     case "contact_name":
       return nameToGreet(data.nomeDoContato);
@@ -62,7 +62,7 @@ export function valorDaFonte(source: FonteDeVariavel, data: DadosParaVariaveis):
       return null;
     }
     case "variavel": {
-      const resolved = resolverVariaveis(
+      const resolved = resolveVariables(
         `{{${source.chave}}}`,
         {
           nome: nameToGreet(data.nomeDoContato),
@@ -75,7 +75,7 @@ export function valorDaFonte(source: FonteDeVariavel, data: DadosParaVariaveis):
   }
 }
 
-export function descreverFonte(sourceLocal: FonteDeVariavel): string {
+export function describeSource(sourceLocal: VariableSource): string {
   switch (sourceLocal.kind) {
     case "contact_name":
       return "contact name";
@@ -92,19 +92,19 @@ function labelOfVariable(slot: ParamSlot): string {
   return slot.address.kind === "header" ? `{{${slot.key}}} in the header` : `{{${slot.key}}}`;
 }
 
-export type ResolucaoDasVariaveis =
+export type VariableResolution =
   { ok: true; values: Record<string, string> } | { ok: false; problemas: string[] };
 
-export function resolverVariaveisDoModelo(
+export function resolveTemplateVariables(
   contract: TemplateContract,
-  variables: VariaveisDoModelo | undefined,
-  dataLocal: DadosParaVariaveis,
-): ResolucaoDasVariaveis {
+  variables: TemplateVariables | undefined,
+  dataLocal: VariableData,
+): VariableResolution {
   const values: Record<string, string> = {};
   const problems: string[] = [];
   for (const slot of contract.slots) {
     const label = labelOfVariable(slot);
-    if (!variavelPreenchivelPeloFluxo(slot)) {
+    if (!variableFillableByFlow(slot)) {
       problems.push(`${label} isn't text, and the flow only fills in text`);
       continue;
     }
@@ -114,10 +114,10 @@ export function resolverVariaveisDoModelo(
       problems.push(`${label} without a source chosen in the step`);
       continue;
     }
-    const rawLocal = valorDaFonte(sourceLocal2, dataLocal);
-    const value = rawLocal === null ? "" : valorParaParametro(rawLocal);
+    const rawLocal = sourceValue(sourceLocal2, dataLocal);
+    const value = rawLocal === null ? "" : valueForParameter(rawLocal);
     if (!value) {
-      problems.push(`${label} empty for this contact (${descreverFonte(sourceLocal2)})`);
+      problems.push(`${label} empty for this contact (${describeSource(sourceLocal2)})`);
       continue;
     }
     values[keyLocal] = value;

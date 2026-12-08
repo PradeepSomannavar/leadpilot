@@ -8,7 +8,7 @@ interface Props {
   lead: Pick<Lead, "anexos">;
 }
 
-export function ArquivosNoCard({ lead }: Props) {
+export function FilesOnCard({ lead }: Props) {
   const t = useT();
   const blocks = lead.anexos ?? [];
   if (blocks.length === 0) return null;

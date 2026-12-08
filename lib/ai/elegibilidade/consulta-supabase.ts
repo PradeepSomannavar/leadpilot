@@ -2,9 +2,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  decidirElegibilidade,
-  montarEstadoDeElegibilidade,
-  type DecisaoDaConversa,
+  decideEligibility,
+  buildEligibilityState,
+  type ConversationDecision,
 } from "./gate";
 
 interface EmbeddedConversation {
@@ -26,10 +26,10 @@ interface EmbeddedConversation {
 }
 
 
-export async function decidirElegibilidadeDaConversaViaSupabase(
+export async function decideConversationEligibilityViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   input: { organizationId: string; conversationId: string; agora: Date; ttlMs: number },
-): Promise<DecisaoDaConversa | null> {
+): Promise<ConversationDecision | null> {
   const { data, error } = await admin
     .from("conversations")
     .select(
@@ -45,7 +45,7 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
   if (data == null) return null;
 
   const row = data as unknown as EmbeddedConversation;
-  const estado = montarEstadoDeElegibilidade({
+  const estado = buildEligibilityState({
     orgStatus: row.organizations?.status ?? null,
     canalDesativado: row.channel_sessions?.metadata?.["disabled"] ?? null,
     aiGate: row.channel_sessions?.metadata?.["ai_gate"] ?? null,
@@ -65,5 +65,5 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
   });
 
 
-  return { ...decidirElegibilidade(estado), contatoDaEquipe: estado.contatoDaEquipe };
+  return { ...decideEligibility(estado), contatoDaEquipe: estado.contatoDaEquipe };
 }

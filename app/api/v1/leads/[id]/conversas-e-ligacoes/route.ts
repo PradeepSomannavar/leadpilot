@@ -7,20 +7,20 @@ import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { contactName } from "@/lib/contacts/rotulo-do-contato";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
-import { ALVO_DE_CONTATO, VINCULO_DE_CONTATO } from "../contatos-relacionados/route";
+import { CONTACT_TARGET, CONTACT_RELATIONSHIP } from "../contatos-relacionados/route";
 
 export const dynamic = "force-dynamic";
 
 /** Total conversations and calls across the list (not per contact). */
-export const LIMITE_PADRAO = 50;
-export const TETO_DO_LIMITE = 100;
+export const DEFAULT_LIMIT = 50;
+export const LIMIT_CAP = 100;
 
 /** A person on the deal and the number they use to talk. */
-export interface NumeroDoNegocio {
+export interface DealNumber {
   contact_id: string;
   nome: string | null;
   /** Absent when anonymized: the LGPD cascade already redacted the number. */
@@ -31,7 +31,7 @@ export interface NumeroDoNegocio {
 }
 
 /** A conversation from one of the numbers — the shortcut the salesperson needs. */
-export interface ConversaDoNumero {
+export interface NumberConversation {
   id: string;
   contact_id: string;
   previa: string | null;
@@ -40,7 +40,7 @@ export interface ConversaDoNumero {
 }
 
 /** A call from one of the numbers. */
-export interface LigacaoDoNumero {
+export interface NumberCall {
   id: string;
   contact_id: string;
   direcao: "inbound" | "outbound";
@@ -53,10 +53,10 @@ export interface LigacaoDoNumero {
   motivo_do_fim: string | null;
 }
 
-export interface NumerosDoNegocio {
-  numeros: NumeroDoNegocio[];
-  conversas: ConversaDoNumero[];
-  ligacoes: LigacaoDoNumero[];
+export interface DealNumbers {
+  numeros: DealNumber[];
+  conversas: NumberConversation[];
+  ligacoes: NumberCall[];
 }
 
 interface RouteCtx {
@@ -79,9 +79,9 @@ function roleOf(metadata: unknown): string | null {
 }
 
 function queryLimit(raw: string | null): number {
-  const n = Number(raw ?? LIMITE_PADRAO);
-  if (!Number.isFinite(n)) return LIMITE_PADRAO;
-  return Math.min(TETO_DO_LIMITE, Math.max(1, Math.trunc(n)));
+  const n = Number(raw ?? DEFAULT_LIMIT);
+  if (!Number.isFinite(n)) return DEFAULT_LIMIT;
+  return Math.min(LIMIT_CAP, Math.max(1, Math.trunc(n)));
 }
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
   const limit = queryLimit(new URL(req.url).searchParams.get("limit"));
 
@@ -120,8 +120,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .select("target_id, metadata")
     .eq("lead_id", leadId)
     .eq("organization_id", orgId)
-    .eq("target_kind", ALVO_DE_CONTATO)
-    .eq("link_kind", VINCULO_DE_CONTATO)
+    .eq("target_kind", CONTACT_TARGET)
+    .eq("link_kind", CONTACT_RELATIONSHIP)
     // Explicit ordering: otherwise the screen's list would depend on the table's
     // physical order.
     .order("created_at", { ascending: true });
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // With no contact, the deal has no number — and without a number there is no conversation
   // or call to look up. Empty response, not 404: the deal exists.
   if (alvos.length === 0) {
-    return ok<NumerosDoNegocio>({ numeros: [], conversas: [], ligacoes: [] }, {
+    return ok<DealNumbers>({ numeros: [], conversas: [], ligacoes: [] }, {
       requestId,
       meta: { limite: limit, tem_mais_conversas: false, tem_mais_ligacoes: false },
     });
@@ -150,7 +150,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const byId = new Map<string, ContactRow>();
   for (const c of (contacts ?? []) as unknown as ContactRow[]) byId.set(c.id, c);
 
-  const numbers: NumeroDoNegocio[] = [];
+  const numbers: DealNumber[] = [];
   const seen = new Set<string>();
   const appendNumber = (contactId: string, role: "principal" | "relacionado", linkRole: string | null) => {
     if (seen.has(contactId)) return;
@@ -162,7 +162,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const anonymized = contact.is_anonymized === true;
     numbers.push({
       contact_id: contact.id,
-      nome: nomeDoContato(contact),
+      nome: contactName(contact),
       papel: role,
       papel_do_vinculo: linkRole,
       ...(!anonymized && contact.phone_number ? { telefone: contact.phone_number } : {}),
@@ -177,7 +177,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const ids = numbers.map((n) => n.contact_id);
   if (ids.length === 0) {
-    return ok<NumerosDoNegocio>({ numeros: [], conversas: [], ligacoes: [] }, {
+    return ok<DealNumbers>({ numeros: [], conversas: [], ligacoes: [] }, {
       requestId,
       meta: { limite: limit, tem_mais_conversas: false, tem_mais_ligacoes: false },
     });
@@ -222,7 +222,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     end_reason: string | null;
   }[];
 
-  const conversations: ConversaDoNumero[] = allConversations.slice(0, limit).map((c) => ({
+  const conversations: NumberConversation[] = allConversations.slice(0, limit).map((c) => ({
     id: c.id,
     contact_id: c.contact_id,
     previa: c.last_message_preview,
@@ -230,7 +230,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     nao_lidas: c.unread_count_for_assignee ?? 0,
   }));
 
-  const calls: LigacaoDoNumero[] = allCalls.slice(0, limit).map((l) => ({
+  const calls: NumberCall[] = allCalls.slice(0, limit).map((l) => ({
     id: l.id,
     contact_id: l.contact_id,
     direcao: l.direction === "inbound" ? "inbound" : "outbound",
@@ -241,7 +241,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     motivo_do_fim: l.end_reason,
   }));
 
-  return ok<NumerosDoNegocio>(
+  return ok<DealNumbers>(
     { numeros: numbers, conversas: conversations, ligacoes: calls },
     {
       requestId,

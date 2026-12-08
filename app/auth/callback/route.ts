@@ -1,17 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
-import { ensureTenantForUser, vinculoAtivo } from "@/lib/auth/provision";
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
-import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
+import { ensureTenantForUser, activeLink } from "@/lib/auth/provision";
+import { wasAccessRevoked } from "@/lib/auth/vinculo-revogado";
+import { decideSignupInvitation } from "@/lib/auth/convite-no-signup";
+import { signupMode } from "@/lib/auth/politica-de-cadastro";
+import { applyInvitation } from "@/lib/auth/aplicar-convite";
+import { bridgeResponse } from "@/lib/auth/ponte-de-volta";
 import { safeNext } from "@/lib/auth/safe-next";
-import { reconhecerDispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { recognizeTrustedDevice } from "@/lib/auth/dispositivo-confiavel";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { audit } from "@/lib/audit";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/saida";
 import { env } from "@/lib/env";
 
 /** GET /auth/callback — a VOLTA da entrada com Google (issue #1388). */
@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
   // A volta para uma tela que EXIGE sessão. Toda saída de sucesso desta rota
   // passa por aqui;
   const paraTelaAutenticada = async (path: string) => {
-    const marca = await marcaDaSaida(null);
-    return respostaDePonte(path, marca.nome, "Going back to the system…");
+    const marca = await outputBranding(null);
+    return bridgeResponse(path, marca.nome, "Going back to the system…");
   };
 
   // O Google devolve `error=access_denied` quando a pessoa fecha a tela de
@@ -68,13 +68,13 @@ export async function GET(request: NextRequest) {
 
   // Entrar de novo é o jeito que a pessoa tem de "atualizar" o que vê. O cache
   // curto de autorização só é derrubado por quem escreve PELO APP;
-  invalidarUsuario(usuario.id);
+  invalidateUser(usuario.id);
 
   // O Google autentica com dois fatores (e a conta pode tê-los).
   const { data: fatores } = await supabase.auth.mfa.listFactors();
   const totpVerificado = fatores?.totp?.find((f) => f.status === "verified");
   const confiavel =
-    !!totpVerificado && !!data.session && (await reconhecerDispositivoConfiavel(usuario.id, totpVerificado.id, data.session.access_token));
+    !!totpVerificado && !!data.session && (await recognizeTrustedDevice(usuario.id, totpVerificado.id, data.session.access_token));
   if (totpVerificado && !confiavel) {
     const params = new URLSearchParams({ factor: totpVerificado.id, next: safeNext(next, "/app") });
     // O PEDIDO do código também é tela que EXIGE sessão: `/login/mfa` faz
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
   // refazer trabalho que já está feito — e recusar pelo modo de cadastro …
   let organizacaoId: string | null;
   try {
-    organizacaoId = await vinculoAtivo(usuario.id);
+    organizacaoId = await activeLink(usuario.id);
   } catch (e) {
     await audit({
       action: "auth.google_signin_failed",
@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
 
   // TERCEIRA população, e ela não estava no desenho: quem TEVE organização e
   // perdeu o acesso.
-  if (await acessoFoiRevogado(usuario.id)) {
+  if (await wasAccessRevoked(usuario.id)) {
     await audit({
       action: "auth.signup_provision_recusado",
       actorUserId: usuario.id,
@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
 
   // CADASTRO: sem vínculo, este é um primeiro acesso. Daqui para baixo é o
   // mesmo miolo do `/auth/confirm`, e pelas mesmas razões — o comentário de lá …
-  const decisao = decidirConviteDoSignup(usuario, convite);
+  const decisao = decideSignupInvitation(usuario, convite);
 
   if (decisao.tipo === "recusar") {
     await audit({
@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (decisao.tipo === "convite") {
-    const aceite = await aplicarConvite({
+    const aceite = await applyInvitation({
       userId: usuario.id,
       payload: decisao.payload,
       requestId,
@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
 
   // A trava da política de cadastro, depois de `decidirConviteDoSignup` de
   // propósito:
-  const modo = await modoDeCadastro();
+  const modo = await signupMode();
   if (modo === "so_convite") {
     await audit({
       action: "auth.signup_provision_recusado",

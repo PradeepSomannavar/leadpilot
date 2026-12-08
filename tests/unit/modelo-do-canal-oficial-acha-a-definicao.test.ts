@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { linhaDoEspelho } from "@/lib/channels/linha-do-espelho";
+import { mirrorRow } from "@/lib/channels/linha-do-espelho";
 
 const ORG = "org-1";
 const OFFICIAL = "sessao-oficial";
@@ -45,7 +45,7 @@ const template = (over: Row): Row => ({
 });
 
 const search = (db: never, channelSessionId: string | null) =>
-  linhaDoEspelho<Row>(db, "*", { organizationId: ORG, name: "retomada", language: "pt_BR", channelSessionId });
+  mirrorRow<Row>(db, "*", { organizationId: ORG, name: "retomada", language: "pt_BR", channelSessionId });
 
 describe("defining the model for a connection", () => {
   it("official channel: find the sync line, recorded without connection, in the session's WABA", async () => {

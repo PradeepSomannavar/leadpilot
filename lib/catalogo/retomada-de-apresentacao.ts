@@ -1,6 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
-import { assertAgentOperationPg, operacaoDepoisDaPausa } from "@/lib/ai/agents/operation";
-import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
+import { assertAgentOperationPg, operationAfterPause } from "@/lib/ai/agents/operation";
+import { enabledCapabilities } from "@/lib/organizacao/capacidades";
 import { requireCurrentAutonomousTurn, setExecutionAgentOperation } from "@/lib/atendimento/fronteira-server";
 
 import type { ChannelAdapter } from "@/lib/agent-engine/channel-adapter";
@@ -11,7 +11,7 @@ import type { runBeforeSend } from "@/lib/agent-engine/guardrails/before-send";
 import { deriveLgpdFromContact } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { loadConversationAgentConfig } from "@/lib/agent-engine/agent/agent-config";
-import { respostaFicouObsoleta } from "@/lib/agent-engine/agent/turno-ja-respondido";
+import { hasReplyBecomeStale } from "@/lib/agent-engine/agent/turno-ja-respondido";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, rescheduleJob, type JobRow } from "@/lib/agent-engine/queue/queue";
@@ -68,10 +68,10 @@ export type CatalogPresentationResumeResult =
     };
 
 
-export const CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL = "catalog_presentation_media_unavailable";
+export const PRESENTATION_MEDIA_UNAVAILABLE_CODE = "catalog_presentation_media_unavailable";
 
 
-export function respostaAoVetoDaApresentacao(
+export function presentationVetoResponse(
   sent: number,
   veto: { code: string; message: string },
 ): { ok: false; code: "catalog_presentation_vetoed"; message: string } {
@@ -117,7 +117,7 @@ async function presentationEnabledPg(pool: Pool, organizationId: string): Promis
     "select settings from organizations where id = $1",
     [organizationId],
   );
-  return capacidadesLigadas(rows[0]?.settings, []).includes("apresentacao_do_catalogo");
+  return enabledCapabilities(rows[0]?.settings, []).includes("apresentacao_do_catalogo");
 }
 
 function failureCode(result: CatalogPresentationExecutionResult): string {
@@ -146,7 +146,7 @@ export async function resumePersistedCatalogPresentation(
   if (!claim) throw new CatalogPresentationResumeError("catalog_presentation_claim_missing");
   await requireCurrentAutonomousTurn(pool, job);
 
-  let operation = await operacaoDepoisDaPausa(
+  let operation = await operationAfterPause(
     pool,
     snapshot.agent_operation,
     snapshot.agent_operation_fingerprint,
@@ -185,7 +185,7 @@ export async function resumePersistedCatalogPresentation(
   };
   const interrupted = async (): Promise<boolean> => {
     if (await isLeadInHandoff(pool, job.organization_id, job.contact_id!)) return true;
-    return respostaFicouObsoleta(
+    return hasReplyBecomeStale(
       pool,
       {
         organizationId: job.organization_id,
@@ -289,7 +289,7 @@ export async function resumePersistedCatalogPresentation(
     return {
       handled: true,
       disposition: "vetoed",
-      code: CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL,
+      code: PRESENTATION_MEDIA_UNAVAILABLE_CODE,
       message:
         "the photo or audio of one of the products was changed or removed in the catalog and can no longer be sent.",
       sent: sentBefore,

@@ -8,14 +8,14 @@ import { logger } from "@/lib/logger";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  montarUsoDeCapacidades,
-  resumirUso,
-  termosSemResultado,
-  type LinhaDeTermo,
-  type LinhaDeUso,
+  buildCapabilityUsage,
+  summarizeUsage,
+  termsWithoutResults,
+  type TermRow,
+  type UsageRow,
 } from "@/lib/ai/agents/uso-de-capacidades";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const parsed = querySchema.safeParse({
@@ -110,8 +110,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
       erro: termError.message,
     });
   }
-  const termsWithoutResults = termosSemResultado(
-    ((rowsByTerm ?? []) as LinhaDeTermo[]).map((l) => ({
+  const unmatchedTerms = termsWithoutResults(
+    ((rowsByTerm ?? []) as TermRow[]).map((l) => ({
       tool_name: l.tool_name,
       termo: l.termo,
       total: Number(l.total),
@@ -120,7 +120,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     })),
   );
 
-  const capabilities = montarUsoDeCapacidades({
+  const capabilities = buildCapabilityUsage({
     ligadas: enabledTools,
     catalogo: TOOL_CATALOG.map((t) => ({
       name: t.name,
@@ -128,7 +128,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
       o_que_toca: t.oQueToca,
       risco: t.risco,
     })),
-    linhas: ((usageRows ?? []) as LinhaDeUso[]).map((l) => ({
+    linhas: ((usageRows ?? []) as UsageRow[]).map((l) => ({
       tool_name: l.tool_name,
       total: Number(l.total),
       falhas: Number(l.falhas),
@@ -147,11 +147,11 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
       versao_lida: version
         ? { id: version.id as string, status: version.status as string }
         : null,
-      resumo: resumirUso(capabilities),
+      resumo: summarizeUsage(capabilities),
       capacidades: capabilities,
       // (#484, path 2) What was NOT found, by term, from most to least problematic.
       // Empty = nobody searched for anything nonexistent in the window.
-      termos_sem_resultado: termsWithoutResults,
+      termos_sem_resultado: unmatchedTerms,
     },
     { requestId },
   );

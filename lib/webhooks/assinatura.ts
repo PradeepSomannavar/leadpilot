@@ -1,1 +1,1 @@
-export const HEADER_ASSINATURA_DE_ENTRADA = "x-deskcomm-signature";
+export const INBOUND_SIGNATURE_HEADER = "x-deskcomm-signature";

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/v1/cron/risk-watcher/route";
-import type { EstadoCalculado } from "@/lib/leads/risk-seed";
-import { observaTravessias } from "@/lib/leads/risk-worker";
+import type { CalculatedState } from "@/lib/leads/risk-seed";
+import { observeCrossings } from "@/lib/leads/risk-worker";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const NOW = new Date("2026-09-12T22:00:00Z");
@@ -17,16 +17,16 @@ vi.mock("@/lib/env", () => ({
 const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: logged }));
 
-let states: EstadoCalculado[] = [];
+let states: CalculatedState[] = [];
 vi.mock("@/lib/leads/risk-seed", () => ({
-  calculaBucketsAtuais: async () => states,
+  calculateCurrentBuckets: async () => states,
 }));
 
 vi.mock("@/lib/leads/reactivation", () => ({
-  propoeReativacao: async () => {
+  proposeReactivation: async () => {
     throw new Error("travessia silenciosa não propõe reativação");
   },
-  venceReativacoes: async () => ({ vencidas: 0, itensDeCaixa: 0, falhasDeAtividade: 0 }),
+  expireReactivations: async () => ({ vencidas: 0, itensDeCaixa: 0, falhasDeAtividade: 0 }),
 }));
 
 let refuseLead: string | null = null;
@@ -56,7 +56,7 @@ function adminDouble() {
 }
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminDouble() }));
 
-function state(leadId: string): EstadoCalculado {
+function state(leadId: string): CalculatedState {
   return { leadId, contactId: null, bucket: "em_voo", since: NOW, coldHours: 72 };
 }
 
@@ -74,14 +74,14 @@ beforeEach(() => {
 
 describe("Risk Watcher: A Refused Recording", () => {
   it("⛔ does not prevent recording of the next crossing", async () => {
-    const r = await observaTravessias(adminDouble() as never, ORG, NOW);
+    const r = await observeCrossings(adminDouble() as never, ORG, NOW);
     expect(recorded).toEqual(["lead-seguinte"]);
     expect(r.travessias).toBe(2);
     expect(r.silenciosas).toBe(1);
   });
 
   it("⛔ is COUNTED and recorded with the lead and reason", async () => {
-    const r = await observaTravessias(adminDouble() as never, ORG, NOW);
+    const r = await observeCrossings(adminDouble() as never, ORG, NOW);
     expect(r.falhasDeGravacao).toBe(1);
     expect(logged.error).toHaveBeenCalledWith(
       "risco.gravacao_falhou",

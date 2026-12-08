@@ -11,22 +11,22 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
-import { urlDoAviso } from "@/lib/pagamentos/assinatura";
-import { registrarRecebimento } from "@/lib/pagamentos/registrar";
-import { PROVEDORES_DE_RECEBIMENTO, VALOR_MAXIMO_CENTS } from "@/lib/pagamentos/vocabulario";
+import { noticeUrl } from "@/lib/pagamentos/assinatura";
+import { registerReceipt } from "@/lib/pagamentos/registrar";
+import { RECEIPT_PROVIDERS, MAX_VALUE_CENTS } from "@/lib/pagamentos/vocabulario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 const requestBodySchema = z.strictObject({
-  provedor: z.enum(PROVEDORES_DE_RECEBIMENTO),
+  provedor: z.enum(RECEIPT_PROVIDERS),
   /** Value in CENTS (the entire repository uses cents). This is what the notification must include. */
-  valor_cents: z.number().int().positive().max(VALOR_MAXIMO_CENTS),
+  valor_cents: z.number().int().positive().max(MAX_VALUE_CENTS),
   /** The only provider (InfinitePay) charges in BRL; another currency is a 400, not a link that can never match. */
   moeda: z.enum(["BRL"]).optional(),
 });
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
 
   const authz = await requireRole("agent", { requestId, resource: "pagamento_recebimentos" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   // Validate the ID after authorization so users without permission receive
   // the role denial, not the ID validation result.
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "link_de_pagamento"))) {
+  if (!(await isModuleEnabled(admin, "link_de_pagamento"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
 
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   // Before writing: without a public address, the notification would never
   // arrive and the payment would remain pending indefinitely.
   const baseUrl = env.NEXT_PUBLIC_APP_URL ?? "";
-  if (urlDoAviso(baseUrl, data.provedor, "00000000-0000-4000-8000-000000000000", "x") === null) {
+  if (noticeUrl(baseUrl, data.provedor, "00000000-0000-4000-8000-000000000000", "x") === null) {
     return fail("unavailable", t("This installation has no public https address to receive the payment notice."), 503, {
       requestId,
       details: { falta: "NEXT_PUBLIC_APP_URL" },
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
   if (!visible) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  const result = await registrarRecebimento(admin, {
+  const result = await registerReceipt(admin, {
     organizationId: authz.org.orgId,
     conversationId,
     provedor: data.provedor,
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
         moeda: result.recebimento.moeda,
         lead_id: result.recebimento.lead_id,
         // Shown once: its secret is not stored in the database.
-        url_do_aviso: urlDoAviso(baseUrl, result.recebimento.provedor, result.recebimento.id, result.token),
+        url_do_aviso: noticeUrl(baseUrl, result.recebimento.provedor, result.recebimento.id, result.token),
       },
       { requestId, status: 201, headers: { "Cache-Control": "no-store" } },
     );

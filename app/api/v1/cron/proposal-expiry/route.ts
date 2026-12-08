@@ -8,11 +8,11 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { dataIsoNoFuso } from "@/lib/propostas/data-no-fuso";
-import { FUSO_PADRAO, fusoUtilizavel } from "@/lib/tempo/fusos";
+import { isoDateInTimeZone } from "@/lib/propostas/data-no-fuso";
+import { DEFAULT_TIME_ZONE, isUsableTimeZone } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
@@ -21,25 +21,25 @@ interface ProposalToCheck {
   status: string; valid_until: string | null;
 }
 
-export function encontrarPropostasVencidas(
+export function findExpiredProposals(
   proposals: readonly ProposalToCheck[],
   now: Date,
   timezoneByOrganization: ReadonlyMap<string, string>,
 ): ProposalToCheck[] {
   return proposals.filter((p) => {
     if (p.status !== "enviada" || p.valid_until === null) return false;
-    const timezone = timezoneByOrganization.get(p.organization_id) ?? FUSO_PADRAO;
-    const today = dataIsoNoFuso(now, timezone);
+    const timezone = timezoneByOrganization.get(p.organization_id) ?? DEFAULT_TIME_ZONE;
+    const today = isoDateInTimeZone(now, timezone);
     return p.valid_until < today;
   });
 }
 
-export interface VencimentoResult { vencidas: number }
+export interface ExpiryResult { vencidas: number }
 
 async function runExpiry(
   admin: ReturnType<typeof createAdminClient>,
   requestId: string,
-): Promise<VencimentoResult> {
+): Promise<ExpiryResult> {
   const { data: candidates, error: selectError } = await admin
     .from("crm_proposals")
     .select("id, organization_id, lead_id, contact_id, status, valid_until")
@@ -52,10 +52,10 @@ async function runExpiry(
   if (orgIds.length > 0) {
     const { data: orgs } = await admin.from("organizations").select("id, timezone").in("id", orgIds);
     for (const o of (orgs ?? []) as Array<{ id: string; timezone: string | null }>) {
-      timezoneByOrganization.set(o.id, fusoUtilizavel(o.timezone));
+      timezoneByOrganization.set(o.id, isUsableTimeZone(o.timezone));
     }
   }
-  const expired = encontrarPropostasVencidas(candidates ?? [], new Date(), timezoneByOrganization);
+  const expired = findExpiredProposals(candidates ?? [], new Date(), timezoneByOrganization);
   if (expired.length === 0) return { vencidas: 0 };
 
   for (const p of expired) {
@@ -107,11 +107,11 @@ async function runExpiry(
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let result: VencimentoResult;
+  let result: ExpiryResult;
   try {
     result = await runExpiry(createAdminClient(), requestId);
   } catch (err) {

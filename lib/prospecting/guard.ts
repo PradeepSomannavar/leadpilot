@@ -3,10 +3,10 @@ import {
   deriveLgpdFromContact,
   isLegalBasisValid,
 } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
-import { ehContatoDaEquipe } from "@/lib/contacts/tags-da-equipe";
-import { ehContatoInterno } from "@/lib/contacts/tags-internas";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
-import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
+import { isTeamContact } from "@/lib/contacts/tags-da-equipe";
+import { isInternalContact } from "@/lib/contacts/tags-internas";
+import { recordedRejection } from "@/lib/lgpd/recusa-registrada";
+import { organizationTeamTags, organizationInternalTags } from "@/lib/schemas/settings";
 import { ProspectingError } from "./provider";
 
 export interface ProspectingDelivery {
@@ -14,7 +14,7 @@ export interface ProspectingDelivery {
   candidateId: string;
   conversationId: string;
 }
-export interface ContatoDaProspeccao {
+export interface ProspectingContact {
   is_blocked?: boolean;
   force_human?: boolean;
   is_anonymized: boolean;
@@ -25,41 +25,41 @@ export interface ContatoDaProspeccao {
   tags?: readonly string[] | null;
 }
 
-export interface EtiquetasQueVetam {
+export interface BlockingTags {
   internas: readonly string[];
   daEquipe: readonly string[];
 }
 
-const WITHOUT_TAGS: EtiquetasQueVetam = { internas: [], daEquipe: [] };
+const WITHOUT_TAGS: BlockingTags = { internas: [], daEquipe: [] };
 
-export function motivoDoVetoDoContato(
-  contact: ContatoDaProspeccao,
-  tagsLocal: EtiquetasQueVetam = WITHOUT_TAGS,
+export function contactVetoReason(
+  contact: ProspectingContact,
+  tagsLocal: BlockingTags = WITHOUT_TAGS,
 ): string | null {
   if (contact.is_blocked) return "Contact blocked.";
   if (contact.is_anonymized) return "Contact anonymized (LGPD).";
   if (contact.is_personal) return "Contact marked as personal.";
   if (contact.ai_opt_out) return "Contact marked as always human support.";
   if (contact.force_human) return "Contact handed to human support.";
-  if (ehContatoInterno(contact.tags, tagsLocal.internas))
+  if (isInternalContact(contact.tags, tagsLocal.internas))
     return "Internal contact (marked by tag).";
-  if (ehContatoDaEquipe(contact.tags, tagsLocal.daEquipe))
+  if (isTeamContact(contact.tags, tagsLocal.daEquipe))
     return "Team contact (marked by tag).";
-  if (recusaRegistrada(contact.consent)) return "The contact opted out of marketing messages.";
+  if (recordedRejection(contact.consent)) return "The contact opted out of marketing messages.";
   if (!isLegalBasisValid(deriveLgpdFromContact(contact, true).legalBasis))
     return "No legal basis (LGPD) recorded for reaching out to this contact.";
   return null;
 }
 
 export function contactMayBeProspected(
-  contact: ContatoDaProspeccao,
-  tagsLocal2: EtiquetasQueVetam = WITHOUT_TAGS,
+  contact: ProspectingContact,
+  tagsLocal2: BlockingTags = WITHOUT_TAGS,
 ) {
-  return motivoDoVetoDoContato(contact, tagsLocal2) === null;
+  return contactVetoReason(contact, tagsLocal2) === null;
 }
 
-function tagsOfOrganization(settings: unknown): EtiquetasQueVetam {
-  return { internas: tagsInternasDaOrg(settings), daEquipe: tagsDaEquipeDaOrg(settings) };
+function tagsOfOrganization(settings: unknown): BlockingTags {
+  return { internas: organizationInternalTags(settings), daEquipe: organizationTeamTags(settings) };
 }
 
 const COLUMNS_OF_CONTACT = "is_blocked,force_human,is_anonymized,source,consent,is_personal,ai_opt_out,tags";
@@ -67,7 +67,7 @@ const COLUMNS_OF_CONTACT = "is_blocked,force_human,is_anonymized,source,consent,
 function readOrganization(db: SupabaseClient, organizationId: string) {
   return db.from("organizations").select("settings").eq("id", organizationId).maybeSingle();
 }
-export async function vetoDoContatoAntesDaVaga(
+export async function contactVetoBeforeSlot(
   db: SupabaseClient,
   organizationId: string,
   contactId: string,
@@ -82,8 +82,8 @@ export async function vetoDoContatoAntesDaVaga(
     readOrganization(db, organizationId),
   ]);
   if (contact.error || organization.error || !contact.data) return null;
-  return motivoDoVetoDoContato(
-    contact.data as ContatoDaProspeccao,
+  return contactVetoReason(
+    contact.data as ProspectingContact,
     tagsOfOrganization(organization.data?.settings),
   );
 }
@@ -135,8 +135,8 @@ export async function assertProspectingDelivery(db: SupabaseClient, ctx: Prospec
     !conversation.data
   )
     throw new ProspectingError("Campaign paused or data unavailable.", 409);
-  const veto = motivoDoVetoDoContato(
-    contact.data as ContatoDaProspeccao,
+  const veto = contactVetoReason(
+    contact.data as ProspectingContact,
     tagsOfOrganization(organizationLocal.data?.settings),
   );
   if (veto) throw new ProspectingError(veto, 409, "candidato");
@@ -218,8 +218,8 @@ export async function assertProspectingContinuation(
       409,
       "candidato",
     );
-  const veto = motivoDoVetoDoContato(
-    contact.data as ContatoDaProspeccao,
+  const veto = contactVetoReason(
+    contact.data as ProspectingContact,
     tagsOfOrganization(organizationLocal2.data?.settings),
   );
   if (veto) throw new ProspectingError(veto, 409, "candidato");

@@ -44,7 +44,7 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", async () => {
   };
 });
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
-vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ usePassagensDaConversa: () => [] }));
+vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ useConversationHandoffs: () => [] }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
   useClaimConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -54,9 +54,9 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ role: "agent" }),
   useUser: () => ({ id: "u-1" }),
 }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
-vi.mock("@/components/inbox/PassagemCard", () => ({ PassagemCard: () => null }));
+vi.mock("@/components/inbox/PassagemCard", () => ({ ConversationHandoffCard: () => null }));
 
 import { ChatThread } from "@/components/inbox/ChatThread";
 

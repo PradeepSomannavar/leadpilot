@@ -1,7 +1,7 @@
 import { customFieldSchema, type CustomFieldDef } from "@/lib/schemas/settings";
 
 
-export function camposDoFunil(settings: Record<string, unknown> | null | undefined): CustomFieldDef[] {
+export function pipelineFields(settings: Record<string, unknown> | null | undefined): CustomFieldDef[] {
   if (!settings) return [];
   const raw = settings.fields;
   if (!Array.isArray(raw)) return [];
@@ -14,19 +14,19 @@ export function camposDoFunil(settings: Record<string, unknown> | null | undefin
 }
 
 
-export type EscopoDoCampo = "negocio" | "contato";
+export type FieldScope = "negocio" | "contato";
 
 
-export function escopoDoCampo(field: Pick<CustomFieldDef, "escopo">): EscopoDoCampo {
+export function fieldScope(field: Pick<CustomFieldDef, "escopo">): FieldScope {
   return field.escopo === "contato" ? "contato" : "negocio";
 }
 
 
-export function camposPorEscopo(
+export function fieldsByScope(
   fields: CustomFieldDef[],
-  scope: EscopoDoCampo,
+  scope: FieldScope,
 ): CustomFieldDef[] {
-  return fields.filter((field) => escopoDoCampo(field) === scope);
+  return fields.filter((field) => fieldScope(field) === scope);
 }
 
 
@@ -40,23 +40,23 @@ export function settingsDoEmbed(embed: unknown): Record<string, unknown> | null 
 
 
 
-export function camposDeDataDoNegocio(
+export function dealDateFields(
   settings: Record<string, unknown> | null | undefined,
 ): CustomFieldDef[] {
-  return camposPorEscopo(camposDoFunil(settings), "negocio").filter((field) => field.type === "date");
+  return fieldsByScope(pipelineFields(settings), "negocio").filter((field) => field.type === "date");
 }
 
 
-export function camposDeArquivoDoNegocio(
+export function dealFileFields(
   settings: Record<string, unknown> | null | undefined,
 ): CustomFieldDef[] {
-  return camposPorEscopo(camposDoFunil(settings), "negocio").filter((field) => field.type === "file");
+  return fieldsByScope(pipelineFields(settings), "negocio").filter((field) => field.type === "file");
 }
 
 
-export function campoEhDoContato(
+export function isContactField(
   settings: Record<string, unknown> | null | undefined,
   key: string,
 ): boolean {
-  return camposDoFunil(settings).some((field) => field.key === key && escopoDoCampo(field) === "contato");
+  return pipelineFields(settings).some((field) => field.key === key && fieldScope(field) === "contato");
 }

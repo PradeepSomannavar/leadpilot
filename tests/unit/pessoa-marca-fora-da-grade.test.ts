@@ -11,7 +11,7 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: vi.fn(() => true),
 }));
 
-const { alterarAgendamentoHandler: changeAppointmentHandler, marcarAgendamentoHandler: markAppointmentHandler, podeMarcarForaDaGrade: canMarkOutOfGrid } = await import(
+const { updateAppointmentHandler: changeAppointmentHandler, bookAppointmentHandler: markAppointmentHandler, canBookOutsideWorkingHours: canMarkOutOfGrid } = await import(
   "@/app/api/v1/agenda/agendamentos/_handler"
 );
 

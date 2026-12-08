@@ -37,8 +37,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 
-import { recusaDeCamposObrigatorios } from "@/lib/leads/campos-exigidos";
-import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
+import { requiredFieldsRejection } from "@/lib/leads/campos-exigidos";
+import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -228,7 +228,7 @@ describe("transfereParaOFunil — Origin LOSS Ruler Asks Before Clone (#2303)", 
   it("source that requires `ao_perder` without the field: 422 of the ruler and NOTHING is written", async () => {
     const { cliente: customer, escritas: writes } = supabaseFake(ORIGIN_EXIGENTE_TO_LOSE);
 
-    const error = await transfereParaOFunil(
+    const error = await transferToPipeline(
       customer,
       ORG,
       ctx,
@@ -245,7 +245,7 @@ describe("transfereParaOFunil — Origin LOSS Ruler Asks Before Clone (#2303)", 
       code: "required_fields_missing",
       details: { faltando: MISSING },
     });
-    expect((error as Error).message).toBe(recusaDeCamposObrigatorios(MISSING, undefined).mensagem);
+    expect((error as Error).message).toBe(requiredFieldsRejection(MISSING, undefined).mensagem);
 
     expect(writes).toHaveLength(0);
   });
@@ -253,7 +253,7 @@ describe("transfereParaOFunil — Origin LOSS Ruler Asks Before Clone (#2303)", 
   it("source that requires the loss STEP without the field: 422 and NOTHING is written", async () => {
     const { cliente: customer, escritas: writes } = supabaseFake(ORIGIN_EXIGENTE_IN_STAGE);
 
-    const error = await transfereParaOFunil(
+    const error = await transferToPipeline(
       customer,
       ORG,
       ctx,
@@ -270,7 +270,7 @@ describe("transfereParaOFunil — Origin LOSS Ruler Asks Before Clone (#2303)", 
   it("the SAME demanding origin, with the field FILLED in the origin: transfer", async () => {
     const { cliente: customer, escritas: writes } = supabaseFake(ORIGIN_EXIGENTE_TO_LOSE, { concorrente: "ACME" });
 
-    const r = await transfereParaOFunil(
+    const r = await transferToPipeline(
       customer,
       ORG,
       ctx,
@@ -299,7 +299,7 @@ describe("transfereParaOFunil — Origin LOSS Ruler Asks Before Clone (#2303)", 
   it("source funnel SEM `obrigatorio_em`: transfers as before — opt-in", async () => {
     const { cliente: customer, escritas: writes } = supabaseFake(ORIGIN_WITHOUT_EXIGENCIA);
 
-    const r = await transfereParaOFunil(
+    const r = await transferToPipeline(
       customer,
       ORG,
       ctx,

@@ -3,21 +3,21 @@ import { createHash, createHmac } from "node:crypto";
 
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
-import { PAIS_PADRAO } from "@/lib/legal/perfil-do-pais";
+import { DEFAULT_COUNTRY } from "@/lib/legal/perfil-do-pais";
 
 
-export const VERSAO_DO_ATESTADO = "atestado-de-anonimizacao.v1";
+export const CERTIFICATE_VERSION = "atestado-de-anonimizacao.v1";
 
 
 const TYPES_OF_DELETION: readonly string[] = ["redact", "store_redact"];
 
 
-export function exclusaoForaDoBrasil(requestType: string, codeOfCountry: string): boolean {
-  return TYPES_OF_DELETION.includes(requestType) && codeOfCountry !== PAIS_PADRAO;
+export function deletionOutsideBrazil(requestType: string, codeOfCountry: string): boolean {
+  return TYPES_OF_DELETION.includes(requestType) && codeOfCountry !== DEFAULT_COUNTRY;
 }
 
 
-export function dataHoraNoFuso(iso: string, timezone: string): string {
+export function dateTimeInTimeZone(iso: string, timezone: string): string {
   const options: Intl.DateTimeFormatOptions = {
     day: "2-digit",
     month: "2-digit",
@@ -39,7 +39,7 @@ export function dataHoraNoFuso(iso: string, timezone: string): string {
 }
 
 
-export interface EvidenciaDaExecucao {
+export interface ExecutionEvidence {
 
   executor: { user_id: string | null; nome: string; email: string | null; papel: string } | null;
 
@@ -50,7 +50,7 @@ export interface EvidenciaDaExecucao {
 }
 
 
-export interface DadosDoAtestado {
+export interface CertificateData {
   request_id: string;
   organization_id: string;
 
@@ -59,7 +59,7 @@ export interface DadosDoAtestado {
   organization_document: string | null;
 
   organization_email: string | null;
-  evidencia: EvidenciaDaExecucao;
+  evidencia: ExecutionEvidence;
 
   escopo: "contact" | "tenant";
 
@@ -67,9 +67,9 @@ export interface DadosDoAtestado {
 }
 
 
-export function linhaCanonica(d: DadosDoAtestado): string {
+export function canonicalRow(d: CertificateData): string {
   return [
-    VERSAO_DO_ATESTADO,
+    CERTIFICATE_VERSION,
     d.request_id,
     d.organization_id,
     d.organization_name,
@@ -87,11 +87,11 @@ export function linhaCanonica(d: DadosDoAtestado): string {
 export type AlgoritmoDoCodigo = "hmac-sha256" | "sha256";
 
 /** O código de autenticidade (HMAC-SHA256) e o algoritmo que de fato o produziu. */
-export function codigoDeAutenticidade(
-  d: DadosDoAtestado,
+export function authenticityCode(
+  d: CertificateData,
   key: string | null | undefined,
 ): { codigo: string; algoritmo: AlgoritmoDoCodigo } {
-  const row = linhaCanonica(d);
+  const row = canonicalRow(d);
   const secret = (key ?? "").trim();
   if (secret.length > 10) {
     return {
@@ -103,13 +103,13 @@ export function codigoDeAutenticidade(
 }
 
 
-export function codigoCurto(code: string): string {
+export function shortCode(code: string): string {
   const clean = code.replace(/[^0-9a-f]/gi, "").toUpperCase().slice(0, 16);
   return (clean.match(/.{1,4}/g) ?? []).join("-");
 }
 
 
-export function textoDaDeclaracao(d: DadosDoAtestado): string {
+export function declarationText(d: CertificateData): string {
   const scope =
     d.escopo === "tenant"
       ? "the personal data of all data subjects in this organization's base"
@@ -121,7 +121,7 @@ export function textoDaDeclaracao(d: DadosDoAtestado): string {
   return [
     `We declare, as the controller, that in compliance with the deletion request filed under number ${d.request_id},`,
     `${scope} were ANONYMIZED in this organization's systems,`,
-    `with the removal of identifiable fields, on ${dataHoraNoFuso(d.evidencia.em, d.fuso)}, by ${executor}${source}.`,
+    `with the removal of identifiable fields, on ${dateTimeInTimeZone(d.evidencia.em, d.fuso)}, by ${executor}${source}.`,
     "This document doesn't reproduce the data subject's name, document or contact — the link to the request is the reference number above.",
     "The record of this execution is kept in an immutable audit trail for demonstration, and this document is the proof",
     "the requester can keep. The authenticity code below ties this set of information to the record.",
@@ -129,10 +129,10 @@ export function textoDaDeclaracao(d: DadosDoAtestado): string {
 }
 
 
-export function evidenciaDoPedido(
+export function requestEvidence(
   executionStored: unknown,
   instantOfExecution: string,
-): EvidenciaDaExecucao {
+): ExecutionEvidence {
   const raw = executionStored as
     | { origem?: unknown; executor?: { user_id?: unknown; nome?: unknown; email?: unknown; papel?: unknown } | null; ip?: unknown; em?: unknown }
     | null

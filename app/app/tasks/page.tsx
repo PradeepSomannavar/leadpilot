@@ -3,17 +3,17 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { TarefasClient } from "./_components/TarefasClient";
+import { TasksClient } from "./_components/TarefasClient";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tasks" };
 
 /** TAREFAS — "ligar de volta na terça", num lugar que não é a memória de ninguém. */
-export default async function TarefasPage({
+export default async function TasksPage({
   searchParams,
 }: {
   searchParams: Promise<{ assigned_to?: string }>;
@@ -38,11 +38,11 @@ export default async function TarefasPage({
     .order("position");
 
   return (
-    <TarefasClient
+    <TasksClient
       podeEditar={podeEditar}
       minhasDeInicio={assigned_to === "me"}
       funis={(funis ?? []) as Array<{ id: string; name: string }>}
-      setoresLigados={await moduloLigado(createAdminClient(), "setores")}
+      setoresLigados={await isModuleEnabled(createAdminClient(), "setores")}
     />
   );
 }

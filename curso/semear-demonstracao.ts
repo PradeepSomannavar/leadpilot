@@ -4,31 +4,31 @@ import path from "node:path";
 import { type User, createClient } from "@supabase/supabase-js";
 import pg from "pg";
 
-import { exigirBancoLocal, exigirHttpLocal, validarOrganizacoesExtras } from "./seguranca";
-import { commitDaFoto, idiomaDaCaptura } from "./configuracao";
-import { textoDaDemonstracao as demo } from "./espanhol-demonstracao";
+import { requireLocalDatabase, requireLocalHttp, validateExtraOrganizations } from "./seguranca";
+import { screenshotCommit, captureLanguage } from "./configuracao";
+import { demoText as demo } from "./espanhol-demonstracao";
 
 const PASSWORD = process.env.CURSO_SENHA ?? "Curso!Demo2026";
 let db: ReturnType<typeof createDatabase>;
 function createDatabase() {
-  const url = exigirHttpLocal(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+  const url = requireLocalHttp(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error("defina SUPABASE_SERVICE_ROLE_KEY");
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 const MIN = 60_000;
 const now = Date.now();
-export const ha = (minutes: number) => new Date(now - minutes * MIN).toISOString();
-export function ontemAs(h: number, m: number) {
+export const timeAgo = (minutes: number) => new Date(now - minutes * MIN).toISOString();
+export function yesterdayAt(h: number, m: number) {
   const sp = new Date(now - 3 * 60 * MIN);
   return new Date(
     Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() - 1, h + 3, m),
   ).toISOString();
 }
-export const conversaId = (n: number) => `be100000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-export const contatoId = (n: number) => `be200000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const conversationId = (n: number) => `be100000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const contactId = (n: number) => `be200000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-export function exigir<T>(
+export function requireValue<T>(
   r: { data: T | null; error: { message: string } | null },
   where: string,
 ): T {
@@ -48,7 +48,7 @@ async function allTheUsers(): Promise<User[]> {
   if (r.error) throw new Error(`listUsers: ${r.error.message}`);
   return r.data.users;
 }
-export function semErro(r: { error: { message: string } | null }, where: string) {
+export function assertNoError(r: { error: { message: string } | null }, where: string) {
   if (r.error) throw new Error(`${where}: ${r.error.message}`);
 }
 
@@ -66,19 +66,19 @@ async function member(email: string, name: string, roleLocal: "manager" | "agent
         email,
         password: PASSWORD,
         email_confirm: true,
-        user_metadata: { full_name: name, locale: idiomaDaCaptura() },
+        user_metadata: { full_name: name, locale: captureLanguage() },
       }),
       `createUser ${email}`,
     );
   } else {
     userOf(
       await db.auth.admin.updateUserById(u.id, {
-        user_metadata: { full_name: name, locale: idiomaDaCaptura() },
+        user_metadata: { full_name: name, locale: captureLanguage() },
       }),
       `updateUser ${email}`,
     );
   }
-  semErro(
+  assertNoError(
     await db.from("user_organizations").upsert(
       {
         user_id: u.id,
@@ -102,7 +102,7 @@ type Msg = {
   grupo?: { name: string; phone: string };
 };
 const m = (minutes: number, who: Who, text: string, extra: Partial<Msg> = {}): Msg => ({
-  em: ha(minutes),
+  em: timeAgo(minutes),
   quem: who,
   texto: text,
   ...extra,
@@ -198,18 +198,18 @@ const CONVERSATIONS: Conversation[] = [
     etiquetasContato: ["retorno", "convenio", "pos-operatorio"],
     mensagens: [
       {
-        em: ontemAs(16, 2),
+        em: yesterdayAt(16, 2),
         quem: "cliente",
         texto:
           "Boa tarde! Fiz a cirurgia semana passada e preciso marcar o retorno com o Dr. Paulo.",
       },
       {
-        em: ontemAs(16, 3),
+        em: yesterdayAt(16, 3),
         quem: "ia",
         texto:
           "Oi, Fernanda! Que bom ter notícias suas. Vou verificar os horários do Dr. Paulo para você.",
       },
-      { em: ontemAs(16, 10), quem: "cliente", texto: "Pode ser na quinta de manhã?" },
+      { em: yesterdayAt(16, 10), quem: "cliente", texto: "Pode ser na quinta de manhã?" },
       m(130, "helena", "Bom dia, Fernanda! Tenho quinta às 9h30 com o Dr. Paulo. Posso confirmar?"),
       m(125, "cliente", "Pode sim! Preciso levar algum exame?"),
       m(123, "helena", "Traga o laudo da cirurgia e a lista de remédios que está tomando.", {
@@ -305,7 +305,7 @@ const CONVERSATIONS: Conversation[] = [
   },
 ];
 
-export type Contexto = {
+export type Context = {
   db: typeof db;
   org: string;
   pessoa: { helena: string; ana: string; carlos: string };
@@ -349,8 +349,8 @@ async function restoreFactoryState(org: string, output: string) {
   if (!existsSync(file)) {
     const tables: Record<string, Row[]> = {};
     for (const t of Object.keys(FROM_INSTALLATION))
-      tables[t] = exigir(await db.from(t).select("*"), `fábrica ${t}`) as Row[];
-    const row = exigir(
+      tables[t] = requireValue(await db.from(t).select("*"), `fábrica ${t}`) as Row[];
+    const row = requireValue(
       await db.from("organizations").select("*").eq("id", org).single(),
       "fábrica org",
     ) as Row;
@@ -358,7 +358,7 @@ async function restoreFactoryState(org: string, output: string) {
       FROM_ORGANIZATION.filter((c) => c in row).map((c) => [c, row[c]]),
     );
     mkdirSync(output, { recursive: true });
-    const appMeta = exigir(await db.from("platform_meta_app").select("*"), "fábrica App da Meta");
+    const appMeta = requireValue(await db.from("platform_meta_app").select("*"), "fábrica App da Meta");
     writeFileSync(file, JSON.stringify({ tabelas: tables, organizacao: organization, appMeta }, null, 2));
     console.info("estado de fábrica guardado");
     return;
@@ -376,12 +376,12 @@ async function restoreFactoryState(org: string, output: string) {
   };
   for (const [t, key] of Object.entries(FROM_INSTALLATION)) {
     const saved = factory.tabelas[t] ?? [];
-    const now = exigir(await db.from(t).select(key), `estado ${t}`) as unknown as Row[];
+    const now = requireValue(await db.from(t).select(key), `estado ${t}`) as unknown as Row[];
     const remaining = now
       .map((l) => l[key])
       .filter((k) => !saved.some((g) => g[key] === k));
     if (remaining.length)
-      semErro(
+      assertNoError(
         await db
           .from(t)
           .delete()
@@ -389,16 +389,16 @@ async function restoreFactoryState(org: string, output: string) {
         `voltar ${t}`,
       );
     if (saved.length)
-      semErro(await db.from(t).upsert(saved, { onConflict: key }), `voltar ${t}`);
+      assertNoError(await db.from(t).upsert(saved, { onConflict: key }), `voltar ${t}`);
   }
-  semErro(await db.from("organizations").update(organization).eq("id", org), "voltar a organização");
-  const currentGoal = exigir(
+  assertNoError(await db.from("organizations").update(organization).eq("id", org), "voltar a organização");
+  const currentGoal = requireValue(
     await db.from("platform_meta_app").select("*"),
     "App da Meta atual",
   ) as Row[];
   const appMeta = factory.appMeta ?? [];
   if (JSON.stringify(currentGoal) !== JSON.stringify(appMeta)) {
-    const cli = new pg.Client({ connectionString: exigirBancoLocal(process.env.SUPABASE_DB_URL) });
+    const cli = new pg.Client({ connectionString: requireLocalDatabase(process.env.SUPABASE_DB_URL) });
     await cli.connect();
     try {
       const identity = await cli.query("select id from public.organizations where id = $1", [
@@ -408,32 +408,32 @@ async function restoreFactoryState(org: string, output: string) {
         throw new Error("Postgres direto não corresponde à organização da bancada Supabase");
       await cli.query("delete from public.platform_meta_app where id = 1");
       if (appMeta.length)
-        semErro(await db.from("platform_meta_app").upsert(appMeta), "restaurar App da Meta");
+        assertNoError(await db.from("platform_meta_app").upsert(appMeta), "restaurar App da Meta");
     } finally {
       await cli.end();
     }
   }
 }
 
-export function versaoDasFotos(): string {
+export function screenshotVersion(): string {
   const version = (process.env.CURSO_VERSAO_FOTOS ?? "").replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("CURSO_VERSAO_FOTOS precisa da versão fotografada (ex.: 1.94.0)");
   return version;
 }
 
-export async function confirmarVersaoDaInstalacao(
-  version = versaoDasFotos(),
+export async function confirmInstallationVersion(
+  version = screenshotVersion(),
   published = version,
   changelog = "",
 ) {
-  const revision = commitDaFoto();
+  const revision = screenshotCommit();
   const now = new Date().toISOString();
-  semErro(
+  assertNoError(
     await db.from("system_update_runs").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
     "pedidos de atualização",
   );
   const hex = (n: number) => String(n).repeat(64);
-  semErro(
+  assertNoError(
     await db
       .from("system_version")
       .update({
@@ -471,18 +471,18 @@ export async function confirmarVersaoDaInstalacao(
   );
 }
 
-export async function semearBase(): Promise<Contexto> {
+export async function seedBase(): Promise<Context> {
   db = createDatabase();
   const helena = (await allTheUsers()).find((u) => u.email === EMAIL.helena);
   const ownerId =
     helena?.id ??
     (
-      exigir(
+      requireValue(
         await db.from("platform_admins").select("user_id").order("granted_at").limit(1).single(),
         "dono da instalação",
       ) as { user_id: string }
     ).user_id;
-  const links = exigir(
+  const links = requireValue(
     await db
       .from("user_organizations")
       .select("organization_id")
@@ -495,17 +495,17 @@ export async function semearBase(): Promise<Contexto> {
       `o dono devia ser admin de UMA organização, é de ${links.length} — semente de módulo pôs a Helena noutra empresa?`,
     );
   const org = links[0]!.organization_id;
-  const extras = exigir(
+  const extras = requireValue(
     await db.from("organizations").select("id, slug").neq("id", org),
     "organizações extras",
   ) as Array<{ id: string; slug: string }>;
-  validarOrganizacoesExtras(org, extras);
+  validateExtraOrganizations(org, extras);
   for (const x of extras) {
-    semErro(
+    assertNoError(
       await db.from("cobranca_assinaturas").delete().eq("organization_id", x.id),
       `assinatura de ${x.slug}`,
     );
-    semErro(
+    assertNoError(
       await db
         .from("organizations")
         .update({
@@ -516,7 +516,7 @@ export async function semearBase(): Promise<Contexto> {
         .eq("id", x.id),
       `suspender ${x.slug}`,
     );
-    semErro(
+    assertNoError(
       await db.rpc("fn_excluir_organizacao", {
         p_org: x.id,
         p_actor: ownerId,
@@ -528,12 +528,12 @@ export async function semearBase(): Promise<Contexto> {
   }
   const output = path.join(path.dirname(new URL(import.meta.url).pathname), "saida");
   await restoreFactoryState(org, output);
-  await confirmarVersaoDaInstalacao();
-  semErro(
+  await confirmInstallationVersion();
+  assertNoError(
     await db
       .from("organizations")
       .update({
-        locale: idiomaDaCaptura(),
+        locale: captureLanguage(),
         display_name: "Clínica Bem Viver",
         legal_name: "Clínica Bem Viver Saúde Integrada Ltda",
         status: "active",
@@ -543,7 +543,7 @@ export async function semearBase(): Promise<Contexto> {
     "organização",
   );
 
-  const owner = exigir(
+  const owner = requireValue(
     await db
       .from("user_organizations")
       .select("user_id")
@@ -557,7 +557,7 @@ export async function semearBase(): Promise<Contexto> {
   const current = userOf(await db.auth.admin.getUserById(owner.user_id), "dono");
   userOf(
     await db.auth.admin.updateUserById(owner.user_id, {
-      user_metadata: { full_name: "Helena Prado", locale: idiomaDaCaptura() },
+      user_metadata: { full_name: "Helena Prado", locale: captureLanguage() },
       ...(current.email === EMAIL.helena
         ? {}
         : { email: EMAIL.helena, email_confirm: true, password: PASSWORD }),
@@ -570,7 +570,7 @@ export async function semearBase(): Promise<Contexto> {
     carlos: await member(EMAIL.carlos, "Carlos Mendes", "manager", org),
   };
 
-  semErro(
+  assertNoError(
     await db
       .from("api_tokens")
       .update({ revoked_at: new Date().toISOString(), revoked_by: person.helena })
@@ -579,7 +579,7 @@ export async function semearBase(): Promise<Contexto> {
       .is("revoked_at", null),
     "revogar chave fotografada",
   );
-  semErro(
+  assertNoError(
     await db
       .from("lgpd_requests")
       .delete()
@@ -592,7 +592,7 @@ export async function semearBase(): Promise<Contexto> {
       ]),
     "limpar pedidos LGPD da demonstração",
   );
-  semErro(
+  assertNoError(
     await db
       .from("automation_rules")
       .update({ is_active: false })
@@ -600,7 +600,7 @@ export async function semearBase(): Promise<Contexto> {
       .eq("id", "a0d00000-0000-4000-8000-000000000001"),
     "desarmar regra de IA de outro módulo",
   );
-  semErro(
+  assertNoError(
     await db
       .from("followup_flow_pointers")
       .update({ status: "disabled" })
@@ -611,23 +611,23 @@ export async function semearBase(): Promise<Contexto> {
       ),
     "desarmar fluxos da demonstração",
   );
-  semErro(await db.from("conversations").delete().eq("organization_id", org), "limpar conversas");
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org), "limpar leads");
-  semErro(
+  assertNoError(await db.from("conversations").delete().eq("organization_id", org), "limpar conversas");
+  assertNoError(await db.from("crm_leads").delete().eq("organization_id", org), "limpar leads");
+  assertNoError(
     await db.from("calendar_appointments").delete().eq("organization_id", org).not("contact_id", "is", null),
     "limpar compromissos com cliente",
   );
-  semErro(await db.from("contacts").delete().eq("organization_id", org), "limpar contatos");
-  semErro(
+  assertNoError(await db.from("contacts").delete().eq("organization_id", org), "limpar contatos");
+  assertNoError(
     await db.from("message_templates").delete().eq("organization_id", org),
     "limpar respostas rápidas",
   );
-  semErro(
+  assertNoError(
     await db.from("channel_session_groups").delete().eq("organization_id", org),
     "limpar grupos",
   );
 
-  const sessions = exigir(
+  const sessions = requireValue(
     await db
       .from("channel_sessions")
       .select("id")
@@ -639,7 +639,7 @@ export async function semearBase(): Promise<Contexto> {
   const session =
     sessions[0]?.id ??
     (
-      exigir(
+      requireValue(
         await db
           .from("channel_sessions")
           .insert({
@@ -657,14 +657,14 @@ export async function semearBase(): Promise<Contexto> {
       ) as { id: string }
     ).id;
   for (const other of sessions.slice(1))
-    semErro(
+    assertNoError(
       await db
         .from("channel_sessions")
         .update({ archived_at: new Date().toISOString() })
         .eq("id", other.id),
       "arquivar canal",
     );
-  semErro(
+  assertNoError(
     await db
       .from("channel_sessions")
       .update({
@@ -679,14 +679,14 @@ export async function semearBase(): Promise<Contexto> {
 
   const PROMPT = "Você é a Bia, recepcionista virtual da Clínica Bem Viver.";
   const TEMPLATE = "claude-sonnet-4-6";
-  const agents = exigir(
+  const agents = requireValue(
     await db.from("ai_agents").select("id, published_version_id").eq("organization_id", org),
     "ai_agents",
   ) as Array<{ id: string; published_version_id: string | null }>;
   const agentId =
     agents[0]?.id ??
     (
-      exigir(
+      requireValue(
         await db
           .from("ai_agents")
           .insert({
@@ -701,7 +701,7 @@ export async function semearBase(): Promise<Contexto> {
         "agente",
       ) as { id: string }
     ).id;
-  semErro(
+  assertNoError(
     await db
       .from("ai_agents")
       .update({ name: demo("Bia — Recepção virtual") })
@@ -709,7 +709,7 @@ export async function semearBase(): Promise<Contexto> {
     "nome do agente",
   );
   if (!agents[0]?.published_version_id) {
-    const version = exigir(
+    const version = requireValue(
       await db
         .from("ai_agent_versions")
         .insert({
@@ -728,13 +728,13 @@ export async function semearBase(): Promise<Contexto> {
         .single(),
       "versão do agente",
     ) as { id: string };
-    semErro(
+    assertNoError(
       await db.from("ai_agents").update({ published_version_id: version.id }).eq("id", agentId),
       "publicar agente",
     );
   }
 
-  semErro(
+  assertNoError(
     await db.from("message_templates").insert(
       [
         {
@@ -763,7 +763,7 @@ export async function semearBase(): Promise<Contexto> {
     "quick replies",
   );
 
-  const pipeline = exigir(
+  const pipeline = requireValue(
     await db
       .from("crm_pipelines")
       .select("id")
@@ -773,21 +773,21 @@ export async function semearBase(): Promise<Contexto> {
       .single(),
     "funil",
   ) as { id: string };
-  semErro(
+  assertNoError(
     await db
       .from("crm_pipelines")
       .update({ name: demo("Pacientes") })
       .eq("id", pipeline.id),
     "nome do funil",
   );
-  const stages = exigir(
+  const stages = requireValue(
     await db.from("crm_stages").select("id").eq("pipeline_id", pipeline.id).order("position"),
     "etapas",
   ) as Array<{ id: string }>;
   const NAMES = ["First contact", "Consulta agendada", "Em tratamento", "Follow-up"];
   for (const [i, name] of NAMES.entries()) {
     if (stages[i])
-      semErro(
+      assertNoError(
         await db
           .from("crm_stages")
           .update({ name: demo(name) })
@@ -797,9 +797,9 @@ export async function semearBase(): Promise<Contexto> {
   }
 
   for (const c of CONVERSATIONS) {
-    const contact = contatoId(c.n),
-      conversation = conversaId(c.n);
-    semErro(
+    const contact = contactId(c.n),
+      conversation = conversationId(c.n);
+    assertNoError(
       await db.from("contacts").insert({
         id: contact,
         organization_id: org,
@@ -810,7 +810,7 @@ export async function semearBase(): Promise<Contexto> {
       }),
       `contato ${c.nome}`,
     );
-    semErro(
+    assertNoError(
       await db.from("conversations").insert({
         id: conversation,
         organization_id: org,
@@ -824,14 +824,14 @@ export async function semearBase(): Promise<Contexto> {
       `conversa ${c.nome}`,
     );
     if (c.grupo) {
-      semErro(
+      assertNoError(
         await db.from("channel_session_groups").insert({
           organization_id: org,
           channel_session_id: session,
           group_chat_id: c.grupo,
           subject: c.nome,
           enabled: true,
-          enabled_at: ha(60 * 24 * 7),
+          enabled_at: timeAgo(60 * 24 * 7),
           enabled_by_user_id: person.helena,
           contact_id: contact,
           conversation_id: conversation,
@@ -842,7 +842,7 @@ export async function semearBase(): Promise<Contexto> {
     for (const msg of c.mensagens) {
       const received = msg.quem === "cliente";
       const human = msg.quem === "helena" || msg.quem === "ana";
-      semErro(
+      assertNoError(
         await db.from("messages").insert({
           organization_id: org,
           conversation_id: conversation,
@@ -864,7 +864,7 @@ export async function semearBase(): Promise<Contexto> {
         }),
         `mensagem de ${c.nome}`,
       );
-      semErro(
+      assertNoError(
         await db.rpc("fn_mark_conversation_message", {
           p_conv: conversation,
           p_direction: received ? "inbound" : "outbound",
@@ -875,7 +875,7 @@ export async function semearBase(): Promise<Contexto> {
       );
     }
     if (c.dono) {
-      semErro(
+      assertNoError(
         await db.rpc("fn_conversation_assign", {
           p_organization_id: org,
           p_conversation_id: conversation,
@@ -886,14 +886,14 @@ export async function semearBase(): Promise<Contexto> {
       );
     }
     const last = c.mensagens.at(-1)!.em;
-    semErro(
+    assertNoError(
       await db
         .from("conversations")
         .update({
           ...(c.status ? { status: c.status } : {}),
           bot_silenced_until: c.silencio ? "infinity" : null,
           ...(c.silencio && !c.dono
-            ? { last_handoff_at: ha(39), last_handoff_reason: "requested_human" }
+            ? { last_handoff_at: timeAgo(39), last_handoff_reason: "requested_human" }
             : {}),
           ...(c.exemplo
             ? {
@@ -909,12 +909,12 @@ export async function semearBase(): Promise<Contexto> {
     );
   }
 
-  semErro(
+  assertNoError(
     await db.from("passagens_de_atendimento").insert({
       organization_id: org,
-      contact_id: contatoId(1),
-      conversation_id: conversaId(1),
-      criado_em: ha(39),
+      contact_id: contactId(1),
+      conversation_id: conversationId(1),
+      criado_em: timeAgo(39),
       motor: "engine",
       origem: "pedido_explicito",
       motivo_codigo: "requested_human",
@@ -930,11 +930,11 @@ export async function semearBase(): Promise<Contexto> {
     }),
     "passagem",
   );
-  semErro(
+  assertNoError(
     await db.from("conversation_notes").insert({
       organization_id: org,
-      conversation_id: conversaId(5),
-      created_at: ha(110),
+      conversation_id: conversationId(5),
+      created_at: timeAgo(110),
       created_by_user_id: person.carlos,
       created_by_name: "Carlos Mendes",
       body: demo(
@@ -943,12 +943,12 @@ export async function semearBase(): Promise<Contexto> {
     }),
     "nota",
   );
-  const c5 = exigir(
-    await db.from("conversations").select("current_demanda_id").eq("id", conversaId(5)).single(),
+  const c5 = requireValue(
+    await db.from("conversations").select("current_demanda_id").eq("id", conversationId(5)).single(),
     "demanda C05",
   ) as { current_demanda_id: string | null };
   if (c5.current_demanda_id)
-    semErro(
+    assertNoError(
       await db.from("demandas").update({ proximo_passo: null }).eq("id", c5.current_demanda_id),
       "próximo passo",
     );
@@ -956,13 +956,13 @@ export async function semearBase(): Promise<Contexto> {
     [1, "Primeira consulta nutricional — Mariana", 0, 280],
     [5, "Retorno pós-cirúrgico — Fernanda Oliveira", 1, 350],
   ] as const) {
-    semErro(
+    assertNoError(
       await db.from("crm_leads").insert({
         organization_id: org,
         pipeline_id: pipeline.id,
         stage_id: stages[stage]!.id,
         title: demo(title),
-        contact_id: contatoId(n),
+        contact_id: contactId(n),
         value_cents: reais * 100,
         currency: "BRL",
         status: "open",
@@ -995,16 +995,16 @@ export async function semearBase(): Promise<Contexto> {
   };
 }
 
-async function clearSeedsOfModule(ctx: Contexto) {
+async function clearSeedsOfModule(ctx: Context) {
   const directory = path.join(path.dirname(new URL(import.meta.url).pathname), "semear");
   for (const file of readdirSync(directory).filter((f) => f.endsWith(".ts")).sort()) {
-    const seed = (await import(path.join(directory, file))) as { limpar?: (c: Contexto) => Promise<void> };
-    if (typeof seed.limpar === "function") await seed.limpar(ctx);
+    const seed = (await import(path.join(directory, file))) as { clear?: (c: Context) => Promise<void> };
+    if (typeof seed.clear === "function") await seed.clear(ctx);
   }
 }
 
 async function run() {
-  const ctx = await semearBase();
+  const ctx = await seedBase();
   await clearSeedsOfModule(ctx);
   const mod = process.argv[2];
   if (!mod || mod === "inbox") return;
@@ -1015,8 +1015,8 @@ async function run() {
     `${mod}.ts`,
   );
   if (!existsSync(file)) return;
-  const seed = (await import(file)) as { semear: (c: Contexto) => Promise<void> };
-  await seed.semear(ctx);
+  const seed = (await import(file)) as { seed: (c: Context) => Promise<void> };
+  await seed.seed(ctx);
   console.info(`semente do módulo ${mod} aplicada`);
 }
 

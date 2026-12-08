@@ -4,15 +4,15 @@ import type * as Registro from "@/lib/external-db/receitas/registro";
 
 const mocks = vi.hoisted(() => ({ abrirAcesso: vi.fn(), receitaDe: vi.fn() }));
 
-vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: mocks.abrirAcesso }));
+vi.mock("@/lib/external-db/acesso", () => ({ openAccess: mocks.abrirAcesso }));
 
 vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => ({
   ...(await importOriginal<typeof Registro>()),
   receitaDe: mocks.receitaDe,
 }));
 
-import { crmConsultarReceita } from "./receitas-externas";
-import { criarProcedenciaDeImagens } from "@/lib/agent-engine/agent/imagem-por-url";
+import { crmQueryRevenue } from "./receitas-externas";
+import { createImageProvenance } from "@/lib/agent-engine/agent/imagem-por-url";
 import type { McpContext } from "@/lib/mcp/types";
 
 const SENTINEL_ORG = "org-sentinela-isolamento";
@@ -86,7 +86,7 @@ describe("crm_consultar_receita — isolamento by organizaçãthe", () => {
       eqCalls,
     );
 
-    await crmConsultarReceita.handler(
+    await crmQueryRevenue.handler(
       { acao: "listar", connection_id: "conn-1" },
       ctx,
     );
@@ -130,7 +130,7 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
       eqCalls,
     );
 
-    const res = await crmConsultarReceita.handler(
+    const res = await crmQueryRevenue.handler(
       {
         acao: "executar",
         connection_id: CONNECTION,
@@ -157,11 +157,11 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
     const connection = { id: CONNECTION, db_type: "mysql", receitas: [INSTANCE], max_rows: 200 };
     const ctx = ctxWithSupabase("org-1", supabaseMock(eqCalls, connection), eqCalls);
 
-    const res = await crmConsultarReceita.handler(
+    const res = await crmQueryRevenue.handler(
       { acao: "executar", connection_id: CONNECTION, instancia_id: INSTANCE_ID, busca: { termos: ["casa"] } },
       ctx,
     );
-    const provenance = criarProcedenciaDeImagens();
+    const provenance = createImageProvenance();
     provenance.registrar(res, {});
     expect(provenance.viu(photo)).toBe(true);
   });
@@ -182,7 +182,7 @@ describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", 
       eqCalls,
     );
 
-    await crmConsultarReceita.handler(
+    await crmQueryRevenue.handler(
       {
         acao: "executar",
         connection_id: CONNECTION,

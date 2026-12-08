@@ -4,28 +4,28 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import type pg from "pg";
 
-import { precisaRenovar } from "@/lib/agenda/google/oauth";
-import { falasDoSnapshot } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
-import { midiaDerivavelPendente } from "@/lib/agent-engine/edge/crm/midia-derivavel";
-import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
-import { estaPresente } from "@/lib/atendimento/presenca";
-import { acaoDaAgenda } from "@/lib/channels/agenda-de-pausa";
-import { serializarValor } from "@/lib/external-db/montagem";
-import { diaDoValor } from "@/lib/followup/condicao-por-data";
-import { camposAlterados } from "@/lib/leads/campos-alterados";
-import { diaDoPrazo } from "@/lib/lgpd/sla";
-import { instanteDoBanco } from "@/lib/tempo/agora";
+import { needsRefresh } from "@/lib/agenda/google/oauth";
+import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
+import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
+import { isPresent } from "@/lib/atendimento/presenca";
+import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
+import { serializeValue } from "@/lib/external-db/montagem";
+import { dayOfValue } from "@/lib/followup/condicao-por-data";
+import { changedFields } from "@/lib/leads/campos-alterados";
+import { deadlineDay } from "@/lib/lgpd/sla";
+import { databaseInstant } from "@/lib/tempo/agora";
 
-export const CHEGADA = "2026-11-04T09:10:00.123Z";
-export const CHEGADA_MS = Date.parse(CHEGADA);
-
-
-export const CHEGADA_TEXTO = new Date(CHEGADA_MS).toISOString();
+export const ARRIVAL = "2026-11-04T09:10:00.123Z";
+export const ARRIVAL_MS = Date.parse(ARRIVAL);
 
 
-export const OUTRO_INSTANTE = "2026-11-04T12:00:00.000Z";
+export const ARRIVAL_TEXT = new Date(ARRIVAL_MS).toISOString();
 
-export const IDS_DO_CASO = {
+
+export const OTHER_INSTANT = "2026-11-04T12:00:00.000Z";
+
+export const CASE_IDS = {
   organizacao: "ee390000-0000-4000-8000-000000000101",
   contato: "ee390000-0000-4000-8000-000000000102",
   sessao: "ee390000-0000-4000-8000-000000000103",
@@ -33,75 +33,75 @@ export const IDS_DO_CASO = {
 } as const;
 
 
-export type EntradaDaRegua =
+export type ScheduleInput =
 
   | "valor"
 
   | "consulta";
 
-export interface ReguaDeData {
+export interface DateSchedule {
 
   nome: string;
 
   onde: string;
-  entrada: EntradaDaRegua;
+  entrada: ScheduleInput;
   exercitar: (valueRaw: unknown) => boolean | Promise<boolean>;
 }
 
 const sameInstante = (text: string | null): boolean =>
-  text !== null && Date.parse(text) === CHEGADA_MS;
+  text !== null && Date.parse(text) === ARRIVAL_MS;
 
-export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
+export function dateSchedules(pool: pg.Pool): DateSchedule[] {
   return [
     {
       nome: "midiaDerivavelPendente",
       onde: "lib/agent-engine/edge/crm/midia-derivavel.ts:102",
       entrada: "consulta",
       exercitar: async () => {
-        const pending = await midiaDerivavelPendente(pool, {
-          organizationId: IDS_DO_CASO.organizacao,
-          conversationId: IDS_DO_CASO.conversa,
+        const pending = await pendingDerivableMedia(pool, {
+          organizationId: CASE_IDS.organizacao,
+          conversationId: CASE_IDS.conversa,
         });
         return pending !== null && sameInstante(pending.quando);
       },
     },
     {
-      nome: "instanteDoBanco",
+      nome: "databaseInstant",
       onde: "lib/tempo/agora.ts:171",
 
 
       entrada: "valor",
-      exercitar: (valueRaw) => sameInstante(instanteDoBanco(valueRaw)),
+      exercitar: (valueRaw) => sameInstante(databaseInstant(valueRaw)),
     },
     {
       nome: "falasDoSnapshot",
       onde: "lib/agent-engine/agent/conversa-do-caso/leitura.ts:199",
       entrada: "valor",
       exercitar: (valueRaw) => {
-        const speeches = falasDoSnapshot(
+        const speeches = snapshotUtterances(
           { last_messages: [{ direction: "inbound", body: "oi", sent_at: valueRaw }] },
-          OUTRO_INSTANTE,
+          OTHER_INSTANT,
         );
         return speeches.length === 1 && sameInstante(speeches[0]!.quando);
       },
     },
     {
-      nome: "normalizarInstante",
+      nome: "normalizeTimestamp",
       onde: "lib/ai/elegibilidade/gate.ts:238",
 
 
       entrada: "valor",
       exercitar: (valueRaw) => {
-        const r = normalizarInstante(valueRaw as Date | string | number | null | undefined);
-        return r instanceof Date && r.getTime() === CHEGADA_MS;
+        const r = normalizeTimestamp(valueRaw as Date | string | number | null | undefined);
+        return r instanceof Date && r.getTime() === ARRIVAL_MS;
       },
     },
     {
-      nome: "diaDoValor",
+      nome: "dayOfValue",
       onde: "lib/followup/condicao-por-data.ts:62",
       entrada: "valor",
       exercitar: (valueRaw) => {
-        const day = diaDoValor(valueRaw);
+        const day = dayOfValue(valueRaw);
         return day !== null && day.ano === 2026 && day.mes === 11 && day.dia === 4;
       },
     },
@@ -112,58 +112,58 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
 
       entrada: "valor",
       exercitar: (valueRaw) =>
-        estaPresente(valueRaw as string | Date | null | undefined, new Date(CHEGADA_MS + 60_000)),
+        isPresent(valueRaw as string | Date | null | undefined, new Date(ARRIVAL_MS + 60_000)),
     },
     {
       nome: "acaoDaAgenda",
       onde: "lib/channels/agenda-de-pausa.ts:70",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        acaoDaAgenda(
+        scheduleAction(
           {
             starts_at: valueRaw as string,
             ends_at: "2026-11-04T10:10:00.123Z",
             status: "scheduled",
           },
-          new Date(CHEGADA_MS - 3_600_000),
+          new Date(ARRIVAL_MS - 3_600_000),
         ) === "aguardando",
     },
     {
-      nome: "serializarValor",
+      nome: "serializeValue",
       onde: "lib/external-db/montagem.ts:189",
       entrada: "valor",
-      exercitar: (valueRaw) => sameInstante(serializarValor(valueRaw, "0x") as string | null),
+      exercitar: (valueRaw) => sameInstante(serializeValue(valueRaw, "0x") as string | null),
     },
     {
-      nome: "diaDoPrazo",
+      nome: "deadlineDay",
       onde: "lib/lgpd/sla.ts:117",
 
 
       entrada: "valor",
-      exercitar: (valueRaw) => diaDoPrazo(valueRaw as string | Date | null | undefined) === "2026-11-04",
+      exercitar: (valueRaw) => deadlineDay(valueRaw as string | Date | null | undefined) === "2026-11-04",
     },
     {
-      nome: "camposAlterados",
+      nome: "changedFields",
       onde: "lib/leads/campos-alterados.ts:56",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        camposAlterados({ due_date: valueRaw }, { due_date: new Date(CHEGADA_MS) }).length === 0,
+        changedFields({ due_date: valueRaw }, { due_date: new Date(ARRIVAL_MS) }).length === 0,
     },
     {
-      nome: "precisaRenovar",
+      nome: "needsRefresh",
       onde: "lib/agenda/google/oauth.ts:338",
       entrada: "valor",
       exercitar: (valueRaw) =>
-        precisaRenovar(
+        needsRefresh(
           valueRaw as string | Date | null | undefined,
-          new Date(CHEGADA_MS - 3_600_000),
+          new Date(ARRIVAL_MS - 3_600_000),
           5 * 60_000,
         ) === false,
     },
   ];
 }
 
-export const FORA_DA_LISTA: readonly { arquivo: string; motivo: string }[] = [
+export const NOT_LISTED: readonly { arquivo: string; motivo: string }[] = [
   {
     arquivo: "lib/agent-engine/agent/inbound-turn.ts",
     motivo:
@@ -182,7 +182,7 @@ export const FORA_DA_LISTA: readonly { arquivo: string; motivo: string }[] = [
   {
     arquivo: "lib/escalacao/atendimento-manual.ts",
     motivo:
-      "consome `normalizarInstante` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
+      "consome `normalizeTimestamp` (lib/ai/elegibilidade/gate.ts, na lista) e só desembrulha o `Date` que ele devolve; não lê data crua",
   },
   {
     arquivo: "lib/followup/retorno-pg.ts",
@@ -204,7 +204,7 @@ export const FORA_DA_LISTA: readonly { arquivo: string; motivo: string }[] = [
 
 const DIRETORIOS = ["lib", "app", "workers", "scripts", "hooks", "components"];
 
-export interface SitioComDate {
+export interface DateUsageSite {
   arquivo: string;
 
   linhas: number[];
@@ -227,7 +227,7 @@ function filesOfCode(dir: string, root: string): string[] {
   return output;
 }
 
-export function linhasQueRamoamPorDate(source: string): number[] {
+export function linesBranchingOnDate(source: string): number[] {
   const sf = ts.createSourceFile("regua.ts", source, ts.ScriptTarget.ES2022, true);
   const rows: number[] = [];
   const visitar = (inValue: ts.Node): void => {
@@ -246,8 +246,8 @@ export function linhasQueRamoamPorDate(source: string): number[] {
 }
 
 
-export function sitiosQueRamoamPorDate(root: string = process.cwd()): SitioComDate[] {
-  const achados: SitioComDate[] = [];
+export function sitesBranchingOnDate(root: string = process.cwd()): DateUsageSite[] {
+  const achados: DateUsageSite[] = [];
   for (const dir of DIRETORIOS) {
     let paths: string[];
     try {
@@ -258,7 +258,7 @@ export function sitiosQueRamoamPorDate(root: string = process.cwd()): SitioComDa
       continue;
     }
     for (const path of paths) {
-      const rows = linhasQueRamoamPorDate(readFileSync(join(root, path), "utf8"));
+      const rows = linesBranchingOnDate(readFileSync(join(root, path), "utf8"));
       if (rows.length === 0) continue;
       achados.push({ arquivo: path.split(sep).join("/"), linhas: rows });
     }

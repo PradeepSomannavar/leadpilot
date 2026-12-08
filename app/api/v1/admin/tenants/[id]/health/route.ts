@@ -1,11 +1,11 @@
 import { type NextRequest } from "next/server";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  normalizarModoDeOrcamento,
-  type ModoDeOrcamento,
+  normalizeBudgetMode,
+  type BudgetMode,
 } from "@/lib/agent-engine/edge/llm/orcamento";
 import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
@@ -43,7 +43,7 @@ export interface TenantHealthResponse {
      * Is the limit enforced for this organization? `off` = no — the number
      * above is informational, not a limit.
      */
-    enforcement_mode: ModoDeOrcamento;
+    enforcement_mode: BudgetMode;
     status: HealthStatus;
   };
   audit: {
@@ -79,7 +79,7 @@ interface NuvemshopClassification {
 }
 
 /** Classification for EVERY `tenant_integrations.status` value. */
-export const NUVEMSHOP_CLASSIFICACAO: Record<string, NuvemshopClassification> = {
+export const NUVEMSHOP_CLASSIFICATION: Record<string, NuvemshopClassification> = {
   connecting: { vinculada: false, saude: "warning" },
   healthy: { vinculada: true, saude: null },
   token_expired: { vinculada: true, saude: "critical" },
@@ -97,7 +97,7 @@ const NUVEMSHOP_UNKNOWN: NuvemshopClassification = {
 
 function classifyNuvemshop(status: string | null): NuvemshopClassification {
   if (status === null) return NUVEMSHOP_UNKNOWN;
-  return NUVEMSHOP_CLASSIFICACAO[status] ?? NUVEMSHOP_UNKNOWN;
+  return NUVEMSHOP_CLASSIFICATION[status] ?? NUVEMSHOP_UNKNOWN;
 }
 
 function nuvemshopOverallStatus(
@@ -114,7 +114,7 @@ function nuvemshopOverallStatus(
 /** AI spend health depends on the MODE, not just the percentage. */
 function aiOverallStatus(
   percentUsed: number | null,
-  modo: ModoDeOrcamento,
+  modo: BudgetMode,
 ): HealthStatus {
   if (percentUsed === null || modo === "off") return "ok";
   // Only the STOP mode can reach `critical`: in `avisar`, crossing the limit
@@ -144,7 +144,7 @@ export async function GET(
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
@@ -234,7 +234,7 @@ export async function GET(
       : aiRows.reduce((acc, r) => acc + (r.current_month_consumed_cents ?? 0), 0);
   const firstAiRow = aiRows[0];
   const budgetCents = firstAiRow ? (firstAiRow.monthly_limit_cents ?? null) : null;
-  const enforcementMode = normalizarModoDeOrcamento(firstAiRow?.enforcement_mode ?? null);
+  const enforcementMode = normalizeBudgetMode(firstAiRow?.enforcement_mode ?? null);
   const percentUsed =
     budgetCents && budgetCents > 0
       ? Math.round((consumedCents / budgetCents) * 100)

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { hrefDoEndereco, partesComLinks } from "./links-no-texto";
+import { hrefFromAddress, partsWithLinks } from "./links-no-texto";
 
 
-function rebuild(parts: ReturnType<typeof partesComLinks>): string {
+function rebuild(parts: ReturnType<typeof partsWithLinks>): string {
   return parts.map((p) => p.texto).join("");
 }
 
 describe("partesComLinks", () => {
   it("1. https within a sentence becomes a link and preserves surrounding text", () => {
     const text = "Segue o orçamento: https://www.domtravel.com.br/orcamento?viagem=recife Amanhã.";
-    const parts = partesComLinks(text);
+    const parts = partsWithLinks(text);
 
     expect(parts).toEqual([
       { texto: "Segue o orçamento: " },
@@ -24,7 +24,7 @@ describe("partesComLinks", () => {
   });
 
   it("2. www. without protocol becomes an https link", () => {
-    const parts = partesComLinks("O site é www.domtravel.com.br hoje");
+    const parts = partsWithLinks("O site é www.domtravel.com.br hoje");
     expect(parts[1]).toEqual({
       texto: "www.domtravel.com.br",
       href: "https://www.domtravel.com.br",
@@ -40,21 +40,21 @@ describe("partesComLinks", () => {
       "file:///etc/passwd",
       "vbscript:msgbox(1)",
     ]) {
-      const parts = partesComLinks(text);
+      const parts = partsWithLinks(text);
       expect(parts.every((p) => p.href === undefined)).toBe(true);
       expect(rebuild(parts)).toBe(text);
     }
-    expect(hrefDoEndereco("javascript:alert(1)")).toBeNull();
-    expect(hrefDoEndereco("data:text/html,oi")).toBeNull();
+    expect(hrefFromAddress("javascript:alert(1)")).toBeNull();
+    expect(hrefFromAddress("data:text/html,oi")).toBeNull();
   });
 
   it("4. text without an address stays one unchanged piece", () => {
     const text = "Bom dia,\n  volto às 14h.\n\nObrigado!";
-    expect(partesComLinks(text)).toEqual([{ texto: text }]);
+    expect(partsWithLinks(text)).toEqual([{ texto: text }]);
   });
 
   it("5a. sentence punctuation stays outside the link", () => {
-    const parts = partesComLinks("Veja https://x.com/a, depois (https://y.com/b).");
+    const parts = partsWithLinks("Veja https://x.com/a, depois (https://y.com/b).");
     expect(parts.filter((p) => p.href).map((p) => p.texto)).toEqual([
       "https://x.com/a",
       "https://y.com/b",
@@ -64,7 +64,7 @@ describe("partesComLinks", () => {
 
   it("5b. opening parenthesis within an address is preserved", () => {
     const url = "https://pt.wikipedia.org/wiki/Foo_(bar)";
-    expect(partesComLinks(url)).toEqual([{ texto: url, href: url }]);
+    expect(partsWithLinks(url)).toEqual([{ texto: url, href: url }]);
   });
 
   it("5c. email, file extensions and addresses attached to words remain text", () => {
@@ -74,12 +74,12 @@ describe("partesComLinks", () => {
       "versão v1.2.3 publicada",
       "xhttps://x.com/a",
     ]) {
-      expect(partesComLinks(text).every((p) => p.href === undefined)).toBe(true);
+      expect(partsWithLinks(text).every((p) => p.href === undefined)).toBe(true);
     }
   });
 
   it("5d. known bare domain becomes a link; href never changes the text", () => {
-    const parts = partesComLinks("painel em loja.exemplo.com.br/pedido");
+    const parts = partsWithLinks("painel em loja.exemplo.com.br/pedido");
     expect(parts[1]).toEqual({
       texto: "loja.exemplo.com.br/pedido",
       href: "https://loja.exemplo.com.br/pedido",
@@ -87,7 +87,7 @@ describe("partesComLinks", () => {
   });
 
   it("5e. http:// is accepted unchanged: the fix does not replace the written scheme", () => {
-    expect(partesComLinks("http://intranet.local/x")).toEqual([
+    expect(partsWithLinks("http://intranet.local/x")).toEqual([
       { texto: "http://intranet.local/x", href: "http://intranet.local/x" },
     ]);
   });

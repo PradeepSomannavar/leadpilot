@@ -5,7 +5,7 @@
   "lanes": [{ "id": "tela", "label": "Inbox" }, { "id": "servidor", "label": "Autorização" }, { "id": "banco", "label": "Persistência" }],
   "mainPath": ["cabecalho", "rota", "participacao", "leitura", "resposta"],
   "nodes": [
-    { "id": "cabecalho", "lane": "tela", "col": 1, "type": "frontend", "label": "ParticipantesDaConversa: convidar, remover e sair" },
+    { "id": "cabecalho", "lane": "tela", "col": 1, "type": "frontend", "label": "ConversationParticipants: convidar, remover e sair" },
     { "id": "rota", "lane": "servidor", "col": 2, "type": "route", "label": "participants: sessão, tenant, dono/gestor e alvo ativo" },
     { "id": "participacao", "lane": "banco", "col": 3, "type": "database", "label": "conversation_participants: vínculo único e left_at" },
     { "id": "auditoria", "lane": "banco", "col": 3, "type": "database", "label": "api_audit_log: convidado e removido" },

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NextRequest } from "next/server";
 
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/pedido-com-tamanho";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
 
@@ -15,7 +15,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(async () => null),
+  tokenWriteLimit: vi.fn(async () => null),
 }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -52,7 +52,7 @@ function uploadRequest(name: string): Promise<NextRequest> {
     "file",
     new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, { type: "application/pdf" }),
   );
-  return pedidoComTamanho(UPLOAD_URL, { method: "POST", body: form });
+  return requestWithSize(UPLOAD_URL, { method: "POST", body: form });
 }
 
 const ctx = { params: Promise.resolve({ id: CONV_ID }) };

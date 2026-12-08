@@ -2,20 +2,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 
-export const TEXTO_MAXIMO = 4096;
+export const MAX_TEXT_LENGTH = 4096;
 
 
-export const JANELA_PADRAO_HORAS = 24;
+export const DEFAULT_WINDOW_HOURS = 24;
 
 
-export const JANELA_MAXIMA_HORAS = 720;
+export const MAX_WINDOW_HOURS = 720;
 
 export type MotivoDeRecusa = "nao_encontrado" | "outra_conversa" | "usado" | "expirado";
 
 
-export interface AvisoDeRascunho {
+export interface DraftNotice {
   conversationId: string;
-  leitura: LeituraDoRascunho;
+  leitura: DraftRead;
 }
 
 
@@ -24,7 +24,7 @@ export function ehUuid(value: string): boolean {
 }
 
 
-export type LeituraDoRascunho =
+export type DraftRead =
   | {
       estado: "sugerido";
       draftId: string;
@@ -34,12 +34,12 @@ export type LeituraDoRascunho =
     }
   | { estado: "indisponivel"; motivo: MotivoDeRecusa };
 
-export type ResultadoDaCriacao =
+export type CreationResult =
   | { ok: true; draftId: string; url: string }
   | { ok: false; motivo: "texto_invalido" | "origem_invalida" | "conversa_nao_encontrada" };
 
 
-export function urlDoRascunho(conversationId: string, draftId: string): string {
+export function draftUrl(conversationId: string, draftId: string): string {
   return `/app/inbox?id=${conversationId}&rascunho=${draftId}`;
 }
 
@@ -56,12 +56,12 @@ interface CreationInput {
  * Cria o rascunho. A conversa é conferida COM o `organization_id` na mesma
  * consulta:
  */
-export async function criarRascunho(
+export async function createDraft(
   db: SupabaseClient,
   entry: CreationInput,
-): Promise<ResultadoDaCriacao> {
+): Promise<CreationResult> {
   const text = entry.texto.trim();
-  if (text.length < 1 || text.length > TEXTO_MAXIMO) {
+  if (text.length < 1 || text.length > MAX_TEXT_LENGTH) {
     return { ok: false, motivo: "texto_invalido" };
   }
   const source = entry.origem.trim();
@@ -77,7 +77,7 @@ export async function criarRascunho(
     .maybeSingle();
   if (!conversation) return { ok: false, motivo: "conversa_nao_encontrada" };
 
-  const hours = entry.expiraEmHoras ?? JANELA_PADRAO_HORAS;
+  const hours = entry.expiraEmHoras ?? DEFAULT_WINDOW_HOURS;
   const expires = new Date(Date.now() + hours * 3_600_000).toISOString();
 
   const { data, error } = await db
@@ -96,7 +96,7 @@ export async function criarRascunho(
   if (error || !data) {
     return { ok: false, motivo: "conversa_nao_encontrada" };
   }
-  return { ok: true, draftId: data.id as string, url: urlDoRascunho(entry.conversationId, data.id as string) };
+  return { ok: true, draftId: data.id as string, url: draftUrl(entry.conversationId, data.id as string) };
 }
 
 interface ConsumptionInput {
@@ -107,7 +107,7 @@ interface ConsumptionInput {
 }
 
 
-export async function consumirRascunho(
+export async function consumeDraft(
   db: SupabaseClient,
   entry: ConsumptionInput,
 ): Promise<boolean> {
@@ -135,10 +135,10 @@ interface ReadInput {
 }
 
 
-export async function lerRascunho(
+export async function readDraft(
   db: SupabaseClient,
   entry: ReadInput,
-): Promise<LeituraDoRascunho> {
+): Promise<DraftRead> {
 
 
   if (!ehUuid(entry.draftId) || !ehUuid(entry.conversationId)) {

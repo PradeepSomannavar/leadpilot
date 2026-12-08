@@ -26,7 +26,7 @@ function subscribe(listenerLocal: () => void): () => void {
   return () => listeners.delete(listenerLocal);
 }
 
-export function usePedidoDeInstalacao(): boolean {
+export function useInstallationRequest(): boolean {
   return useSyncExternalStore(
     subscribe,
     () => request !== null,
@@ -34,7 +34,7 @@ export function usePedidoDeInstalacao(): boolean {
   );
 }
 
-export async function pedirInstalacao(): Promise<void> {
+export async function requestInstallation(): Promise<void> {
   const current = request;
   request = null;
   notify();

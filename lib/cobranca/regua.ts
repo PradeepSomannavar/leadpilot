@@ -1,7 +1,7 @@
-import type { AvisoDaRegua, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
-import { ehOperante, tipoDaSuspensao } from "@/lib/organizacao/operante";
+import type { DunningNotice, SubscriptionState } from "@/lib/cobranca/vocabulario";
+import { isOperating, suspensionType } from "@/lib/organizacao/operante";
 
-export const PISO_DA_TOLERANCIA_DIAS = 5;
+export const GRACE_PERIOD_FLOOR_DAYS = 5;
 
 const TIME_MS = 3_600_000;
 const DAY_MS = 24 * TIME_MS;
@@ -11,8 +11,8 @@ const READ_FRESH_MS = TIME_MS;
 const ADVANCE_OF_END_OF_TEST_MS = 3 * DAY_MS;
 const REMINDER_OF_SUSPENSION_MS = 7 * DAY_MS;
 
-export interface AssinaturaNaRegua {
-  readonly estado: EstadoDaAssinatura;
+export interface DunningSubscription {
+  readonly estado: SubscriptionState;
   readonly temProvedor: boolean;
   readonly cancelaNoFim: boolean;
   readonly assinaturasVivas: number;
@@ -20,49 +20,49 @@ export interface AssinaturaNaRegua {
   readonly vencidaDesde: Date | null;
   readonly proximoVencimento: Date | null;
   readonly prazoExtraAte: Date | null;
-  readonly ultimoAviso: AvisoDaRegua | null;
+  readonly ultimoAviso: DunningNotice | null;
   readonly ultimoAvisoEm: Date | null;
   readonly relidaEm: Date | null;
   readonly entradaPendente: boolean;
 }
 
-export interface OrgNaRegua {
+export interface DunningOrganization {
   readonly status: string;
   readonly suspendedKind: string | null;
 }
 
-export type OrigemDaDivida = "atraso" | "teste" | "cancelamento";
+export type DebtSource = "atraso" | "teste" | "cancelamento";
 
-export type AcaoDaRegua =
+export type DunningAction =
   | { tipo: "nada" }
   | { tipo: "reativar" }
-  | { tipo: "suspender"; debitoDesde: Date; origem: OrigemDaDivida }
-  | { tipo: "avisar"; aviso: AvisoDaRegua; debitoDesde: Date | null; data: Date; origem: OrigemDaDivida }
+  | { tipo: "suspender"; debitoDesde: Date; origem: DebtSource }
+  | { tipo: "avisar"; aviso: DunningNotice; debitoDesde: Date | null; data: Date; origem: DebtSource }
   | { tipo: "cancelar_no_provedor" };
 
-export interface DecisaoDaRegua {
-  readonly acao: AcaoDaRegua;
-  readonly estado: EstadoDaAssinatura;
+export interface DunningDecision {
+  readonly acao: DunningAction;
+  readonly estado: SubscriptionState;
   readonly gravarVencidaDesde: Date | null;
 }
 
-const NOTHING: AcaoDaRegua = { tipo: "nada" };
+const NOTHING: DunningAction = { tipo: "nada" };
 
-export function decidirRegua(
-  a: AssinaturaNaRegua,
-  org: OrgNaRegua,
+export function decideDunning(
+  a: DunningSubscription,
+  org: DunningOrganization,
   now: Date,
   toleranceConfigured: number,
-): DecisaoDaRegua {
+): DunningDecision {
   const t = now.getTime();
   let state = a.estado;
   let expired = a.vencidaDesde;
   let save: Date | null = null;
-  const decision = (action: AcaoDaRegua): DecisaoDaRegua => ({ acao: action, estado: state, gravarVencidaDesde: save });
+  const decision = (action: DunningAction): DunningDecision => ({ acao: action, estado: state, gravarVencidaDesde: save });
 
-  const suspension = tipoDaSuspensao(org.status, org.suspendedKind);
+  const suspension = suspensionType(org.status, org.suspendedKind);
   if (suspension === "administrativa") return decision(NOTHING);
-  if (suspension === null && !ehOperante(org.status)) {
+  if (suspension === null && !isOperating(org.status)) {
     const chargesStill = a.temProvedor && a.estado !== "cancelada" && !a.cancelaNoFim;
     return decision(chargesStill ? { tipo: "cancelar_no_provedor" } : NOTHING);
   }
@@ -94,7 +94,7 @@ export function decidirRegua(
       !a.entradaPendente &&
       (!a.temProvedor ||
         (a.assinaturasVivas === 0 && a.trialAte !== null && expired !== null && expired.getTime() === a.trialAte.getTime()));
-    const source: OrigemDaDivida = state === "cancelada" ? "cancelamento" : debtOfTest ? "teste" : "atraso";
+    const source: DebtSource = state === "cancelada" ? "cancelamento" : debtOfTest ? "teste" : "atraso";
     if (suspendedByBilling) {
       const sinceLast = t - (a.ultimoAvisoEm?.getTime() ?? 0);
       return decision(
@@ -103,7 +103,7 @@ export function decidirRegua(
           : NOTHING,
       );
     }
-    const tolerance = Math.max(PISO_DA_TOLERANCIA_DIAS, Math.trunc(toleranceConfigured)) * DAY_MS;
+    const tolerance = Math.max(GRACE_PERIOD_FLOOR_DAYS, Math.trunc(toleranceConfigured)) * DAY_MS;
     const limit = Math.max(
       debt.getTime() + (state === "em_atraso" && source !== "teste" ? tolerance : 0),
       a.prazoExtraAte?.getTime() ?? 0,

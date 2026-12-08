@@ -9,7 +9,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 
 import { apiClient } from "@/lib/api/client";
-import { CatalogoFinanceiro } from "@/app/app/settings/tenant/financeiro/_client";
+import { FinanceCatalog } from "@/app/app/settings/tenant/financeiro/_client";
 
 const ACCOUNT_BOX = "11111111-1111-4111-8111-111111111111";
 const ACCOUNT_DATABASE = "22222222-2222-4222-8222-222222222222";
@@ -69,7 +69,7 @@ async function build(canEdit = true) {
   });
   render(
     <QueryClientProvider client={customer}>
-      <CatalogoFinanceiro podeEditar={canEdit} comissaoDisponivel />
+      <FinanceCatalog podeEditar={canEdit} comissaoDisponivel />
     </QueryClientProvider>,
   );
 }

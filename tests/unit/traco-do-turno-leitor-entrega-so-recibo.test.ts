@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { GET } from "@/app/api/v1/ai/turn-traces/route";
-import { COLUNAS_DO_TRACO } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { TRACE_COLUMNS } from "@/lib/agent-engine/agent/recibo-do-traco";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -105,7 +105,7 @@ describe("the reader delivers receipts and not the free text stored in the legac
     ]);
     expect(traco.skills).toEqual([{ versao_id: ID }]);
     expect(traco.kb_sources).toEqual([{ id: ID, versao: ID, hash: "a".repeat(64), ligada: true }]);
-    expect(COLUNAS_DO_TRACO).not.toContain("error_message");
+    expect(TRACE_COLUMNS).not.toContain("error_message");
   });
 
   it("a free code does not become a receipt just because it fits in a string", async () => {

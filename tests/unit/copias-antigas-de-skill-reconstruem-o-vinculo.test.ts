@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { temVersaoNovaNoCatalogo } from "@/lib/ai/skills/versao-nova-catalogo";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/versao-nova-catalogo";
 
 const ROOT = process.cwd();
 const MIGRATION =
@@ -107,7 +107,7 @@ describe("copy edited before #1960 — the case of issue #1974", () => {
   it("Without backfill the copy becomes 'manual' and never warns (it's the measured defect)", () => {
     const current = copy.at(-1)!;
     expect(source(current.forked)).toBe("manual");
-    expect(temVersaoNovaNoCatalogo(current.forked, VERSION_CURRENT_CATALOG)).toBe(false);
+    expect(hasNewCatalogVersion(current.forked, VERSION_CURRENT_CATALOG)).toBe(false);
   });
 
   it("with the backfill it gets the right link and starts notifying new version", () => {
@@ -115,7 +115,7 @@ describe("copy edited before #1960 — the case of issue #1974", () => {
 
     expect(after.get("v2")).toBe("plat-p1");
     expect(source(after.get("v2"))).toBe("catalog");
-    expect(temVersaoNovaNoCatalogo(after.get("v2"), VERSION_CURRENT_CATALOG)).toBe(true);
+    expect(hasNewCatalogVersion(after.get("v2"), VERSION_CURRENT_CATALOG)).toBe(true);
 
     expect(after.get("v1")).toBe("plat-p1");
   });
@@ -130,7 +130,7 @@ describe("MANUAL copy — never came from the catalog", () => {
     const after = rebuild(manual);
     expect(after.get("m1")).toBeNull();
     expect(source(after.get("m1"))).toBe("manual");
-    expect(temVersaoNovaNoCatalogo(after.get("m1"), VERSION_CURRENT_CATALOG)).toBe(false);
+    expect(hasNewCatalogVersion(after.get("m1"), VERSION_CURRENT_CATALOG)).toBe(false);
   });
 });
 

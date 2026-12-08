@@ -1,8 +1,8 @@
-import { type Contexto, exigir, semErro } from "../semear-demonstracao";
+import { type Context, requireValue, assertNoError } from "../semear-demonstracao";
 
 const MARCOS = { email: "marcos.teixeira@clinicabemviver.com.br", nome: "Marcos Teixeira" };
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, pessoa: person } = c;
 
   const r = await db.auth.admin.listUsers({ perPage: 1000 });
@@ -16,14 +16,14 @@ export async function semear(c: Contexto) {
     marcos = newValue.data.user.id;
   }
 
-  const helena = exigir(
+  const helena = requireValue(
     await db.from("platform_admins").select("granted_at").eq("user_id", person.helena).single(),
     "concessão da Helena",
   ) as { granted_at: string };
   const start = new Date(helena.granted_at).getTime();
   const at = (fraction: number) => new Date(start + (Date.now() - start) * fraction).toISOString();
 
-  semErro(await db.from("platform_admins").upsert([
+  assertNoError(await db.from("platform_admins").upsert([
     {
       user_id: marcos, granted_by: person.helena, granted_at: at(0.2), scope: "full", mfa_required: false,
       reason: "Suporte de TI da clínica", revoked_at: at(0.6), revoked_by: person.helena, revoke_reason: "Saiu da clínica",

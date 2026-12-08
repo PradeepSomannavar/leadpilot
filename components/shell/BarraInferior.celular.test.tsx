@@ -21,25 +21,25 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.caminho, useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/components/shell/ContadorDaFila", () => ({
-  ContadorDaFila: ({ compacto: compact }: { compacto: boolean }) => (
+  QueueCounter: ({ compacto: compact }: { compacto: boolean }) => (
     <span data-testid="contador-fila" data-compacto={String(compact)} />
   ),
 }));
 vi.mock("@/components/shell/ContadorDeCasos", () => ({
-  ContadorDeCasos: () => <span data-testid="contador-casos" />,
+  CaseCounter: () => <span data-testid="contador-casos" />,
 }));
 vi.mock("@/components/shell/MobileSidebar", () => ({
-  GavetaDeNavegacao: ({ comoAba: asTab }: { comoAba?: boolean }) => (
+  NavigationDrawer: ({ comoAba: asTab }: { comoAba?: boolean }) => (
     <button type="button" data-testid="mais" data-como-aba={String(!!asTab)}>
       Mais
     </button>
   ),
 }));
 
-import { BARRA_INFERIOR, BarraInferior } from "./BarraInferior";
+import { BOTTOM_BAR, BottomBar } from "./BarraInferior";
 
 function mount() {
-  return render(<BarraInferior />);
+  return render(<BottomBar />);
 }
 
 describe("Mobile tab bar", () => {
@@ -73,15 +73,15 @@ describe("Mobile tab bar", () => {
   });
 
   it("Declares footer occupation against the edge, not its own `bottom`", () => {
-    expect(BARRA_INFERIOR.distancia).toBe(0);
-    expect(BARRA_INFERIOR.dono).toBe("components/shell/BarraInferior.tsx");
+    expect(BOTTOM_BAR.distancia).toBe(0);
+    expect(BOTTOM_BAR.dono).toBe("components/shell/BarraInferior.tsx");
     mount();
     const barLocal = screen.getByRole("navigation", { name: "Quick navigation" });
     expect(barLocal.style.bottom).toBe("0px");
   });
 
   it("Declares NO minimum height — otherwise desktop reserves footer for an invisible bar", () => {
-    expect(BARRA_INFERIOR.altura).toBe(0);
+    expect(BOTTOM_BAR.altura).toBe(0);
   });
 
   it("Without visible tabs, the bar renders nothing", () => {

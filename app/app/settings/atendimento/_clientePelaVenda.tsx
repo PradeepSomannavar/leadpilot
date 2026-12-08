@@ -8,13 +8,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { definirClientePelaVenda } from "@/app/actions/settings/definirClientePelaVenda";
+import { setCustomerFromSale } from "@/app/actions/settings/definirClientePelaVenda";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
@@ -24,7 +24,7 @@ const ERRO: Record<string, string> = {
   mfa_required: "Confirm your second factor to save this change.",
 };
 
-export function ClientePelaVenda({
+export function CustomerFromSale({
   ligada,
   posVendaDias,
   idioma,
@@ -36,7 +36,7 @@ export function ClientePelaVenda({
   /** Espelha o `admin` que a action cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligada);
   const [janela, setJanela] = useState(String(posVendaDias));
@@ -50,7 +50,7 @@ export function ClientePelaVenda({
 
   function salvar(novoLigado: boolean, novaJanela: number) {
     startTransition(async () => {
-      const r = await definirClientePelaVenda({ ligado: novoLigado, posVendaDias: novaJanela });
+      const r = await setCustomerFromSale({ ligado: novoLigado, posVendaDias: novaJanela });
       if (r.ok) {
         setValor(r.ligado);
         setJanela(String(r.posVendaDias));

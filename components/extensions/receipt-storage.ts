@@ -1,4 +1,4 @@
-import { ehTipoDeOperacao, type ExtensionOperationKind } from "@/lib/extensions/vocabulario";
+import { isOperationType, type ExtensionOperationKind } from "@/lib/extensions/vocabulario";
 
 export type PendingReceipt = {
   id: string;
@@ -30,7 +30,7 @@ function isPendingReceipt(value: unknown): value is PendingReceipt {
     typeof receipt.label === "string" &&
     typeof receipt.targetKey === "string" &&
     typeof receipt.createdAt === "string" &&
-    ehTipoDeOperacao(receipt.kind)
+    isOperationType(receipt.kind)
   );
 }
 

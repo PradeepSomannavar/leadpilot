@@ -18,11 +18,11 @@ vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 vi.mock("@/lib/impersonate/support", () => ({ supportCallbackWriteAllowed: async () => true }));
 vi.mock("@/lib/webhooks/secrets", () => ({ encryptWebhookSecret: async () => "cifrado" }));
 vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
-  CAMINHO_DO_CALLBACK: "/api/v1/plataformas-de-anuncio/google/callback",
-  configuracaoDoGoogleAds: () => ({ clientId: "id", clientSecret: "s", redirectUri: "http://localhost:3000/cb" }),
+  CALLBACK_PATH: "/api/v1/plataformas-de-anuncio/google/callback",
+  googleAdsConfig: () => ({ clientId: "id", clientSecret: "s", redirectUri: "http://localhost:3000/cb" }),
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({
-  trocarCodigoPorToken: async () => {
+  exchangeCodeForToken: async () => {
     fake.trocasAds += 1;
     return { ok: true, token: { refresh_token: "r" } };
   },
@@ -66,9 +66,9 @@ beforeEach(() => {
 
 describe("OAuth return is worth once", () => {
   it("Google Ads: the same state in the second round is rejected without changing code", async () => {
-    const { emitirEstado: issueStateLocal } = await import("@/lib/plataformas-de-anuncio/google/estado");
+    const { issueState: issueStateLocal } = await import("@/lib/plataformas-de-anuncio/google/estado");
     const { GET } = await import("@/app/api/v1/plataformas-de-anuncio/google/callback/route");
-    const { assinarVinculo: signBond, NOME_DO_VINCULO: NAME_DO_BOND } = await import("@/lib/agenda/google/vinculo");
+    const { signBinding: signBond, NOME_DO_VINCULO: NAME_DO_BOND } = await import("@/lib/agenda/google/vinculo");
     const nonce = randomUUID().replace(/-/g, "");
     const state = issueStateLocal(
       { organizationId: randomUUID(), userId: randomUUID() },

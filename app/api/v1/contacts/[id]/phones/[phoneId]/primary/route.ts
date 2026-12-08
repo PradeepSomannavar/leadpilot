@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
-import { ehUuid, tornarTelefonePrincipal } from "../../_handler";
+import { isUuid, makePhonePrimary } from "../../_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +26,13 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const user = authz.user;
   const activeOrg = authz.org;
 
-  if (!ehUuid(id) || !ehUuid(phoneId)) {
+  if (!isUuid(id) || !isUuid(phoneId)) {
     return fail("not_found", "Phone number not found on this profile.", 404, { requestId });
   }
 
   const supabase = await createClient();
   try {
-    await tornarTelefonePrincipal(
+    await makePhonePrimary(
       {
         supabase,
         organizationId: activeOrg.orgId,

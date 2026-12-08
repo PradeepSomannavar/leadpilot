@@ -19,12 +19,12 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
-  TIPOS_DE_FONTE,
-  TIPO_DE_FONTE_POR_ID,
-  aceitaArquivo,
-  ePerguntaEResposta,
-  ePreenchidoPorRotina,
-  type TipoDeFonteId,
+  SOURCE_TYPES,
+  SOURCE_TYPE_BY_ID,
+  acceptsFile,
+  isQuestionAndAnswer,
+  isPopulatedByRoutine,
+  type SourceTypeId,
 } from "@/lib/ai/rag/tipos-de-fonte";
 
 // Os DOIS exemplos ficam em português de propósito. O de FAQ é obrigação:
@@ -46,17 +46,17 @@ interface Props {
   podeIndexar: boolean;
 }
 
-export function NovoMaterialDialog({ aberto: openLocal, onFechar: onClose, onCriado: onCreated, podeIndexar: canIndex }: Props) {
+export function NewMaterialDialog({ aberto: openLocal, onFechar: onClose, onCriado: onCreated, podeIndexar: canIndex }: Props) {
   const t = useT();
-  const [typeLocal, setType] = useState<TipoDeFonteId>("faq");
+  const [typeLocal, setType] = useState<SourceTypeId>("faq");
   const [nameLocal, setName] = useState("");
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const inputFile = useRef<HTMLInputElement>(null);
 
-  const meta = TIPO_DE_FONTE_POR_ID.get(typeLocal);
-  const byRoutine = ePreenchidoPorRotina(typeLocal);
+  const meta = SOURCE_TYPE_BY_ID.get(typeLocal);
+  const byRoutine = isPopulatedByRoutine(typeLocal);
 
   function clear(): void {
     setName("");
@@ -128,8 +128,8 @@ export function NovoMaterialDialog({ aberto: openLocal, onFechar: onClose, onCri
           <div className="space-y-2">
             <Label>{t("What type of material this is")}</Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="material-tipos">
-              {TIPOS_DE_FONTE.map((tf) => {
-                const routine = ePreenchidoPorRotina(tf.id);
+              {SOURCE_TYPES.map((tf) => {
+                const routine = isPopulatedByRoutine(tf.id);
                 const marked = typeLocal === tf.id;
                 return (
                   <button
@@ -167,7 +167,7 @@ export function NovoMaterialDialog({ aberto: openLocal, onFechar: onClose, onCri
             />
           </div>
 
-          {aceitaArquivo(typeLocal) ? (
+          {acceptsFile(typeLocal) ? (
             <div className="space-y-2">
               <Label htmlFor="material-arquivo">{t("File (optional)")}</Label>
               <Input
@@ -190,18 +190,18 @@ export function NovoMaterialDialog({ aberto: openLocal, onFechar: onClose, onCri
           {!byRoutine && !file ? (
             <div className="space-y-2">
               <Label htmlFor="material-conteudo">
-                {aceitaArquivo(typeLocal) ? t("…or paste the text here") : t("Content")}
+                {acceptsFile(typeLocal) ? t("…or paste the text here") : t("Content")}
               </Label>
               <Textarea
                 id="material-conteudo"
                 data-testid="material-conteudo"
                 rows={10}
-                placeholder={ePerguntaEResposta(typeLocal) ? EXAMPLE_FAQ : EXAMPLE_DOCUMENT}
+                placeholder={isQuestionAndAnswer(typeLocal) ? EXAMPLE_FAQ : EXAMPLE_DOCUMENT}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 disabled={sending}
               />
-              {ePerguntaEResposta(typeLocal) ? (
+              {isQuestionAndAnswer(typeLocal) ? (
                 <p className="text-xs text-text-muted">
                   {t("One line")} <code>## Pergunta:</code> {t("and one")}{" "}
                   <code>## Resposta:</code> {t("per item, separated by a blank line.")}

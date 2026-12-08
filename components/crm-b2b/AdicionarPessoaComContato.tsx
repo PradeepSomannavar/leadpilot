@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { FormPessoaComContato } from "@/components/crm-b2b/FormPessoaComContato";
+import { PersonWithContactForm } from "@/components/crm-b2b/FormPessoaComContato";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -13,7 +13,7 @@ interface Props {
   onSalvo: () => void;
 }
 
-export function AdicionarPessoaComContato({ empresaId: companyId, aberto: openLocal2, onAbertoChange: onOpenChangeLocal, onSalvo: onSaved }: Props) {
+export function AddPersonWithContact({ empresaId: companyId, aberto: openLocal2, onAbertoChange: onOpenChangeLocal, onSalvo: onSaved }: Props) {
   const t = useT();
   const [saving, setSaving] = useState(false);
 
@@ -23,7 +23,7 @@ export function AdicionarPessoaComContato({ empresaId: companyId, aberto: openLo
         <DialogHeader>
           <DialogTitle>{t("Add person with contact")}</DialogTitle>
         </DialogHeader>
-        <FormPessoaComContato
+        <PersonWithContactForm
           empresaId={companyId}
           rotuloSecundario={t("Cancel")}
           onSecundario={() => onOpenChangeLocal(false)}

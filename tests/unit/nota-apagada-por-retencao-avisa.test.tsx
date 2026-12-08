@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import { NoteCard } from "@/components/inbox/NoteCard";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Message, Note } from "@/lib/types/messaging";
 
 const ROOT = join(process.cwd(), "supabase");

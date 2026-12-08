@@ -56,7 +56,7 @@ function topLevelBlocks(text: string): string[] {
 }
 
 
-export function extrairJsonDoTexto(text: string): unknown | null {
+export function extractJsonFromText(text: string): unknown | null {
 
   const integer = tryParse(text);
   if (integer !== NOTHING) return integer;
@@ -69,8 +69,8 @@ export function extrairJsonDoTexto(text: string): unknown | null {
   return null;
 }
 
-export function extrairObjetoJsonDoTexto(text: string): Record<string, unknown> | null {
-  const value = extrairJsonDoTexto(text);
+export function extractJsonObjectFromText(text: string): Record<string, unknown> | null {
+  const value = extractJsonFromText(text);
   if (isObject(value)) return value;
   for (const block of topLevelBlocks(text)) {
     const v = tryParse(block);

@@ -4,13 +4,13 @@ import type pg from 'pg';
 import type { Logger } from '../obs/logger';
 import type { ProviderRegistry } from '../edge/llm/providers';
 import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
-import { respostaTemLastro, valorBateComTipo } from '@/lib/followup/captura-do-fluxo';
+import { hasResponseEvidence, valueMatchesType } from '@/lib/followup/captura-do-fluxo';
 import type { ContactFlowFieldType } from '@/lib/followup/graph-schema';
-import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import { extractJsonObjectFromText } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import type { AuxModelArgs } from './aux-model-args';
 
 
-export interface PerguntaDoFluxo {
+export interface FlowQuestion {
   key: string;
   label: string;
   question?: string | undefined;
@@ -19,19 +19,19 @@ export interface PerguntaDoFluxo {
 }
 
 
-export interface MensagemDoContexto {
+export interface ContextMessage {
   de: 'cliente' | 'loja';
   texto: string;
 }
 
 
-export interface RespostaDoFluxo {
+export interface FlowReply {
   campo: string;
   valor: string;
 }
 
-export type LeituraDaResposta =
-  | { resultado: 'respondeu'; respostas: RespostaDoFluxo[] }
+export type ReplyInterpretation =
+  | { resultado: 'respondeu'; respostas: FlowReply[] }
   | { resultado: 'nao_respondeu' }
   /** O validador não pôde ser usado (modelo/chave ausente, saída ilegível). */
   | { resultado: 'indefinido' };
@@ -40,13 +40,13 @@ const INSTRUCTION =
   "You're an auxiliary validator for a sales system (you DON'T talk to the customer). You receive the pending QUESTIONS (there may be several), the DATA already filled in (which may be corrected) and the LATEST messages of the conversation. Your task: decide WHICH pending questions the CUSTOMER's most recent message answers AND/OR which data already filled in it corrects. IMPORTANT: the customer may answer MORE THAN ONE question in the SAME message, and in ANY order — return ALL the ones they answered, each with its key. Reply ONLY with JSON: {\"respostas\":[{\"campo\":\"<key>\",\"valor\":\"<data>\"}]}. If they didn't answer any and didn't correct any, return {\"respostas\":[]}. Use the field's KEY in `campo`. Rules for `valor`: yes/no → \"true\"/\"false\"; number → digits only (no \"km\", \"year\", \"$\"); date → \"YYYY-MM-DD\"; choice → exactly one of the options; free text → the concise excerpt. DON'T treat a generic INTENTION as an answer: if the message only says they want to give/see/trade something (\"I want to trade in a motorcycle\", \"I want to change motorcycles\", \"I'm interested\") WITHOUT saying WHICH, the field that expects specific data (a model, a year, an amount) was NOT answered — return {\"respostas\":[]}. Only answer if the message brings the specific DATA. DON'T make things up, DON'T complete and DON'T answer on your own.";
 
 
-export function montarMensagemDoValidador(
-  questions: readonly PerguntaDoFluxo[],
+export function buildValidatorMessage(
+  questions: readonly FlowQuestion[],
   filled: readonly { key: string; label: string; valor: string }[],
-  messagesLocal: readonly MensagemDoContexto[],
-  exhausted: readonly PerguntaDoFluxo[] = [],
+  messagesLocal: readonly ContextMessage[],
+  exhausted: readonly FlowQuestion[] = [],
 ): string {
-  const fields = (p: PerguntaDoFluxo): string => {
+  const fields = (p: FlowQuestion): string => {
     const optionsLocal =
       p.type === 'select' && (p.options?.length ?? 0) > 0 ? ` (one of: ${p.options!.join(', ')})` : '';
     return `${p.question?.trim() || p.label} (chave: ${p.key}, tipo: ${p.type}${optionsLocal})`;
@@ -80,8 +80,8 @@ export function montarMensagemDoValidador(
 }
 
 
-export function parseLeituraDoValidador(textLocal: string): { respostas: RespostaDoFluxo[] } | null {
-  const raw = extrairObjetoJsonDoTexto(textLocal);
+export function parseValidatorInterpretation(textLocal: string): { respostas: FlowReply[] } | null {
+  const raw = extractJsonObjectFromText(textLocal);
   if (raw === null || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
 
@@ -106,12 +106,12 @@ export function parseLeituraDoValidador(textLocal: string): { respostas: Respost
 }
 
 
-export async function validarRespostaDoFluxo(
+export async function validateFlowReply(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
   ids: { tenantId: string; leadId: string; jobId: string },
   args: {
-    perguntas: readonly PerguntaDoFluxo[];
+    perguntas: readonly FlowQuestion[];
 
     preenchidos: readonly {
       key: string;
@@ -121,8 +121,8 @@ export async function validarRespostaDoFluxo(
       options?: string[] | undefined;
     }[];
 
-    esgotados?: readonly PerguntaDoFluxo[] | undefined;
-    mensagens: readonly MensagemDoContexto[];
+    esgotados?: readonly FlowQuestion[] | undefined;
+    mensagens: readonly ContextMessage[];
 
     textoAtual?: string | null;
 
@@ -134,7 +134,7 @@ export async function validarRespostaDoFluxo(
 
     aux?: AuxModelArgs;
   },
-): Promise<LeituraDaResposta> {
+): Promise<ReplyInterpretation> {
 
   if (
     args.perguntas.length === 0 &&
@@ -157,7 +157,7 @@ export async function validarRespostaDoFluxo(
         messages: [
           {
             role: 'user',
-            content: montarMensagemDoValidador(
+            content: buildValidatorMessage(
               args.perguntas,
               args.preenchidos,
               args.mensagens,
@@ -173,12 +173,12 @@ export async function validarRespostaDoFluxo(
     return { resultado: 'indefinido' };
   }
 
-  const read = parseLeituraDoValidador(textLocal2);
+  const read = parseValidatorInterpretation(textLocal2);
   if (read === null) return { resultado: 'indefinido' };
 
   const textOfCustomer =
     args.textoAtual ?? [...args.mensagens].reverse().find((m) => m.de === 'cliente')?.texto ?? '';
-  const valid: RespostaDoFluxo[] = [];
+  const valid: FlowReply[] = [];
   const seen = new Set<string>();
   for (const r of read.respostas) {
 
@@ -196,10 +196,10 @@ export async function validarRespostaDoFluxo(
       type: target.type ?? ('text' as const),
       ...(target.options !== undefined ? { options: target.options } : {}),
     };
-    if (!valorBateComTipo(fieldForValidate, r.valor)) continue;
+    if (!valueMatchesType(fieldForValidate, r.valor)) continue;
 
     if (
-      !respostaTemLastro(fieldForValidate, r.valor, textOfCustomer, {
+      !hasResponseEvidence(fieldForValidate, r.valor, textOfCustomer, {
         perguntaAtual: pending !== undefined && pending.key === (args.perguntaAtual ?? null),
       })
     ) {

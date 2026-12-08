@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { binariosDoSistema } from "../helpers/path-hermetico-do-preparo";
+import { systemBinaries } from "../helpers/path-hermetico-do-preparo";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -45,7 +45,7 @@ function recover(log: string, attempt = 1, environment = "github-hosted") {
     {
       cwd: ROOT,
       env: {
-        ...process.env, PATH: `${bin}:${binariosDoSistema(path.join(root, "sistema"))}`,
+        ...process.env, PATH: `${bin}:${systemBinaries(path.join(root, "sistema"))}`,
         GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: environment, TEST_LOG: calls,
       },
       encoding: "utf-8",

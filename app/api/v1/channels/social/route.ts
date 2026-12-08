@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import {
   SOCIAL_NETWORKS,
@@ -18,11 +18,11 @@ import { listSocialAccounts, socialRequest, SocialError } from "@/lib/channels/s
 import {
   readSocialIntegration,
   configureSocialIntegration,
-  desvincularPerfilSocial,
+  unlinkSocialProfile,
   socialChannels,
   connectSocialInbox,
   disconnectSocialAccount,
-  ressincronizarAssinaturaSocial,
+  resynchronizeSocialSubscription,
 } from "@/lib/channels/social/store";
 
 export const dynamic = "force-dynamic";
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
   if (support) return support;
   const auth = await requireRole("admin", { requestId, resource: "social_connections" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida())
+  if (await isMfaOutstanding())
     return fail("mfa_required", "Confirm two-step verification.", 403, {
       requestId,
       headers,
@@ -159,7 +159,7 @@ export async function POST(req: Request) {
     } else if (body.action === "inbox") {
       result = await connectSocialInbox(db, auth.org.orgId, body.account_id, publicBase());
     } else if (body.action === "resync") {
-      result = await ressincronizarAssinaturaSocial(
+      result = await resynchronizeSocialSubscription(
         db,
         auth.org.orgId,
         body.account_id,
@@ -173,7 +173,7 @@ export async function POST(req: Request) {
         body.remove_account,
       );
     } else if (body.action === "unlink") {
-      result = await desvincularPerfilSocial(db, auth.org.orgId);
+      result = await unlinkSocialProfile(db, auth.org.orgId);
     } else {
       const config = await readSocialIntegration(db, auth.org.orgId);
       if (!config) throw new SocialError("Set up the integration first.", 422);
@@ -240,7 +240,7 @@ export async function POST(req: Request) {
     });
     return ok(result, { requestId, headers });
   } catch (error) {
-    const limit = traduzirLimiteDoPlano(error, auth.user.idioma);
+    const limit = translatePlanLimit(error, auth.user.idioma);
     if (limit)
       return fail(limit.code, limit.message, 409, { requestId, headers, details: limit.details });
     return failure(error, requestId);

@@ -1,7 +1,7 @@
 
-import { declararTools } from "./tipos";
+import { declareTools } from "./tipos";
 
-export const TOOLS_ESCALACAO = declararTools([
+export const TOOLS_ESCALATION = declareTools([
   {
     name: "crm_list_available_attendants",
     category: "read",

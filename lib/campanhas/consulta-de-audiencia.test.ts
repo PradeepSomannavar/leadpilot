@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { FILTRO_VAZIO, type FiltroDeAudiencia } from "./audiencia";
-import { buscarCandidatos } from "./consulta-de-audiencia";
+import { EMPTY_FILTER, type AudienceFilter } from "./audiencia";
+import { findCandidates } from "./consulta-de-audiencia";
 
 const WALL_OF_GATEWAY = 8_192;
 const MAX_ROWS = 1_000;
@@ -172,9 +172,9 @@ const when = (minutes: number) => new Date(Date.UTC(2026, 0, 1) + minutes * 60_0
 
 async function candidates(sb: ReturnType<typeof databaseFake>["sb"]) {
   return (
-    await buscarCandidatos(sb, {
+    await findCandidates(sb, {
       organizationId: ORG,
-      filtro: { ...FILTRO_VAZIO, limite: 5000 },
+      filtro: { ...EMPTY_FILTER, limite: 5000 },
       agora: new Date(Date.UTC(2026, 5, 1)),
       corpo: "Oi {{nome}}, {{lead.gancho}}",
     })
@@ -233,8 +233,8 @@ describe("contact deals for {{lead.x}}", () => {
 });
 
 describe("large pipeline filters do not overflow URLs (#2358)", () => {
-  const withPipeline = (extra: Partial<FiltroDeAudiencia>) => ({
-    ...FILTRO_VAZIO,
+  const withPipeline = (extra: Partial<AudienceFilter>) => ({
+    ...EMPTY_FILTER,
     funis: [uuid(900, "8888")],
     ...extra,
   });
@@ -255,7 +255,7 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
       .map((c, i) => ({ id: uuid(i, "2222"), contact_id: c, created_at: when(i), custom_fields: {} }));
     const database = databaseFake(contacts, deals);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 500 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -282,7 +282,7 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
       .map((c, i) => ({ id: uuid(i, "2222"), contact_id: c, created_at: when(i), custom_fields: {} }));
     const database = databaseFake(contacts, deals, created);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 50 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -307,7 +307,7 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
     }));
     const database = databaseFake(contacts, deals);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 50, excluir_contatos: contacts.slice(0, 40) }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -323,9 +323,9 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
     const contacts = Array.from({ length: 200 }, (_, i) => uuid(i));
     const database = databaseFake(contacts, []);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
-      filtro: { ...FILTRO_VAZIO, com_alguma_tag: ["vip"], limite: 50, excluir_contatos: contacts.slice(0, 40) },
+      filtro: { ...EMPTY_FILTER, com_alguma_tag: ["vip"], limite: 50, excluir_contatos: contacts.slice(0, 40) },
       agora: new Date(Date.UTC(2026, 5, 1)),
     });
 
@@ -338,9 +338,9 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
     const contacts = Array.from({ length: 500 }, (_, i) => uuid(i));
     const database = databaseFake(contacts, []);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
-      filtro: { ...FILTRO_VAZIO, com_alguma_tag: ["vip"], limite: 50, incluir_contatos: contacts },
+      filtro: { ...EMPTY_FILTER, com_alguma_tag: ["vip"], limite: 50, incluir_contatos: contacts },
       agora: new Date(Date.UTC(2026, 5, 1)),
     });
 
@@ -360,9 +360,9 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
     const include = contacts.slice(100, 250);
     include[120] = include[10]!;
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
-      filtro: { ...FILTRO_VAZIO, com_alguma_tag: ["vip"], limite: 1, incluir_contatos: include },
+      filtro: { ...EMPTY_FILTER, com_alguma_tag: ["vip"], limite: 1, incluir_contatos: include },
       agora: new Date(Date.UTC(2026, 5, 1)),
     });
 
@@ -391,7 +391,7 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
     }));
     const database = databaseFake(contacts, deals, created);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 1 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -403,8 +403,8 @@ describe("large pipeline filters do not overflow URLs (#2358)", () => {
 });
 
 describe("keyset: short pages do not end reads (#2404)", () => {
-  const withPipeline = (extra: Partial<FiltroDeAudiencia>) => ({
-    ...FILTRO_VAZIO,
+  const withPipeline = (extra: Partial<AudienceFilter>) => ({
+    ...EMPTY_FILTER,
     funis: [uuid(900, "8888")],
     ...extra,
   });
@@ -419,7 +419,7 @@ describe("keyset: short pages do not end reads (#2404)", () => {
     }));
     const database = databaseFake(contacts, deals, {}, 500);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 1200 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -437,11 +437,11 @@ describe("keyset: short pages do not end reads (#2404)", () => {
     const contactsRev = [...contacts].reverse();
     const database = databaseFake(contactsRev, [], {}, 500);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
 
 
-      filtro: { ...FILTRO_VAZIO, com_alguma_tag: ["vip"], limite: 5000 },
+      filtro: { ...EMPTY_FILTER, com_alguma_tag: ["vip"], limite: 5000 },
       agora: new Date(Date.UTC(2026, 5, 1)),
     });
 
@@ -455,9 +455,9 @@ describe("keyset: short pages do not end reads (#2404)", () => {
     const created = Object.fromEntries(contacts.map((c) => [c, when(0)]));
     const database = databaseFake([...contacts].reverse(), [], created, 500);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
-      filtro: { ...FILTRO_VAZIO, com_alguma_tag: ["vip"], limite: 5000 },
+      filtro: { ...EMPTY_FILTER, com_alguma_tag: ["vip"], limite: 5000 },
       agora: new Date(Date.UTC(2026, 5, 1)),
     });
 
@@ -484,9 +484,9 @@ describe("keyset: short pages do not end reads (#2404)", () => {
     });
     const database = databaseFake([a, b], deals, {}, 500);
 
-    const { candidatos: list } = await buscarCandidatos(database.sb, {
+    const { candidatos: list } = await findCandidates(database.sb, {
       organizationId: ORG,
-      filtro: { ...FILTRO_VAZIO, com_alguma_tag: ["vip"], limite: 2 },
+      filtro: { ...EMPTY_FILTER, com_alguma_tag: ["vip"], limite: 2 },
       agora: new Date(Date.UTC(2026, 5, 1)),
       corpo: "Oi {{nome}}, {{lead.gancho}}",
     });
@@ -498,8 +498,8 @@ describe("keyset: short pages do not end reads (#2404)", () => {
 });
 
 describe("20,000-row limit and truncation warning (#2404)", () => {
-  const withPipeline = (extra: Partial<FiltroDeAudiencia>) => ({
-    ...FILTRO_VAZIO,
+  const withPipeline = (extra: Partial<AudienceFilter>) => ({
+    ...EMPTY_FILTER,
     funis: [uuid(900, "8888")],
     ...extra,
   });
@@ -516,7 +516,7 @@ describe("20,000-row limit and truncation warning (#2404)", () => {
     const contacts = hundredContacts();
     const database = databaseFake(contacts, dealsAtRow(1200, contacts));
 
-    const { candidatos: list, truncado: truncated } = await buscarCandidatos(database.sb, {
+    const { candidatos: list, truncado: truncated } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 5000 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -533,7 +533,7 @@ describe("20,000-row limit and truncation warning (#2404)", () => {
     const contacts = hundredContacts();
     const database = databaseFake(contacts, dealsAtRow(20_001, contacts));
 
-    const { candidatos: list, truncado: truncated } = await buscarCandidatos(database.sb, {
+    const { candidatos: list, truncado: truncated } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 5000 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -550,7 +550,7 @@ describe("20,000-row limit and truncation warning (#2404)", () => {
     const contacts = hundredContacts();
     const database = databaseFake(contacts, dealsAtRow(20_000, contacts));
 
-    const { truncado: truncated } = await buscarCandidatos(database.sb, {
+    const { truncado: truncated } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 5000 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -563,8 +563,8 @@ describe("20,000-row limit and truncation warning (#2404)", () => {
 });
 
 describe("#2402: pipeline with 2,500 deals and max_rows=1,000", () => {
-  const withPipeline = (extra: Partial<FiltroDeAudiencia>) => ({
-    ...FILTRO_VAZIO,
+  const withPipeline = (extra: Partial<AudienceFilter>) => ({
+    ...EMPTY_FILTER,
     funis: [uuid(900, "8888")],
     ...extra,
   });
@@ -583,7 +583,7 @@ describe("#2402: pipeline with 2,500 deals and max_rows=1,000", () => {
     const contacts = Array.from({ length: 2500 }, (_, i) => uuid(i));
     const database = databaseFake(contacts, dealsOf(contacts));
 
-    const { candidatos: list, truncado: truncated } = await buscarCandidatos(database.sb, {
+    const { candidatos: list, truncado: truncated } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 5000 }),
       agora: new Date(Date.UTC(2026, 5, 1)),
@@ -600,7 +600,7 @@ describe("#2402: pipeline with 2,500 deals and max_rows=1,000", () => {
     const contacts = Array.from({ length: 900 }, (_, i) => uuid(i));
     const database = databaseFake(contacts, dealsOf(contacts));
 
-    const { candidatos: list, truncado: truncated } = await buscarCandidatos(database.sb, {
+    const { candidatos: list, truncado: truncated } = await findCandidates(database.sb, {
       organizationId: ORG,
       filtro: withPipeline({ limite: 5000 }),
       agora: new Date(Date.UTC(2026, 5, 1)),

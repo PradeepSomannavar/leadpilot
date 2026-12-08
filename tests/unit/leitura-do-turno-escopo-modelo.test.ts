@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { McpContext } from "@/lib/mcp/types";
 import { crmRenderMessageTemplate } from "@/lib/mcp/tools/operacao";
-import { ORG_ID, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
 const TEMPLATE = "66666666-6666-4666-8666-666666666666";
 const SHIFT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -21,9 +21,9 @@ const DEAL_NONEXISTENT = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 function database() {
   const db = makeDb({
     leads: [
-      negocio(DEAL_SHIFT, "s1", { contact_id: SHIFT }),
-      negocio(DEAL_OTHER, "s1", { contact_id: OTHER }),
-      negocio(DEAL_WITHOUT_CONTACT, "s1", { contact_id: null }),
+      deal(DEAL_SHIFT, "s1", { contact_id: SHIFT }),
+      deal(DEAL_OTHER, "s1", { contact_id: OTHER }),
+      deal(DEAL_WITHOUT_CONTACT, "s1", { contact_id: null }),
     ],
     contacts: [
       { id: SHIFT, organization_id: ORG_ID, name: "Ana", phone_number: "+5511900000001", email: null },

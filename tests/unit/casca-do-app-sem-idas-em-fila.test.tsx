@@ -15,12 +15,12 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect inesperado para ${destination}`);
   },
 }));
-vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: vi.fn(async () => []) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: async () => [] }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
+vi.mock("@/lib/channels/health", () => ({ listDisconnectedConnections: vi.fn(async () => []) }));
+vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: async () => [] }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "Deskcomm",
     logoUrl: null,
     cor: "#000000",
@@ -113,7 +113,7 @@ describe("the /app shell triggers independent readings together", () => {
       >,
     );
 
-    const { exigenciaDeMfa: exigenciaOfMfa } = await import("@/lib/auth/server");
+    const { mfaRequirement: exigenciaOfMfa } = await import("@/lib/auth/server");
     const exigencia = exigenciaOfMfa("admin", true, USER_ID, ORG_ID);
     await escoar();
 
@@ -145,7 +145,7 @@ describe("the /app shell triggers independent readings together", () => {
       }),
       resolveActiveOrg: async () => ({ orgId: ORG_ID, role: "admin", interface_settings: null }),
       isMfaEnrolled: async () => true,
-      exigirProvaDeMfa: async () => {},
+      requireMfaProof: async () => {},
       requiresMfa: async () => false,
     }));
 

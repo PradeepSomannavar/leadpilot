@@ -25,10 +25,10 @@ import {
   synchronizeSearch,
 } from "@/lib/prospecting/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { provedorDaOrganizacao } from "@/lib/prospecting/provedor";
-import { provedorDeTeste } from "@/lib/prospecting/provedor-teste";
+import { organizationProvider } from "@/lib/prospecting/provedor";
+import { testProvider } from "@/lib/prospecting/provedor-teste";
 import { searchSchema } from "@/lib/prospecting/schema";
-import { esquecerDestinosInternos } from "@/lib/automation/destinos-internos-autorizados";
+import { forgetInternalDestinations } from "@/lib/automation/destinos-internos-autorizados";
 
 const ORG_LOCAL = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_WITHOUT_CHOICE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -206,7 +206,7 @@ beforeEach(() => {
 
   credentialOfOrg = "https://url-da-organizacao.test:1234";
 
-  esquecerDestinosInternos();
+  forgetInternalDestinations();
   fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
 });
@@ -270,7 +270,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
     observeRun(db);
     const urls = engine({});
 
-    const provider = await provedorDaOrganizacao(db.pool as never, ORG_LOCAL);
+    const provider = await organizationProvider(db.pool as never, ORG_LOCAL);
     const refusal = await provider.startSearch("", SEARCH).catch((e: unknown) => e);
 
     expect(refusal).toBeInstanceOf(ProspectingError);
@@ -445,7 +445,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
 
 
     fetch.mockRejectedValue(new Error("ECONNREFUSED"));
-    const provider = await provedorDaOrganizacao(db.pool as never, ORG_LOCAL);
+    const provider = await organizationProvider(db.pool as never, ORG_LOCAL);
     const outDoAr = await provider.startSearch("", SEARCH).catch((e: unknown) => e);
     expect(outDoAr).toBeInstanceOf(ProspectingError);
     expect((outDoAr as ProspectingError).status).toBe(502);
@@ -470,7 +470,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
     vi.stubEnv("PROSPECTING_LOCAL_HTTP_URL", "localhost:8080");
     fetch.mockRejectedValue(new Error("a rede não deve ser usada"));
 
-    const providerBad = await provedorDaOrganizacao(dbBad.pool as never, ORG_LOCAL);
+    const providerBad = await organizationProvider(dbBad.pool as never, ORG_LOCAL);
     const urlInvalidates = await providerBad.startSearch("", SEARCH).catch((e: unknown) => e);
     expect(urlInvalidates).toBeInstanceOf(ProspectingError);
     expect((urlInvalidates as ProspectingError).status).toBe(422);
@@ -478,7 +478,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
   });
 
   it("the test provider remains OUT of production and the 3-method contract does not change", () => {
-    expect(Object.keys(provedorDeTeste).sort()).toEqual([
+    expect(Object.keys(testProvider).sort()).toEqual([
       "readResults",
       "readSearch",
       "startSearch",

@@ -8,13 +8,13 @@ import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import {
-  TETO_DE_ITENS_DO_BLUEPRINT,
-  blueprintDasRespostasRapidas,
-  nomeDoArquivo,
-  type LinhaExportavel,
+  BLUEPRINT_ITEM_CAP,
+  quickReplyBlueprint,
+  fileName,
+  type ExportableRow,
 } from "@/lib/templates/blueprint";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "message_templates",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -43,13 +43,13 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true })
     // One more than the ceiling: enough to know it overflowed, without reading the whole table.
-    .limit(TETO_DE_ITENS_DO_BLUEPRINT + 1);
+    .limit(BLUEPRINT_ITEM_CAP + 1);
 
   if (error) {
     return fail("internal_error", t("Error exporting quick replies."), 500, { requestId });
   }
 
-  const rows = (data ?? []) as unknown as LinhaExportavel[];
+  const rows = (data ?? []) as unknown as ExportableRow[];
   // An empty file isn't a blueprint: whoever imports it would have nothing to apply, and the
   // screen would show "imported zero" as if it had worked.
   if (rows.length === 0) {
@@ -63,18 +63,18 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   // Above the ceiling the import would refuse the file itself. Exporting this way would be
   // delivering a file no installation accepts — so the refusal happens here …
-  if (rows.length > TETO_DE_ITENS_DO_BLUEPRINT) {
+  if (rows.length > BLUEPRINT_ITEM_CAP) {
     return fail(
       "state_conflict",
       t(
         "The blueprint carries up to 200 shared quick replies, and this organization has more than that. Nothing was exported.",
       ),
       409,
-      { requestId, details: { teto: TETO_DE_ITENS_DO_BLUEPRINT } },
+      { requestId, details: { teto: BLUEPRINT_ITEM_CAP } },
     );
   }
 
-  const { blueprint, midiasNaoExportadas: unexportedMedia } = blueprintDasRespostasRapidas(rows);
+  const { blueprint, midiasNaoExportadas: unexportedMedia } = quickReplyBlueprint(rows);
 
   await audit({
     action: "template.exported",
@@ -97,7 +97,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nomeDoArquivo()}"`,
+      "Content-Disposition": `attachment; filename="${fileName()}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
       // What the file left behind, readable by whoever integrates without opening the

@@ -56,14 +56,14 @@ const branchStepSchema: z.ZodType<Extract<EntryStep, { tipo: "ramo" }>> = z.lazy
     id: z.string().min(1).max(200),
     tipo: z.literal("ramo"),
     condicao: conditionOfBranchSchema,
-    sim: z.array(passoSchema).max(200),
-    nao: z.array(passoSchema).max(200),
+    sim: z.array(stepSchema).max(200),
+    nao: z.array(stepSchema).max(200),
   }),
 );
 
 
 
-export const passoSchema: z.ZodType<EntryStep> = z.lazy(() =>
+export const stepSchema: z.ZodType<EntryStep> = z.lazy(() =>
   z.union([emailStepSchema, waitStepSchema, branchStepSchema, whatsappStepSchema, taskStepSchema]),
 );
 
@@ -86,9 +86,9 @@ function structureLimited(value: unknown): boolean {
   }
   return true;
 }
-const stepsSchema = z.unknown().refine(structureLimited, "Repeated steps or tree above the technical limit.").pipe(z.array(passoSchema).max(500));
+const stepsSchema = z.unknown().refine(structureLimited, "Repeated steps or tree above the technical limit.").pipe(z.array(stepSchema).max(500));
 
-export const configuracaoDaCadenciaSchema = z.object({
+export const cadenceConfigSchema = z.object({
   tagDoSegmento: z.string().trim().max(80),
   somenteEmailValidado: z.boolean(),
   caixaPadraoId: z.string().max(80).nullable(),
@@ -109,31 +109,31 @@ export const configuracaoDaCadenciaSchema = z.object({
   }),
 });
 
-export const criarCadenciaSchema = z.object({
+export const createCadenceSchema = z.object({
   name: z.string().trim().min(1).max(160),
   tagDoSegmento: z.string().trim().max(80).optional(),
 });
 
-export const editarCadenciaSchema = z
+export const editCadenceSchema = z
   .object({
     name: z.string().trim().min(1).max(160).optional(),
-    configuracao: configuracaoDaCadenciaSchema.optional(),
+    configuracao: cadenceConfigSchema.optional(),
     passos: stepsSchema.optional(),
   })
   .refine((v) => v.name !== undefined || v.configuracao !== undefined || v.passos !== undefined, {
     message: "Nothing to update.",
   });
 
-export const mudarStatusDaCadenciaSchema = z.object({
+export const changeCadenceStatusSchema = z.object({
   status: z.enum(["ativa", "pausada", "rascunho"]),
 });
 
-export const inscreverLeadSchema = z.object({
+export const enrollLeadSchema = z.object({
   lead_id: z.string().uuid(),
   rastreio_consentido: z.boolean().optional().default(false),
 });
 
-export const listarCadenciasSchema = z.object({
+export const listCadencesSchema = z.object({
   status: z.enum(["rascunho", "ativa", "pausada"]).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),

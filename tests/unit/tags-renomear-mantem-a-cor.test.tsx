@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-import type { LinhaDeVocabulario } from "@/lib/schemas/tags";
+import type { VocabularyRow } from "@/lib/schemas/tags";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -20,12 +20,12 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: { orgId: "org-1", role: "manager" } }),
 }));
 
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
-import { CHAVES_COM_NOME_DE_ETIQUETA, PainelDeTags } from "@/app/app/settings/tags/_painel";
-import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
+import { TagChip } from "@/components/tags/ChipDeEtiqueta";
+import { TagColorsProvider } from "@/components/tags/CoresDasEtiquetas";
+import { KEYS_WITH_TAG_NAMES, TagsPanel } from "@/app/app/settings/tags/_painel";
+import { TagColorPicker } from "@/components/tags/SeletorDeCorDaEtiqueta";
 
-const WORK: LinhaDeVocabulario = {
+const WORK: VocabularyRow = {
   tag: "obra",
   uso_em_contatos: 3,
   uso_em_leads: 0,
@@ -75,16 +75,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function build(tags: LinhaDeVocabulario[] = [WORK]) {
+function build(tags: VocabularyRow[] = [WORK]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   invalidadas = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>
-      <ProvedorDeCoresDasEtiquetas>
+      <TagColorsProvider>
         { }
-        <ChipDeEtiqueta tag="obra-nova" />
-        <PainelDeTags tags={tags} idioma="en" />
-      </ProvedorDeCoresDasEtiquetas>
+        <TagChip tag="obra-nova" />
+        <TagsPanel tags={tags} idioma="en" />
+      </TagColorsProvider>
     </QueryClientProvider>,
   );
 }
@@ -156,13 +156,13 @@ describe("rename/merge/delete relay all cache that stores the tag name", () => {
     ]) {
       expect(keysInvalidadas()).toContain(JSON.stringify(key));
     }
-    expect(CHAVES_COM_NOME_DE_ETIQUETA).toHaveLength(7);
+    expect(KEYS_WITH_TAG_NAMES).toHaveLength(7);
   });
 });
 
 describe("color trigger in the editor", () => {
   it("it's 28x28 on the desktop (size=sm's `lg:h-8` doesn't survive) and 44x44 below `lg`, as the touch asks", () => {
-    render(<SeletorDeCorDaEtiqueta cor={null} onChange={() => {}} />);
+    render(<TagColorPicker cor={null} onChange={() => {}} />);
     const classes = screen.getByRole("button", { name: "Tag color" }).className.split(/\s+/);
     expect(classes).toContain("lg:h-7");
     expect(classes).toContain("lg:w-7");
@@ -175,7 +175,7 @@ describe("color trigger in the editor", () => {
 describe("the join warning before click (#2801)", () => {
   const NOTICE =
     "This name already exists in the vocabulary — confirming will merge the two tags into one.";
-  const VIP: LinhaDeVocabulario = { ...WORK, tag: "vip", cor: null };
+  const VIP: VocabularyRow = { ...WORK, tag: "vip", cor: null };
 
   it("changing just the box on the label itself DOES NOT warn of the junction; the name of ANOTHER warns", () => {
     build([WORK, VIP]);

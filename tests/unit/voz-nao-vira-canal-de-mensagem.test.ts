@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
+import { isSessionReadyToSend } from "@/lib/automation/start-conversation";
 
 type Row = Record<string, unknown>;
 
@@ -90,18 +90,18 @@ describe("channel selector does not offer voice call line", () => {
 describe("automation does not send text over the voice call line", () => {
   it("positive control: chooses the WORKING message channel", async () => {
     const { db } = databaseOfLie([WHATSAPP]);
-    expect(await sessaoProntaParaEnvio(db, "org")).toBe("numero-de-verdade");
+    expect(await isSessionReadyToSend(db, "org")).toBe("numero-de-verdade");
   });
 
   it("with voice and WhatsApp, choose WhatsApp even if the voice is older", async () => {
     const { db } = databaseOfLie([VOICE, WHATSAPP]);
-    expect(await sessaoProntaParaEnvio(db, "org")).toBe("numero-de-verdade");
+    expect(await isSessionReadyToSend(db, "org")).toBe("numero-de-verdade");
   });
 
   it("voice only: returns null instead of a channel that does not deliver", async () => {
 
 
     const { db } = databaseOfLie([VOICE]);
-    expect(await sessaoProntaParaEnvio(db, "org")).toBeNull();
+    expect(await isSessionReadyToSend(db, "org")).toBeNull();
   });
 });

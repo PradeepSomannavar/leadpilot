@@ -3,9 +3,9 @@ import { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { enviarAvisoDeTeste } from "@/lib/escalacao/aviso-de-teste";
+import { sendTestNotice } from "@/lib/escalacao/aviso-de-teste";
 import { fail } from "@/lib/api/wrappers";
-import { lerEstadoDaTelaDeAviso } from "@/lib/escalacao/tela-do-aviso";
+import { readNoticeScreenStatus } from "@/lib/escalacao/tela-do-aviso";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
@@ -16,13 +16,13 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
-vi.mock("@/lib/escalacao/tela-do-aviso", () => ({ lerEstadoDaTelaDeAviso: vi.fn() }));
-vi.mock("@/lib/escalacao/aviso-de-teste", () => ({ enviarAvisoDeTeste: vi.fn() }));
+vi.mock("@/lib/escalacao/tela-do-aviso", () => ({ readNoticeScreenStatus: vi.fn() }));
+vi.mock("@/lib/escalacao/aviso-de-teste", () => ({ sendTestNotice: vi.fn() }));
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => ({})),
+  createNoticeTransport: vi.fn(async () => ({})),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
-  criarPacingDoCanal: vi.fn(async () => ({})),
+  createChannelPacing: vi.fn(async () => ({})),
 }));
 
 const { GET, PUT } = await import("@/app/api/v1/ai/cases/alerta/route");
@@ -106,7 +106,7 @@ const BODY_OK = {
 beforeEach(() => {
   vi.clearAllMocks();
   session();
-  vi.mocked(lerEstadoDaTelaDeAviso).mockResolvedValue(STATE_EMPTY as never);
+  vi.mocked(readNoticeScreenStatus).mockResolvedValue(STATE_EMPTY as never);
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, limit: 3, count: 1 } as never);
 });
 
@@ -115,7 +115,7 @@ describe("GET — the state of the screen", () => {
     session("manager");
     const r = await GET(new NextRequest("http://localhost/api/v1/ai/cases/alerta"));
     expect(r.status).toBe(403);
-    expect(lerEstadoDaTelaDeAviso).not.toHaveBeenCalled();
+    expect(readNoticeScreenStatus).not.toHaveBeenCalled();
   });
 
   it("returns the entire state in a single query", async () => {
@@ -280,7 +280,7 @@ describe("POST /test — the button that really sends", () => {
   it("requires admin", async () => {
     session("manager");
     expect((await TESTE(req())).status).toBe(403);
-    expect(enviarAvisoDeTeste).not.toHaveBeenCalled();
+    expect(sendTestNotice).not.toHaveBeenCalled();
   });
 
   it("has OWN bucket — five conferences consume a quarter of the number's day", async () => {
@@ -290,7 +290,7 @@ describe("POST /test — the button that really sends", () => {
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("3600");
     expect(vi.mocked(checkRateLimit).mock.calls[0]![0]).toBe(`aviso-teste:${ORG}`);
-    expect(enviarAvisoDeTeste).not.toHaveBeenCalled();
+    expect(sendTestNotice).not.toHaveBeenCalled();
   });
 
   it("without configuration SAVE does not send anything, and says what is missing", async () => {
@@ -298,20 +298,20 @@ describe("POST /test — the button that really sends", () => {
     const r = await TESTE(req());
     expect(r.status).toBe(422);
     expect(((await r.json()) as { error: { code: string } }).error.code).toBe("aviso_nao_configurado");
-    expect(enviarAvisoDeTeste).not.toHaveBeenCalled();
+    expect(sendTestNotice).not.toHaveBeenCalled();
   });
 
   it("uses the SAVED configuration, not a client body", async () => {
     customerOfSession({
       config: { channel_session_id: CHANNEL, telefone_destino: PHONE, resposta_whatsapp_habilitada: true },
     });
-    vi.mocked(enviarAvisoDeTeste).mockResolvedValue({
+    vi.mocked(sendTestNotice).mockResolvedValue({
       enviado: true,
       destinoMascarado: "••••6398",
       externalId: null,
     });
     await TESTE(req());
-    expect(vi.mocked(enviarAvisoDeTeste).mock.calls[0]![1]).toEqual({
+    expect(vi.mocked(sendTestNotice).mock.calls[0]![1]).toEqual({
       organizationId: ORG,
       channelSessionId: CHANNEL,
       telefone: PHONE,
@@ -321,7 +321,7 @@ describe("POST /test — the button that really sends", () => {
 
   it("the refusal returns 200 with the reason — it is the answer that the button asked for", async () => {
     customerOfSession({ config: { channel_session_id: CHANNEL, telefone_destino: PHONE } });
-    vi.mocked(enviarAvisoDeTeste).mockResolvedValue({
+    vi.mocked(sendTestNotice).mockResolvedValue({
       enviado: false,
       codigo: "teto_diario_do_numero",
     });
@@ -336,7 +336,7 @@ describe("POST /test — the button that really sends", () => {
 
   it("audits BOTH outcomes, with the number masked and the reason", async () => {
     customerOfSession({ config: { channel_session_id: CHANNEL, telefone_destino: PHONE } });
-    vi.mocked(enviarAvisoDeTeste).mockResolvedValue({ enviado: false, codigo: "canal_desconectado" });
+    vi.mocked(sendTestNotice).mockResolvedValue({ enviado: false, codigo: "canal_desconectado" });
     await TESTE(req());
     const entry = vi.mocked(audit).mock.calls[0]![0] as {
       action: string;

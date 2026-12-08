@@ -7,14 +7,14 @@ import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { withRequestId, fail } from "@/lib/api/wrappers";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { normalizeLanguage, parseAcceptLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { querySchema, listarTenants } from "../_lista";
-import { csvDosTenants, nomeDoArquivo } from "./_csv";
+import { querySchema, listTenants } from "../_lista";
+import { tenantsCsv, fileName } from "./_csv";
 
 export const dynamic = "force-dynamic";
 
@@ -30,16 +30,16 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   // Exporter's language: preference saved in the profile, with `Accept-Language`
   // as a hint — the same resolution as `idiomaDoVisitante`, without `next/headers` …
   const preferredLocale = adminCtx.user.user_metadata?.locale;
-  const idioma = normalizarIdioma(
+  const idioma = normalizeLanguage(
     typeof preferredLocale === "string" ? preferredLocale : parseAcceptLanguage(req.headers.get("accept-language")),
   );
-  const t = (searchText: string) => traduzir(searchText, idioma);
+  const t = (searchText: string) => translate(searchText, idioma);
 
   // Return 422 for an unknown format, as the contacts export does. Silently
   // accepting an invalid request is a poor way for integrators to discover a URL change.
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   let truncado = false;
 
   for (;;) {
-    const pageNumber = await listarTenants(admin, {
+    const pageNumber = await listTenants(admin, {
       q,
       status,
       cursor,
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const exportedCount = rows.slice(0, EXPORT_LIMIT);
-  const body = csvDosTenants(exportedCount);
+  const body = tenantsCsv(exportedCount);
 
   void audit({
     action: "platform.tenants_exported",
@@ -111,11 +111,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     },
   });
 
-  return comIdDaRequisicao(new Response(body, {
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nomeDoArquivo()}"`,
+      "Content-Disposition": `attachment; filename="${fileName()}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
       ...(truncado ? { "X-Export-Truncado": "true" } : {}),

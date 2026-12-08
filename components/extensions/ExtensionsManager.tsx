@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { randomId } from "@/lib/random-id";
-import { ehTrocaParaVersaoMenor } from "@/lib/extensions/versao";
+import { isDowngrade } from "@/lib/extensions/versao";
 import type { CatalogEntry, ExtensionConfiguration } from "@/lib/extensions/manifest";
 import type {
   ExtensionListView,
@@ -498,7 +498,7 @@ export function ExtensionsManager({
         toast.success(t("Preparation started. The receipt will stay visible until it's done."));
       } else if (result.data.kind === "update") {
         toast.success(
-          ehTrocaParaVersaoMenor(result.data)
+          isDowngrade(result.data)
             ? t("Version switched. The organizations that were using it keep it active.")
             : t("Extension updated. The organizations that were using it keep it active."),
         );
@@ -769,7 +769,7 @@ export function ExtensionsManager({
         toast.success(
           confirmed.kind !== "update"
             ? t("Preparation canceled. This request won't install the extension.")
-            : ehTrocaParaVersaoMenor(confirmed)
+            : isDowngrade(confirmed)
               ? t("Version switch canceled. The installed version stays the same.")
               : t("Update canceled. The installed version stays the same."),
         );
@@ -777,7 +777,7 @@ export function ExtensionsManager({
         toast.info(
           confirmed.kind !== "update"
             ? t("The installation had already been completed; the receipt was updated.")
-            : ehTrocaParaVersaoMenor(confirmed)
+            : isDowngrade(confirmed)
               ? t("The version switch had already been completed; the receipt was updated.")
               : t("The update had already been completed; the receipt was updated."),
         );

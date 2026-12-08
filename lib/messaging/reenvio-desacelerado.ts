@@ -4,19 +4,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 
-export const EVENTO_REENVIO_DESACELERADO = "message.throttled_resend_requested";
+export const THROTTLED_RETRY_EVENT = "message.throttled_resend_requested";
 
 
-export const MAX_REENVIOS = 4;
+export const MAX_RETRIES = 4;
 
-export const TETO_DA_ESPERA_DA_FILA_MS = 10 * 60_000;
+export const QUEUE_WAIT_CAP_MS = 10 * 60_000;
 
 
-export function reenvioDesaceleradoAtende(sentVia: string | null | undefined): boolean {
+export function throttledRetryApplies(sentVia: string | null | undefined): boolean {
   return sentVia === "user" || sentVia === "ai";
 }
 
-export interface PedidoDeReenvio {
+export interface RetryRequest {
   organizationId: string;
   messageId: string;
 
@@ -25,9 +25,9 @@ export interface PedidoDeReenvio {
   esperaMs: number | null;
 }
 
-export async function pedirReenvioDoDesacelerado(
+export async function requestThrottledRetry(
   db: SupabaseClient,
-  request: PedidoDeReenvio,
+  request: RetryRequest,
 ): Promise<void> {
   try {
     const { error } = await db.rpc("emit_event", {

@@ -3,26 +3,26 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-admin";
-import { acharChave } from "@/lib/instalacao/catalogo";
-import { estadoParaTela, gravarPelaTela, voltarAoAmbiente, type EstadoParaTela } from "@/lib/instalacao/config";
+import { requireAdminWriteOrReject } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { findKey } from "@/lib/instalacao/catalogo";
+import { screenState, saveFromScreen, revertToEnvironment, type ScreenState } from "@/lib/instalacao/config";
 
 /** `ok: true` carries the NEW STATE of the key, read back after the write. */
-export type ResultadoDaGravacao =
-  | { ok: true; estado: EstadoParaTela }
+export type SaveResult =
+  | { ok: true; estado: ScreenState }
   | { ok: false; erro: string };
 
 /** Saves an installation key from the settings screen. */
-export async function salvarConfiguracaoDaInstalacao(
+export async function saveInstallationSettings(
   key: string,
   value: string,
-): Promise<ResultadoDaGravacao> {
-  const writeAccess = await escritaDeAdminOuRecusa();
-  if (!writeAccess.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[writeAccess.error] };
+): Promise<SaveResult> {
+  const writeAccess = await requireAdminWriteOrReject();
+  if (!writeAccess.ok) return { ok: false, erro: WRITE_REJECTION_MESSAGE[writeAccess.error] };
   const { user } = writeAccess.ctx;
 
-  const catalogEntry = acharChave(key);
+  const catalogEntry = findKey(key);
   if (!catalogEntry || catalogEntry.controle !== "edita" || catalogEntry.telaDona === "cobranca") {
     // Fail closed: a key outside the catalog, or shown only for diagnostics,
     // cannot be edited even through an alternate path.
@@ -34,7 +34,7 @@ export async function salvarConfiguracaoDaInstalacao(
     return { ok: false, erro: "Enter a value, or use “Back to default” to clear it." };
   }
 
-  const r = await gravarPelaTela(key, trimmed, {
+  const r = await saveFromScreen(key, trimmed, {
     ehSegredo: catalogEntry.natureza === "segredo",
     ator: user.id,
   });
@@ -68,24 +68,24 @@ export async function salvarConfiguracaoDaInstalacao(
   });
 
   revalidatePath("/admin/configuracao");
-  return { ok: true, estado: await estadoParaTela(key, catalogEntry.natureza === "segredo") };
+  return { ok: true, estado: await screenState(key, catalogEntry.natureza === "segredo") };
 }
 
 /**
  * Deletes the row and falls back to the installation file — "restore
  * default." With no row, the resolver reads `.env` again and can reseed the key.
  */
-export async function voltarConfiguracaoAoPadrao(key: string): Promise<ResultadoDaGravacao> {
-  const writeAccess = await escritaDeAdminOuRecusa();
-  if (!writeAccess.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[writeAccess.error] };
+export async function resetSettingsToDefaults(key: string): Promise<SaveResult> {
+  const writeAccess = await requireAdminWriteOrReject();
+  if (!writeAccess.ok) return { ok: false, erro: WRITE_REJECTION_MESSAGE[writeAccess.error] };
   const { user } = writeAccess.ctx;
 
-  const catalogEntry = acharChave(key);
+  const catalogEntry = findKey(key);
   if (!catalogEntry || catalogEntry.controle !== "edita" || catalogEntry.telaDona === "cobranca") {
     return { ok: false, erro: "This setting can't be changed here." };
   }
 
-  const r = await voltarAoAmbiente(key);
+  const r = await revertToEnvironment(key);
   if (!r.ok) return { ok: false, erro: "Couldn't clear right now. Try again in a moment." };
 
   await audit({
@@ -98,5 +98,5 @@ export async function voltarConfiguracaoAoPadrao(key: string): Promise<Resultado
   });
 
   revalidatePath("/admin/configuracao");
-  return { ok: true, estado: await estadoParaTela(key, catalogEntry.natureza === "segredo") };
+  return { ok: true, estado: await screenState(key, catalogEntry.natureza === "segredo") };
 }

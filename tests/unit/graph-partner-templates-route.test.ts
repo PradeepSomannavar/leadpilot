@@ -21,7 +21,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => n
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
-  canalGraphParceiroLigado: h.ligado,
+  graphPartnerChannelEnabled: h.ligado,
   resolveGraphPartnerCreds: async () => null,
   graphPartnerGraphBase: () => "https://graph.facebook.com/v22.0",
 }));

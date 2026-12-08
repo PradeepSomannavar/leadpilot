@@ -2,12 +2,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
-import { MOEDA_PADRAO } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@/lib/money";
 
-import { novoTokenDoAviso } from "./assinatura";
-import { VALOR_MAXIMO_CENTS, type ProvedorDeRecebimento, type SituacaoDoRecebimento } from "./vocabulario";
+import { newNoticeToken } from "./assinatura";
+import { MAX_VALUE_CENTS, type ReceiptProvider, type ReceiptStatus } from "./vocabulario";
 
-export interface Recebimento {
+export interface Receipt {
   id: string;
   organization_id: string;
 
@@ -17,11 +17,11 @@ export interface Recebimento {
   external_id: string | null;
   valor_cents: number;
   moeda: string;
-  status: SituacaoDoRecebimento;
+  status: ReceiptStatus;
   pago_em: string | null;
 }
 
-export const COLUNAS_DO_RECEBIMENTO: string = [
+export const RECEIPT_COLUMNS: string = [
   "id",
   "organization_id",
   "conversation_id",
@@ -34,17 +34,17 @@ export const COLUNAS_DO_RECEBIMENTO: string = [
   "pago_em",
 ].join(", ");
 
-export interface EntradaDoRegistro {
+export interface RegistrationInput {
   organizationId: string;
   conversationId: string;
-  provedor: ProvedorDeRecebimento;
+  provedor: ReceiptProvider;
   valorCents: number;
   moeda?: string;
 }
 
-export type ResultadoDoRegistro =
+export type RegistrationResult =
   /** `token` é o texto do segredo: vai na URL entregue AGORA e não é guardado. */
-  | { ok: true; recebimento: Recebimento; token: string }
+  | { ok: true; recebimento: Receipt; token: string }
   | {
       ok: false;
       code: "validation_failed" | "not_found" | "internal_error";
@@ -53,15 +53,15 @@ export type ResultadoDoRegistro =
       details?: unknown;
     };
 
-export async function registrarRecebimento(
+export async function registerReceipt(
   admin: SupabaseClient,
-  entry: EntradaDoRegistro,
-): Promise<ResultadoDoRegistro> {
-  const currency = (entry.moeda ?? MOEDA_PADRAO).toUpperCase();
-  if (!Number.isInteger(entry.valorCents) || entry.valorCents <= 0 || entry.valorCents > VALOR_MAXIMO_CENTS) {
+  entry: RegistrationInput,
+): Promise<RegistrationResult> {
+  const currency = (entry.moeda ?? DEFAULT_CURRENCY).toUpperCase();
+  if (!Number.isInteger(entry.valorCents) || entry.valorCents <= 0 || entry.valorCents > MAX_VALUE_CENTS) {
     return refusal("validation_failed", 422, "The amount must be greater than zero and within the limit.", {
       campo: "valor_cents",
-      limite: VALOR_MAXIMO_CENTS,
+      limite: MAX_VALUE_CENTS,
     });
   }
 
@@ -85,7 +85,7 @@ export async function registrarRecebimento(
 
   const leadId = await dealOpenUnique(admin, entry.organizationId, conversation.contact_id);
 
-  const { token, hash } = novoTokenDoAviso();
+  const { token, hash } = newNoticeToken();
   const { data: inserted, error: errorOfInsert } = await admin
     .from("pagamento_recebimentos")
     .insert({
@@ -98,7 +98,7 @@ export async function registrarRecebimento(
       moeda: currency,
       status: "pendente",
     })
-    .select(COLUNAS_DO_RECEBIMENTO)
+    .select(RECEIPT_COLUMNS)
     .single();
   if (errorOfInsert || !inserted) {
     logger.error("[pagamentos.registrar] recebimento não gravado", {
@@ -108,7 +108,7 @@ export async function registrarRecebimento(
     });
     return refusal("internal_error", 500, "Couldn't record the payment.");
   }
-  return { ok: true, recebimento: inserted as unknown as Recebimento, token };
+  return { ok: true, recebimento: inserted as unknown as Receipt, token };
 }
 
 async function dealOpenUnique(
@@ -142,6 +142,6 @@ function refusal(
   status: 404 | 422 | 500,
   message: string,
   details?: unknown,
-): ResultadoDoRegistro {
+): RegistrationResult {
   return { ok: false, code, message, status, ...(details === undefined ? {} : { details }) };
 }

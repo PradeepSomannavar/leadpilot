@@ -1,20 +1,20 @@
 
 import { ApiError } from "@/lib/api/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  canonizarCamposDoFunil,
-  type RecusaDeOpcao,
+  canonicalizePipelineFields,
+  type OptionRejection,
 } from "@/lib/leads/campos-pesquisaveis";
-import { defsDoPadraoDoFunil } from "@/lib/leads/padrao-do-campo";
+import { pipelinePatternDefs } from "@/lib/leads/padrao-do-campo";
 
 
-export const MENSAGEM_DE_FORA_DA_LISTA =
+export const OUT_OF_LIST_MESSAGE =
   "The value isn't one of the options registered in this field.";
 
 
-export function erroForaDaLista(
-  rejections: readonly RecusaDeOpcao[],
+export function outOfListError(
+  rejections: readonly OptionRejection[],
   requestId: string,
   language: Idioma = "en",
 ): ApiError {
@@ -27,26 +27,26 @@ export function erroForaDaLista(
     "custom_field_value_not_in_list",
     { recusas: rejections },
     requestId,
-    `${traduzir(MENSAGEM_DE_FORA_DA_LISTA, language)}${where}`,
+    `${translate(OUT_OF_LIST_MESSAGE, language)}${where}`,
   );
 }
 
 
-export function canonizaOpcoesDoFunil(
+export function canonicalizePipelineOptions(
   settings: unknown,
   toAssess: Record<string, unknown> | undefined | null,
   ctx: { requestId: string; idioma?: Idioma },
   options: { manterForaDaLista?: boolean } = {},
-): { mudados: Record<string, unknown>; recusas: RecusaDeOpcao[] } {
+): { mudados: Record<string, unknown>; recusas: OptionRejection[] } {
   if (!toAssess || Object.keys(toAssess).length === 0) return { mudados: {}, recusas: [] };
 
-  const { mudados: changed, recusas: rejections } = canonizarCamposDoFunil(
-    defsDoPadraoDoFunil(settings, "negocio"),
+  const { mudados: changed, recusas: rejections } = canonicalizePipelineFields(
+    pipelinePatternDefs(settings, "negocio"),
     toAssess,
   );
 
   if (rejections.length > 0 && options.manterForaDaLista !== true) {
-    throw erroForaDaLista(rejections, ctx.requestId, ctx.idioma ?? "en");
+    throw outOfListError(rejections, ctx.requestId, ctx.idioma ?? "en");
   }
 
 

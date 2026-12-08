@@ -10,7 +10,7 @@ import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimJobs, completeJob, enqueueJob, failJob } from "@/lib/agent-engine/queue/queue";
-import { registrarManipulacaoDoJev } from "@/lib/ai/decisao/manipulacao";
+import { recordJevManipulation } from "@/lib/ai/decisao/manipulacao";
 
 import { replyFixture } from "../support/autonomia-fixture";
 import { seedGov } from "./gov-helpers";
@@ -478,8 +478,8 @@ describe("o Jev in the anti-manipulation layer, for the real shift", () => {
       nivelDaIa: "low" as const,
       nivelFinal: "low" as const,
     };
-    await registrarManipulacaoDoJev(pool, registration);
-    await registrarManipulacaoDoJev(pool, { ...registration, jev: { ...jev, nivel: "none" } });
+    await recordJevManipulation(pool, registration);
+    await recordJevManipulation(pool, { ...registration, jev: { ...jev, nivel: "none" } });
 
     expect(await observations(c.org)).toMatchObject([{ rotulo_jev: "high" }]);
     expect(await callsOfJev(c.org)).toHaveLength(2);

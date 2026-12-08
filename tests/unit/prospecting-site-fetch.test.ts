@@ -1,14 +1,14 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditarSite, auditarSites, deveReverificar, enderecoInterno, LIMITE_TENTATIVAS, recusarSSRF, type VerificadorDeHost } from "@/lib/prospecting/site-fetch";
-import { vereditoPuro } from "@/lib/prospecting/site-classify";
+import { auditSite, auditSites, shouldRecheck as deveReverificar, isInternalAddress, ATTEMPT_LIMIT as LIMITE_TENTATIVAS, rejectSsrf, type HostVerifier } from "@/lib/prospecting/site-fetch";
+import { pureVerdict } from "@/lib/prospecting/site-classify";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
 
 const NOW = "2026-10-10T12:00:00.000Z";
 
 
-const CHECKER_RELEASED: VerificadorDeHost = async () => {};
+const CHECKER_RELEASED: HostVerifier = async () => {};
 
 const PAGE_BOA = `<html><head><meta name="viewport" content="width=device-width">
 <title>Clínica Vitta - Estética em Sorocaba</title>
@@ -32,7 +32,7 @@ function fakeFetch(responses: Record<string, { status: number; body: string; loc
 
 describe("site-fetch", () => {
   it("good website comes out ok with checklist and summary", async () => {
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://clinica.test/", NOW,
       fakeFetch({ "*": { status: 200, body: PAGE_BOA } }), CHECKER_RELEASED,
     );
@@ -55,14 +55,14 @@ describe("site-fetch", () => {
         throw new Error("connect ECONNREFUSED");
       return base(input, init);
     }) as typeof fetch;
-    const v = await auditarSite("http://a.test/", NOW, withoutHttps, CHECKER_RELEASED);
+    const v = await auditSite("http://a.test/", NOW, withoutHttps, CHECKER_RELEASED);
     expect(v.classe).toBe("site-ruim");
     expect(v.problemas).toContain("sem-https");
     expect(v.problemas).not.toContain("http-sem-redirecionar");
   });
 
   it("final http with https version that OPENS becomes http-without-redirect, not without-https", async () => {
-    const v = await auditarSite(
+    const v = await auditSite(
       "http://a.test/", NOW,
       fakeFetch({ "*": { status: 200, body: PAGE_BOA } }),
       CHECKER_RELEASED,
@@ -78,7 +78,7 @@ describe("site-fetch", () => {
 
     for (const status of [429, 503]) {
       it(`${status} becomes PROVISIONAL (not citable), not 'the site responds with error'`, async () => {
-        const v = await auditarSite("https://exemplo.com.br", NOW, respondeWith(status), CHECKER_RELEASED, 0);
+        const v = await auditSite("https://exemplo.com.br", NOW, respondeWith(status), CHECKER_RELEASED, 0);
         expect(v.provisorio).toBe(true);
         expect(v.tentativas).toBe(1);
         expect(v.problemas).not.toContain(`http-${status}`);
@@ -86,7 +86,7 @@ describe("site-fetch", () => {
     }
 
     it("403 with anti-robot challenge (cf-mitigated) becomes PROVISIONAL: it is the IP of the blocked datacenter, not the website", async () => {
-      const v = await auditarSite(
+      const v = await auditSite(
         "https://exemplo.com.br", NOW,
         respondeWith(403, { server: "cloudflare", "cf-mitigated": "challenge" }), CHECKER_RELEASED, 0,
       );
@@ -94,7 +94,7 @@ describe("site-fetch", () => {
     });
 
     it("403 NO challenge is also BARRED MEASUREMENT (not measured), never bad site", async () => {
-      const v = await auditarSite("https://exemplo.com.br", NOW, respondeWith(403), CHECKER_RELEASED, 0);
+      const v = await auditSite("https://exemplo.com.br", NOW, respondeWith(403), CHECKER_RELEASED, 0);
       expect(v.classe).toBe("nao-medido");
       expect(v.provisorio).toBe(true);
       expect(v.problemas).toEqual(["medicao-bloqueada"]);
@@ -102,7 +102,7 @@ describe("site-fetch", () => {
     });
 
     it("Persistent 403 freezes unmeasured, not quotable bad site", async () => {
-      const v = await auditarSite(
+      const v = await auditSite(
         "https://exemplo.com.br", NOW, respondeWith(403), CHECKER_RELEASED, LIMITE_TENTATIVAS - 1,
       );
       expect(v.classe).toBe("nao-medido");
@@ -113,14 +113,14 @@ describe("site-fetch", () => {
 
   it("the item that exceeds the LOT DEADLINE is provisional and does NOT consume an attempt", async () => {
     const pendurado = (() => new Promise<Response>(() => {})) as unknown as typeof fetch;
-    const [r] = await auditarSites(["https://pendurado.test/"], NOW, 1, pendurado, CHECKER_RELEASED, 2, 100);
+    const [r] = await auditSites(["https://pendurado.test/"], NOW, 1, pendurado, CHECKER_RELEASED, 2, 100);
     expect(r!.provisorio).toBe(true);
     expect(r!.tentativas).toBe(2);
     expect(r!.http_status).toBeNull();
   });
 
   it("404 turns into a bad site with http-404", async () => {
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://sumiu.test/", NOW,
       fakeFetch({ "*": { status: 404, body: "<html></html>" } }), CHECKER_RELEASED,
     );
@@ -129,7 +129,7 @@ describe("site-fetch", () => {
   });
 
   it("redirect in loop becomes bad site without crashing", async () => {
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://loop.test/", NOW,
       fakeFetch({ "*": { status: 301, body: "", location: "https://loop.test/" } }),
       CHECKER_RELEASED,
@@ -146,10 +146,10 @@ describe("site-fetch", () => {
       headers.set("location", "https://interno.test/");
       return new Response("", { status: 301, headers });
     }) as typeof fetch;
-    const checker: VerificadorDeHost = async (host) => {
+    const checker: HostVerifier = async (host) => {
       if (host === "interno.test") throw new Error("unsafe_url:private_ip");
     };
-    const v = await auditarSite("https://publico.test/", NOW, fetchAccount, checker);
+    const v = await auditSite("https://publico.test/", NOW, fetchAccount, checker);
 
 
     expect(calls).toHaveLength(1);
@@ -159,7 +159,7 @@ describe("site-fetch", () => {
   });
 
   it("giant body is aborted on the ceiling", async () => {
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://grande.test/", NOW,
       fakeFetch({ "*": { status: 200, body: `<html><head><meta name="viewport" content="x"></head><body>${"x".repeat(300_000)}</body></html>` } }),
       CHECKER_RELEASED,
@@ -200,7 +200,7 @@ describe("site-fetch", () => {
       });
       return new Response(measured, { status: 200, headers: { "content-type": "text/html" } });
     }) as typeof fetch;
-    const v = await auditarSite("https://grande.test/", NOW, fetchAccount, CHECKER_RELEASED);
+    const v = await auditSite("https://grande.test/", NOW, fetchAccount, CHECKER_RELEASED);
 
     expect(cancelado).toBe(true);
     expect(bytesRead).toBeLessThan(TOTAL_PEDA * 64 * 1024);
@@ -209,7 +209,7 @@ describe("site-fetch", () => {
   });
 
   it("constructor appears as a single problem", async () => {
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://loja.webnode.page/", NOW,
       fakeFetch({ "*": { status: 200, body: '<html><head><meta name="viewport" content="x"></head><body>loja</body></html>' } }),
       CHECKER_RELEASED,
@@ -218,8 +218,8 @@ describe("site-fetch", () => {
   });
 
   it("DNS failure becomes provisional, not citable (check again later)", async () => {
-    const checkerDnsMorto: VerificadorDeHost = async () => { throw new Error("unsafe_url:dns_failed"); };
-    const v = await auditarSite(
+    const checkerDnsMorto: HostVerifier = async () => { throw new Error("unsafe_url:dns_failed"); };
+    const v = await auditSite(
       "https://dns-morto.test/", NOW,
       fakeFetch({ "*": { status: 200, body: PAGE_BOA } }), checkerDnsMorto,
     );
@@ -234,7 +234,7 @@ describe("site-fetch", () => {
       calls++;
       throw new Error("fetch failed");
     }) as typeof fetch;
-    const v = await auditarSite("https://lento.test/", NOW, fetchSlow, CHECKER_RELEASED);
+    const v = await auditSite("https://lento.test/", NOW, fetchSlow, CHECKER_RELEASED);
     expect(calls).toBe(2);
     expect(v.provisorio).toBe(true);
     expect(v.tentativas).toBe(1);
@@ -244,7 +244,7 @@ describe("site-fetch", () => {
     const fetchBad: typeof fetch = (async () => {
       throw new Error("fetch failed");
     }) as typeof fetch;
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://sempre-lento.test/", NOW, fetchBad, CHECKER_RELEASED, LIMITE_TENTATIVAS - 1,
     );
 
@@ -263,8 +263,8 @@ describe("site-fetch", () => {
   });
 
   it("DNS that resolves to internal network is refused (house guard)", async () => {
-    const checkerInternal: VerificadorDeHost = async () => { throw new Error("unsafe_url:private_ip"); };
-    const v = await auditarSite(
+    const checkerInternal: HostVerifier = async () => { throw new Error("unsafe_url:private_ip"); };
+    const v = await auditSite(
       "https://interno.test/", NOW,
       fakeFetch({ "*": { status: 200, body: PAGE_BOA } }), checkerInternal,
     );
@@ -283,7 +283,7 @@ describe("site-fetch", () => {
       return new Response(PAGE_BOA, { status: 200 });
     }) as typeof fetch;
     const urls = ["https://a.test/", "https://ruim.test/", "https://b.test/"];
-    const exits = await auditarSites(urls, NOW, 2, mixed, CHECKER_RELEASED);
+    const exits = await auditSites(urls, NOW, 2, mixed, CHECKER_RELEASED);
     expect(exits.map((s) => s.classe)).toEqual(["site-ok", "nao-medido", "site-ok"]);
   });
 
@@ -305,7 +305,7 @@ describe("site-fetch", () => {
     });
 
     it("refuses 127.0.0.1 even with 200 behind", async () => {
-      const v = await auditarSite(`http://127.0.0.1:${port}/`, NOW);
+      const v = await auditSite(`http://127.0.0.1:${port}/`, NOW);
       expect(v.classe).toBe("fora-do-ar");
       expect(v.final_url).toBeNull();
     }, 15000);
@@ -314,42 +314,42 @@ describe("site-fetch", () => {
 
 describe("recusarSSRF", () => {
   it("literal bar without net", () => {
-    expect(recusarSSRF("http://127.0.0.1/")).toBe("rede-interna");
-    expect(recusarSSRF("http://10.0.0.5/")).toBe("rede-interna");
-    expect(recusarSSRF("http://192.168.1.1/")).toBe("rede-interna");
-    expect(recusarSSRF("http://169.254.169.254/")).toBe("rede-interna");
-    expect(recusarSSRF("http://localhost/")).toBe("rede-interna");
-    expect(recusarSSRF("http://[::1]/")).toBe("rede-interna");
-    expect(recusarSSRF("file:///etc/passwd")).toBe("protocolo-bloqueado");
-    expect(recusarSSRF("https://user:pass@x.com/")).toBe("credencial-na-url");
-    expect(recusarSSRF("https://clinica.com.br")).toBeNull();
-    expect(recusarSSRF("not a url")).toBe("url-invalida");
+    expect(rejectSsrf("http://127.0.0.1/")).toBe("rede-interna");
+    expect(rejectSsrf("http://10.0.0.5/")).toBe("rede-interna");
+    expect(rejectSsrf("http://192.168.1.1/")).toBe("rede-interna");
+    expect(rejectSsrf("http://169.254.169.254/")).toBe("rede-interna");
+    expect(rejectSsrf("http://localhost/")).toBe("rede-interna");
+    expect(rejectSsrf("http://[::1]/")).toBe("rede-interna");
+    expect(rejectSsrf("file:///etc/passwd")).toBe("protocolo-bloqueado");
+    expect(rejectSsrf("https://user:pass@x.com/")).toBe("credencial-na-url");
+    expect(rejectSsrf("https://clinica.com.br")).toBeNull();
+    expect(rejectSsrf("not a url")).toBe("url-invalida");
   });
 });
 
 describe("enderecoInterno", () => {
   it("refuses internal and releases public", () => {
-    expect(enderecoInterno("10.0.0.1")).toBe(true);
-    expect(enderecoInterno("172.16.5.4")).toBe(true);
-    expect(enderecoInterno("192.168.0.1")).toBe(true);
-    expect(enderecoInterno("127.0.0.1")).toBe(true);
-    expect(enderecoInterno("169.254.169.254")).toBe(true);
-    expect(enderecoInterno("::1")).toBe(true);
-    expect(enderecoInterno("fc00::1")).toBe(true);
-    expect(enderecoInterno("fe80::1")).toBe(true);
-    expect(enderecoInterno("::ffff:10.1.2.3")).toBe(true);
-    expect(enderecoInterno("8.8.8.8")).toBe(false);
-    expect(enderecoInterno("::ffff:8.8.8.8")).toBe(false);
-    expect(enderecoInterno("invalido")).toBe(false);
+    expect(isInternalAddress("10.0.0.1")).toBe(true);
+    expect(isInternalAddress("172.16.5.4")).toBe(true);
+    expect(isInternalAddress("192.168.0.1")).toBe(true);
+    expect(isInternalAddress("127.0.0.1")).toBe(true);
+    expect(isInternalAddress("169.254.169.254")).toBe(true);
+    expect(isInternalAddress("::1")).toBe(true);
+    expect(isInternalAddress("fc00::1")).toBe(true);
+    expect(isInternalAddress("fe80::1")).toBe(true);
+    expect(isInternalAddress("::ffff:10.1.2.3")).toBe(true);
+    expect(isInternalAddress("8.8.8.8")).toBe(false);
+    expect(isInternalAddress("::ffff:8.8.8.8")).toBe(false);
+    expect(isInternalAddress("invalido")).toBe(false);
   });
 });
 
 describe("vereditoPuro", () => {
   it("solves aggregator and websiteless without network", () => {
-    expect(vereditoPuro("https://instagram.com/x", NOW)?.classe).toBe("agregador");
-    expect(vereditoPuro(null, NOW)?.classe).toBe("sem-site");
-    expect(vereditoPuro("   ", NOW)?.classe).toBe("sem-site");
-    expect(vereditoPuro("https://clinica.com.br", NOW)).toBeNull();
+    expect(pureVerdict("https://instagram.com/x", NOW)?.classe).toBe("agregador");
+    expect(pureVerdict(null, NOW)?.classe).toBe("sem-site");
+    expect(pureVerdict("   ", NOW)?.classe).toBe("sem-site");
+    expect(pureVerdict("https://clinica.com.br", NOW)).toBeNull();
   });
 });
 
@@ -388,10 +388,10 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
 
   async function checkerNew(lookupFn: LookupFake) {
     const mod = (await import("@/lib/prospecting/site-fetch")) as unknown as {
-      criarVerificadorPadrao?: (fn: LookupFake) => VerificadorDeHost;
+      createDefaultVerifier?: (fn: LookupFake) => HostVerifier;
     };
-    expect(mod.criarVerificadorPadrao, "criarVerificadorPadrao ainda não existe").toBeDefined();
-    return mod.criarVerificadorPadrao!(lookupFn);
+    expect(mod.createDefaultVerifier, "createDefaultVerifier ainda não existe").toBeDefined();
+    return mod.createDefaultVerifier!(lookupFn);
   }
 
   function lookupThatFailure(code?: string): LookupFake {
@@ -412,7 +412,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
   it("case A: ENOTFOUND becomes definitively offline immediately, without retry and without fetch", async () => {
     const verify = await checkerNew(lookupThatFailure("ENOTFOUND"));
     const counter = { chamadas: 0 };
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://dominio-que-nao-existe.test/", NOW, fetchExplosivo(counter), verify,
     );
     expect(v.classe).toBe("fora-do-ar");
@@ -424,7 +424,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
   it("case B: EAI_AGAIN remains provisional, as today", async () => {
     const verify = await checkerNew(lookupThatFailure("EAI_AGAIN"));
     const counter = { chamadas: 0 };
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://instavel.test/", NOW, fetchExplosivo(counter), verify,
     );
     expect(v.classe).toBe("nao-medido");
@@ -437,7 +437,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
     for (const code of ["ETIMEOUT", undefined] as const) {
       const verify = await checkerNew(lookupThatFailure(code));
       const counter = { chamadas: 0 };
-      const v = await auditarSite(
+      const v = await auditSite(
         "https://instavel.test/", NOW, fetchExplosivo(counter), verify,
       );
       expect(v.provisorio).toBe(true);
@@ -450,7 +450,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
     const verify = await checkerNew(lookupThatFailure("EAI_AGAIN"));
     const counter = { chamadas: 0 };
     for (const hour of ["12:00", "12:01", "12:02"]) {
-      const v = await auditarSite(
+      const v = await auditSite(
         "https://instavel.test/",
         `2026-10-10T${hour}:00.000Z`,
         fetchExplosivo(counter),
@@ -468,7 +468,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
     });
     await expect(verify("127.0.0.1")).rejects.toThrow("unsafe_url:private_ip");
     const counter = { chamadas: 0 };
-    const v = await auditarSite(
+    const v = await auditSite(
       "http://127.0.0.1:9/", NOW, fetchExplosivo(counter), verify,
     );
     expect(v.classe).toBe("fora-do-ar");
@@ -478,7 +478,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
 
   it("pure gate: Instagram leaves aggregator without fetch", async () => {
     const counter = { chamadas: 0 };
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://instagram.com/saliesteticaavancada", NOW, fetchExplosivo(counter), CHECKER_RELEASED,
     );
     expect(v.classe).toBe("agregador");
@@ -500,7 +500,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
       return new Response(PAGE_BOA, { status: 200 });
     }) as unknown as typeof fetch;
     const t0 = Date.now();
-    const exits = await auditarSites(
+    const exits = await auditSites(
       ["https://a.test/", "https://pendurado.test/", "https://b.test/"],
       NOW,
       3,
@@ -520,7 +520,7 @@ describe("dns: non-existent is definitive at the time, network doubt wait", () =
 
   it("pure gate: WhatsApp link leaves aggregator without fetch", async () => {
     const counter = { chamadas: 0 };
-    const v = await auditarSite(
+    const v = await auditSite(
       "https://wa.me/5511999990000", NOW, fetchExplosivo(counter), CHECKER_RELEASED,
     );
     expect(v.classe).toBe("agregador");

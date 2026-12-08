@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { flowGraphSchema } from "./graph-schema";
 import { MAX_THRESHOLD_MINUTES, MIN_THRESHOLD_MINUTES } from "./gap-de-retorno";
-import { BASES_DA_PAUSA, MAX_PAUSA_DE_REENTRADA_MINUTES } from "./pausa-de-reentrada";
+import { PAUSE_BASES, MAX_REENTRY_PAUSE_MINUTES } from "./pausa-de-reentrada";
 
 
 export const FOLLOWUP_FLOW_SURFACES = ["followup", "crm_automation", "atendimento"] as const;
@@ -51,12 +51,12 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
       segments: z.array(z.string()).optional(),
 
 
-      reentry_pause_minutes: z.number().int().min(0).max(MAX_PAUSA_DE_REENTRADA_MINUTES).optional(),
+      reentry_pause_minutes: z.number().int().min(0).max(MAX_REENTRY_PAUSE_MINUTES).optional(),
 
 
       max_silence_minutes: z.number().int().min(5).max(10_080).optional(),
 
-      reentry_pause_basis: z.enum(BASES_DA_PAUSA).optional(),
+      reentry_pause_basis: z.enum(PAUSE_BASES).optional(),
 
 
       exige_resposta_da_equipe: z.boolean().optional(),
@@ -91,7 +91,7 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
 export type TriggerConfig = z.infer<typeof triggerConfigSchema>;
 
 
-export const instalarModeloSchema = z.strictObject({
+export const installTemplateSchema = z.strictObject({
   model_id: z.string().trim().min(1).max(80),
   stage_id: z.string().uuid().optional(),
 

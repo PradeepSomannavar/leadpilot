@@ -3,33 +3,33 @@ import type pg from "pg";
 import { audit } from "@/lib/audit";
 import {
   getAdapter,
-  provedoresQueConferemNumero,
+  providersThatVerifyNumber,
   resolveSessionRef,
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { logger } from "@/lib/logger";
-import type { Prospect, VereditoWhatsapp } from "./schema";
+import type { Prospect, WhatsappVerdict } from "./schema";
 
-export type { VereditoWhatsapp };
+export type { WhatsappVerdict };
 
 
-export const MOTIVO_SEM_WHATSAPP = "No WhatsApp on this number.";
+export const NO_WHATSAPP_REASON = "No WhatsApp on this number.";
 
-export const TETO_DE_WHATSAPP_POR_RODADA = 15;
-export const PAUSA_ENTRE_CONSULTAS_MS = 2000;
+export const WHATSAPP_CAP_PER_ROUND = 15;
+export const LOOKUP_PAUSE_MS = 2000;
 
-export type ConsultaWhatsapp = (phoneLocal: string) => Promise<boolean | null>;
+export type WhatsappLookup = (phoneLocal: string) => Promise<boolean | null>;
 
-export function motivoSemWhatsapp(data: Pick<Prospect, "whatsapp"> | null | undefined): string | null {
-  return data?.whatsapp?.existe === false ? MOTIVO_SEM_WHATSAPP : null;
+export function noWhatsappReason(data: Pick<Prospect, "whatsapp"> | null | undefined): string | null {
+  return data?.whatsapp?.existe === false ? NO_WHATSAPP_REASON : null;
 }
 
-export async function consultaPelaConexao(
+export async function lookupThroughConnection(
   db: Pick<pg.PoolClient, "query">,
   org: string,
   channelPreferred: string | null,
-): Promise<ConsultaWhatsapp | null> {
-  const providers = provedoresQueConferemNumero();
+): Promise<WhatsappLookup | null> {
+  const providers = providersThatVerifyNumber();
   if (providers.length === 0) return null;
   const capable = (
     await db.query<ChannelSessionRef & { id: string }>(
@@ -64,30 +64,30 @@ const SQL_SAVE =
 
 const sleepDefault = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-export interface ResultadoDaVerificacao {
+export interface VerificationResult {
   verificados: number;
   semWhatsapp: number;
   interrompida: boolean;
 }
 
-export async function verificarWhatsappPendentes(
+export async function verifyPendingWhatsapp(
   db: Pick<pg.PoolClient, "query">,
   org: string,
   requestId: string,
   deadline: number,
   campaignId: string,
   limit: number,
-  queryLocal: ConsultaWhatsapp,
+  queryLocal: WhatsappLookup,
   sleep: (ms: number) => Promise<void> = sleepDefault,
-): Promise<ResultadoDaVerificacao> {
-  const result: ResultadoDaVerificacao = { verificados: 0, semWhatsapp: 0, interrompida: false };
+): Promise<VerificationResult> {
+  const result: VerificationResult = { verificados: 0, semWhatsapp: 0, interrompida: false };
   if (limit <= 0) return result;
   const pendingItems = (
     await db.query<{ id: string; phone: string }>(SQL_PENDING_ITEMS, [org, campaignId, limit])
   ).rows;
   for (let i = 0; i < pendingItems.length; i++) {
     if (Date.now() >= deadline) break;
-    if (i > 0) await sleep(PAUSA_ENTRE_CONSULTAS_MS);
+    if (i > 0) await sleep(LOOKUP_PAUSE_MS);
     const p = pendingItems[i]!;
     const exists = await queryLocal(p.phone);
     if (exists === null) {
@@ -99,8 +99,8 @@ export async function verificarWhatsappPendentes(
       });
       break;
     }
-    const verdict: VereditoWhatsapp = { existe: exists, verificado_em: new Date().toISOString() };
-    await db.query(SQL_SAVE, [org, p.id, JSON.stringify(verdict), exists, MOTIVO_SEM_WHATSAPP]);
+    const verdict: WhatsappVerdict = { existe: exists, verificado_em: new Date().toISOString() };
+    await db.query(SQL_SAVE, [org, p.id, JSON.stringify(verdict), exists, NO_WHATSAPP_REASON]);
     result.verificados++;
     if (!exists) result.semWhatsapp++;
   }

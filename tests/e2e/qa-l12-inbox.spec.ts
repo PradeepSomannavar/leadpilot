@@ -4,16 +4,16 @@ import { test } from "./helpers/test";
 import { randomInt } from "node:crypto";
 
 import {
-  abreConversa,
+  openConversation,
   admin,
-  captura,
-  insere,
+  capture,
+  insertQaRecord,
   creds,
   expect,
   login,
-  medeTransbordo,
-  registra,
-  transbordoDaPagina,
+  measureOverflow,
+  recordQaEvidence,
+  pageOverflow,
   type Creds,
 } from "./qa-l12-comum";
 
@@ -38,7 +38,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       [`Vizinha ${SUFFIX} C`, ["vip", "Obra"]],
       [`Vizinha ${SUFFIX} D`, []],
     ] as [string, string[]][]) {
-      await insere("contacts", {
+      await insertQaRecord("contacts", {
         organization_id: c.org_id,
         name: name,
         phone_number: `+5511${randomInt(100000000, 1000000000)}`,
@@ -46,26 +46,26 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       });
     }
 
-    contactId = await insere("contacts", {
+    contactId = await insertQaRecord("contacts", {
       organization_id: c.org_id,
       name: `Cliente L12 ${SUFFIX}`,
       phone_number: `+55119${SUFFIX}`,
       tags: ["VIP"],
     });
-    const channel = await insere("channel_sessions", {
+    const channel = await insertQaRecord("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-l12-${randomUUID()}`,
       display_name: "Canal QA L12",
       status: "WORKING",
       webhook_secret_encrypted: "\\x00",
     });
-    conversationId = await insere("conversations", {
+    conversationId = await insertQaRecord("conversations", {
       organization_id: c.org_id,
       contact_id: contactId,
       channel_session_id: channel,
       status: "open",
     });
-    await insere("messages", {
+    await insertQaRecord("messages", {
       organization_id: c.org_id,
       contact_id: contactId,
       conversation_id: conversationId,
@@ -78,26 +78,26 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       sent_at: new Date().toISOString(),
     });
 
-    pipelineLongId = await insere("crm_pipelines", {
+    pipelineLongId = await insertQaRecord("crm_pipelines", {
       organization_id: c.org_id,
       name: `Funil de Vendas Consultivas B2B Enterprise ${SUFFIX}`,
       slug: `qa-l12-longo-${SUFFIX}`,
     });
-    pipelineArchivedId = await insere("crm_pipelines", {
+    pipelineArchivedId = await insertQaRecord("crm_pipelines", {
       organization_id: c.org_id,
       name: `Funil Arquivado ${SUFFIX}`,
       slug: `qa-l12-arq-${SUFFIX}`,
       is_archived: true,
     });
 
-    const stageLong = await insere("crm_stages", {
+    const stageLong = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: pipelineLongId,
       name: "Proposta enviada ao comitê",
       slug: `proposta-${SUFFIX}`,
       position: 1000,
     });
-    const stageGain = await insere("crm_stages", {
+    const stageGain = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: pipelineLongId,
       name: "Closed",
@@ -105,7 +105,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       position: 2000,
       is_won: true,
     });
-    const stageArq = await insere("crm_stages", {
+    const stageArq = await insertQaRecord("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: pipelineArchivedId,
       name: "Etapa Sumida",
@@ -113,7 +113,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       position: 1000,
     });
 
-    await insere("crm_leads", {
+    await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: pipelineLongId,
       stage_id: stageLong,
@@ -122,7 +122,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       position_in_stage: 1000,
       source: "manual",
     });
-    await insere("crm_leads", {
+    await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: pipelineLongId,
       stage_id: stageGain,
@@ -132,7 +132,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       source: "manual",
       status: "won",
     });
-    await insere("crm_leads", {
+    await insertQaRecord("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: pipelineArchivedId,
       stage_id: stageArq,
@@ -161,30 +161,30 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
     await login(page, c.users.manager!.email, c.password);
 
     const responseSummary = page.waitForResponse((r) => r.url().includes("/crm-summary"));
-    await abreConversa(page, conversationId);
+    await openConversation(page, conversationId);
     await expect(page.getByText(`Cliente L12 ${SUFFIX}`).first()).toBeVisible({ timeout: 60_000 });
 
     const rr = await responseSummary;
-    registra(`#944 · GET /crm-summary = ${rr.status()}`);
+    recordQaEvidence(`#944 · GET /crm-summary = ${rr.status()}`);
 
     const button = page.getByRole("button", { name: "New deal" });
     await expect(button).toBeVisible({ timeout: 30_000 });
-    registra(`#909 · rótulo do botão = "${await button.innerText()}"`);
-    await captura(page, "909-01-painel-com-botao-novo-lead");
+    recordQaEvidence(`#909 · rótulo do botão = "${await button.innerText()}"`);
+    await capture(page, "909-01-painel-com-botao-novo-lead");
     await button.click();
     const dialogLocal = page.getByRole("dialog");
     await expect(dialogLocal).toBeVisible();
     const titulo = await dialogLocal.getByRole("heading").first().innerText();
-    registra(`#909 · título do diálogo = "${titulo}"`);
+    recordQaEvidence(`#909 · título do diálogo = "${titulo}"`);
     expect(titulo.trim()).toBe("New deal");
-    await captura(page, "909-02-dialogo-mesmo-nome");
+    await capture(page, "909-02-dialogo-mesmo-nome");
     await page.keyboard.press("Escape");
     await expect(dialogLocal).toHaveCount(0);
 
     const section = page.locator('[data-testid="inbox-campos-lead"]');
     await expect(section.getByText("Recent deals")).toBeVisible();
     const text = await section.innerText();
-    registra(`#944 · seção "Negócios recentes" = ${JSON.stringify(text)}`);
+    recordQaEvidence(`#944 · seção "Negócios recentes" = ${JSON.stringify(text)}`);
 
     expect(text, "o lead do funil ARQUIVADO não pode aparecer").not.toContain(`Fantasma ${SUFFIX}`);
     expect(text).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFFIX} · Proposta enviada ao comitê`);
@@ -197,11 +197,11 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       .select("vocabulary")
       .eq("id", pipelineLongId)
       .single();
-    registra(`#944 · crm_pipelines.vocabulary do funil = ${JSON.stringify(voc)}`);
-    await captura(page, "944-03-leads-recentes-funil-e-etapa");
+    recordQaEvidence(`#944 · crm_pipelines.vocabulary do funil = ${JSON.stringify(voc)}`);
+    await capture(page, "944-03-leads-recentes-funil-e-etapa");
 
-    const row = await medeTransbordo(page, '[data-testid="inbox-campos-lead"] .line-clamp-2');
-    registra(`L12.G2.3 · 1440px "Funil · Etapa": scrollWidth=${row.scrollWidth} clientWidth=${row.clientWidth} transborda=${row.transborda}`);
+    const row = await measureOverflow(page, '[data-testid="inbox-campos-lead"] .line-clamp-2');
+    recordQaEvidence(`L12.G2.3 · 1440px "Funil · Etapa": scrollWidth=${row.scrollWidth} clientWidth=${row.clientWidth} transborda=${row.transborda}`);
   });
 
   test("#946 — the suggestion collapses mixed and duplicate boxes, and does not offer what the contact already has", async ({
@@ -209,27 +209,27 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
   }) => {
     await login(page, c.users.manager!.email, c.password);
     const responseTags = page.waitForResponse((r) => r.url().includes("/api/v1/contact-tags"));
-    await abreConversa(page, conversationId);
+    await openConversation(page, conversationId);
     await expect(page.getByText(`Cliente L12 ${SUFFIX}`).first()).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole("button", { name: "Contact tags", exact: true }).click();
     const rt = await responseTags;
     const bodyTags = await rt.text();
-    registra(`L12.G2.1 · GET /api/v1/contact-tags = ${rt.status()} · corpo = ${bodyTags.slice(0, 400)}`);
+    recordQaEvidence(`L12.G2.1 · GET /api/v1/contact-tags = ${rt.status()} · corpo = ${bodyTags.slice(0, 400)}`);
     expect(rt.status(), "a org tem contato SEM tag e contato COM tag").toBe(200);
 
     const field = page.getByLabel("Add tag to contact");
     await expect(field).toBeVisible();
 
     const chips = await page.getByRole("button", { name: /^\+ / }).allInnerTexts();
-    registra(`#946 · chips oferecidos = ${JSON.stringify(chips)}`);
+    recordQaEvidence(`#946 · chips oferecidos = ${JSON.stringify(chips)}`);
     expect(chips.filter((x) => x.trim().toLowerCase() === "+ vip")).toEqual([]);
     expect(chips.map((x) => x.trim())).toContain("+ obra");
     expect(bodyTags).toContain("vip");
     const clean = chips.map((x) => x.replace(/^\+\s*/, "").trim());
     expect(new Set(clean).size, "nenhuma duplicata na sugestão").toBe(clean.length);
     expect(clean.every((x) => x === x.toLowerCase()), "a sugestão mostra a forma que o clique grava").toBe(true);
-    await captura(page, "946-04-sugestao-de-tags");
+    await capture(page, "946-04-sugestao-de-tags");
 
     const before = (await admin.from("contacts").select("tags").eq("id", contactId).single()).data;
     const response = page.waitForResponse(
@@ -241,9 +241,9 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
     await dialogLocal.getByRole("button", { name: "Add tag" }).click();
     const r = await response;
     const { data: after } = await admin.from("contacts").select("tags").eq("id", contactId).single();
-    registra(`#946 · PATCH = ${r.status()} · antes=${JSON.stringify(before)} depois=${JSON.stringify(after)}`);
+    recordQaEvidence(`#946 · PATCH = ${r.status()} · antes=${JSON.stringify(before)} depois=${JSON.stringify(after)}`);
     expect((after as { tags: string[] }).tags).toContain("obra");
-    await captura(page, "946-05-tag-gravada-normalizada");
+    await capture(page, "946-05-tag-gravada-normalizada");
   });
 
   test("#1206 — the label filter finds the conversation in both boxes", async ({ page }) => {
@@ -251,7 +251,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
     const onlyInConversation = `l12-conversa-${SUFFIX}`;
     const reserved = `l12, (reservado) {${SUFFIX}}`;
 
-    const channel = await insere("channel_sessions", {
+    const channel = await insertQaRecord("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-l12-tag-${randomUUID()}`,
       display_name: "Canal QA L12 tags",
@@ -259,13 +259,13 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
       webhook_secret_encrypted: "\\x00",
     });
     const conversationWith = async (name: string, tagsOfContact: string[], tagsOfConversation: string[]) => {
-      const contact = await insere("contacts", {
+      const contact = await insertQaRecord("contacts", {
         organization_id: c.org_id,
         name: `${name} ${SUFFIX}`,
         phone_number: `+5511${randomInt(100000000, 1000000000)}`,
         tags: tagsOfContact,
       });
-      return insere("conversations", {
+      return insertQaRecord("conversations", {
         organization_id: c.org_id,
         contact_id: contact,
         channel_session_id: channel,
@@ -284,7 +284,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
           `/api/v1/conversations?limit=100&tag=${encodeURIComponent(tag)}`,
         );
         const body = await r.text();
-        registra(`#1206 · GET ?tag=${tag} = ${r.status()} · ${body.slice(0, 200)}`);
+        recordQaEvidence(`#1206 · GET ?tag=${tag} = ${r.status()} · ${body.slice(0, 200)}`);
         expect(r.status(), `a lista filtrada por "${tag}" responde`).toBe(200);
         return (JSON.parse(body) as { data: { id: string }[] }).data.map((x) => x.id);
       };
@@ -305,7 +305,7 @@ test.describe("Lot 12 — contact panel in Inbox", () => {
         `/api/v1/conversations/counts?tag=${encodeURIComponent(onlyInContact)}`,
       );
       const bodyOfCount = await count.text();
-      registra(
+      recordQaEvidence(
         `#1259 · GET counts?tag=${onlyInContact} = ${count.status()} · ${bodyOfCount.slice(0, 200)}`,
       );
       expect(count.status(), "a contagem das abas responde com marcador filtrado").toBe(200);
@@ -334,14 +334,14 @@ test.describe("Lot 12 — the panel at 400 px and in the dark theme", () => {
       .single();
     const id = (conv as { id: string } | null)?.id;
     expect(id, "a conversa da fixture tem de existir").toBeTruthy();
-    await abreConversa(page, id!);
+    await openConversation(page, id!);
 
     const buttonPanel = page.getByRole("button", { name: /Contato|CRM|Painel/i }).first();
     if (await buttonPanel.count()) await buttonPanel.click().catch(() => {});
 
-    const pageLocal = await transbordoDaPagina(page);
-    registra(`L12.G2.2 · 400px tema escuro · documento: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
-    await captura(page, "g2-06-inbox-400px-escuro");
+    const pageLocal = await pageOverflow(page);
+    recordQaEvidence(`L12.G2.2 · 400px tema escuro · documento: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
+    await capture(page, "g2-06-inbox-400px-escuro");
     expect(pageLocal.transborda, "nada pode rolar na horizontal em 400 px").toBe(false);
   });
 });
@@ -351,8 +351,8 @@ test("quick response uses nameless reservation and preserves the name filled in 
   test.setTimeout(150_000);
   const { createServer } = await import("node:http");
   const { mkdirSync } = await import("node:fs");
-  const { carregarEnvLocal: loadEnvLocal } = await import("../../scripts/lib/env-de-teste");
-  const { loginComoAdmin: loginHowAdmin, lerCreds: readCreds } = await import("./helpers/login-admin");
+  const { loadEnvLocal: loadEnvLocal } = await import("../../scripts/lib/env-de-teste");
+  const { loginAsAdmin: loginHowAdmin, readCredentials: readCreds } = await import("./helpers/login-admin");
   const cc = creds();
   const environment = loadEnvLocal();
   const transport = new URL(environment.WAHA_API_BASE_URL!);
@@ -382,12 +382,12 @@ test("quick response uses nameless reservation and preserves the name filled in 
       server.once("error", reject);
       server.listen(Number(transport.port), transport.hostname, resolves);
     });
-    channel = await insere("channel_sessions", { organization_id: cc.org_id, display_name: titulo, waha_session_name: `reserva-${suffix}`, status: "WORKING", webhook_secret_encrypted: "\\x00" });
+    channel = await insertQaRecord("channel_sessions", { organization_id: cc.org_id, display_name: titulo, waha_session_name: `reserva-${suffix}`, status: "WORKING", webhook_secret_encrypted: "\\x00" });
     const knobs = await admin.from("channel_knobs").insert({ organization_id: cc.org_id, channel_session_id: channel, window_start_hour: 0, window_end_hour: 24, timezone: "UTC", allow_sunday: true, throttle_ms: 0, jitter_max_ms: 0 });
     expect(knobs.error).toBeNull();
-    contact = await insere("contacts", { organization_id: cc.org_id, name: null, display_name: null, phone_number: `+5511${randomInt(100000000, 1000000000)}` });
-    conversation = await insere("conversations", { organization_id: cc.org_id, channel_session_id: channel, contact_id: contact, status: "open", assignee_kind: "user", assigned_to_user_id: cc.users.admin!.id });
-    await insere("messages", { organization_id: cc.org_id, conversation_id: conversation, channel_session_id: channel, contact_id: contact, direction: "inbound", type: "text", body: "Olá", status: "delivered", sent_via: "external_device", sent_at: new Date().toISOString() });
+    contact = await insertQaRecord("contacts", { organization_id: cc.org_id, name: null, display_name: null, phone_number: `+5511${randomInt(100000000, 1000000000)}` });
+    conversation = await insertQaRecord("conversations", { organization_id: cc.org_id, channel_session_id: channel, contact_id: contact, status: "open", assignee_kind: "user", assigned_to_user_id: cc.users.admin!.id });
+    await insertQaRecord("messages", { organization_id: cc.org_id, conversation_id: conversation, channel_session_id: channel, contact_id: contact, direction: "inbound", type: "text", body: "Olá", status: "delivered", sent_via: "external_device", sent_at: new Date().toISOString() });
     await loginHowAdmin(page, readCreds());
     await page.goto("/app/templates");
     await page.getByRole("button", { name: "New quick reply", exact: true }).click();

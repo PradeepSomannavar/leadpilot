@@ -3,15 +3,15 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
-export type FinalidadeDoLink = "abertura" | "descadastro";
-export interface CadenciaLinkPayload {
+export type LinkPurpose = "abertura" | "descadastro";
+export interface CadenceLinkPayload {
   enrollment_id: string;
   organization_id: string;
   cadence_id: string;
   lead_id: string;
   passo_id: string;
 }
-export interface DescadastroLinkPayload {
+export interface UnsubscribeLinkPayload {
   destinatario_id: string;
 }
 
@@ -24,24 +24,24 @@ const unsubscribeSchema = z.object({
   destinatario_id: z.string().uuid(), finalidade: z.literal("descadastro"),
 }).strict();
 
-function signature(body: string, purpose: FinalidadeDoLink): Buffer | null {
+function signature(body: string, purpose: LinkPurpose): Buffer | null {
   const secret = process.env.INTERNAL_SECRET;
   if (!secret?.trim()) return null;
   return createHmac("sha256", secret).update(`cadencias:v1:${purpose}:${body}`).digest();
 }
 
-export function signCadenciaLink(payload: CadenciaLinkPayload, purpose: "abertura"): string;
-export function signCadenciaLink(payload: DescadastroLinkPayload, purpose: "descadastro"): string;
-export function signCadenciaLink(payload: CadenciaLinkPayload | DescadastroLinkPayload, purpose: FinalidadeDoLink): string {
+export function signCadenceLink(payload: CadenceLinkPayload, purpose: "abertura"): string;
+export function signCadenceLink(payload: UnsubscribeLinkPayload, purpose: "descadastro"): string;
+export function signCadenceLink(payload: CadenceLinkPayload | UnsubscribeLinkPayload, purpose: LinkPurpose): string {
   const body = Buffer.from(JSON.stringify({ ...payload, finalidade: purpose })).toString("base64url");
   const sig = signature(body, purpose);
   if (!sig) throw new Error("cadencia_link_secret_missing");
   return `${body}.${sig.toString("base64url")}`;
 }
 
-export function verifyCadenciaLink(token: string, purpose: "abertura"): CadenciaLinkPayload | null;
-export function verifyCadenciaLink(token: string, purpose: "descadastro"): DescadastroLinkPayload | null;
-export function verifyCadenciaLink(token: string, purpose: FinalidadeDoLink): CadenciaLinkPayload | DescadastroLinkPayload | null {
+export function verifyCadenceLink(token: string, purpose: "abertura"): CadenceLinkPayload | null;
+export function verifyCadenceLink(token: string, purpose: "descadastro"): UnsubscribeLinkPayload | null;
+export function verifyCadenceLink(token: string, purpose: LinkPurpose): CadenceLinkPayload | UnsubscribeLinkPayload | null {
   if (token.length > 4096) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;

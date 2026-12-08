@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: vi.fn(async () => ({ nome: "Marca <b>& Cia</b>" })),
+  outputBranding: vi.fn(async () => ({ nome: "Marca <b>& Cia</b>" })),
 }));
 import { createHash } from "node:crypto";
 import { GET } from "@/app/auth/social-return/route";

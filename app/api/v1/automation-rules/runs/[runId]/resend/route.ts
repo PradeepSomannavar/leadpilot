@@ -1,4 +1,4 @@
-import { resultadosParaRecibo } from "@/lib/automation/resultado-para-recibo";
+import { resultsForReceipt } from "@/lib/automation/resultado-para-recibo";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/automation-rules/runs/[runId]/resend — reruns ONLY the run rule's
@@ -15,12 +15,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buildContext } from "@/lib/automation/engine";
 import {
   executeCallWebhook,
-  idDaEntrega,
-  tentativasRegistradas,
+  deliveryId,
+  recordedAttempts,
 } from "@/lib/automation/actions/call-webhook";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { runId } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -126,9 +126,9 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       actionIndex: index,
       ruleActions: ruleActions,
     };
-    const deliveryId = idDaEntrega(typedEvent.id, rule.id, index, ruleActions);
+    const deliveryKey = deliveryId(typedEvent.id, rule.id, index, ruleActions);
     const result = await executeCallWebhook(actionCtx, action.config ?? {}, {
-      primeiraTentativa: tentativasRegistradas(relatedRuns ?? [], deliveryId) + 1,
+      primeiraTentativa: recordedAttempts(relatedRuns ?? [], deliveryKey) + 1,
     });
     results.push({ ...result, detail: { ...result.detail, resent_from_run_id: runId } });
   }
@@ -146,7 +146,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       rule_id: rule.id,
       event_id: typedEvent.id,
       status,
-      actions_result: resultadosParaRecibo(results),
+      actions_result: resultsForReceipt(results),
     })
     .select("*")
     .single();

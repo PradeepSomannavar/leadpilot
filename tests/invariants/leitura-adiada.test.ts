@@ -5,12 +5,12 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
-import { haQuemAtendaASessao } from "@/lib/ai/agents/quem-atende-a-sessao";
+import { hasSessionCoverage } from "@/lib/ai/agents/quem-atende-a-sessao";
 import {
-  ANCORA_ISO_8601,
-  haLeitorDaDescricao,
-  organizacoesComLeituraAdiada,
-  reabrirLeituraAdiada,
+  ISO_8601_ANCHOR,
+  hasDescriptionReader,
+  organizationsWithDeferredReads,
+  reopenDeferredRead,
 } from "@/lib/messaging/media/leitura-adiada";
 
 import { indexExists } from "./gov-helpers";
@@ -171,23 +171,23 @@ async function eventsOfDerivation(messageId: string): Promise<Array<{ payload: {
 
 describe("(a) haLeitorDaDescricao — each component alone", () => {
   it("empty company: no reader", async () => {
-    expect(await haLeitorDaDescricao(pool, await newOrg())).toBe(false);
+    expect(await hasDescriptionReader(pool, await newOrg())).toBe(false);
   });
 
   it("agent only ARCHIVED: no reader", async () => {
     const org = await newOrg();
     await newAgent(org, { arquivado: true });
-    expect(await haLeitorDaDescricao(pool, org)).toBe(false);
+    expect(await hasDescriptionReader(pool, org)).toBe(false);
   });
 
   it.each(["revogado", "vencido"] as const)("only token %s: no reader (does not authenticate)", async (state) => {
     const org = await newOrg();
     await newToken(org, state);
-    expect(await haLeitorDaDescricao(pool, org)).toBe(false);
+    expect(await hasDescriptionReader(pool, org)).toBe(false);
   });
 
   it("organization that does not exist: when in doubt, there is a reader (drift)", async () => {
-    expect(await haLeitorDaDescricao(pool, randomUUID())).toBe(true);
+    expect(await hasDescriptionReader(pool, randomUUID())).toBe(true);
   });
 
   const caseItem = async (org: string, agentId: string | null = null) => {
@@ -236,9 +236,9 @@ describe("(a) haLeitorDaDescricao — each component alone", () => {
 
   it.each(components)("%s: has a reader", async (name, seed) => {
     const org = await newOrg();
-    expect(await haLeitorDaDescricao(pool, org), "controle: a empresa nasceu sem leitor").toBe(false);
+    expect(await hasDescriptionReader(pool, org), "controle: a empresa nasceu sem leitor").toBe(false);
     await seed(org);
-    expect(await haLeitorDaDescricao(pool, org)).toBe(true);
+    expect(await hasDescriptionReader(pool, org)).toBe(true);
   });
 
   const withoutView: Array<[string, (org: string, view: boolean) => Promise<unknown>]> = [
@@ -275,13 +275,13 @@ describe("(a) haLeitorDaDescricao — each component alone", () => {
   it.each(withoutView)("%s with option OFF: without reader", async (name, seed) => {
     const org = await newOrg();
     await seed(org, false);
-    expect(await haLeitorDaDescricao(pool, org)).toBe(false);
+    expect(await hasDescriptionReader(pool, org)).toBe(false);
   });
 
   it.each(withoutView)("control — %s with the option turned on: has a reader", async (name, seed) => {
     const org = await newOrg();
     await seed(org, true);
-    expect(await haLeitorDaDescricao(pool, org)).toBe(true);
+    expect(await hasDescriptionReader(pool, org)).toBe(true);
   });
 
   const caseOutOfAr: Array<[string, (org: string) => Promise<string | null>]> = [
@@ -294,30 +294,30 @@ describe("(a) haLeitorDaDescricao — each component alone", () => {
   it.each(caseOutOfAr)("open case %s: has a reader (the default persona sees the photo)", async (name, agentLocal) => {
     const org = await newOrg();
     const agentId = await agentLocal(org);
-    expect(await haLeitorDaDescricao(pool, org), "controle: sem o caso, sem leitor").toBe(false);
+    expect(await hasDescriptionReader(pool, org), "controle: sem o caso, sem leitor").toBe(false);
     await caseItem(org, agentId);
-    expect(await haLeitorDaDescricao(pool, org)).toBe(true);
+    expect(await hasDescriptionReader(pool, org)).toBe(true);
   });
 
   it("active flow without any agent does not count alone (read through registration)", async () => {
     const org = await newOrg();
     await newFlow(org, "active");
-    expect(await haLeitorDaDescricao(pool, org)).toBe(false);
+    expect(await hasDescriptionReader(pool, org)).toBe(false);
   });
 
   it("disconnected agent does not silence the reader without an agent: with a live token, there is a reader", async () => {
     const org = await newOrg();
     await newAgent(org, { publicadoNa: (await newConversation(org)).session, visao: false });
     await newToken(org, "vivo");
-    expect(await haLeitorDaDescricao(pool, org)).toBe(true);
+    expect(await hasDescriptionReader(pool, org)).toBe(true);
   });
 
   it("external mode: has reader", async () => {
-    expect(await haLeitorDaDescricao(pool, await newOrg({ ai_dispatch_mode: "external" }))).toBe(true);
+    expect(await hasDescriptionReader(pool, await newOrg({ ai_dispatch_mode: "external" }))).toBe(true);
   });
 
   it("sales through the connected channel: there is a reader", async () => {
-    expect(await haLeitorDaDescricao(pool, await newOrg({ conversions: { report_via_channel: true } }))).toBe(true);
+    expect(await hasDescriptionReader(pool, await newOrg({ conversions: { report_via_channel: true } }))).toBe(true);
   });
 });
 
@@ -347,8 +347,8 @@ describe("(b) parity with drain gate", () => {
       [withAgent, c1.session],
       [withRouter, c2.session],
     ] as const) {
-      expect(await haQuemAtendaASessao(pool, org, session), "controle: o portão abre neste cenário").toBe(true);
-      expect(await haLeitorDaDescricao(pool, org), "o dreno atenderia, mas a trava adiaria a foto").toBe(true);
+      expect(await hasSessionCoverage(pool, org, session), "controle: o portão abre neste cenário").toBe(true);
+      expect(await hasDescriptionReader(pool, org), "o dreno atenderia, mas a trava adiaria a foto").toBe(true);
     }
   });
 });
@@ -366,7 +366,7 @@ describe("(c) reabrirLeituraAdiada", () => {
     const ofOtherConversation = await photoPostponed(org, c2);
     const ofOtherOrg = await photoPostponed(otherOrg, cx);
 
-    expect(await reabrirLeituraAdiada(pool, org, { conversationId: c1.conv, limite: 100 })).toBe(1);
+    expect(await reopenDeferredRead(pool, org, { conversationId: c1.conv, limite: 100 })).toBe(1);
 
     const reopened = await row(target);
     expect(reopened.media_derived_status).toBeNull();
@@ -382,7 +382,7 @@ describe("(c) reabrirLeituraAdiada", () => {
     expect(events[0]!.metadata.source).toBe("leitura_adiada");
 
 
-    expect(await reabrirLeituraAdiada(pool, org, { conversationId: c1.conv, limite: 100 })).toBe(0);
+    expect(await reopenDeferredRead(pool, org, { conversationId: c1.conv, limite: 100 })).toBe(0);
     expect(await eventsOfDerivation(target)).toHaveLength(1);
 
     for (const intocada of [zerada, ofOtherConversation, ofOtherOrg]) {
@@ -393,7 +393,7 @@ describe("(c) reabrirLeituraAdiada", () => {
     }
 
 
-    expect(await reabrirLeituraAdiada(pool, org, { limite: 100 })).toBe(1);
+    expect(await reopenDeferredRead(pool, org, { limite: 100 })).toBe(1);
     expect((await row(ofOtherConversation)).media_derived_status).toBeNull();
     expect((await row(ofOtherOrg)).metadata.derivacao_adiada, "outra organização segue adiada").toBe("sem_leitor");
   });
@@ -404,13 +404,13 @@ describe("(c) reabrirLeituraAdiada", () => {
     const recent = await photoPostponed(org, c, { criadaHa: "6 days" });
     const old = await photoPostponed(org, c, { criadaHa: "8 days" });
 
-    expect(await reabrirLeituraAdiada(pool, org, { limite: 100, maxIdadeDias: 7 })).toBe(1);
+    expect(await reopenDeferredRead(pool, org, { limite: 100, maxIdadeDias: 7 })).toBe(1);
     expect((await row(recent)).media_derived_status).toBeNull();
     expect((await row(old)).metadata.derivacao_adiada, "a de 8 dias pagaria visão que ninguém lê").toBe("sem_leitor");
     expect(await eventsOfDerivation(old)).toHaveLength(0);
 
 
-    expect(await reabrirLeituraAdiada(pool, org, { limite: 100 })).toBe(1);
+    expect(await reopenDeferredRead(pool, org, { limite: 100 })).toBe(1);
     expect((await row(old)).media_derived_status).toBeNull();
   });
 
@@ -427,7 +427,7 @@ describe("(c) reabrirLeituraAdiada", () => {
     const onlyZerada = await newOrg();
     await photoPostponed(onlyZerada, await newConversation(onlyZerada), { path: null });
 
-    const list = await organizacoesComLeituraAdiada(pool);
+    const list = await organizationsWithDeferredReads(pool);
     expect(list).toContain(active);
     expect(list).not.toContain(stopped);
     expect(list).not.toContain(onlyZerada);
@@ -667,7 +667,7 @@ describe("(g) the anchor pattern in the Postgres engine", () => {
         const { rows } = await customer.query<{ ancora: string; casa: boolean }>(
           `select a as ancora, a ~ $1 as casa
              from (select jsonb_build_object('k', now()) ->> 'k' as a) x`,
-          [ANCORA_ISO_8601],
+          [ISO_8601_ANCHOR],
         );
         expect(rows[0]!.casa, `${timezone}: ${rows[0]!.ancora}`).toBe(true);
       }
@@ -696,7 +696,7 @@ describe("(g) the anchor pattern in the Postgres engine", () => {
     ];
     const { rows } = await pool.query<{ texto: string; casa: boolean }>(
       `select t as texto, t ~ $2 as casa from unnest($1::text[]) with ordinality u(t, i) order by i`,
-      [sample, ANCORA_ISO_8601],
+      [sample, ISO_8601_ANCHOR],
     );
     const match = rows.filter((r) => r.casa).map((r) => r.texto);
     expect(match).toEqual(sample.slice(0, 8));

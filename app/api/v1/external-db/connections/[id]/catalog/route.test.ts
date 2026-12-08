@@ -13,9 +13,9 @@ const deps = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: deps.modulo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
-vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: deps.acesso }));
+vi.mock("@/lib/external-db/acesso", () => ({ openAccess: deps.acesso }));
 
 import { GET } from "./route";
 

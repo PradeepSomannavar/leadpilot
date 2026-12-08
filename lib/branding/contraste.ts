@@ -1,49 +1,49 @@
 
 
-import type { Grau, Oklch, Rampa } from "./rampa";
+import type { Grade, Oklch, Ramp } from "./rampa";
 import {
-  compor,
+  compose,
   deltaEOklab,
-  ehHexValido,
-  GRAUS,
-  hexParaLinear,
-  hexParaOklch,
-  hexParaRgb,
-  linearParaHex,
-  normalizarHex,
-  oklchParaHex,
-  rampaDeSemente,
+  isValidHex,
+  GRADES,
+  hexToLinear,
+  hexToOklch,
+  hexToRgb,
+  linearToHex,
+  normalizeHex,
+  oklchToHex,
+  seedRamp,
   stop,
 } from "./rampa";
 
 
 
 
-export function luminanciaRelativa(hex: string): number {
-  const [r, g, b] = hexParaLinear(hex);
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToLinear(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export function razaoDeContraste(a: string, b: string): number {
-  const there = luminanciaRelativa(a);
-  const lb = luminanciaRelativa(b);
+export function contrastRatio(a: string, b: string): number {
+  const there = relativeLuminance(a);
+  const lb = relativeLuminance(b);
   return (Math.max(there, lb) + 0.05) / (Math.min(there, lb) + 0.05);
 }
 
 
-export const PISOS = { texto: 4.5, componente: 3.0 } as const;
-export type TipoDePapel = keyof typeof PISOS;
+export const FLOORS = { texto: 4.5, componente: 3.0 } as const;
+export type RoleType = keyof typeof FLOORS;
 
 
-export function escolheAFrente(background: string): string {
-  return razaoDeContraste("#ffffff", background) >= razaoDeContraste("#000000", background)
+export function chooseForeground(background: string): string {
+  return contrastRatio("#ffffff", background) >= contrastRatio("#000000", background)
     ? "#ffffff"
     : "#000000";
 }
 
 
-export function melhorFrenteSobre(background: string): string {
-  return escolheAFrente(background);
+export function bestForegroundOver(background: string): string {
+  return chooseForeground(background);
 }
 
 
@@ -62,67 +62,67 @@ const MACHADO = {
   ],
 } as const;
 
-export type Dicromacia = keyof typeof MACHADO;
-export const DICROMACIAS = Object.keys(MACHADO) as readonly Dicromacia[];
+export type Dichromacy = keyof typeof MACHADO;
+export const DICHROMACIES = Object.keys(MACHADO) as readonly Dichromacy[];
 
-export function simularDicromacia(hex: string, type: Dicromacia): string {
-  const lin = hexParaLinear(hex);
+export function simulateDichromacy(hex: string, type: Dichromacy): string {
+  const lin = hexToLinear(hex);
   const m = MACHADO[type];
   const row = (i: 0 | 1 | 2): number => {
     const l = m[i];
     return Math.max(0, Math.min(1, l[0] * lin[0] + l[1] * lin[1] + l[2] * lin[2]));
   };
-  return linearParaHex([row(0), row(1), row(2)]);
+  return linearToHex([row(0), row(1), row(2)]);
 }
 
 
-export function deltaESimulado(a: string, b: string): number {
+export function simulatedDeltaE(a: string, b: string): number {
   return Math.min(
-    ...DICROMACIAS.map((d) => deltaEOklab(simularDicromacia(a, d), simularDicromacia(b, d))),
+    ...DICHROMACIES.map((d) => deltaEOklab(simulateDichromacy(a, d), simulateDichromacy(b, d))),
   );
 }
 
 
-export const PISO_DE_SEPARACAO_SIMULADA = 0.05;
+export const MIN_SIMULATED_SEPARATION = 0.05;
 
 
-export const PISO_DE_CROMA = 0.04;
-export const PISO_DE_SEPARACAO_DO_NEUTRO = 0.05;
+export const MIN_CHROMA = 0.04;
+export const MIN_NEUTRAL_SEPARATION = 0.05;
 
 
-export const LIMIAR_ACROMATICO = 0.01;
+export const ACHROMATIC_THRESHOLD = 0.01;
 
 
-export const ROTACAO_MAXIMA = 60;
+export const MAX_ROTATION = 60;
 const STEP_OF_ROTATION = 5;
 
 
 
-export type Tema = "claro" | "escuro";
+export type Theme = "claro" | "escuro";
 
 
-export type Fonte =
+export type Source =
   | { readonly tipo: "grau"; readonly indice: number; readonly alfa: number }
   | { readonly tipo: "literal"; readonly hex: string; readonly alfa: number }
-  | { readonly tipo: "frenteCalculada"; readonly sobre: Fonte };
+  | { readonly tipo: "frenteCalculada"; readonly sobre: Source };
 
-export type Papel = {
+export type Role = {
   readonly token: string;
-  readonly tipo: TipoDePapel;
-  readonly fonte: Fonte;
+  readonly tipo: RoleType;
+  readonly fonte: Source;
 
-  readonly contra: readonly Fonte[] | null;
+  readonly contra: readonly Source[] | null;
 };
 
-export type TemaDaRegua = {
-  readonly nome: Tema;
+export type ScaleTheme = {
+  readonly nome: Theme;
 
   readonly base: readonly { readonly chave: string; readonly hex: string }[];
 
-  readonly tingidas: readonly { readonly chave: string; readonly fonte: Fonte }[];
-  readonly papeis: readonly Papel[];
+  readonly tingidas: readonly { readonly chave: string; readonly fonte: Source }[];
+  readonly papeis: readonly Role[];
   readonly semanticas: readonly { readonly nome: string; readonly hex: string }[];
-  readonly neutros: Rampa;
+  readonly neutros: Ramp;
   readonly indices: {
     readonly accent: number;
     readonly hover: number;
@@ -131,10 +131,10 @@ export type TemaDaRegua = {
   readonly alfaDoSoft: number;
 };
 
-export type Regua = {
-  readonly rampaDoProduto: Rampa;
-  readonly claro: TemaDaRegua;
-  readonly escuro: TemaDaRegua;
+export type Scale = {
+  readonly rampaDoProduto: Ramp;
+  readonly claro: ScaleTheme;
+  readonly escuro: ScaleTheme;
 };
 
 type Declaration = { readonly prop: string; readonly valor: string };
@@ -191,12 +191,12 @@ const REF_ACCENT = /var\(\s*--color-accent-(\d{2,3})\s*\)/;
 const RGBA = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/;
 
 function degreeToIndex(label: string): number | null {
-  const i = (GRAUS as readonly number[]).indexOf(Number(label));
+  const i = (GRADES as readonly number[]).indexOf(Number(label));
   return i === -1 ? null : i;
 }
 
 
-function readSource(value: string): Fonte | null {
+function readSource(value: string): Source | null {
   const ref = REF_ACCENT.exec(value);
   if (ref?.[1]) {
     const index = degreeToIndex(ref[1]);
@@ -206,7 +206,7 @@ function readSource(value: string): Fonte | null {
   if (rgba?.[1] && rgba[2] && rgba[3]) {
     return {
       tipo: "literal",
-      hex: normalizarHex(
+      hex: normalizeHex(
         `#${[rgba[1], rgba[2], rgba[3]]
           .map((c) => Number(c).toString(16).padStart(2, "0"))
           .join("")}`,
@@ -215,8 +215,8 @@ function readSource(value: string): Fonte | null {
     };
   }
   const hex = /#[0-9a-f]{3,8}\b/i.exec(value);
-  if (hex?.[0] && ehHexValido(hex[0].slice(0, 7))) {
-    return { tipo: "literal", hex: normalizarHex(hex[0].slice(0, 7)), alfa: 1 };
+  if (hex?.[0] && isValidHex(hex[0].slice(0, 7))) {
+    return { tipo: "literal", hex: normalizeHex(hex[0].slice(0, 7)), alfa: 1 };
   }
   return null;
 }
@@ -225,7 +225,7 @@ const KEYS_OF_BASE = ["--color-bg", "--color-surface", "--color-surface-elevated
 const SEMANTICS = ["success", "warning", "error", "info"] as const;
 
 
-export function extrairRegua(css: string): Regua {
+export function extractScale(css: string): Scale {
   const rules = scanRules(css);
   const root = rules.find((r) => r.seletor === ":root");
   const dark = rules.find(
@@ -244,40 +244,40 @@ export function extrairRegua(css: string): Regua {
   };
 }
 
-function readRamp(decls: readonly Declaration[]): Rampa {
-  const stops = GRAUS.map((g) => {
+function readRamp(decls: readonly Declaration[]): Ramp {
+  const stops = GRADES.map((g) => {
     const d = decls.find((x) => x.prop === `--color-accent-${g}`);
     const f = d ? readSource(d.valor) : null;
     if (!f || f.tipo !== "literal") throw new Error(`scale: --color-accent-${g} missing`);
     return f.hex;
   });
-  return stops as unknown as Rampa;
+  return stops as unknown as Ramp;
 }
 
-function readNeutral(decls: readonly Declaration[]): Rampa {
-  const stops = GRAUS.map((g) => {
+function readNeutral(decls: readonly Declaration[]): Ramp {
+  const stops = GRADES.map((g) => {
     const d = decls.find((x) => x.prop === `--color-neutral-${g}`);
     const f = d ? readSource(d.valor) : null;
     if (!f || f.tipo !== "literal") throw new Error(`scale: --color-neutral-${g} missing`);
     return f.hex;
   });
-  return stops as unknown as Rampa;
+  return stops as unknown as Ramp;
 }
 
 function buildTheme(
-  name: Tema,
+  name: Theme,
   decls: readonly Declaration[],
   rules: readonly CssRule[],
   isDark: boolean,
-): TemaDaRegua {
+): ScaleTheme {
   const base = KEYS_OF_BASE.map((key) => {
     const f = readSource(decls.find((d) => d.prop === key)?.valor ?? "");
     if (!f || f.tipo !== "literal") throw new Error(`scale: ${key} missing in ${name}`);
     return { chave: key, hex: f.hex };
   });
 
-  const tinted: { chave: string; fonte: Fonte }[] = [];
-  const roles: Papel[] = [];
+  const tinted: { chave: string; fonte: Source }[] = [];
+  const roles: Role[] = [];
 
   for (const d of decls) {
     if (!d.prop.startsWith("--")) continue;
@@ -375,19 +375,19 @@ function buildTheme(
 
 
 
-function resolveSource(source: Fonte, ramp: Rampa, offset: number): { hex: string; alfa: number } {
+function resolveSource(source: Source, ramp: Ramp, offset: number): { hex: string; alfa: number } {
   if (source.tipo === "grau") {
     return { hex: stop(ramp, source.indice + offset), alfa: source.alfa };
   }
   if (source.tipo === "literal") return { hex: source.hex, alfa: source.alfa };
   const about = resolveSource(source.sobre, ramp, offset);
-  return { hex: melhorFrenteSobre(about.hex), alfa: 1 };
+  return { hex: bestForegroundOver(about.hex), alfa: 1 };
 }
 
 
-export function superficiesDoTema(
-  theme: TemaDaRegua,
-  ramp: Rampa,
+export function themeSurfaces(
+  theme: ScaleTheme,
+  ramp: Ramp,
   offset: number,
 ): { chave: string; hex: string }[] {
   const output = theme.base.map((b) => ({ ...b }));
@@ -398,28 +398,28 @@ export function superficiesDoTema(
     const ink =
       t.fonte.tipo === "grau" ? hex : stop(ramp, theme.indices.accent + offset);
     if (alpha >= 1) output.push({ chave: t.chave, hex: ink });
-    else for (const b of theme.base) output.push({ chave: `${t.chave}@${b.chave}`, hex: compor(ink, alpha, b.hex) });
+    else for (const b of theme.base) output.push({ chave: `${t.chave}@${b.chave}`, hex: compose(ink, alpha, b.hex) });
   }
   return output;
 }
 
-export type ParMedido = {
+export type MeasuredPair = {
   readonly papel: string;
   readonly superficie: string;
-  readonly tipo: TipoDePapel;
+  readonly tipo: RoleType;
   readonly razao: number;
   readonly piso: number;
   readonly passa: boolean;
 };
 
 
-export function medirPares(
-  theme: TemaDaRegua,
-  ramp: Rampa,
+export function measurePairs(
+  theme: ScaleTheme,
+  ramp: Ramp,
   offset: number,
-): ParMedido[] {
-  const surfaces = superficiesDoTema(theme, ramp, offset);
-  const pairs: ParMedido[] = [];
+): MeasuredPair[] {
+  const surfaces = themeSurfaces(theme, ramp, offset);
+  const pairs: MeasuredPair[] = [];
   for (const role of theme.papeis) {
     const front = resolveSource(role.fonte, ramp, offset);
     const targets =
@@ -430,9 +430,9 @@ export function medirPares(
             return { chave: role.token, hex: r.hex };
           });
     for (const target of targets) {
-      const color = front.alfa >= 1 ? front.hex : compor(front.hex, front.alfa, target.hex);
-      const minimum = PISOS[role.tipo];
-      const reason = razaoDeContraste(color, target.hex);
+      const color = front.alfa >= 1 ? front.hex : compose(front.hex, front.alfa, target.hex);
+      const minimum = FLOORS[role.tipo];
+      const reason = contrastRatio(color, target.hex);
       pairs.push({
         papel: role.token,
         superficie: target.chave,
@@ -448,29 +448,29 @@ export function medirPares(
 
 
 
-export type EscolhaDeAccent = {
+export type AccentChoice = {
 
   readonly deslocamento: number;
-  readonly grauDoAccent: Grau;
-  readonly pares: readonly ParMedido[];
-  readonly reprovas: readonly ParMedido[];
+  readonly grauDoAccent: Grade;
+  readonly pares: readonly MeasuredPair[];
+  readonly reprovas: readonly MeasuredPair[];
 
   readonly motivo: "sem_deslocamento_que_satisfaz" | null;
 };
 
 
-export function escolherAccent(
-  ramp: Rampa,
-  theme: TemaDaRegua,
+export function chooseAccent(
+  ramp: Ramp,
+  theme: ScaleTheme,
   scope = 10,
-): EscolhaDeAccent {
+): AccentChoice {
   const directionUseful = theme.nome === "claro" ? 1 : -1;
   const candidates: number[] = [0];
   for (let d = 1; d <= scope; d += 1) candidates.push(d * directionUseful, -d * directionUseful);
 
-  let best: { d: number; pares: ParMedido[]; reprovas: ParMedido[]; folga: number } | null = null;
+  let best: { d: number; pares: MeasuredPair[]; reprovas: MeasuredPair[]; folga: number } | null = null;
   for (const d of candidates) {
-    const pairs = medirPares(theme, ramp, d);
+    const pairs = measurePairs(theme, ramp, d);
     const failures = pairs.filter((p) => !p.passa);
     if (failures.length === 0) {
       return {
@@ -503,13 +503,13 @@ export function escolherAccent(
   };
 }
 
-function degreeAt(index: number): Grau {
-  return GRAUS[Math.max(0, Math.min(10, index))] ?? GRAUS[6];
+function degreeAt(index: number): Grade {
+  return GRADES[Math.max(0, Math.min(10, index))] ?? GRADES[6];
 }
 
 
 
-export type MovimentoDeSemantica = {
+export type SemanticAdjustment = {
   readonly nome: string;
   readonly de: string;
   readonly para: string;
@@ -518,49 +518,49 @@ export type MovimentoDeSemantica = {
   readonly separacaoDepois: number;
 };
 
-export type Reconciliacao = {
+export type Reconciliation = {
   readonly cores: Readonly<Record<string, string>>;
-  readonly movimentos: readonly MovimentoDeSemantica[];
+  readonly movimentos: readonly SemanticAdjustment[];
 
   readonly semSaida: readonly { readonly nome: string; readonly separacao: number }[];
 };
 
 function rotate(hex: string, degrees: number): string {
-  const o: Oklch = hexParaOklch(hex);
-  return oklchParaHex({ L: o.L, C: o.C, h: (o.h + degrees + 360) % 360 });
+  const o: Oklch = hexToOklch(hex);
+  return oklchToHex({ L: o.L, C: o.C, h: (o.h + degrees + 360) % 360 });
 }
 
 
-export function reconciliarSemanticas(
+export function reconcileSemanticColors(
   accent: string,
   semantics: readonly { readonly nome: string; readonly hex: string }[],
-): Reconciliacao {
+): Reconciliation {
   const current = new Map(semantics.map((s) => [s.nome, s.hex]));
   const original = new Map(semantics.map((s) => [s.nome, s.hex]));
-  const moves: MovimentoDeSemantica[] = [];
+  const moves: SemanticAdjustment[] = [];
   const withoutOutput: { nome: string; separacao: number }[] = [];
 
   for (const { nome: name, hex } of semantics) {
-    const before = deltaESimulado(hex, accent);
-    if (before >= PISO_DE_SEPARACAO_SIMULADA) continue;
+    const before = simulatedDeltaE(hex, accent);
+    if (before >= MIN_SIMULATED_SEPARATION) continue;
 
     const sisters = semantics.filter((s) => s.nome !== name);
     const notWorsens = (candidate: string): boolean =>
       sisters.every((sister) => {
         const colorOfSister = current.get(sister.nome) ?? sister.hex;
         const base = Math.min(
-          PISO_DE_SEPARACAO_SIMULADA,
-          deltaESimulado(original.get(name) ?? hex, colorOfSister),
+          MIN_SIMULATED_SEPARATION,
+          simulatedDeltaE(original.get(name) ?? hex, colorOfSister),
         );
-        return deltaESimulado(candidate, colorOfSister) >= base;
+        return simulatedDeltaE(candidate, colorOfSister) >= base;
       });
 
     let found: { cor: string; rotacao: number; separacao: number } | null = null;
-    for (let step = STEP_OF_ROTATION; step <= ROTACAO_MAXIMA && !found; step += STEP_OF_ROTATION) {
+    for (let step = STEP_OF_ROTATION; step <= MAX_ROTATION && !found; step += STEP_OF_ROTATION) {
       for (const signal of [1, -1] as const) {
         const candidate = rotate(hex, signal * step);
-        const separation = deltaESimulado(candidate, accent);
-        if (separation >= PISO_DE_SEPARACAO_SIMULADA && notWorsens(candidate)) {
+        const separation = simulatedDeltaE(candidate, accent);
+        if (separation >= MIN_SIMULATED_SEPARATION && notWorsens(candidate)) {
           found = { cor: candidate, rotacao: signal * step, separacao: separation };
           break;
         }
@@ -587,7 +587,7 @@ export function reconciliarSemanticas(
 
 
 
-export type CodigoDeMotivo =
+export type ReasonCode =
   | "marca_acromatica"
   | "accent_deslocado"
   | "accent_sem_contraste_possivel"
@@ -595,15 +595,15 @@ export type CodigoDeMotivo =
   | "redundancia_nao_cromatica_necessaria";
 
 
-export type Motivo = {
-  readonly codigo: CodigoDeMotivo;
-  readonly tema: Tema | null;
+export type Reason = {
+  readonly codigo: ReasonCode;
+  readonly tema: Theme | null;
   readonly alvo: string | null;
   readonly detalhe: string;
 };
 
-export type TokensDoTema = {
-  readonly grauDoAccent: Grau;
+export type ThemeTokens = {
+  readonly grauDoAccent: Grade;
   readonly deslocamento: number;
   /** `--color-accent` */
   readonly accent: string;
@@ -614,33 +614,33 @@ export type TokensDoTema = {
 
   readonly accentSoft: string;
   readonly semanticas: Readonly<Record<string, string>>;
-  readonly pares: readonly ParMedido[];
+  readonly pares: readonly MeasuredPair[];
 };
 
-export type Marca = {
+export type DerivedBranding = {
 
   readonly marca: string;
-  readonly rampa: Rampa;
+  readonly rampa: Ramp;
   readonly origemDaRampa: "semente" | "produto";
-  readonly claro: TokensDoTema;
-  readonly escuro: TokensDoTema;
-  readonly motivos: readonly Motivo[];
+  readonly claro: ThemeTokens;
+  readonly escuro: ThemeTokens;
+  readonly motivos: readonly Reason[];
 };
 
 
-function cssOfSoft(theme: TemaDaRegua, ramp: Rampa, offset: number): string {
+function cssOfSoft(theme: ScaleTheme, ramp: Ramp, offset: number): string {
   const ink = stop(ramp, (theme.indices.soft ?? theme.indices.accent) + offset);
   if (theme.alfaDoSoft >= 1) return ink;
-  const { r, g, b } = hexParaRgb(ink);
+  const { r, g, b } = hexToRgb(ink);
   return `rgba(${r}, ${g}, ${b}, ${theme.alfaDoSoft})`;
 }
 
-function deriveTheme(theme: TemaDaRegua, ramp: Rampa): { tokens: TokensDoTema; motivos: Motivo[] } {
-  const choice = escolherAccent(ramp, theme);
+function deriveTheme(theme: ScaleTheme, ramp: Ramp): { tokens: ThemeTokens; motivos: Reason[] } {
+  const choice = chooseAccent(ramp, theme);
   const d = choice.deslocamento;
   const accent = stop(ramp, theme.indices.accent + d);
-  const reconciliation = reconciliarSemanticas(accent, theme.semanticas);
-  const reasons: Motivo[] = [];
+  const reconciliation = reconcileSemanticColors(accent, theme.semanticas);
+  const reasons: Reason[] = [];
 
 
 
@@ -677,7 +677,7 @@ function deriveTheme(theme: TemaDaRegua, ramp: Rampa): { tokens: TokensDoTema; m
       tema: theme.nome,
       alvo: s.nome,
       detalhe:
-        `no rotation up to ${ROTACAO_MAXIMA}° that separates from the accent (ΔE ${s.separacao.toFixed(4)} < ${PISO_DE_SEPARACAO_SIMULADA}); turn on icon/label in this role`,
+        `no rotation up to ${MAX_ROTATION}° that separates from the accent (ΔE ${s.separacao.toFixed(4)} < ${MIN_SIMULATED_SEPARATION}); turn on icon/label in this role`,
     });
   }
 
@@ -686,7 +686,7 @@ function deriveTheme(theme: TemaDaRegua, ramp: Rampa): { tokens: TokensDoTema; m
       grauDoAccent: choice.grauDoAccent,
       deslocamento: d,
       accent,
-      accentFg: melhorFrenteSobre(accent),
+      accentFg: bestForegroundOver(accent),
       accentHover: stop(ramp, theme.indices.hover + d),
       accentSoft: cssOfSoft(theme, ramp, d),
       semanticas: reconciliation.cores,
@@ -697,15 +697,15 @@ function deriveTheme(theme: TemaDaRegua, ramp: Rampa): { tokens: TokensDoTema; m
 }
 
 
-export function derivarMarca(seed: string, ruleLocal: Regua): Marca {
-  const brand = normalizarHex(seed);
-  const { C } = hexParaOklch(brand);
-  const achromatic = C < LIMIAR_ACROMATICO;
-  const ramp = achromatic ? ruleLocal.rampaDoProduto : rampaDeSemente(brand);
+export function deriveBranding(seed: string, ruleLocal: Scale): DerivedBranding {
+  const brand = normalizeHex(seed);
+  const { C } = hexToOklch(brand);
+  const achromatic = C < ACHROMATIC_THRESHOLD;
+  const ramp = achromatic ? ruleLocal.rampaDoProduto : seedRamp(brand);
 
   const light = deriveTheme(ruleLocal.claro, ramp);
   const dark = deriveTheme(ruleLocal.escuro, ramp);
-  const reasons: Motivo[] = [...light.motivos, ...dark.motivos];
+  const reasons: Reason[] = [...light.motivos, ...dark.motivos];
 
   if (achromatic) {
     reasons.unshift({
@@ -713,7 +713,7 @@ export function derivarMarca(seed: string, ruleLocal: Regua): Marca {
       tema: null,
       alvo: "--color-brand",
       detalhe:
-        `chroma ${C.toFixed(4)} below the threshold ${LIMIAR_ACROMATICO}: the product ramp stays as the accent and the brand color stays only in --color-brand`,
+        `chroma ${C.toFixed(4)} below the threshold ${ACHROMATIC_THRESHOLD}: the product ramp stays as the accent and the brand color stays only in --color-brand`,
     });
   }
 
@@ -728,6 +728,6 @@ export function derivarMarca(seed: string, ruleLocal: Regua): Marca {
 }
 
 
-export function separacaoDoNeutro(theme: TemaDaRegua, accentDegree: Grau, accent: string): number {
-  return deltaEOklab(accent, stop(theme.neutros, GRAUS.indexOf(accentDegree)));
+export function neutralSeparation(theme: ScaleTheme, accentDegree: Grade, accent: string): number {
+  return deltaEOklab(accent, stop(theme.neutros, GRADES.indexOf(accentDegree)));
 }

@@ -6,25 +6,25 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { aplicarQuadro, pularQuadro, type QuadroAtual } from "@/app/actions/onboarding/montarQuadro";
-import { explicacaoDoPasso } from "@/lib/leads/agent-mapping";
-import { MAX_ETAPAS, MIN_ETAPAS, type PropostaDeFunil } from "@/lib/onboarding/proposta-de-funil";
-import { PACOTES } from "@/lib/onboarding/pacotes-de-funil";
-import type { Sugestao } from "@/lib/onboarding/sugerir-funil";
+import { applyBoard, skipBoard, type CurrentBoard } from "@/app/actions/onboarding/montarQuadro";
+import { stepExplanation } from "@/lib/leads/agent-mapping";
+import { MAX_STAGES, MIN_STAGES, type PipelineProposal } from "@/lib/onboarding/proposta-de-funil";
+import { PACKAGES } from "@/lib/onboarding/pacotes-de-funil";
+import type { Suggestion } from "@/lib/onboarding/sugerir-funil";
 
 /** O quadro proposto, editável antes de existir. */
-export function QuadroClient({
+export function BoardClient({
   atual,
   sugestao,
 }: {
-  atual: QuadroAtual | null;
-  sugestao: Sugestao;
+  atual: CurrentBoard | null;
+  sugestao: Suggestion;
 }) {
   const t = useT();
-  const inicial: PropostaDeFunil =
+  const inicial: PipelineProposal =
     sugestao.origem === "ia" ? sugestao.proposta : sugestao.pacote.proposta;
 
-  const [quadro, setQuadro] = useState<PropostaDeFunil>(inicial);
+  const [quadro, setQuadro] = useState<PipelineProposal>(inicial);
   const [origem, setOrigem] = useState<"ia" | "pacote">(sugestao.origem);
   const [trocando, setTrocando] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -53,7 +53,7 @@ export function QuadroClient({
   }
 
   function usarPacote(id: string) {
-    const p = PACOTES.find((x) => x.id === id);
+    const p = PACKAGES.find((x) => x.id === id);
     if (!p) return;
     setQuadro(p.proposta);
     // A origem acompanha: o resumo do onboarding registra de onde o quadro veio,
@@ -106,7 +106,7 @@ export function QuadroClient({
 
         <ol className="space-y-2">
           {quadro.etapas.map((etapa, i) => {
-            const explicacao = etapa.passo ? explicacaoDoPasso(etapa.passo) : null;
+            const explicacao = etapa.passo ? stepExplanation(etapa.passo) : null;
             return (
               <li key={i} className="flex items-start gap-2 rounded-md border p-3">
                 <span
@@ -142,7 +142,7 @@ export function QuadroClient({
                     size="sm"
                     className="mt-1 shrink-0"
                     onClick={() => remover(i)}
-                    disabled={quadro.etapas.length <= MIN_ETAPAS}
+                    disabled={quadro.etapas.length <= MIN_STAGES}
                   >
                     {t("Remove")}
                   </Button>
@@ -158,13 +158,13 @@ export function QuadroClient({
             variant="outline"
             size="sm"
             onClick={adicionar}
-            disabled={quadro.etapas.length >= MAX_ETAPAS}
+            disabled={quadro.etapas.length >= MAX_STAGES}
           >
             {t("Add column")}
           </Button>
-          {quadro.etapas.length >= MAX_ETAPAS ? (
+          {quadro.etapas.length >= MAX_STAGES ? (
             <span className="text-xs text-muted-foreground">
-              {MAX_ETAPAS} {t("columns is the max — any more won't fit on a phone screen.")}
+              {MAX_STAGES} {t("columns is the max — any more won't fit on a phone screen.")}
             </span>
           ) : null}
         </div>
@@ -188,7 +188,7 @@ export function QuadroClient({
       <div className="space-y-3">
         {trocando ? (
           <div className="grid gap-2 sm:grid-cols-2">
-            {PACOTES.map((p) => (
+            {PACKAGES.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -221,7 +221,7 @@ export function QuadroClient({
           type="button"
           variant="ghost"
           disabled={pending}
-          onClick={() => startTransition(async () => void (await pularQuadro()))}
+          onClick={() => startTransition(async () => void (await skipBoard()))}
         >
           {t("Skip for now")}
         </Button>
@@ -240,7 +240,7 @@ export function QuadroClient({
               const fd = new FormData();
               fd.set("quadro", JSON.stringify(quadro));
               fd.set("origem", origem);
-              const res = await aplicarQuadro(fd);
+              const res = await applyBoard(fd);
               // Sucesso redireciona no servidor; só o desfecho ruim volta.
               if (res && !res.ok) toast.error(res.erro);
             })

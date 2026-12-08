@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { criarSinalDeTrabalho } from '@/lib/event-log/sinal-de-trabalho';
+import { createWorkSignal } from '@/lib/event-log/sinal-de-trabalho';
 
 const SONECA_LONG_MS = 60_000;
 
-let sign = criarSinalDeTrabalho();
+let sign = createWorkSignal();
 let soneca: 'pendente' | 'prazo' | 'trabalho' | 'abortado' = 'pendente';
 
 
@@ -17,7 +17,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  sign = criarSinalDeTrabalho();
+  sign = createWorkSignal();
   soneca = 'pendente';
 });
 

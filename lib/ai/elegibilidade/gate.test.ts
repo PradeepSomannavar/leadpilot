@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   AI_ALLOWLIST_TTL_DAYS_DEFAULT,
-  decidirElegibilidade,
-  lerModoDoGate,
-  montarEstadoDeElegibilidade,
-  ttlDaAutorizacaoMs,
-  type EstadoDeElegibilidade,
+  decideEligibility,
+  readGateMode,
+  buildEligibilityState,
+  authorizationTtlMs,
+  type EligibilityState,
 } from "./gate";
 
 const NOW = new Date("2026-08-27T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
 
-const base: EstadoDeElegibilidade = {
+const base: EligibilityState = {
   orgStatus: "active",
   canalDesativado: false,
   modo: "open",
@@ -35,31 +35,31 @@ const base: EstadoDeElegibilidade = {
 
 describe("lerModoDoGate", () => {
   it("only allowlist enables the mode; absent/null/garbage means open", () => {
-    expect(lerModoDoGate("allowlist")).toBe("allowlist");
-    expect(lerModoDoGate("open")).toBe("open");
-    expect(lerModoDoGate(undefined)).toBe("open");
-    expect(lerModoDoGate(null)).toBe("open");
-    expect(lerModoDoGate("ALLOWLIST")).toBe("open");
-    expect(lerModoDoGate(42)).toBe("open");
+    expect(readGateMode("allowlist")).toBe("allowlist");
+    expect(readGateMode("open")).toBe("open");
+    expect(readGateMode(undefined)).toBe("open");
+    expect(readGateMode(null)).toBe("open");
+    expect(readGateMode("ALLOWLIST")).toBe("open");
+    expect(readGateMode(42)).toBe("open");
   });
 });
 
 describe("decidirElegibilidade — open gate (existing behavior)", () => {
   it("generic unauthorized message ALLOWED: unchanged for unconfigured users", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open" });
+    const d = decideEligibility({ ...base, modo: "open" });
     expect(d.permite).toBe(true);
     expect(d.motivo).toBe("gate_aberto");
   });
 
   it("force_human blocks even with an open gate", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open", forceHuman: true });
+    const d = decideEligibility({ ...base, modo: "open", forceHuman: true });
     expect(d.permite).toBe(false);
     expect(d.motivo).toBe("force_human");
     expect(d.bloqueioPorAllowlist).toBe(false);
   });
 
   it("#2379: always-human service blocks alone even with cleared force_human and valid authorization", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       forceHuman: false,
@@ -83,79 +83,79 @@ describe("decidirElegibilidade — open gate (existing behavior)", () => {
       agora: NOW,
       ttlMs: DAY,
     };
-    expect(montarEstadoDeElegibilidade({ ...raw, aiOptOut: true }).aiOptOut).toBe(true);
-    expect(montarEstadoDeElegibilidade({ ...raw, aiOptOut: null }).aiOptOut).toBe(false);
-    expect(montarEstadoDeElegibilidade({ ...raw, aiOptOut: "true" }).aiOptOut).toBe(false);
+    expect(buildEligibilityState({ ...raw, aiOptOut: true }).aiOptOut).toBe(true);
+    expect(buildEligibilityState({ ...raw, aiOptOut: null }).aiOptOut).toBe(false);
+    expect(buildEligibilityState({ ...raw, aiOptOut: "true" }).aiOptOut).toBe(false);
   });
 
   it("a human-owned conversation blocks even with an open gate", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open", assigneeKind: "user" });
+    const d = decideEligibility({ ...base, modo: "open", assigneeKind: "user" });
     expect(d.permite).toBe(false);
     expect(d.motivo).toBe("conversa_de_humano");
   });
 
   describe("AI-with-owner mode", () => {
     it("human owner + mode ON → AI replies and the owner remains unchanged", () => {
-      const d = decidirElegibilidade({ ...base, modo: "open", assigneeKind: "user", iaComDono: true });
+      const d = decideEligibility({ ...base, modo: "open", assigneeKind: "user", iaComDono: true });
       expect(d.permite).toBe(true);
       expect(d.motivo).toBe("gate_aberto");
     });
 
     it("human owner + mode OFF/absent → existing silence (conversa_de_humano)", () => {
-      expect(decidirElegibilidade({ ...base, modo: "open", assigneeKind: "user", iaComDono: false }).motivo).toBe(
+      expect(decideEligibility({ ...base, modo: "open", assigneeKind: "user", iaComDono: false }).motivo).toBe(
         "conversa_de_humano",
       );
-      expect(decidirElegibilidade({ ...base, modo: "open", assigneeKind: "user" }).motivo).toBe("conversa_de_humano");
+      expect(decideEligibility({ ...base, modo: "open", assigneeKind: "user" }).motivo).toBe("conversa_de_humano");
     });
 
     it("mode does NOT bypass force_human, opt-out, silence or internal-contact vetoes", () => {
       const mode = { ...base, modo: "open" as const, assigneeKind: "user", iaComDono: true };
-      expect(decidirElegibilidade({ ...mode, forceHuman: true }).motivo).toBe("force_human");
-      expect(decidirElegibilidade({ ...mode, aiOptOut: true }).motivo).toBe("ai_opt_out");
-      expect(decidirElegibilidade({ ...mode, contatoInterno: true }).motivo).toBe("contato_interno");
+      expect(decideEligibility({ ...mode, forceHuman: true }).motivo).toBe("force_human");
+      expect(decideEligibility({ ...mode, aiOptOut: true }).motivo).toBe("ai_opt_out");
+      expect(decideEligibility({ ...mode, contatoInterno: true }).motivo).toBe("contato_interno");
       expect(
-        decidirElegibilidade({ ...mode, botSilencedUntil: new Date(NOW.getTime() + DAY) }).motivo,
+        decideEligibility({ ...mode, botSilencedUntil: new Date(NOW.getTime() + DAY) }).motivo,
       ).toBe("conversa_silenciada");
     });
 
     it("mode does NOT relax allowlist: owner + mode without authorization stays blocked", () => {
-      const d = decidirElegibilidade({ ...base, modo: "allowlist", assigneeKind: "user", iaComDono: true });
+      const d = decideEligibility({ ...base, modo: "allowlist", assigneeKind: "user", iaComDono: true });
       expect(d.permite).toBe(false);
       expect(d.motivo).toBe("sem_autorizacao");
       expect(d.bloqueioPorAllowlist).toBe(true);
     });
 
     it("mode is inert WITHOUT an owner: grants nothing beyond channel authorization", () => {
-      expect(decidirElegibilidade({ ...base, modo: "open", assigneeKind: null, iaComDono: true }).motivo).toBe(
+      expect(decideEligibility({ ...base, modo: "open", assigneeKind: null, iaComDono: true }).motivo).toBe(
         "gate_aberto",
       );
-      expect(decidirElegibilidade({ ...base, modo: "open", assigneeKind: "user", iaComDono: true }).permite).toBe(true);
+      expect(decideEligibility({ ...base, modo: "open", assigneeKind: "user", iaComDono: true }).permite).toBe(true);
     });
   });
 
   it("future bot silence blocks; past silence does not", () => {
     expect(
-      decidirElegibilidade({ ...base, modo: "open", botSilencedUntil: new Date(NOW.getTime() + DAY) }).permite,
+      decideEligibility({ ...base, modo: "open", botSilencedUntil: new Date(NOW.getTime() + DAY) }).permite,
     ).toBe(false);
     expect(
-      decidirElegibilidade({ ...base, modo: "open", botSilencedUntil: new Date(NOW.getTime() - DAY) }).permite,
+      decideEligibility({ ...base, modo: "open", botSilencedUntil: new Date(NOW.getTime() - DAY) }).permite,
     ).toBe(true);
     expect(
-      decidirElegibilidade({ ...base, modo: "open", botSilencedUntil: Number.POSITIVE_INFINITY }).permite,
+      decideEligibility({ ...base, modo: "open", botSilencedUntil: Number.POSITIVE_INFINITY }).permite,
     ).toBe(false);
   });
 });
 
 describe("decidirElegibilidade — allowlist gate (deny by default)", () => {
   it("test 1/3/4/9: ordinary UNAUTHORIZED contact message gets NO reply", () => {
-    const d = decidirElegibilidade({ ...base, modo: "allowlist", aiAuthorizedAt: null });
+    const d = decideEligibility({ ...base, modo: "allowlist", aiAuthorizedAt: null });
     expect(d.permite).toBe(false);
     expect(d.motivo).toBe("sem_autorizacao");
     expect(d.bloqueioPorAllowlist).toBe(true);
   });
 
   it("test 6/7: a contact authorized within the window gets a reply", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       aiAuthorizedAt: new Date(NOW.getTime() - 3 * DAY),
@@ -165,7 +165,7 @@ describe("decidirElegibilidade — allowlist gate (deny by default)", () => {
   });
 
   it("an old submission outside the window does NOT reactivate AI", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       aiAuthorizedAt: new Date(NOW.getTime() - 30 * DAY),
@@ -177,7 +177,7 @@ describe("decidirElegibilidade — allowlist gate (deny by default)", () => {
   });
 
   it("test 10: a human_only (force_human) conversation never receives replies even when authorized", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       forceHuman: true,
@@ -188,7 +188,7 @@ describe("decidirElegibilidade — allowlist gate (deny by default)", () => {
   });
 
   it("test 2: an open authorized conversation receives replies regardless of conversation state", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       assigneeKind: "ai",
@@ -200,7 +200,7 @@ describe("decidirElegibilidade — allowlist gate (deny by default)", () => {
 
 describe("decidirElegibilidade — pre-go-live", () => {
   it("allows the chosen number even without global authorization", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       preGoLiveAtivo: true,
@@ -215,7 +215,7 @@ describe("decidirElegibilidade — pre-go-live", () => {
   });
 
   it("blocks numbers outside the test list even if a campaign authorized them", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       preGoLiveAtivo: true,
@@ -230,7 +230,7 @@ describe("decidirElegibilidade — pre-go-live", () => {
   });
 
   it("human vetoes still override the test list", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       preGoLiveAtivo: true,
@@ -244,14 +244,14 @@ describe("decidirElegibilidade — pre-go-live", () => {
 describe("ttlDaAutorizacaoMs", () => {
   it("default when absent/empty/invalid/zero/negative", () => {
     const expected = AI_ALLOWLIST_TTL_DAYS_DEFAULT * DAY;
-    expect(ttlDaAutorizacaoMs({})).toBe(expected);
-    expect(ttlDaAutorizacaoMs({ AI_ALLOWLIST_TTL_DAYS: "" })).toBe(expected);
-    expect(ttlDaAutorizacaoMs({ AI_ALLOWLIST_TTL_DAYS: "abc" })).toBe(expected);
-    expect(ttlDaAutorizacaoMs({ AI_ALLOWLIST_TTL_DAYS: "0" })).toBe(expected);
-    expect(ttlDaAutorizacaoMs({ AI_ALLOWLIST_TTL_DAYS: "-5" })).toBe(expected);
+    expect(authorizationTtlMs({})).toBe(expected);
+    expect(authorizationTtlMs({ AI_ALLOWLIST_TTL_DAYS: "" })).toBe(expected);
+    expect(authorizationTtlMs({ AI_ALLOWLIST_TTL_DAYS: "abc" })).toBe(expected);
+    expect(authorizationTtlMs({ AI_ALLOWLIST_TTL_DAYS: "0" })).toBe(expected);
+    expect(authorizationTtlMs({ AI_ALLOWLIST_TTL_DAYS: "-5" })).toBe(expected);
   });
   it("respects configured values", () => {
-    expect(ttlDaAutorizacaoMs({ AI_ALLOWLIST_TTL_DAYS: "7" })).toBe(7 * DAY);
+    expect(authorizationTtlMs({ AI_ALLOWLIST_TTL_DAYS: "7" })).toBe(7 * DAY);
   });
 });
 
@@ -259,7 +259,7 @@ describe("decidirElegibilidade — nonoperational organization overrides everyth
   it.each(["suspended", "redacted", "archived", "status_que_ainda_nao_existe", null])(
     "orgStatus %s → denies with org_nao_operante before force_human, silence, ownership or allowlist",
     (orgStatus) => {
-      const d = decidirElegibilidade({
+      const d = decideEligibility({
         ...base,
         orgStatus,
         modo: "allowlist",
@@ -273,18 +273,18 @@ describe("decidirElegibilidade — nonoperational organization overrides everyth
   );
 
   it("active org changes nothing (control): open gate still allows", () => {
-    expect(decidirElegibilidade({ ...base, orgStatus: "active" }).motivo).toBe("gate_aberto");
+    expect(decideEligibility({ ...base, orgStatus: "active" }).motivo).toBe("gate_aberto");
   });
 });
 
 describe("decidirElegibilidade — disabled channel overrides everything except stopped org", () => {
   it("canalDesativado denies with canal_desativado even with an open gate and no other hold", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open", canalDesativado: true });
+    const d = decideEligibility({ ...base, modo: "open", canalDesativado: true });
     expect(d).toEqual({ permite: false, motivo: "canal_desativado", bloqueioPorAllowlist: false });
   });
 
   it("canalDesativado overrides force_human, silence, human owner and allowlist", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       modo: "allowlist",
       canalDesativado: true,
@@ -297,14 +297,14 @@ describe("decidirElegibilidade — disabled channel overrides everything except 
   });
 
   it("stopped org overrides the channel (declared order): org_nao_operante first", () => {
-    const d = decidirElegibilidade({ ...base, orgStatus: "suspended", canalDesativado: true });
+    const d = decideEligibility({ ...base, orgStatus: "suspended", canalDesativado: true });
     expect(d.motivo).toBe("org_nao_operante");
   });
 });
 
 describe("montarEstadoDeElegibilidade — organization travels with state", () => {
   it("absent orgStatus becomes null, which is nonoperational (fail-closed)", () => {
-    const e = montarEstadoDeElegibilidade({
+    const e = buildEligibilityState({
       aiGate: null,
       forceHuman: false,
       aiOptOut: false,
@@ -317,11 +317,11 @@ describe("montarEstadoDeElegibilidade — organization travels with state", () =
       ttlMs: DAY,
     });
     expect(e.orgStatus).toBeNull();
-    expect(decidirElegibilidade(e).motivo).toBe("org_nao_operante");
+    expect(decideEligibility(e).motivo).toBe("org_nao_operante");
   });
 
   it("absent canalDesativado becomes false (older databases remain enabled)", () => {
-    const e = montarEstadoDeElegibilidade({
+    const e = buildEligibilityState({
       aiGate: "open",
       forceHuman: false,
       aiOptOut: false,
@@ -334,12 +334,12 @@ describe("montarEstadoDeElegibilidade — organization travels with state", () =
       ttlMs: DAY,
     });
     expect(e.canalDesativado).toBe(false);
-    expect(decidirElegibilidade(e).motivo).toBe("gate_aberto");
+    expect(decideEligibility(e).motivo).toBe("gate_aberto");
   });
 
   it("only boolean true disables; string true and 1 do not", () => {
     for (const raw of ["true", 1]) {
-      const e = montarEstadoDeElegibilidade({
+      const e = buildEligibilityState({
         aiGate: "open",
         forceHuman: false,
         aiOptOut: false,
@@ -354,7 +354,7 @@ describe("montarEstadoDeElegibilidade — organization travels with state", () =
       });
       expect(e.canalDesativado).toBe(false);
     }
-    const on = montarEstadoDeElegibilidade({
+    const on = buildEligibilityState({
       aiGate: "open",
       forceHuman: false,
       aiOptOut: false,
@@ -367,43 +367,43 @@ describe("montarEstadoDeElegibilidade — organization travels with state", () =
       agora: NOW,
       ttlMs: DAY,
     });
-    expect(decidirElegibilidade(on).motivo).toBe("canal_desativado");
+    expect(decideEligibility(on).motivo).toBe("canal_desativado");
   });
 });
 
 describe("#2353 · AI does not serve internal contacts", () => {
   it("internal contact gets NO reply, reason contato_interno and no allowlist block", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open", contatoInterno: true });
+    const d = decideEligibility({ ...base, modo: "open", contatoInterno: true });
     expect(d).toEqual({ permite: false, motivo: "contato_interno", bloqueioPorAllowlist: false });
   });
 
   it("veto applies with an OPEN gate: a contact veto, not an allowlist requirement", () => {
     // O caso da issue: o robô está ligado no número; quem não pode ser atendido
     // é a equipe, o sócio, a família — não uma questão de autorização positiva.
-    expect(decidirElegibilidade({ ...base, modo: "open", contatoInterno: true }).motivo).toBe(
+    expect(decideEligibility({ ...base, modo: "open", contatoInterno: true }).motivo).toBe(
       "contato_interno",
     );
   });
 
   it("like Take over (conversa_de_humano), bloqueioPorAllowlist is false: no job spending or error", () => {
-    const internal = decidirElegibilidade({ ...base, modo: "allowlist", contatoInterno: true });
-    const human = decidirElegibilidade({ ...base, modo: "allowlist", assigneeKind: "user" });
+    const internal = decideEligibility({ ...base, modo: "allowlist", contatoInterno: true });
+    const human = decideEligibility({ ...base, modo: "allowlist", assigneeKind: "user" });
     expect(internal.bloqueioPorAllowlist).toBe(human.bloqueioPorAllowlist);
     expect(internal.bloqueioPorAllowlist).toBe(false);
   });
 
   it("declared order: a stronger veto (force_human) overrides internal contact", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open", contatoInterno: true, forceHuman: true });
+    const d = decideEligibility({ ...base, modo: "open", contatoInterno: true, forceHuman: true });
     expect(d.motivo).toBe("force_human");
   });
 
   it("regression: a contact WITHOUT the tag is still served with an open gate", () => {
-    const d = decidirElegibilidade({ ...base, modo: "open", contatoInterno: false });
+    const d = decideEligibility({ ...base, modo: "open", contatoInterno: false });
     expect(d).toEqual({ permite: true, motivo: "gate_aberto", bloqueioPorAllowlist: false });
   });
 
   it("montarEstadoDeElegibilidade: internal tag intersects settings.crm.internal_contact_tags", () => {
-    const withTag = montarEstadoDeElegibilidade({
+    const withTag = buildEligibilityState({
       aiGate: "open",
       forceHuman: false,
       aiOptOut: false,
@@ -419,7 +419,7 @@ describe("#2353 · AI does not serve internal contacts", () => {
     });
     expect(withTag.contatoInterno).toBe(true);
 
-    const withoutList = montarEstadoDeElegibilidade({
+    const withoutList = buildEligibilityState({
       aiGate: "open",
       forceHuman: false,
       aiOptOut: false,
@@ -439,7 +439,7 @@ describe("#2353 · AI does not serve internal contacts", () => {
 
 describe("#3974 — a conversation with an owner still blocks AI", () => {
   it("owner + infinite silence (take over/assign) → conversa_silenciada", () => {
-    const d = decidirElegibilidade({
+    const d = decideEligibility({
       ...base,
       assigneeKind: "user",
       botSilencedUntil: Infinity,
@@ -449,7 +449,7 @@ describe("#3974 — a conversation with an owner still blocks AI", () => {
   });
 
   it("owner without silence (round-robin assignment) → conversa_de_humano", () => {
-    const d = decidirElegibilidade({ ...base, assigneeKind: "user", botSilencedUntil: null });
+    const d = decideEligibility({ ...base, assigneeKind: "user", botSilencedUntil: null });
     expect(d.permite).toBe(false);
     expect(d.motivo).toBe("conversa_de_humano");
   });

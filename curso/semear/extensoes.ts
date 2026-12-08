@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { type Contexto, exigir } from "../semear-demonstracao";
+import { type Context, requireValue } from "../semear-demonstracao";
 
 const ORIGIN = "https://catalogo.guiasdeclinica.com.br";
 const EDITOR = "guias-clinica";
@@ -142,7 +142,7 @@ function canonical(v: unknown): string {
 
 type Installation = { id: string; version: string; revision: number; removed_at: string | null };
 
-export async function semear(c: Contexto) {
+export async function seed(c: Context) {
   const { db, org, pessoa: person } = c;
   const actor = person.helena;
   const docs = new Map(PACKAGES.map((p) => [`${p.name}@${p.version}`, document(p)]));
@@ -155,7 +155,7 @@ export async function semear(c: Contexto) {
       publisher_label: "Guias de Clínica", tags: p.tags, published_at: p.published_at,
     };
   });
-  const current = exigir(await db.from("extension_catalogs").select("id, revision, digest, snapshot").eq("origin", ORIGIN), "catálogo") as Array<{
+  const current = requireValue(await db.from("extension_catalogs").select("id, revision, digest, snapshot").eq("origin", ORIGIN), "catálogo") as Array<{
     id: string; revision: number; digest: string; snapshot: { entries: unknown };
   }>;
   let catalogId = current[0]?.id;
@@ -163,27 +163,27 @@ export async function semear(c: Contexto) {
     const revision = (current[0]?.revision ?? 0) + 1;
     const snapshot = { format_version: 1, origin: ORIGIN, revision: revision, entries: entries };
     const digest = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
-    const r = exigir(await db.rpc("fn_extensions_admit_catalog", {
+    const r = requireValue(await db.rpc("fn_extensions_admit_catalog", {
       p_actor: actor, p_operation: idOf(`admitir:${digest}`), p_snapshot: snapshot, p_digest: digest,
     }), "admitir catálogo") as { catalog_id: string };
     catalogId = r.catalog_id;
   }
 
   async function readInstallation(name: string): Promise<Installation | null> {
-    const rows = exigir(await db.from("extension_installations").select("id, version, revision, removed_at")
+    const rows = requireValue(await db.from("extension_installations").select("id, version, revision, removed_at")
       .eq("catalog_id", catalogId!).eq("publisher", EDITOR).eq("name", name), `instalação ${name}`) as Installation[];
     return rows[0] ?? null;
   }
   async function install(name: string, version: string, inst: Installation | null) {
     const expected = inst?.revision ?? null;
     const op = idOf(`instalar:${name}@${version}:${expected ?? "nenhuma"}`);
-    const preparation = exigir(await db.rpc("fn_extensions_prepare_install", {
+    const preparation = requireValue(await db.rpc("fn_extensions_prepare_install", {
       p_actor: actor, p_operation: op, p_catalog: catalogId, p_publisher: EDITOR, p_name: name, p_version: version,
       p_expected_installation_revision: expected,
     }), `preparar ${name}@${version}`) as { status: string };
     if (preparation.status !== "preparing") return;
     const d = docs.get(`${name}@${version}`)!;
-    exigir(await db.rpc("fn_extensions_finish_install", {
+    requireValue(await db.rpc("fn_extensions_finish_install", {
       p_actor: actor, p_operation: op, p_manifest: d.manifesto, p_sha256: d.sha256, p_byte_length: d.bytes, p_document: d.texto,
     }), `concluir ${name}@${version}`);
   }
@@ -208,7 +208,7 @@ export async function semear(c: Contexto) {
   }
 
   for (const id of ids) {
-    const link = exigir(await db.from("organization_extensions").select("enabled, configuration, revision")
+    const link = requireValue(await db.from("organization_extensions").select("enabled, configuration, revision")
       .eq("organization_id", org).eq("installation_id", id), "vínculo") as Array<{
       enabled: boolean; configuration: Record<string, unknown>; revision: number;
     }>;
@@ -216,7 +216,7 @@ export async function semear(c: Contexto) {
     const equal = v && !v.enabled && v.configuration.density === DEFAULT.density
       && v.configuration.show_description === DEFAULT.show_description && !("theme" in v.configuration);
     if (!v || equal) continue;
-    exigir(await db.rpc("fn_extensions_configure", {
+    requireValue(await db.rpc("fn_extensions_configure", {
       p_actor: actor, p_organization: org, p_installation: id, p_operation: idOf(`configurar:${org}:${id}:${v.revision}`),
       p_expected_revision: v.revision, p_enabled: false, p_configuration: DEFAULT,
     }), "desativar na organização");

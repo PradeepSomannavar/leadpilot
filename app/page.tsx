@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { outputBranding } from "@/lib/branding/saida";
+import { visitorLanguage } from "@/lib/i18n/idiomaAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 /** A página inicial pública. */
@@ -16,9 +16,9 @@ export default async function HomePage() {
   } = await supabase.auth.getUser();
   if (user) redirect("/app");
 
-  const marca = await marcaDaSaida(null);
-  const idioma = await idiomaDoVisitante(null);
-  const t = (texto: string) => traduzir(texto, idioma);
+  const marca = await outputBranding(null);
+  const idioma = await visitorLanguage(null);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <div className="min-h-screen bg-muted/40">

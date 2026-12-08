@@ -2,11 +2,11 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { DERIVACAO_TERMINADA } from "@/lib/messaging/media/derivable";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+import { DERIVATION_FINISHED } from "@/lib/messaging/media/derivable";
+import { returnCustomerServiceToAgent } from "@/lib/escalacao/retomada";
 
 
-export const CHAVE_DO_HANDOFF_TECNICO = "handoff_tecnico";
+export const TECHNICAL_HANDOFF_KEY = "handoff_tecnico";
 
 
 const SILENCE_FORMAL = "infinity";
@@ -19,7 +19,7 @@ const STATUS_THAT_RETURN_TO_AUTOMATIC: ReadonlySet<string> = new Set([
   "ai_handling",
 ]);
 
-export interface MarcaDeHandoffTecnico {
+export interface TechnicalHandoffMarker {
   causa: "derivacao_ausente";
   message_id: string;
 
@@ -29,20 +29,20 @@ export interface MarcaDeHandoffTecnico {
 }
 
 
-export interface MensagemComDerivacao {
+export interface MessageWithReferral {
   media_url: string | null;
   media_derived_status: string | null;
 }
 
 
-export function derivacaoAindaEmAberto(messageLocal: MensagemComDerivacao | null | undefined): boolean {
+export function isReferralStillOpen(messageLocal: MessageWithReferral | null | undefined): boolean {
   if (!messageLocal) return false;
   if (!messageLocal.media_url) return false;
-  return !DERIVACAO_TERMINADA.has(messageLocal.media_derived_status ?? "");
+  return !DERIVATION_FINISHED.has(messageLocal.media_derived_status ?? "");
 }
 
 
-export async function derivacaoPendenteDoGatilho(
+export async function pendingTriggerReferral(
   db: { query(sql: string, params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }> },
   tenantId: string,
   messageId: string | null | undefined,
@@ -55,8 +55,8 @@ export async function derivacaoPendenteDoGatilho(
         where id = $1 and organization_id = $2 and direction = 'inbound'`,
       [messageId, tenantId],
     );
-    const messageLocal2 = rows[0] as MensagemComDerivacao | undefined;
-    if (!messageLocal2 || !derivacaoAindaEmAberto(messageLocal2)) return null;
+    const messageLocal2 = rows[0] as MessageWithReferral | undefined;
+    if (!messageLocal2 || !isReferralStillOpen(messageLocal2)) return null;
     return { messageId };
   } catch {
     return null;
@@ -67,15 +67,15 @@ export async function derivacaoPendenteDoGatilho(
 const ONLY_MARKER_OF_MEDIA = /^\[[a-z_]+\]$/;
 
 
-export function turnoSemPalavraDoCliente(pending: readonly string[] | undefined): boolean {
+export function turnWithoutCustomerInput(pending: readonly string[] | undefined): boolean {
   if (!pending || pending.length === 0) return false;
   return pending.every((text) => ONLY_MARKER_OF_MEDIA.test(text.trim()));
 }
 
 
-export function lerMarcaDeHandoffTecnico(metadata: unknown): MarcaDeHandoffTecnico | null {
+export function readTechnicalHandoffMarker(metadata: unknown): TechnicalHandoffMarker | null {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
-  const mark = (metadata as Record<string, unknown>)[CHAVE_DO_HANDOFF_TECNICO];
+  const mark = (metadata as Record<string, unknown>)[TECHNICAL_HANDOFF_KEY];
   if (!mark || typeof mark !== "object" || Array.isArray(mark)) return null;
   const fields = mark as Record<string, unknown>;
   if (typeof fields.message_id !== "string" || typeof fields.motivo_gravado !== "string") return null;
@@ -89,7 +89,7 @@ export function lerMarcaDeHandoffTecnico(metadata: unknown): MarcaDeHandoffTecni
   };
 }
 
-export interface ConversaEmHandoff {
+export interface ConversationInHandoff {
   status: string | null;
   bot_silenced_until: string | null;
   last_handoff_reason: string | null;
@@ -98,7 +98,7 @@ export interface ConversaEmHandoff {
   metadata: unknown;
 }
 
-export type ReacaoAposDerivacao =
+export type PostReferralReaction =
   | { acao: "nada"; porque: string }
   /** Devolve pela MESMA função do botão e reenfileira o turno — #2210 ponto 2. */
   | { acao: "devolver" }
@@ -117,15 +117,15 @@ export function motivoResolvido(quando: Date): string {
 }
 
 
-export function decidirReacaoAposDerivacao(input: {
-  conversa: ConversaEmHandoff;
+export function decidePostReferralReaction(input: {
+  conversa: ConversationInHandoff;
   messageId: string;
   agora: Date;
 
   humanoRespondeuDepoisDaMarca?: boolean;
-}): ReacaoAposDerivacao {
+}): PostReferralReaction {
   const { conversa: conversationLocal, messageId, agora: now } = input;
-  const markLocal = lerMarcaDeHandoffTecnico(conversationLocal.metadata);
+  const markLocal = readTechnicalHandoffMarker(conversationLocal.metadata);
   if (!markLocal) return { acao: "nada", porque: "sem_marca" };
   if (markLocal.message_id !== messageId) return { acao: "nada", porque: "outra_mensagem" };
   if (conversationLocal.last_handoff_reason !== markLocal.motivo_gravado)
@@ -147,7 +147,7 @@ export function decidirReacaoAposDerivacao(input: {
   return { acao: "devolver" };
 }
 
-type ReadConversation = ConversaEmHandoff & {
+type ReadConversation = ConversationInHandoff & {
   id: string;
   organization_id: string | null;
   contact_id: string | null;
@@ -157,7 +157,7 @@ type ReadConversation = ConversaEmHandoff & {
 const ACTOR = { type: "webhook_source", id: "worker:media-derive" } as const;
 
 
-export async function reagirAConclusaoDeDerivacao(
+export async function reactToReferralCompletion(
   admin: SupabaseClient,
   inputLocal: {
     organizationId: string;
@@ -166,7 +166,7 @@ export async function reagirAConclusaoDeDerivacao(
     requestId: string;
     agora?: Date;
   },
-): Promise<ReacaoAposDerivacao> {
+): Promise<PostReferralReaction> {
   const { organizationId, conversationId, messageId, requestId } = inputLocal;
   const nowLocal = inputLocal.agora ?? new Date();
   try {
@@ -185,16 +185,16 @@ export async function reagirAConclusaoDeDerivacao(
     const conversationLocal2 = data as ReadConversation | null;
     if (!conversationLocal2) return { acao: "nada", porque: "conversa_inexistente" };
 
-    const markLocal2 = lerMarcaDeHandoffTecnico(conversationLocal2.metadata);
+    const markLocal2 = readTechnicalHandoffMarker(conversationLocal2.metadata);
     const humanRepliedAfterFromMark =
       markLocal2 !== null && (await humanRepliedAfterOf(admin, organizationId, conversationId, markLocal2.marcado_em));
-    const decision = decidirReacaoAposDerivacao({ conversa: conversationLocal2, messageId, agora: nowLocal, humanoRespondeuDepoisDaMarca: humanRepliedAfterFromMark });
+    const decision = decidePostReferralReaction({ conversa: conversationLocal2, messageId, agora: nowLocal, humanoRespondeuDepoisDaMarca: humanRepliedAfterFromMark });
     if (decision.acao === "nada") return decision;
 
     if (decision.acao === "devolver") {
       let returned = false;
       try {
-        const r = await devolverAtendimentoAoAgente(
+        const r = await returnCustomerServiceToAgent(
           { supabase: admin, organizationId, actor: ACTOR, requestId },
           { conversationId },
         );
@@ -272,7 +272,7 @@ async function correctReason(
 async function recordResolution(
   admin: SupabaseClient,
   conversationLocal3: ReadConversation,
-  markLocal3: MarcaDeHandoffTecnico | null,
+  markLocal3: TechnicalHandoffMarker | null,
   quando: Date,
   returnedLocal: boolean,
 ): Promise<void> {
@@ -281,7 +281,7 @@ async function recordResolution(
     ...((conversationLocal3.metadata && typeof conversationLocal3.metadata === "object"
       ? conversationLocal3.metadata
       : {}) as Record<string, unknown>),
-    [CHAVE_DO_HANDOFF_TECNICO]: {
+    [TECHNICAL_HANDOFF_KEY]: {
       ...markLocal3,
       resolvido_em: quando.toISOString(),
       ...(returnedLocal ? { devolvido: true } : {}),

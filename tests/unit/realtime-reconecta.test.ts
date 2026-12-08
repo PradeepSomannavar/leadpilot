@@ -49,13 +49,13 @@ describe("the first join waits for shared authentication", () => {
 describe("the inbox safety net", () => {
   it("the conversation list has a network, and returns the loss signal", () => {
     const source = readFileSync("hooks/inbox/useConversationsRealtime.ts", "utf8");
-    expect(source, "a lista ficou sem rede de segurança").toMatch(/useRefetchDeSeguranca</);
+    expect(source, "a lista ficou sem rede de segurança").toMatch(/useSafetyRefetch</);
     expect(source, "o sinal de perda não sai do hook").toMatch(/return \{[^}]*\bseguranca\b[^}]*\}/);
   });
 
   it("open conversation too", () => {
     const source = readFileSync("hooks/inbox/useMessagesRealtime.ts", "utf8");
-    expect(source, "a conversa aberta ficou sem rede de segurança").toMatch(/useRefetchDeSeguranca</);
+    expect(source, "a conversa aberta ficou sem rede de segurança").toMatch(/useSafetyRefetch</);
     expect(source, "o sinal de perda não sai do hook").toMatch(/return \{[^}]*\bseguranca\b[^}]*\}/);
   });
 

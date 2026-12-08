@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
+import type { AvailabilityQueryResult } from "@/lib/agenda/consulta";
 import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
@@ -13,16 +13,16 @@ vi.mock("@/lib/audit", () => ({
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
-  return { ...real, horariosLivresDaOrg: vi.fn() };
+  return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { logger } = await import("@/lib/logger");
-const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler, cancelarAgendamentoHandler: cancelAppointmentHandler } =
+const { bookAppointmentHandler: markAppointmentHandler, updateAppointmentHandler: changeAppointmentHandler, cancelAppointmentHandler: cancelAppointmentHandler } =
   await import("@/app/api/v1/agenda/agendamentos/_handler");
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -53,7 +53,7 @@ interface Database {
 let database: Database;
 let scheduleOfertado: string;
 
-function coletaOk(): ResultadoDaConsulta {
+function coletaOk(): AvailabilityQueryResult {
   const start = new Date(scheduleOfertado);
   return {
     ok: true,

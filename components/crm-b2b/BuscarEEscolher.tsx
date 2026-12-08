@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
 
-export interface Opcao {
+export interface Option {
   id: string;
   titulo: string;
   detalhe?: string | null;
@@ -24,11 +24,11 @@ interface Props {
   onAbertoChange: (openLocal: boolean) => void;
   titulo: string;
   endpoint: string;
-  mapear: (row: Record<string, unknown>) => Opcao;
+  mapear: (row: Record<string, unknown>) => Option;
   ocultar?: string[];
   placeholder: string;
   rotuloConfirmar: string;
-  onConfirmar: (chosen: Opcao) => Promise<string | null>;
+  onConfirmar: (chosen: Option) => Promise<string | null>;
   criarNovo?: {
     rotulo: string;
     acao: (text: string) => Promise<string | null>;
@@ -38,7 +38,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function BuscarEEscolher({
+export function SearchAndSelect({
   aberto: openLocal2,
   onAbertoChange: onOpenChangeLocal,
   titulo: title,
@@ -55,9 +55,9 @@ export function BuscarEEscolher({
   const t = useT();
   const [search, setSearch] = useState("");
   const [searchDone, setSearchDone] = useState("");
-  const [options, setOptions] = useState<Opcao[]>([]);
+  const [options, setOptions] = useState<Option[]>([]);
   const [loading, setLoading] = useState(false);
-  const [chosenLocal, setChosen] = useState<Opcao | null>(null);
+  const [chosenLocal, setChosen] = useState<Option | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorLocal, setError] = useState<string | null>(null);
 
@@ -212,7 +212,7 @@ export function BuscarEEscolher({
   );
 }
 
-export async function mensagemDeErro(res: Response, generic: string): Promise<string | null> {
+export async function errorMessage(res: Response, generic: string): Promise<string | null> {
   if (res.ok) return null;
   const json = await res.json().catch(() => null);
   return (json?.error?.message as string | undefined) || generic;

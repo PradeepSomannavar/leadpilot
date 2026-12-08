@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FunisClient, type FunilDaLista } from "@/app/app/kanban/_client";
+import { PipelinesClient, type PipelineListItem } from "@/app/app/kanban/_client";
 
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -17,13 +17,13 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/hooks/pipelines/usePipelines", () => ({
-  useCriarFunil: () => ({ isPending: false, mutate: vi.fn() }),
-  useEditarFunil: () => ({ isPending: false, mutate: vi.fn() }),
-  useArquivarFunil: () => ({ isPending: false, mutate: vi.fn() }),
+  useCreatePipeline: () => ({ isPending: false, mutate: vi.fn() }),
+  useEditPipeline: () => ({ isPending: false, mutate: vi.fn() }),
+  useArchivePipeline: () => ({ isPending: false, mutate: vi.fn() }),
 }));
-vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
+vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportLeads: () => null }));
 
-const PATTERN: FunilDaLista = {
+const PATTERN: PipelineListItem = {
   id: "f-padrao",
   name: "Orders",
   slug: "pedidos",
@@ -32,7 +32,7 @@ const PATTERN: FunilDaLista = {
   is_default: true,
   is_client_pipeline: true,
 };
-const SIMPLE: FunilDaLista = {
+const SIMPLE: PipelineListItem = {
   id: "f-simples",
   name: "Comercial",
   slug: "comercial",
@@ -52,7 +52,7 @@ afterEach(cleanup);
 function open(canManage = true) {
   return render(
     withQuery(
-      <FunisClient
+      <PipelinesClient
         funis={[PATTERN, SIMPLE]}
         arquivados={[]}
         podeGerenciar={canManage}

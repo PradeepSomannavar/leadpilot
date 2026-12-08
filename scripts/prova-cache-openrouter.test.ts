@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { linhaLegivel, rodarProva } from "./prova-cache-openrouter";
+import { readableRow, runProbe } from "./prova-cache-openrouter";
 
 
 function importsOf(path: string): string[] {
@@ -68,7 +68,7 @@ function openRouterFake(rejection: { only404?: string[]; cache400?: string[]; se
 
 async function run(f: typeof fetch) {
   const output: string[] = [];
-  const r = await rodarProva({
+  const r = await runProbe({
     fetch: f,
     chave: "sk-or-teste",
     modelos: ["anthropic/claude-haiku-4.5"],
@@ -142,7 +142,7 @@ describe("the paid OpenRouter cache proof script", () => {
     expect(anthropic.chamadas[0]!.status).toBe(400);
     expect(approvedLocal2).toBe(false);
     expect(outputLocal2.at(-1)).toContain("PROVA REPROVADA");
-    expect(linhaLegivel(anthropic)).toContain("HTTP 400");
+    expect(readableRow(anthropic)).toContain("HTTP 400");
   });
 
   it("an account without balance (402) stops the proof WITHOUT a verdict rather than failing the tag", async () => {

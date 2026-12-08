@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
+import { sourceFiles, relativePath } from "./helpers/varrer-codigo";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
@@ -38,7 +38,7 @@ vi.mock("@/lib/auth/server", () => ({
     idioma: "pt-BR",
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, role: "agent" }),
-  mfaEmDivida: async () => h.emDivida,
+  isMfaOutstanding: async () => h.emDivida,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: customerThatAcusa }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerThatAcusa() }));
@@ -50,22 +50,22 @@ vi.mock("@/lib/nuvemshop/oauth", () => ({ buildAuthorizeUrl: () => "https://exem
 import { connectNuvemshop } from "@/app/actions/integrations/connectNuvemshop";
 import { disconnectNuvemshop } from "@/app/actions/integrations/disconnectNuvemshop";
 import {
-  atualizarBloqueioAteAssumir,
-  atualizarInterfaceDaEmpresa,
+  updateLockUntilTakeover,
+  updateCompanyInterface,
 } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
-import { atualizarLembreteDeCasoParado } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
-import { conectarLoginCodex, desconectarLoginCodexAgora } from "@/app/actions/settings/conectarLoginCodex";
+import { updateStalledCaseReminder } from "@/app/actions/settings/atualizarLembreteDeCasoParado";
+import { connectCodexLogin, disconnectCodexLoginNow } from "@/app/actions/settings/conectarLoginCodex";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 
 const ACTIONS: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
   ["connectNuvemshop", () => connectNuvemshop()],
   ["disconnectNuvemshop", () => disconnectNuvemshop()],
-  ["atualizarInterfaceDaEmpresa", () => atualizarInterfaceDaEmpresa({ preset: "completa" })],
-  ["atualizarBloqueioAteAssumir", () => atualizarBloqueioAteAssumir(true)],
-  ["atualizarLembreteDeCasoParado", () => atualizarLembreteDeCasoParado({ ligado: true, intervaloHoras: 24, teto: 3 })],
-  ["conectarLoginCodex", () => conectarLoginCodex({ codigo: "x", codeVerifier: "v".repeat(43) })],
-  ["desconectarLoginCodexAgora", () => desconectarLoginCodexAgora()],
+  ["atualizarInterfaceDaEmpresa", () => updateCompanyInterface({ preset: "completa" })],
+  ["atualizarBloqueioAteAssumir", () => updateLockUntilTakeover(true)],
+  ["atualizarLembreteDeCasoParado", () => updateStalledCaseReminder({ ligado: true, intervaloHoras: 24, teto: 3 })],
+  ["conectarLoginCodex", () => connectCodexLogin({ codigo: "x", codeVerifier: "v".repeat(43) })],
+  ["desconectarLoginCodexAgora", () => disconnectCodexLoginNow()],
   ["updatePipelineConfig", () => updatePipelineConfig("ffffffff-0000-4000-8000-00000000000f", {})],
   [
     "updateTenant",
@@ -117,20 +117,20 @@ describe("platform admin owing the code in this session", () => {
 });
 
 describe("scanning: every action authorized by PodeAdministrarEmpresa charges mfaEmDebt", () => {
-  const actions = arquivosDeCodigo(["app/actions"]);
+  const actions = sourceFiles(["app/actions"]);
 
   it("the scan sees the actions (positive control)", () => {
-    const withShortcut = actions.filter((f) => readFileSync(f, "utf8").includes("podeAdministrarEmpresa("));
+    const withShortcut = actions.filter((f) => readFileSync(f, "utf8").includes("canManageCompany("));
     expect(withShortcut.length).toBeGreaterThanOrEqual(15);
   });
 
-  it("no action calls podeAdministrarEmpresa( without calling mfaEmDivida(", () => {
+  it("no action calls podeAdministrarEmpresa( without calling isMfaOutstanding(", () => {
     const withoutRule = actions
       .filter((f) => {
         const code = readFileSync(f, "utf8");
-        return code.includes("podeAdministrarEmpresa(") && !code.includes("mfaEmDivida(");
+        return code.includes("canManageCompany(") && !code.includes("isMfaOutstanding(");
       })
-      .map(caminhoRelativo);
+      .map(relativePath);
     expect(withoutRule).toEqual([]);
   });
 });

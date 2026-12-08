@@ -10,7 +10,7 @@ const PAGE_LOOSE = /\bbrowser\s*\.\s*newPage\s*\(/;
 
 const OF_API = /\brequest\s*\.\s*newContext\s*\(/;
 const EXEMPTION = "dispensa-da-espera:";
-const RECORD = "esperarARevelacaoNasCargas";
+const RECORD = "waitForRevealOnLoads";
 
 const WINDOW_OF_SEARCH = 6;
 
@@ -33,7 +33,7 @@ function escapar(name: string): string {
   return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function contextosProprios(source: string): ContextOwn[] {
+export function ownContexts(source: string): ContextOwn[] {
   const rows = source.split("\n");
   const achados: ContextOwn[] = [];
 
@@ -67,46 +67,46 @@ function specs(): string[] {
 
 describe("context of the e2e specs awaits revelation (issue #4137)", () => {
   it("the probe sees the creation, registration and dispensation", () => {
-    const withRecord = contextosProprios(
+    const withRecord = ownContexts(
       [
-        'import { esperarARevelacaoNasCargas, test } from "./helpers/test";',
+      'import { waitForRevealOnLoads, test } from "./helpers/test";',
         "const ctxB = await browser.newContext();",
-        'ctxB.on("page", esperarARevelacaoNasCargas);',
+      'ctxB.on("page", waitForRevealOnLoads);',
         "const pB = await ctxB.newPage();",
       ].join("\n"),
     );
     expect(withRecord).toEqual([{ linha: 2, nome: "ctxB", registrado: true, dispensado: false }]);
 
 
-    const withoutNothing = contextosProprios("const outro = await browser.newContext();\nawait outro.newPage();\n");
+    const withoutNothing = ownContexts("const outro = await browser.newContext();\nawait outro.newPage();\n");
     expect(withoutNothing).toEqual([{ linha: 1, nome: "outro", registrado: false, dispensado: false }]);
 
 
-    const multiRow = contextosProprios(
+    const multiRow = ownContexts(
       [
         "const contexto = await browser.newContext({",
         '  javaScriptEnabled: true,',
         "});",
-        'contexto.on("page", esperarARevelacaoNasCargas);',
+      'contexto.on("page", waitForRevealOnLoads);',
       ].join("\n"),
     );
     expect(multiRow[0]).toMatchObject({ linha: 1, nome: "contexto", registrado: true });
 
 
-    expect(contextosProprios('const anon = await playwright.request.newContext({ baseURL });\n')).toEqual([]);
+    expect(ownContexts('const anon = await playwright.request.newContext({ baseURL });\n')).toEqual([]);
 
 
-    expect(contextosProprios("page = await browser.newPage();\nawait page.goto('/app');\n")).toEqual([
+    expect(ownContexts("page = await browser.newPage();\nawait page.goto('/app');\n")).toEqual([
       { linha: 1, nome: "page", registrado: false, dispensado: false },
     ]);
     expect(
-      contextosProprios("const page = await browser.newPage();\nesperarARevelacaoNasCargas(page);\n")[0],
+      ownContexts("const page = await browser.newPage();\nwaitForRevealOnLoads(page);\n")[0],
     ).toMatchObject({ nome: "page", registrado: true });
 
-    expect(contextosProprios("const p = await contexto.newPage();\n")).toEqual([]);
+    expect(ownContexts("const p = await contexto.newPage();\n")).toEqual([]);
 
 
-    const dispensado = contextosProprios(
+    const dispensado = ownContexts(
       [
         "// dispensa-da-espera: só faz request de API, nunca abre página.",
         "const anonimo = await browser.newContext();",
@@ -115,7 +115,7 @@ describe("context of the e2e specs awaits revelation (issue #4137)", () => {
     expect(dispensado).toEqual([{ linha: 2, nome: "anonimo", registrado: false, dispensado: true }]);
 
 
-    const empty = contextosProprios(
+    const empty = ownContexts(
       ["// dispensa-da-espera:", "const anonimo = await browser.newContext();"].join("\n"),
     );
     expect(empty[0]!.dispensado).toBe(false);
@@ -128,7 +128,7 @@ describe("context of the e2e specs awaits revelation (issue #4137)", () => {
     const pending: string[] = [];
     for (const file of list) {
       const source = readFileSync(join(ROOT_AND_2_AND, file), "utf8");
-      for (const context of contextosProprios(source)) {
+      for (const context of ownContexts(source)) {
         if (context.registrado || context.dispensado) continue;
         pending.push(
           `tests/e2e/${file}:${context.linha} — '${context.nome}' sem \`${context.nome}.on("page", ${RECORD})\` ` +

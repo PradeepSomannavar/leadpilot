@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
+import { LogoField } from "@/components/branding/CampoDeLogo";
 
 describe("the logo field announces that it has hydrated", () => {
   it("After assembling, the wrapper has data-hydrated", () => {
     render(
-      <CampoDeLogo
+      <LogoField
         escopo="instalacao"
         logoDaCamada={{ url: null }}
         logoHerdado={null}
@@ -27,7 +27,7 @@ describe("the logo field announces that it has hydrated", () => {
 
   it("the file input continues with the id that e2e uses", () => {
     render(
-      <CampoDeLogo
+      <LogoField
         escopo="organizacao"
         logoDaCamada={{ url: null }}
         logoHerdado={null}

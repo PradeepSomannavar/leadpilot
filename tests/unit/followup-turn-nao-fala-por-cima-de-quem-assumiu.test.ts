@@ -20,13 +20,13 @@ vi.mock("@/lib/agent-engine/agent/inbound-turn", async (original) => ({
   runAgentTurn: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
-  resultadoDoEnvioDoFollowup: vi.fn(async () => ({ kind: "sent" })),
+  followUpSendResult: vi.fn(async () => ({ kind: "sent" })),
 }));
 
 let state = "active";
 type Outcome = { kind: "adiada"; ate: Date } | { kind: "cancelada" } | null;
 const applyPersonInCommandToShift = vi.fn(async (pool: unknown, target: unknown, now: unknown): Promise<Outcome> => null);
-vi.mock("@/lib/followup/pessoa-no-comando-no-turno", () => ({ aplicarPessoaNoComandoAoTurno: applyPersonInCommandToShift }));
+vi.mock("@/lib/followup/pessoa-no-comando-no-turno", () => ({ applyPersonInControlToTurn: applyPersonInCommandToShift }));
 
 const ORG = "org-1";
 const LEAD = "lead-1";

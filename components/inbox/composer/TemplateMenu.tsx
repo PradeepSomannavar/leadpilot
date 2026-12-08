@@ -1,8 +1,8 @@
 "use client";
 import { useT } from "@/hooks/i18n/useT";
-import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
-import { grupoDaResposta } from "@/lib/templates/grupos";
+import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
+import { termWithoutAccents } from "@/lib/inbox/termo-de-busca";
+import { replyGroup } from "@/lib/templates/grupos";
 
 export function resolveSlash(text: string): { open: boolean; query: string } {
   if (!text.startsWith("/")) return { open: false, query: "" };
@@ -11,18 +11,18 @@ export function resolveSlash(text: string): { open: boolean; query: string } {
   return { open: true, query: rest };
 }
 
-export function filtrarRespostas(
+export function filterReplies(
   templates: readonly MessageTemplate[],
   query: string,
-  groups: readonly GrupoDeRespostas[] = [],
+  groups: readonly ReplyGroup[] = [],
 ): MessageTemplate[] {
-  const q = termoSemAcento(query.trim());
+  const q = termWithoutAccents(query.trim());
   if (!q) return [...templates];
   return templates.filter((template) => {
-    if (termoSemAcento(template.title).includes(q)) return true;
-    if (termoSemAcento(template.shortcut ?? "").includes(q)) return true;
-    const group = grupoDaResposta(template, groups);
-    return group ? termoSemAcento(group.name).includes(q) : false;
+    if (termWithoutAccents(template.title).includes(q)) return true;
+    if (termWithoutAccents(template.shortcut ?? "").includes(q)) return true;
+    const group = replyGroup(template, groups);
+    return group ? termWithoutAccents(group.name).includes(q) : false;
   });
 }
 
@@ -30,7 +30,7 @@ interface Props {
   open: boolean;
   query: string;
   templates: MessageTemplate[];
-  grupos?: GrupoDeRespostas[] | null;
+  grupos?: ReplyGroup[] | null;
   onPick: (t: MessageTemplate) => void;
   onClose: () => void;
 }
@@ -38,7 +38,7 @@ interface Props {
 export function TemplateMenu({ open, query, templates, grupos: groupsLocal = [], onPick, onClose: _onClose }: Props) {
   const t = useT();
   if (!open) return null;
-  const filtered = filtrarRespostas(templates, query, groupsLocal ?? []);
+  const filtered = filterReplies(templates, query, groupsLocal ?? []);
   return (
     <div
       className="absolute bottom-14 left-3 z-20 max-h-64 w-80 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
@@ -49,7 +49,7 @@ export function TemplateMenu({ open, query, templates, grupos: groupsLocal = [],
         <div className="px-3 py-2 text-xs text-muted-foreground">{t("No templates. Create one in Settings.")}</div>
       ) : (
         filtered.map((tpl) => {
-          const groupLocal = grupoDaResposta(tpl, groupsLocal);
+          const groupLocal = replyGroup(tpl, groupsLocal);
           return (
             <button
               key={tpl.id}

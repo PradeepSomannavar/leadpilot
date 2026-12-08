@@ -10,11 +10,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolverItensDaProposta } from "@/lib/propostas/itens";
-import { decidirRevisao } from "@/lib/propostas/versao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { resolveProposalItems } from "@/lib/propostas/itens";
+import { decideReview } from "@/lib/propostas/versao";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/propostas/porta";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +29,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
   if (disabledResponse) return disabledResponse;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
   const parsedBody = bodySchema.safeParse(await req.json().catch(() => ({})));
   const motivo = parsedBody.success ? (parsedBody.data.motivo ?? null) : null;
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   let decisao;
   try {
-    decisao = decidirRevisao(proposal as never);
+    decisao = decideReview(proposal as never);
   } catch {
     return fail("proposal_context_stale", t("This proposal can't be revised in this state."), 409, { requestId });
   }
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // Important C4 review finding: copying `preco_unitario_cents` from v1 without
   // using the single resolver (C3, D5) reintroduced the same class of bug.
-  const resolvido = await resolverItensDaProposta(
+  const resolvido = await resolveProposalItems(
     admin,
     authz.org.orgId,
     (v1Items ?? []).map((it) => ({

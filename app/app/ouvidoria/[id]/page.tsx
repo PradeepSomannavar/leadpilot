@@ -3,24 +3,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { lerManifestacaoDaOuvidoria } from "@/app/actions/ouvidoria/ler-manifestacao";
+import { readOmbudsmanReport } from "@/app/actions/ouvidoria/ler-manifestacao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { localeDeData } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import type { CanalDaOuvidoria, StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
-import { proximosStatus } from "@/lib/ouvidoria/transicao";
+import { ombudsmanAccess } from "@/lib/ouvidoria/acesso";
+import type { OmbudsmanChannel, OmbudsmanStatus } from "@/lib/ouvidoria/registro";
+import { nextStatuses } from "@/lib/ouvidoria/transicao";
 
-import { MudarStatus } from "./_status";
+import { ChangeStatus } from "./_status";
 
 /** O DETALHE DA MANIFESTAÇÃO (#3611, fatia 3) — onde o relato aparece. */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 
-const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
+const CANAL_ROTULO: Record<OmbudsmanChannel, string> = {
   whatsapp: "WhatsApp",
   web: "Website",
   email: "Email",
@@ -33,7 +33,7 @@ const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
  * O rótulo de cada status. A chave é o valor de wire; o VALOR é o texto que
  * passa por `t()` — traduzir `em_analise` daria "em_analise" em qualquer idioma.
  */
-const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
+const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",
   em_analise: "Under review",
   concluida: "Completed",
@@ -45,21 +45,21 @@ function dataLegivel(iso: string, idioma: Idioma): string {
   return format(data, "dd/MM/yyyy HH:mm", { locale: localeDeData(idioma) });
 }
 
-export default async function ManifestacaoDaOuvidoriaPage({
+export default async function OmbudsmanReportPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const acesso = await acessoDaOuvidoria();
+  const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
     // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }
 
-  const t = (texto: string) => traduzir(texto, acesso.user.idioma);
+  const t = (texto: string) => translate(texto, acesso.user.idioma);
   const { id } = await params;
-  const resultado = await lerManifestacaoDaOuvidoria(id);
+  const resultado = await readOmbudsmanReport(id);
 
   if (!resultado.ok) {
     return (
@@ -78,7 +78,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
   }
 
   const m = resultado.manifestacao;
-  const opcoes = proximosStatus(m.status);
+  const opcoes = nextStatuses(m.status);
 
   return (
     <main className="flex h-full flex-col gap-6 md:p-6">
@@ -125,7 +125,7 @@ export default async function ManifestacaoDaOuvidoriaPage({
         </div>
       </Card>
 
-      <MudarStatus id={m.id} de={m.status} opcoes={opcoes} />
+      <ChangeStatus id={m.id} de={m.status} opcoes={opcoes} />
     </main>
   );
 }

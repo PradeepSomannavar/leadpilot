@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-export async function emitirTelefoneGanho(
+export async function emitPhoneAcquired(
   admin: SupabaseClient,
   p: {
     organizationId: string;

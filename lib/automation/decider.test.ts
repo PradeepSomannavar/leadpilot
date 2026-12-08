@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { montarMensagemDaDecisao } from "@/lib/automation/decider";
+import { buildDecisionMessage } from "@/lib/automation/decider";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
 const OPTIONS = [
@@ -48,7 +48,7 @@ const EVENT = {
 };
 
 describe("montarMensagemDaDecisao: the prompt includes only the fixed list", () => {
-  const prompt = montarMensagemDaDecisao({
+  const prompt = buildDecisionMessage({
     instrucao: "Se quer parcelar, quente; senão, frio.",
     opcoes: OPTIONS,
     contexto: { event: EVENT, lead: LEAD_ROW, contact: CONTACT_ROW },
@@ -78,7 +78,7 @@ describe("montarMensagemDaDecisao: the prompt includes only the fixed list", () 
 
   it("excludes the phone when it becomes the deal title for an unnamed contact", () => {
     const phone = phoneForDisplay(CONTACT_ROW.phone_number);
-    const withoutName = montarMensagemDaDecisao({
+    const withoutName = buildDecisionMessage({
       instrucao: "Se quer parcelar, quente; senão, frio.",
       opcoes: OPTIONS,
       contexto: { event: EVENT, lead: { ...LEAD_ROW, title: phone }, contact: CONTACT_ROW },

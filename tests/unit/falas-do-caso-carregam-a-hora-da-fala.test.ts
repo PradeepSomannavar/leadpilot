@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  snapshotDoCaso,
-  type FalaDaConversa,
+  caseSnapshot,
+  type ConversationUtterance,
 } from "@/lib/agent-engine/agent/conversa-do-caso/contexto";
-import { falasDoSnapshot } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
+import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 
 const OPEN_IN = "2026-11-04T12:00:00.000Z";
 
@@ -15,20 +15,20 @@ const HISTORY = [
   { direction: "inbound", body: "quero remarcar", sent_at: "2026-11-04T10:42:00-03:00" },
 ];
 
-function when(speeches: FalaDaConversa[]): string[] {
+function when(speeches: ConversationUtterance[]): string[] {
   return speeches.map((f) => f.quando);
 }
 
 describe("frozen speeches in the human case carry the time of each speech", () => {
   it("WRITING records the stamp of each message, not just the text", () => {
-    const snapshot = snapshotDoCaso("Ana", HISTORY);
+    const snapshot = caseSnapshot("Ana", HISTORY);
     const speeches = snapshot.last_messages as Array<Record<string, unknown>>;
     expect(speeches.map((f) => f.sent_at)).toEqual(HISTORY.map((m) => m.sent_at));
   });
 
   it("round trip: what the shift records is what the screen shows", () => {
-    const snapshot = snapshotDoCaso("Ana", HISTORY);
-    expect(when(falasDoSnapshot(snapshot, OPEN_IN))).toEqual([
+    const snapshot = caseSnapshot("Ana", HISTORY);
+    expect(when(snapshotUtterances(snapshot, OPEN_IN))).toEqual([
       "2026-11-04T12:10:00.000Z",
       "2026-11-04T12:11:30.000Z",
       "2026-11-04T13:42:00.000Z",
@@ -46,16 +46,16 @@ describe("frozen speeches in the human case carry the time of each speech", () =
         },
       ],
     };
-    expect(when(falasDoSnapshot(snapshot, OPEN_IN))).toEqual(["2026-11-04T12:10:00.000Z"]);
+    expect(when(snapshotUtterances(snapshot, OPEN_IN))).toEqual(["2026-11-04T12:10:00.000Z"]);
   });
 
   it("OLD snapshot (no stamp) and unreadable time fall on `abertoEm`, never on `NaN`", () => {
     expect(
-      when(falasDoSnapshot({ last_messages: [{ direction: "inbound", body: "oi" }] }, OPEN_IN)),
+      when(snapshotUtterances({ last_messages: [{ direction: "inbound", body: "oi" }] }, OPEN_IN)),
     ).toEqual([OPEN_IN]);
     expect(
       when(
-        falasDoSnapshot(
+        snapshotUtterances(
           { last_messages: [{ direction: "inbound", body: "oi", sent_at: "nem data" }] },
           OPEN_IN,
         ),

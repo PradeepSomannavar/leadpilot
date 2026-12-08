@@ -5,13 +5,13 @@ import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import type { Sector } from "@/hooks/team/useSectors";
 import {
-  copiarParaDiasUteis,
-  LIMITE_DE_JANELAS,
-  podeCopiarParaDiasUteis,
-  resumoDaJornada,
-  ROTULOS_DOS_DIAS,
+  copyToWeekdays,
+  MAX_WINDOWS,
+  canCopyToWeekdays,
+  workingHoursSummary,
+  DAY_LABELS,
 } from "@/lib/agenda/editor-de-jornada";
-import { FUSOS_OFERECIDOS, fusoOferecidoOuPadrao } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/tempo/fusos";
 import type { AvailabilitySchedule, ScheduleWindow } from "@/lib/schemas/routing";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +34,7 @@ import {
 import { Plus, Trash } from "@/lib/ui/icons";
 
 /** Horário do SETOR (migration 9062) — a janela em que o setor aceita conversa. */
-export function HorarioDoSetorDialog({
+export function SectorHoursDialog({
   setor,
   open,
   onOpenChange,
@@ -52,7 +52,7 @@ export function HorarioDoSetorDialog({
 }) {
   const t = useT();
   const inicial = setor.schedule;
-  const fusoPadrao = fusoOferecidoOuPadrao(organizationTimezone);
+  const fusoPadrao = offeredTimeZoneOrDefault(organizationTimezone);
   const [timezone, setTimezone] = useState(inicial?.timezone || fusoPadrao);
   const [windows, setWindows] = useState<ScheduleWindow[]>(inicial?.windows ?? []);
   const [gravado, setGravado] = useState<{
@@ -65,8 +65,8 @@ export function HorarioDoSetorDialog({
     gravado && gravado.rascunho === windows && gravado.timezone === timezone
       ? gravado.janelas
       : null;
-  const podeCopiar = podeCopiarParaDiasUteis(windows);
-  const podeAdicionar = windows.length < LIMITE_DE_JANELAS;
+  const podeCopiar = canCopyToWeekdays(windows);
+  const podeAdicionar = windows.length < MAX_WINDOWS;
 
   async function salvar() {
     try {
@@ -104,7 +104,7 @@ export function HorarioDoSetorDialog({
               onChange={(e) => setTimezone(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             >
-              {FUSOS_OFERECIDOS.map((f) => (
+              {OFFERED_TIME_ZONES.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
                   {f.rotulo} — {f.codigo}
                 </option>
@@ -130,7 +130,7 @@ export function HorarioDoSetorDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROTULOS_DOS_DIAS.map((d, idx) => (
+                    {DAY_LABELS.map((d, idx) => (
                       <SelectItem key={idx} value={String(idx)}>
                         {d}
                       </SelectItem>
@@ -195,7 +195,7 @@ export function HorarioDoSetorDialog({
                 variant="outline"
                 size="sm"
                 disabled={!podeCopiar}
-                onClick={() => setWindows((ws) => copiarParaDiasUteis(ws))}
+                onClick={() => setWindows((ws) => copyToWeekdays(ws))}
               >
                 {t("Copy these hours to the other weekdays")}
               </Button>
@@ -208,7 +208,7 @@ export function HorarioDoSetorDialog({
                 {t("This is what was saved — check the days and times before leaving.")}
               </p>
               <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                {resumoDaJornada(publicado, t).map((linha) => (
+                {workingHoursSummary(publicado, t).map((linha) => (
                   <li key={linha}>{linha}</li>
                 ))}
               </ul>

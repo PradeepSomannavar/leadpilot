@@ -12,10 +12,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import type { Actor } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { donoQualificado } from "@/lib/carteira/dono";
-import { conferirPosse, MENSAGEM_FORA_DA_POSSE, respostaDaPosse } from "@/lib/carteira/posse";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { qualifiedOwner } from "@/lib/carteira/dono";
+import { verifyOwnership, OUTSIDE_OWNERSHIP_MESSAGE, ownershipResponse } from "@/lib/carteira/posse";
+import { recordControlChange } from "@/lib/inbox/atividade-de-comando";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -55,7 +55,7 @@ function mapRpcRejection(error: { code?: string; message?: string } | null): Rej
     return {
       status: 403,
       code: "fora_da_posse",
-      mensagem: MENSAGEM_FORA_DA_POSSE,
+      mensagem: OUTSIDE_OWNERSHIP_MESSAGE,
     };
   }
   if (rawMessage.includes("carteira_dono_invalido")) {
@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const { id: contactId } = await ctx.params;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -127,7 +127,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   // #3746 — Check OWNERSHIP here, not in the UI. An `agent` can change a customer
   // in their own portfolio, or an UNOWNED customer whose conversation is with …
   const admin = createAdminClient();
-  const ownership = await conferirPosse({
+  const ownership = await verifyOwnership({
     acao: "carteira",
     db: admin,
     organizationId: orgId,
@@ -135,7 +135,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     papel: authz.org.role,
     contactId,
   });
-  if (!ownership.pode) return respostaDaPosse(ownership, { traduzir: t, requestId });
+  if (!ownership.pode) return ownershipResponse(ownership, { traduzir: t, requestId });
 
   // #3732: the number each conversation for this contact used BEFORE the change.
   const previousNumbers = await contactConversations(admin, orgId, contactId);
@@ -187,7 +187,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const { id: contactId } = await ctx.params;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
   // Both `.eq` checks (id + session organization_id) are required:
@@ -208,14 +208,14 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   let qualified = false;
   if (owner) {
     try {
-      qualified = await donoQualificado(admin, orgId, owner);
+      qualified = await qualifiedOwner(admin, orgId, owner);
     } catch {
       qualified = false;
     }
   }
 
   // #3746 — The SERVER reports permission using the same rules as PATCH.
-  const ownership = await conferirPosse({
+  const ownership = await verifyOwnership({
     acao: "carteira",
     db: admin,
     organizationId: orgId,
@@ -269,7 +269,7 @@ async function recordChangedNumbers(p: {
     if (!previousById.has(conversation.id)) continue;
     const previousNumber = previousById.get(conversation.id) ?? null;
     if (previousNumber === conversation.channel_session_id) continue;
-    await registrarTrocaDeComando({
+    await recordControlChange({
       supabase: p.supabase,
       organizationId: p.organizationId,
       conversationId: conversation.id,

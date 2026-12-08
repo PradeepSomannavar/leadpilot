@@ -5,11 +5,11 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/cache-curto";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/cobranca/limites";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -47,7 +47,7 @@ export async function POST(
 
   // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
   // that updates "live" (event → `router.refresh`) asks for the old value in …
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   const nowIso = new Date().toISOString();
   const { error: updErr } = await supabase
@@ -57,14 +57,14 @@ export async function POST(
   if (updErr) {
     // The plan's seat trigger (billing spec §5) refuses with PT402 when giving
     // this person back would go over the ceiling — it is guidance for whoever clicked.
-    const planLimit = traduzirLimiteDoPlano(updErr, authz.user.idioma);
+    const planLimit = translatePlanLimit(updErr, authz.user.idioma);
     if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     return fail("internal_error", updErr.message, 500, { requestId });
   }
 
   // #3696: the membership is valid again now — this person's cached snapshot
   // (which said "no organization") must drop along with it.
-  invalidarUsuario(targetUserId);
+  invalidateUser(targetUserId);
 
   await audit({
     action: "member.reactivated",

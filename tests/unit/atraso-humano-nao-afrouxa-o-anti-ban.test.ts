@@ -74,7 +74,7 @@ describe("wiring — the \"typing…\" covers the entire turn until the 1st bubb
     expect(template).toBeGreaterThan(-1);
     expect(auxiliares).toBeGreaterThan(-1);
     expect(start).toBeGreaterThan(-1);
-    const acende = SOURCE_INBOUND.indexOf("pararDigitando = manterDigitando(", start);
+    const acende = SOURCE_INBOUND.indexOf("pararDigitando = keepTyping(", start);
     expect(acende).toBeGreaterThan(start);
     expect(acende).toBeLessThan(auxiliares);
     expect(acende).toBeLessThan(template);
@@ -95,7 +95,7 @@ describe("wiring — the \"typing…\" covers the entire turn until the 1st bubb
   it("team ticket stops renewing BEFORE roster notice goes out", () => {
     const tool = SOURCE_INBOUND.indexOf("    request_human_handoff: tool({");
     expect(tool).toBeGreaterThan(-1);
-    const notice = SOURCE_INBOUND.indexOf("avisarLeadDaEscalacao(", tool);
+    const notice = SOURCE_INBOUND.indexOf("notifyLeadOfEscalation(", tool);
     expect(notice).toBeGreaterThan(tool);
     expect(SOURCE_INBOUND.slice(tool, notice)).toMatch(/^\s*pararDigitando\(\);$/m);
   });
@@ -128,6 +128,6 @@ describe("wiring — human wait is paid ONCE per shift", () => {
     expect(window).toMatch(/Math\.floor\(Math\.random\(\) \* \(pacingDoTurno\?\.knobs\.jitterMaxMs \?\? 800\)\)/);
     expect(window).toContain("sendInBubbles(texto, {");
     expect(window).not.toContain("antesDaPrimeira:");
-    expect(window).not.toContain("esperarComoHumano(");
+    expect(window).not.toContain("waitLikeHuman(");
   });
 });

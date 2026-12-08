@@ -1,8 +1,8 @@
 
 import {
-  CHAVE_DO_NOME_NA_METADATA,
-  INVISIVEIS_DO_NOME,
-  NOME_DE_ARQUIVO_MAX,
+  METADATA_NAME_KEY,
+  INVISIBLE_NAME_CHARACTERS,
+  MAX_FILENAME_LENGTH,
 } from "./nome-de-arquivo";
 
 
@@ -32,7 +32,7 @@ function typeOfMime(mime: string | null | undefined): string {
 }
 
 /** O nome de reserva: legível e com a extensão que o MIME permite inferir. */
-export function nomeDeReserva(mime?: string | null): string {
+export function fallbackName(mime?: string | null): string {
   const type = typeOfMime(mime);
   const extension = EXTENSION_BY_MIME[type];
   const base = type.startsWith("image/")
@@ -46,7 +46,7 @@ export function nomeDeReserva(mime?: string | null): string {
 }
 
 
-export function ultimoSegmentoDoCaminho(raw: string): string | null {
+export function lastPathSegment(raw: string): string | null {
   const withoutQuery = raw.split(/[?#]/, 1)[0] ?? "";
 
 
@@ -67,7 +67,7 @@ export function ultimoSegmentoDoCaminho(raw: string): string | null {
 }
 
 
-export function temExtensao(name: string): boolean {
+export function hasExtension(name: string): boolean {
   const point = name.lastIndexOf(".");
   if (point <= 0) return false;
   return /^[A-Za-z0-9]{1,10}$/.test(name.slice(point + 1));
@@ -76,22 +76,22 @@ export function temExtensao(name: string): boolean {
 
 function truncatePreservingExtension(name: string): string {
   const characters = Array.from(name);
-  if (characters.length <= NOME_DE_ARQUIVO_MAX) return name;
-  const cutSimple = () => characters.slice(0, NOME_DE_ARQUIVO_MAX).join("").trim();
-  if (!temExtensao(name)) return cutSimple();
+  if (characters.length <= MAX_FILENAME_LENGTH) return name;
+  const cutSimple = () => characters.slice(0, MAX_FILENAME_LENGTH).join("").trim();
+  if (!hasExtension(name)) return cutSimple();
   const point = name.lastIndexOf(".");
   const extension = name.slice(point);
   const base = Array.from(name.slice(0, point))
-    .slice(0, NOME_DE_ARQUIVO_MAX - Array.from(extension).length)
+    .slice(0, MAX_FILENAME_LENGTH - Array.from(extension).length)
     .join("")
     .trim();
   return base ? `${base}${extension}` : cutSimple();
 }
 
 /** Nome seguro para o destinatário, ou `null` quando não sobra nome nenhum. */
-export function nomeDeArquivoSeguro(rawLocal: unknown): string | null {
+export function safeFilename(rawLocal: unknown): string | null {
   if (typeof rawLocal !== "string") return null;
-  const withoutInvisible = rawLocal.replace(INVISIVEIS_DO_NOME, "").trim();
+  const withoutInvisible = rawLocal.replace(INVISIBLE_NAME_CHARACTERS, "").trim();
   if (!withoutInvisible) return null;
 
   let decodedLocal = withoutInvisible;
@@ -127,7 +127,7 @@ export function nomeDeArquivoSeguro(rawLocal: unknown): string | null {
   return truncated ? truncated : null;
 }
 
-export interface NomeDoDocumentoParaEnvio {
+export interface OutboundDocumentName {
 
   nomeExplicito?: unknown;
 
@@ -139,23 +139,23 @@ export interface NomeDoDocumentoParaEnvio {
 }
 
 
-export function nomeDoDocumentoParaEnvio(entry: NomeDoDocumentoParaEnvio): string {
+export function outboundDocumentName(entry: OutboundDocumentName): string {
   const ofMetadata =
     entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata)
-      ? (entry.metadata as Record<string, unknown>)[CHAVE_DO_NOME_NA_METADATA]
+      ? (entry.metadata as Record<string, unknown>)[METADATA_NAME_KEY]
       : undefined;
 
   for (const candidate of [entry.nomeExplicito, ofMetadata]) {
-    const name = nomeDeArquivoSeguro(candidate);
+    const name = safeFilename(candidate);
     if (name && name.toLowerCase() !== NAME_OF_CHANNEL) return name;
   }
 
 
 
   const ofUrl = entry.url
-    ? nomeDeArquivoSeguro(ultimoSegmentoDoCaminho(entry.url) ?? "")
+    ? safeFilename(lastPathSegment(entry.url) ?? "")
     : null;
-  if (ofUrl && temExtensao(ofUrl) && ofUrl.toLowerCase() !== NAME_OF_CHANNEL) return ofUrl;
+  if (ofUrl && hasExtension(ofUrl) && ofUrl.toLowerCase() !== NAME_OF_CHANNEL) return ofUrl;
 
-  return nomeDeReserva(entry.mime);
+  return fallbackName(entry.mime);
 }

@@ -7,7 +7,7 @@ const deps = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: deps.get, post: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-import { motivoDoVeto } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { vetoReason } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 import { ReplyReviewPanel } from "./ReplyReviewPanel";
 
 const GENERIC = "Check the agent's settings and try generating again.";
@@ -164,7 +164,7 @@ describe("The blocked-version notice neither instructs action nor asserts unknow
       mount([draft({ status: "pending", original_body: "Oi, tudo bem?", error_code: codeLocal })]);
 
       const noticeLocal2 = await screen.findByText(REWRITING);
-      const causeLocal = motivoDoVeto(codeLocal)!.causa!;
+      const causeLocal = vetoReason(codeLocal)!.causa!;
       expect(noticeLocal2.textContent).toBe(
         `An earlier version of this suggestion was blocked: ${causeLocal}. Check it before sending.`,
       );

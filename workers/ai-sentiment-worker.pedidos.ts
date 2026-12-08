@@ -2,33 +2,33 @@
 
 
 
-import { matchesHandoffKeyword, palavrasDePassagem } from "@/lib/agent-engine/agent/agent-config";
+import { matchesHandoffKeyword, handoffKeywords } from "@/lib/agent-engine/agent/agent-config";
 import { detectHumanHandoffRequest, isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { corpoDaMensagem, type CorpoDaMensagemRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
-import { haQuemAtendaASessao, palavrasDeQuemPodeAtender } from "@/lib/ai/agents/quem-atende-a-sessao";
-import type { ConfigDoJev } from "@/lib/ai/decisao/config";
+import { messageBody, type MessageBodyRow } from "@/lib/agent-engine/edge/crm/get-lead-context";
+import { hasSessionCoverage, coverageLabels } from "@/lib/ai/agents/quem-atende-a-sessao";
+import type { JevConfig } from "@/lib/ai/decisao/config";
 import {
-  observarPedidos,
-  type AConversaAgora,
-  type PedidosObservados,
-  type RegraPegou,
+  observeRequests,
+  type CurrentConversation,
+  type ObservedRequests,
+  type RuleMatch,
 } from "@/lib/ai/decisao/pedidos";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
-import { ehOptOutProvavel, ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
+import { isLikelyOptOut, isOptOutRequest } from "@/lib/opt-out/deteccao";
 import { OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
-type Db = Parameters<typeof haQuemAtendaASessao>[0];
+type Db = Parameters<typeof hasSessionCoverage>[0];
 
 
 
 
 
-export function regraDeHoje(messages: readonly string[], words: readonly string[]): RegraPegou {
-  const unsubscribe = messages.some((m) => ehPedidoDeOptOut(m) || ehOptOutProvavel(m));
+export function applyCurrentRule(messages: readonly string[], words: readonly string[]): RuleMatch {
+  const unsubscribe = messages.some((m) => isOptOutRequest(m) || isLikelyOptOut(m));
   return {
     humano:
       unsubscribe || messages.some((m) => detectHumanHandoffRequest(m) || matchesHandoffKeyword(m, words)),
@@ -40,12 +40,12 @@ export function regraDeHoje(messages: readonly string[], words: readonly string[
 
 
 
-export async function mensagensDoClienteSemResposta(
+export async function loadUnansweredCustomerMessages(
   db: Db,
   organizationId: string,
   conversationId: string,
 ): Promise<string[]> {
-  const { rows } = await db.query<CorpoDaMensagemRow>(
+  const { rows } = await db.query<MessageBodyRow>(
     `select m.type, m.body, m.media_url, m.media_storage_path, m.media_derived_text
        from messages m
        join conversations c on c.organization_id = m.organization_id and c.id = m.conversation_id
@@ -65,11 +65,11 @@ export async function mensagensDoClienteSemResposta(
   return rows
     .reverse()
 
-    .map((m) => corpoDaMensagem(m))
+    .map((m) => messageBody(m))
     .filter((body) => body.trim() !== "");
 }
 
-export interface MensagemDoCliente {
+export interface CustomerMessage {
   organizationId: string;
   messageId: string;
   conversationId: string | null;
@@ -83,7 +83,7 @@ export interface MensagemDoCliente {
   atendimentoExterno: boolean;
 
   agentId: string | null;
-  config: ConfigDoJev;
+  config: JevConfig;
   mensagem: string;
   idioma: Idioma;
 }
@@ -92,10 +92,10 @@ export interface MensagemDoCliente {
 
 
 
-export async function perguntarOsPedidosDoCliente(
+export async function extractCustomerRequests(
   admin: Admin,
-  c: MensagemDoCliente,
-): Promise<PedidosObservados | null> {
+  c: CustomerMessage,
+): Promise<ObservedRequests | null> {
   try {
     if (
       c.conversationId === null ||
@@ -117,11 +117,11 @@ export async function perguntarOsPedidosDoCliente(
         .eq("id", contactId)
         .maybeSingle(),
       isLeadInHandoff(pool, c.organizationId, contactId, { conversationId }),
-      c.sessaoId === null ? null : haQuemAtendaASessao(pool, c.organizationId, c.sessaoId, { ignorarPausados: true }),
-      palavrasDeQuemPodeAtender(pool, c.organizationId, c.sessaoId, conversationId).then(palavrasDePassagem),
-      mensagensDoClienteSemResposta(pool, c.organizationId, conversationId),
+      c.sessaoId === null ? null : hasSessionCoverage(pool, c.organizationId, c.sessaoId, { ignorarPausados: true }),
+      coverageLabels(pool, c.organizationId, c.sessaoId, conversationId).then(handoffKeywords),
+      loadUnansweredCustomerMessages(pool, c.organizationId, conversationId),
     ]);
-    return await observarPedidos(admin, {
+    return await observeRequests(admin, {
       organizationId: c.organizationId,
       conversationId,
       messageId: c.messageId,
@@ -131,7 +131,7 @@ export async function perguntarOsPedidosDoCliente(
       idioma: c.idioma,
       config: c.config,
 
-      regraPegou: regraDeHoje([...withoutAnswer, c.mensagem], words),
+      regraPegou: applyCurrentRule([...withoutAnswer, c.mensagem], words),
       turno: {
         atendimentoExterno: c.atendimentoExterno,
         sessaoTemQuemAtenda: agoWho === true,
@@ -151,13 +151,13 @@ export async function perguntarOsPedidosDoCliente(
 }
 
 
-export async function aConversaAgora(
+export async function loadCurrentConversation(
   admin: Admin,
   organizationId: string,
   conversationId: string,
 
   receivedIn: string | null,
-): Promise<AConversaAgora | null> {
+): Promise<CurrentConversation | null> {
   try {
     const { data, error } = await admin
       .from("conversations")

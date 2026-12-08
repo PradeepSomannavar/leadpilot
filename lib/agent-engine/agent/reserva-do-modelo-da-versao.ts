@@ -1,7 +1,7 @@
 import type { PublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 
 
-export function reservaDeModeloDaVersao(
+export function versionModelFallback(
   agentConfig: PublishedAgentConfig,
 ): { provider: string; model: string } | undefined {
   const provider = agentConfig.reserveProvider?.trim() ?? "";

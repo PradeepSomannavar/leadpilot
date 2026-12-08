@@ -1,7 +1,7 @@
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CartaoDaConexaoGoogle } from "@/app/app/agenda/_components/CartaoDaConexaoGoogle";
+import { GoogleConnectionCard } from "@/app/app/agenda/_components/CartaoDaConexaoGoogle";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 describe("google connection card", () => {
   it("with account connected: shows the account AND offers to disconnect", () => {
-    render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada="ana@clinica.com.br" />);
+    render(<GoogleConnectionCard configurado falta={[]} contaConectada="ana@clinica.com.br" />);
     expect(screen.getByTestId("google-conectado")).toBeTruthy();
     expect(screen.getByText("ana@clinica.com.br")).toBeTruthy();
     expect(
@@ -20,21 +20,21 @@ describe("google connection card", () => {
   });
 
   it("...and the CONNECT button disappears — otherwise the second connection is a click", () => {
-    render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada="ana@clinica.com.br" />);
+    render(<GoogleConnectionCard configurado falta={[]} contaConectada="ana@clinica.com.br" />);
     expect(screen.queryByTestId("conectar-google")).toBeNull();
   });
 
   it("no account: offers to connect and does NOT offer to disconnect", () => {
 
 
-    render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada={null} />);
+    render(<GoogleConnectionCard configurado falta={[]} contaConectada={null} />);
     expect(screen.getByTestId("conectar-google")).toBeTruthy();
     expect(screen.queryByTestId("desconectar-google")).toBeNull();
     expect(screen.queryByTestId("google-conectado")).toBeNull();
   });
 
   it("...and that button points to the outbound route — the thread that no test held", () => {
-    render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada={null} />);
+    render(<GoogleConnectionCard configurado falta={[]} contaConectada={null} />);
     expect(screen.getByTestId("conectar-google").getAttribute("href")).toBe(
       "/api/v1/agenda/google/connect",
     );
@@ -42,7 +42,7 @@ describe("google connection card", () => {
 
   it("without credentials: says the RETURN ADDRESS to register, and you can copy", () => {
     render(
-      <CartaoDaConexaoGoogle
+      <GoogleConnectionCard
         configurado={false}
         falta={["GOOGLE_CALENDAR_CLIENT_ID"]}
         enderecoDeRetorno="https://crm.exemplo/api/v1/agenda/google/callback"
@@ -64,7 +64,7 @@ describe("google connection card", () => {
 
 
     render(
-      <CartaoDaConexaoGoogle
+      <GoogleConnectionCard
         configurado
         falta={[]}
         contaConectada="ana@clinica.com.br"
@@ -76,7 +76,7 @@ describe("google connection card", () => {
 
   it("without installation credentials: neither, and says what is missing", () => {
     render(
-      <CartaoDaConexaoGoogle
+      <GoogleConnectionCard
         configurado={false}
         falta={["GOOGLE_CALENDAR_CLIENT_ID"]}
         contaConectada="ana@clinica.com.br"

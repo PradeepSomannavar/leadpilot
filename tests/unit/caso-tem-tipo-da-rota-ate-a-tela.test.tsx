@@ -4,10 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listarChamados, type ChamadoDaLista } from "@/lib/escalacao/chamados";
+import { listTickets, type TicketListItem } from "@/lib/escalacao/chamados";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/app/app/ai/cases/_components/CaseDetail", () => ({
   CaseDetail: () => null,
 }));
@@ -78,8 +78,8 @@ function involve(ui: ReactNode) {
 }
 
 
-async function bodyOfRoute(): Promise<{ cases: ChamadoDaLista[]; open_count: number }> {
-  const { chamados: calls, abertos: open } = await listarChamados(customerFake(), ORG, {
+async function bodyOfRoute(): Promise<{ cases: TicketListItem[]; open_count: number }> {
+  const { chamados: calls, abertos: open } = await listTickets(customerFake(), ORG, {
     estado: "abertos",
     visiveisPara: "todas",
   });

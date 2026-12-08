@@ -9,11 +9,11 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
-  lerPersonalizacao,
-  personalizacaoProspeccaoSchema,
+  readPersonalization,
+  prospectingPersonalizationSchema,
 } from "@/lib/prospecting/personalizar";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -33,7 +33,7 @@ export async function GET(): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   return ok(
-    { personalizacao: lerPersonalizacao((data as { settings?: unknown } | null)?.settings) },
+    { personalizacao: readPersonalization((data as { settings?: unknown } | null)?.settings) },
     { requestId },
   );
 }
@@ -45,9 +45,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "prospecting_settings" });
   if (!authz.ok) return authz.response;
-  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
-  const parsed = personalizacaoProspeccaoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = prospectingPersonalizationSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,

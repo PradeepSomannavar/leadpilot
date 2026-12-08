@@ -1,16 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
+import { linksToDisplay } from "@/lib/leads/links-de-contato";
 
-import { ListaDeLinks } from "./ListaDeLinks";
+import { LinksList } from "./ListaDeLinks";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 describe("Link list", () => {
   it("Renders one link per network with href, a new tab and safe rel", () => {
     render(
-      <ListaDeLinks
+      <LinksList
         links={[
           { tipo: "instagram", href: "https://www.instagram.com/loja" },
           { tipo: "site", href: "https://exemplo.com.br/" },
@@ -30,13 +30,13 @@ describe("Link list", () => {
   });
 
   it("An empty list renders nothing", () => {
-    const { container } = render(<ListaDeLinks links={[]} />);
+    const { container } = render(<LinksList links={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("⭐ javascript: stored in custom_fields never becomes href — reading discards it before rendering", () => {
     const { container } = render(
-      <ListaDeLinks links={linksParaExibir({ link_site: "javascript:alert(1)" })} />,
+      <LinksList links={linksToDisplay({ link_site: "javascript:alert(1)" })} />,
     );
 
     expect(container).toBeEmptyDOMElement();
@@ -45,7 +45,7 @@ describe("Link list", () => {
 
   it("⭐ Self-defense: even without the reader, javascript: never becomes a clickable link", () => {
     render(
-      <ListaDeLinks
+      <LinksList
         links={[
           { tipo: "site", href: "javascript:alert(1)" },
           { tipo: "instagram", href: "https://www.instagram.com/loja" },
@@ -61,7 +61,7 @@ describe("Link list", () => {
   it("aoClicarNoLink receives the click — the card hook for stopPropagation", () => {
     const onClick = vi.fn();
     render(
-      <ListaDeLinks
+      <LinksList
         links={[{ tipo: "site", href: "https://exemplo.com.br/" }]}
         aoClicarNoLink={onClick}
       />,

@@ -70,10 +70,10 @@ vi.mock("@/lib/auth/server", () => ({
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, role: role, interface_settings: null }),
   isMfaEnrolled: async () => true,
-  exigirProvaDeMfa: async () => {},
+  requireMfaProof: async () => {},
   requiresMfa: async () => false,
 }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
+vi.mock("@/lib/auth/vinculo-revogado", () => ({ wasAccessRevoked: async () => false }));
 vi.mock("next/navigation", () => ({
   redirect: (destination: string) => {
     throw new Error(`redirect inesperado para ${destination}`);
@@ -82,9 +82,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
-vi.mock("@/lib/branding/instalacao", () => ({ marcaDaInstalacao: async () => ({}) }));
+vi.mock("@/lib/branding/instalacao", () => ({ installationBranding: async () => ({}) }));
 vi.mock("@/lib/branding/organizacao", () => ({
-  resolverMarcaDaOrganizacao: () => ({
+  resolveOrganizationBranding: () => ({
     name: "Deskcomm",
     logoUrl: null,
     cor: "#000000",
@@ -110,7 +110,7 @@ type Caida = { id: string; apelido: string; status: string };
 
 
 async function payloadOfRange(orgId: string): Promise<Caida[] | null> {
-  const { ConexaoCaidaBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
+  const { ConnectionDownBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
   const { default: AppLayout } = await import("@/app/app/layout");
 
   const tree = (await AppLayout({ children: null })) as ReactElement;

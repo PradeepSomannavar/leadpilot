@@ -7,21 +7,21 @@ import { randomUUID } from 'node:crypto';
 import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, generateText } from 'ai';
 
-import { comCacheDaAnthropicNoOpenRouter } from '@/lib/agent-engine/edge/llm/cache-da-openrouter';
+import { withAnthropicCachingOnOpenRouter } from '@/lib/agent-engine/edge/llm/cache-da-openrouter';
 import { buildStablePrefix } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
 
 const OPENROUTER_OFFICIAL = 'https://openrouter.ai/api/v1';
 const MODELS_DEFAULT = 'anthropic/claude-haiku-4.5,anthropic/claude-sonnet-5';
 
-export interface EndpointDoModelo {
+export interface ModelEndpoint {
   tag: string;
   providerName: string;
 
   precoDeEntrada: number;
 }
 
-export interface ResultadoDaChamada {
+export interface CallResult {
   status: number;
   provider?: string;
   promptTokens?: number;
@@ -33,19 +33,19 @@ export interface ResultadoDaChamada {
   erro?: string;
 }
 
-export interface LinhaDaProva {
+export interface ProbeRow {
   modelo: string;
   tag: string;
 
   tagUsada: string;
-  chamadas: ResultadoDaChamada[];
+  chamadas: CallResult[];
   razaoDeCusto?: number;
   passou: boolean;
   motivos: string[];
 }
 
 
-export function fixarEndpoint(inner: typeof fetch, tag: string): typeof fetch {
+export function pinEndpoint(inner: typeof fetch, tag: string): typeof fetch {
   return (input, init) => {
     const json = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return inner(input, {
@@ -55,7 +55,7 @@ export function fixarEndpoint(inner: typeof fetch, tag: string): typeof fetch {
   };
 }
 
-export async function listarEndpoints(f: typeof fetch, modelLocal: string): Promise<EndpointDoModelo[]> {
+export async function listEndpoints(f: typeof fetch, modelLocal: string): Promise<ModelEndpoint[]> {
   const res = await f(`${OPENROUTER_OFFICIAL}/models/${modelLocal}/endpoints`);
   if (!res.ok) throw new Error(`listagem de endpoints de ${modelLocal}: HTTP ${res.status}`);
   const json = (await res.json()) as {
@@ -70,7 +70,7 @@ export async function listarEndpoints(f: typeof fetch, modelLocal: string): Prom
 
 
 
-export function prefixoDaProva(salt: string): string {
+export function probePrefix(salt: string): string {
   const block =
     'Você é o assistente de vendas da organização da prova de cache. Responda em português do Brasil, ' +
     'com no máximo duas frases. Nunca prometa prazo, desconto ou condição fora do catálogo. Catálogo: ' +
@@ -78,7 +78,7 @@ export function prefixoDaProva(salt: string): string {
   return [`[prova ${salt}]`, ...Array.from({ length: 80 }, (_, i) => `[secao ${i + 1}] ${block}`)].join('\n');
 }
 
-async function oneCall(f: typeof fetch, key: string, modelLocal2: string, system: string): Promise<ResultadoDaChamada> {
+async function oneCall(f: typeof fetch, key: string, modelLocal2: string, system: string): Promise<CallResult> {
   const prefix = buildStablePrefix({ system, cacheTtl: '1h' });
   try {
     const r = await generateText({
@@ -122,17 +122,17 @@ async function oneCall(f: typeof fetch, key: string, modelLocal2: string, system
   }
 }
 
-export async function provarTag(opts: {
+export async function probeTag(opts: {
   fetch: typeof fetch;
   chave: string;
   modelo: string;
-  endpoint: EndpointDoModelo;
+  endpoint: ModelEndpoint;
   salt: string;
-}): Promise<LinhaDaProva> {
-  const system = prefixoDaProva(`${opts.salt}|${opts.endpoint.tag}`);
-  const tryValue = async (tag: string): Promise<ResultadoDaChamada[]> => {
+}): Promise<ProbeRow> {
+  const system = probePrefix(`${opts.salt}|${opts.endpoint.tag}`);
+  const tryValue = async (tag: string): Promise<CallResult[]> => {
 
-    const f = comCacheDaAnthropicNoOpenRouter(fixarEndpoint(opts.fetch, tag), {
+    const f = withAnthropicCachingOnOpenRouter(pinEndpoint(opts.fetch, tag), {
       ttl: '1h',
       cauda: true,
       sessao: randomUUID().replace(/-/g, ''),
@@ -177,8 +177,8 @@ export async function provarTag(opts: {
   };
 }
 
-export function linhaLegivel(l: LinhaDaProva): string {
-  const c = (r: ResultadoDaChamada | undefined) =>
+export function readableRow(l: ProbeRow): string {
+  const c = (r: CallResult | undefined) =>
     r === undefined
       ? '—'
       : `HTTP ${r.status} provider=${r.provider ?? '?'} prompt=${r.promptTokens ?? '?'} ` +
@@ -196,27 +196,27 @@ export function linhaLegivel(l: LinhaDaProva): string {
   ].join('\n');
 }
 
-export async function rodarProva(opts: {
+export async function runProbe(opts: {
   fetch: typeof fetch;
   chave: string;
   modelos: string[];
   salt: string;
   escrever: (row: string) => void;
-}): Promise<{ linhas: LinhaDaProva[]; aprovada: boolean }> {
-  const rows: LinhaDaProva[] = [];
+}): Promise<{ linhas: ProbeRow[]; aprovada: boolean }> {
+  const rows: ProbeRow[] = [];
   for (const modelLocal3 of opts.modelos) {
-    const endpoints = await listarEndpoints(opts.fetch, modelLocal3);
+    const endpoints = await listEndpoints(opts.fetch, modelLocal3);
     opts.escrever(`→ ${modelLocal3}: ${endpoints.length} provedores de origem (${endpoints.map((e) => e.tag).join(', ')})`);
     if (endpoints.length === 0) throw new Error(`${modelLocal3}: a OpenRouter não listou nenhum endpoint`);
     for (const endpoint of endpoints) {
-      const rowLocal = await provarTag({ fetch: opts.fetch, chave: opts.chave, modelo: modelLocal3, endpoint, salt: opts.salt });
+      const rowLocal = await probeTag({ fetch: opts.fetch, chave: opts.chave, modelo: modelLocal3, endpoint, salt: opts.salt });
       // 402 é a CONTA sem saldo, não o provedor recusando o cache: contá-lo como
       // tag reprovada daria "PROVA REPROVADA" e culparia o cache_control.
       if (rowLocal.chamadas.some((c) => c.status === 402)) {
         throw new Error(`${modelLocal3} @ ${endpoint.tag}: HTTP 402, a conta da OpenRouter está sem saldo — a prova parou SEM veredito`);
       }
       rows.push(rowLocal);
-      opts.escrever(linhaLegivel(rowLocal));
+      opts.escrever(readableRow(rowLocal));
     }
   }
   const approved = rows.length > 0 && rows.every((l) => l.passou);
@@ -238,7 +238,7 @@ async function main(): Promise<void> {
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
-  const { aprovada: approvedLocal } = await rodarProva({
+  const { aprovada: approvedLocal } = await runProbe({
     fetch,
     chave: keyLocal,
     modelos: models,

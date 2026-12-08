@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { podarArquivoDeWebhooks } from "@/lib/channels/retencao-do-arquivo";
-import { RETENCAO_TETO_DIAS } from "@/lib/retencao/politica";
+import { pruneWebhookArchive } from "@/lib/channels/retencao-do-arquivo";
+import { MAX_RETENTION_DAYS } from "@/lib/retencao/politica";
 
 const KNOBS = ["WEBHOOK_LOG_BODY_RETENTION_DAYS", "WEBHOOK_LOG_ROW_RETENTION_DAYS"] as const;
 const DAY = 86_400_000;
@@ -49,12 +49,12 @@ describe("the reading of the knobs has a ceiling and says that there was", () =>
 
     const { env, avisos: notices } = await loadEnv();
 
-    expect(env.WEBHOOK_LOG_BODY_RETENTION_DAYS).toBe(RETENCAO_TETO_DIAS);
-    expect(env.WEBHOOK_LOG_ROW_RETENTION_DAYS).toBe(RETENCAO_TETO_DIAS);
+    expect(env.WEBHOOK_LOG_BODY_RETENTION_DAYS).toBe(MAX_RETENTION_DAYS);
+    expect(env.WEBHOOK_LOG_ROW_RETENTION_DAYS).toBe(MAX_RETENTION_DAYS);
     for (const name of KNOBS) {
       expect(notices).toContain(
-        `[env] ${name}=9999999 está acima do teto de ${RETENCAO_TETO_DIAS} dias — ` +
-          `usando ${RETENCAO_TETO_DIAS}.`,
+        `[env] ${name}=9999999 está acima do teto de ${MAX_RETENTION_DAYS} dias — ` +
+          `usando ${MAX_RETENTION_DAYS}.`,
       );
     }
   });
@@ -63,12 +63,12 @@ describe("the reading of the knobs has a ceiling and says that there was", () =>
 
 
     vi.stubEnv("WEBHOOK_LOG_BODY_RETENTION_DAYS", "400");
-    vi.stubEnv("WEBHOOK_LOG_ROW_RETENTION_DAYS", String(RETENCAO_TETO_DIAS));
+    vi.stubEnv("WEBHOOK_LOG_ROW_RETENTION_DAYS", String(MAX_RETENTION_DAYS));
 
     const { env, avisos: notices } = await loadEnv();
 
     expect(env.WEBHOOK_LOG_BODY_RETENTION_DAYS).toBe(400);
-    expect(env.WEBHOOK_LOG_ROW_RETENTION_DAYS).toBe(RETENCAO_TETO_DIAS);
+    expect(env.WEBHOOK_LOG_ROW_RETENTION_DAYS).toBe(MAX_RETENTION_DAYS);
     expect(notices.filter((a) => a.includes("acima do teto"))).toEqual([]);
   });
 
@@ -113,7 +113,7 @@ function cutAgoDays(value: string, days: number, now: number): boolean {
 describe("the pruning cut has the same roof", () => {
   it("1e9 does not throw RangeError and 9999999 does not become year −25353: both cut to the ceiling", async () => {
     const cortes: string[] = [];
-    const r = await podarArquivoDeWebhooks(adminThatNotesCortes(cortes), {
+    const r = await pruneWebhookArchive(adminThatNotesCortes(cortes), {
       diasComCorpo: 1e9,
       diasParaApagar: 9999999,
     });
@@ -121,13 +121,13 @@ describe("the pruning cut has the same roof", () => {
     expect(r).toEqual({ esvaziadas: 0, apagadas: 0, temMais: false });
     expect(cortes).toHaveLength(2);
     const now = Date.now();
-    expect(cutAgoDays(cortes[0] ?? "", RETENCAO_TETO_DIAS, now)).toBe(true);
-    expect(cutAgoDays(cortes[1] ?? "", RETENCAO_TETO_DIAS, now)).toBe(true);
+    expect(cutAgoDays(cortes[0] ?? "", MAX_RETENTION_DAYS, now)).toBe(true);
+    expect(cutAgoDays(cortes[1] ?? "", MAX_RETENTION_DAYS, now)).toBe(true);
   });
 
   it("deadline WITHIN the interval passes intact — the ceiling does not shorten what is reasonable", async () => {
     const cortes: string[] = [];
-    await podarArquivoDeWebhooks(adminThatNotesCortes(cortes), {
+    await pruneWebhookArchive(adminThatNotesCortes(cortes), {
       diasComCorpo: 90,
       diasParaApagar: 400,
     });

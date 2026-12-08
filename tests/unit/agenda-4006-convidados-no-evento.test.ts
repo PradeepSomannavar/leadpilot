@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type AgendamentoParaGoogle,
-  type EventoDoGoogle,
-  paraEventoDoGoogle,
-  participantesDoAgendamento,
+  type AppointmentForGoogle,
+  type GoogleEvent,
+  toGoogleEvent,
+  appointmentAttendees,
 } from "@/lib/agenda/google/evento";
 import { delta, localProjection } from "@/lib/agenda/google/sync-model";
 
@@ -18,7 +18,7 @@ const TEAM = [
   { email: "closer@deskcomm.test", nome: null },
 ];
 
-function appointment(overwrites: Partial<AgendamentoParaGoogle> = {}): AgendamentoParaGoogle {
+function appointment(overwrites: Partial<AppointmentForGoogle> = {}): AppointmentForGoogle {
   return {
     id: APPOINTMENT,
     organization_id: ORG,
@@ -39,7 +39,7 @@ const BLOCK_OF_DEAL =
 
 describe("#4006 · team guests at the event", () => {
   it("the team's TWO guests enter the event, in addition to the form and email entered", () => {
-    const participants = participantesDoAgendamento({
+    const participants = appointmentAttendees({
       contactEmail: "rosa@clinica.test",
       contactName: "Rosa",
       guestEmail: "acompanhante@clinica.test",
@@ -52,7 +52,7 @@ describe("#4006 · team guests at the event", () => {
       "closer@deskcomm.test",
     ]);
 
-    const body = paraEventoDoGoogle(appointment({ participantes: participants }));
+    const body = toGoogleEvent(appointment({ participantes: participants }));
     expect((body.attendees ?? []).map((p) => p.email)).toEqual([
       "rosa@clinica.test",
       "acompanhante@clinica.test",
@@ -64,7 +64,7 @@ describe("#4006 · team guests at the event", () => {
   });
 
   it("manual email keeps coming in, and the same address twice doesn't duplicate attendee", () => {
-    const participants = participantesDoAgendamento({
+    const participants = appointmentAttendees({
       contactEmail: null,
       guestEmail: "closer@deskcomm.test",
 
@@ -78,7 +78,7 @@ describe("#4006 · team guests at the event", () => {
   });
 
   it("Empty email or just space does not become an attendee (it is not invited, it is a clean field)", () => {
-    const participants = participantesDoAgendamento({
+    const participants = appointmentAttendees({
       contactEmail: null,
       guestEmail: "   ",
       teamGuests: [{ email: "  ", nome: null }, { email: "sdr@deskcomm.test" }],
@@ -87,12 +87,12 @@ describe("#4006 · team guests at the event", () => {
   });
 
   it("the description takes the business block AFTER the text the person wrote", () => {
-    const body = paraEventoDoGoogle(appointment({ contexto_do_negocio: BLOCK_OF_DEAL }));
+    const body = toGoogleEvent(appointment({ contexto_do_negocio: BLOCK_OF_DEAL }));
     expect(body.description).toBe(`Alinhar proposta\n\n${BLOCK_OF_DEAL}`);
   });
 
   it("commitment without linked deal DOES NOT invent block", () => {
-    const body = paraEventoDoGoogle(appointment({ contexto_do_negocio: "" }));
+    const body = toGoogleEvent(appointment({ contexto_do_negocio: "" }));
     expect(body.description).toBe("Alinhar proposta");
   });
 
@@ -103,16 +103,16 @@ describe("#4006 · team guests at the event", () => {
         convidados_da_equipe: TEAM,
         convidados_equipe_ids: [SDR, CLOSER],
         team_guest_user_ids: [SDR, CLOSER],
-      } as Partial<AgendamentoParaGoogle>),
+      } as Partial<AppointmentForGoogle>),
     );
     expect(withTeam.outbound.guest).not.toBe(withoutTeam.outbound.guest);
   });
 
   it("the list published in deskcomm_guests is what allows you to uninvite later", () => {
-    const body = paraEventoDoGoogle(
+    const body = toGoogleEvent(
       appointment({
         convidados_equipe_ids: [SDR, CLOSER],
-      } as Partial<AgendamentoParaGoogle>),
+      } as Partial<AppointmentForGoogle>),
     );
     expect(body.extendedProperties?.private?.deskcomm_guests).toBe(`${SDR},${CLOSER}`);
 
@@ -129,9 +129,9 @@ describe("#4006 · editing the appointment changes attendees without ruining the
 
       { email: "convidado-do-google@externo.test" },
     ],
-  } as unknown as EventoDoGoogle;
+  } as unknown as GoogleEvent;
 
-  const withTeamRemoved = (): AgendamentoParaGoogle =>
+  const withTeamRemoved = (): AppointmentForGoogle =>
     appointment({
       contact_email: null,
       contact_nome: null,
@@ -139,7 +139,7 @@ describe("#4006 · editing the appointment changes attendees without ruining the
       convidados_da_equipe: [{ email: "sdr@deskcomm.test", nome: "SDR" }],
       convidados_equipe_ids: [SDR],
       team_guest_user_ids: [SDR],
-    } as Partial<AgendamentoParaGoogle>);
+    } as Partial<AppointmentForGoogle>);
 
   it("whoever left the team is UNinvited; whoever stayed keeps the RSVP", () => {
     const patch = delta(
@@ -173,7 +173,7 @@ describe("#4006 · editing the appointment changes attendees without ruining the
 
     const second = delta(
       withTeamRemoved() as never,
-      { ...event, attendees: first.attendees } as unknown as EventoDoGoogle,
+      { ...event, attendees: first.attendees } as unknown as GoogleEvent,
       null,
       ["guest"],
       false,
@@ -203,14 +203,14 @@ describe("#4006 · editing the appointment changes attendees without ruining the
       extendedProperties: {
         private: { deskcomm_org: ORG, deskcomm_appointment: APPOINTMENT, ...privateValue },
       },
-    }) as unknown as EventoDoGoogle;
+    }) as unknown as GoogleEvent;
 
-  const withoutTeam = (): AgendamentoParaGoogle =>
+  const withoutTeam = (): AppointmentForGoogle =>
     appointment({
       contact_email: null,
       contact_nome: null,
       guest_email: "acompanhante@clinica.test",
-    } as Partial<AgendamentoParaGoogle>);
+    } as Partial<AppointmentForGoogle>);
 
   it("event already published and appointment without team: change the guest without launching", () => {
     const patch = delta(withoutTeam() as never, eventPublished({}), null, ["guest"], false, {

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/test";
-import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
-const credentials = credenciaisSupabaseDeTeste();
+import { waitForRevealOnLoads, test, expect, type Page } from "./helpers/test";
+import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
+const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
@@ -42,11 +42,11 @@ test("interface per member updates live, preserves form and invitation applies s
   const users: string[] = [];
   const orgs: string[] = [];
   const memberContext = await browser.newContext();
-  memberContext.on("page", esperarARevelacaoNasCargas);
+  memberContext.on("page", waitForRevealOnLoads);
   const otherContext = await browser.newContext();
-  otherContext.on("page", esperarARevelacaoNasCargas);
+  otherContext.on("page", waitForRevealOnLoads);
   const guestContext = await browser.newContext();
-  guestContext.on("page", esperarARevelacaoNasCargas);
+  guestContext.on("page", waitForRevealOnLoads);
   try {
     for (const email of emails) {
       const { data: date, error } = await db.auth.admin.createUser({

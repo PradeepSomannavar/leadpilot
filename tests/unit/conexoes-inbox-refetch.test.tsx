@@ -6,7 +6,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
-vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomaticoAtivo: () => ({ data: true }) }));
+vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomationEnabled: () => ({ data: true }) }));
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: ({ conversation }: { conversation: { id: string } }) => (
     <div data-testid="linha">{conversation.id}</div>
@@ -16,7 +16,7 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: () => ({ status: "subscribed", ultimaEntrega: { current: null } }),
 }));
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
-  useRefetchDeSeguranca: () => ({
+  useSafetyRefetch: () => ({
     divergencias: 0,
     ultimaDivergencia: null,
     ultimaVerificacao: null,

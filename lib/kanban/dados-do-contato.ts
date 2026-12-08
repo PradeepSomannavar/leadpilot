@@ -1,10 +1,10 @@
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
+import { linksToDisplay } from "@/lib/leads/links-de-contato";
 import type { Lead } from "@/lib/types/leads";
 
 type ContactData = Pick<Lead, "contact_phone" | "contact_email" | "contact_links">;
 
 
-export interface LinhaDoContatoNoQuadro {
+export interface BoardContactRow {
   id: string;
   phone_number: string | null;
   email: string | null;
@@ -13,11 +13,11 @@ export interface LinhaDoContatoNoQuadro {
 }
 
 
-export function anexarDadosDoContato(leads: Lead[], contacts: LinhaDoContatoNoQuadro[]): Lead[] {
+export function attachContactData(leads: Lead[], contacts: BoardContactRow[]): Lead[] {
   const byContact = new Map<string, ContactData>();
   for (const contact of contacts) {
     if (contact.is_anonymized) continue;
-    const links = linksParaExibir(contact.custom_fields);
+    const links = linksToDisplay(contact.custom_fields);
     const data: ContactData = {
       ...(contact.phone_number ? { contact_phone: contact.phone_number } : {}),
       ...(contact.email ? { contact_email: contact.email } : {}),

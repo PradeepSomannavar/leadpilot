@@ -1,8 +1,8 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { csvDaLista, entraNaLista, resumoDaLista, situacaoDaEmpresa } from "@/lib/prospecting/exportar";
-import { lerListaDaCampanha } from "@/lib/prospecting/exportar-leitura";
+import { listCsv, qualifiesForList, listSummary, companyStatus } from "@/lib/prospecting/exportar";
+import { readCampaignList } from "@/lib/prospecting/exportar-leitura";
 
 
 
@@ -157,8 +157,8 @@ describe("the campaign list in a real bank", () => {
   });
 
   it("the summary only tells what this organization is about, with the right reason", async () => {
-    const list = await lerListaDaCampanha(pool, ORG, CAMPAIGN);
-    expect(resumoDaLista(list)).toEqual({
+    const list = await readCampaignList(pool, ORG, CAMPAIGN);
+    expect(listSummary(list)).toEqual({
       total: 9,
 
 
@@ -169,9 +169,9 @@ describe("the campaign list in a real bank", () => {
   });
 
   it("the entire list takes each company with the situation that the bank confirms", async () => {
-    const list = await lerListaDaCampanha(pool, ORG, CAMPAIGN);
-    const leave = list.filter((c) => entraNaLista(c, "todas"));
-    expect(leave.map((c) => [c.data.name, situacaoDaEmpresa(c)])).toEqual([
+    const list = await readCampaignList(pool, ORG, CAMPAIGN);
+    const leave = list.filter((c) => qualifiesForList(c, "todas"));
+    expect(leave.map((c) => [c.data.name, companyStatus(c)])).toEqual([
       ["Respondeu Sim", "respondeu"],
       ["Sem Resposta", "abordada"],
       ["Vizinha Principal", "not contacted"],
@@ -180,7 +180,7 @@ describe("the campaign list in a real bank", () => {
       ["Falhou Sem Envio", "send not confirmed"],
       ["Na Fila", "not contacted"],
     ]);
-    const csv = csvDaLista(leave, { comSituacao: true });
+    const csv = listCsv(leave, { comSituacao: true });
     expect(csv).not.toContain("Bloqueada Extra");
     expect(csv).not.toContain(TEL.bloqueadaCandidato);
     expect(csv).not.toContain("Apagada");
@@ -188,8 +188,8 @@ describe("the campaign list in a real bank", () => {
   });
 
   it("the list of those not addressed also does not include those who were vetoed", async () => {
-    const list = await lerListaDaCampanha(pool, ORG, CAMPAIGN);
-    expect(list.filter((c) => entraNaLista(c, "nao_abordadas")).map((c) => c.data.name)).toEqual([
+    const list = await readCampaignList(pool, ORG, CAMPAIGN);
+    expect(list.filter((c) => qualifiesForList(c, "nao_abordadas")).map((c) => c.data.name)).toEqual([
       "Vizinha Principal",
       "Vizinha Extra",
       "Na Fila",
@@ -197,6 +197,6 @@ describe("the campaign list in a real bank", () => {
   });
 
   it("another organization, knowing the campaign id, does not read anything", async () => {
-    expect(await lerListaDaCampanha(pool, ORG_B, CAMPAIGN)).toEqual([]);
+    expect(await readCampaignList(pool, ORG_B, CAMPAIGN)).toEqual([]);
   });
 });

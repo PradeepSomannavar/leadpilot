@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { GRAUS } from "@/lib/branding/rampa";
+import { GRADES } from "@/lib/branding/rampa";
 
 const ROOT = process.cwd();
 const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
@@ -23,7 +23,7 @@ function blockOf(selector: string): Map<string, string> {
   throw new Error(`o bloco \`${selector}\` não fecha`);
 }
 
-const RAMP = new Set(GRAUS.map((g) => `--color-accent-${g}`));
+const RAMP = new Set(GRADES.map((g) => `--color-accent-${g}`));
 
 describe("clear theme scalable into subtree", () => {
   it("exists — `:root` only matches <html>", () => {
