@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "casos-vivos", "chat");
+const EVIDENCE = path.join(process.cwd(), "evidence", "live-cases", "chat");
 
 const WAIT = 60_000;
 

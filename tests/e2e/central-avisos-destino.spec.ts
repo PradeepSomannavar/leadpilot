@@ -167,7 +167,7 @@ test("viewer still has no access to the Central API and bearer does not authenti
 
 test("returning to automatic refuses colleague and respects the bank's real CAS", async ({ page, browser }) => {
   test.setTimeout(180_000);
-  const evidenceLocal = "evidence/atendimento-cercas";
+  const evidenceLocal = "evidence/customer-service-fences";
   mkdirSync(evidenceLocal, { recursive: true });
   const org = orgs[0]!;
   const conversationLocal = conversations[2]!;

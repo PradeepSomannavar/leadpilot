@@ -9,7 +9,7 @@ import { goToAppointmentWeek } from "./helpers/agenda-semana-integra";
 const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
 const AGENTEPATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "calendario");
+const EVIDENCE = path.join(process.cwd(), "evidence", "calendar");
 
 interface credentials {
   password: string;

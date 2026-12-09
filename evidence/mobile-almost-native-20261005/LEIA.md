@@ -91,23 +91,23 @@ recoverable is to hit your neighbor.
 
 ### 360px — the floor of the `mobile` range declared in the strategy (360–767)
 
-![Inbox in 360px: search and chips with 44px, scrollable tab row with indicator, and the tab bar in the footer with "Inbox" lit](evidence/celular-quase-nativo-20261005/360-inbox.png)
+![Inbox in 360px: search and chips with 44px, scrollable tab row with indicator, and the tab bar in the footer with "Inbox" lit](evidence/mobile-almost-native-20261005/360-inbox.png)
 
-![Funnels in 360px: the footer tab bar with "Funnels" lit and filled icon, content ending above it](evidence/celular-quase-nativo-20261005/360-funis.png)
+![Funnels in 360px: the footer tab bar with "Funnels" lit and filled icon, content ending above it](evidence/mobile-almost-native-20261005/360-funis.png)
 
-![Agenda in 360px: Google card stacked, date in two uncut lines, separate avatars, history tabs in one line, and the notice in the footer instead of covering the top bar](evidence/celular-quase-nativo-20261005/360-agenda.png)
+![Agenda in 360px: Google card stacked, date in two uncut lines, separate avatars, history tabs in one line, and the notice in the footer instead of covering the top bar](evidence/mobile-almost-native-20261005/360-agenda.png)
 
-![Panel in 360px: the error state with icon, explanation and "Try again", instead of the loose red phrase](evidence/celular-quase-nativo-20261005/360-painel.png)
+![Panel in 360px: the error state with icon, explanation and "Try again", instead of the loose red phrase](evidence/mobile-almost-native-20261005/360-painel.png)
 
 ### 390px — iPhone 12/13/14, the width that the other ~20 specs in the repo use
 
-![Inbox em 390px](evidence/celular-quase-nativo-20261005/390-inbox.png)
+![Inbox em 390px](evidence/mobile-almost-native-20261005/390-inbox.png)
 
-![Funis em 390px](evidence/celular-quase-nativo-20261005/390-funis.png)
+![Funis em 390px](evidence/mobile-almost-native-20261005/390-funis.png)
 
-![Agenda em 390px](evidence/celular-quase-nativo-20261005/390-agenda.png)
+![Agenda em 390px](evidence/mobile-almost-native-20261005/390-agenda.png)
 
-![Panel at 390px](evidence/celular-quase-nativo-20261005/390-painel.png)
+![Panel at 390px](evidence/mobile-almost-native-20261005/390-painel.png)
 
 ## The footer contract, measured on the screen
 

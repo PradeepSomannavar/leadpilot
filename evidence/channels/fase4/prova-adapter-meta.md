@@ -1,6 +1,6 @@
 # The official adapter talks to Meta — Phase 3b
 
-Literal output in [adapter-meta-real.txt](evidence/canais/fase4/adapter-meta-real.txt):
+Literal output in [adapter-meta-real.txt](evidence/channels/fase4/adapter-meta-real.txt):
 
 ```
 isConfigured: true

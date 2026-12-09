@@ -11,7 +11,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const EVIDENCE = path.join(
   process.cwd(),
-  process.env.CANAIS_EVIDENCE_DIR ?? "evidence/canais/baseline",
+  process.env.CANAIS_EVIDENCE_DIR ?? "evidence/channels/baseline",
 );
 fs.mkdirSync(EVIDENCE, { recursive: true });
 

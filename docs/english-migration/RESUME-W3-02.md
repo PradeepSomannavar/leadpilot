@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–003 verified
+# W3-02 checkpoint — chunks 001–004 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -80,6 +80,18 @@
   temp; apply each **before its chunk**, in original order. 006/007 use pre-move
   evidence filenames. Chunk 010 patch is also prepared and unapplied.
   Next: chunk 004 / entries 31–40.
+- Chunk 003 committed/pushed as **`9811e8cdb9`**.
+- Resumed on 2026-12-09: chunk 004's eight manual reference repairs were
+  already present; no running process or chunk004 ledger existed.
+  Started its dry/apply/typecheck/preservation pipeline once, with
+  `MIGRATION_CHUNK=004`. Check `chunk004-exits.json` before any restart.
+- Two read-only agents now prepare exact manual-reference patches for
+  upcoming library-directory chunks 011–014, in parallel with ordered moves.
+- Chunk 004 accepted: entries 31–40 / 231 files moved, all stage exits 0.
+  Eight split evidence-path repairs included. Preservation audit: 23 changed
+  code files, no non-literal syntax changes, no URL/route changes. Verified all
+  ten destinations exist and their old roots do not; calendar evidence guard
+  does not silently bypass its renamed directory. Next: chunk 005 / entries 41–50.
 - Verification policy: one typecheck + reference/diff review per accepted chunk,
   commit/push meaningful chunks; final W3-02 lint/unit/build once, then affected
   reruns only. Keep stage exits and raw logs so restarts do not repeat completed work.

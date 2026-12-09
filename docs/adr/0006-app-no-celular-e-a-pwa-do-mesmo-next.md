@@ -22,7 +22,7 @@ What already exists, verified at `b89b5a085` (the paths are the source of truth 
 | Notification service worker | `public/notify-sw.js`, registered by `lib/notifications/service_worker.ts` | notification tray, click to open the conversation, `push` event |
 | Web Push | `lib/notifications/web_push.ts`, `lib/notifications/vapid.ts`, `app/api/v1/notifications/push/route.ts`, `lib/notifications/push_client.ts` | works when `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are set in `.env`; the kit leaves the pair **empty** (`hostgator-setup-kit/install.sh`) and `update.sh` does not generate it |
 | Notifications screen | `app/app/settings/notifications/page.tsx` | accurately reports whether push is available (`vapidPronto()`) |
-| Mobile shell | `components/shell/BarraInferior.tsx` (tab bar), `components/shell/MobileSidebar.tsx`, `lib/ui/rodape-ocupado.tsx`, `viewportFit: "cover"` in `app/layout.tsx` | safe area and a 44 px minimum; measurements in `evidence/celular-quase-nativo-20261005/LEIA.md` |
+| Mobile shell | `components/shell/BarraInferior.tsx` (tab bar), `components/shell/MobileSidebar.tsx`, `lib/ui/rodape-ocupado.tsx`, `viewportFit: "cover"` in `app/layout.tsx` | safe area and a 44 px minimum; measurements in `evidence/mobile-almost-native-20261005/LEIA.md` |
 
 In other words, the product is already almost an installable PWA. It needs a few finishing touches
 (a VAPID key pair generated during installation, an iPhone icon, a complete manifest, and a guided

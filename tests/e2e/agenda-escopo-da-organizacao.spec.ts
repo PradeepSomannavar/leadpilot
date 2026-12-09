@@ -87,5 +87,5 @@ test("member of two organizations sees only the types of the active organization
     `a Agenda da org B ofereceu "${d.tipo_a.nome}", que ficou para trás na troca`,
   ).not.toContain(d.tipo_a.nome);
 
-  await page.screenshot({ path: "evidence/calendario/d4-agenda-escopo-org-b.png", fullPage: true });
+  await page.screenshot({ path: "evidence/calendar/d4-agenda-escopo-org-b.png", fullPage: true });
 });

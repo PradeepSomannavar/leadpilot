@@ -1,4 +1,4 @@
-# evidence/canais/ — channel seam evidence (WhatsApp Official API)
+# evidence/channels/ — channel seam evidence (WhatsApp Official API)
 
 Index of artifacts from branch `feat/canais-oficial`. Plan:
 `docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md` · Registration:
@@ -24,18 +24,18 @@ destroys the only copy.
 
 | Archive | What proves |
 |---|---|
-| `evidence/canais/baseline/01-login.png` | login with real account (`.e2e-creds.json`), MFA TOTP included |
-| `evidence/canais/baseline/02-qr.png` | connect WhatsApp screen with WAHA QR rendered |
-| `evidence/canais/baseline/03-inbox.png` | inbox loaded with real conversation |
-| `evidence/canais/baseline/04-texto-enviado.png` | text message sent **via inbox** (not via API) |
-| `evidence/canais/baseline/05-audio-enviado.png` | audio sent by inbox — the multimodal path before the seam |
-| `evidence/canais/baseline/06-followup.png` | follow-up scheduled via screen |
-| `evidence/canais/baseline/07-radar.png` | Risk Radar loaded with the cooled request |
+| `evidence/channels/baseline/01-login.png` | login with real account (`.e2e-creds.json`), MFA TOTP included |
+| `evidence/channels/baseline/02-qr.png` | connect WhatsApp screen with WAHA QR rendered |
+| `evidence/channels/baseline/03-inbox.png` | inbox loaded with real conversation |
+| `evidence/channels/baseline/04-texto-enviado.png` | text message sent **via inbox** (not via API) |
+| `evidence/channels/baseline/05-audio-enviado.png` | audio sent by inbox — the multimodal path before the seam |
+| `evidence/channels/baseline/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/baseline/07-radar.png` | Risk Radar loaded with the cooled request |
 
 Re-generate (points to ANOTHER folder — never to `baseline/`):
 
 ```bash
-CANAIS_EVIDENCE_DIR=evidence/canais/task4 \
+CANAIS_EVIDENCE_DIR=evidence/channels/task4 \
   pnpm exec playwright test --config tests/journeys/playwright.config.ts
 ```
 
@@ -54,7 +54,7 @@ Leaves `before_send_traces.trace` (array `jsonb`), which is only written in agen
 turno: `npx tsx scripts/provoke-agent-turn.ts`. Re-gerar o CSV:
 
 ```bash
-psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e order by t.created_at, (e->>'gate')) to 'evidence/canais/<task>/gates.csv' csv header"
+psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e order by t.created_at, (e->>'gate')) to 'evidence/channels/<task>/gates.csv' csv header"
 ```
 
 ### `unit.txt` — the unitary suite
@@ -80,8 +80,8 @@ classification is at `HANDOFF-canais-oficial.md`, Caveat 3.
 
 ```bash
 set -o pipefail
-E2E_PORT=3007 pnpm exec playwright test --workers=1 2>&1 | tee evidence/canais/baseline/e2e.txt
-echo "exit=$?" >> evidence/canais/baseline/e2e.txt
+E2E_PORT=3007 pnpm exec playwright test --workers=1 2>&1 | tee evidence/channels/baseline/e2e.txt
+echo "exit=$?" >> evidence/channels/baseline/e2e.txt
 ```
 
 `$?` is only valid with `pipefail` on (otherwise it is the exit of `tee`). And **don't** exchange for
@@ -97,30 +97,30 @@ aborts the entire suite instead of running against another session's process.
 ## `task1/` — the journey re-lived after `banRisk` (Task 1)
 
 Same 7 stops, same instrument, new build served on the 3007. Exists for a question
-just: **did the string change?** Measured response — `diff evidence/canais/baseline/gates.csv
-evidence/canais/task1/gates.csv` sai **vazio** (exit 0).
+just: **did the string change?** Measured response — `diff evidence/channels/baseline/gates.csv
+evidence/channels/task1/gates.csv` sai **vazio** (exit 0).
 
 | Archive | Which proves, now with `banRisk` in the engine |
 |---|---|
-| `evidence/canais/task1/01-login.png` | login + MFA keep logging into real account |
-| `evidence/canais/task1/02-qr.png` | conectar WhatsApp segue renderizando o QR do WAHA |
-| `evidence/canais/task1/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/canais/task1/04-texto-enviado.png` | text sent via inbox — the sending path did not regress |
-| `evidence/canais/task1/05-audio-enviado.png` | audio sent by inbox — multimodal intact |
-| `evidence/canais/task1/06-followup.png` | follow-up scheduled via screen |
-| `evidence/canais/task1/07-radar.png` | Radar de Risco carregado (**byte-a-byte igual** ao da baseline) |
+| `evidence/channels/task1/01-login.png` | login + MFA keep logging into real account |
+| `evidence/channels/task1/02-qr.png` | conectar WhatsApp segue renderizando o QR do WAHA |
+| `evidence/channels/task1/03-inbox.png` | inbox carrega as conversas do tenant |
+| `evidence/channels/task1/04-texto-enviado.png` | text sent via inbox — the sending path did not regress |
+| `evidence/channels/task1/05-audio-enviado.png` | audio sent by inbox — multimodal intact |
+| `evidence/channels/task1/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/task1/07-radar.png` | Radar de Risco carregado (**byte-a-byte igual** ao da baseline) |
 
 The screenshots are **not** byte-for-byte the same as the baseline and they shouldn't be: the journey
 runs on the same database and adds data (the conversation has the text and audio of the execution
 previous, and the "Remind" button became "Active reminder" because the baseline follow-up
-still alive). Only `evidence/canais/task1/07-radar.png` came out identical in bytes. What if
+still alive). Only `evidence/channels/task1/07-radar.png` came out identical in bytes. What if
 Compare here is interface layout and state, not hash.
 
 **`gates.csv`'s query gained scope** — `before_send_traces` is cumulative, and the version
 without filter it would add the shifts of all tasks into a single diff:
 
 ```bash
-psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e where t.created_at = (select max(created_at) from before_send_traces) order by t.created_at, (e->>'gate')) to 'evidence/canais/<task>/gates.csv' csv header"
+psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e where t.created_at = (select max(created_at) from before_send_traces) order by t.created_at, (e->>'gate')) to 'evidence/channels/<task>/gates.csv' csv header"
 ```
 
 One shift versus one shift — which is the scope in which the baseline was recorded.
@@ -137,15 +137,15 @@ process that was in 3007 served a build of 13:16, before everything, and was tak
 
 | Archive | Which proves, now with the handler behind the seam |
 |---|---|
-| `evidence/canais/task4/01-login.png` | login + MFA entram na conta real |
-| `evidence/canais/task4/02-qr.png` | Connections continues to show the real state of the session WAHA |
-| `evidence/canais/task4/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/canais/task4/04-texto-enviado.png` | text sent via inbox — same outcome as baseline (`Falhou`, seed contact without phone) |
-| `evidence/canais/task4/05-audio-enviado.png` | audio sent via inbox — the media branch of `adapter.send` |
-| `evidence/canais/task4/06-followup.png` | follow-up scheduled via screen |
-| `evidence/canais/task4/07-radar.png` | Radar de Risco carregado |
-| `evidence/canais/task4/08-envio-real.png` | **what was missing:** manual sending via inbox that goes through the entire `adapter.send` and reaches WAHA — bubble with ✓, not `Falhou` |
-| `evidence/canais/task4/gates.csv` | the chain `before_send` of a REAL AI turn, **identical** to that of the baseline (`diff` empty, exit 0) |
+| `evidence/channels/task4/01-login.png` | login + MFA entram na conta real |
+| `evidence/channels/task4/02-qr.png` | Connections continues to show the real state of the session WAHA |
+| `evidence/channels/task4/03-inbox.png` | inbox carrega as conversas do tenant |
+| `evidence/channels/task4/04-texto-enviado.png` | text sent via inbox — same outcome as baseline (`Falhou`, seed contact without phone) |
+| `evidence/channels/task4/05-audio-enviado.png` | audio sent via inbox — the media branch of `adapter.send` |
+| `evidence/channels/task4/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/task4/07-radar.png` | Radar de Risco carregado |
+| `evidence/channels/task4/08-envio-real.png` | **what was missing:** manual sending via inbox that goes through the entire `adapter.send` and reaches WAHA — bubble with ✓, not `Falhou` |
+| `evidence/channels/task4/gates.csv` | the chain `before_send` of a REAL AI turn, **identical** to that of the baseline (`diff` empty, exit 0) |
 
 ### Why `08` exists — `gates.csv` doesn't cover what 4d refactored
 
@@ -197,14 +197,14 @@ exit identical to the baseline, and exit.
 
 | Archive | What proves |
 |---|---|
-| `evidence/canais/task5/01-login.png` | login + MFA on the real account, with the HEAD build |
-| `evidence/canais/task5/02-qr.png` | Connections showing actual session state WAHA |
-| `evidence/canais/task5/03-inbox.png` | inbox loads the 3 tenant conversations |
-| `evidence/canais/task5/04-texto-enviado.png` | text sent by inbox |
-| `evidence/canais/task5/05-audio-enviado.png` | audio sent by inbox |
-| `evidence/canais/task5/06-followup.png` | follow-up scheduled via screen |
-| `evidence/canais/task5/07-radar.png` | Risk Radar loaded |
-| `evidence/canais/task5/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) — `pacing,pass`, without `skipped`, because the channel is WAHA |
+| `evidence/channels/task5/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/channels/task5/02-qr.png` | Connections showing actual session state WAHA |
+| `evidence/channels/task5/03-inbox.png` | inbox loads the 3 tenant conversations |
+| `evidence/channels/task5/04-texto-enviado.png` | text sent by inbox |
+| `evidence/channels/task5/05-audio-enviado.png` | audio sent by inbox |
+| `evidence/channels/task5/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/task5/07-radar.png` | Risk Radar loaded |
+| `evidence/channels/task5/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) — `pacing,pass`, without `skipped`, because the channel is WAHA |
 
 Build served: `BUILD_ID etodPjlZdqc6OfLt3T50q` (made **after** the `main` merge, which
 previous build — `4W3v83yHSysyCUIj3YQLD` — did not contain it). Worker restarted before shift:
@@ -227,14 +227,14 @@ can change** — and that's what this folder measures.
 
 | Archive | What proves |
 |---|---|
-| `evidence/canais/task6/01-login.png` | login + MFA on the real account, with the HEAD build |
-| `evidence/canais/task6/02-qr.png` | Connections showing actual session state WAHA |
-| `evidence/canais/task6/03-inbox.png` | inbox loads tenant conversations |
-| `evidence/canais/task6/04-texto-enviado.png` | text sent via inbox — now with the adapter resolved by the column |
-| `evidence/canais/task6/05-audio-enviado.png` | audio sent via inbox — `adapter.send` media branch |
-| `evidence/canais/task6/06-followup.png` | follow-up scheduled via screen |
-| `evidence/canais/task6/07-radar.png` | Risk Radar loaded |
-| `evidence/canais/task6/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
+| `evidence/channels/task6/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/channels/task6/02-qr.png` | Connections showing actual session state WAHA |
+| `evidence/channels/task6/03-inbox.png` | inbox loads tenant conversations |
+| `evidence/channels/task6/04-texto-enviado.png` | text sent via inbox — now with the adapter resolved by the column |
+| `evidence/channels/task6/05-audio-enviado.png` | audio sent via inbox — `adapter.send` media branch |
+| `evidence/channels/task6/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/task6/07-radar.png` | Risk Radar loaded |
+| `evidence/channels/task6/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
 
 Build served: `BUILD_ID 2M1TD9Dp7TONA5qDJ-_Ps`, done after the migration and the two
 literal changes. Worker reset to `HEALTH_PORT=8797` before shift — `before-send.ts`
@@ -275,20 +275,20 @@ turno: `before-send.ts` and `lib/ai/runtime/agent.ts` run there.
 
 | Archive | What proves |
 |---|---|
-| `evidence/canais/fase2/01-login.png` | login + MFA on the real account, with the HEAD build |
-| `evidence/canais/fase2/02-qr.png` | Connections showing actual session state |
-| `evidence/canais/fase2/03-inbox.png` | inbox loads tenant conversations |
-| `evidence/canais/fase2/04-texto-enviado.png` | text sent by inbox |
-| `evidence/canais/fase2/05-audio-enviado.png` | audio sent by inbox — media branch |
-| `evidence/canais/fase2/06-followup.png` | follow-up scheduled via screen |
-| `evidence/canais/fase2/07-radar.png` | Risk Radar loaded |
-| `evidence/canais/fase2/08-envio-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
-| `evidence/canais/fase2/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
-| `evidence/canais/fase2/unit.txt` | unitary suite: 1080✓/1✗ (the ✗ is inherited from `main`) |
-| `evidence/canais/fase2/typecheck.txt` | `tsc --noEmit` exit 0 |
-| `evidence/canais/fase2/lint.txt` | eslint exit 0 — 156 warnings, 0 errors (same as baseline) |
-| `evidence/canais/fase2/lint-channels.txt` | new green lint: 53 known debt files, none new |
-| `evidence/canais/fase2/test-db.txt` | `pnpm test:db` exit 0 — install ✓, update ✓, 373✓/1 skipped |
+| `evidence/channels/fase2/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/channels/fase2/02-qr.png` | Connections showing actual session state |
+| `evidence/channels/fase2/03-inbox.png` | inbox loads tenant conversations |
+| `evidence/channels/fase2/04-texto-enviado.png` | text sent by inbox |
+| `evidence/channels/fase2/05-audio-enviado.png` | audio sent by inbox — media branch |
+| `evidence/channels/fase2/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/fase2/07-radar.png` | Risk Radar loaded |
+| `evidence/channels/fase2/08-envio-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
+| `evidence/channels/fase2/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
+| `evidence/channels/fase2/unit.txt` | unitary suite: 1080✓/1✗ (the ✗ is inherited from `main`) |
+| `evidence/channels/fase2/typecheck.txt` | `tsc --noEmit` exit 0 |
+| `evidence/channels/fase2/lint.txt` | eslint exit 0 — 156 warnings, 0 errors (same as baseline) |
+| `evidence/channels/fase2/lint-channels.txt` | new green lint: 53 known debt files, none new |
+| `evidence/channels/fase2/test-db.txt` | `pnpm test:db` exit 0 — install ✓, update ✓, 373✓/1 skipped |
 
 ### Temporary state of the actual send — applied and rolled back (declared)
 
@@ -309,8 +309,8 @@ It proves that the media branch arrived at the channel with the right session, o
 
 | Artifact | What proves |
 |---|---|
-| `evidence/canais/fase3a/prova-erros-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
-| `evidence/canais/fase3a/envio-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
+| `evidence/channels/fase3a/prova-erros-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
+| `evidence/channels/fase3a/envio-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
 
 Re-gerar o segundo: `pnpm exec tsx --env-file=.env.local scripts/spike-send-template.ts`.
 There are **two** real messages on a person's cell phone — don't do it in a loop.

@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const FOLDER = path.join(ROOT, "evidence", "calendario");
+const FOLDER = path.join(ROOT, "evidence", "calendar");
 const DECLARATION = /^\s*prova-em-tela:\s*(\S+)\s*$/gim;
 
 function hasTestAlive(source: string): boolean {

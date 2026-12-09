@@ -10,7 +10,7 @@ import { usablePublicUrl } from "../../lib/escalacao/url-publica";
 import { loadEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "casos-vivos", "aviso");
+const EVIDENCE = path.join(process.cwd(), "evidence", "live-cases", "aviso");
 const WAIT = 60_000;
 const NUMERODAEQUIPE = "+5531988887777";
 

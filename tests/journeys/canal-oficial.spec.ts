@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 const EVIDENCE = path.join(
   process.cwd(),
-  process.env.CANAIS_EVIDENCE_DIR ?? "evidence/canais/fase5",
+  process.env.CANAIS_EVIDENCE_DIR ?? "evidence/channels/fase5",
 );
 fs.mkdirSync(EVIDENCE, { recursive: true });
 

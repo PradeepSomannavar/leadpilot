@@ -60,11 +60,11 @@
 
 **Files:**
 - Create: `HANDOFF-canais-oficial.md`
-- Create: `evidence/canais/baseline/` (screenshots + traces)
+- Create: `evidence/channels/baseline/` (screenshots + traces)
 
 **Interfaces:**
 - Consumes: nothing (it's the first).
-- Produces: `evidence/canais/baseline/` — the benchmark against which **every** subsequent task compares.
+- Produces: `evidence/channels/baseline/` — the benchmark against which **every** subsequent task compares.
 
 > **Why first:** Phases 0–2 do not create any buttons. Proving "it didn't regress" requires a before photo. Without it, "it's the same" is a statement, not a measurement.
 
@@ -104,13 +104,13 @@ defect flake (measured in Task 0.1: 15 reds in parallel, 4 in series).
 ```bash
 set -o pipefail
 
-pnpm run test:unit 2>&1 | tee evidence/canais/baseline/unit.txt
-echo "exit=$?" >> evidence/canais/baseline/unit.txt
+pnpm run test:unit 2>&1 | tee evidence/channels/baseline/unit.txt
+echo "exit=$?" >> evidence/channels/baseline/unit.txt
 
 # E2E_PORT: o config usa reuseExistingServer:false de propósito; se a 3001 estiver
 # ocupada por outro worktree a suíte aborta inteira em vez de testar o build errado.
-E2E_PORT=3007 pnpm exec playwright test --workers=1 2>&1 | tee evidence/canais/baseline/e2e.txt
-echo "exit=$?" >> evidence/canais/baseline/e2e.txt
+E2E_PORT=3007 pnpm exec playwright test --workers=1 2>&1 | tee evidence/channels/baseline/e2e.txt
+echo "exit=$?" >> evidence/channels/baseline/e2e.txt
 ```
 
 Expected: both green. **If something is already red on `main`, STOP** — fix it or register it in HANDOFF before moving on; otherwise you don't know if it broke later.
@@ -119,21 +119,21 @@ Expected: both green. **If something is already red on `main`, STOP** — fix it
 
 Playwright running the frontend with `.e2e-creds.json`'s real account. Screenshot at each stop:
 
-1. login → `evidence/canais/baseline/01-login.png`
-2. conectar WhatsApp (QR aparece) → `evidence/canais/baseline/02-qr.png`
-3. inbox com conversa → `evidence/canais/baseline/03-inbox.png`
-4. send text via inbox → `evidence/canais/baseline/04-texto-enviado.png`
-5. send audio → `evidence/canais/baseline/05-audio-enviado.png`
-6. agendar follow-up → `evidence/canais/baseline/06-followup.png`
-7. Radar de Risco carregado → `evidence/canais/baseline/07-radar.png`
+1. login → `evidence/channels/baseline/01-login.png`
+2. conectar WhatsApp (QR aparece) → `evidence/channels/baseline/02-qr.png`
+3. inbox com conversa → `evidence/channels/baseline/03-inbox.png`
+4. send text via inbox → `evidence/channels/baseline/04-texto-enviado.png`
+5. send audio → `evidence/channels/baseline/05-audio-enviado.png`
+6. agendar follow-up → `evidence/channels/baseline/06-followup.png`
+7. Radar de Risco carregado → `evidence/channels/baseline/07-radar.png`
 
 - [ ] **Step 5: Gravar o trace da cadeia before_send**
 
 `before_send_traces.trace` is a **jsonb array** of `{gate, verdict, code?, detail?}` — not columns. And the table requires `job_id` of `job_queue`: **only records during AI agent shift**, never when manually sent via inbox. Therefore, the Step 4 journey **needs to include a turn for the agent to respond** (send an inbound and let the AI respond), otherwise this CSV comes out empty and proves nothing.
 
 ```bash
-psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e order by t.created_at, (e->>'gate')) to 'evidence/canais/baseline/gates.csv' csv header"
-wc -l evidence/canais/baseline/gates.csv
+psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e order by t.created_at, (e->>'gate')) to 'evidence/channels/baseline/gates.csv' csv header"
+wc -l evidence/channels/baseline/gates.csv
 ```
 
 Expected: **more than 1 line** (the header). If only the header comes, the agent did not rotate — go back to Step 4 and trigger an AI turn before moving on. An empty baseline passes any `diff` and proves nothing.
@@ -147,7 +147,7 @@ This CSV is the hardest test of the plan: **the sequence of evaluated gates cann
 - [ ] **Step 7: Commit**
 
 ```bash
-git add HANDOFF-canais-oficial.md evidence/canais/baseline/
+git add HANDOFF-canais-oficial.md evidence/channels/baseline/
 git commit -m "test(canais): baseline de regressão da jornada WAHA antes do seam"
 ```
 
@@ -668,9 +668,9 @@ Own commit.
 Only now the journey. Before this, nothing came out of `vitest`.
 
 ```bash
-CANAIS_EVIDENCE_DIR=evidence/canais/task4 pnpm exec playwright test --config tests/journeys/playwright.config.ts
-# regravar gates.csv com o filtro do turno da vez (ver README de evidence/canais)
-diff evidence/canais/baseline/gates.csv evidence/canais/task4/gates.csv
+CANAIS_EVIDENCE_DIR=evidence/channels/task4 pnpm exec playwright test --config tests/journeys/playwright.config.ts
+# regravar gates.csv com o filtro do turno da vez (ver README de evidence/channels)
+diff evidence/channels/baseline/gates.csv evidence/channels/task4/gates.csv
 ```
 
 Expected: **`diff` empty** and the green journey. Any different line = regression: stop, find the root cause and **don't commit it**.
@@ -956,7 +956,7 @@ Repeat Task 0 steps 3–5 whole. Phase 0–2 acceptance criteria:
 - [ ] **Step 6: HANDOFF de fechamento + commit**
 
 ```bash
-git add scripts/lint-channels.ts package.json evidence/canais/fase2/ HANDOFF-canais-oficial.md
+git add scripts/lint-channels.ts package.json evidence/channels/fase2/ HANDOFF-canais-oficial.md
 git commit -m "feat(canais): lint reprova nome de provider fora de lib/channels"
 ```
 

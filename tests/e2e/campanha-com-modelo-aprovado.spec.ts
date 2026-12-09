@@ -13,7 +13,7 @@ const ACCOUNT = "ACC-E2E-CAMPANHA";
 const HAS_DOUBLE = process.env.ZERNIO_API_BASE_URL === URL_OF_DOUBLE && process.env.ZERNIO_ACCOUNT_ID === ACCOUNT;
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/campanha-com-modelo-aprovado");
+const EVIDENCE = process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/campaign-with-approved-template");
 
 interface Creds {
   password: string;

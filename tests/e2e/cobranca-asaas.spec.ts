@@ -9,7 +9,7 @@ import { billingDoublePort, startBillingProvider, type FakeBillingProvider } fro
 import { generateCnpj, todayInSaoPaulo } from "./fixtures/provedor-de-cobranca-asaas";
 
 const suffix = randomUUID().slice(0, 8);
-const EVIDENCE = "evidence/cobranca-asaas";
+const EVIDENCE = "evidence/billing-asaas";
 const KEY = ["$aact", "hmlg", `000${randomBytes(24).toString("hex")}`].join("_");
 const PLAN = `Mensal Pix E2E ${suffix}`;
 const COMPANY = `Loja-Asaas-${suffix}`;

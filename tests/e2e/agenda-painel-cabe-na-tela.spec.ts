@@ -163,7 +163,7 @@ test("the schedule list ROLLS, and the latest schedule is reachable — 1280×70
       "painel virou conteúdo de página em vez de sobreposição",
   ).toBe("fixed");
 
-  await page.screenshot({ path: "evidence/calendario/d4-lista-rola-1280x700.png", fullPage: false });
+  await page.screenshot({ path: "evidence/calendar/d4-lista-rola-1280x700.png", fullPage: false });
 });
 
 test("you can CLICK on a schedule — the final test is action, not measurement", async ({ page }) => {
@@ -183,7 +183,7 @@ test("you can CLICK on a schedule — the final test is action, not measurement"
     "cliquei no horário e o painel não avançou para a confirmação",
   ).toBeVisible({ timeout: 15_000 });
 
-  await page.screenshot({ path: "evidence/calendario/d1-painel-cabe-1280.png", fullPage: false });
+  await page.screenshot({ path: "evidence/calendar/d1-painel-cabe-1280.png", fullPage: false });
 });
 
 for (const viewport of [
@@ -230,7 +230,7 @@ for (const viewport of [
       "nasceu transbordo horizontal no Sheet",
     ).toBeLessThanOrEqual(1);
 
-    fs.mkdirSync("evidence/calendario", { recursive: true });
+    fs.mkdirSync("evidence/calendar", { recursive: true });
     await page.screenshot({ path: `evidence/calendario/formulario-confirmar-${viewport.width}x${viewport.height}.png` });
 
     const recording = page.waitForResponse(

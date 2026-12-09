@@ -4,7 +4,7 @@ The authorial source `7ca04fa958186e9471f8723ae9698ae3b7dc7e64` remains in the s
 
 ## Tipos reais
 
-The [generation receipt](../../evidence/automacoes-3267/typegen-real-3522.json) declares the two parents of the merge, the combined baseline hash, and the raw and formatted hashes. A new Postgres 17.11 applied the canonical prelude and the full baseline in installation and upgrade, both with `ON_ERROR_STOP=1`. CLI Supabase 2.122.0 generated `public` twice with identical bytes; both outputs were formatted with candidate Prettier before full copying to `lib/database.types.ts`.
+The [generation receipt](../../evidence/automations-3267/typegen-real-3522.json) declares the two parents of the merge, the combined baseline hash, and the raw and formatted hashes. A new Postgres 17.11 applied the canonical prelude and the full baseline in installation and upgrade, both with `ON_ERROR_STOP=1`. CLI Supabase 2.122.0 generated `public` twice with identical bytes; both outputs were formatted with candidate Prettier before full copying to `lib/database.types.ts`.
 
 Against the main types, the delta is 67 added lines: `automation_rule_contact_claims`, `automation_rule_runs.contact_id` nullable and their relationship. The remaining public contracts and the full member `lead_field_proposals` remain identical. The database itself had a limit of 1 GiB, one CPU and port only on localhost; container and door were removed when finished. No type was adjusted by hand.
 

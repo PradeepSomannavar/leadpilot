@@ -77,7 +77,7 @@ creates the plan product at Stripe.
 The person who notifies the payer is the ruler of the system, and he asks Asaas not to send his notices.
 Even so, whoever pays can also receive the standard warning from Asaas: in the test account, the
 client warning configuration remained on (8 out of 8 warnings with some channel, in
-`evidence/cobranca-asaas/smoke-asaas.txt`), and whether the warning actually arrives has not been measured. Se
+`evidence/billing-asaas/smoke-asaas.txt`), and whether the warning actually arrives has not been measured. Se
 bother you, turn off warnings for that client on the Asaas dashboard.
 
 ## Plans

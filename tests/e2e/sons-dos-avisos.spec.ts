@@ -194,7 +194,7 @@ test("with the website open, the NEW notice asking for people rings; the old one
 
 test("allocation, gain and loss without history arrive from the bank and appear in the app", async ({ page }) => {
   test.setTimeout(180_000);
-  const evidence = path.join(process.cwd(), "evidence", "atendimento-cercas");
+  const evidence = path.join(process.cwd(), "evidence", "customer-service-fences");
   fs.mkdirSync(evidence, { recursive: true });
   async function insert(table: string, values: Record<string, unknown>): Promise<string> {
     const r = await db.from(table).insert(values).select("id").single();

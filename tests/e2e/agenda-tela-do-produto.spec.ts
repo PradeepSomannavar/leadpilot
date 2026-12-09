@@ -154,11 +154,11 @@ test.describe("the Agenda as the product owner uses it", () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/app/agenda");
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: wait });
-    await page.screenshot({ path: "evidence/calendario/tela-do-produto-claro.png", fullPage: true });
+    await page.screenshot({ path: "evidence/calendar/tela-do-produto-claro.png", fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId("tela-agenda")).toBeVisible();
-    await page.screenshot({ path: "evidence/calendario/tela-do-produto-celular.png", fullPage: true });
+    await page.screenshot({ path: "evidence/calendar/tela-do-produto-celular.png", fullPage: true });
 
     const estouro = await page.evaluate(
       () => document.body.scrollWidth - document.documentElement.clientWidth,

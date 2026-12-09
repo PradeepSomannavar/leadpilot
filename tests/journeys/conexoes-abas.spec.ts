@@ -3,7 +3,7 @@ import * as path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-const EVIDENCE = path.join(process.cwd(), "evidence/canais/conexoes");
+const EVIDENCE = path.join(process.cwd(), "evidence/channels/conexoes");
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
 test("the two ways to connect live side by side, on the same screen", async ({ page }) => {
