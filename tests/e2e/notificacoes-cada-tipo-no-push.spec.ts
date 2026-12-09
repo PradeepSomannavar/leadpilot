@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence/notificacoes-cada-tipo-no-push");
+const EVIDENCE = path.join(process.cwd(), "evidence/push-by-notification-type");
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-cada-tipo-no-push";
 
 interface Creds {

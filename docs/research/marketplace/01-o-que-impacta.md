@@ -267,7 +267,7 @@ done
 ```
 
 **Evidence of how that page was proofed** (reusable as QA template for the new storefront):
-`evidence/lp-guias-changelog/2026-09-15/` — `prova.mjs` dirige Chromium em **3 idiomas × 10
+`evidence/lp-guides-changelog/2026-09-15/` — `prova.mjs` dirige Chromium em **3 idiomas × 10
 larguras** (360…1440 px), verifica vazamento de `undefined`/`NaN`/`[object Object]`, rolagem
 horizontal, `lang`/canonical, filter by audience, tabs by keyboard, copy button against the desktop
 transfer, and takes the ruler from `CHANGELOG.md` itself instead of a handwritten number. 533
@@ -454,7 +454,7 @@ bank error **they were not audited by me**.
 `01-o-que-impacta.md` from that folder answers a question similar to mine, in a SHA
 previous (`25edc35b0`), and I **did not reconcile** my findings with his.
 7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versionamento.md`,
-from `tests/unit/release-chega-na-lp.test.ts` and the evidence at `evidence/lp-guias-changelog/`.
+from `tests/unit/release-chega-na-lp.test.ts` and the evidence at `evidence/lp-guides-changelog/`.
 I didn't rotate the `curl` of the four pages; **I don't know if they answer 200 today**.
 8. **I have not read the internal decision documents** (PROG-016 to PROG-021, DEC-004). They are **out
 of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensoes.md`.

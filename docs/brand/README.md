@@ -27,17 +27,17 @@ Test by screen (2026-09-08, Supabase `baseline.sql` cool site, mark without conf
 
 | Image | What it shows |
 |---|---|
-| `evidence/marca/crm-login-claro.png` | Entrance facade with logo, light theme |
-| `evidence/marca/crm-login-escuro.png` | The same facade in the dark: light sage and name in cream |
-| `evidence/marca/crm-sidebar-aberta.png` | Expanded sidebar with the logo |
-| `evidence/marca/crm-sidebar-aberta-escura.png` | Expanded sidebar in dark mode |
-| `evidence/marca/crm-sidebar-recolhida.png` | Collapsed bar (64px) with only the symbol |
-| `evidence/marca/crm-sidebar-recolhida-escura.png` | Barra recolhida no escuro |
-| `evidence/marca/favicon-produto.png` | `/icon` generated at runtime with the symbol |
-| `evidence/marca/crm-login-revendedor.png` | Negative control: with `platform_branding.app_name` stored, the facade has no illustration |
-| `evidence/marca/favicon-revendedor.png` | Negative control: favicon returns to initial over accent color |
-| `evidence/marca/lp-cabecalho.png` | LP header (`deskcomm-site`) with logo |
-| `evidence/marca/lp-rodape.png` | LP footer with the symbol |
+| `evidence/branding/crm-login-claro.png` | Entrance facade with logo, light theme |
+| `evidence/branding/crm-login-escuro.png` | The same facade in the dark: light sage and name in cream |
+| `evidence/branding/crm-sidebar-aberta.png` | Expanded sidebar with the logo |
+| `evidence/branding/crm-sidebar-aberta-escura.png` | Expanded sidebar in dark mode |
+| `evidence/branding/crm-sidebar-recolhida.png` | Collapsed bar (64px) with only the symbol |
+| `evidence/branding/crm-sidebar-recolhida-escura.png` | Barra recolhida no escuro |
+| `evidence/branding/favicon-produto.png` | `/icon` generated at runtime with the symbol |
+| `evidence/branding/crm-login-revendedor.png` | Negative control: with `platform_branding.app_name` stored, the facade has no illustration |
+| `evidence/branding/favicon-revendedor.png` | Negative control: favicon returns to initial over accent color |
+| `evidence/branding/lp-cabecalho.png` | LP header (`deskcomm-site`) with logo |
+| `evidence/branding/lp-rodape.png` | LP footer with the symbol |
 
 ## Social preview (Open Graph)
 

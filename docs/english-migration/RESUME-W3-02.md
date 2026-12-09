@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–006 verified
+# W3-02 checkpoint — chunks 001–007 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -120,6 +120,19 @@
   URL/route changes. All ten physical moves verified. Next: chunk 007.
 
 ## Policy gate before chunk 015
+
+**Resolved by explicit user authorization on 2026-12-09:** user selected
+**“Rename IDs too (Recommended)”**. Rename the corresponding skill invocation IDs
+and every activation reference together with each folder, regenerate mirrors,
+and preserve strict loader tests. A read-only agent is expanding the 015/016
+patches accordingly; do not apply the older path-only versions.
+
+## Latest accepted chunk
+
+- Chunk 007 accepted: entries 61–70, 72 moved files, three explicit filesystem
+  repairs. Dry/apply/typecheck/preservation exits 0; five changed TS code files
+  with no syntax or URL/route changes. Ten physical moves verified.
+- Next: chunk 008, entries 71–80; prepared patch has two split evidence paths.
 
 - Chunks 015/016 move source skill directories, but loader tests enforce
   frontmatter `name === directory` and use directory names as invocation IDs.

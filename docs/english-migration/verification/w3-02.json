@@ -95,12 +95,27 @@
         "changedExternalURLsOrAbsoluteRoutes": 0
       },
       "physicalDestinationCheck": "All ten destinations present and old roots absent."
+    },
+    {
+      "id": "007",
+      "entries": [61, 70],
+      "moves": 10,
+      "movedTrackedFiles": 72,
+      "physicalPathEdits": 41,
+      "manualSplitPathRepairs": 3,
+      "typecheckExit": 0,
+      "preservationAudit": {
+        "changedCodeFiles": 5,
+        "nonLiteralSyntaxChanges": 0,
+        "changedExternalURLsOrAbsoluteRoutes": 0
+      },
+      "physicalDestinationCheck": "All ten destinations present and old roots absent."
     }
   ],
   "driverRegressionTests": { "passed": 10, "failed": 0 },
   "driverLint": "Repository ESLint ignores these tool files; warnings disclosed, not counted as a lint pass.",
-  "nextChunk": "007",
-  "upcomingPolicyBlock": "Chunk015 skill-directory renames conflict with stable frontmatter invocation IDs: current loader tests require name === directory. Obtain explicit policy before chunk015; do not weaken assertions or silently rename IDs.",
+  "nextChunk": "008",
+  "skillIdAuthorization": "User explicitly selected 'Rename IDs too (Recommended)' on 2026-12-09: migrate corresponding skill invocation IDs and all activation references with folders, regenerate mirrors, and keep loader checks strict.",
   "finalGates": "Lint, full unit and build deferred until the ordered move application finishes; no completed broad test suite repeated.",
   "evidence": "Ignored test-results/english-migration/w3-02 contains chunk manifests, per-stage exits and raw logs.",
   "readiness": "Partial migration checkpoint, not a W3-02 acceptance or shipping-readiness claim."

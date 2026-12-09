@@ -18,7 +18,7 @@ const HAS_DOUBLE =
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCE =
-  process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/numero-oficial-um-clique");
+  process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/official-number-one-click");
 
 const SUFFIX = String(Date.now()).slice(-7);
 const PERFIL = "6e2e0000000000000000ab01";

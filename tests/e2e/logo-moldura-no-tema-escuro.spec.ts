@@ -8,7 +8,7 @@ import { waitForRevealOnLoads, test, expect, type Page, type Locator } from "./h
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCE = path.join(process.cwd(), "evidence", "logo-moldura-tema-escuro");
+const EVIDENCE = path.join(process.cwd(), "evidence", "dark-theme-logo-frame");
 
 interface E2ECreds {
   password: string;

@@ -6,7 +6,7 @@ import { test, expect, type Page } from "./helpers/test";
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
 
 let creds = readCredentials();
-const EVIDENCE = path.join(process.cwd(), "evidence", "moeda-da-organizacao");
+const EVIDENCE = path.join(process.cwd(), "evidence", "organization-currency");
 mkdirSync(EVIDENCE, { recursive: true });
 
 async function loginAdmin(page: Page): Promise<void> {

@@ -540,7 +540,7 @@ connected, and proves routing through the event account.
 
 | # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J58.1 | Installation with the key, company without connection | the one-click button, with the choice “already use the WhatsApp Business app” / “new number”; own key field only on request | **SCREEN PASS (location, 2026-10-21)** — `evidence/numero-oficial-um-clique/01-botao-de-um-clique.png` |
+| J58.1 | Installation with the key, company without connection | the one-click button, with the choice “already use the WhatsApp Business app” / “new number”; own key field only on request | **SCREEN PASS (location, 2026-10-21)** — `evidence/official-number-one-click/01-botao-de-um-clique.png` |
 | J58.2 | Click, complete with the provider and return | «Connected» with the number; “automatically configured” webhook; the session points to the installation key (no copy of it); A subscription to the provider, at the entrance to the installation, filtered to the profiles of the two companies; the profile ends with the beginning of the organization's ID (and has the facility's brand at the front, when there is its own brand) | **PASS through screen (local, 2026-10-21)** — same spec; the second capture of the spec (the screen already connected) is re-recorded in the next local round |
 | J58.3 | Message from each account, signed with the installation webhook secret | falls into HER organization and no other; nobody's account → 200 without recording; wrong secret → 401 | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `app/api/v1/webhooks/canal-da-instalacao/route.test.ts`, `lib/channels/entrada-da-instalacao.test.ts` |
 | J58.4 | Delete the connection | disconnects the account number from the installation; the signature is NOT deleted — the filter remains only with the other company, which continues to receive | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `lib/channels/connect-credencial-e-webhook.test.ts` |
@@ -2918,8 +2918,8 @@ Real Chromium, real MFA login.
 
 | Case | Priority | Result |
 |---|---|---|
-| Switch to Mexican Peso in Settings › Organization and RELOAD the page | `[P0]` | **PASS.** `#currency` shows `MXN` after `page.reload()` — not just after saving. Evidence: `evidence/moeda-da-organizacao/moeda-01-antes.png`, `evidence/moeda-da-organizacao/moeda-02-mxn-salvo.png`, `evidence/moeda-da-organizacao/moeda-03-mxn-apos-reload.png` |
-| Product registered with the organization in MXN shows the price at the Mexican convention | `[P0]` | **PASS.** `$249.90` — decimal point, dollar sign in front. **No** `MXN 249,90`, which was what `comoMoeda()` (removed in this PR) showed: the assertion explicitly denies this text, because a spec that only checked "the price appeared" would have passed green with the old defect. Evidence: `evidence/moeda-da-organizacao/moeda-04-produto-mxn.png` |
+| Switch to Mexican Peso in Settings › Organization and RELOAD the page | `[P0]` | **PASS.** `#currency` shows `MXN` after `page.reload()` — not just after saving. Evidence: `evidence/organization-currency/moeda-01-antes.png`, `evidence/organization-currency/moeda-02-mxn-salvo.png`, `evidence/organization-currency/moeda-03-mxn-apos-reload.png` |
+| Product registered with the organization in MXN shows the price at the Mexican convention | `[P0]` | **PASS.** `$249.90` — decimal point, dollar sign in front. **No** `MXN 249,90`, which was what `comoMoeda()` (removed in this PR) showed: the assertion explicitly denies this text, because a spec that only checked "the price appeared" would have passed green with the old defect. Evidence: `evidence/organization-currency/moeda-04-produto-mxn.png` |
 
 **Infrastructure finding, not this feature:** `pnpm e2e:build` failed
 first try with `Cannot find module '@tailwindcss/postcss'` — the merge of

@@ -2,7 +2,7 @@
 
 Measured on 10/26/2026: directed bank and types generated in Postgres 17 own in
 Test VPS; six review cases in the real Playwright of the IC, with Supabase
-fresco aplicado do baseline. A [prova visual](../../evidence/propostas-3476/README.md)
+fresco aplicado do baseline. A [prova visual](../../evidence/proposals-3476/README.md)
 preserves three captures, the artifact manifest and the invariants' authorized diff.
 
 The CI identified five consumer errors of the types generated and a policy
@@ -93,7 +93,7 @@ Two cases use a real row lock to eliminate scheduling luck:
 two HTTP requests read `pending` before competing for the UPDATE; only one can win.
 In the other, `vencePropostasDeCampo` actually executes a transaction while the
 POST still sees the previous version; when releasing expiration, confirm gives 409.
-The captures are at `evidence/propostas-3476/`, and the CI also preserves them when
+The captures are at `evidence/proposals-3476/`, and the CI also preserves them when
 the part passes. They only contain synthetic fixtures.
 Model proof is not claimed by reading PDF; the measured seam is the MCP input.
 

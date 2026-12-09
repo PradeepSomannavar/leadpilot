@@ -145,7 +145,7 @@ test("manager checks origin, saves the number shown and discards the other field
   await expect(fieldOfCard).toHaveValue("0");
   await expect(number).toContainText("Medida no documento sintético: 1,234");
   await expect(number.getByRole("textbox", { name: "Corrigir Medida do documento" })).toHaveValue("1.234");
-  await page.screenshot({ path: "evidence/propostas-3476/01-revisao-sintetica.png", fullPage: true });
+  await page.screenshot({ path: "evidence/proposals-3476/01-revisao-sintetica.png", fullPage: true });
   await number.getByRole("button", { name: "That's correct, save", exact: true }).click();
   await expect(number).toHaveCount(0);
   await expect.poll(() => recorded(c.leadId)).toEqual({ medida: 1.234, localizador: "ANTES" });
@@ -154,7 +154,7 @@ test("manager checks origin, saves the number shown and discards the other field
   await expect(dialog.locator('[data-peca="revisao-do-documento"]')).toHaveCount(0);
   await expect.poll(() => recorded(c.leadId)).toEqual({ medida: 1.234, localizador: "ANTES" });
   await fieldOfCard.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "evidence/propostas-3476/02-decidida-sintetica.png", fullPage: true });
+  await page.screenshot({ path: "evidence/proposals-3476/02-decidida-sintetica.png", fullPage: true });
 });
 
 test("entered correction is confirmed by the actual form", async ({ page }) => {
@@ -179,7 +179,7 @@ test("viewer reads the proposal, without action on the screen or authorization t
   });
   expect(r.status()).toBe(403);
   await expect.poll(() => recorded(c.leadId)).toEqual({ medida: 0, localizador: "ANTES" });
-  await page.screenshot({ path: "evidence/propostas-3476/03-leitura-sintetica.png", fullPage: true });
+  await page.screenshot({ path: "evidence/proposals-3476/03-leitura-sintetica.png", fullPage: true });
 });
 
 test("old review receives 409 after someone else decides and preserves the card", async ({ page }) => {
