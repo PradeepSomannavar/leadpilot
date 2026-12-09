@@ -28,12 +28,12 @@ import {
   appearsToBeNonBrazilianNumber,
   missingNoticeActivationRequirements,
   type AppointmentNoticeDraft,
-} from "@/lib/agenda/rascunho-do-aviso-de-agendamento";
-import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+} from "@/lib/calendar/rascunho-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/calendar/tela-do-aviso-de-agendamento";
 import {
   APPOINTMENT_STATUS_PHRASE,
   type AppointmentDeliveryStatus,
-} from "@/lib/agenda/vocabulario-do-aviso-de-agendamento";
+} from "@/lib/calendar/vocabulario-do-aviso-de-agendamento";
 import { ApiError } from "@/lib/api/types";
 import { normalizeNoticePhone, validNoticePhone } from "@/lib/escalacao/estado-do-aviso";
 import { NOTICE_ERROR_PHRASE } from "@/lib/escalacao/vocabulario-do-aviso";

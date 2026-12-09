@@ -17811,7 +17811,7 @@ create index if not exists catalog_products_org_ativos_idx
 -- O cliente escreve "ifone 15 pro 256", e o catálogo diz "iPhone 15 Pro 256GB".
 -- Medido em 20 mil títulos: `ilike '%ifone 15%'` devolve ZERO linhas, e a
 -- similaridade da frase inteira não separa 128GB de 256GB — que é exatamente
--- onde o preço erra. A busca é por TOKEN (ver `lib/catalogo/busca.ts`), e o
+-- onde o preço erra. A busca é por TOKEN (ver `lib/catalog/busca.ts`), e o
 -- trigrama serve a parte difusa dela.
 create index if not exists catalog_products_nome_trgm
   on public.catalog_products using gin (nome public.gin_trgm_ops);
@@ -25797,7 +25797,7 @@ notify pgrst, 'reload schema';
 -- RLS de `calendar_connections` esconde essa conta de um colega que não é gestor;
 -- esta tabela e a view a entregam a todo membro. `external_event_id` também segue
 -- concedido, e `ical_uid` — que não é id do Google: é o UID RFC 5545 gerado pelo
--- sistema de quem criou o evento (`lib/agenda/google/evento.ts`) — é resíduo do
+-- sistema de quem criou o evento (`lib/calendar/google/evento.ts`) — é resíduo do
 -- mesmo período do `title` (só o cron anterior à v1.17.0 o gravava) e, ao
 -- contrário dele, a ressincronização NÃO o limpa: o `on conflict` de
 -- `fn_google_calendar` não o põe no `set` (medido no invariante). Fica aberto, por
@@ -26022,7 +26022,7 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
-  '(lib/agenda/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
+  '(lib/calendar/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
   'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 
@@ -28005,7 +28005,7 @@ comment on column public.organizations.country is
   'validação do documento do contato, a lei citada no PDF de acesso ao titular, o calendário de dias '
   'úteis do prazo desse direito e os padrões de dado pessoal que o anonimizador redige antes de a '
   'conversa ir para o modelo. Resolvido por lib/legal/perfil-do-pais.ts — nenhuma rota lê esta coluna '
-  'inline, pela mesma razão escrita em lib/catalogo/moeda-da-org.ts: duas leituras divergem no dia em '
+  'inline, pela mesma razão escrita em lib/catalog/moeda-da-org.ts: duas leituras divergem no dia em '
   'que uma ganhar fallback e a outra não, e aqui a divergência prometeria a lei de um país com o prazo '
   'de outro. Sem default e sem backfill: null é o perfil brasileiro, o comportamento de antes da 0277. '
   'País só é oferecido no seletor quando a citação da lei dele já foi revisada por quem pode revisar.';
@@ -36500,7 +36500,7 @@ create table if not exists public.campaigns (
   description text,
 
   -- Os nove estados da Spec 12 §7.1. As transições válidas vivem em
-  -- `lib/campanhas/maquina-de-estados.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
+  -- `lib/campaigns/maquina-de-estados.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
   -- ordem: uma matriz de transição em SQL exigiria trigger, e trigger que decide
   -- fluxo é lógica de produto fora do lugar onde ela é testável.
   status text not null default 'draft',
@@ -36958,7 +36958,7 @@ create table if not exists public.campaign_suppressions (
 comment on table public.campaign_suppressions is
   'Lista de exclusão da OPERAÇÃO: não mandar campanha para este endereço. Diferente do opt-out, que é do titular e vive em contacts.is_blocked — aqui não se mexe no cadastro nem no que o agente responde a quem escreve. Guarda hash, nunca o telefone.';
 comment on column public.campaign_suppressions.recipient_address_hash is
-  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campanhas/exclusoes.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
+  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campaigns/exclusoes.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
 
 create index if not exists idx_campaign_suppressions_org
   on public.campaign_suppressions (organization_id, created_at desc);
@@ -55218,7 +55218,7 @@ grant execute on function public.fn_service_inbound(uuid) to service_role;
 --     já a honrava e a RLS recusava o que o RPC permitia.
 --   · Quem escreve por `service_role` NÃO muda nada: o motor de follow-up
 --     (`lib/followup/engine.ts`), a ação de automação `create_task`
---     (`ctx.admin`), o aviso ao dono (`lib/carteira/aviso-ao-dono.ts`) e a
+--     (`ctx.admin`), o aviso ao dono (`lib/portfolio/aviso-ao-dono.ts`) e a
 --     exportação LGPD (`lib/lgpd/export-collector.ts`) passam por
 --     `createAdminClient()` e BYPASSAM RLS.
 --   · ⚠️ COLISÃO DECLARADA — `fn_colegas_podem_mexer_na_agenda` (#978) — E
@@ -60251,7 +60251,7 @@ comment on column public.ai_agent_versions.channel_session_id is
 -- a IA e a equipe marcaram por dentro, e o resultado é marcação em dobro. O
 -- aviso leva cada `appointment.created`, `.rescheduled` e `.cancelled` ao
 -- WhatsApp do dono, e às 7h o resumo do dia. O motor mora em
--- `lib/agenda/aviso-de-agendamento.ts`, no MESMO commit que este arquivo.
+-- `lib/calendar/aviso-de-agendamento.ts`, no MESMO commit que este arquivo.
 --
 -- ─── DOUTRINA DIRC, respondida ────────────────────────────────────────────
 --
@@ -61691,7 +61691,7 @@ grant execute on function public.fn_casos_parados_para_lembrar(integer) to servi
 -- destino tem a SUA linha de entrega — por isso a chave da idempotência ganha
 -- `alvo`. Uma unique só por evento faria o grupo e o número disputarem a mesma
 -- linha, e um deles nunca sairia. O motor mora em
--- `lib/agenda/aviso-de-agendamento.ts`, no MESMO commit.
+-- `lib/calendar/aviso-de-agendamento.ts`, no MESMO commit.
 --
 -- Reaplicação: tudo idempotente (`add column if not exists`, `drop … if
 -- exists` + `add`, índices novos com nome novo). Linhas existentes nascem
@@ -68988,7 +68988,7 @@ notify pgrst, 'reload schema';
 -- como "uma pessoa assumiu" e marca como `failed`
 -- (`conversation_command_taken`) todo `inbound_turn`/`case_reply_turn` vivo
 -- daquela conversa — INCLUSIVE o turno que acabou de pedir a atribuição. A
--- partir daí `requireCurrentAutonomousTurn` (`lib/atendimento/fronteira-server.ts`)
+-- partir daí `requireCurrentAutonomousTurn` (`lib/customer-service/fronteira-server.ts`)
 -- recusa cada efeito seguinte com `StaleServiceBoundaryError`: a passagem
 -- (`performHumanHandoff`) e a mudança de etapa morrem sem rastro visível.
 --
@@ -77184,12 +77184,12 @@ create trigger trg_guard_vinculo_de_clone_do_lead before insert or update of sou
 -- state, meaning THIS appendix. Extending it here makes 0716 recreate it with
 -- the old list, causing Postgres to respond "cannot drop columns from view", taking down
 -- the entire migration. Since this is a QUEUE subset and the queue has only one consumer
--- (`lib/agenda/google/candidates.ts`), it lives in its own view, created in this
+-- (`lib/calendar/google/candidates.ts`), it lives in its own view, created in this
 -- migration and therefore able to evolve with `create or replace`.
 --
--- `status` and `ends_at` go at the END and are repeated by `lib/agenda/google/candidates.ts`
+-- `status` and `ends_at` go at the END and are repeated by `lib/calendar/google/candidates.ts`
 -- so the filter also applies before `limit 50`. `completed`/`no_show` do not
--- push (lib/agenda/laco.ts), and anything outside the sync window
+-- push (lib/calendar/laco.ts), and anything outside the sync window
 -- (`now()-interval '1 day'`, the `window_start` in `fn_google_calendar`) has nothing to
 -- change in Google.
 create or replace view public.calendar_service_google_push_queue with (security_invoker=true) as
@@ -83203,7 +83203,7 @@ notify pgrst, 'reload schema';
 -- CLOSED vocabulary: only what dispatch knows how to send exists. There are no legacy
 -- rows (the column is created here with default `text`, which every previous campaign
 -- uses). Monitored by `tests/invariants/vocabulario-banco-x-typescript.test.ts`
--- against `MODOS_DA_MENSAGEM` in `lib/campanhas/tipos.ts`.
+-- against `MODOS_DA_MENSAGEM` in `lib/campaigns/tipos.ts`.
 --
 -- Idempotent: `add column if not exists`, constraints recreated by name.
 

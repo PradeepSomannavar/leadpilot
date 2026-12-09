@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ensureConversation, isSessionReadyToSend } from "@/lib/automation/start-conversation";
-import { errorMessage } from "@/lib/atendimento/erro-de-canal";
+import { errorMessage } from "@/lib/customer-service/erro-de-canal";
 import { logger } from "@/lib/logger";
 
 export type ContactCreationPort = "manual" | "importacao_csv" | "prospeccao";

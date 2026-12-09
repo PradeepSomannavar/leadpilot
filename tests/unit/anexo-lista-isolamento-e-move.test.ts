@@ -125,7 +125,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 vi.mock("@/lib/leads/activity-write-failure", () => ({
   recordActivityFailure: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
+vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { GET, POST } from "@/app/api/v1/leads/[id]/attachments/route";
 import { POST as MOVER } from "@/app/api/v1/leads/[id]/move/route";

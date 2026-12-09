@@ -82,7 +82,7 @@ import {
   ExistingAppointmentChoice,
   readSendChoice,
 } from "@/components/calendar/EscolhaQuandoHaCompromisso";
-import type { SendChoice } from "@/lib/agenda/escolha-no-envio";
+import type { SendChoice } from "@/lib/calendar/escolha-no-envio";
 
 /**
  * The channel offered in the selector is exactly what `listSelectableChannels`
@@ -1648,7 +1648,7 @@ export function AgentForm(props: Props) {
             />
             {/*
               #3813 — the missing SELECTOR: dispatch already read
-              `followup.quando_ha_compromisso` (`lib/agenda/
+              `followup.quando_ha_compromisso` (`lib/calendar/
               escolha-no-envio.ts`), but there was nowhere to select it here, so
               every follow-up deferred forever. The same control as the automation
               step, alongside `send_window` — this is the

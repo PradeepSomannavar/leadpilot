@@ -124,7 +124,7 @@ vi.mock("@/hooks/calendar/useRemarcarAgendamento", () => ({
   useRecordOutcome: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
+vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
   useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),

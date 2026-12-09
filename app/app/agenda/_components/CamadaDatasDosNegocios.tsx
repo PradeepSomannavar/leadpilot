@@ -15,8 +15,8 @@ import type {
   PipelineWithDates,
   DealDateItem,
   DayWindow,
-} from "@/lib/agenda/datas-dos-negocios";
-import { defaultLayerChoice, type LayerChoice } from "@/lib/agenda/preferencia-da-camada";
+} from "@/lib/calendar/datas-dos-negocios";
+import { defaultLayerChoice, type LayerChoice } from "@/lib/calendar/preferencia-da-camada";
 import { cn } from "@/lib/utils";
 
 /** The calendar's "Deal dates" layer (#3221). */

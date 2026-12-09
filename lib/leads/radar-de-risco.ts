@@ -1,4 +1,4 @@
-import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase, type CalendarProtection } from "@/lib/calendar/protecao-followup";
 import { fetchInBatches } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
 

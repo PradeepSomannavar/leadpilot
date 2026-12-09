@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
-import { localDayISO } from "@/lib/agenda/fuso";
+import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
+import { localDayISO } from "@/lib/calendar/fuso";
 import { apiClient } from "@/lib/api/client";
 
 const DAY_MS = 86_400_000;

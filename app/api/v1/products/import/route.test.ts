@@ -10,8 +10,8 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { photoBelongsToProduct } from "@/lib/catalogo/fotos";
-import { readSpreadsheet } from "@/lib/catalogo/planilha";
+import { photoBelongsToProduct } from "@/lib/catalog/fotos";
+import { readSpreadsheet } from "@/lib/catalog/planilha";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

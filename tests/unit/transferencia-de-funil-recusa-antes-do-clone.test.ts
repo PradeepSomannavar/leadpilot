@@ -35,7 +35,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
+vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 
 import { requiredFieldsRejection } from "@/lib/leads/campos-exigidos";
 import { transferToPipeline } from "@/lib/leads/transfere-para-o-funil";

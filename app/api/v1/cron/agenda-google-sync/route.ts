@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { refreshCatalog, syncCalendar } from "@/lib/agenda/google/calendar-executor";
-import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
-import { roundWindow, CONNECTION_BATCH_SIZE } from "@/lib/agenda/google/rodizio-de-conexoes";
+import { refreshCatalog, syncCalendar } from "@/lib/calendar/google/calendar-executor";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/membros";
+import { roundWindow, CONNECTION_BATCH_SIZE } from "@/lib/calendar/google/rodizio-de-conexoes";
 import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";

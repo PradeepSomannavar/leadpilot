@@ -6,8 +6,8 @@ import {
   campaignBubbles,
   sendInBubbles,
   pauseBetweenBubbles,
-} from "@/lib/campanhas/baloes";
-import { editCampaignSchema } from "@/lib/campanhas/schemas";
+} from "@/lib/campaigns/baloes";
+import { editCampaignSchema } from "@/lib/campaigns/schemas";
 import type { Message } from "@/lib/types/messaging";
 
 type Send = Pick<Message, "id" | "status" | "error_code" | "error_message">;

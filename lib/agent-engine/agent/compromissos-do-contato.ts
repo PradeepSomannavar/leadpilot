@@ -2,7 +2,7 @@
 import type { Queryable } from "../queue/queue";
 import { localIsoWithOffset, localLabel } from "@/lib/tempo/agora";
 import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/tempo/fusos";
-import { locationLabel } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/calendar/locais";
 
 export interface ContactAppointment {
   id: string;

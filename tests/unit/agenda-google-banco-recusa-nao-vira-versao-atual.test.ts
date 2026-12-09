@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { publicationRejectionMessage } from "@/lib/agenda/google/sync-executor";
+import { publicationRejectionMessage } from "@/lib/calendar/google/sync-executor";
 
 
 function errorOfDatabase(code: string, message: string) {

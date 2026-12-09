@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { requireCurrentAutonomousTurn } from "@/lib/atendimento/fronteira-server";
-import { discardStaleFollowup } from "@/lib/atendimento/descartar-followup-obsoleto";
+import { requireCurrentAutonomousTurn } from "@/lib/customer-service/fronteira-server";
+import { discardStaleFollowup } from "@/lib/customer-service/descartar-followup-obsoleto";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { sql } from "./psql-transporte";
 const ORG = "05940001-0000-4000-8000-000000000001";

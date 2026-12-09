@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { editScheduledMessageSchema, isTimeInFuture } from "@/lib/agendamento-mensagem/schema";
+import { editScheduledMessageSchema, isTimeInFuture } from "@/lib/scheduled-messages/schema";
 
 export const dynamic = "force-dynamic";
 

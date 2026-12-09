@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { StaleServiceBoundaryError } from "../atendimento/fronteira";
+import { StaleServiceBoundaryError } from "../customer-service/fronteira";
 import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "./engine";
 import type { FlowGraph } from "./graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "./node-handlers";

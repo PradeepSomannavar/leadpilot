@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { BUSY_STATUSES } from "@/lib/agenda/ocupados";
-import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
+import { BUSY_STATUSES } from "@/lib/calendar/ocupados";
+import { APPOINTMENT_STATES } from "@/lib/calendar/tipos";
 import { evaluateConditions } from "@/lib/automation/conditions";
 import { CUSTOMER_TAG } from "@/lib/contacts/cliente";
 import { entryPipeline, ensureConversationLead } from "@/lib/leads/nascimento-do-lead";

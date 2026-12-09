@@ -4,8 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-vi.mock("@/lib/agenda/consulta", async (original) => {
-  const real = await original<typeof import("@/lib/agenda/consulta")>();
+vi.mock("@/lib/calendar/consulta", async (original) => {
+  const real = await original<typeof import("@/lib/calendar/consulta")>();
   return { ...real, organizationAvailableSlots: vi.fn() };
 });
 

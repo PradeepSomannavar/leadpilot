@@ -23,7 +23,7 @@ import {
   readSatisfactionOption,
   satisfactionSummary,
   type SatisfactionSummary,
-} from "@/lib/atendimento/satisfacao";
+} from "@/lib/customer-service/satisfacao";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";

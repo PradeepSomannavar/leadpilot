@@ -3,22 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: "cron" } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/agenda/google/calendar-executor", () => ({
+vi.mock("@/lib/calendar/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(),
   syncCalendar: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-vi.mock("@/lib/agenda/google/membros", () => ({
+vi.mock("@/lib/calendar/google/membros", () => ({
   onlyFromActiveMembers: vi.fn(async (db, rows) => rows),
 }));
 
 import { GET } from "@/app/api/v1/cron/agenda-google-sync/route";
-import { syncCalendar } from "@/lib/agenda/google/calendar-executor";
+import { syncCalendar } from "@/lib/calendar/google/calendar-executor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   roundWindow,
   CONNECTION_BATCH_SIZE,
-} from "@/lib/agenda/google/rodizio-de-conexoes";
+} from "@/lib/calendar/google/rodizio-de-conexoes";
 
 type Connection = { id: string; organization_id: string; user_id: string };
 

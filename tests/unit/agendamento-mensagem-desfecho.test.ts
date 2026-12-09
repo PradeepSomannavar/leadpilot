@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scheduledMessageOutcome } from "@/lib/agendamento-mensagem/desfecho";
+import { scheduledMessageOutcome } from "@/lib/scheduled-messages/desfecho";
 
 describe("desfechoDoAgendamento — a fila do canal não conta como enviada (#3118, doc 314)", () => {
   it("encaminhada com a mensagem ainda em queued/sending é 'Na fila de envio'", () => {

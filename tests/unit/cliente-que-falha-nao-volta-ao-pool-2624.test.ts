@@ -12,7 +12,7 @@ import type { Logger } from '@/lib/agent-engine/obs/logger';
 import type { RoleCheck } from '@/lib/auth/require-role';
 import type { AuthUser } from '@/lib/auth/types';
 
-import { recordStaleCaseReply } from '@/lib/atendimento/aviso-caso-obsoleto';
+import { recordStaleCaseReply } from '@/lib/customer-service/aviso-caso-obsoleto';
 import { channelHealthTick } from '@/lib/agent-engine/health/circuit';
 import { enforceHolds } from '@/lib/agent-engine/edge/crm/session-watchdog';
 import { query } from '@/lib/external-db/conexao';

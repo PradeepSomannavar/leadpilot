@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
   requireAdminWriteOrReject: async () => ({ ok: true, ctx: { user: { id: USER } } }),
 }));
 
-vi.mock("@/lib/agenda/google/config", () => ({
+vi.mock("@/lib/calendar/google/config", () => ({
   invalidateGoogleCredential: () => {},
 }));
 

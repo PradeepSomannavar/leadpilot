@@ -1,4 +1,4 @@
-import { calendarProtectionPg } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionPg } from "@/lib/calendar/protecao-followup";
 import { calculateScore, type LeadSignals } from "@/lib/leads/score-formula";
 import { classifyRisk, resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";

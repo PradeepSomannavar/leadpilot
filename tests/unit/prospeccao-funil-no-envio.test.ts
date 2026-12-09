@@ -4,13 +4,13 @@ const m = vi.hoisted(() => ({ contato: vi.fn(), negocio: vi.fn(), fronteira: vi.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: m.contato }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: m.negocio }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/origem", () => ({
   beginServiceAtOrigin: m.fronteira,
   assertServiceBoundarySupabase: vi.fn(),
 }));
 
 
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   originFromAutomationEvent: vi.fn(async () => null),
 }));
 

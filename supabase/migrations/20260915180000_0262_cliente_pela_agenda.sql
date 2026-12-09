@@ -13,7 +13,7 @@
 --
 -- O GATILHO É O AGENDAMENTO, NÃO O COMPARECIMENTO: combinar hora já é relação
 -- estabelecida. Mas só o agendamento que CONTA — `fn_situacao_conta_como_atendimento`
--- é o espelho SQL de `LIBERAM_O_HORARIO` (lib/agenda/ocupados.ts): o que libera o
+-- é o espelho SQL de `LIBERAM_O_HORARIO` (lib/calendar/ocupados.ts): o que libera o
 -- horário (cancelado, falta) não faz cliente.
 --
 -- E A DATA É A DO COMBINADO, NÃO A DO HORÁRIO. `first_service_at` é
@@ -194,7 +194,7 @@ as $$ select p_status not in ('cancelled', 'no_show') $$;
 
 comment on function public.fn_situacao_conta_como_atendimento(text) is
   'A agenda conta este status como atendimento? Espelho SQL de LIBERAM_O_HORARIO '
-  '(lib/agenda/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
+  '(lib/calendar/ocupados.ts): o que libera o horário não faz cliente. Vigiado por '
   'tests/invariants/cliente-nasce-do-agendamento.test.ts, que compara com '
   'SITUACOES_QUE_OCUPAM para todo status do vocabulário.';
 

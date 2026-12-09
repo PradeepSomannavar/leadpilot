@@ -103,7 +103,7 @@ create index if not exists catalog_products_org_ativos_idx
 -- O cliente escreve "ifone 15 pro 256", e o catálogo diz "iPhone 15 Pro 256GB".
 -- Medido em 20 mil títulos: `ilike '%ifone 15%'` devolve ZERO linhas, e a
 -- similaridade da frase inteira não separa 128GB de 256GB — que é exatamente
--- onde o preço erra. A busca é por TOKEN (ver `lib/catalogo/busca.ts`), e o
+-- onde o preço erra. A busca é por TOKEN (ver `lib/catalog/busca.ts`), e o
 -- trigrama serve a parte difusa dela.
 create index if not exists catalog_products_nome_trgm
   on public.catalog_products using gin (nome public.gin_trgm_ops);

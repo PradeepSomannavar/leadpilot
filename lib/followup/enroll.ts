@@ -1,7 +1,7 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { ERRO_SEM_CANAL, isMissingServiceChannel } from "@/lib/atendimento/erro-de-canal";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { ERRO_SEM_CANAL, isMissingServiceChannel } from "@/lib/customer-service/erro-de-canal";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

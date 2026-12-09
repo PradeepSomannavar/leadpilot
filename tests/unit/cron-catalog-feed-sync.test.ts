@@ -46,8 +46,8 @@ const customerFalse = { from: (table: string) => chain(table) };
 vi.mock("@/lib/auth/cron-auth", () => ({ authorizeCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
+vi.mock("@/lib/catalog/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalog/feed-remoto", () => ({ fetchFeedFromUrl: vi.fn() }));
 vi.mock("@/lib/instalacao/modulos", () => ({
   isModuleEnabled: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
 }));
@@ -63,7 +63,7 @@ vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
   };
 });
 
-import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remoto";
 
 const order = () => new NextRequest("http://localhost/api/v1/cron/catalog-feed-sync", { method: "GET" });
 const dataOf = async (response: Response) => ((await response.json()) as { data: Record<string, unknown> }).data;

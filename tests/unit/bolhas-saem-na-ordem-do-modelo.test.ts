@@ -11,8 +11,8 @@ import {
   type RunBeforeSendArgs,
 } from '@/lib/agent-engine/guardrails/before-send';
 import type { Queryable } from '@/lib/agent-engine/queue/queue';
-import type { CurrentServiceBoundary } from '@/lib/atendimento/fronteira';
-import { guardServiceTools, withServiceBoundary } from '@/lib/atendimento/fronteira-server';
+import type { CurrentServiceBoundary } from '@/lib/customer-service/fronteira';
+import { guardServiceTools, withServiceBoundary } from '@/lib/customer-service/fronteira-server';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

@@ -1,4 +1,4 @@
-import { currentExecutionBoundary, currentExecutionJob } from '@/lib/atendimento/fronteira-server';
+import { currentExecutionBoundary, currentExecutionJob } from '@/lib/customer-service/fronteira-server';
 import { claimOfJob } from '@/lib/agent-engine/queue/claim';
 
 import type { Tool } from 'ai';

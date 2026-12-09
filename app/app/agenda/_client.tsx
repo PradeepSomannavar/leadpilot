@@ -23,23 +23,23 @@ import { PeopleFilter } from "@/components/calendar/FiltroDePessoas";
 import { CalendarHistory } from "@/components/calendar/HistoricoDaAgenda";
 import type { Appointment, AvailableSlot, CalendarView } from "@/components/calendar/tipos";
 import { EmptyCalendar } from "@/components/empty";
-import { locationLabel } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/calendar/locais";
 import {
   MAX_TEAM_GUESTS,
   teamToSave,
   isOnCalendarOf,
-} from "@/lib/agenda/convidados-da-equipe";
-import { isSelectedDurationValid } from "@/lib/agenda/duracao-escolhida";
-import { anchorOnDashboardClose } from "@/lib/agenda/ancora-depois-de-marcar";
-import { localDayAnchor } from "@/lib/agenda/semana-semente";
-import { wallDate, localDayISO, partsInTimeZone } from "@/lib/agenda/fuso";
-import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
-import type { LayerChoice } from "@/lib/agenda/preferencia-da-camada";
+} from "@/lib/calendar/convidados-da-equipe";
+import { isSelectedDurationValid } from "@/lib/calendar/duracao-escolhida";
+import { anchorOnDashboardClose } from "@/lib/calendar/ancora-depois-de-marcar";
+import { localDayAnchor } from "@/lib/calendar/semana-semente";
+import { wallDate, localDayISO, partsInTimeZone } from "@/lib/calendar/fuso";
+import { visibleMonthWindow } from "@/lib/calendar/janela-do-mes-visivel";
+import type { LayerChoice } from "@/lib/calendar/preferencia-da-camada";
 import { setDealDatesLayer } from "@/app/actions/settings/definirCamadaDatasDosNegocios";
-import { isBoardAvailable } from "@/lib/agenda/quadro-por-profissional";
-import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/agenda/recorte-da-grade";
-import { resolveDashboardOwner } from "@/lib/agenda/responsavel-do-painel";
-import { useBookingLink } from "@/lib/agenda/vinculo-da-marcacao";
+import { isBoardAvailable } from "@/lib/calendar/quadro-por-profissional";
+import { daysInSlice, gridSlice as recorteDaGradeDe } from "@/lib/calendar/recorte-da-grade";
+import { resolveDashboardOwner } from "@/lib/calendar/responsavel-do-painel";
+import { useBookingLink } from "@/lib/calendar/vinculo-da-marcacao";
 import { Button } from "@/components/ui/button";
 import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -54,7 +54,7 @@ import {
 } from "@/hooks/calendar/useRemarcarAgendamento";
 import { useCalendarPeople } from "@/hooks/calendar/usePessoasDaAgenda";
 import { CalendarPlus, CaretLeft, CaretRight } from "@/lib/ui/icons";
-import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/calendar/datas-dos-negocios";
 import { cn } from "@/lib/utils";
 
 const VIEWS: Array<{ id: CalendarView; rotulo: string }> = [
@@ -138,7 +138,7 @@ export function CalendarClient({
   // The appointment created during this opening of the panel. Use it to move the
   // grid into view however the panel closes; see `ancoraAoFecharPainel`.
   const [bookedAt, setBookedAt] = React.useState<string | null>(null);
-  // Who the appointment is for. See `lib/agenda/vinculo-da-marcacao.ts` for
+  // Who the appointment is for. See `lib/calendar/vinculo-da-marcacao.ts` for
   // the full rule and why it is not simply "clear on close".
   const {
     vinculo: link,
@@ -261,7 +261,7 @@ export function CalendarClient({
   const [anchorDate, setAnchorDate] = React.useState(() => localDayAnchor(todayInOrganization));
 
   // Fetch real staff from the calendar's minimal list at `/api/v1/agenda/pessoas`
-  // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/agenda/lista-de-pessoas.ts`).
+  // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/calendar/lista-de-pessoas.ts`).
   const { data: staff = [] } = useCalendarPeople();
 
   // Show the board only with at least two staff members who have calendars (doc 307).

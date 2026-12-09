@@ -3,10 +3,10 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
-import { googleRpc } from "@/lib/agenda/google/sync-store";
+import { googleRpc } from "@/lib/calendar/google/sync-store";
 import { ok, fail } from "@/lib/api/wrappers";
 import { logger } from "@/lib/logger";
-import { meetReason, withoutSecrets } from "@/lib/agenda/motivo-do-meet";
+import { meetReason, withoutSecrets } from "@/lib/calendar/motivo-do-meet";
 import { translate } from "@/lib/i18n/dicionario";
 import { audit } from "@/lib/audit";
 

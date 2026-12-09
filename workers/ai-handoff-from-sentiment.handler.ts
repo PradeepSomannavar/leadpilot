@@ -1,4 +1,4 @@
-import { serviceFromMessage } from "@/lib/atendimento/origem-mensagem";
+import { serviceFromMessage } from "@/lib/customer-service/origem-mensagem";
 /** Handler: ai-handoff-from-sentiment.v1 */
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";

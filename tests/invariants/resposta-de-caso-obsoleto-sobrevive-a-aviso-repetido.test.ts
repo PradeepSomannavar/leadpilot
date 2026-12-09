@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { recordStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/customer-service/aviso-caso-obsoleto";
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
 const container = process.env.TEST_DB_CONTAINER;

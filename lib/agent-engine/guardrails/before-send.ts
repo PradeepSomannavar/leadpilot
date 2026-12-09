@@ -1,7 +1,7 @@
 import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueToCommercialRestriction, commercialExcerptInOutput } from '@/lib/escalacao/assunto-comercial';
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
-import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
+import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';
 /**
  * Cadeia de guardrails `before_send` (F2-13; edge-contract §2, blueprint 5.2) — o
  * seam determinístico entre a decisão do modelo (tool `send_message`) e o canal. …

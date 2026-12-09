@@ -1,4 +1,4 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -19,7 +19,7 @@ import {
   LEAD_TRIGGER_EVENTS,
 } from "@/lib/schemas/webhooks";
 import { logger } from "@/lib/logger";
-import { readSendChoice } from "@/lib/agenda/escolha-no-envio";
+import { readSendChoice } from "@/lib/calendar/escolha-no-envio";
 import { hideMetaProofInResponse } from "@/lib/leads/prova-meta-lead-submitted";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";

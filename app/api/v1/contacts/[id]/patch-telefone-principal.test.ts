@@ -9,7 +9,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: () => Promise.resolve({ error: null }) }),
 }));
-vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
+vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const CONTACT_ID = "44444444-4444-4444-8444-444444444444";

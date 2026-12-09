@@ -16,7 +16,7 @@
 -- como "uma pessoa assumiu" e marca como `failed`
 -- (`conversation_command_taken`) todo `inbound_turn`/`case_reply_turn` vivo
 -- daquela conversa — INCLUSIVE o turno que acabou de pedir a atribuição. A
--- partir daí `requireCurrentAutonomousTurn` (`lib/atendimento/fronteira-server.ts`)
+-- partir daí `requireCurrentAutonomousTurn` (`lib/customer-service/fronteira-server.ts`)
 -- recusa cada efeito seguinte com `StaleServiceBoundaryError`: a passagem
 -- (`performHumanHandoff`) e a mudança de etapa morrem sem rastro visível.
 --

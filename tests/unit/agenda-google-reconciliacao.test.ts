@@ -6,8 +6,8 @@ import {
   hash,
   localProjection,
   remoteProjection,
-} from "@/lib/agenda/google/sync-model";
-import type { AppointmentForGoogle } from "@/lib/agenda/google/evento";
+} from "@/lib/calendar/google/sync-model";
+import type { AppointmentForGoogle } from "@/lib/calendar/google/evento";
 const a: AppointmentForGoogle & { guest_email: string | null } = {
   id: "a",
   organization_id: "o",

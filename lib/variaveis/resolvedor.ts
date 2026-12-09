@@ -1,7 +1,7 @@
 import { valueWithLabel } from "@/lib/automation/campos-do-render";
 import { CONTACT_CPF_COLUMNS, resolveField } from "@/lib/automation/conditions";
 import { renderOptions } from "@/lib/automation/opcoes-do-render";
-import { hourInTimeZone } from "@/lib/campanhas/relogio";
+import { hourInTimeZone } from "@/lib/campaigns/relogio";
 import { contactName, type NameableContact } from "@/lib/contacts/rotulo-do-contato";
 import { formatValueWithDateModifier } from "@/lib/i18n/data-na-mensagem";
 import { VARIABLE_MODIFIER } from "@/lib/texto/modificador-da-variavel";

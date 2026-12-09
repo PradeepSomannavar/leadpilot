@@ -11,7 +11,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 vi.mock("@/lib/leads/activity-write-failure", () => ({
   recordActivityFailure: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/origem", () => ({
   observeServiceOrigin: vi.fn(async () => null),
 }));
 const rpcDoAdmin = vi.hoisted(() =>

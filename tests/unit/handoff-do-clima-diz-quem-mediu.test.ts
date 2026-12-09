@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
   }),
 }));
-vi.mock("@/lib/atendimento/origem-mensagem", () => ({
+vi.mock("@/lib/customer-service/origem-mensagem", () => ({
   serviceFromMessage: vi.fn(async () => ({ conversation_id: "conv-1", contact_id: null })),
 }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({

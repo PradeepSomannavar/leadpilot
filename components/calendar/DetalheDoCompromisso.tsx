@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { locationLabel } from "@/lib/agenda/locais";
+import { locationLabel } from "@/lib/calendar/locais";
 
 type Detalhe = {
   meeting?: MeetingDetail | null;

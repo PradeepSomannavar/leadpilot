@@ -1,7 +1,7 @@
 import pg from "pg";
 import { claimJobs } from "@/lib/agent-engine/queue/queue";
 import { createInboundTurnHandler, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 import { meetPgSupabase } from "./meet-pg-supabase";
 
 const [org,jobId,mode]=process.argv.slice(2);

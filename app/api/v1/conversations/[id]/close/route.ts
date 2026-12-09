@@ -17,7 +17,7 @@ import type { Conversation } from "@/lib/types/messaging";
 import { translate } from "@/lib/i18n/dicionario";
 import { ApiError } from "@/lib/api/types";
 import { requireConversationControl } from "@/lib/inbox/controle-da-conversa";
-import { requestSatisfactionOnClose } from "@/lib/atendimento/satisfacao";
+import { requestSatisfactionOnClose } from "@/lib/customer-service/satisfacao";
 
 export const dynamic = "force-dynamic";
 

@@ -12,7 +12,7 @@ import { useCampaigns } from "@/hooks/campaigns/useCampanhas";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { Megaphone, Plus } from "@/lib/ui/icons";
-import { CAMPAIGN_STATUSES } from "@/lib/campanhas/tipos";
+import { CAMPAIGN_STATUSES } from "@/lib/campaigns/tipos";
 
 export function CampaignList() {
   const t = useT();

@@ -73,7 +73,7 @@ vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (importOriginal) => ({
 import { connectCodexLogin } from "@/app/actions/settings/conectarLoginCodex";
 import { audit } from "@/lib/audit";
 import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
-import { issueState } from "@/lib/agenda/google/estado";
+import { issueState } from "@/lib/calendar/google/estado";
 import { SIWC_DYNAMIC_CLIENT, readPastedCallback } from "@/lib/ai/pontos/pkce-da-assinatura";
 
 const VERIFIER = "v".repeat(60);

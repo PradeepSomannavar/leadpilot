@@ -1,7 +1,7 @@
 import { waitForRevealOnLoads, expect, test, type Page } from "./helpers/test";
 
 import { readCredentials, loginAsAdmin } from "./helpers/login-admin";
-import { partsInTimeZone } from "../../lib/agenda/fuso";
+import { partsInTimeZone } from "../../lib/calendar/fuso";
 
 const wait = 60_000;
 const FUSODAORG = "America/Sao_Paulo";

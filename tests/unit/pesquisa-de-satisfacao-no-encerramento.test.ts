@@ -14,7 +14,7 @@ import {
   readSatisfactionOption,
   requestSatisfactionOnClose,
   satisfactionSummary,
-} from "@/lib/atendimento/satisfacao";
+} from "@/lib/customer-service/satisfacao";
 
 import { fakeDbDouble } from "./_duplo-de-banco-692";
 

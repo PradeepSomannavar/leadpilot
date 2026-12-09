@@ -7,8 +7,8 @@ import {
   BUSY_STATUSES,
   type AppointmentRow,
   type ExternalEventRow,
-} from "@/lib/agenda/ocupados";
-import { APPOINTMENT_STATES } from "@/lib/agenda/tipos";
+} from "@/lib/calendar/ocupados";
+import { APPOINTMENT_STATES } from "@/lib/calendar/tipos";
 
 const jan = (h: number) => new Date(`2026-03-09T${String(h).padStart(2, "0")}:00:00Z`);
 

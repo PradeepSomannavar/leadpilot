@@ -5,14 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { ROTA_DA_LISTA_DE_PESSOAS, peopleListFailureReason } from "@/lib/agenda/lista-de-pessoas";
-import { teamTracks } from "@/lib/agenda/tipos";
+import { ROTA_DA_LISTA_DE_PESSOAS, peopleListFailureReason } from "@/lib/calendar/lista-de-pessoas";
+import { teamTracks } from "@/lib/calendar/tipos";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { translate } from "@/lib/i18n/dicionario";
 import { currentLanguage } from "@/lib/i18n/IdiomaProvider";
 
-import { ownerLabel } from "@/lib/agenda/identidade-do-responsavel";
+import { ownerLabel } from "@/lib/calendar/identidade-do-responsavel";
 
 import type { Person } from "@/components/calendar/tipos";
 

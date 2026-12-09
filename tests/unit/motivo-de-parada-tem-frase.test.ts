@@ -47,14 +47,14 @@ const ORIGENS: SourceDeclaration[] = [
     expressao: "MOTIVO_DO_PULO",
     porque:
       "#3813 — a escolha `nao_enviar` (\"quando o contato tiver horário marcado\") devolve o pulo pelo `reason` do resultado; o código possível é um só e está escrito em `MOTIVO_DO_PULO`, no produtor declarado ao lado",
-    produtor: { arquivo: "lib/agenda/escolha-no-envio.ts" },
+    produtor: { arquivo: "lib/calendar/escolha-no-envio.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",
     expressao: "MOTIVO_DO_PULO",
     porque:
       "a irmã de IA devolve o MESMO código de pulo por compromisso na agenda (#3813), pelo `reason` do resultado; a constante é uma e mora no produtor declarado ao lado",
-    produtor: { arquivo: "lib/agenda/escolha-no-envio.ts" },
+    produtor: { arquivo: "lib/calendar/escolha-no-envio.ts" },
   },
   {
     arquivo: "lib/automation/actions/send-whatsapp.ts",
@@ -95,8 +95,8 @@ const ORIGENS: SourceDeclaration[] = [
     arquivo: "lib/automation/actions/define-sector.ts",
     expressao: "resultado.motivo",
     porque:
-      "#3881 — a recusa da régua do setor (conversa encerrada, setor de outra organização, setor escolhido por uma pessoa) chega à tela pelo `error` do resultado; os códigos possíveis estão escritos no tipo RecusaDoSetor, em lib/atendimento/setor-da-conversa.ts, e a frase que o operador lê é a do mapa MOTIVO_DA_PARADA — o detalhe da recusa não leva `explicacao`, que venceria a tradução",
-    produtor: { arquivo: "lib/atendimento/setor-da-conversa.ts" },
+      "#3881 — a recusa da régua do setor (conversa encerrada, setor de outra organização, setor escolhido por uma pessoa) chega à tela pelo `error` do resultado; os códigos possíveis estão escritos no tipo RecusaDoSetor, em lib/customer-service/setor-da-conversa.ts, e a frase que o operador lê é a do mapa MOTIVO_DA_PARADA — o detalhe da recusa não leva `explicacao`, que venceria a tradução",
+    produtor: { arquivo: "lib/customer-service/setor-da-conversa.ts" },
   },
   {
     arquivo: "lib/automation/actions/apply-task-plan.ts",

@@ -11,7 +11,7 @@ import {
 } from "@/lib/channels/capabilities";
 import { channelAcceptsFreeTextNow } from "@/lib/channels/janela";
 
-import { decideReminderSender } from "@/lib/agenda/remetente-do-lembrete";
+import { decideReminderSender } from "@/lib/calendar/remetente-do-lembrete";
 import { pendingReminderOffsets, isDue, buildReminder } from "./route";
 
 const MIN = 60_000;
@@ -190,7 +190,7 @@ describe("isolation between organizations (structural)", () => {
   });
 
   it("resolves the channel INSIDE the appointment's organization", () => {
-    const senderSource = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
+    const senderSource = readFileSync(join(__dirname, "../../../../../lib/calendar/remetente-do-lembrete.ts"), "utf8");
     const channelLookup = senderSource.slice(senderSource.indexOf('.from("channel_sessions")'));
     expect(senderSource).toContain('.from("channel_sessions")');
     expect(channelLookup.slice(0, 400)).toContain('.eq("organization_id", org)');
@@ -425,7 +425,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   });
 
   it("reads conversations.last_inbound_at INSIDE the organization — the window is arithmetic, not a guess", () => {
-    const senderSource = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
+    const senderSource = readFileSync(join(__dirname, "../../../../../lib/calendar/remetente-do-lembrete.ts"), "utf8");
     const lookupSource = senderSource.slice(senderSource.indexOf('.select("channel_session_id, last_inbound_at")'));
     expect(lookupSource.slice(0, 700)).toContain("last_inbound_at");
     expect(lookupSource.slice(0, 700)).toContain('.eq("organization_id", org)');
@@ -433,7 +433,7 @@ describe("the route chooses the channel BEFORE the stamp and records the skip (#
   });
 
   it("chooses by capability, naming no provider (doctrine invariant 1)", () => {
-    expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("channelAcceptsFreeTextNow");
+    expect(readFileSync(join(__dirname, "../../../../../lib/calendar/remetente-do-lembrete.ts"), "utf8")).toContain("channelAcceptsFreeTextNow");
     for (const provider of MESSAGE_PROVIDERS) expect(source).not.toContain(`"${provider}"`);
   });
 });

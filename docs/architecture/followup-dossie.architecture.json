@@ -226,7 +226,7 @@
       "lane": "regra",
       "col": 6,
       "type": "service",
-      "label": "lib/agenda/protecao-followup.ts + efeito.ts",
+      "label": "lib/calendar/protecao-followup.ts + efeito.ts",
       "sublabel": "leitura completa · proteção + geração + aquisição original até transporte/callback"
     },
     {

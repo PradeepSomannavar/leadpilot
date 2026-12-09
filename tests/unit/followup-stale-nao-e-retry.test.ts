@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { isFollowupCasRejected } from "@/lib/atendimento/fronteira";
+import { isFollowupCasRejected } from "@/lib/customer-service/fronteira";
 
 const ROOT = join(__dirname, "../..");
 const BASELINE = readFileSync(join(ROOT, "supabase/baseline.sql"), "utf8");

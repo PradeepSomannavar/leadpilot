@@ -10,7 +10,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { CatalogProductAiPresentation } from "@/app/app/products/_apresentacao-ia";
 import { apiClient } from "@/lib/api/client";
-import type { CatalogProductPresentationPublic } from "@/lib/catalogo/apresentacao";
+import type { CatalogProductPresentationPublic } from "@/lib/catalog/apresentacao";
 import type { Product } from "@/lib/schemas/produtos";
 
 const APARTAMENTO: Product = {

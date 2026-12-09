@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
+import { calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { BATCH_SIZE, MAX_PER_ORGANIZATION } from "@/lib/automation/cron-de-data";

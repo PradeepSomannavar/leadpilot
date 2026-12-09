@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { InteractiveCalendar } from "@/components/calendar/AgendaInterativa";
 import type { Appointment, Person } from "@/components/calendar/tipos";
-import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/calendar/fuso";
 import { ptBR } from "date-fns/locale";
 
 const SLOT = "2026-09-16T13:00:00.000Z";

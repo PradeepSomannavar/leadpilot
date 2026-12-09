@@ -4,9 +4,9 @@ import {
   CHAVE_DA_CAMADA,
   readLayerChoice,
   defaultLayerChoice,
-} from "@/lib/agenda/preferencia-da-camada";
+} from "@/lib/calendar/preferencia-da-camada";
 import { layerSelectionSchema } from "@/lib/schemas/agenda";
-import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/calendar/datas-dos-negocios";
 
 const PIPELINES: PipelineWithDates[] = [
   {

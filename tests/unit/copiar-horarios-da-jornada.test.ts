@@ -4,7 +4,7 @@ import {
   copyToWeekdays,
   canCopyToWeekdays,
   workingHoursSummary,
-} from "@/lib/agenda/editor-de-jornada";
+} from "@/lib/calendar/editor-de-jornada";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
 
 

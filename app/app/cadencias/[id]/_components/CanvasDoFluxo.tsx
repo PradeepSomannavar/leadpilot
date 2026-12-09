@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/hooks/i18n/useT";
-import type { ListId, InsertionPoint } from "@/lib/cadencias/arvore";
-import type { CadenceConfig, Step, StepType } from "@/lib/cadencias/tipos";
+import type { ListId, InsertionPoint } from "@/lib/cadences/arvore";
+import type { CadenceConfig, Step, StepType } from "@/lib/cadences/tipos";
 import {
   ArrowsOutSimple,
   CaretDown,

@@ -1,9 +1,9 @@
 /** GET /api/v1/webhooks/cadencia-pixel/:token — the open tracking pixel. */
 import type { NextRequest } from "next/server";
 
-import { cadencesOn } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadences/modulo";
 import { recordTokenFailure, tokenFailureLimited } from "@/lib/auth/rate-limit";
-import { verifyCadenceLink } from "@/lib/cadencias/token";
+import { verifyCadenceLink } from "@/lib/cadences/token";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 

@@ -22,7 +22,7 @@ vi.mock('@/lib/agent-engine/agent/agent-config', async (importOriginal) => ({
   loadConversationAgentConfig: mocks.agente,
 }));
 vi.mock('@/lib/agent-engine/agent/reply-drafts', () => ({ generateReplyDraft: mocks.draft }));
-vi.mock('@/lib/atendimento/fronteira-server', () => ({
+vi.mock('@/lib/customer-service/fronteira-server', () => ({
   currentExecutionBoundary: () => undefined,
   setExecutionAgentOperation: vi.fn(),
   guardServiceEffect: vi.fn(),

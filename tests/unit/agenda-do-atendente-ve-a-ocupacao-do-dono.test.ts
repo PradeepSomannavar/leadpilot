@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { blockRatio } from "@/lib/agenda/grade-interativa";
-import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
+import { blockRatio } from "@/lib/calendar/grade-interativa";
+import { readExternalBusyTimes } from "@/lib/calendar/ocupacao-externa";
 
 const ORG = "org-1";
 const OWNER = "u-dona";

@@ -7084,7 +7084,7 @@ Esta versão junta 106 mudanças. Cada item é curto para caber na tela de atual
 
   A âncora da semana já vinha do relógio da organização; faltava a grade. Os
   blocos, os rótulos de hora, a linha do "agora" e a chave de dia agora saem de
-  `partesNoFuso` e `diaLocalISO` (`lib/agenda/fuso.ts`) sobre o fuso resolvido em
+  `partesNoFuso` e `diaLocalISO` (`lib/calendar/fuso.ts`) sobre o fuso resolvido em
   `page.tsx` — a mesma fonte que o servidor usa para a primeira pintura.
 
   Para quem tem navegador e organização no mesmo fuso — a maioria das

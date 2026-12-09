@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { joinWaitlist, waitlistConfig } from "@/lib/agenda/encaixe-supabase";
-import { waitlistConfigSchema, waitlistWindowsSchema } from "@/lib/agenda/lista-de-espera";
+import { joinWaitlist, waitlistConfig } from "@/lib/calendar/encaixe-supabase";
+import { waitlistConfigSchema, waitlistWindowsSchema } from "@/lib/calendar/lista-de-espera";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";

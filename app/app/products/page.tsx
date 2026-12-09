@@ -12,10 +12,10 @@ import {
   PRODUCTS_PER_PAGE,
   viewQuery,
   lastPage,
-} from "@/lib/catalogo/busca-da-tela";
-import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
-import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalogo/fotos";
-import { feedSourceView } from "@/lib/catalogo/fonte-do-feed";
+} from "@/lib/catalog/busca-da-tela";
+import { catalogPresentationEnabled } from "@/lib/catalog/apresentacao-ligada";
+import { PHOTO_BUCKET, photoBelongsToProduct } from "@/lib/catalog/fotos";
+import { feedSourceView } from "@/lib/catalog/fonte-do-feed";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { translate } from "@/lib/i18n/dicionario";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";

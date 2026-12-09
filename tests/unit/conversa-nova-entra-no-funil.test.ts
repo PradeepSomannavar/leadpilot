@@ -430,7 +430,7 @@ describe("slice scope controls", () => {
 
   it("whoever opens a conversation DOES NOT break when the entry into the funnel overflows (attendant, cron and AI agent)", async () => {
     vi.resetModules();
-    vi.doMock("@/lib/atendimento/origem", () => ({
+    vi.doMock("@/lib/customer-service/origem", () => ({
       beginServiceAtOrigin: async () => ({ conversation_id: CONVERSATION }),
     }));
     vi.doMock("@/lib/leads/entrada-automatica-no-funil", () => ({
@@ -450,7 +450,7 @@ describe("slice scope controls", () => {
     const id = await ensureConversation({} as never, ORG, CONTACT, "sessao-1");
     expect(id).toBe(CONVERSATION);
     expect(loggerError).toHaveBeenCalled();
-    vi.doUnmock("@/lib/atendimento/origem");
+    vi.doUnmock("@/lib/customer-service/origem");
     vi.doUnmock("@/lib/leads/entrada-automatica-no-funil");
     vi.doUnmock("@/lib/logger");
     vi.resetModules();

@@ -1,5 +1,5 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 
 
 import { createAdminClient } from "@/lib/supabase/admin";

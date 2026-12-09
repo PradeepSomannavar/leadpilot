@@ -11,7 +11,7 @@ vi.mock("@/app/api/v1/contacts/_handler", () => ({
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   createLeadHandler: (...a: unknown[]) => createLead(...a),
 }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/origem", () => ({
   beginServiceAtOrigin: (...a: unknown[]) => beginService(...a),
 }));
 vi.mock("@/lib/agent-engine/agent/router-config", () => ({

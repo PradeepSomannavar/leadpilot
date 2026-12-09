@@ -16,7 +16,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 vi.mock("@/lib/leads/activity-write-failure", () => ({
   recordActivityFailure: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: async () => "humano" }));
+vi.mock("@/lib/customer-service/origem", () => ({ observeServiceOrigin: async () => "humano" }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ error: null }) }),
 }));

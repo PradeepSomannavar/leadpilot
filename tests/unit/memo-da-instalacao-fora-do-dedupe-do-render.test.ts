@@ -12,7 +12,7 @@ import {
   invalidateSignupMode,
   signupMode,
 } from "@/lib/auth/politica-de-cadastro";
-import { googleConfig, invalidateGoogleCredential } from "@/lib/agenda/google/config";
+import { googleConfig, invalidateGoogleCredential } from "@/lib/calendar/google/config";
 import { metaApp, invalidateMetaApp } from "@/lib/channels/meta/app";
 
 
@@ -129,7 +129,7 @@ const MEMOS: Memo[] = [
     esperado: "so_convite",
   },
   {
-    nome: "credencial do Google Agenda (lib/agenda/google/config.ts)",
+    nome: "credencial do Google Agenda (lib/calendar/google/config.ts)",
     tabela: "platform_google_oauth",
     antes: null,
     depois: { client_id: "id-gravado-pela-tela", client_secret_encrypted: "c1" },

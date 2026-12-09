@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
-import type { GoogleConflict } from "@/lib/agenda/google/sync-model";
+import type { GoogleConflict } from "@/lib/calendar/google/sync-model";
 export interface SyncDetail {
   configured?: boolean;
   revision: string;

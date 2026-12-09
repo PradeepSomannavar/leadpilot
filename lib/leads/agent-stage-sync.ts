@@ -1,4 +1,4 @@
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import {
   fieldsWithAttachment,

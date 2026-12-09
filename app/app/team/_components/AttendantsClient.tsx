@@ -67,11 +67,11 @@ import {
   canCopyToWeekdays,
   workingHoursSummary,
   DAY_LABELS,
-} from "@/lib/agenda/editor-de-jornada";
+} from "@/lib/calendar/editor-de-jornada";
 import { memberLabel } from "@/lib/users/rotulo-do-atendente";
 
 /**
- * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
+ * Os rótulos da semana vêm de `lib/calendar/editor-de-jornada` — a MESMA fonte do
  * resumo do que foi publicado.
  */
 const DOW_LABELS: readonly string[] = DAY_LABELS;
@@ -162,7 +162,7 @@ function SectorCell({
 
 /**
  * ⚠️ JANELA VAZIA NÃO É "24/7" — a mesma coluna significa COISAS OPOSTAS nos dois
- * sistemas que a leem, e isto está medido em `lib/agenda/horarios-livres.ts:214`:
+ * sistemas que a leem, e isto está medido em `lib/calendar/horarios-livres.ts:214`:
  */
 /** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
 export function summaryTimeZone(

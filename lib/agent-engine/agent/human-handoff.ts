@@ -1,4 +1,4 @@
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 
 import { z } from 'zod';
 import type pg from 'pg';

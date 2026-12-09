@@ -60,7 +60,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
-vi.mock("@/lib/agenda/google/config", () => ({ invalidateGoogleCredential: () => undefined }));
+vi.mock("@/lib/calendar/google/config", () => ({ invalidateGoogleCredential: () => undefined }));
 vi.mock("@/lib/channels/meta/app", () => ({ invalidateMetaApp: () => undefined }));
 vi.mock("@/lib/branding/instalacao", () => ({ invalidateInstallationBranding: () => undefined }));
 

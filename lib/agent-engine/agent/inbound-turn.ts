@@ -1,6 +1,6 @@
 import { containsCommercialSubjectInOutput, containsRestrictedCommercialSubject, commercialRequiresHuman } from '@/lib/escalacao/assunto-comercial';
 import { prospectingConversationContext } from "@/lib/prospecting/context";
-import { setExecutionAgentOperation } from '@/lib/atendimento/fronteira-server';
+import { setExecutionAgentOperation } from '@/lib/customer-service/fronteira-server';
 import { CASE_TYPES, AI_CASE_TYPES } from "@/lib/ai/case-copy";
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { randomUUID } from 'node:crypto';
@@ -14,7 +14,7 @@ import {
 import { tagProductAfterSend } from './etiqueta-apos-envio';
 import { customerTextsInHistory } from './pedido-de-audio';
 import { claimOfJob } from '../queue/claim';
-import { currentExecutionBoundary, guardServiceEffect } from '@/lib/atendimento/fronteira-server';
+import { currentExecutionBoundary, guardServiceEffect } from '@/lib/customer-service/fronteira-server';
 
 import type pg from 'pg';
 import { z } from 'zod';
@@ -92,15 +92,15 @@ import {
 } from './imagem-por-url';
 import { downloadImageSafely, storeImageInConversation } from './baixar-imagem-segura';
 import { enqueueJob, rescheduleJob, type JobRow, type Queryable } from '../queue/queue';
-import { presentationOfferedInTurn } from '@/lib/catalogo/apresentacao-ligada';
+import { presentationOfferedInTurn } from '@/lib/catalog/apresentacao-ligada';
 import {
   presentationVetoResponse,
   resumePersistedCatalogPresentation,
-} from '@/lib/catalogo/retomada-de-apresentacao';
-import { readCatalogPresentationSnapshot, resolveAndSnapshotCatalogPresentation } from '@/lib/catalogo/snapshot-de-apresentacao';
-import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
-import { catalogPresentationSelectionSchema } from '@/lib/catalogo/plano-de-apresentacao';
-import { presentationEndsTurn, endTurnWithPresentation } from '@/lib/catalogo/terminalidade-de-apresentacao';
+} from '@/lib/catalog/retomada-de-apresentacao';
+import { readCatalogPresentationSnapshot, resolveAndSnapshotCatalogPresentation } from '@/lib/catalog/snapshot-de-apresentacao';
+import { StaleServiceBoundaryError } from '@/lib/customer-service/fronteira';
+import { catalogPresentationSelectionSchema } from '@/lib/catalog/plano-de-apresentacao';
+import { presentationEndsTurn, endTurnWithPresentation } from '@/lib/catalog/terminalidade-de-apresentacao';
 import {
   effectiveInterval,
   runAfterWithInterval,

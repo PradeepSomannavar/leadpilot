@@ -1,17 +1,17 @@
-import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
-import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
+import { calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
 import {
   CalendarSkipError,
   MOTIVO_DO_PULO,
   decideAtSend,
   readSendChoice,
   type SendChoice,
-} from "@/lib/agenda/escolha-no-envio";
+} from "@/lib/calendar/escolha-no-envio";
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { sendInstant } from "@/lib/automation/instante-do-envio";
 import { renderTemplate } from "@/lib/automation/template";
-import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
+import { serviceForAutomation } from "@/lib/customer-service/origem-automacao";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";

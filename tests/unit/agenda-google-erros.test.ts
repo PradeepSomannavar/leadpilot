@@ -6,7 +6,7 @@ import {
   classifyGoogleError,
   shouldRetry,
   resultingConnectionState,
-} from "@/lib/agenda/google/erros";
+} from "@/lib/calendar/google/erros";
 
 
 function errorOfGoogle(status: number, reason?: string, extra: Record<string, unknown> = {}) {

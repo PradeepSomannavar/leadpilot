@@ -41,8 +41,8 @@ import {
 } from "@/lib/ai/knowledge/busca";
 import type { Citation } from "@/lib/ai/citations/types";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/atendimento/fronteira";
-import { readCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
+import { parseServiceBoundary, assertCurrentServiceBoundary } from "@/lib/customer-service/fronteira";
+import { readCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { caseConversationReason } from "@/lib/ai/conversa-do-caso/motivo";
 import { ok, fail } from "@/lib/api/wrappers";

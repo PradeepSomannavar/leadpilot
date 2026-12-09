@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { meetingErrors, meetingDeliveryErrors } from "@/lib/agenda/google/meet";
+import { meetingErrors, meetingDeliveryErrors } from "@/lib/calendar/google/meet";
 import { copyToClipboard } from "@/lib/clipboard";
 
 export interface MeetingDetail {

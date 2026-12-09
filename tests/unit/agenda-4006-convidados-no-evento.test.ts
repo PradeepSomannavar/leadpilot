@@ -5,8 +5,8 @@ import {
   type GoogleEvent,
   toGoogleEvent,
   appointmentAttendees,
-} from "@/lib/agenda/google/evento";
-import { delta, localProjection } from "@/lib/agenda/google/sync-model";
+} from "@/lib/calendar/google/evento";
+import { delta, localProjection } from "@/lib/calendar/google/sync-model";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const APPOINTMENT = "22222222-2222-4222-8222-222222222222";

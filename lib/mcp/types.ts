@@ -1,4 +1,4 @@
-import type { MeetingBookingContext } from "@/lib/agenda/meet-delivery";
+import type { MeetingBookingContext } from "@/lib/calendar/meet-delivery";
 
 import type { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";

@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   currentExecutionBoundary,
   guardServiceEffect,
-} from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira-server";
 import { extractJsonFromText } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
 import type { Queryable } from "../../queue/queue";

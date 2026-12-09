@@ -2,9 +2,9 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { createSupabaseAppointmentNoticeDb } from "@/lib/agenda/aviso-de-agendamento";
-import { sendAppointmentNoticeTest } from "@/lib/agenda/teste-do-aviso-de-agendamento";
-import { buildAppointmentNoticeTest } from "@/lib/agenda/texto-do-aviso-de-agendamento";
+import { createSupabaseAppointmentNoticeDb } from "@/lib/calendar/aviso-de-agendamento";
+import { sendAppointmentNoticeTest } from "@/lib/calendar/teste-do-aviso-de-agendamento";
+import { buildAppointmentNoticeTest } from "@/lib/calendar/texto-do-aviso-de-agendamento";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";

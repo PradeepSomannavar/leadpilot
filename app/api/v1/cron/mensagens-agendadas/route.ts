@@ -11,7 +11,7 @@ import {
   dispatchScheduledMessage,
   isSessionConnected,
   type ScheduledMessageToSend,
-} from "@/lib/agendamento-mensagem/envio";
+} from "@/lib/scheduled-messages/envio";
 
 export const dynamic = "force-dynamic";
 

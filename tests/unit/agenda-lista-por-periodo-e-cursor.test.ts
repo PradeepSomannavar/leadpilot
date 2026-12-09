@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { encodeListCursor, listAppointments } from "@/lib/agenda/consulta";
+import { encodeListCursor, listAppointments } from "@/lib/calendar/consulta";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 

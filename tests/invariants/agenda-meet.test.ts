@@ -8,8 +8,8 @@ import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seedGov, GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "./gov-helpers";
 import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
-import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/agenda/google/sync-store";
-import { assertMeetingDeliveryPg } from "@/lib/agenda/meet-delivery";
+import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/calendar/google/sync-store";
+import { assertMeetingDeliveryPg } from "@/lib/calendar/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -340,7 +340,7 @@ it("cancellation/redaction invalidates request, intent and URL; auxiliary contex
 
 it("HTTP controlled: POST pending, polling GET, success/failure/unknown and invitation preserved", async () => {
   const { createServer } = await import("node:http");
-  const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
+  const { reconcileAppointment } = await import("@/lib/calendar/google/sync-executor");
   const f = await fixture();
   await pool.query(
     "update calendar_appointments set guest_email='convidado@example.test' where id=$1",
@@ -485,7 +485,7 @@ it("HTTP controlled: POST pending, polling GET, success/failure/unknown and invi
 
 it("HTTP accepted with lost response preserves request; receipt does not recognize unsent markdown", async () => {
   const { createServer } = await import("node:http");
-  const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
+  const { reconcileAppointment } = await import("@/lib/calendar/google/sync-executor");
   const f = await fixture();
   let remote: Record<string, unknown> | null = null,
     posts = 0,
@@ -987,7 +987,7 @@ it("repeated errors have a ceiling and backoff; uncertain retry does not rotate 
 });
 it("two Google executors: busy and reclaim surround old answer without second POST/room", async () => {
   const { createServer } = await import("node:http");
-  const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
+  const { reconcileAppointment } = await import("@/lib/calendar/google/sync-executor");
   const f = await fixture();
   let remote: Record<string, unknown> | null = null,
     posts = 0;
@@ -1407,7 +1407,7 @@ it("FIX1 I4: sent→close/reopen same UUID needs click new; old intention never 
   ]);
   expect((await row(f.id)).meeting_delivery).toEqual(previous);
   const { meetingAuthorizationCurrent } =
-    await import("@/lib/agenda/google/meet");
+    await import("@/lib/calendar/google/meet");
   const current = (
     await pool.query("select fn_service_boundary($1,$2) b", [
       f.org,

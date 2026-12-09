@@ -1,18 +1,18 @@
-import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
-import { calendarProtectionSupabase } from "@/lib/agenda/protecao-followup";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
+import { calendarProtectionSupabase } from "@/lib/calendar/protecao-followup";
 import {
   CalendarSkipError,
   MOTIVO_DO_PULO,
   decideAtSend,
   readSendChoice,
   type SendChoice,
-} from "@/lib/agenda/escolha-no-envio";
+} from "@/lib/calendar/escolha-no-envio";
 
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import { serviceForAutomation } from "@/lib/customer-service/origem-automacao";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import { deferUntilWindowOpens } from "@/lib/automation/janela-do-canal";
 import { checkDailyLimit, spaceOutSend } from "@/lib/automation/throttle";
 import { reportSend, type SentMessage } from "@/lib/automation/desfecho-do-envio";

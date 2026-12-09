@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withServiceJob, guardServiceTools } from "@/lib/atendimento/fronteira-server";
+import { withServiceJob, guardServiceTools } from "@/lib/customer-service/fronteira-server";
 import type { JobRow, Queryable } from "@/lib/agent-engine/queue/queue";
 
 import type { SupabaseClient } from "@supabase/supabase-js";

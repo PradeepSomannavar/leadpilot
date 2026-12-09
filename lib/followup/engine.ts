@@ -1,12 +1,12 @@
 import type { TemplateVariables } from "@/lib/channels/meta/variaveis-do-fluxo";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
-import { assertCalendarEffectSupabase } from "@/lib/agenda/efeito";
-import { CalendarSkipError } from "@/lib/agenda/escolha-no-envio";
-import { flowChoice } from "@/lib/agenda/escolha-no-envio-leitura";
-import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import { assertCalendarEffectSupabase } from "@/lib/calendar/efeito";
+import { CalendarSkipError } from "@/lib/calendar/escolha-no-envio";
+import { flowChoice } from "@/lib/calendar/escolha-no-envio-leitura";
+import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { isFollowupCasRejected, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 /**
  * Follow-up flow engine — worker tick (Task 4.1). Orchestrates DB access
  * around the pure decisions in `node-handlers.ts`:

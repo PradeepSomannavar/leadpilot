@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { assertMeetingDeliveryPg } from "@/lib/agenda/meet-delivery";
+import { assertMeetingDeliveryPg } from "@/lib/calendar/meet-delivery";
 
 import { createFollowUpOrigin } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";

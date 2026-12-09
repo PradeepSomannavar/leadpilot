@@ -48,7 +48,7 @@ To limit transactional cost, I prefer a short entry in the core outbox per eligi
 
 Single receipt avoids duplicating the same local delivery, but does not promise external effect exactly once. Consumption admits repetition and requires idempotence in destiny. If an irreversible action received uncertain response, the correct state may require reconciliation before repeating. The current HTTP helper declares that it does not close the race between simultaneous requests (`lib/api/idempotency.ts:22`); It does not serve alone as an installation or financial operation lock.
 
-**CONFIRMED.** Service work already has origin identity and revisions: `ServiceBoundary` links organization, contact, conversation and demand; rejects late work on service terminated or replaced (`lib/atendimento/fronteira.ts:1`, `:49`). Migration 0223 protects the source of operational events (`supabase/migrations/20260906030000_0223_origem_imutavel_do_evento.sql:26`). **PROPOSED:** extension events that cause actions on this journey must preserve this origin; do not reconstruct it by consulting “the current conversation” when executing.
+**CONFIRMED.** Service work already has origin identity and revisions: `ServiceBoundary` links organization, contact, conversation and demand; rejects late work on service terminated or replaced (`lib/customer-service/fronteira.ts:1`, `:49`). Migration 0223 protects the source of operational events (`supabase/migrations/20260906030000_0223_origem_imutavel_do_evento.sql:26`). **PROPOSED:** extension events that cause actions on this journey must preserve this origin; do not reconstruct it by consulting “the current conversation” when executing.
 
 ## 4. Capabilities and interface offer ports, but still compiled
 

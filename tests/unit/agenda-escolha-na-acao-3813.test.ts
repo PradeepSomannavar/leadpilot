@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as OrigemDeAtendimento from "@/lib/atendimento/origem";
-import type * as ProtecaoFollowup from "@/lib/agenda/protecao-followup";
+import type * as OrigemDeAtendimento from "@/lib/customer-service/origem";
+import type * as ProtecaoFollowup from "@/lib/calendar/protecao-followup";
 
 const sendMessageHandler = vi.fn();
 const spaceSend = vi.fn();
@@ -16,16 +16,16 @@ vi.mock("@/lib/automation/throttle", () => ({
   spaceOutSend: (...a: unknown[]) => spaceSend(...a),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: (...a: unknown[]) => serviceForAutomation(...a),
 }));
-vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
+vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
   ...(await importOriginal<typeof OrigemDeAtendimento>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
 
 
-vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
+vi.mock("@/lib/calendar/protecao-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof ProtecaoFollowup>()),
   calendarProtectionSupabase: (...a: unknown[]) => protectionCalendarSupabase(...a),
 }));

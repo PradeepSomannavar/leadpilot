@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppointmentTestResult } from "@/hooks/calendar/useAvisoDeAgendamento";
-import type { AppointmentNoticeScreenState } from "@/lib/agenda/tela-do-aviso-de-agendamento";
+import type { AppointmentNoticeScreenState } from "@/lib/calendar/tela-do-aviso-de-agendamento";
 
 const { consulta: query, testar: sendTest, toast, resultado: result } = vi.hoisted(() => ({
   consulta: vi.fn(),

@@ -5,13 +5,13 @@ import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { rescheduleJob, type JobRow } from "@/lib/agent-engine/queue/queue";
-import { CatalogPresentationLeaseLostError, resolveAndSnapshotCatalogPresentation } from "@/lib/catalogo/snapshot-de-apresentacao";
-import { resumePersistedCatalogPresentation } from "@/lib/catalogo/retomada-de-apresentacao";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { CatalogPresentationLeaseLostError, resolveAndSnapshotCatalogPresentation } from "@/lib/catalog/snapshot-de-apresentacao";
+import { resumePersistedCatalogPresentation } from "@/lib/catalog/retomada-de-apresentacao";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { OPERATION_COLUMNS_WITHOUT_PAUSE } from "@/lib/ai/agents/operation";
 import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
 import { isBlueReadReceipt } from "../support/waha-visto-azul";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 
 const pool=new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT??54329}/postgres`,max:4});
 const ownedOrgs:string[]=[];

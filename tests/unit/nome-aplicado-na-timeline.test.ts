@@ -14,7 +14,7 @@ const { audit, registrarNomeInformado: recordNameInformed, origemConfiavelDoNome
 vi.mock("@/lib/audit", () => ({ audit }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
-vi.mock("@/lib/atendimento/fronteira-server", () => ({
+vi.mock("@/lib/customer-service/fronteira-server", () => ({
   currentExecutionJob: () => null,
   currentExecutionBoundary: () => null,
   guardServiceEffect: async () => undefined,

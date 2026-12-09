@@ -1,7 +1,7 @@
 // Adaptado do PR https://github.com/jmpo/DeskcommCRM/pull/89 (projeto sob licença MIT).
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   originFromAutomationEvent: vi.fn(async () => null),
 }));
 

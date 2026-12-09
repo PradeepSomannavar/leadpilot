@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { seedGov, GOV_AGENT_A, GOV_VIEWER } from "./gov-helpers";
 import { createFollowUpOrigin } from "./followup-service-origin";
-import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/agenda/google/sync-store";
+import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/calendar/google/sync-store";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

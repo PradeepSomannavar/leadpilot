@@ -3,9 +3,9 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
-import { coverageSchema } from "@/lib/agenda/google/sync-model";
-import { googleRpc } from "@/lib/agenda/google/sync-store";
-import { canReadCalendar, canWriteCalendar } from "@/lib/agenda/google/transport";
+import { coverageSchema } from "@/lib/calendar/google/sync-model";
+import { googleRpc } from "@/lib/calendar/google/sync-store";
+import { canReadCalendar, canWriteCalendar } from "@/lib/calendar/google/transport";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 export async function GET() {

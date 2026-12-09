@@ -90,7 +90,7 @@ describe("the internal note of the appointment arrives on the screen of the pers
   });
 
   it("the annotation does NOT enter the list — it is internal, and the list also serves the assistant", () => {
-    const query = readFileSync("lib/agenda/consulta.ts", "utf8");
+    const query = readFileSync("lib/calendar/consulta.ts", "utf8");
     const start = query.indexOf('.from("calendar_appointments")');
     const block = query.slice(start, query.indexOf("contacts(name, display_name)", start));
     expect(block, "anotação na listagem volta a expor o texto interno ao assistente").not.toContain(

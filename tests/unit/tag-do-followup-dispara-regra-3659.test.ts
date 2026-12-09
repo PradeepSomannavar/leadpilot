@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   originFromAutomationEvent: vi.fn(async () => null),
 }));
 

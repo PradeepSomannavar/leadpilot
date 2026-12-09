@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BookingPanel } from "@/components/calendar/PainelDeMarcacao";
 import type { AvailableSlot } from "@/components/calendar/tipos";
-import { visibleMonthWindow } from "@/lib/agenda/janela-do-mes-visivel";
-import { localDayAnchor } from "@/lib/agenda/semana-semente";
+import { visibleMonthWindow } from "@/lib/calendar/janela-do-mes-visivel";
+import { localDayAnchor } from "@/lib/calendar/semana-semente";
 
 afterEach(() => {
   cleanup();

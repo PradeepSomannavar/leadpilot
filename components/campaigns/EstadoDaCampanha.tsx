@@ -2,7 +2,7 @@
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/hooks/i18n/useT";
 import { CheckCircle, Clock, Pause, PaperPlaneTilt, Warning, X } from "@/lib/ui/icons";
-import type { CampaignStatus } from "@/lib/campanhas/tipos";
+import type { CampaignStatus } from "@/lib/campaigns/tipos";
 
 type Variant = "default" | "neutral" | "success" | "warning" | "error" | "info";
 

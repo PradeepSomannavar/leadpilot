@@ -15,10 +15,10 @@ vi.mock("@/lib/automation/throttle", () => ({
   spaceOutSend: (...args: unknown[]) => spaceSend(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
 }));
-vi.mock("@/lib/agenda/efeito", () => ({
+vi.mock("@/lib/calendar/efeito", () => ({
   assertCalendarEffectSupabase: (...args: unknown[]) => assertCalendarEffectSupabase(...args),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({

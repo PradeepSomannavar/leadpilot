@@ -1,17 +1,17 @@
 /** GET /api/v1/cadencias/:id — the sequence, including steps and configuration. */
-import { activationIssues } from "@/lib/cadencias/ativacao";
-import type { Cadence } from "@/lib/cadencias/tipos";
+import { activationIssues } from "@/lib/cadences/ativacao";
+import type { Cadence } from "@/lib/cadences/tipos";
 import { randomUUID } from "node:crypto";
-import { cadencesOn } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadences/modulo";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { validateSteps } from "@/lib/cadencias/arvore";
-import { editCadenceSchema, changeCadenceStatusSchema } from "@/lib/cadencias/schemas";
-import type { Step } from "@/lib/cadencias/tipos";
+import { validateSteps } from "@/lib/cadences/arvore";
+import { editCadenceSchema, changeCadenceStatusSchema } from "@/lib/cadences/schemas";
+import type { Step } from "@/lib/cadences/tipos";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

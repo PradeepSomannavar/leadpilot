@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
-import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/calendar/fuso";
 import { ok, fail } from "@/lib/api/wrappers";
 import {
   noticeBirthday,

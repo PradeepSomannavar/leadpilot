@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..");
 
 const CALLERS = [
-  "lib/campanhas/rodada.ts",
+  "lib/campaigns/rodada.ts",
   "lib/prospecting/worker.ts",
   "lib/relogio/executar.ts",
   "app/api/v1/cron/agenda-reminder/route.ts",
@@ -19,7 +19,7 @@ const PROIBIDOS = [/\binactiveOrgIds\(/g, /\.not\("organization_id",\s*"in"/g, /
 const EMBED_INNER = /organizations:organization_id!inner\(status\)/;
 const FILTER_IN_DATABASE = /\.eq\("organizations\.status",\s*OPERATING_STATUS\)/;
 const REQUIRED: Record<(typeof CALLERS)[number], RegExp[]> = {
-  "lib/campanhas/rodada.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
+  "lib/campaigns/rodada.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
   "lib/prospecting/worker.ts": [/fn_org_operante\(/],
   "lib/relogio/executar.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],
   "app/api/v1/cron/agenda-reminder/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\bisOperating\(/],

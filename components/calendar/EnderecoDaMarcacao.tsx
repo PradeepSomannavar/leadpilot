@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useT } from "@/hooks/i18n/useT";
-import { mergeAddresses, canSaveAddress } from "@/lib/agenda/enderecos";
+import { mergeAddresses, canSaveAddress } from "@/lib/calendar/enderecos";
 import { apiClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 

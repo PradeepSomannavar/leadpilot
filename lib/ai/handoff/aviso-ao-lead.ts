@@ -1,4 +1,4 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

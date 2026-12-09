@@ -47,7 +47,7 @@ vi.mock("@/lib/agent-engine/agent/org-memory", () => ({
   loadOrgMemory: vi.fn(async () => ({ content: null, entries: [] })),
   renderOrgMemory: () => "",
 }));
-vi.mock("@/lib/atendimento/fronteira-server", () => ({
+vi.mock("@/lib/customer-service/fronteira-server", () => ({
   readCurrentServiceBoundary: vi.fn(async () => null),
 }));
 

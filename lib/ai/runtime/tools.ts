@@ -38,7 +38,7 @@ import {
   UnresolvedDealWriteError,
   DEAL_WRITE_TIMEOUT_MS,
 } from "./escritas-do-negocio";
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 
 export interface RuntimeHandoffSignal {
   triggered: boolean;

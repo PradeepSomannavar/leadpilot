@@ -27,7 +27,7 @@ import {
   validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
 import { createClient } from "@/lib/supabase/server";
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translate } from "@/lib/i18n/dicionario";
 

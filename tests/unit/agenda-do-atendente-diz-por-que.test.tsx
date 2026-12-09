@@ -9,12 +9,12 @@ import {
   PEOPLE_LIST_FIELDS,
   MIN_PEOPLE_LIST_ROLE,
   peopleListFailureReason,
-} from "@/lib/agenda/lista-de-pessoas";
-import { resolveDashboardOwner } from "@/lib/agenda/responsavel-do-painel";
+} from "@/lib/calendar/lista-de-pessoas";
+import { resolveDashboardOwner } from "@/lib/calendar/responsavel-do-painel";
 import {
   OLD_GENERIC_NO_SLOTS_MESSAGE,
   dayWithoutWindowMessage,
-} from "@/lib/agenda/o-que-falta-no-dia";
+} from "@/lib/calendar/o-que-falta-no-dia";
 
 afterEach(cleanup);
 

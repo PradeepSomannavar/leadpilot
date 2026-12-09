@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { STATE_TTL_MS, issueState, verifyState } from "@/lib/agenda/google/estado";
+import { STATE_TTL_MS, issueState, verifyState } from "@/lib/calendar/google/estado";
 
 const SECRET = "um-segredo-de-instalacao-bem-comprido";
 const OTHER_SECRET = "outro-segredo-de-instalacao-bem-comprido";

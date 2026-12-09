@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { withCalendarEffect, guardCalendarEffect } from "@/lib/agenda/efeito";
-import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { withCalendarEffect, guardCalendarEffect } from "@/lib/calendar/efeito";
+import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { logger } from "@/lib/logger";
 import { followUpSendResult } from "@/lib/agent-engine/edge/crm/send-ledger";
 describe("última borda de efeito do follow-up", () => {

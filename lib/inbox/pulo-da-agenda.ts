@@ -1,4 +1,4 @@
-import { MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
+import { MOTIVO_DO_PULO } from "@/lib/calendar/escolha-no-envio";
 import type { Message } from "@/lib/types/messaging";
 
 

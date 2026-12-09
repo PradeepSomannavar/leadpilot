@@ -1,6 +1,6 @@
 import { writeWithMarker, assistedModeMarker } from "@/lib/automation/parada-no-assistido";
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
+import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scheduleNextReviewOnCard } from "@/lib/revisao-por-km/no-card";
 import { logger } from "@/lib/logger";
@@ -53,7 +53,7 @@ import {
 } from "@/lib/leads/campos-exigidos";
 import { SPREADSHEET_SOURCE } from "@/lib/leads/planilha";
 import { recordActivityFailure } from "@/lib/leads/activity-write-failure";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import {
   deactivateDealRecurrence,
   dealRecurrence,

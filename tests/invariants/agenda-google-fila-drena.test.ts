@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { googlePushCandidates } from "@/lib/agenda/google/candidates";
+import { googlePushCandidates } from "@/lib/calendar/google/candidates";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {

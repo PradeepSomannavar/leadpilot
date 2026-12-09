@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { wallTimeInstant, firstInstantOfDay } from "@/lib/agenda/google/tempo";
+import { wallTimeInstant, firstInstantOfDay } from "@/lib/calendar/google/tempo";
 
 
 function notNulo(i: Date | null): Date {

@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
-import type { SatisfactionSummary } from "@/lib/atendimento/satisfacao";
+import type { SatisfactionSummary } from "@/lib/customer-service/satisfacao";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 

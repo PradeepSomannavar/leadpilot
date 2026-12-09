@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { guardServiceEffect, requireCurrentAutonomousTurn, withServiceJob } from "@/lib/atendimento/fronteira-server";
+import { guardServiceEffect, requireCurrentAutonomousTurn, withServiceJob } from "@/lib/customer-service/fronteira-server";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 import { errorReason, sql } from "./psql-transporte";
 

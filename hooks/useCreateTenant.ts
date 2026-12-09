@@ -1,5 +1,5 @@
 "use client";
-import type { AgencySettings } from "@/lib/agencias/configuracao";
+import type { AgencySettings } from "@/lib/agencies/configuracao";
 import type { InterfaceSettings } from "@/lib/navigation/interface";
 import { useRef } from "react";
 import { createTenantSchema } from "@/lib/schemas/tenant-creation";

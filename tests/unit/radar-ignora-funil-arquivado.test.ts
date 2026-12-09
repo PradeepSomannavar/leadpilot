@@ -6,7 +6,7 @@ import { loadRiskRadar } from "@/lib/leads/radar-de-risco";
 
 const SCAN_CAP = 500;
 
-vi.mock("@/lib/agenda/protecao-followup", () => ({
+vi.mock("@/lib/calendar/protecao-followup", () => ({
   calendarProtectionSupabase: async () => new Map(),
 }));
 

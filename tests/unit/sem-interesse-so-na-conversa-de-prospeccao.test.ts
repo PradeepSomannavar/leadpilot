@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RecoveryInbound, MessageInbound } from "@/lib/channels/pos-entrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
-import { optedOutOfMarketing } from "@/lib/campanhas/elegibilidade";
+import { optedOutOfMarketing } from "@/lib/campaigns/elegibilidade";
 import { PROSPECTING_DEFERRAL_SOURCE } from "@/lib/tarefas/vocabulario-de-origem";
 
 const audit = vi.fn(async (..._a: unknown[]) => {});

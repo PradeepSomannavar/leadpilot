@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 
 const mocks = vi.hoisted(() => ({ cancel: vi.fn(), fail: vi.fn(), discard: vi.fn(), notify: vi.fn() }));
 vi.mock("@/lib/agent-engine/queue/queue", () => ({ cancelJob: mocks.cancel, failJob: mocks.fail }));
-vi.mock("@/lib/atendimento/descartar-followup-obsoleto", () => ({ discardStaleFollowup: mocks.discard }));
-vi.mock("@/lib/atendimento/aviso-caso-obsoleto", () => ({ notifyStaleCaseReply: mocks.notify }));
+vi.mock("@/lib/customer-service/descartar-followup-obsoleto", () => ({ discardStaleFollowup: mocks.discard }));
+vi.mock("@/lib/customer-service/aviso-caso-obsoleto", () => ({ notifyStaleCaseReply: mocks.notify }));
 import { handleJobAfterFailure } from "@/workers/agent-worker/dispor-job-apos-falha";
 
 const pool = {} as Pool;

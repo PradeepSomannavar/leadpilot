@@ -9,7 +9,7 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: vi.fn(() => false),
   hashEmail: (e: string) => e,
 }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/origem", () => ({
   observeServiceOrigin: vi.fn(async () => null),
 }));
 vi.mock("@/lib/supabase/admin", () => ({

@@ -1,6 +1,6 @@
 
 
-import { currentExecutionBoundary } from "@/lib/atendimento/fronteira-server";
+import { currentExecutionBoundary } from "@/lib/customer-service/fronteira-server";
 import { senderLabel } from "@/lib/messaging/remetente-de-grupo";
 
 import type { LeadContext, LeadContextMessage } from "../../edge/crm/get-lead-context";

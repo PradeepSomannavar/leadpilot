@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { exchangeCodeForToken, refreshToken } from "@/lib/agenda/google/token";
-import { mergeTokens } from "@/lib/agenda/google/oauth";
-import type { ConfiguredGoogleApp } from "@/lib/agenda/google/config";
+import { exchangeCodeForToken, refreshToken } from "@/lib/calendar/google/token";
+import { mergeTokens } from "@/lib/calendar/google/oauth";
+import type { ConfiguredGoogleApp } from "@/lib/calendar/google/config";
 
 const APP: ConfiguredGoogleApp = {
   clientId: "123.apps.googleusercontent.com",

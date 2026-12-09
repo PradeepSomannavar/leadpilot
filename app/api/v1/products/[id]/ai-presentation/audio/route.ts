@@ -14,9 +14,9 @@ import {
   publicCatalogProductPresentation,
   MAX_AUDIO_SIZE,
   type CatalogProductPresentationRow,
-} from "@/lib/catalogo/apresentacao";
-import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-bucket";
-import { catalogPresentationEnabled } from "@/lib/catalogo/apresentacao-ligada";
+} from "@/lib/catalog/apresentacao";
+import { removeCatalogPresentationAudio } from "@/lib/catalog/apresentacao-no-bucket";
+import { catalogPresentationEnabled } from "@/lib/catalog/apresentacao-ligada";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";

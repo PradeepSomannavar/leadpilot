@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { REQUIRED_SCOPES, MEET_OPEN_SPACE_SCOPE } from "@/lib/agenda/google/oauth";
+import { REQUIRED_SCOPES, MEET_OPEN_SPACE_SCOPE } from "@/lib/calendar/google/oauth";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { meetReason, withoutSecrets } from "@/lib/agenda/motivo-do-meet";
+import { meetReason, withoutSecrets } from "@/lib/calendar/motivo-do-meet";
 
 describe("the reason for the refusal comes fully to the screen", () => {
   it("⛔ `meet_conversation_stale` — the case measured in production", () => {

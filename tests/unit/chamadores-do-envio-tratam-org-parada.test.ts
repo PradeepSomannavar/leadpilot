@@ -9,12 +9,12 @@ const HANDLES = "trata";
 const CALLERS: Record<string, string> = {
   "app/api/v1/cron/agenda-reminder/route.ts": HANDLES, // tests/unit/lembrete-pula-org-parada.test.ts
   "app/api/v1/cron/task-reminder/route.ts": HANDLES, // app/api/v1/cron/task-reminder/route.test.ts (OrgNaoOperanteError in the WhatsApp catch)
-  "lib/agenda/encaixe-supabase.ts":
+  "lib/calendar/encaixe-supabase.ts":
     "configDaEspera já nega a org parada antes de oferecer; se a suspensão chegar no meio, o aviso devolve false e a vaga é solta, sem nada gravado como enviado",
-  "lib/campanhas/rodada.ts": HANDLES,
+  "lib/campaigns/rodada.ts": HANDLES,
   "lib/prospecting/worker.ts": HANDLES, // tests/unit/prospecting-worker.test.ts
   "lib/followup/enviar-texto-fixo.ts": HANDLES, // lib/followup/enviar-texto-fixo.test.ts
-  "lib/agendamento-mensagem/envio.ts": HANDLES,
+  "lib/scheduled-messages/envio.ts": HANDLES,
   "lib/agent-engine/edge/crm/send-message.ts":
     "propaga o 403 como ApiError; sendWithLedger relança a suspensão e o agent-worker encerra o job terminal",
   "app/api/v1/messages/route.ts": "rota de API: o ApiError 403 org_suspended vira a resposta JSON de quem chamou",
@@ -28,10 +28,10 @@ const CALLERS: Record<string, string> = {
   "lib/ai/runtime/finalize.ts": "devolve null ao turno; o gate já nega a org parada antes de existir turno",
   "lib/automation/actions/send-ai-message.ts": "o desfecho vira failed na execução da regra; registro do instante, sem retentativa",
   "lib/automation/actions/send-whatsapp.ts": "o desfecho vira failed na execução da regra; registro do instante, sem retentativa",
-  "lib/campanhas/acoes.ts": "ação disparada da tela: o erro sobe para quem clicou, sem estado gravado",
+  "lib/campaigns/acoes.ts": "ação disparada da tela: o erro sobe para quem clicou, sem estado gravado",
   "lib/mcp/tools/messages.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
   "lib/mcp/tools/start-conversation.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
-  "lib/atendimento/satisfacao.ts": HANDLES, // tests/unit/pesquisa-de-satisfacao-no-encerramento.test.ts (OrgNaoOperanteError => pedida:false, request closed without a score, closing intact)
+  "lib/customer-service/satisfacao.ts": HANDLES, // tests/unit/pesquisa-de-satisfacao-no-encerramento.test.ts (OrgNaoOperanteError => pedida:false, request closed without a score, closing intact)
   "lib/inbox/encaminhar-mensagem.ts":
     "propaga o 403 org_suspended ao chamador da rota `forward`; nada é gravado — a linha do destino só nasce se o envio aceitar",
   "lib/ouvidoria/whatsapp.ts":
@@ -49,7 +49,7 @@ const WHO_CALLS = SOURCES.filter(({ arquivo: file, fonte: source }) => file !== 
 
 describe("callers of sendMessageHandler × organization stopped", () => {
   it("the instrument sees callers (positive control)", () => {
-    expect(WHO_CALLS).toContain("lib/campanhas/rodada.ts");
+    expect(WHO_CALLS).toContain("lib/campaigns/rodada.ts");
     expect(WHO_CALLS.length).toBeGreaterThanOrEqual(10);
   });
 

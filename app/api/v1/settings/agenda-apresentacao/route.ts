@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { calendarTitleInputSchema } from "@/lib/agenda/apresentacao";
+import { calendarTitleInputSchema } from "@/lib/calendar/apresentacao";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";

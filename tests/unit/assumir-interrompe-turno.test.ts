@@ -4,7 +4,7 @@ import {
   guardServiceTools,
   requireCurrentAutonomousTurn,
   withServiceJob,
-} from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira-server";
 import type { JobRow, Queryable } from "@/lib/agent-engine/queue/queue";
 
 const boundary = {

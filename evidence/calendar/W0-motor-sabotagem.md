@@ -171,7 +171,7 @@ Tests  1 failed | 30 passed (31)
 
 ## Restaurado — a árvore volta ao commit, e o verde com ela
 ```console
-$ git status --porcelain lib/agenda/    # (vazio)
+$ git status --porcelain lib/calendar/    # (vazio)
 Tests  31 passed (31)
 ```
 

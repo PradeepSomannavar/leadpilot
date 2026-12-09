@@ -18,8 +18,8 @@ import {
   sniffType,
   MAX_PHOTOS,
   MAX_PHOTO_SIZE,
-} from "@/lib/catalogo/fotos";
-import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+} from "@/lib/catalog/fotos";
+import { deleteFromBucket } from "@/lib/catalog/fotos-no-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";

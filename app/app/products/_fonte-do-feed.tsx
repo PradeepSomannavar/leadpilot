@@ -8,7 +8,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import type { FeedSourceView } from "@/lib/catalogo/fonte-do-feed";
+import type { FeedSourceView } from "@/lib/catalog/fonte-do-feed";
 
 interface PlanoConferido {
   criar: number;

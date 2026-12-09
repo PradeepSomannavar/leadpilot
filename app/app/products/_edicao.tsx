@@ -13,7 +13,7 @@ import {
   editDraft,
   syncedFromSource,
   type EditDraft,
-} from "@/lib/catalogo/edicao-do-produto";
+} from "@/lib/catalog/edicao-do-produto";
 import type { Product } from "@/lib/schemas/produtos";
 
 import { CatalogProductAiPresentation } from "./_apresentacao-ia";

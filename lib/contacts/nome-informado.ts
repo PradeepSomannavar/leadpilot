@@ -1,5 +1,5 @@
 import type { Queryable, JobRow } from '@/lib/agent-engine/queue/queue';
-import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
+import type { ServiceBoundary } from '@/lib/customer-service/fronteira';
 import type { McpContext } from '@/lib/mcp/types';
 
 const PARTICLES = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);

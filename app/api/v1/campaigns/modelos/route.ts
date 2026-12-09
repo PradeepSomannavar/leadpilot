@@ -11,9 +11,9 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
-import { readChannelMode } from "@/lib/campanhas/conteudo-do-canal";
-import { allowedSources, variableLabel, variableType } from "@/lib/campanhas/modelo";
-import { contractFor, listConnectionTemplates } from "@/lib/campanhas/modelo-da-conexao";
+import { readChannelMode } from "@/lib/campaigns/conteudo-do-canal";
+import { allowedSources, variableLabel, variableType } from "@/lib/campaigns/modelo";
+import { contractFor, listConnectionTemplates } from "@/lib/campaigns/modelo-da-conexao";
 import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 

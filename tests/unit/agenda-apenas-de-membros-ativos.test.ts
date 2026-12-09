@@ -4,7 +4,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/membros";
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
 const ORG_B = "bbbbbbbb-0000-4000-8000-00000000000b";

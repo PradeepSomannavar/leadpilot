@@ -41,7 +41,7 @@ create table if not exists public.catalog_feed_sources (
   formato text not null default 'json',
   -- { id_externo?: "sku", nome?: "title", preco?: "price", … } — campo do
   -- produto → chave do item no feed. `{}` = os apelidos padrão de
-  -- `lib/catalogo/feed.ts`.
+  -- `lib/catalog/feed.ts`.
   mapeamento jsonb not null default '{}'::jsonb,
 
   -- Desligar a fonte PARA a sincronização sem perder a configuração: o cron só

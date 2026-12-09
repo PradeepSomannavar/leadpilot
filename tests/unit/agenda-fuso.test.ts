@@ -6,7 +6,7 @@ import {
   instantFor,
   offsetInMinutes,
   partsInTimeZone,
-} from "@/lib/agenda/fuso";
+} from "@/lib/calendar/fuso";
 
 describe("parteNoFuso — instant → wall time", () => {
   it("reads local time from a UTC instant", () => {

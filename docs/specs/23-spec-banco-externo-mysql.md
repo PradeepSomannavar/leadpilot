@@ -382,7 +382,7 @@ Other files that mention the NAMES of the tools and DO NOT change with MySQL (th
 `lib/agent-engine/agent/preview.ts:152-153` (enter `SCENARIO_READS` of Testar — reading
 contactless, such as catalog and knowledge);
 `lib/agent-engine/agent/tool-breaker.ts:60-70` (`READ_ONLY_TOOLS` list — pure reads);
-`lib/atendimento/fronteira-server.ts:143-153` (`guardServiceTools` reading set —
+`lib/customer-service/fronteira-server.ts:143-153` (`guardServiceTools` reading set —
 no border because `SELECT` already runs in a read-only transaction);
 `lib/mcp/tools/catalogo/dados-externos.ts:28,38` (pacotes `["organizar"]` nas duas entradas —
 "are DATA SOURCE capabilities", 22-27). HOW does the "organize" packet arrive at a mailing agent?

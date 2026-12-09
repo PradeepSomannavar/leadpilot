@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const VIEW = "calendar_selected_external_events";
 
 
-const OWNER = "lib/agenda/ocupacao-externa.ts";
+const OWNER = "lib/calendar/ocupacao-externa.ts";
 
 
 const CONSUMIDORES = ["app/app/agenda/page.tsx", "app/api/v1/agenda/agendamentos/route.ts"];
@@ -18,14 +18,14 @@ const root = process.cwd();
 function filesDoRange(): string[] {
   const output = execFileSync(
     "git",
-    ["ls-files", "--", "app/*.ts", "app/*.tsx", "lib/agenda/*.ts", "lib/agenda/*.tsx"],
+    ["ls-files", "--", "app/*.ts", "app/*.tsx", "lib/calendar/*.ts", "lib/calendar/*.tsx"],
     { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
   return output.split("\n").filter(Boolean);
 }
 
-describe("Google occupation has ONE reading, and it is lib/agenda/ocupacao-externa.ts", () => {
-  it("no app/ or lib/agenda/ file other than the owner names the view", () => {
+describe("Google occupation has ONE reading, and it is lib/calendar/ocupacao-externa.ts", () => {
+  it("no app/ or lib/calendar/ file other than the owner names the view", () => {
     const range = filesDoRange();
 
 

@@ -1,7 +1,7 @@
 import type {JobClaim} from "@/lib/agent-engine/queue/claim";
-import { assertCalendarEffectPg } from "@/lib/agenda/efeito";
-import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
+import { assertCalendarEffectPg } from "@/lib/calendar/efeito";
+import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 
 import type pg from "pg";
 

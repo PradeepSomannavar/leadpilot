@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { meetVideoUrl, observeMeeting } from "@/lib/agenda/google/meet";
-import { localProjection } from "@/lib/agenda/google/sync-model";
+import { meetVideoUrl, observeMeeting } from "@/lib/calendar/google/meet";
+import { localProjection } from "@/lib/calendar/google/sync-model";
 describe("recibo da conferência", () => {
   const req = "6222ae88-2a55-4ae4-908f-7d30c50a845e";
   const event = (status: string) => ({

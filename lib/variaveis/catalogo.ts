@@ -7,7 +7,7 @@ export const CONTACT_NAME_VARIABLES: readonly string[] = ["nome", "primeiro_nome
 
 export const RESOLVER_FILES: Readonly<Record<Resolver, string>> = {
   inbox: "lib/inbox/template-vars.ts",
-  campanha: "lib/campanhas/renderizador.ts",
+  campanha: "lib/campaigns/renderizador.ts",
   automacao: "lib/automation/template.ts",
   fluxo: "lib/channels/meta/variaveis-do-fluxo.ts",
 };

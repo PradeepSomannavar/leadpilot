@@ -13,7 +13,7 @@ import {
   DEFAULT_CONFIG,
   campaignConfigSchema,
   readConfig,
-} from "@/lib/campanhas/configuracao";
+} from "@/lib/campaigns/configuracao";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";

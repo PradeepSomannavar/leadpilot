@@ -11,7 +11,7 @@ Seis tabelas (`calendar_event_types`, `calendar_appointments`,
 `calendar_availability_exceptions`, `calendar_connections`,
 `calendar_connection_calendars`, `calendar_external_events`), a coluna
 `user_organizations.calendar_color`, um trigger de limpeza de vínculo
-polimórfico, o vocabulário em `lib/agenda/tipos.ts` e três invariantes novos.
+polimórfico, o vocabulário em `lib/calendar/tipos.ts` e três invariantes novos.
 
 A migration é a `0177` — a `0176` estava livre quando medi e foi tomada pela
 branch `pr-346` enquanto eu escrevia. Os três artefatos foram renumerados

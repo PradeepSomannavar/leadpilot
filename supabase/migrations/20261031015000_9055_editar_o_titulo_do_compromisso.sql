@@ -36,7 +36,7 @@
 --      `guest_email`, que também não mexem na revisão. Quem leva a mudança ao
 --      Google é `google_local_revision`, e `fn_google_projection_stamp` já lê
 --      `new.title` (baseline, `changed:=row(...,new.title,...)`): o hash do
---      grupo `title` sai do `summary` da projeção (`lib/agenda/google/sync-model.ts`),
+--      grupo `title` sai do `summary` da projeção (`lib/calendar/google/sync-model.ts`),
 --      então o evento remoto é reempurrado — nenhuma linha de código muda lá.
 --
 -- ─── Baseline ───────────────────────────────────────────────────────────────

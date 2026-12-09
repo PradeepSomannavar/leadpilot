@@ -1,11 +1,11 @@
 /** MCP tools de governança de atendimento (G6-01, spec 13 §6). */
 import { z } from "zod";
 
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import {
   setConversationDepartment,
   type DepartmentRejection,
-} from "@/lib/atendimento/setor-da-conversa";
+} from "@/lib/customer-service/setor-da-conversa";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { normalizeTags } from "@/lib/contacts/tag-normalizada";

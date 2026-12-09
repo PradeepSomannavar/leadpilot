@@ -10,7 +10,7 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   revokeEphemeralToken: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({ enabledModules: vi.fn(async () => []) }));
-vi.mock("@/lib/atendimento/fronteira-server", () => ({
+vi.mock("@/lib/customer-service/fronteira-server", () => ({
   currentExecutionJob: () => undefined,
   currentExecutionBoundary: () => undefined,
 }));

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { appointmentText } from "@/lib/agenda/texto-do-compromisso";
+import { appointmentText } from "@/lib/calendar/texto-do-compromisso";
 import { meetingDeliveryBody } from "@/lib/agent-engine/agent/meet-delivery";
 
 const IN = "2026-09-24T14:30:00.000Z";

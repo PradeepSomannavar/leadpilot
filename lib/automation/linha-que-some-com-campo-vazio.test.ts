@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { render } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campaigns/renderizador";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
 import { resolveVariables } from "@/lib/variaveis/resolvedor";

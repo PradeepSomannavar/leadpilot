@@ -200,7 +200,7 @@ const BRAND_FROZEN: Record<string, EntryOfBrand> = {
       "User-Agent exigido pela Nuvemshop, que identifica a aplicação registrada na plataforma deles. Trocar pelo nome do revendedor descreveria uma aplicação que não existe lá",
     marcas: ["deskcommcrm"],
   },
-  "lib/agenda/google/evento.ts": {
+  "lib/calendar/google/evento.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "sufixo do `iCalUID` e prefixo das `extendedProperties` que GRAVAMOS dentro do Google Calendar do cliente. É por essa string que reconhecemos, meses depois, quais eventos daquela agenda vieram do CRM — e é o que impede o laço de eco. Trocar pela marca do revendedor faz todo evento já criado deixar de ser reconhecido, e o sintoma é compromisso fantasma ocupando horário, sem erro nenhum",
@@ -624,7 +624,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "meet.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
-      "endpoint oficial da Google Meet REST API (`POST /v2/spaces`, em `lib/agenda/google/transport.ts`): é o DESTINO do request que cria a sala de reunião com acesso aberto (#2063), com o token da própria organização. Diferente de `meet.google.com` — que é o LINK de convite, e por isso entra como PLATAFORMA em CONFERÊNCIA —, este é host que o produto BUSCA: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum, e a sala nunca seria criada.",
+      "endpoint oficial da Google Meet REST API (`POST /v2/spaces`, em `lib/calendar/google/transport.ts`): é o DESTINO do request que cria a sala de reunião com acesso aberto (#2063), com o token da própria organização. Diferente de `meet.google.com` — que é o LINK de convite, e por isso entra como PLATAFORMA em CONFERÊNCIA —, este é host que o produto BUSCA: trocar pelo domínio do revendedor faria a chamada não chegar a lugar nenhum, e a sala nunca seria criada.",
   },
 
   "maps.google.com": {
@@ -877,7 +877,7 @@ const HOSTS_DECLARED: Record<string, EntryOfHost> = {
   "deskcomm.app": {
     categoria: "PROTOCOLO",
     motivo:
-      "sufixo do iCalUID gravado no Google Calendar do cliente (lib/agenda/google/evento.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
+      "sufixo do iCalUID gravado no Google Calendar do cliente (lib/calendar/google/evento.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
   },
   "api.whatsapp.com": {
     categoria: "RECONHECIMENTO",

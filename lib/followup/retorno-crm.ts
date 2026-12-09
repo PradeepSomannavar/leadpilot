@@ -1,4 +1,4 @@
-import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
+import { beginServiceAtOrigin } from "@/lib/customer-service/origem";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

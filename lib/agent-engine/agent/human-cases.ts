@@ -1,4 +1,4 @@
-import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
+import { currentExecutionBoundary, guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { CASE_TYPES, type CaseType } from "@/lib/ai/case-copy";
 
 import { z } from 'zod';

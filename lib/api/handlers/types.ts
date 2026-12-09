@@ -1,10 +1,10 @@
 import type { ProspectingDelivery } from "@/lib/prospecting/guard";
 import type { AgentOperationContext } from "@/lib/ai/agents/operation";
 import type { ApprovedReplyContext } from "@/lib/ai/replies/delivery";
-import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/agenda/meet-delivery";
-import type { ProactiveContext } from "@/lib/agenda/efeito";
-import type { ServiceOrigin } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/calendar/meet-delivery";
+import type { ProactiveContext } from "@/lib/calendar/efeito";
+import type { ServiceOrigin } from "@/lib/customer-service/origem";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /** Shared types for `app/api/v1/<resource>/_handler.ts` core functions. */
 import type { Idioma } from "@/lib/i18n/idiomas";
 

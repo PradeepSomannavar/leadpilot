@@ -1,4 +1,4 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /**
  * Node handlers for the follow-up flow engine (Task 4.1) — PURE, no DB access.
  * `engine.ts` owns the tick/DB orchestration;

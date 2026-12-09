@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { visibleBlocks } from "@/lib/ajuda/hub";
+import { visibleBlocks } from "@/lib/help/hub";
 import type { Role } from "@/lib/auth/types";
 import { combineInterfaces, interfaceDestinations } from "@/lib/navigation/interface";
 

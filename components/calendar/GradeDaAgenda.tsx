@@ -24,13 +24,13 @@ import {
   blockRatio,
   type PublishedSlot,
   type ScheduleLockReason,
-} from "@/lib/agenda/grade-interativa";
+} from "@/lib/calendar/grade-interativa";
 import {
   WEEKS_IN_MONTH_VIEW,
   firstDayOfMonthView,
-} from "@/lib/agenda/recorte-da-grade";
-import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
-import { localDayISO, instantFor, partsInTimeZone } from "@/lib/agenda/fuso";
+} from "@/lib/calendar/recorte-da-grade";
+import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
+import { localDayISO, instantFor, partsInTimeZone } from "@/lib/calendar/fuso";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -688,7 +688,7 @@ function VisaoDeMes({
 }) {
   const t = useT();
   const localeDaData = useDateLocale();
-  // O mesmo período que `_client.tsx` BUSCA — ver `lib/agenda/recorte-da-grade.ts`.
+  // O mesmo período que `_client.tsx` BUSCA — ver `lib/calendar/recorte-da-grade.ts`.
   const primeiro = firstDayOfMonthView(ancora);
   // SEIS semanas sempre, mesmo quando o mês cabe em cinco.
   const semanas: Date[][] = Array.from({ length: WEEKS_IN_MONTH_VIEW }, (_, s) =>

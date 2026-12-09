@@ -10,12 +10,12 @@ import { describe, it, expect } from "vitest";
 import {
   googleTransport,
   GoogleHttpError,
-} from "@/lib/agenda/google/transport";
+} from "@/lib/calendar/google/transport";
 import {
   MEET_OPEN_SPACE_SCOPE,
   shouldCreateOpenSpace,
   hasOpenSpaceScope,
-} from "@/lib/agenda/google/oauth";
+} from "@/lib/calendar/google/oauth";
 import { isOpenMeetEnabled, OPEN_MEET_NOTICE } from "@/lib/schemas/settings";
 
 

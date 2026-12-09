@@ -26,7 +26,7 @@ import { logger } from "@/lib/logger";
 import { createPkceSession, generateSiwcNonce, SIWC_DYNAMIC_CLIENT } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { readCodexLogin } from "@/lib/ai/credenciais/login-codex";
 import { readOrCreateSiwcHostId } from "@/lib/ai/credenciais/host-siwc";
-import { issueState } from "@/lib/agenda/google/estado";
+import { issueState } from "@/lib/calendar/google/estado";
 import { env } from "@/lib/env";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/pontos/provedores";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";

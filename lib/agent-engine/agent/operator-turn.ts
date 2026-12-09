@@ -1,4 +1,4 @@
-import { setExecutionAgentOperation } from '@/lib/atendimento/fronteira-server';
+import { setExecutionAgentOperation } from '@/lib/customer-service/fronteira-server';
 
 import { z } from 'zod';
 import type pg from 'pg';

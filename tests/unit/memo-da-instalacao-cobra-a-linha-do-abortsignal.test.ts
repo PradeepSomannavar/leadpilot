@@ -64,9 +64,9 @@ const SITIOS: Sitio[] = [
   },
   {
     chave: "credencial do Google Agenda",
-    arquivoDaLeitura: "lib/agenda/google/config.ts",
+    arquivoDaLeitura: "lib/calendar/google/config.ts",
     tabela: "platform_google_oauth",
-    arquivoDoMemo: "lib/agenda/google/config.ts",
+    arquivoDoMemo: "lib/calendar/google/config.ts",
     marcadorDoMemo: "expiraEm: Date.now() + TTL_MS",
   },
   {

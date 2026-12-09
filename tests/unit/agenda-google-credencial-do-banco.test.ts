@@ -35,7 +35,7 @@ const IN_ENV = {
 async function importWithEnv(vars: Record<string, string>) {
   vi.resetModules();
   for (const [k, v] of Object.entries(vars)) process.env[k] = v;
-  const mod = await import("@/lib/agenda/google/config");
+  const mod = await import("@/lib/calendar/google/config");
   mod.invalidateGoogleCredential();
   return mod;
 }

@@ -1,4 +1,4 @@
-import { serviceForEvent } from "@/lib/atendimento/origem";
+import { serviceForEvent } from "@/lib/customer-service/origem";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 

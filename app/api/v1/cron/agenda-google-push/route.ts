@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { googlePushCandidates } from "@/lib/agenda/google/candidates";
-import { onlyFromActiveMembers } from "@/lib/agenda/google/membros";
-import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
+import { googlePushCandidates } from "@/lib/calendar/google/candidates";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/membros";
+import { reconcileAppointment } from "@/lib/calendar/google/sync-executor";
 import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";

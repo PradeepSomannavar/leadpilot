@@ -113,7 +113,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => f
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => worldDoCrm() }));
 
 
-vi.mock("@/lib/atendimento/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
+vi.mock("@/lib/customer-service/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
   customerServiceExpectation: vi.fn(async () => ({ frase: "A equipe dará continuidade." })),
 }));

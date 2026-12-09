@@ -3,9 +3,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
-import type { CampaignCount, CampaignRates } from "@/lib/campanhas/metricas";
-import type { CampaignSource } from "@/lib/campanhas/modelo";
-import type { CampaignStatus } from "@/lib/campanhas/tipos";
+import type { CampaignCount, CampaignRates } from "@/lib/campaigns/metricas";
+import type { CampaignSource } from "@/lib/campaigns/modelo";
+import type { CampaignStatus } from "@/lib/campaigns/tipos";
 
 export interface CampaignListItem {
   id: string;

@@ -1,7 +1,7 @@
 import {claimOfJob,type JobClaim} from "../queue/claim";
 import {followUpSendResult} from "../edge/crm/send-ledger";
-import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
-import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
+import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
+import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { InactiveOrgError } from "@/lib/organizacao/operante";
 /**
  * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
@@ -66,9 +66,9 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/agenda/escolha-no-envio';
-import { flowChoicePg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { calendarProtectionPg } from '@/lib/agenda/protecao-followup';
+import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/escolha-no-envio';
+import { flowChoicePg } from '@/lib/calendar/escolha-no-envio-leitura';
+import { calendarProtectionPg } from '@/lib/calendar/protecao-followup';
 import { applyPersonInControlToTurn } from '@/lib/followup/pessoa-no-comando-no-turno';
 import { allowSendWithOwner } from '@/lib/followup/envio-com-o-dono';
 import { organizationTimeZone } from './fuso-da-org';

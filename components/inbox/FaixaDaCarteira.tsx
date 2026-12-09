@@ -3,7 +3,7 @@
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useContactPortfolio } from "@/hooks/contacts/useCarteiraDoContato";
 import { useT } from "@/hooks/i18n/useT";
-import { portfolioState, isPortfolioBannerVisible } from "@/lib/carteira/tela";
+import { portfolioState, isPortfolioBannerVisible } from "@/lib/portfolio/tela";
 import { UsersThree } from "@/lib/ui/icons";
 
 interface Props {

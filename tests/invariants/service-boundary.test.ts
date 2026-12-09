@@ -1,4 +1,4 @@
-import { recordStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { recordStaleCaseReply } from "@/lib/customer-service/aviso-caso-obsoleto";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import {
   readCurrentServiceBoundary,
   requireCurrentServiceBoundary,
   withServiceJob,
-} from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira-server";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

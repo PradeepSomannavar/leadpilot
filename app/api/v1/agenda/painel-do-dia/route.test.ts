@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/agenda/painel-do-dia", () => ({ readDailyDashboard: vi.fn() }));
+vi.mock("@/lib/calendar/painel-do-dia", () => ({ readDailyDashboard: vi.fn() }));
 
-import { readDailyDashboard } from "@/lib/agenda/painel-do-dia";
+import { readDailyDashboard } from "@/lib/calendar/painel-do-dia";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 

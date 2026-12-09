@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
+import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
 
 import { CalendarGrid } from "./GradeDaAgenda";
 import type { Appointment, Person } from "./tipos";

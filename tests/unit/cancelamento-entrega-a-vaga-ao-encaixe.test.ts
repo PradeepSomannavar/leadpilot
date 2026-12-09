@@ -64,7 +64,7 @@ describe("cron releases the expired offer", () => {
   });
 
   it("the disconnected module does not touch the table: the key comes before the query", () => {
-    const source = read("lib/agenda/encaixe-supabase.ts");
+    const source = read("lib/calendar/encaixe-supabase.ts");
     const scan = bodyOfFunction(source, "export async function sweepExpiredOffers");
     expect(scan.indexOf("isModuleEnabled(")).toBeGreaterThan(-1);
     expect(scan.indexOf("isModuleEnabled(")).toBeLessThan(scan.indexOf('from("calendar_waitlist")'));
@@ -81,7 +81,7 @@ describe("every vacancy that opens calls the fit", () => {
   });
 
   it("the cancellation coming from Google too", () => {
-    expect(read("lib/agenda/google/mudanca-vinda-do-google.ts")).toContain("afterSlotReleased(");
+    expect(read("lib/calendar/google/mudanca-vinda-do-google.ts")).toContain("afterSlotReleased(");
   });
 });
 

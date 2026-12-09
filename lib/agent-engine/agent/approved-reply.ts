@@ -8,8 +8,8 @@ import { deriveLgpdFromContact, type LgpdContactFields } from "../guardrails/lgp
 import { assertApprovedReplyPg, assertApprovedReplyReceiptPg } from "@/lib/ai/replies/delivery";
 import { recordApprovedReplySent } from "@/lib/ai/decisao/afirmacao-de-fato";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 import type { InboundTurnDeps } from "./inbound-turn";
 export function createApprovedReplyHandler(
   deps: Pick<InboundTurnDeps, "crmCfg" | "log" | "sleep"> & {

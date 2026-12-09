@@ -18,7 +18,7 @@ import {
   channelEligibleForPause,
   channelEligibleForResume,
 } from "@/lib/channels/agenda-de-pausa";
-import { instantFor } from "@/lib/agenda/fuso";
+import { instantFor } from "@/lib/calendar/fuso";
 import { applySchedules, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

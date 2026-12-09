@@ -33,15 +33,15 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
 vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: vi.fn(async () => BOUNDARY),
 }));
-vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/atendimento/origem")>()),
+vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/customer-service/origem")>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/agenda/efeito", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/agenda/efeito")>()),
+vi.mock("@/lib/calendar/efeito", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/calendar/efeito")>()),
   assertCalendarEffectSupabase: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/automation/throttle", () => ({

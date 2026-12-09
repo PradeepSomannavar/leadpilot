@@ -5,15 +5,15 @@ import * as React from "react";
 
 import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
-import { wallDate } from "@/lib/agenda/fuso";
+import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
+import { wallDate } from "@/lib/calendar/fuso";
 import {
   boardColumns,
   availableSlotsByColumn,
   positionOnTimeline,
   type BoardAvailableSlot,
   type BoardStep,
-} from "@/lib/agenda/quadro-por-profissional";
+} from "@/lib/calendar/quadro-por-profissional";
 import { cn } from "@/lib/utils";
 
 import { PersonAvatar } from "./AvatarDaPessoa";

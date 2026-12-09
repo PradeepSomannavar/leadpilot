@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { doesAuthorStillHaveAccess, type ScheduledMessageToSend } from "@/lib/agendamento-mensagem/envio";
+import { doesAuthorStillHaveAccess, type ScheduledMessageToSend } from "@/lib/scheduled-messages/envio";
 import {
   MAX_LIMIT,
   DEFAULT_LIMIT,
@@ -8,7 +8,7 @@ import {
   queryPage,
   hasMorePages,
   type ListedScheduledMessage,
-} from "@/lib/agendamento-mensagem/lista";
+} from "@/lib/scheduled-messages/lista";
 
 function adminWith(bond: { role: string } | null, error: { message: string } | null = null) {
   const filters: string[] = [];

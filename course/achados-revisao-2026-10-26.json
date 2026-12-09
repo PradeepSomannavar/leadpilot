@@ -773,7 +773,7 @@
         {
           "origem": "cetico--admin-google.json",
           "indice": 0,
-          "texto": "Jargão para quem não administra: quem não administra a instalação vê na Agenda 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', com os nomes das variáveis em fonte de código (app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80, e a lista vem de lib/agenda/google/config.ts:268-276). Desde que a credencial passou a ser cadastrada pela tela do Admin, o certo seria 'Peça a quem administra a instalação para cadastrar o Google em Admin › Google Agenda'."
+          "texto": "Jargão para quem não administra: quem não administra a instalação vê na Agenda 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', com os nomes das variáveis em fonte de código (app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80, e a lista vem de lib/calendar/google/config.ts:268-276). Desde que a credencial passou a ser cadastrada pela tela do Admin, o certo seria 'Peça a quem administra a instalação para cadastrar o Google em Admin › Google Agenda'."
         }
       ],
       "anterior": "A65",
@@ -781,7 +781,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80,",
-        "lib/agenda/google/config.ts:268-276"
+        "lib/calendar/google/config.ts:268-276"
       ]
     },
     {
@@ -2270,7 +2270,7 @@
         {
           "origem": "cetico--aviso-de-agendamento.json",
           "indice": 1,
-          "texto": "A ajuda da chave lista só as origens 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). A mensagem também pode trazer 'Cliente' e 'Sistema' (lib/agenda/texto-do-aviso-de-agendamento.ts:39-45). E o Google só gera aviso de remarcação ou cancelamento de horário que nasceu no sistema (lib/agenda/google/mudanca-vinda-do-google.ts:1-12): um horário criado no Google não gera aviso, mas a frase deixa entender que gera."
+          "texto": "A ajuda da chave lista só as origens 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). A mensagem também pode trazer 'Cliente' e 'Sistema' (lib/calendar/texto-do-aviso-de-agendamento.ts:39-45). E o Google só gera aviso de remarcação ou cancelamento de horário que nasceu no sistema (lib/calendar/google/mudanca-vinda-do-google.ts:1-12): um horário criado no Google não gera aviso, mas a frase deixa entender que gera."
         }
       ],
       "anterior": null,
@@ -2278,8 +2278,8 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "(AvisoDeAgendamento.tsx:259-261",
-        "(lib/agenda/google/mudanca-vinda-do-google.ts:1-12",
-        "(lib/agenda/texto-do-aviso-de-agendamento.ts:39-45"
+        "(lib/calendar/google/mudanca-vinda-do-google.ts:1-12",
+        "(lib/calendar/texto-do-aviso-de-agendamento.ts:39-45"
       ]
     },
     {
@@ -2304,7 +2304,7 @@
         {
           "origem": "cetico--aviso-de-agendamento.json",
           "indice": 3,
-          "texto": "Na lista 'Últimos avisos', a palavra 'Cancelado' é ao mesmo tempo o tipo do evento (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) e a situação da entrega (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/agenda/vocabulario-do-aviso-de-agendamento.ts:48). Uma linha 'Novo agendamento / Cancelado' (aviso segurado porque o horário foi desmarcado, ou expirado) não diz se o horário ou o aviso foi cancelado."
+          "texto": "Na lista 'Últimos avisos', a palavra 'Cancelado' é ao mesmo tempo o tipo do evento (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) e a situação da entrega (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/vocabulario-do-aviso-de-agendamento.ts:48). Uma linha 'Novo agendamento / Cancelado' (aviso segurado porque o horário foi desmarcado, ou expirado) não diz se o horário ou o aviso foi cancelado."
         }
       ],
       "anterior": null,
@@ -2312,7 +2312,7 @@
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
         "AvisoDeAgendamento.tsx:55",
-        "lib/agenda/vocabulario-do-aviso-de-agendamento.ts:48"
+        "lib/calendar/vocabulario-do-aviso-de-agendamento.ts:48"
       ]
     },
     {
@@ -2321,14 +2321,14 @@
         {
           "origem": "cetico--aviso-de-agendamento.json",
           "indice": 4,
-          "texto": "As entregas guardadas para o resumo ('para_o_resumo') não têm limite de data: represadasParaOResumo (lib/agenda/aviso-de-agendamento.ts:787-795) pega todas, sem filtro de idade. Se o resumo de um dia não sair (sistema fora do ar das 7h às 10h, envio falhou, ou aviso desligado antes das 7h e religado dias depois), mudanças antigas aparecem num resumo posterior com o cabeçalho 'Durante a noite (22h às 7h):' (texto-do-aviso-de-agendamento.ts:205), como se fossem da última noite."
+          "texto": "As entregas guardadas para o resumo ('para_o_resumo') não têm limite de data: represadasParaOResumo (lib/calendar/aviso-de-agendamento.ts:787-795) pega todas, sem filtro de idade. Se o resumo de um dia não sair (sistema fora do ar das 7h às 10h, envio falhou, ou aviso desligado antes das 7h e religado dias depois), mudanças antigas aparecem num resumo posterior com o cabeçalho 'Durante a noite (22h às 7h):' (texto-do-aviso-de-agendamento.ts:205), como se fossem da última noite."
         }
       ],
       "anterior": null,
       "id": "D127",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/agenda/aviso-de-agendamento.ts:787-795",
+        "(lib/calendar/aviso-de-agendamento.ts:787-795",
         "(texto-do-aviso-de-agendamento.ts:205"
       ]
     },
@@ -2747,14 +2747,14 @@
         {
           "origem": "cetico--equipe.json",
           "indice": 5,
-          "texto": "A chave \"Disponível\" tem efeitos diferentes em dois lugares. A reserva em tipos de agendamento configurados como serviço exige is_available (fn_calendar_service_person_available, supabase/baseline.sql:57236, chamada em 57314/57476/57567). A lista de horários livres da Agenda ignora a chave (lib/agenda/consulta.ts:259-263). Resultado: a Agenda oferece horários de quem está com a chave desligada, e a reserva é recusada. A tela de Equipe descreve a chave só como plantão de conversas. (Confirmado no código, não reproduzido na tela.)"
+          "texto": "A chave \"Disponível\" tem efeitos diferentes em dois lugares. A reserva em tipos de agendamento configurados como serviço exige is_available (fn_calendar_service_person_available, supabase/baseline.sql:57236, chamada em 57314/57476/57567). A lista de horários livres da Agenda ignora a chave (lib/calendar/consulta.ts:259-263). Resultado: a Agenda oferece horários de quem está com a chave desligada, e a reserva é recusada. A tela de Equipe descreve a chave só como plantão de conversas. (Confirmado no código, não reproduzido na tela.)"
         }
       ],
       "anterior": null,
       "id": "D150",
       "conferencia": "leitura_relata_pelo_revisor; sem reproducao independente nesta retomada",
       "referencias": [
-        "(lib/agenda/consulta.ts:259-263",
+        "(lib/calendar/consulta.ts:259-263",
         "supabase/baseline.sql:57236,"
       ]
     },

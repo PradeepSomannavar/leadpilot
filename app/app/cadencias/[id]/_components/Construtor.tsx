@@ -19,10 +19,10 @@ import {
   emptyStep,
   removeStep,
   validateSteps,
-} from "@/lib/cadencias/arvore";
-import { activationIssues } from "@/lib/cadencias/ativacao";
+} from "@/lib/cadences/arvore";
+import { activationIssues } from "@/lib/cadences/ativacao";
 import { Activity } from "./Atividade";
-import type { Cadence } from "@/lib/cadencias/tipos";
+import type { Cadence } from "@/lib/cadences/tipos";
 import { ArrowLeft, Pause, Play } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { SettingsTab } from "./AbaConfiguracoes";

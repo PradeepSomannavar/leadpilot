@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { isOurEvent, googleEventId } from "@/lib/agenda/google/escrita";
-import { googleTransport } from "@/lib/agenda/google/transport";
+import { isOurEvent, googleEventId } from "@/lib/calendar/google/escrita";
+import { googleTransport } from "@/lib/calendar/google/transport";
 const appointment = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";
 
 

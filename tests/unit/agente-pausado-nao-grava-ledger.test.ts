@@ -4,8 +4,8 @@ const sendMessageHandler = vi.hoisted(() => vi.fn());
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler }));
 
 import { sendTurnMessage } from "@/lib/agent-engine/edge/crm/send-message";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { SERVICE_BOUNDARY_SQL } from "@/lib/atendimento/fronteira-server";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { SERVICE_BOUNDARY_SQL } from "@/lib/customer-service/fronteira-server";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

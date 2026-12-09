@@ -1,5 +1,5 @@
 
-import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/calendar/fuso";
 import { isUsableTimeZone } from "@/lib/tempo/fusos";
 
 import { IDIOMA_PADRAO } from "./idiomas";

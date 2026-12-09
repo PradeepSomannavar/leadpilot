@@ -1,7 +1,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { isRecurrenceOnWinEnabled } from "@/lib/schemas/settings";
 

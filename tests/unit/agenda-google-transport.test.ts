@@ -6,7 +6,7 @@ import {
   canReadCalendar,
   canWriteCalendar,
   GoogleHttpError,
-} from "@/lib/agenda/google/transport";
+} from "@/lib/calendar/google/transport";
 let server: Server, base: string;
 let requests: Array<{
   path: string;

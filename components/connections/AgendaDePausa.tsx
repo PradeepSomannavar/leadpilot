@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { instantFor } from "@/lib/agenda/fuso";
+import { instantFor } from "@/lib/calendar/fuso";
 import { channelName } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";

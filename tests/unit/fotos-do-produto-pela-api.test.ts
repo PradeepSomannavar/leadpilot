@@ -4,17 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH } from "@/app/api/v1/products/[id]/route";
 import { POST } from "@/app/api/v1/products/route";
 import { requireRole } from "@/lib/auth/require-role";
-import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
+import { deleteFromBucket } from "@/lib/catalog/fotos-no-bucket";
+import { storePhotosByUrl } from "@/lib/catalog/fotos-por-url";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/fotos-por-url", () => ({ storePhotosByUrl: vi.fn() }));
-vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
+vi.mock("@/lib/catalog/moeda-da-org", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalog/fotos-por-url", () => ({ storePhotosByUrl: vi.fn() }));
+vi.mock("@/lib/catalog/fotos-no-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";

@@ -36,9 +36,9 @@ import { moduleThatHandlesInbound } from "@/lib/modulos/desvios-da-entrada";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { applyReactivityEvent, createSupabaseReactivityClient } from "@/lib/followup/reactivity";
-import { applyReplyToCampaign } from "@/lib/campanhas/resposta";
+import { applyReplyToCampaign } from "@/lib/campaigns/resposta";
 import { markConversationWithMessage } from "@/lib/channels/marcar-conversa";
-import { captureSatisfactionReply } from "@/lib/atendimento/satisfacao";
+import { captureSatisfactionReply } from "@/lib/customer-service/satisfacao";
 
 type Admin = ReturnType<typeof createAdminClient>;
 

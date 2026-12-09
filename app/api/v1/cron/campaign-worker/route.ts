@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { authorizeCron } from "@/lib/auth/cron-auth";
-import { runCampaignRound } from "@/lib/campanhas/rodada";
+import { runCampaignRound } from "@/lib/campaigns/rodada";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { createAdminClient } from "@/lib/supabase/admin";
 

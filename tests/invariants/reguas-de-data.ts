@@ -4,11 +4,11 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import type pg from "pg";
 
-import { needsRefresh } from "@/lib/agenda/google/oauth";
+import { needsRefresh } from "@/lib/calendar/google/oauth";
 import { snapshotUtterances } from "@/lib/agent-engine/agent/conversa-do-caso/leitura";
 import { pendingDerivableMedia } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 import { normalizeTimestamp } from "@/lib/ai/elegibilidade/gate";
-import { isPresent } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/customer-service/presenca";
 import { scheduleAction } from "@/lib/channels/agenda-de-pausa";
 import { serializeValue } from "@/lib/external-db/montagem";
 import { dayOfValue } from "@/lib/followup/condicao-por-data";
@@ -107,7 +107,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "estaPresente",
-      onde: "lib/atendimento/presenca.ts:84",
+      onde: "lib/customer-service/presenca.ts:84",
 
 
       entrada: "valor",
@@ -151,7 +151,7 @@ export function dateSchedules(pool: pg.Pool): DateSchedule[] {
     },
     {
       nome: "needsRefresh",
-      onde: "lib/agenda/google/oauth.ts:338",
+      onde: "lib/calendar/google/oauth.ts:338",
       entrada: "valor",
       exercitar: (valueRaw) =>
         needsRefresh(

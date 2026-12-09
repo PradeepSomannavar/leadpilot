@@ -23,7 +23,7 @@ import {
   linkEchoToRecipient,
   echoMetadata,
   type BroadcastEcho,
-} from "@/lib/campanhas/transmissao";
+} from "@/lib/campaigns/transmissao";
 import { consumeSupportReplyOnWhatsApp } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 
 import { applyPostInboundEffects } from "../pos-entrada";

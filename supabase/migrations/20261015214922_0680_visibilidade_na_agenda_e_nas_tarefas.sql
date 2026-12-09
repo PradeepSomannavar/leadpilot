@@ -77,7 +77,7 @@
 --     já a honrava e a RLS recusava o que o RPC permitia.
 --   · Quem escreve por `service_role` NÃO muda nada: o motor de follow-up
 --     (`lib/followup/engine.ts`), a ação de automação `create_task`
---     (`ctx.admin`), o aviso ao dono (`lib/carteira/aviso-ao-dono.ts`) e a
+--     (`ctx.admin`), o aviso ao dono (`lib/portfolio/aviso-ao-dono.ts`) e a
 --     exportação LGPD (`lib/lgpd/export-collector.ts`) passam por
 --     `createAdminClient()` e BYPASSAM RLS.
 --   · ⚠️ COLISÃO DECLARADA — `fn_colegas_podem_mexer_na_agenda` (#978) — E

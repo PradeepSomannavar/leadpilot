@@ -17,7 +17,7 @@ import { buildContext, runStatus } from "@/lib/automation/engine";
 import { MOTIVO_PARADA_NO_ASSISTIDO, REF_DO_AVISO_DE_PARADA } from "@/lib/automation/parada-no-assistido";
 import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/resultado-para-recibo";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { translate } from "@/lib/i18n/dicionario";
 

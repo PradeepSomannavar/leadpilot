@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { NO_LINK, useBookingLink } from "@/lib/agenda/vinculo-da-marcacao";
+import { NO_LINK, useBookingLink } from "@/lib/calendar/vinculo-da-marcacao";
 
 const CUSTOMER = { contact: "c-da-conversa", conversation: "conv-1" };
 const OTHER = { contact: "c-escolhido-a-mao", conversation: "" };

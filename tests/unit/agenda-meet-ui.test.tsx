@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { AppointmentMeet, type MeetingDetail } from "@/components/calendar/MeetDoCompromisso";
 import { copyToClipboard } from "@/lib/clipboard";
-import { meetingErrors, meetingDeliveryErrors } from "@/lib/agenda/google/meet";
+import { meetingErrors, meetingDeliveryErrors } from "@/lib/calendar/google/meet";
 import { translate } from "@/lib/i18n/dicionario";
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: vi.fn() }));
 const api = vi.hoisted(() => ({ post: vi.fn() }));

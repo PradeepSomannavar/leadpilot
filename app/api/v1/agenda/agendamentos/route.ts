@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { listAppointments, type ListedAppointment } from "@/lib/agenda/consulta";
-import { MAX_TEAM_GUESTS } from "@/lib/agenda/convidados-da-equipe";
-import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/agenda/duracao-escolhida";
-import { calendarOwners } from "@/lib/agenda/donos-da-agenda";
-import { readExternalBusyTimes } from "@/lib/agenda/ocupacao-externa";
+import { listAppointments, type ListedAppointment } from "@/lib/calendar/consulta";
+import { MAX_TEAM_GUESTS } from "@/lib/calendar/convidados-da-equipe";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/calendar/duracao-escolhida";
+import { calendarOwners } from "@/lib/calendar/donos-da-agenda";
+import { readExternalBusyTimes } from "@/lib/calendar/ocupacao-externa";
 import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import type { Actor } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
@@ -202,7 +202,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // the database, 1 of them in the drawn week, and the screen showing an empty calendar.
   const external: AppointmentInResponse[] = [];
   if (parsed.data.de && parsed.data.ate) {
-    // SINGLE read of the screen's occupancy (`lib/agenda/ocupacao-externa`): the
+    // SINGLE read of the screen's occupancy (`lib/calendar/ocupacao-externa`): the
     // server seed asks the SAME question and gets the SAME answer.
     const { donos: owners, erro: ownersError } = await calendarOwners(activeOrg.orgId);
     if (ownersError) {

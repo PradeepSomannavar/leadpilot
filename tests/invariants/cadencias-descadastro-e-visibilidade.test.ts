@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";
 import { DELETE } from "@/app/api/v1/cadencias/[id]/inscricoes/[inscricaoId]/route";
 import { POST as DESCADASTRAR } from "@/app/api/v1/webhooks/cadencia-descadastro/[token]/route";
-import { signCadenceLink } from "@/lib/cadencias/token";
+import { signCadenceLink } from "@/lib/cadences/token";
 import { countAs, GOV_AGENT_A, GOV_AGENT_B, GOV_CONTACT_2, GOV_CONTACT_3, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, lastLine, seedGov, sql } from "./gov-helpers";
 import { adminOnConnection, newCadenceConnection, sessionOnConnection } from "../support/cadencias-pg";
 

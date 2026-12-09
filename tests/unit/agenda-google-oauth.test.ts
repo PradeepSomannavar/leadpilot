@@ -10,7 +10,7 @@ import {
   readTokenResponse,
   buildConsentUrl,
   needsRefresh,
-} from "@/lib/agenda/google/oauth";
+} from "@/lib/calendar/google/oauth";
 
 const APP = { clientId: "123.apps.googleusercontent.com", redirectUri: "https://crm.exemplo/api/v1/agenda/google/callback" };
 const NOW = new Date("2026-08-26T12:00:00.000Z");

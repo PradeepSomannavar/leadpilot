@@ -12,7 +12,7 @@ import { contactName } from "@/lib/contacts/rotulo-do-contato";
 import { audit } from "@/lib/audit";
 import { trustedNameSource, recordStatedName } from "@/lib/contacts/nome-informado";
 import { recordAppliedNameOnTimeline } from "@/lib/contacts/telefone-aplicado";
-import { currentExecutionJob, currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
+import { currentExecutionJob, currentExecutionBoundary, guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { instantFor } from "@/lib/agenda/fuso";
+import { instantFor } from "@/lib/calendar/fuso";
 
 import {
   CELL_STEP_MIN,
@@ -11,7 +11,7 @@ import {
   adjacentPublishedSlot,
   blockRatio,
   type PublishedSlot,
-} from "@/lib/agenda/grade-interativa";
+} from "@/lib/calendar/grade-interativa";
 
 
 const DAY = "2026-08-26";

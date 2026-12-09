@@ -1,4 +1,4 @@
-import { observeServiceOrigin } from "@/lib/atendimento/origem";
+import { observeServiceOrigin } from "@/lib/customer-service/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -11,7 +11,7 @@ import {
   pipelineSettings,
   validateRequiredFields,
 } from "@/lib/leads/campos-exigidos";
-import type { Transition } from "@/lib/agenda/laco";
+import type { Transition } from "@/lib/calendar/laco";
 
 
 export const STAGE_SLUG_BY_TRANSITION: Partial<Record<Transition, string>> = {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
-import { render } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campaigns/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { VARIABLE_MARKUP, markupInText } from "@/lib/variaveis/resolvedor";
 
@@ -43,7 +43,7 @@ const SCREENS: {
   },
   {
     nome: "campanha",
-    arquivo: "lib/campanhas/renderizador.ts",
+    arquivo: "lib/campaigns/renderizador.ts",
     entrada: "render",
     fonteDoCatalogo: "campanha",
   },
@@ -55,7 +55,7 @@ describe("the `{{...}}` marking has an owner", () => {
       "lib/inbox/template-vars.ts",
       "lib/automation/template.ts",
       "lib/automation/texto-do-followup.ts",
-      "lib/campanhas/renderizador.ts",
+      "lib/campaigns/renderizador.ts",
       "lib/channels/meta/variaveis-do-fluxo.ts",
     ];
     for (const file of suspeitos) {

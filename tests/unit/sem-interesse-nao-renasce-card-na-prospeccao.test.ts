@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/campanhas/origem-do-lead", () => ({
+vi.mock("@/lib/campaigns/origem-do-lead", () => ({
   conversationCampaignOrigin: vi.fn(async () => null),
   originMarker: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
 }));

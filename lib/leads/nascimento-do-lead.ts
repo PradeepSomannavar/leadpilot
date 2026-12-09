@@ -1,6 +1,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { originMarker, conversationCampaignOrigin } from "@/lib/campanhas/origem-do-lead";
+import { originMarker, conversationCampaignOrigin } from "@/lib/campaigns/origem-do-lead";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
 
 import { logger } from "@/lib/logger";

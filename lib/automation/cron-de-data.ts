@@ -1,5 +1,5 @@
 
-import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/calendar/fuso";
 
 
 export const DEFAULT_TIME_ZONE = "America/Sao_Paulo";

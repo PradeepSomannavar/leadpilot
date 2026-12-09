@@ -16,7 +16,7 @@
 -- consulta por convidado. `to_jsonb(a)` já entrega a coluna ao snapshot do
 -- worker, sem view nem RPC nova. A conferência de organização mora na rota, na
 -- edição em `fn_appointment_change_core` e no resolvedor de e-mails
--- (`lib/agenda/google/convidados-da-equipe.ts`), porque array não aceita FK; é a
+-- (`lib/calendar/google/convidados-da-equipe.ts`), porque array não aceita FK; é a
 -- mesma régua nos três caminhos.
 
 alter table public.calendar_appointments

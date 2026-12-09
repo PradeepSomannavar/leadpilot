@@ -19,7 +19,7 @@ import {
   readPastedCallback,
   exchangeCodeForTokens,
 } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { verifyState } from "@/lib/agenda/google/estado";
+import { verifyState } from "@/lib/calendar/google/estado";
 import { audit } from "@/lib/audit";
 import { canManageCompany } from "@/lib/auth/pode-administrar-empresa";
 import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";

@@ -15,10 +15,10 @@ import {
   pageRange,
   requestedPage,
   PRODUCTS_PER_PAGE,
-} from "@/lib/catalogo/busca-da-tela";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
-import { storePhotosByUrl } from "@/lib/catalogo/fotos-por-url";
-import { deleteFromBucket } from "@/lib/catalogo/fotos-no-bucket";
+} from "@/lib/catalog/busca-da-tela";
+import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
+import { storePhotosByUrl } from "@/lib/catalog/fotos-por-url";
+import { deleteFromBucket } from "@/lib/catalog/fotos-no-bucket";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { PRODUCT_COLUMNS, productCreateSchema } from "@/lib/schemas/produtos";
 import { createClient } from "@/lib/supabase/server";

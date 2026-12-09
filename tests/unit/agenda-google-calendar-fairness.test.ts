@@ -2,15 +2,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/api/v1/cron/agenda-google-sync/route";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { syncCalendar } from "@/lib/agenda/google/calendar-executor";
+import { syncCalendar } from "@/lib/calendar/google/calendar-executor";
 import { audit } from "@/lib/audit";
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: "cron" } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/agenda/google/calendar-executor", () => ({
+vi.mock("@/lib/calendar/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(),
   syncCalendar: vi.fn(),
 }));
-vi.mock("@/lib/agenda/google/membros", () => ({
+vi.mock("@/lib/calendar/google/membros", () => ({
   onlyFromActiveMembers: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

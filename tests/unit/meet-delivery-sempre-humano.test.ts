@@ -4,7 +4,7 @@ import {
   assertMeetingDeliveryPg,
   assertMeetingDeliverySupabase,
   MeetingDeliveryBlockedError,
-} from "@/lib/agenda/meet-delivery";
+} from "@/lib/calendar/meet-delivery";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

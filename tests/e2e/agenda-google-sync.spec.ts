@@ -4,10 +4,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
-import { googlePushCandidates } from "../../lib/agenda/google/candidates";
+import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
+import { googlePushCandidates } from "../../lib/calendar/google/candidates";
 import { goToNextWeek, goToAppointmentWeek } from "./helpers/agenda-semana-integra";
-import type { GoogleEvent } from "../../lib/agenda/google/evento";
+import type { GoogleEvent } from "../../lib/calendar/google/evento";
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },

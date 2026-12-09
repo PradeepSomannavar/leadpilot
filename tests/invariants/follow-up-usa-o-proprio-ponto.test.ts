@@ -6,7 +6,7 @@ import type * as FollowupTurn from "@/lib/agent-engine/agent/followup-turn";
 import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
-import type * as Fronteira from "@/lib/atendimento/fronteira-server";
+import type * as Fronteira from "@/lib/customer-service/fronteira-server";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -208,7 +208,7 @@ beforeAll(async () => {
     queue: await import("@/lib/agent-engine/queue/queue"),
     createLogger: (await import("@/lib/agent-engine/obs/logger")).createLogger,
     createFakeRegistry: (await import("@/lib/agent-engine/edge/llm/providers")).createFakeRegistry,
-    readCurrentServiceBoundary: (await import("@/lib/atendimento/fronteira-server")).readCurrentServiceBoundary,
+    readCurrentServiceBoundary: (await import("@/lib/customer-service/fronteira-server")).readCurrentServiceBoundary,
   };
 
   await pool.query(

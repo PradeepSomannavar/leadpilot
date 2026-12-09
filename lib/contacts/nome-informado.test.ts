@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { QueryResult, QueryResultRow } from 'pg';
 import type { JobKind, JobRow } from '@/lib/agent-engine/queue/queue';
-import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
+import type { ServiceBoundary } from '@/lib/customer-service/fronteira';
 import type { TurnNameIds } from './nome-informado';
 import { nameMatchesMessage, trustedNameSource, recordStatedName } from './nome-informado';
 

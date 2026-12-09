@@ -73,7 +73,7 @@ can't see the pipeline, can't see the date.
 
 ## Living System Checklist
 
-1. Entrada: `funisComCamposDeData` (`lib/agenda/datas-dos-negocios.ts`), alimentada
+1. Entrada: `funisComCamposDeData` (`lib/calendar/datas-dos-negocios.ts`), alimentada
 by Agenda CSR with the organization's funnels.
 2. Output: `itensDaCamada` → `GET /api/v1/agenda/datas-dos-negocios` →
    `CamadaDatasDosNegocios` (`app/app/agenda/_components/`).

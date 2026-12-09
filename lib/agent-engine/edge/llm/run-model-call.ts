@@ -1,4 +1,4 @@
-import { guardServiceTools } from "@/lib/atendimento/fronteira-server";
+import { guardServiceTools } from "@/lib/customer-service/fronteira-server";
 
 import { createHash } from 'node:crypto';
 

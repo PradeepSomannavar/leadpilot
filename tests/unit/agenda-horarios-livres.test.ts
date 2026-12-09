@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { partsInTimeZone } from "@/lib/agenda/fuso";
+import { partsInTimeZone } from "@/lib/calendar/fuso";
 import {
   availableSlots,
   mergeRanges,
@@ -10,7 +10,7 @@ import {
   type BusyTime,
   type Slot,
   type AppointmentType,
-} from "@/lib/agenda/horarios-livres";
+} from "@/lib/calendar/horarios-livres";
 
 const SP = "America/Sao_Paulo";
 

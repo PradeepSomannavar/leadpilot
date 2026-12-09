@@ -3,8 +3,8 @@ import pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { seedGov, GOV_ORG, GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "./gov-helpers";
-import { checkpoint, localProjection } from "@/lib/agenda/google/sync-model";
-import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/agenda/google/sync-store";
+import { checkpoint, localProjection } from "@/lib/calendar/google/sync-model";
+import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/calendar/google/sync-store";
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,
@@ -301,8 +301,8 @@ it("Claim RPC is private and never accepts cross tenant IDs", async () => {
 
 it("executor crosses bank and receiver: unknown insert, external title, local CAS and 412", async () => {
   const { createServer } = await import("node:http");
-  const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
-  const { PREFIXO_PROPRIEDADE: PREFIX_PROPERTY } = await import("@/lib/agenda/google/evento");
+  const { reconcileAppointment } = await import("@/lib/calendar/google/sync-executor");
+  const { PREFIXO_PROPRIEDADE: PREFIX_PROPERTY } = await import("@/lib/calendar/google/evento");
   const f = await fixture();
   let remote: Record<string, unknown> | null = null,
     inserts = 0,
@@ -728,7 +728,7 @@ it("convergent idle clears dead error and reschedules attempt (#2467)", async ()
 });
 it("appointment closed in unavailable calendar leaves the queue instead of returning each round (#4448)", async () => {
   const { createServer } = await import("node:http");
-  const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
+  const { reconcileAppointment } = await import("@/lib/calendar/google/sync-executor");
   const f = await fixture();
   let remote: Record<string, unknown> | null = null;
   let reads = 0;

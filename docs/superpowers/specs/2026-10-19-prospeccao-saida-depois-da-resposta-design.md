@@ -332,7 +332,7 @@ offered). Repeat for the 3rd (**[removed by decision of the maintainer (doc 170 
 - Write the output in a human message in Inbox, or count it.
 - Mechanical guardrail against offer before exit — today it is a prompt instruction (§12).
 - Change the opening fixed phrase in standard mode ("the data came from public research…").
-- Batch sending campaigns (`lib/campanhas/`), which have their own opt-out rule.
+- Batch sending campaigns (`lib/campaigns/`), which have their own opt-out rule.
 
 ## 10. Delivery
 

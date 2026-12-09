@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { agencySettingsSchema, type AgencySettings } from "@/lib/agencias/schema";
+import { agencySettingsSchema, type AgencySettings } from "@/lib/agencies/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 

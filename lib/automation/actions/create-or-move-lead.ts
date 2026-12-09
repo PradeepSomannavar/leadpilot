@@ -1,4 +1,4 @@
-import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
+import { originFromAutomationEvent } from "@/lib/customer-service/origem-automacao";
 
 import { registerAction } from "@/lib/automation/actions";
 import { markerInheritedFromEvent } from "@/lib/automation/parada-no-assistido";

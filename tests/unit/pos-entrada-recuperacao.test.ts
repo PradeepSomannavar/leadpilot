@@ -38,7 +38,7 @@ vi.mock("@/lib/followup/aplicar-inbound", () => ({
   inboundPayloadText: (p: Record<string, unknown> | null | undefined) =>
     typeof p?.body_preview === "string" ? p.body_preview : "",
 }));
-vi.mock("@/lib/campanhas/resposta", () => ({ applyReplyToCampaign: sp.respostaCampanha }));
+vi.mock("@/lib/campaigns/resposta", () => ({ applyReplyToCampaign: sp.respostaCampanha }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({ markConversationWithMessage: sp.marcarConversa }));
 vi.mock("@/lib/channels/desativado", () => ({ disabledChannelIds: sp.desativados }));
 vi.mock("@/lib/contacts/contato-pessoal", () => ({ readContactPersonalStatus: sp.pessoal }));

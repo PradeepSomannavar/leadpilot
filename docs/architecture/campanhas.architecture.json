@@ -207,7 +207,7 @@
       "lane": "motor",
       "col": 4,
       "type": "service",
-      "label": "lib/campanhas/modelo.ts — de onde sai cada variável; valores resolvidos por contato na preparação"
+      "label": "lib/campaigns/modelo.ts — de onde sai cada variável; valores resolvidos por contato na preparação"
     },
     {
       "id": "espelho-de-modelos",

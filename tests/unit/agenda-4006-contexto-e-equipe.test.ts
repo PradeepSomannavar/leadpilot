@@ -5,16 +5,16 @@ import {
   isOnCalendarOf,
   normalizeTeamGuests,
   splitTeamGuests,
-} from "@/lib/agenda/convidados-da-equipe";
+} from "@/lib/calendar/convidados-da-equipe";
 import {
   eventDescription,
   buildDealBlock,
-} from "@/lib/agenda/contexto-do-negocio";
+} from "@/lib/calendar/contexto-do-negocio";
 import {
   removedAttendeeEmails,
   teamGuestEmails,
-} from "@/lib/agenda/google/convidados-da-equipe";
-import { eventDealBlock } from "@/lib/agenda/google/contexto-do-negocio";
+} from "@/lib/calendar/google/convidados-da-equipe";
+import { eventDealBlock } from "@/lib/calendar/google/contexto-do-negocio";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";

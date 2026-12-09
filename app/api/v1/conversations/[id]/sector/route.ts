@@ -5,8 +5,8 @@ import { type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
-import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
-import { setConversationDepartment } from "@/lib/atendimento/setor-da-conversa";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/setores-modulo";
+import { setConversationDepartment } from "@/lib/customer-service/setor-da-conversa";
 import { requireRole } from "@/lib/auth/require-role";
 import { conversationSectorSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";

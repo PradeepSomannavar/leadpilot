@@ -32,10 +32,10 @@ vi.mock("@/lib/agent-engine/edge/channel/waha-adapter", () => ({
     }
   },
 }));
-vi.mock("@/lib/catalogo/retomada-de-apresentacao", () => ({
+vi.mock("@/lib/catalog/retomada-de-apresentacao", () => ({
   resumePersistedCatalogPresentation: mocks.resume,
 }));
-vi.mock("@/lib/catalogo/snapshot-de-apresentacao", async (importOriginal) => ({
+vi.mock("@/lib/catalog/snapshot-de-apresentacao", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readCatalogPresentationSnapshot: vi.fn(() => null),
 }));
@@ -50,8 +50,8 @@ import {
   type InboundTurnDeps,
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { COMMERCIAL_RESTRICTION_LAYER } from "@/lib/agent-engine/guardrails/camadas-da-org";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { PRESENTATION_SNAPSHOT_KEY, readCatalogPresentationSnapshot } from "@/lib/catalogo/snapshot-de-apresentacao";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { PRESENTATION_SNAPSHOT_KEY, readCatalogPresentationSnapshot } from "@/lib/catalog/snapshot-de-apresentacao";
 
 const IDS = {
   organization: "11000000-0000-4000-8000-000000000001",

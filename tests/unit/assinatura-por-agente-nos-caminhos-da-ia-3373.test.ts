@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
-import type * as EfeitoDeAgenda from "@/lib/agenda/efeito";
+import type * as EfeitoDeAgenda from "@/lib/calendar/efeito";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import type * as OrigemDeAtendimento from "@/lib/atendimento/origem";
+import type * as OrigemDeAtendimento from "@/lib/customer-service/origem";
 import type { SendMessageInput } from "@/lib/schemas";
 import { createHandlerDouble } from "@/tests/helpers/duble-do-handler";
 
@@ -27,14 +27,14 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: vi.fn(async () => ({ permite: true })),
 }));
 vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: vi.fn(async () => {}) }));
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: vi.fn(async () => BOUNDARY),
 }));
-vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
+vi.mock("@/lib/customer-service/origem", async (importOriginal) => ({
   ...(await importOriginal<typeof OrigemDeAtendimento>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
-vi.mock("@/lib/agenda/efeito", async (importOriginal) => ({
+vi.mock("@/lib/calendar/efeito", async (importOriginal) => ({
   ...(await importOriginal<typeof EfeitoDeAgenda>()),
   assertCalendarEffectSupabase: vi.fn(async () => {}),
 }));

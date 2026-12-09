@@ -10,7 +10,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { ifDepartmentsDisabled } from "@/lib/atendimento/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/setores-modulo";
 import { requireRole } from "@/lib/auth/require-role";
 import { sectorPatchSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";

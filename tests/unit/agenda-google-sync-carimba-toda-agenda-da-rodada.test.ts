@@ -2,21 +2,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/api/v1/cron/agenda-google-sync/route";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { refreshCatalog, syncCalendar } from "@/lib/agenda/google/calendar-executor";
-import { reconcileAppointment, tokenForConnection } from "@/lib/agenda/google/sync-executor";
+import { refreshCatalog, syncCalendar } from "@/lib/calendar/google/calendar-executor";
+import { reconcileAppointment, tokenForConnection } from "@/lib/calendar/google/sync-executor";
 import { audit } from "@/lib/audit";
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: "cron" } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/agenda/google/calendar-executor", () => ({
+vi.mock("@/lib/calendar/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(),
   syncCalendar: vi.fn(),
 }));
-vi.mock("@/lib/agenda/google/sync-executor", () => ({
+vi.mock("@/lib/calendar/google/sync-executor", () => ({
   reconcileAppointment: vi.fn(),
   tokenForConnection: vi.fn(),
 }));
-vi.mock("@/lib/agenda/google/membros", () => ({
+vi.mock("@/lib/calendar/google/membros", () => ({
   onlyFromActiveMembers: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -169,7 +169,7 @@ it("partial stamp: reading has advanced a cycle checkpoint", async () => {
 it("only updates the last sync after saving the linked appointment page", async () => {
   const { syncCalendar: runSync } =
     await vi.importActual<{ syncCalendar: typeof syncCalendar }>(
-      "@/lib/agenda/google/calendar-executor",
+      "@/lib/calendar/google/calendar-executor",
     );
   const previous = "2026-09-01T00:00:00Z";
   const calendarLocal = {

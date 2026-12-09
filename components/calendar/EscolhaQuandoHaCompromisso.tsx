@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { readSendChoice, type SendChoice } from "@/lib/agenda/escolha-no-envio";
+import { readSendChoice, type SendChoice } from "@/lib/calendar/escolha-no-envio";
 
 /** #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?". */
 export const CALENDAR_CHOICES: Array<{

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { exceptionsTimeZone, exceptionInstants } from "@/lib/agenda/fechamentos-na-grade";
+import { exceptionsTimeZone, exceptionInstants } from "@/lib/calendar/fechamentos-na-grade";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (rows.length === 0) return ok([], { requestId });
 
   // `comeca`/`termina` are ADDITIVE, so the Calendar grid can paint the blocked
-  // range without recalculating the engine's result (`lib/agenda/fechamentos-na-grade.ts`). …
+  // range without recalculating the engine's result (`lib/calendar/fechamentos-na-grade.ts`). …
   const timezones = await personTimezones(supabase, authz.org.orgId, [
     ...new Set(rows.map((l) => l.user_id)),
   ]);

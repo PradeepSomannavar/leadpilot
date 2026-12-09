@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { contactPortfolio } from "@/lib/carteira/dono";
-import { REJECTION_REASON, rejectDealInAnotherPortfolio } from "@/lib/carteira/negocio-novo";
+import { contactPortfolio } from "@/lib/portfolio/dono";
+import { REJECTION_REASON, rejectDealInAnotherPortfolio } from "@/lib/portfolio/negocio-novo";
 import { translate } from "@/lib/i18n/dicionario";
 /** POST /api/v1/leads — creates a lead (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";

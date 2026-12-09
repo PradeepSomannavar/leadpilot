@@ -7,8 +7,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { apiClient } from "@/lib/api/client";
-import { instantFor } from "@/lib/agenda/fuso";
-import type { ListedAppointment } from "@/lib/agenda/consulta";
+import { instantFor } from "@/lib/calendar/fuso";
+import type { ListedAppointment } from "@/lib/calendar/consulta";
 import { AppointmentDetail } from "./DetalheDoCompromisso";
 
 const PUBLICATION: Record<string, string> = { not_configured: "CRM only", pending: "Publishing pending", synced: "Published to Google", failed: "Publishing failed", conflict: "Conflict with Google", removed: "Removal confirmed in Google" };

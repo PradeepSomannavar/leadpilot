@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, expect, it, vi } from "vitest";
 import { createFollowUpOrigin as createOrigemDeFollowup } from "./followup-service-origin";
-import { assertCalendarEffectPg } from "@/lib/agenda/efeito";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { assertCalendarEffectPg } from "@/lib/calendar/efeito";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import {
   cancelJob,

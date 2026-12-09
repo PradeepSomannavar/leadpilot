@@ -18,7 +18,7 @@ import { toast } from "sonner";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
-import { SERVICE_LOCATIONS } from "@/lib/agenda/locais";
+import { SERVICE_LOCATIONS } from "@/lib/calendar/locais";
 import {
   MAX_EXTRA_REMINDERS,
   fromMinutes,
@@ -28,7 +28,7 @@ import {
   availableMinutes,
   toMinutes,
   type LeadTimeUnit,
-} from "@/lib/agenda/lembretes";
+} from "@/lib/calendar/lembretes";
 import { apiClient } from "@/lib/api/client";
 
 export interface AppointmentTypeRow {
@@ -561,7 +561,7 @@ export function AppointmentTypesClient({
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted sm:col-span-2">
-                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/agenda/consulta.ts` exige
+                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/calendar/consulta.ts` exige
                     dono para saber de QUEM é a jornada; sem ele a rota devolve
                     `sem_responsavel` e a tela de marcar não oferece horário nenhum.
                     Era exatamente o estado dos três tipos semeados. */}

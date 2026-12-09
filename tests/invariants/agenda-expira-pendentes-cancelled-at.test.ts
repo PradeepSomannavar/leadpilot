@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { expirationPatch } from "@/lib/agenda/patch-de-expiracao";
+import { expirationPatch } from "@/lib/calendar/patch-de-expiracao";
 
 if (!process.env.TEST_DB_CONTAINER) throw new Error("rode via pnpm test:db");
 const pool = new pg.Pool({

@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type TestInfo } from "./helpers/test";
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
+import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
 import { createMeetDeliveryHandler } from "../../lib/agent-engine/agent/meet-delivery";
 import { chooseRenderedDay, goToNextWeek } from "./helpers/agenda-semana-integra";
 

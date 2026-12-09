@@ -18,7 +18,7 @@
 -- caminho aberto. A rota confere antes para dar a mensagem certa e para não
 -- gastar a transação; a função confere porque é a autoridade.
 --
--- A régua é a MESMA das duas rotas (`lib/carteira/posse.ts`, #3746), escrita
+-- A régua é a MESMA das duas rotas (`lib/portfolio/posse.ts`, #3746), escrita
 -- duas vezes porque um lado é TypeScript e o outro é SQL:
 --
 --   • `manager`/`admin` → passa (papel de gerência não tem escopo de posse);

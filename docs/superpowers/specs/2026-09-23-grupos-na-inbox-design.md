@@ -46,7 +46,7 @@ groups and respond there, manually. **AI never responds in groups.**
   on WAHA, `limited` or `none` on other channels.
 - Consumers of `message.received` registered today: `workers/ai-response-worker`,
   `workers/ai-sentiment-worker`, `lib/followup/reactivity.handler`,
-  `lib/campanhas/resposta.handler`, `lib/notifications/push.handler` and the trigger
+  `lib/campaigns/resposta.handler`, `lib/notifications/push.handler` and the trigger
   follow-up return (`lib/followup/gatilho-retorno.ts`), plus automation rules
 and the output webhooks (`message.received` in the rules editor). **The complete list is out
   of a sweep on the plane, not of this sentence.**

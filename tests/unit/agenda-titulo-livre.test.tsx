@@ -101,7 +101,7 @@ vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
   useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
-vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
+vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
   useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),

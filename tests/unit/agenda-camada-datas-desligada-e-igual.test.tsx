@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarClient } from "@/app/app/agenda/_client";
-import type { PipelineWithDates } from "@/lib/agenda/datas-dos-negocios";
+import type { PipelineWithDates } from "@/lib/calendar/datas-dos-negocios";
 
 
 
@@ -76,7 +76,7 @@ vi.mock("@/hooks/calendar/usePessoasDaAgenda", () => ({
   useCalendarPeople: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
-vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
+vi.mock("@/lib/calendar/vinculo-da-marcacao", () => ({
   useBookingLink: () => ({
     vinculo: { contact: null, conversation: null },
     registrarRota: vi.fn(() => false),

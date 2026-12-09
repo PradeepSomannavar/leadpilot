@@ -1,7 +1,7 @@
 import { recordLegacyNotice } from "@/lib/ai/agents/legacy-notice";
-import { serviceFromMessage } from "@/lib/atendimento/origem-mensagem";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import { serviceFromMessage } from "@/lib/customer-service/origem-mensagem";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /**
  * ai-response-worker — pipeline that consumes `message.received` events and
  * produces an AI-generated outbound message + `message.send_requested` event.

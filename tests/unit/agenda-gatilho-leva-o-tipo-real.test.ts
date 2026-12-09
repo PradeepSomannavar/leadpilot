@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { AvailabilityQueryResult } from "@/lib/agenda/consulta";
-import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
+import type { AvailabilityQueryResult } from "@/lib/calendar/consulta";
+import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/calendar/tipos";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 vi.mock("@/lib/audit", () => ({
@@ -11,8 +11,8 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: vi.fn(() => true),
 }));
 
-vi.mock("@/lib/agenda/consulta", async (original) => {
-  const real = await original<typeof import("@/lib/agenda/consulta")>();
+vi.mock("@/lib/calendar/consulta", async (original) => {
+  const real = await original<typeof import("@/lib/calendar/consulta")>();
   return { ...real, organizationAvailableSlots: vi.fn() };
 });
 
@@ -20,7 +20,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { organizationAvailableSlots: timesFreeOfOrg } = await import("@/lib/calendar/consulta");
 const { logger } = await import("@/lib/logger");
 const { bookAppointmentHandler: markAppointmentHandler, updateAppointmentHandler: changeAppointmentHandler, cancelAppointmentHandler: cancelAppointmentHandler } =
   await import("@/app/api/v1/agenda/agendamentos/_handler");

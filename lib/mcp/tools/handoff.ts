@@ -1,4 +1,4 @@
-import { beginServiceAtOrigin, assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import { beginServiceAtOrigin, assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 /** MCP special tool — crm_request_human_handoff v2 (Spec 11 §3.3 + G6-01). */
 import { z } from "zod";
 

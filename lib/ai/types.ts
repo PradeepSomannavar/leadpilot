@@ -1,4 +1,4 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 /** Shared shapes for the EPIC-06 AI/RAG pipeline. */
 
 export interface RagHit {

@@ -1,4 +1,4 @@
-import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
+import { serviceForAutomation } from "@/lib/customer-service/origem-automacao";
 
 import { registerAction } from "@/lib/automation/actions";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";

@@ -929,7 +929,7 @@ grep -nE '^-' /tmp/d.patch | grep -vE 't\(' | head -40
 ```
 
 Measured in PR #600: **202 files**, and only one where the message was *rewritten* instead of wrapped.
-`lib/catalogo/planilha.ts` failed to say WHICH spreadsheet column was missing — who had the column
+`lib/catalog/planilha.ts` failed to say WHICH spreadsheet column was missing — who had the column
 `nome` and didn't have a price list, I started receiving a request through the column I already had, in pt-BR, on
 first contact with the catalogue. Single PR regression.
 

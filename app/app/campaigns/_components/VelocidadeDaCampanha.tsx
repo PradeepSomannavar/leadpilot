@@ -5,7 +5,7 @@
  * broadcast.
  */
 import { useT } from "@/hooks/i18n/useT";
-import { BURST } from "@/lib/campanhas/rajada";
+import { BURST } from "@/lib/campaigns/rajada";
 
 export type Speed = "gradual" | "rapida" | "transmissao";
 

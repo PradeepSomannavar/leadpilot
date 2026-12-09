@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { classifyGoogleError, resultingConnectionState } from "@/lib/agenda/google/erros";
+import { classifyGoogleError, resultingConnectionState } from "@/lib/calendar/google/erros";
 import { audit } from "@/lib/audit";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
 

@@ -1,6 +1,6 @@
-import { withServiceBoundary } from "@/lib/atendimento/fronteira-server";
-import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { recordStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { withServiceBoundary } from "@/lib/customer-service/fronteira-server";
+import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { recordStaleCaseReply } from "@/lib/customer-service/aviso-caso-obsoleto";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/cases/:id/reply — a human's action on an open case

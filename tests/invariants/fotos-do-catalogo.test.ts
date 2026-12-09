@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_PHOTOS, MAX_PHOTO_SIZE } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS, MAX_PHOTO_SIZE } from "@/lib/catalog/fotos";
 
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "f0700390-0000-4000-8000-000000000001";
 
 describe("catalog-photos — the bucket that the product assumes", () => {
-  it("there is PRIVATE, with the ceiling and types of lib/catalogo/fotos.ts", () => {
+  it("there is PRIVATE, with the ceiling and types of lib/catalog/fotos.ts", () => {
     const row = lastLine(
       sql(`select public::text || '|' || file_size_limit::text || '|' ||
                   coalesce(array_to_string(allowed_mime_types, ','), 'NULO')

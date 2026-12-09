@@ -4,10 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seedGov, GOV_ORG, GOV_AGENT_A } from "./gov-helpers";
-import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
-import { syncCalendar } from "@/lib/agenda/google/calendar-executor";
-import { googlePushCandidates } from "@/lib/agenda/google/candidates";
-import { hash } from "@/lib/agenda/google/sync-model";
+import { reconcileAppointment } from "@/lib/calendar/google/sync-executor";
+import { syncCalendar } from "@/lib/calendar/google/calendar-executor";
+import { googlePushCandidates } from "@/lib/calendar/google/candidates";
+import { hash } from "@/lib/calendar/google/sync-model";
 vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => "receiver-only"),
 }));

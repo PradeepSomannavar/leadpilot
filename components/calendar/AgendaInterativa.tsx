@@ -11,14 +11,14 @@ import { Button } from "@/components/ui/button";
 import { useAvailableSlots } from "@/hooks/calendar/useHorariosLivres";
 import { useAvailableSlotsByPerson } from "@/hooks/calendar/useHorariosLivresPorPessoa";
 import { useRescheduleAppointment } from "@/hooks/calendar/useRemarcarAgendamento";
-import type { ScheduleClosure } from "@/lib/agenda/fechamentos-na-grade";
-import type { ScheduleLockReason } from "@/lib/agenda/grade-interativa";
+import type { ScheduleClosure } from "@/lib/calendar/fechamentos-na-grade";
+import type { ScheduleLockReason } from "@/lib/calendar/grade-interativa";
 import { cn } from "@/lib/utils";
 
 import { CalendarGrid, GRID_WINDOW } from "./GradeDaAgenda";
 import { BoardByProfessional } from "./QuadroPorProfissional";
 import type { Appointment, Person, CalendarView } from "./tipos";
-import { wallDate, localDayISO } from "@/lib/agenda/fuso";
+import { wallDate, localDayISO } from "@/lib/calendar/fuso";
 
 /**
  * A AGENDA QUE RESPONDE — o que liga a grade à disponibilidade real e ao

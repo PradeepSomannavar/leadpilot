@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import type { McpToolDefinition } from "../types";
-import { searchWithRelaxation } from "@/lib/catalogo/busca";
+import { searchWithRelaxation } from "@/lib/catalog/busca";
 import { organizationCapabilities } from "@/lib/organizacao/capacidades";
 import { formatCents } from "@/lib/money";
 

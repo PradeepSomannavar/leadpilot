@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { googleTransport, GoogleHttpError } from "@/lib/agenda/google/transport";
-import { classifyGoogleError } from "@/lib/agenda/google/erros";
-import { publicationRejectionMessage } from "@/lib/agenda/google/sync-executor";
+import { googleTransport, GoogleHttpError } from "@/lib/calendar/google/transport";
+import { classifyGoogleError } from "@/lib/calendar/google/erros";
+import { publicationRejectionMessage } from "@/lib/calendar/google/sync-executor";
 
 let server: Server;
 let base: string;

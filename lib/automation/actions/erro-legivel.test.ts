@@ -109,7 +109,7 @@ vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
   formDataFromContext: (...args: unknown[]) => contextFormData(...args),
 }));
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
   originFromAutomationEvent: vi.fn(async () => null),
 }));

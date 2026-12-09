@@ -15,7 +15,7 @@ vi.mock("@/lib/leads/encerramento", () => ({
   closeRequest: (...args: unknown[]) => spies.encerraDemanda(...args),
 }));
 
-vi.mock("@/lib/atendimento/origem-automacao", () => ({
+vi.mock("@/lib/customer-service/origem-automacao", () => ({
   originFromAutomationEvent: async () => null,
 }));
 

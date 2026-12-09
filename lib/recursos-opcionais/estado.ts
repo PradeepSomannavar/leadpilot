@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { isGoogleConfigured } from "@/lib/agenda/google/config";
+import { isGoogleConfigured } from "@/lib/calendar/google/config";
 import { graphPartnerChannelEnabled } from "@/lib/channels/graph-parceiro/credentials";
 import { metaApp } from "@/lib/channels/meta/app";
 import { emailConfigured } from "@/lib/email/roteador";

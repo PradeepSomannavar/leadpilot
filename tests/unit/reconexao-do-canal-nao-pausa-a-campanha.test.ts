@@ -64,11 +64,11 @@ vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
   generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/origem", () => ({
   assertServiceBoundarySupabase: mocks.boundary,
   beginServiceAtOrigin: vi.fn(),
 }));
-vi.mock("@/lib/atendimento/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
+vi.mock("@/lib/customer-service/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
 vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ authorizeContactForAi: mocks.authorize }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
   decideChannelPreGoLiveViaSupabase: mocks.preflight,

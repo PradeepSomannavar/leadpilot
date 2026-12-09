@@ -8,7 +8,7 @@ import {
   type LiveEnrollmentRef,
   type ReactivityAdminClient,
 } from "@/lib/followup/reactivity";
-import { applyReplyToCampaign } from "@/lib/campanhas/resposta";
+import { applyReplyToCampaign } from "@/lib/campaigns/resposta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ROOT = process.cwd();
@@ -152,7 +152,7 @@ describe("path 6 — campaign does not stamp staff response", () => {
   });
 
   it("closeByOptOut keeps reading is_blocked (guys it's not STOP)", () => {
-    const src = withoutComments(source("lib", "campanhas", "resposta.ts"));
+    const src = withoutComments(source("lib", "campaigns", "resposta.ts"));
     expect(src).toMatch(/is_blocked/);
   });
 });

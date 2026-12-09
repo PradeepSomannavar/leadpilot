@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   type AppointmentForGoogle,
   toGoogleEvent,
-} from "@/lib/agenda/google/evento";
+} from "@/lib/calendar/google/evento";
 import {
   checkpoint,
   compare,
   groups,
   localProjection,
-} from "@/lib/agenda/google/sync-model";
+} from "@/lib/calendar/google/sync-model";
 
 const LINK = "https://meet.google.com/abc-defg-hij";
 

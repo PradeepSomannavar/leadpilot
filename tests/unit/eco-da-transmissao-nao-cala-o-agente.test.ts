@@ -43,13 +43,13 @@ vi.mock("@/lib/escalacao/atendimento-manual", async (orig) => ({
   ...(await orig<typeof import("@/lib/escalacao/atendimento-manual")>()),
   pauseAiForManualCustomerService: vi.fn(async () => true),
 }));
-vi.mock("@/lib/campanhas/transmissao", async (orig) => ({
-  ...(await orig<typeof import("@/lib/campanhas/transmissao")>()),
+vi.mock("@/lib/campaigns/transmissao", async (orig) => ({
+  ...(await orig<typeof import("@/lib/campaigns/transmissao")>()),
   broadcastEcho: vi.fn(),
   linkEchoToRecipient: vi.fn(async () => undefined),
 }));
 
-import { broadcastEcho, linkEchoToRecipient, type BroadcastEcho } from "@/lib/campanhas/transmissao";
+import { broadcastEcho, linkEchoToRecipient, type BroadcastEcho } from "@/lib/campaigns/transmissao";
 import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
 import { pauseAiForManualCustomerService } from "@/lib/escalacao/atendimento-manual";

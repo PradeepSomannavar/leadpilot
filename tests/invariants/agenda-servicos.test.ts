@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadCustomerServiceContext, projectCustomerServiceContext } from "@/lib/agent-engine/agent/contexto-do-atendimento";
 import { reviewFactualBundle } from "@/lib/agent-engine/guardrails/promise/contrato-contexto";
-import { serviceReceipt } from "@/lib/agenda/servicos/escrita";
+import { serviceReceipt } from "@/lib/calendar/servicos/escrita";
 
 
 

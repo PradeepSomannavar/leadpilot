@@ -251,7 +251,7 @@ vi.mock("@/lib/ai/replies/delivery", () => ({
   })),
   assertApprovedReplyReceiptPg: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/atendimento/fronteira-server", () => ({
+vi.mock("@/lib/customer-service/fronteira-server", () => ({
   withServiceJob: vi.fn(async (db: unknown, job: unknown, action: () => Promise<unknown>) => action()),
 }));
 vi.mock("@/lib/channels/runtime", () => ({

@@ -6,18 +6,18 @@ import {
   ApprovedReplyReceiptPersistenceError,
   prepareApprovedReplySupabase,
 } from "@/lib/ai/replies/delivery";
-import { assertMeetingDeliverySupabase } from "@/lib/agenda/meet-delivery";
-import { CalendarDeferredError } from "@/lib/agenda/protecao-followup";
-import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/agenda/efeito";
+import { assertMeetingDeliverySupabase } from "@/lib/calendar/meet-delivery";
+import { CalendarDeferredError } from "@/lib/calendar/protecao-followup";
+import { CalendarSkipError, MOTIVO_DO_PULO } from "@/lib/calendar/escolha-no-envio";
+import { assertCalendarEffectSupabase, guardCalendarEffect } from "@/lib/calendar/efeito";
 import { JUMP_KEY, jumpSnapshot } from "@/lib/inbox/pulo-da-agenda";
-import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
+import { hasSameBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/origem";
 import {
   currentExecutionAgentOperation,
   currentExecutionBoundary,
   guardServiceEffect,
-} from "@/lib/atendimento/fronteira-server";
+} from "@/lib/customer-service/fronteira-server";
 import { logger } from "@/lib/logger";
 /** Core handlers for messages (list + send). */
 import type { SupabaseClient } from "@supabase/supabase-js";

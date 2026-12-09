@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 
-import { shouldEmitSignal, SIGNAL_INTERVAL_SECONDS } from "@/lib/atendimento/presenca";
+import { shouldEmitSignal, SIGNAL_INTERVAL_SECONDS } from "@/lib/customer-service/presenca";
 
 export const PRESENCE_SIGNAL_URL = "/api/v1/attendants/presence";
 

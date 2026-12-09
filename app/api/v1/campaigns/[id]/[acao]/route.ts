@@ -20,8 +20,8 @@ import {
   prepareAction,
   testAction,
   type Outcome,
-} from "@/lib/campanhas/acoes";
-import { scheduleSchema, testSchema } from "@/lib/campanhas/schemas";
+} from "@/lib/campaigns/acoes";
+import { scheduleSchema, testSchema } from "@/lib/campaigns/schemas";
 import { channelKnobs } from "@/lib/automation/janela-do-canal";
 import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";

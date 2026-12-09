@@ -2,9 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 import { testSupabaseCredentials } from "../../scripts/lib/env-de-teste";
-import { reconcileAppointment } from "../../lib/agenda/google/sync-executor";
-import { googleRpc } from "../../lib/agenda/google/sync-store";
-import { serviceReceipt } from "../../lib/agenda/servicos/escrita";
+import { reconcileAppointment } from "../../lib/calendar/google/sync-executor";
+import { googleRpc } from "../../lib/calendar/google/sync-store";
+import { serviceReceipt } from "../../lib/calendar/servicos/escrita";
 
 const credentials = testSupabaseCredentials();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });

@@ -23,7 +23,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
 async function importWithEnv(vars: Record<string, string>) {
   vi.resetModules();
   for (const [k, v] of Object.entries(vars)) process.env[k] = v;
-  return import("@/lib/agenda/google/config");
+  return import("@/lib/calendar/google/config");
 }
 
 beforeEach(() => {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { cadencesOn } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadences/modulo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";

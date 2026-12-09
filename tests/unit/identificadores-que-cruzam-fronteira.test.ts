@@ -156,7 +156,7 @@ const WEBSITES: { arquivo: string; fronteira: string; papel?: "gerador" | "valid
   { arquivo: "app/api/v1/ai/knowledge/sources/route.ts", fronteira: "storage.chave-de-objeto" },
 
   { arquivo: "lib/propostas/storage.ts", fronteira: "storage.chave-de-objeto" },
-  { arquivo: "lib/catalogo/fotos-por-url.ts", fronteira: "storage.chave-de-objeto" },
+  { arquivo: "lib/catalog/fotos-por-url.ts", fronteira: "storage.chave-de-objeto" },
 
   { arquivo: "app/onboarding/connect-whatsapp/_client.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
   { arquivo: "components/extensions/ExtensionsManager.tsx", fronteira: "api.idempotency-key", papel: "gerador" },

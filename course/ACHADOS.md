@@ -110,7 +110,7 @@ Group C: 16 items (final paragraph).
 
 **A12. Calendar: the guest field promises an invitation that only goes out when Google is connected.**
 - Observation: "O cliente com e-mail na ficha já recebe o convite." Without Google, no one receives an invitation, and the customer may miss the appointment because they were never notified.
-- Cause: `app/app/agenda/_client.tsx:829-834`. The customer and guest emails are used only in `lib/agenda/google/sync-executor.ts:522-524` and `:692-694`.
+- Cause: `app/app/agenda/_client.tsx:829-834`. The customer and guest emails are used only in `lib/calendar/google/sync-executor.ts:522-524` and `:692-694`.
 - Fix: show the field and its help text only when the responsible person's calendar is connected to Google.
 - Verification: confirmed in code.
 
@@ -250,7 +250,7 @@ Group C: 16 items (final paragraph).
 |---|---|---|---|---|---|
 | A63 | Calendar | Every list row says "Agendamento", never the type ("Sessão de fisioterapia") | `app/app/agenda/page.tsx:301-321` does not populate `tipo`; `components/calendar/HistoricoDaAgenda.tsx:241` falls back | Include the type name by joining `calendar_event_types` | Confirmed |
 | A64 | Calendar | "Mensagem do cliente usada como evidência" appears on appointments without a customer and is always empty | `components/calendar/DetalheDoCompromisso.tsx:273-293`; the route only fetches messages with `contact_id` (`[id]/route.ts:48`) | Hide the field without `contact_id` and reword the evidence label | Confirmed |
-| A65 | Calendar | The Google card shows `GOOGLE_CALENDAR_CLIENT_ID/SECRET` and tells all members to "registrar no console" | `lib/agenda/google/config.ts:271-272`; `CartaoDaConexaoGoogle.tsx:96-110`; `page.tsx:272` always passes it through | Show technical details only to admins | Confirmed |
+| A65 | Calendar | The Google card shows `GOOGLE_CALENDAR_CLIENT_ID/SECRET` and tells all members to "registrar no console" | `lib/calendar/google/config.ts:271-272`; `CartaoDaConexaoGoogle.tsx:96-110`; `page.tsx:272` always passes it through | Show technical details only to admins | Confirmed |
 | A66 | Calendar | Opening an appointment by name drops `?tipo=`, so pressing F5 goes back to the first type | `HistoricoDaAgenda.tsx:236` | Preserve `tipo` in the link | Confirmed |
 | A67 | Calendar | An appointment with no type offers Remarcar and returns "O tipo deste agendamento não existe mais." | `_handler.ts:572-579` | Hide Remarcar when the type is missing or show an accurate message | Confirmed |
 | A68 | Calendar | The "Remarcar" panel does not identify the appointment being moved | No file cited | Include the customer, day, and time in the header, as on the cancellation panel | Seen in screenshot |
@@ -289,7 +289,7 @@ Group C: 16 items (final paragraph).
 ## B · Minor cosmetic issues
 
 - **Radar:** "venceu em 2026-10-22" with an unformatted date (`RiskRadarList.tsx:157`); outdated comment about fixed windows (`lib/leads/risk-radar.ts:14`).
-- **Calendar:** the same statuses have different names: Confirmado/Realizado/Não compareceu in the list (`lib/agenda/tipos.ts:95-101`), and Agendado/Compareceu/Faltou on the detail screen (`DetalheDoCompromisso.tsx:194-199`).
+- **Calendar:** the same statuses have different names: Confirmado/Realizado/Não compareceu in the list (`lib/calendar/tipos.ts:95-101`), and Agendado/Compareceu/Faltou on the detail screen (`DetalheDoCompromisso.tsx:194-199`).
 - **Quick replies:** literal backticks and "fila de anexos" in the audio help (`TemplateFormDialog.tsx:396`, `:323`; also in Spanish, `lib/i18n/dicionario.ts:10960`); "Scripts salvos" (`app/app/templates/page.tsx:31`, `catalogo.ts:214`); `aria-label` "Templates de script" (`TemplateMenu.tsx:32`).
 - **Pipelines:** the technical slug stays next to the name after renaming ("Pacientes /pedidos", `app/app/kanban/_client.tsx:314`, `:590`); "neste pipeline" and an e-commerce placeholder in Novo Lead (`NewLeadDialog.tsx:353`); "custom fields" (`settings/tenant/pipelines/page.tsx:72`); the cooling-off card footer shows "em <etapa>" without elapsed time (`KanbanCard.tsx:314-316`).
 - **Contacts:** raw source labels such as "manual" and "import_csv" on the detail page (`[id]/_client.tsx:440`); "Customer 360" in the subtitle (`_client.tsx:193`); jargon in bulk and merge dialogs ("com auditoria por contato", "dono validado um a um", "vira registro de fusão", `BarraDeContatosEmLote.tsx:198-199`, `:238`); "Mudou de estágio" instead of "etapa" (`lib/leads/activity-vocabulary.ts:107`, `:223`, also visible in Activities); repeated sentence on the Carteira panel.
@@ -509,10 +509,10 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 ### aviso-de-agendamento
 
 - **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalacao/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,`.
-- **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/agenda/google/mudanca-vinda-do-google.ts:1-12`.
+- **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/calendar/google/mudanca-vinda-do-google.ts:1-12`.
 - **D125 · code review.** The 'Conexão que envia os avisos' selector shows disconnected numbers without any indication (the only filter is aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 and :209-213).
-- **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/agenda/vocabulario-do-aviso-de-agendamento.ts:48).
-- **D127 · code review.** Deliveries held for the summary (para_o_resumo) have no date limit: represadasParaOResumo (lib/agenda/aviso-de-agendamento.ts:787-795) retrieves all of them, with no age filter.
+- **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/calendar/vocabulario-do-aviso-de-agendamento.ts:48).
+- **D127 · code review.** Deliveries held for the summary (para_o_resumo) have no date limit: represadasParaOResumo (lib/calendar/aviso-de-agendamento.ts:787-795) retrieves all of them, with no age filter.
 
 ### conversoes
 
@@ -547,7 +547,7 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 - **D147 · code review.** "Copiar link" on an expired invitation copies a link that has already expired. Source: `(app/api/v1/team/invites/route.ts:50`.
 - **D148 · code review.** A revoked member still has an active role selector (TeamMembersClient.tsx:102 checks only canManage and whether the member is the current user). Source: `(app/api/v1/team/[user_id]/_shared.ts:58-59`.
 - **D149 · code review.** "Devolver acesso" does not fully undo the effects of revocation. Source: `(app/api/v1/team/[user_id]/reactivate/route.ts:81-84`.
-- **D150 · code review.** The "Disponível" toggle has different effects in two places. Source: `(lib/agenda/consulta.ts:259-263`.
+- **D150 · code review.** The "Disponível" toggle has different effects in two places. Source: `(lib/calendar/consulta.ts:259-263`.
 - **D151 · hypothesis.** The UI dialog promises "aparece para o membro sem sair da conta" (components/team/MemberInterfaceDialog.tsx:52), but there are no live updates.
 - **D152 · code review.** The on-duty badge uses a clock frozen when the screen opened (AttendantsClient.tsx:559, useMemo with no dependencies).
 - **D153 · code review.** The "Última atividade" column shows the last login date (last_sign_in_at), not the last activity (TeamMembersClient.tsx:85, 172-174).

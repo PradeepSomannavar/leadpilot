@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { primaryCalendarAccount } from "@/lib/agenda/google/calendarios";
-import { classifyGoogleError } from "@/lib/agenda/google/erros";
+import { primaryCalendarAccount } from "@/lib/calendar/google/calendarios";
+import { classifyGoogleError } from "@/lib/calendar/google/erros";
 
 function answer(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;

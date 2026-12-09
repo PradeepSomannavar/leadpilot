@@ -14,11 +14,11 @@ import {
   planRound,
   type CatalogProduct,
   planSummary,
-} from "@/lib/catalogo/feed";
-import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalogo/feed-aplicacao";
-import { NOTICE_REF } from "@/lib/catalogo/fonte-do-feed";
-import { fetchFeedFromUrl } from "@/lib/catalogo/feed-remoto";
-import { organizationCurrency } from "@/lib/catalogo/moeda-da-org";
+} from "@/lib/catalog/feed";
+import { applyPlan, type FeedDatabase, type UpdateFields, type ProductRow } from "@/lib/catalog/feed-aplicacao";
+import { NOTICE_REF } from "@/lib/catalog/fonte-do-feed";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remoto";
+import { organizationCurrency } from "@/lib/catalog/moeda-da-org";
 import { idleResource } from "@/lib/cron/piso-ocioso";
 import { isModuleEnabled } from "@/lib/instalacao/modulos";
 import { inactiveOrgIds } from "@/lib/organizacao/operante";

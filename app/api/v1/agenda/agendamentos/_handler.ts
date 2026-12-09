@@ -1,7 +1,7 @@
-import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-import { currentExecutionBoundary } from "@/lib/atendimento/fronteira-server";
-import { updateServiceSources } from "@/lib/agenda/servicos/consulta";
-import { serviceExecution, serviceReceipt, serviceRpc } from "@/lib/agenda/servicos/escrita";
+import { guardServiceEffect } from "@/lib/customer-service/fronteira-server";
+import { currentExecutionBoundary } from "@/lib/customer-service/fronteira-server";
+import { updateServiceSources } from "@/lib/calendar/servicos/consulta";
+import { serviceExecution, serviceReceipt, serviceRpc } from "@/lib/calendar/servicos/escrita";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomUUID } from "node:crypto";
 import type { Json } from "@/lib/database.types";
@@ -10,29 +10,29 @@ import {
   noticePayload,
   type AppointmentSlice,
   type AppointmentServiceType,
-} from "@/lib/agenda/aviso-do-compromisso";
-import { collectBusyTimes, organizationAvailableSlots } from "@/lib/agenda/consulta";
-import { normalizeTeamGuests, splitTeamGuests } from "@/lib/agenda/convidados-da-equipe";
+} from "@/lib/calendar/aviso-do-compromisso";
+import { collectBusyTimes, organizationAvailableSlots } from "@/lib/calendar/consulta";
+import { normalizeTeamGuests, splitTeamGuests } from "@/lib/calendar/convidados-da-equipe";
 import {
   MAX_DURATION_MIN,
   MIN_DURATION_MIN,
   isSelectedDurationValid,
-} from "@/lib/agenda/duracao-escolhida";
-import { afterSlotReleased, closeConfirmedWaitlistOffer } from "@/lib/agenda/encaixe-supabase";
-import { overlaps } from "@/lib/agenda/horarios-livres";
+} from "@/lib/calendar/duracao-escolhida";
+import { afterSlotReleased, closeConfirmedWaitlistOffer } from "@/lib/calendar/encaixe-supabase";
+import { overlaps } from "@/lib/calendar/horarios-livres";
 import {
   transitionActivity,
   actorForTimeline,
   transitionTrigger,
   type PreviousStatus,
   type Transition,
-} from "@/lib/agenda/laco";
+} from "@/lib/calendar/laco";
 import {
   ALVO_DE_VINCULO_DO_AGENDAMENTO,
   ENTIDADE_DO_AGENDAMENTO,
   GENERIC_TYPE_NAME,
   VINCULO_DE_AGENDAMENTO,
-} from "@/lib/agenda/tipos";
+} from "@/lib/calendar/tipos";
 import { ApiError } from "@/lib/api/types";
 import { withIdempotency, bodyHash } from "@/lib/api/idempotency";
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";

@@ -1,4 +1,4 @@
-# W3-02 checkpoint — chunks 001–010 verified
+# W3-02 checkpoint — chunks 001–011 verified
 
 - Prerequisite PR #57 reviewed and merged only into the private fork's
   `feat/english-code`: `cb207580735c481bc522f29a549f524424799e65`.
@@ -159,6 +159,23 @@ patches accordingly; do not apply the older path-only versions.
   39 changed-code files, no syntax or URL/route changes. All ten physical
   destinations verified. Four changed shell files passed Git Bash `-n`
   (syntax only, not a shell-suite pass). Next: chunk 011 / entries 101–110.
+- Chunk 010 committed/pushed as **`d744a9c7b1`**.
+- Chunk 011's twelve manual source-path/guard-inventory repairs are applied;
+  its pipeline is active. Inspect `chunk011-exits.json` before resuming.
+- Authorized skill-ID patches 015/016 are expanded and prepared, unapplied.
+  Patch016 explicitly fixes nine repo-root local-action callers across six
+  workflows; source-relative generic rewriting correctly leaves them ambiguous.
+  Preserve strict loader tests. Existing Cursor/.agents rule-body language drift
+  is inherited and was not normalized by ID-only changes.
+- A read-only agent is checking remaining map entries for Windows case-only,
+  reserved-name/path-length and exclusion risks while ordered moves proceed.
+- Windows preflight complete: replay matches all 7,183 entries / 51 chunks,
+  no remaining source/target/casefold/reserved-name blockers. Longest resulting
+  absolute path 151 characters; no broken imports found in excluded tool files.
+- Chunk 011 accepted: entries 101–110 / 263 moved files / 1,101 module edits.
+  Root typecheck exit 0; 626 changed-code files audited without non-literal
+  syntax or URL/route changes. All ten physical moves verified.
+  Next: chunk 012 / entries 111–120; four prepared manual repairs.
 
 - Chunks 015/016 move source skill directories, but loader tests enforce
   frontmatter `name === directory` and use directory names as invocation IDs.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_PHOTOS } from "@/lib/catalogo/fotos";
+import { MAX_PHOTOS } from "@/lib/catalog/fotos";
 
 
 export const PRODUCT_SOURCES = ["manual", "planilha", "nuvemshop"] as const;

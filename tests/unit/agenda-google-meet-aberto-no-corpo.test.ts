@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { decideOpenSpace, reconcileAppointment } from "@/lib/agenda/google/sync-executor";
-import { hash } from "@/lib/agenda/google/sync-model";
-import { MEET_OPEN_SPACE_SCOPE } from "@/lib/agenda/google/oauth";
+import { decideOpenSpace, reconcileAppointment } from "@/lib/calendar/google/sync-executor";
+import { hash } from "@/lib/calendar/google/sync-model";
+import { MEET_OPEN_SPACE_SCOPE } from "@/lib/calendar/google/oauth";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONN = "33333333-3333-4333-8333-333333333333";

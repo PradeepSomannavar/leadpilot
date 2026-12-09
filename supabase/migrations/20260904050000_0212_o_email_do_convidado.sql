@@ -5,7 +5,7 @@
 -- ali. Não havia onde pôr o e-mail do cliente, então o convite do Google —
 -- aquele que cai na caixa de entrada com "Sim / Talvez / Não" — nunca era
 -- enviado a ninguém. O tradutor de `attendees` existia inteiro em
--- `lib/agenda/google/evento.ts` desde que a integração nasceu, testado e sem
+-- `lib/calendar/google/evento.ts` desde que a integração nasceu, testado e sem
 -- UM chamador que preenchesse a lista.
 --
 -- ─── Por que uma COLUNA, e não o e-mail do contato ──────────────────────────

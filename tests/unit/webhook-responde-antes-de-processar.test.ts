@@ -128,7 +128,7 @@ vi.mock("@/lib/followup/reactivity", () => ({
     return { matched: false, reacted: 0 };
   },
 }));
-vi.mock("@/lib/campanhas/resposta", () => ({
+vi.mock("@/lib/campaigns/resposta", () => ({
   applyReplyToCampaign: async () => ({ atribuiu: false, optOut: 0 }),
 }));
 

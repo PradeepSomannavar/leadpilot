@@ -34,18 +34,18 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/prospecting/worker", () => ({ tickProspecting: h.tickProspecting }));
 vi.mock("@/lib/routing/worker", () => ({ runRoutingWorker: h.routing }));
-vi.mock("@/lib/campanhas/rodada", () => ({ runCampaignRound: h.rodadaDeCampanha }));
+vi.mock("@/lib/campaigns/rodada", () => ({ runCampaignRound: h.rodadaDeCampanha }));
 vi.mock("@/lib/channels/historico/rodada", () => ({
   runRound: h.rodadaDeHistorico,
   DEFAULT_LIMIT: {},
 }));
-vi.mock("@/lib/agenda/google/calendar-executor", () => ({
+vi.mock("@/lib/calendar/google/calendar-executor", () => ({
   refreshCatalog: vi.fn(async () => undefined),
   syncCalendar: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/agenda/google/membros", () => ({ onlyFromActiveMembers: async () => [] }));
-vi.mock("@/lib/agenda/google/candidates", () => ({ googlePushCandidates: h.candidatos }));
-vi.mock("@/lib/agenda/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
+vi.mock("@/lib/calendar/google/membros", () => ({ onlyFromActiveMembers: async () => [] }));
+vi.mock("@/lib/calendar/google/candidates", () => ({ googlePushCandidates: h.candidatos }));
+vi.mock("@/lib/calendar/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
 
 
 function chainable(): unknown {

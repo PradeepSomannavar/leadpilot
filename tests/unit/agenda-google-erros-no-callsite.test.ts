@@ -5,8 +5,8 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { readRejectionMessage } from "@/lib/agenda/google/calendar-executor";
-import { GoogleHttpError, googleTransport } from "@/lib/agenda/google/transport";
+import { readRejectionMessage } from "@/lib/calendar/google/calendar-executor";
+import { GoogleHttpError, googleTransport } from "@/lib/calendar/google/transport";
 
 const ROOT = process.cwd();
 
@@ -99,7 +99,7 @@ describe("Google errors are sanitized at the point where they persist", () => {
 
   it("post persists the sanitized function in the actual catch, not e.message", () => {
     const catchReal = catchOfFunction(
-      "lib/agenda/google/sync-executor.ts",
+      "lib/calendar/google/sync-executor.ts",
       "reconcileAppointment",
       "publicationRejectionMessage",
     );
@@ -110,7 +110,7 @@ describe("Google errors are sanitized at the point where they persist", () => {
 
   it("read persists the sanitized function in the actual catch, not e.message", () => {
     const catchReal = catchOfFunction(
-      "lib/agenda/google/calendar-executor.ts",
+      "lib/calendar/google/calendar-executor.ts",
       "syncCalendar",
       "readRejectionMessage",
     );

@@ -32,6 +32,6 @@ export function initialsOf(nome: string): string {
 }
 
 /**
- * A trilha de quem ainda não escolheu uma vive em `lib/agenda/tipos.ts`
+ * A trilha de quem ainda não escolheu uma vive em `lib/calendar/tipos.ts`
  * (`corPadraoDoMembro`), e NÃO aqui.
  */

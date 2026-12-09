@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contactEmail } from "@/lib/agenda/google/sync-executor";
+import { contactEmail } from "@/lib/calendar/google/sync-executor";
 
 const ORG = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const CONTACT = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";

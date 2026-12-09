@@ -40,7 +40,7 @@
 --     reescrita e nenhum DEFAULT de outra coluna muda: quem já instalou
 --     continua exatamente onde está, e a linha vazia vale o perfil brasileiro,
 --     que é o comportamento de antes desta migration (mesma escolha de
---     `lib/catalogo/moeda-da-org.ts` para a moeda).
+--     `lib/catalog/moeda-da-org.ts` para a moeda).
 --
 -- ─── o que esta migration NÃO faz ────────────────────────────────────────────
 --
@@ -75,7 +75,7 @@ comment on column public.organizations.country is
   'validação do documento do contato, a lei citada no PDF de acesso ao titular, o calendário de dias '
   'úteis do prazo desse direito e os padrões de dado pessoal que o anonimizador redige antes de a '
   'conversa ir para o modelo. Resolvido por lib/legal/perfil-do-pais.ts — nenhuma rota lê esta coluna '
-  'inline, pela mesma razão escrita em lib/catalogo/moeda-da-org.ts: duas leituras divergem no dia em '
+  'inline, pela mesma razão escrita em lib/catalog/moeda-da-org.ts: duas leituras divergem no dia em '
   'que uma ganhar fallback e a outra não, e aqui a divergência prometeria a lei de um país com o prazo '
   'de outro. Sem default e sem backfill: null é o perfil brasileiro, o comportamento de antes da 0277. '
   'País só é oferecido no seletor quando a citação da lei dele já foi revisada por quem pode revisar.';

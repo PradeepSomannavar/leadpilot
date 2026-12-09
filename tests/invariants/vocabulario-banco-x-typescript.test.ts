@@ -229,21 +229,21 @@ const PAIRS: Array<{
     coluna: "status",
 
 
-    arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "STATUS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "tipo",
 
-    arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "TIPOS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "alvo",
 
-    arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "ALVOS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
@@ -251,7 +251,7 @@ const PAIRS: Array<{
     coluna: "evento",
 
 
-    arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
+    arquivo: "lib/calendar/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "EVENTOS_DO_AVISO_DE_AGENDAMENTO",
   },
   {
@@ -336,19 +336,19 @@ const PAIRS: Array<{
   {
     tabela: "campaign_recipients",
     coluna: "status",
-    arquivo: "lib/campanhas/tipos.ts",
+    arquivo: "lib/campaigns/tipos.ts",
     simbolo: "RECIPIENT_STATUSES",
   },
   {
     tabela: "campaigns",
     coluna: "message_mode",
-    arquivo: "lib/campanhas/tipos.ts",
+    arquivo: "lib/campaigns/tipos.ts",
     simbolo: "MESSAGE_MODES",
   },
   {
     tabela: "campaigns",
     coluna: "velocidade",
-    arquivo: "lib/campanhas/tipos.ts",
+    arquivo: "lib/campaigns/tipos.ts",
     simbolo: "CAMPAIGN_SPEEDS",
   },
   {

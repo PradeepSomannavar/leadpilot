@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import type { DailyDashboard as Painel } from "@/lib/agenda/painel-do-dia";
+import type { DailyDashboard as Painel } from "@/lib/calendar/painel-do-dia";
 
 /** O PAINEL DO DIA — leitura, e só leitura (issue #4029, saída 3). */
 export function DailyDashboard({ dia, fuso }: { dia: string; fuso: string }) {

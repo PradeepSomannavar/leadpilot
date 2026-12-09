@@ -1,6 +1,6 @@
 "use client";
 
-import { translateStepIssue } from "@/lib/cadencias/rotulo-do-problema";
+import { translateStepIssue } from "@/lib/cadences/rotulo-do-problema";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,12 +22,12 @@ import type {
   EmailStep,
   BranchStep,
   WhatsAppStep,
-} from "@/lib/cadencias/tipos";
+} from "@/lib/cadences/tipos";
 import {
   EMAIL_VARIABLES,
   renderExample,
   unknownVariables,
-} from "@/lib/cadencias/variaveis";
+} from "@/lib/cadences/variaveis";
 import { Info, Trash, Warning, X } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { STEP_VISUAL } from "../../_components/visuais";

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";
 import { renderFollowupText } from "@/lib/automation/texto-do-followup";
-import { render } from "@/lib/campanhas/renderizador";
+import { render } from "@/lib/campaigns/renderizador";
 import { namePatch } from "@/lib/contacts/nome-da-agenda";
 import { contactName, contactLabel, labelForTeam } from "@/lib/contacts/rotulo-do-contato";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";

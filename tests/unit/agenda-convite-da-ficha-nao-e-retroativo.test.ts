@@ -9,8 +9,8 @@ import {
   compare,
   localProjection,
   remoteProjection,
-} from "@/lib/agenda/google/sync-model";
-import type { AppointmentForGoogle } from "@/lib/agenda/google/evento";
+} from "@/lib/calendar/google/sync-model";
+import type { AppointmentForGoogle } from "@/lib/calendar/google/evento";
 
 const old: AppointmentForGoogle & { guest_email: string | null } = {
   id: "a",
@@ -69,7 +69,7 @@ describe("form invitation only comes with changes (doc 36 = b)", () => {
 
   it("the executor decides by the rule — not by a specific condition", () => {
     const source = fs.readFileSync(
-      path.join(__dirname, "..", "..", "lib", "agenda", "google", "sync-executor.ts"),
+      path.join(__dirname, "..", "..", "lib", "calendar", "google", "sync-executor.ts"),
       "utf8",
     );
     expect(source).toMatch(/const decision = withContactRecordInvitation\(compare\(base, local, remote\)/);

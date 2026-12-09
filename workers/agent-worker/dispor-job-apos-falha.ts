@@ -2,9 +2,9 @@ import type { Pool } from "pg";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, failJob, type JobRow } from "@/lib/agent-engine/queue/queue";
-import { notifyStaleCaseReply } from "@/lib/atendimento/aviso-caso-obsoleto";
-import { discardStaleFollowup } from "@/lib/atendimento/descartar-followup-obsoleto";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { notifyStaleCaseReply } from "@/lib/customer-service/aviso-caso-obsoleto";
+import { discardStaleFollowup } from "@/lib/customer-service/descartar-followup-obsoleto";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 
 
 

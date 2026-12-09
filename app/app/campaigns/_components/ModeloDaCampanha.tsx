@@ -15,7 +15,7 @@ import {
   type TemplateVariable,
 } from "@/hooks/campaigns/useCampanhas";
 import { useT } from "@/hooks/i18n/useT";
-import type { CampaignSource } from "@/lib/campanhas/modelo";
+import type { CampaignSource } from "@/lib/campaigns/modelo";
 import { renderTemplatePreview, type MessagePreview } from "@/lib/channels/meta/render-template";
 import { templateSource, templatesView } from "@/lib/channels/templates-fonte";
 

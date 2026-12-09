@@ -14,9 +14,9 @@ The existing follow-up cron calls `fn_appointment_confirmation_sweep`. After the
 
 ## A protection rule
 
-`lib/agenda/protecao-followup.ts` calculates future/ongoing commitment/pending attendance/expired protection. Another living commitment continues to protect the contact. After the horizon, only exceptional protection ends; the unknown is visible on the Radar and Central.
+`lib/calendar/protecao-followup.ts` calculates future/ongoing commitment/pending attendance/expired protection. Another living commitment continues to protect the contact. After the horizon, only exceptional protection ends; the unknown is visible on the Radar and Central.
 
-Consumidores: `silence-sweep`, engine, message automations, text inline, daemon jobs, callbacks, Radar and score. `lib/agenda/efeito.ts` carries proactive purpose in internal context to the `beforeSend` of the canonical message handler. No public schemas support bypass. The adapter Supabase reads pages sorted by ID until the page is empty; a short page does not prove absence, as PostgREST may truncate it below the requested threshold. Reading unavailable postpones diagnosis; does not produce a falsely healthy score. Dedicated link/reminder for Tasks7/8 must have its own internal producer, preserving attendance and authorization safeguards.
+Consumidores: `silence-sweep`, engine, message automations, text inline, daemon jobs, callbacks, Radar and score. `lib/calendar/efeito.ts` carries proactive purpose in internal context to the `beforeSend` of the canonical message handler. No public schemas support bypass. The adapter Supabase reads pages sorted by ID until the page is empty; a short page does not prove absence, as PostgREST may truncate it below the requested threshold. Reading unavailable postpones diagnosis; does not produce a falsely healthy score. Dedicated link/reminder for Tasks7/8 must have its own internal producer, preserving attendance and authorization safeguards.
 
 A transport that has already accepted the message cannot be undone. Guards are reevaluated immediately before taking effect; queued/failed are not send completed. Shift deliberately without sending ends with `turn_skipped` and a visible reason, without inventing sending or repeating indefinitely the CRM mutations carried out.
 

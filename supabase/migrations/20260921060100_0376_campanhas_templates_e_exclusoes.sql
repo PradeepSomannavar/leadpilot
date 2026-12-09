@@ -74,7 +74,7 @@ create table if not exists public.campaign_suppressions (
 comment on table public.campaign_suppressions is
   'Lista de exclusão da OPERAÇÃO: não mandar campanha para este endereço. Diferente do opt-out, que é do titular e vive em contacts.is_blocked — aqui não se mexe no cadastro nem no que o agente responde a quem escreve. Guarda hash, nunca o telefone.';
 comment on column public.campaign_suppressions.recipient_address_hash is
-  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campanhas/exclusoes.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
+  'SHA-256 do telefone normalizado (E.164). O mesmo cálculo mora em lib/campaigns/exclusoes.ts — mudar um lado sem o outro faz a lista parar de casar, em silêncio.';
 
 create index if not exists idx_campaign_suppressions_org
   on public.campaign_suppressions (organization_id, created_at desc);

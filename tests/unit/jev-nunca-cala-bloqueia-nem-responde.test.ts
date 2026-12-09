@@ -25,7 +25,7 @@ const WHO_SENDS = [
   /^lib\/prospecting(\/|$)/,
   /^lib\/ai\/handoff(\/|$)/,
   /^app\/api\/v1\/messages(\/|$)/,
-  /^lib\/campanhas(\/|$)/,
+  /^lib\/campaigns(\/|$)/,
 ];
 
 
@@ -42,7 +42,7 @@ const REMETENTES_KNOWN = [
   "lib/prospecting/worker",
   "lib/ai/handoff/orchestrator",
   "app/api/v1/messages/_handler",
-  "lib/campanhas/rodada",
+  "lib/campaigns/rodada",
 ];
 
 function moduleInRepo(file: string, especificador: string): string {

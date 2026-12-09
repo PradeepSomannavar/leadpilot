@@ -5,13 +5,13 @@ import { NextRequest } from "next/server";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { listServiceTypes } from "@/lib/agenda/consulta";
+import { listServiceTypes } from "@/lib/calendar/consulta";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/agenda/consulta", () => ({ listServiceTypes: vi.fn() }));
+vi.mock("@/lib/calendar/consulta", () => ({ listServiceTypes: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultConfig } from "@/lib/cadencias/exemplos";
+import { defaultConfig } from "@/lib/cadences/exemplos";
 import { useCadence, useCadences } from "./useCadencias";
 const t = (s: string) => s;
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => t }));

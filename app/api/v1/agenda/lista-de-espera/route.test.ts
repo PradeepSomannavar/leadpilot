@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/instalacao/modulos", () => ({ isModuleEnabled: mock.moduloLigado }));
-vi.mock("@/lib/agenda/encaixe-supabase", () => ({
+vi.mock("@/lib/calendar/encaixe-supabase", () => ({
   waitlistConfig: mock.waitlistConfig,
   joinWaitlist: mock.joinWaitlist,
 }));

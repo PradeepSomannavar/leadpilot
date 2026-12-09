@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { normalizeTags, MAX_TAG_SIZE } from "@/lib/contacts/tag-normalizada";
 import { isRemoteToolId } from "@/lib/mcp/servidor-externo/ids";
-import { SEND_CHOICES } from "@/lib/agenda/escolha-no-envio";
+import { SEND_CHOICES } from "@/lib/calendar/escolha-no-envio";
 import { VALID_TOOL_IDS } from "@/lib/mcp/tools/catalog";
 import { TOOLS_PER_AGENT_CAP } from "@/lib/mcp/tools/selecao-por-pacote";
 import { AUDIENCE_CAP } from "@/lib/agent-engine/agent/publico-do-gatilho";

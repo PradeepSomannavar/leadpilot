@@ -1,6 +1,6 @@
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 export interface AgentOperationContext {
   organizationId: string;
   agentId: string;

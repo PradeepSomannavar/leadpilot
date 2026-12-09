@@ -30,7 +30,7 @@ import {
   DEFAULT_CHOICE,
   readSendChoice,
   type SendChoice,
-} from "@/lib/agenda/escolha-no-envio";
+} from "@/lib/calendar/escolha-no-envio";
 import { ExistingAppointmentChoice } from "@/components/calendar/EscolhaQuandoHaCompromisso";
 import { dealDateFields, pipelineFields } from "@/lib/leads/campos-do-funil";
 import { pipelineReasons, lossReasonOptions } from "@/lib/leads/motivos-de-perda-do-funil";

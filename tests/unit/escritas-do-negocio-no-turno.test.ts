@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { McpContext } from "@/lib/mcp/types";
 import type * as ActivityEmitter from "@/lib/leads/activity-emitter";
-import type * as ServiceBoundary from "@/lib/atendimento/fronteira-server";
+import type * as ServiceBoundary from "@/lib/customer-service/fronteira-server";
 import {
   dealWriteKey,
   createDealWriteQueue,
@@ -10,14 +10,14 @@ import {
 } from "@/lib/ai/runtime/escritas-do-negocio";
 
 const dublS = vi.hoisted(() => ({ banco: null as unknown, comandoVigente: true }));
-vi.mock("@/lib/atendimento/fronteira-server", async (original) => ({
+vi.mock("@/lib/customer-service/fronteira-server", async (original) => ({
   ...(await original() as typeof ServiceBoundary),
   guardServiceEffect: vi.fn(async () => {
     if (!dublS.comandoVigente) throw new Error("service_boundary_stale");
   }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => dublS.banco }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/origem", () => ({
   observeServiceOrigin: vi.fn().mockResolvedValue({}),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
