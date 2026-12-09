@@ -275,20 +275,20 @@ turno: `before-send.ts` and `lib/ai/runtime/agent.ts` run there.
 
 | Archive | What proves |
 |---|---|
-| `evidence/channels/fase2/01-login.png` | login + MFA on the real account, with the HEAD build |
-| `evidence/channels/fase2/02-qr.png` | Connections showing actual session state |
-| `evidence/channels/fase2/03-inbox.png` | inbox loads tenant conversations |
-| `evidence/channels/fase2/04-texto-enviado.png` | text sent by inbox |
-| `evidence/channels/fase2/05-audio-enviado.png` | audio sent by inbox — media branch |
-| `evidence/channels/fase2/06-followup.png` | follow-up scheduled via screen |
-| `evidence/channels/fase2/07-radar.png` | Risk Radar loaded |
-| `evidence/channels/fase2/08-envio-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
-| `evidence/channels/fase2/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
-| `evidence/channels/fase2/unit.txt` | unitary suite: 1080✓/1✗ (the ✗ is inherited from `main`) |
-| `evidence/channels/fase2/typecheck.txt` | `tsc --noEmit` exit 0 |
-| `evidence/channels/fase2/lint.txt` | eslint exit 0 — 156 warnings, 0 errors (same as baseline) |
-| `evidence/channels/fase2/lint-channels.txt` | new green lint: 53 known debt files, none new |
-| `evidence/channels/fase2/test-db.txt` | `pnpm test:db` exit 0 — install ✓, update ✓, 373✓/1 skipped |
+| `evidence/channels/phase2/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/channels/phase2/02-qr.png` | Connections showing actual session state |
+| `evidence/channels/phase2/03-inbox.png` | inbox loads tenant conversations |
+| `evidence/channels/phase2/04-texto-enviado.png` | text sent by inbox |
+| `evidence/channels/phase2/05-audio-enviado.png` | audio sent by inbox — media branch |
+| `evidence/channels/phase2/06-followup.png` | follow-up scheduled via screen |
+| `evidence/channels/phase2/07-radar.png` | Risk Radar loaded |
+| `evidence/channels/phase2/08-envio-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
+| `evidence/channels/phase2/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
+| `evidence/channels/phase2/unit.txt` | unitary suite: 1080✓/1✗ (the ✗ is inherited from `main`) |
+| `evidence/channels/phase2/typecheck.txt` | `tsc --noEmit` exit 0 |
+| `evidence/channels/phase2/lint.txt` | eslint exit 0 — 156 warnings, 0 errors (same as baseline) |
+| `evidence/channels/phase2/lint-channels.txt` | new green lint: 53 known debt files, none new |
+| `evidence/channels/phase2/test-db.txt` | `pnpm test:db` exit 0 — install ✓, update ✓, 373✓/1 skipped |
 
 ### Temporary state of the actual send — applied and rolled back (declared)
 
@@ -309,8 +309,8 @@ It proves that the media branch arrived at the channel with the right session, o
 
 | Artifact | What proves |
 |---|---|
-| `evidence/channels/fase3a/prova-erros-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
-| `evidence/channels/fase3a/envio-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
+| `evidence/channels/phase3a/prova-erros-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
+| `evidence/channels/phase3a/envio-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
 
 Re-gerar o segundo: `pnpm exec tsx --env-file=.env.local scripts/spike-send-template.ts`.
 There are **two** real messages on a person's cell phone — don't do it in a loop.

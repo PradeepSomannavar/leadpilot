@@ -2,7 +2,7 @@
 
 Phase 4, Task 4. **One send**, on the test number, to the repo owner's real WhatsApp.
 
-Literal output in [envio-real-template.txt](evidence/channels/fase4/envio-real-template.txt):
+Literal output in [envio-real-template.txt](evidence/channels/phase4/envio-real-template.txt):
 
 ```
 espelho: deskcomm_prova_webhook_0088 (pt_BR) status=APPROVED

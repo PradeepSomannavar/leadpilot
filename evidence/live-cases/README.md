@@ -70,15 +70,15 @@ specs tries four times.
 
 | image | what it shows |
 |---|---|
-| [`evidence/live-cases/aviso/10-manager-nao-entra.png`](evidence/live-cases/aviso/10-manager-nao-entra.png) | a `manager` opens the address and gets **403** — the screen chooses a connected number and sends customer data to a cell phone |
-| [`evidence/live-cases/aviso/20-tela-do-aviso.png`](evidence/live-cases/aviso/20-tela-do-aviso.png) | the screen opened by `admin` (with two-step verification), with the alert **"This system does not yet have an internet address"** BEFORE the form |
-| [`evidence/live-cases/aviso/30-configurado-mas-recusado.png`](evidence/live-cases/aviso/30-configurado-mas-recusado.png) | number and connection saved, and the switch remains **stuck** — the product refuses to turn on a warning whose link would not open anything |
-| [`evidence/live-cases/aviso/40-teste-recusado-com-motivo.png`](evidence/live-cases/aviso/40-teste-recusado-com-motivo.png) | "send test notice" **refusal saying what's missing and who can fix it**, not "it didn't work" |
-| [`evidence/live-cases/aviso/50-telefone.png`](evidence/live-cases/aviso/50-telefone.png) | the same screen at 390px — horizontal scrolling **0** |
-| [`evidence/live-cases/aviso/60-entrega-recusada-na-tela.png`](evidence/live-cases/aviso/60-entrega-recusada-na-tela.png) | **the honest refusal end to end**: with a real open case and the drain turned, the delivery becomes line `falhou / sem_endereco_publico` and the list on the screen explains why |
+| [`evidence/live-cases/notice/10-manager-nao-entra.png`](evidence/live-cases/notice/10-manager-nao-entra.png) | a `manager` opens the address and gets **403** — the screen chooses a connected number and sends customer data to a cell phone |
+| [`evidence/live-cases/notice/20-tela-do-aviso.png`](evidence/live-cases/notice/20-tela-do-aviso.png) | the screen opened by `admin` (with two-step verification), with the alert **"This system does not yet have an internet address"** BEFORE the form |
+| [`evidence/live-cases/notice/30-configurado-mas-recusado.png`](evidence/live-cases/notice/30-configurado-mas-recusado.png) | number and connection saved, and the switch remains **stuck** — the product refuses to turn on a warning whose link would not open anything |
+| [`evidence/live-cases/notice/40-teste-recusado-com-motivo.png`](evidence/live-cases/notice/40-teste-recusado-com-motivo.png) | "send test notice" **refusal saying what's missing and who can fix it**, not "it didn't work" |
+| [`evidence/live-cases/notice/50-telefone.png`](evidence/live-cases/notice/50-telefone.png) | the same screen at 390px — horizontal scrolling **0** |
+| [`evidence/live-cases/notice/60-entrega-recusada-na-tela.png`](evidence/live-cases/notice/60-entrega-recusada-na-tela.png) | **the honest refusal end to end**: with a real open case and the drain turned, the delivery becomes line `falhou / sem_endereco_publico` and the list on the screen explains why |
 
-Two more from the exploration that preceded the spec: [`evidence/live-cases/aviso/40-tela-como-manager.png`](evidence/live-cases/aviso/40-tela-como-manager.png) and
-[`evidence/live-cases/aviso/50-tela-do-aviso.png`](evidence/live-cases/aviso/50-tela-do-aviso.png).
+Two more from the exploration that preceded the spec: [`evidence/live-cases/notice/40-tela-como-manager.png`](evidence/live-cases/notice/40-tela-como-manager.png) and
+[`evidence/live-cases/notice/50-tela-do-aviso.png`](evidence/live-cases/notice/50-tela-do-aviso.png).
 
 Measured by tool: the alert block comes BEFORE the form in the DOM thread
 (`compareDocumentPosition`), the "Save" button is reachable, with the product source and
@@ -94,13 +94,13 @@ true on the port that `.env.e2e` declares as transport.
 
 | image | what it shows |
 |---|---|
-| [`evidence/live-cases/aviso/70-configurado-e-ligado.png`](evidence/live-cases/aviso/70-configurado-e-ligado.png) | with a public address, the blocking alert disappears and the switch **unlocks** |
-| [`evidence/live-cases/aviso/71-teste-enviado.png`](evidence/live-cases/aviso/71-teste-enviado.png) | "Test notice sent" — and the receiver logged **a** `POST /api/sendText` |
-| [`evidence/live-cases/aviso/72-entrega-enviada.png`](evidence/live-cases/aviso/72-entrega-enviada.png) | the "Latest sent notices" list with the status **sent** |
-| [`evidence/live-cases/aviso/73-linha-do-tempo-do-caso.png`](evidence/live-cases/aviso/73-linha-do-tempo-do-caso.png) | in the case timeline, **"We notified support at WhatsApp"** — whoever opens the case knows that the team has already been notified |
+| [`evidence/live-cases/notice/70-configurado-e-ligado.png`](evidence/live-cases/notice/70-configurado-e-ligado.png) | with a public address, the blocking alert disappears and the switch **unlocks** |
+| [`evidence/live-cases/notice/71-teste-enviado.png`](evidence/live-cases/notice/71-teste-enviado.png) | "Test notice sent" — and the receiver logged **a** `POST /api/sendText` |
+| [`evidence/live-cases/notice/72-entrega-enviada.png`](evidence/live-cases/notice/72-entrega-enviada.png) | the "Latest sent notices" list with the status **sent** |
+| [`evidence/live-cases/notice/73-linha-do-tempo-do-caso.png`](evidence/live-cases/notice/73-linha-do-tempo-do-caso.png) | in the case timeline, **"We notified support at WhatsApp"** — whoever opens the case knows that the team has already been notified |
 
 **The text that actually came out** is in
-[`evidence/live-cases/aviso/aviso-que-saiu.txt`](evidence/live-cases/aviso/aviso-que-saiu.txt), recorded by the spec itself from the body
+[`evidence/live-cases/notice/aviso-que-saiu.txt`](evidence/live-cases/notice/aviso-que-saiu.txt), recorded by the spec itself from the body
 that arrived at the receiver:
 
 ```
@@ -129,11 +129,11 @@ new twice keeps **one** sending (idempotence).
 
 | image | what it shows |
 |---|---|
-| [`evidence/live-cases/passagem/10-cartao-na-conversa.png`](evidence/live-cases/passagem/10-cartao-na-conversa.png) | the card **"Why the AI gave it to you"** inside the thread: reason in Portuguese, "The customer wants", "The AI has already tried" (numbered, with the outcome) and "Last words from the customer" in quotation marks |
-| [`evidence/live-cases/passagem/20-cartao-no-telefone.png`](evidence/live-cases/passagem/20-cartao-no-telefone.png) | the same card at 390px, entire and without side scrolling |
-| [`evidence/live-cases/passagem/30-central-aponta-para-a-conversa.png`](evidence/live-cases/passagem/30-central-aponta-para-a-conversa.png) | the Central with "The assistant passed a service to a human" and the gesture **"Open conversation"** pointing to that conversation |
-| [`evidence/live-cases/passagem/40-cartao-reconhecido.png`](evidence/live-cases/passagem/40-cartao-reconhecido.png) | after "Assume and respond": the card stops inviting and starts saying **who assumed** |
-| [`evidence/live-cases/passagem/50-central-sem-o-aviso.png`](evidence/live-cases/passagem/50-central-sem-o-aviso.png) | and the warning came out of the Central offices **alone** — proof of the trigger, no one pressed "resolve" |
+| [`evidence/live-cases/handoff/10-cartao-na-conversa.png`](evidence/live-cases/handoff/10-cartao-na-conversa.png) | the card **"Why the AI gave it to you"** inside the thread: reason in Portuguese, "The customer wants", "The AI has already tried" (numbered, with the outcome) and "Last words from the customer" in quotation marks |
+| [`evidence/live-cases/handoff/20-cartao-no-telefone.png`](evidence/live-cases/handoff/20-cartao-no-telefone.png) | the same card at 390px, entire and without side scrolling |
+| [`evidence/live-cases/handoff/30-central-aponta-para-a-conversa.png`](evidence/live-cases/handoff/30-central-aponta-para-a-conversa.png) | the Central with "The assistant passed a service to a human" and the gesture **"Open conversation"** pointing to that conversation |
+| [`evidence/live-cases/handoff/40-cartao-reconhecido.png`](evidence/live-cases/handoff/40-cartao-reconhecido.png) | after "Assume and respond": the card stops inviting and starts saying **who assumed** |
+| [`evidence/live-cases/handoff/50-central-sem-o-aviso.png`](evidence/live-cases/handoff/50-central-sem-o-aviso.png) | and the warning came out of the Central offices **alone** — proof of the trigger, no one pressed "resolve" |
 
 Measured by tool: card height > 40px (a 0px card is mounted and
 invisible), fits in the window, the conversation does not scroll to the side at 1440px or 390px, and the

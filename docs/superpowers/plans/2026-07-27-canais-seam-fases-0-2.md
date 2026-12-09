@@ -956,7 +956,7 @@ Repeat Task 0 steps 3–5 whole. Phase 0–2 acceptance criteria:
 - [ ] **Step 6: HANDOFF de fechamento + commit**
 
 ```bash
-git add scripts/lint-channels.ts package.json evidence/channels/fase2/ HANDOFF-canais-oficial.md
+git add scripts/lint-channels.ts package.json evidence/channels/phase2/ HANDOFF-canais-oficial.md
 git commit -m "feat(canais): lint reprova nome de provider fora de lib/channels"
 ```
 

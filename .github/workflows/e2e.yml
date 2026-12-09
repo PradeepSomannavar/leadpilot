@@ -346,7 +346,7 @@ jobs:
     #
     # A spec de fora CONFERE a própria precondição e falha alto com a receita de
     # como rodá-la — `test.skip()` seria um verde que não distingue "passou" de
-    # "nem tentou". A prova local está em `evidence/live-cases/aviso/`.
+    # "nem tentou". A prova local está em `evidence/live-cases/notice/`.
     #
     # ═══ O 429 DE `olhar-telas-do-epico`: RESOLVIDO DUAS VEZES, EM CAMADAS DIFERENTES ═══
     #

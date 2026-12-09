@@ -6,7 +6,7 @@ Phase 4, Task 3. Measured against the local bank with a REAL AI turn
 ## The diff that is the proof
 
 ```
-$ diff evidence/channels/baseline/gates.csv evidence/channels/fase4/gates.csv
+$ diff evidence/channels/baseline/gates.csv evidence/channels/phase4/gates.csv
 4a5
 > messaging_window,skipped,not_applicable
 ```
@@ -35,7 +35,7 @@ disclosure        -> pass
 `evidence/channels/baseline/gates.csv` proved what it needed to prove: that Phases 0–2
 They didn't change any behavior. Overwriting it would erase that evidence.
 
-The reference from now on is this file (`evidence/channels/fase4/gates.csv`,
+The reference from now on is this file (`evidence/channels/phase4/gates.csv`,
 9 lines). The `diff` above is the bridge between the two, and why the difference is
 legitimate is written here — rather than someone in the future finding the diff dirty and
 "consertar".

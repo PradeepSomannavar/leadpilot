@@ -11,7 +11,7 @@ Synthetic test observed on 10/26/2026, on product `20f335eaede5c423a0fcc902d79ea
 | Notices (#3426) | Four controls: decline/accept filter, non-text media, and agent's current anchor. JOIN Realtime confirmed before INSERT, positive toast and negative absence, authenticated decision and consumer Web Push branch | [diagnosis3 — only warnings passed this round](run-diagnostico-3/relatorio.json) |
 | ACK (#3469) | Send UI→receiver; Invalid HMAC does not change, real HMAC; read→ACK2/1/-1 preserves status/hours, failed+ACK1 keeps failure, ACK2/3 recovers, late error does not regress. Bank, indicators and reload; orgB intact | [basic](run-basico/relatorio.json) |
 
-The captures of the canceled states, Stop before/after, pause/return, subscription in both producers, toast and ACKs were inspected. `evidence/customer-service-followups-3475/run-basico/inbox-dormente-parado.png` captured the screen while loading; the absence there is not proof. Recheck `reload-carregado/` waits for visible conversation, section and selector before checking absence and recording the capture. The human message is also loaded in the second record. Old images are preserved with this limit.
+The captures of the canceled states, Stop before/after, pause/return, subscription in both producers, toast and ACKs were inspected. `evidence/customer-service-followups-3475/run-basic/inbox-dormente-parado.png` captured the screen while loading; the absence there is not proof. Recheck `reload-carregado/` waits for visible conversation, section and selector before checking absence and recording the capture. The human message is also loaded in the second record. Old images are preserved with this limit.
 
 ## Invisible bubble: real engine and positive control
 
@@ -41,32 +41,32 @@ The paths below start from the repository root. Each capture has a stated role; 
 | --- | --- |
 | `evidence/customer-service-followups-3475/preflight/login-manager-real.png` | Real manager session in synthetic preflight |
 | `evidence/customer-service-followups-3475/preflight/modulo-roteiro-ativado-pela-tela.png` | Module precondition linked by interface |
-| `evidence/customer-service-followups-3475/run-basico/dossie-dormente-cancelado-sem-reload.png` | Dormant dossier canceled and immediate timeline |
-| `evidence/customer-service-followups-3475/run-basico/dossie-coletando-cancelado-sem-reload.png` | Dossier collecting canceled and immediate timeline |
-| `evidence/customer-service-followups-3475/run-basico/inbox-dormente-com-parar.png` | Stop Offered Before Cancellation |
-| `evidence/customer-service-followups-3475/run-basico/inbox-dormente-parado.png` | Historical record during charging; does not prove the absence of the button |
+| `evidence/customer-service-followups-3475/run-basic/dossie-dormente-cancelado-sem-reload.png` | Dormant dossier canceled and immediate timeline |
+| `evidence/customer-service-followups-3475/run-basic/dossie-coletando-cancelado-sem-reload.png` | Dossier collecting canceled and immediate timeline |
+| `evidence/customer-service-followups-3475/run-basic/inbox-dormente-com-parar.png` | Stop Offered Before Cancellation |
+| `evidence/customer-service-followups-3475/run-basic/inbox-dormente-parado.png` | Historical record during charging; does not prove the absence of the button |
 | `evidence/customer-service-followups-3475/reload-loaded/inbox-cancelado-reload-carregado.png` | Section loaded after reload, without Stop and with Start selector |
-| `evidence/customer-service-followups-3475/run-basico/pausa-humana-de-cinco-minutos.png` | Human pause after sending on behalf of attendant |
-| `evidence/customer-service-followups-3475/run-basico/pausa-vencida-automatico-de-volta.png` | Return to automatic after five real minutes |
+| `evidence/customer-service-followups-3475/run-basic/pausa-humana-de-cinco-minutos.png` | Human pause after sending on behalf of attendant |
+| `evidence/customer-service-followups-3475/run-basic/pausa-vencida-automatico-de-volta.png` | Return to automatic after five real minutes |
 | `evidence/customer-service-followups-3475/reload-loaded/pausa-vencida-mensagem-carregada.png` | Return recheck with human message loaded |
-| `evidence/customer-service-followups-3475/run-basico/ack-lida-preservada-apos-2-1-erro-e-reload.png` | Reading preserved after ACKs delays and reload |
-| `evidence/customer-service-followups-3475/run-basico/ack-falha-recuperada-por-2.png` | Delivery confirmation recovers failure |
-| `evidence/customer-service-followups-3475/run-basico/ack-falha-recuperada-por-3.png` | Read commit recovers failure |
+| `evidence/customer-service-followups-3475/run-basic/ack-lida-preservada-apos-2-1-erro-e-reload.png` | Reading preserved after ACKs delays and reload |
+| `evidence/customer-service-followups-3475/run-basic/ack-falha-recuperada-por-2.png` | Delivery confirmation recovers failure |
+| `evidence/customer-service-followups-3475/run-basic/ack-falha-recuperada-por-3.png` | Read commit recovers failure |
 | `evidence/customer-service-followups-3475/run-subscription-admin/assinatura-automacao-mensagem-na-conversa.png` | Body generated by automation visible in Inbox; exact signature measured on the receiver |
 | `evidence/customer-service-followups-3475/run-subscription-admin/assinatura-prospeccao-mensagem-na-conversa.png` | Body of the first Prospect visible in Inbox; exact signature measured on the receiver |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/avisos-recusada-toast.png` | Positive Toast when the word is rejected by the filter |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/avisos-recusada.png` | Status after observing positive toast |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/avisos-midia_sem_texto-toast.png` | Positive toast for media still no text |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/avisos-midia_sem_texto.png` | State after observation of media toast |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/avisos-aceita.png` | Negative control with word accepted; absence confirmed by runner after JOIN |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/avisos-ja_engajado.png` | Negative control with historical anchor of current service |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/avisos-recusada-toast.png` | Positive Toast when the word is rejected by the filter |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/avisos-recusada.png` | Status after observing positive toast |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/avisos-midia_sem_texto-toast.png` | Positive toast for media still no text |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/avisos-midia_sem_texto.png` | State after observation of media toast |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/avisos-aceita.png` | Negative control with word accepted; absence confirmed by runner after JOIN |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/avisos-ja_engajado.png` | Negative control with historical anchor of current service |
 | `evidence/customer-service-followups-3475/real-engine/invisible-inbox.png` | Loaded conversation without invisible outbound bubble; refusal proven by the result of the tool |
 | `evidence/customer-service-followups-3475/real-engine/valid-inbox.png` | Readable control from the same handler with the response visible |
 | `evidence/customer-service-followups-3475/run-subscription-notices/falha-assinatura.png` | Previous attempt: Prospecting precondition not satisfied |
 | `evidence/customer-service-followups-3475/run-subscription-notices/falha-avisos.png` | Previous attempt: INSERT before JOIN Realtime confirmation |
 | `evidence/customer-service-followups-3475/run-subscription-notices-2/falha-assinatura.png` | Second previous attempt at Prospecting; is not accepted |
 | `evidence/customer-service-followups-3475/run-subscription-notices-2/falha-avisos.png` | Second previous attempt at warnings; is not accepted |
-| `evidence/customer-service-followups-3475/run-diagnostico-3/falha-assinatura.png` | Round in which notices passed, but Prospecting still required admin actor; signature only accepted in the subsequent round |
+| `evidence/customer-service-followups-3475/run-diagnostics-3/falha-assinatura.png` | Round in which notices passed, but Prospecting still required admin actor; signature only accepted in the subsequent round |
 
 ## Play and end
 
